@@ -1,0 +1,78 @@
+import pytest
+
+from tariffatlas.customs import rates
+from tariffatlas.customs.entry import Entry, EntryError, assess, whole_dollars
+from tariffatlas.customs.valuation import Sale
+
+
+def entry(origin="CHN", price=50000, rate="3%", **fields):
+    sale = fields.pop("sale", None) or Sale(price=price, freight=2000, insurance=200)
+    return Entry(origin, sale, rates.parse(rate), **fields)
+
+
+def amounts(result):
+    return {s.label.split(",")[0]: s.amount for s in result.steps if s.part != "value"}
+
+
+def test_ocean_shipment_from_china_by_hand(store):
+    """Value 50,000. Duty 3% = 1,500. Heading +12.5 = 6,250. MPF 173.20. HMF 62.50.
+    Owed 7,985.70; landed 50,000 + 2,000 + 200 + 7,985.70 = 60,185.70."""
+    result = assess(store, entry())
+    assert amounts(result) == {"Ordinary duty (ad valorem)": 1500, "9903.05.31": 6250,
+                               "Merchandise processing fee": 173.20, "Harbor maintenance fee": 62.50}
+    assert result.owed == pytest.approx(7985.70)
+    assert result.landed_cost == pytest.approx(60185.70)
+    assert result.effective_rate == pytest.approx(0.155)
+
+
+def test_a_total_heading_uses_the_equivalent_of_a_specific_rate(store):
+    """Japan, 10,000 kg at 10¢/kg on 50,000: 1,000 is 2%, so 12.5% in all adds 10.5% = 5,250."""
+    result = assess(store, entry("JPN", rate="10¢/kg", quantity=10000))
+    assert amounts(result)["9903.05.49"] == pytest.approx(5250)
+    assert result.duty == pytest.approx(0.125 * 50000)
+
+
+def test_a_higher_declared_value_never_lowers_what_is_owed(store):
+    owed = [assess(store, entry(price=p)).owed for p in (100, 9000, 10000, 193000, 200000, 1000000)]
+    assert owed == sorted(owed)
+
+
+def test_sale_terms_do_not_change_what_is_owed(store):
+    fob = assess(store, entry())
+    cif = assess(store, entry(sale=Sale(price=52200, terms="CIF", freight=2000, insurance=200)))
+    assert fob.owed == cif.owed and fob.landed_cost == cif.landed_cost
+
+
+def test_landed_cost_is_goods_plus_every_charge(store):
+    result = assess(store, entry("CHN", product_lists=("9903.82.02",)))
+    charges = sum(s.amount for s in result.steps if s.part != "value")
+    assert result.landed_cost == pytest.approx(52200 + charges)
+
+
+def test_agreement_goods_by_truck_pay_nothing_when_the_rate_is_free(store):
+    """Albania is named by no live country-wide heading; it stands for any origin without one."""
+    result = assess(store, entry("ALB", rate="Free", transport="land", fee_exempt=True))
+    assert store.country_wide("ALB") == [] and result.owed == 0
+
+
+def test_value_is_stated_in_whole_dollars(store):
+    assert (whole_dollars(10.49), whole_dollars(10.5)) == (10, 11)
+    assert assess(store, entry(price=999.6)).entered_value == 1000
+
+
+def test_small_values_carry_a_note(store):
+    assert assess(store, entry(price=2500)).notes and not assess(store, entry(price=2501)).notes
+
+
+@pytest.mark.parametrize("fields,message", [
+    ({"origin": "USA"}, "US origin"), ({"transport": "rocket"}, "Transport must be"), ({"quantity": 0}, "quantity")])
+def test_wrong_entries_are_refused(fields, message):
+    with pytest.raises(EntryError, match=message):
+        entry(**fields)
+
+
+def test_unknown_origin_and_tiny_value_are_refused(store):
+    with pytest.raises(EntryError, match="Unknown country"):
+        assess(store, entry("XXX"))
+    with pytest.raises(EntryError, match="rounds to zero"):
+        assess(store, entry(price=0.3))

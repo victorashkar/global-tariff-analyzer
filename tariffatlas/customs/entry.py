@@ -1,0 +1,118 @@
+"""One shipment assessed from sale to landed cost, as a worksheet a reader can follow."""
+from dataclasses import dataclass, field
+
+from . import fees, rates, stacking, valuation
+
+
+class EntryError(ValueError):
+    """The shipment cannot be assessed as entered; the message is for the user."""
+
+
+@dataclass(frozen=True)
+class Entry:
+    """A shipment declared for consumption in the United States."""
+    origin: str
+    sale: valuation.Sale
+    rate: rates.DutyRate
+    quantity: float = None
+    transport: str = "ocean"
+    fee_exempt: bool = False              # originating under an agreement that waives the processing fee
+    product_lists: tuple = ()
+    exception: str = None
+    two_headings: str = "largest"
+
+    def __post_init__(self):
+        if self.origin == "USA":
+            raise EntryError("Goods of US origin are not covered; choose another origin.")
+        if self.transport not in fees.TRANSPORT:
+            raise EntryError("Transport must be one of %s." % ", ".join(fees.TRANSPORT))
+        if self.quantity is not None and not self.quantity > 0:
+            raise EntryError("The quantity must be more than zero.")
+
+
+@dataclass(frozen=True)
+class Step:
+    part: str                 # "value", "duty", "chapter 99" or "fee"
+    label: str
+    rule: str
+    amount: float
+    url: str = ""
+
+
+@dataclass(frozen=True)
+class Assessment:
+    entry: Entry
+    entered_value: int
+    steps: list
+    goods_cost: float
+    notes: list = field(default_factory=list)
+
+    def part(self, name):
+        return sum(s.amount for s in self.steps if s.part == name)
+
+    @property
+    def duty(self):
+        return self.part("duty") + self.part("chapter 99")
+
+    @property
+    def owed(self):
+        return self.duty + self.part("fee")
+
+    @property
+    def landed_cost(self):
+        return self.goods_cost + self.owed
+
+    @property
+    def effective_rate(self):
+        """All duty, without fees, as a share of entered value."""
+        return self.duty / self.entered_value
+
+
+def whole_dollars(amount):
+    """Entry summaries state value in whole dollars; halves round up."""
+    return int(amount + 0.5)
+
+
+def assess(store, entry, schedule=fees.FISCAL_2027):
+    if entry.origin not in store.countries:
+        raise EntryError("Unknown country code %r." % entry.origin)
+    steps = [Step("value", label, "", amount) for label, amount in valuation.customs_value(entry.sale)]
+    value = whole_dollars(valuation.total((s.label, s.amount) for s in steps))
+    if not value:
+        raise EntryError("The customs value rounds to zero dollars.")
+    ordinary = entry.rate.duty(value, entry.quantity)
+    percent = 100 * entry.rate.equivalent(value, entry.quantity)
+    steps.append(Step("duty", "Ordinary duty (%s)" % entry.rate.kind, ordinary_rule(entry, value, percent),
+                      round(ordinary, 2)))
+    for layer in stacking.layers(store, entry.origin, percent, entry.product_lists, entry.exception,
+                                 entry.two_headings):
+        heading = layer.heading
+        steps.append(Step("chapter 99", "%s, %s" % (heading["htsno"], heading["program"]["name"]), layer.why,
+                          round(value * layer.points / 100, 2), heading["url"]))
+    steps.append(Step("fee", "Merchandise processing fee",
+                      "waived for originating goods" if entry.fee_exempt else
+                      "0.3464%% of value, from $%.2f to $%.2f, %s" % (schedule.floor, schedule.cap, schedule.year),
+                      fees.merchandise_processing(value, schedule, entry.fee_exempt), fees.MPF_RULE))
+    steps.append(Step("fee", "Harbor maintenance fee",
+                      "0.125% of value" if entry.transport == "ocean" else "ocean cargo only",
+                      fees.harbor_maintenance(value, entry.transport), fees.HMF_RULE))
+    return Assessment(entry, value, steps, valuation.delivered_cost_before_duty(entry.sale), notes_for(value))
+
+
+def ordinary_rule(entry, value, percent):
+    rate, parts = entry.rate, []
+    if rate.specific:
+        parts.append("$%.4g x %g %s" % (rate.specific, entry.quantity, rate.unit))
+    if rate.ad_valorem:
+        parts.append("%g%% of $%s" % (round(rate.ad_valorem * 100, 4), format(value, ",")))
+    if not parts:
+        return "no ordinary duty"
+    tail = " = %.2f%% of value" % percent if rate.specific else ""
+    return " + ".join(parts) + tail
+
+
+def notes_for(value):
+    if value > fees.INFORMAL_LIMIT:
+        return []
+    return ["At $%s or less an informal entry may be possible, with a smaller fee. This worksheet "
+            "assumes a formal entry." % format(int(fees.INFORMAL_LIMIT), ",")]
