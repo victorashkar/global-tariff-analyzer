@@ -3,36 +3,39 @@
 What a trade-compliance analyst or customs broker would still need, most useful first. Each item should arrive with
 its tests and its part of HOW_IT_WORKS.md.
 
-## 1. What will this shipment cost? (nothing here yet)
-- Customs value from the sale terms: additions and deductions, and the FOB basis against the CIF basis.
-- Ordinary duty as it is written in column 1: ad valorem, specific and compound rates.
-- Chapter 99 duties on top, with the rule that keeps section 232 goods out of the country-wide section 301 duties.
-- Merchandise processing fee with its floor and cap, and harbor maintenance fee.
-- A worksheet that shows every step, a form, a CSV of many shipments with an error for each bad row, and exports.
-- The same product priced from several origins.
-
-## 2. Where does lost trade go? (one model only)
-- A two-level CES model and the SMART formulas next to the single-elasticity one, with when each is right.
-
-## 3. What does a tariff average hide?
-- Spread across product groups, the welfare-weighted average, tariff escalation and effective protection.
-
-## 4. Is the event-study result luck?
-- p-values, a correction for testing many industries, and rank tests that do not assume normal returns.
-
-## 5. Comparing
-- Two countries side by side, and all countries ranked by exposure.
-
-## 6. Data
-- Read the exemption lists in the US notes (notes 50 and 52) and replace the coverage assumption where they match.
+## 1. Data the results wait for
+- Read the exemption lists in the US notes (notes 50 and 52). They replace the coverage assumption and settle the
+  exceptions of single countries (9903.05.93 for Canada and the like), which make some scenarios much too large today.
 - HTS chapters 1 to 97, so that the ordinary rate is looked up by code and not typed in.
-- WITS bound rates and the share of duty-free lines.
-- Dated snapshots of each refresh, and what changed between two dates.
 - The annexes of long Federal Register documents, now cut at 24,000 characters.
+- Dated snapshots of each refresh, and what changed between two dates.
+- WITS bound rates and the share of duty-free lines (the distance between bound and applied rates is room to raise them).
 - Partner measures against the US from WTO notifications.
 
-## 7. Later
+## 2. Shipments
+- Informal entries and their fee, instead of only a note.
+- Drawback of 99% of duty on goods that are exported again, and entry through a foreign-trade zone.
+- Antidumping and countervailing cash deposits typed in per producer.
+- First-sale valuation for a chain of sales, next to the transaction value.
+- Rules of origin: regional value content by the build-up, build-down and net-cost methods.
+- The break-even price cut that a supplier in another origin would need.
+- Save two versions of a worksheet and show what changed.
+
+## 3. Models
+- Diversion: new duties on the other origins too, and more than one of them.
+- The optimal tariff and the terms-of-trade gain, with their assumptions.
 - Product-list duties as scenario parts, with the trade they really cover.
-- Question box: two countries at once; a new question set before any recorded miss is fixed.
-- Map: arrow keys, two-finger zoom, trade-flow lines.
-- Browser tests that click the map.
+- Passenger vehicles and wood products taken out of country-wide scenarios, when finer trade data allow it.
+
+## 4. Event study
+- Placebo dates: the same study on random days, to see what luck looks like here. It needs the raw returns.
+- Windows before signing, for leaks and announcements, and a test that allows for events that share days.
+- The 49-industry files.
+
+## 5. Question box and map
+- Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
+- Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
+
+## Done
+Shipment worksheets, batches, origins and worked example. CES and SMART diversion. Tariff structure, escalation and
+effective protection. Exact p-values, rank tests and corrections. Ranking and two-country pages. Map keys.
