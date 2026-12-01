@@ -1,3 +1,7 @@
+import datetime
+
+import pytest
+
 from tariffatlas import programs
 
 PROGRAMS = [{"id": "a", "ranges": [["9903.01.01", "9903.02.91"]], "evidence": [
@@ -27,3 +31,24 @@ def test_a_program_without_evidence_is_reported():
 
 def test_stored_ranges_do_not_overlap():
     assert programs.overlapping_ranges(programs.load()) == []
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Articles the product of China [Compiler's note: provision suspended.]", "suspended"),
+    ("Articles [Compiler’s note: This heading and its note have expired.]", "ended"),
+    ("Effective with respect to entries on or after January 1, 2025, and before January 1, 2026, x", "ended"),
+    ("Effective with respect to entries, on or after January 10, 2027, of chassis", "not started"),
+    ("Effective with respect to entries on or after January 1, 2026, articles", "in force"),
+    ("Except for goods loaded before 12:01 a.m. on August 7, 2025, articles the product of X", "in force")])
+def test_a_headings_own_words_can_switch_it_off(text, expected):
+    assert programs.heading_status(text, "in force", datetime.date(2026, 12, 1)) == expected
+
+
+def test_an_ended_action_stays_ended_whatever_the_heading_says():
+    text = "Effective with respect to entries on or after January 10, 2027"
+    assert programs.heading_status(text, "ended", datetime.date(2026, 12, 1)) == "ended"
+
+
+def test_a_new_start_date_counts_once_it_has_come():
+    text = "Effective with respect to entries, on or after January 10, 2027, of chassis"
+    assert programs.heading_status(text, "in force", datetime.date(2027, 1, 10)) == "in force"

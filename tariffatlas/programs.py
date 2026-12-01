@@ -5,7 +5,9 @@ reviewed range of headings a status, and every status must quote a stored Federa
 Register document word for word. `missing_evidence` is the check; a test runs it.
 Headings outside every range are reported as "not reviewed" and never counted.
 """
+import datetime
 import json
+import re
 
 from .paths import DATA
 
@@ -25,6 +27,35 @@ def program_for(htsno, programs):
         if any(low <= htsno <= high for low, high in program["ranges"]):
             return program
     return NOT_REVIEWED
+
+
+DATE = r"([A-Z][a-z]+ \d{1,2}, \d{4})"
+STARTS = re.compile(r"^Effective with respect to entries,? on or after " + DATE)
+RUNS = re.compile(r"on or after " + DATE + r",? and before " + DATE)
+NOTE = re.compile(r"\[Compiler.s note:[^\]]*\b(suspended|terminated|expired)\b", re.I)
+
+
+def _date(text):
+    return datetime.datetime.strptime(text, "%B %d, %Y").date()
+
+
+def heading_status(description, program_status, as_of):
+    """A heading's own words can switch it off even while its action runs.
+
+    as_of is the date the schedule was retrieved, not the date the app is opened.
+    """
+    if program_status != "in force":
+        return program_status
+    note = NOTE.search(description)
+    if note:
+        return "suspended" if note.group(1).lower() == "suspended" else "ended"
+    runs = RUNS.search(description)
+    if runs and _date(runs.group(2)) <= as_of:
+        return "ended"
+    starts = STARTS.search(description)
+    if starts and _date(starts.group(1)) > as_of:
+        return "not started"
+    return program_status
 
 
 def overlapping_ranges(programs):

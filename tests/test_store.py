@@ -86,3 +86,11 @@ def test_rates_are_plausible_percentages(store):
 
 def test_eu_headings_reach_members_only(store):
     assert store.country_wide("FRA") and not any("EU" in h["countries"] for h in store.country_wide("CHE"))
+
+
+def test_suspended_and_future_headings_are_not_live(store):
+    status = {h["htsno"]: h["program"]["status"] for h in store.headings}
+    assert status["9903.88.16"] == "suspended"
+    assert status["9903.91.04"] == "ended" and status["9903.88.09"] == "ended"
+    assert status["9903.91.14"] == "not started"
+    assert status["9903.88.01"] == status["9903.91.05"] == "in force"

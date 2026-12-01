@@ -126,14 +126,12 @@ class Chatbot:
                                                                self.store.manifest["fedreg"]["retrieved"]),
                           "stage": program["status"], "document": program["id"]})
         rated = [h for h in self.store.headings if h["program"]["id"] == program["id"]
-                 and h["kind"] in ("additive", "total")
+                 and h["kind"] in ("additive", "total") and h["program"]["status"] == "in force"
                  and (iso is None or self.store.applies_to(h, iso) or h["countries"] in ([], ["*"]))]
-        if program["status"] != "in force":
-            rated = []
         for h in rated[:4]:
             text = h["description"] if len(h["description"]) < 260 else h["description"][:260] + "..."
             lines.append({"text": "Heading %s: %s. Rate: %s." % (h["htsno"], text.rstrip("."), h["general"].rstrip(".")),
-                          "citation": self.store.heading_citation(h), "stage": program["status"],
+                          "citation": self.store.heading_citation(h), "stage": h["program"]["status"],
                           "document": h["htsno"]})
         return lines
 

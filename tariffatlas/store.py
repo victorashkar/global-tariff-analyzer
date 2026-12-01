@@ -1,5 +1,6 @@
 """Reads the stored datasets and answers questions with a source attached to every figure."""
 import csv
+import datetime
 import json
 from collections import defaultdict
 from functools import lru_cache
@@ -49,8 +50,12 @@ class Store:
         self.programs = programs.load(data / "programs.json")
         chapter = json.loads((data / "hts" / "chapter99.json").read_text(encoding="utf-8"))
         self.release = chapter["release"]
-        self.headings = [dict(h, program=programs.program_for(h["htsno"], self.programs))
-                         for h in chapter["headings"]]
+        as_of = datetime.date.fromisoformat(self.manifest["hts"]["retrieved"])
+        self.headings = []
+        for h in chapter["headings"]:
+            program = programs.program_for(h["htsno"], self.programs)
+            status = programs.heading_status(h["description"], program["status"], as_of)
+            self.headings.append(dict(h, program=dict(program, status=status)))
         self.economy = {r["iso3"]: r for r in _csv(data / "worldbank" / "economy.csv")}
         self.gaps = {(g["reporter"], g["partner"]): g["reason"] for g in _csv(data / "wits" / "gaps.csv")}
         self.tables = self._tables(_csv(data / "wits" / "tariffs.csv"))
