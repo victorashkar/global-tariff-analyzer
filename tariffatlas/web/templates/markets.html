@@ -4,7 +4,7 @@
 <h1>US industries around signed tariff actions</h1>
 <p class="warn">{{ disclaimer }}</p>
 <p>For each signing date, how far did each of 12 US industry portfolios move from its usual link to the market, over the signing day and the next trading day? The usual link is fitted on {{ market.estimation_days }} earlier trading days. Returns run through {{ through }}.</p>
-<p><strong>Reading the result:</strong> {{ tested }} averages are tested. Those beyond a t of 2 in size: {{ above_two }}; the largest is {{ largest|fixed }}. With {{ tested }} tests, about one would pass 2 by chance alone. {% if above_two <= 2 %}No industry pattern here should be called reliable.{% else %}More pass than chance alone would give, which is worth a closer look but is not proof.{% endif %} Events also share days with other news, and some were expected beforehand.</p>
+<p><strong>Reading the result:</strong> {{ tests|length }} averages are tested. With a 5% line, about one would pass by chance alone. Below 5%: {{ below.p }} by the t test, {{ below.rank }} by the rank test, {{ below.sign }} by the sign test. After correcting for the number of tests: {{ below.bh }} by Benjamini-Hochberg, {{ below.holm }} by Holm. {% if not below.bh %}No industry pattern here should be called reliable.{% else %}That is worth a closer look, but it is not proof.{% endif %} Events also share days with other news, and some were expected beforehand.</p>
 {% for direction, title in [('raise', 'Actions that raised duties'), ('ease', 'Actions that eased duties')] %}
 {% set block = market.directions[direction] %}
 <section><h2>{{ title }} ({{ block.used_days|length }} separate event windows)</h2>
@@ -13,6 +13,10 @@
 <details><summary>Table</summary><table><thead><tr><th>Industry</th><th>Average</th><th>Standard error</th><th>t</th><th>Share of events below zero</th></tr></thead><tbody>
 {% for code, r in block.industries.items() %}<tr><td>{{ industry_names[code] }}</td><td>{{ r.mean_car|fixed }}</td><td>{{ r.se|fixed }}</td><td>{{ r.t|fixed }}</td><td>{{ (r.share_negative*100)|pct(0) }}</td></tr>{% endfor %}</tbody></table></details></section>
 {% endfor %}
+<section><h2>Is it luck? Five readings of the same averages</h2>
+<table><thead><tr><th>Industry</th><th>Actions</th><th class="num">Average</th><th class="num">Median</th><th class="num">t</th><th class="num">p, t test</th><th class="num">p, rank test</th><th class="num">p, sign test</th><th class="num">t test, Benjamini-Hochberg</th><th class="num">t test, Holm</th></tr></thead><tbody>
+{% for r in tests %}<tr><td>{{ industry_names[r.industry] }}</td><td>{{ 'raised' if r.direction == 'raise' else 'eased' }} ({{ r.events }})</td>{% for key in ('mean', 'median', 't') %}<td class="num">{{ r[key]|fixed }}</td>{% endfor %}{% for key in ('p', 'rank', 'sign', 'bh', 'holm') %}<td class="num">{{ r[key]|fixed(3) }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+<p class="explain">The t test assumes averages close to normal, and a single extreme event can move it. The rank test (Wilcoxon) uses only the order of the sizes, and the sign test only counts ups and downs, so they resist one extreme day but need more events to find a small effect. Benjamini-Hochberg limits the expected share of false finds. Holm limits the chance of even one, so it is stricter. <a href="/export/event-tests.csv">Export (CSV)</a></p></section>
 <section><h2>Events used</h2>
 <table><thead><tr><th>Signed</th><th>First trading day</th><th>Direction</th><th>Action</th></tr></thead><tbody>
 {% for e in market.events %}<tr><td>{{ e.signed }}</td><td>{{ e.trading_day_text or 'outside the data' }}</td><td>{{ e.direction }}</td><td><a href="{{ e.url }}" rel="noopener">{{ e.label }}</a></td></tr>{% endfor %}</tbody></table>

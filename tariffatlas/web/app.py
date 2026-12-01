@@ -3,7 +3,7 @@ import json
 
 from flask import Flask, Response, abort, jsonify, render_template, request
 
-from .. import analysis, charts, impact
+from .. import analysis, charts, impact, market_tests
 from ..chat import Chatbot
 from ..news import STUBS, NewsDesk
 from ..paths import DATA
@@ -113,13 +113,10 @@ def create_app(store=None, news=None):
                     rows.append((NAMES[code], r["mean_car"] - 2 * r["se"], r["mean_car"],
                                  r["mean_car"] + 2 * r["se"]))
             chart[direction] = charts.intervals("Average abnormal return", sorted(rows, key=lambda r: r[2]), "")
-        tested = [r["t"] for b in market["directions"].values() for r in b["industries"].values()
-                  if r["t"] is not None]
+        tests = market_tests.tabulate(market)
         return render_template("markets.html", market=market, chart=chart, left_out=market_events["left_out"],
-                               documents=store.documents, tested=len(tested),
-                               through=day_text(market["data_through"]),
-                               above_two=sum(abs(t) > 2 for t in tested),
-                               largest=max(abs(t) for t in tested), source=store.manifest["events"])
+                               documents=store.documents, tests=tests, below=market_tests.count_below(tests),
+                               through=day_text(market["data_through"]), source=store.manifest["events"])
 
     @app.get("/ask")
     def ask():
@@ -221,6 +218,12 @@ def create_app(store=None, news=None):
                              r and r["car"], r and r["t"], e["url"]])
         return csv_response("event_study.csv", ["signed", "trading_day", "direction", "action", "industry",
                                                 "abnormal_return_pct", "t", "document_url"], rows)
+
+    @app.get("/export/event-tests.csv")
+    def export_event_tests():
+        header = ["direction", "industry", "events", "mean", "median", "t", "p", "sign", "rank", "bh", "holm"]
+        return csv_response("event_tests.csv", header,
+                            [[r[name] for name in header] for r in market_tests.tabulate(market)])
 
     @app.get("/export/map.csv")
     def export_map():

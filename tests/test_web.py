@@ -127,3 +127,10 @@ def test_responses_restrict_scripts_to_this_site(client):
                                         (-4.0e6, "-$4.0 million"), (1500, "$1.5 thousand"), (-1e-6, "$0")])
 def test_money(value, text):
     assert money(value) == text
+
+
+def test_markets_page_reports_corrected_tests(browser):
+    html = browser.text("/markets")
+    assert "0 by Benjamini-Hochberg, 0 by Holm" in html and "None" not in html
+    rows = browser.rows("/export/event-tests.csv")
+    assert len(rows) == 24 and all(float(r["holm"]) >= float(r["p"]) for r in rows)
