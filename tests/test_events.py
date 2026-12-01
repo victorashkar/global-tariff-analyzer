@@ -1,13 +1,8 @@
-import sys
-
 import numpy as np
 import pytest
 
+from make_synthetic_returns import make, trading_days
 from tariffatlas import events
-from tariffatlas.paths import ROOT
-
-sys.path.insert(0, str(ROOT / "scripts"))
-from make_synthetic_returns import make, trading_days      # noqa: E402
 
 
 def iso(day):

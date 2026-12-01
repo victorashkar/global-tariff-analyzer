@@ -1,10 +1,7 @@
 import json
-import sys
 
+from benchmarks import run
 from tariffatlas.paths import ROOT
-
-sys.path.insert(0, str(ROOT))
-from benchmarks import run                                  # noqa: E402
 
 QUESTIONS = json.loads((ROOT / "benchmarks" / "questions.json").read_text())
 
