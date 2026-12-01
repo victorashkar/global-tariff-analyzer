@@ -14,7 +14,7 @@ PASSAGE_WORDS = 110
 STOPWORDS = frozenset("""a about am an and any are as at be been by can could did do does for from get give had
 has have how i in into is it its me my of on or our shall should show so such tell than that the their
 them then there these they this to under up us was we were what when where which who why will with would
-you your please explain""".split())
+you your please explain still now current currently running today latest happening say says""".split())
 # Words that mean the same in this subject. Applied to documents and questions alike.
 SYNONYMS = {"tariffs": "tariff", "duties": "duty", "levies": "levy", "imports": "import", "exports": "export",
             "autos": "automobile", "auto": "automobile", "cars": "automobile", "car": "automobile",

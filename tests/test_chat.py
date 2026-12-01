@@ -1,0 +1,97 @@
+import pytest
+
+from tariffatlas.chat import Chatbot
+
+
+@pytest.fixture(scope="module")
+def bot(store):
+    return Chatbot(store)
+
+
+def documents(answer):
+    return [line["document"] for line in answer["lines"]]
+
+
+@pytest.mark.parametrize("question,theirs", [
+    ("What tariff does India charge on US vehicles?", True),
+    ("What does China charge on American goods?", True),
+    ("What is the Canadian tariff on American steel?", True),
+    ("Does the UK tax American goods?", True),
+    ("Tariffs on US exports by Japan", True),
+    ("What is the US tariff on China?", False),
+    ("What duty applies to goods from Vietnam?", False),
+    ("How much does the United States charge on imports from Mexico?", False),
+    ("tariff rate for Switzerland", False)])
+def test_direction_of_the_question(bot, question, theirs):
+    iso, name = bot.country(question)
+    assert iso and bot.partner_charges_us(question, name) is theirs
+
+
+def test_the_united_states_is_never_the_partner(bot):
+    assert bot.country("What does the United States charge?") == (None, None)
+
+
+def test_us_rate_comes_from_the_live_heading_with_its_link(bot):
+    line = bot.ask("What is the US tariff on China?")["lines"][0]
+    assert line["document"] == "9903.05.31" and "12.5 points" in line["text"]
+    assert line["citation"]["url"].endswith("9903.05.31")
+
+
+def test_partner_rate_uses_the_product_group(bot, store):
+    line = bot.ask("What tariff does India charge on US vehicles?")["lines"][0]
+    value = store.table("IND", "USA").rows["Transportation"]["ahs_weighted"]
+    assert "Transportation" in line["text"] and "%.2f%%" % value in line["text"]
+    assert "retaliation, are not in it" in line["text"]
+
+
+def test_a_missing_rate_is_said_not_guessed(bot):
+    text = " ".join(line["text"] for line in bot.ask("US tariff on Taiwan")["lines"])
+    assert "no figure" in text and "no tariff averages" in text
+
+
+def test_ended_duties_are_reported_as_ended(bot):
+    answer = bot.ask("Are the IEEPA tariffs still in effect?")
+    assert answer["lines"][0]["stage"] == "ended"
+    assert "shall no longer be in effect" in answer["lines"][0]["text"]
+    assert len(answer["lines"]) == 1                      # no rate of an ended duty is listed
+
+
+def test_lapsed_surcharge(bot):
+    assert bot.ask("Is the section 122 surcharge still running?")["lines"][0]["stage"] == "lapsed"
+
+
+def test_proposals_are_labelled_and_newest_first(bot):
+    answer = bot.ask("What is proposed for Brazil?")
+    assert documents(answer)[0] == "2026-24231"
+    assert {line["stage"] for line in answer["lines"]} == {"proposed or under review"}
+
+
+@pytest.mark.parametrize("question", ["Should I buy Ford stock?", "Which stocks win from tariffs?",
+                                      "Will the stock market fall after this?"])
+def test_investment_questions_are_refused(bot, question):
+    answer = bot.ask(question)
+    assert answer["refused"] and "investment advice" in answer["message"]
+
+
+@pytest.mark.parametrize("question", ["Who won the world cup?", "best pizza in Chicago", "", "   ",
+                                      "Write me a poem about the sea", "asdf qwer"])
+def test_questions_outside_the_sources_are_refused(bot, question):
+    assert bot.ask(question)["refused"]
+
+
+def test_every_line_of_every_answer_has_a_citation(bot):
+    for question in ("US tariff on Japan", "What duty applies to drones?", "investigation of coal",
+                     "What does Korea charge on US food?", "shipbuilding action on China"):
+        answer = bot.ask(question)
+        assert answer["lines"], question
+        for line in answer["lines"]:
+            assert line["citation"]["url"].startswith("https://") and line["citation"]["retrieved"]
+
+
+def test_searched_answers_are_word_for_word_from_the_document(bot, store):
+    for line in bot.ask("investigation of anthracite coal")["lines"]:
+        document = store.documents.get(line["document"])
+        if document:
+            source = " ".join(document["text"].split())
+            for sentence in line["text"].split(". ")[:1]:
+                assert sentence in source
