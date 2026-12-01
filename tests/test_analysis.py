@@ -98,3 +98,9 @@ def test_industry_exposure_splits_shared_groups_and_adds_up():
 
 def test_the_united_states_on_itself_is_refused():
     assert analysis.analyse(FakeStore(), "USA")["problems"]
+
+
+def test_starting_duty_is_the_live_heading_unless_a_rate_is_entered(store):
+    assert analysis.starting_duty(store, "JPN", None)[1:] == ("total", 12.5, "heading 9903.05.49")
+    assert analysis.starting_duty(store, "JPN", 30.0) == (None, "additive", 30.0, "rate you entered")
+    assert analysis.starting_duty(store, "ALB", None)[:3] == (None, "additive", 0.0)

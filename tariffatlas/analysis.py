@@ -34,6 +34,16 @@ def default_heading(store, iso3):
     return max(headings, key=lambda h: h["points"]) if headings else None
 
 
+def starting_duty(store, iso3, points):
+    """(heading or None, kind, points, basis). points=None uses the live country-wide heading."""
+    if points is not None:
+        return None, "additive", points, "rate you entered"
+    heading = default_heading(store, iso3)
+    if heading is None:
+        return None, "additive", 0.0, "no live country-wide heading names this country"
+    return heading, heading["kind"], heading["points"], "heading %s" % heading["htsno"]
+
+
 def usable_rate(row):
     """(old rate in percent, which measure) preferring the applied trade-weighted average."""
     for field in ("ahs_weighted", "ahs_simple"):
@@ -94,13 +104,7 @@ def exposure_by_industry(import_run, export_run):
 
 def analyse(store, iso3, points=None, retaliation=0.0, draws=4000):
     """Scenario for one country. points=None uses the live country-wide heading."""
-    heading = default_heading(store, iso3) if points is None else None
-    if heading:
-        kind, points, basis = heading["kind"], heading["points"], "heading %s" % heading["htsno"]
-    elif points is None:
-        kind, points, basis = "additive", 0.0, "no live country-wide heading names this country"
-    else:
-        kind, basis = "additive", "rate you entered"
+    heading, kind, points, basis = starting_duty(store, iso3, points)
     out = {"iso3": iso3, "kind": kind, "points": points, "basis": basis, "heading": heading,
            "other_headings": [h for h in store.country_wide(iso3) if h is not heading],
            "retaliation": retaliation, "imports": None, "exports": None, "problems": [],
