@@ -7,7 +7,7 @@ Written so that a business student can explain every part.
 - **Tariff (duty):** a tax on an import, usually a percentage of its value (ad valorem).
 - **MFN rate:** the rate a WTO member charges other members when no trade agreement applies.
 - **Applied rate:** the lowest rate really on file for that partner. It is below MFN when an agreement or a
-  preference applies. Canada's rate on US goods is an example.
+  preference applies. US rates on Canadian goods are an example.
 - **Simple average** counts every tariff line once. **Weighted average** counts lines by how much is traded.
   A very high tariff stops trade, so it almost disappears from the weighted average.
 - **HTS chapter 99:** the part of the US tariff schedule that holds extra duties on top of the ordinary rate.

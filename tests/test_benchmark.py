@@ -37,3 +37,17 @@ def test_scoring_by_hand():
 def test_results_file_matches_the_code_for_everything_but_time(store):
     saved = json.loads((ROOT / "benchmarks" / "results.json").read_text())
     assert saved["coverage"] == run.coverage(store)
+
+
+def test_readme_table_is_the_saved_benchmark():
+    """No number in the README table may differ from the last benchmark run."""
+    saved = json.loads((ROOT / "benchmarks" / "results.json").read_text())
+    assert run.markdown(saved) in (ROOT / "README.md").read_text()
+
+
+def test_readme_event_count_and_largest_t_match_the_stored_study():
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    study = json.loads((ROOT / "data" / "markets" / "event_study.json").read_text())
+    ts = [abs(r["t"]) for b in study["directions"].values() for r in b["industries"].values()]
+    assert "around %d signed tariff actions" % len(study["events"]) in readme
+    assert "of %d averages, the largest t was %.2f" % (len(ts), max(ts)) in readme

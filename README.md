@@ -1,5 +1,144 @@
 # Global Tariff Analyzer
 
-Work in progress. A web app that shows, for each country on a map, the tariffs it
-charges and the tariffs the United States charges on it, with the source and date
-of every figure.
+A web app with a world map (2D, or a 3D globe you can turn). Click a country to see the tariffs it charges, the
+tariffs it charges on US goods, the US tariffs on it, and an estimate of first-round effects. Every figure carries its
+source, its period and the date it was retrieved. Where a figure could not be fetched, the app says so and gives the
+reason.
+
+This is a personal learning project. It is analysis with stated assumptions, not a forecast, not legal advice and not
+investment advice. It contains no employer's work or data.
+
+## Run it
+
+```
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m tariffatlas
+```
+
+Then open http://127.0.0.1:5000. No key and no account are needed. Everything except the News tab works offline. If
+port 5000 is taken, add `--port 5050`.
+
+Tests: `.venv/bin/python -m pytest`
+
+## What is in it
+
+- **Map:** five measures: MFN rate, applied rate, rate on US goods, ordinary US rate, and extra US country-wide duty. Countries without
+  a figure are hatched.
+- **Country page:** rates for 16 product groups, the chapter 99 headings that name the country with the document that
+  supports each status, a scenario form, uncertainty ranges and CSV exports.
+- **US stocks:** an event study of 12 US industry portfolios around 27 signed tariff actions.
+- **Ask:** a question box that answers only from the stored sources and cites each line. It uses lookups and BM25 search.
+  There is no language model. An optional one is planned, would be off by default, and is not built.
+- **News:** live headlines from the Federal Register, USTR and WTO, with separate live, cached, stale and error states.
+- **Sources and gaps:** every dataset, its retrieval date, and every missing table with its reason.
+
+Stubs, named as such in the app: newswires, company statements on tariffs, and the WTO API that needs a key. None is connected.
+
+## Data
+
+| Data | Source | Stored in |
+|---|---|---|
+| Applied and MFN rates, imports by product group | World Bank WITS | `data/wits` |
+| Extra US duties, headings 9903 | USITC Harmonized Tariff Schedule | `data/hts` |
+| US tariff actions and proposals since January 2025 | Federal Register API | `data/federal_register` |
+| GDP, goods exports | World Bank indicators | `data/worldbank` |
+| Event-study results | computed from the Kenneth R. French data library | `data/markets` |
+
+`data/manifest.json` records the link, date, record count and gaps of each. `data/programs.json` gives each tariff action a
+status; a test checks that its quote is in the stored document word for word. Raw French returns are not stored.
+
+Download everything again (the WITS part takes a while because requests are spaced out):
+
+```
+.venv/bin/python scripts/refresh.py
+.venv/bin/python scripts/refresh.py hts fedreg     # only some
+```
+
+If a source fails, the stored copy stays and the script says so. The only made-up data is the output of
+`scripts/make_synthetic_returns.py`. It is labelled synthetic and is used only to test the event study.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Public sources
+    W[WITS] ; H[USITC HTS] ; F[Federal Register] ; B[World Bank] ; K[French library]
+  end
+  W & H & F & B & K --> R[scripts/refresh.py<br>tariffatlas/sources]
+  R --> D[(data/ + manifest.json)]
+  D --> S[store.py<br>figure + citation]
+  P[programs.json<br>status + quote] --> S
+  S --> A[analysis.py + impact.py]
+  S --> C[corpus.py + retrieval.py + chat.py]
+  R --> E[events.py] --> D
+  S & A & C --> X[Flask app<br>map, pages, CSV]
+  N[Live feeds] --> NW[news.py] --> X
+```
+
+| File | Job |
+|---|---|
+| `sources/` | one reader per source; fetching and parsing are separate |
+| `programs.py` | which tariff action a heading belongs to, and whether it is running |
+| `store.py` | stored data with a citation for each figure |
+| `impact.py` | price, quantity, duty and cost formulas; simulation; sensitivity |
+| `analysis.py` | a country's scenario and the US industries it touches |
+| `events.py` | event study |
+| `retrieval.py`, `chat.py` | BM25 search and the question box |
+| `news.py` | live feeds and their states |
+| `web/` | pages, map (vendored D3), exports |
+
+A plain-language explanation is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), and next steps are in
+[docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Measured results
+
+Command: `.venv/bin/python benchmarks/run.py` (run on 2026-12-01, Python 3.9.6, Darwin arm64). Times depend on the computer.
+
+| Measure | Result |
+|---|---|
+| Chatbot: answerable questions answered from an expected source | 37 of 39 |
+| Chatbot: expected source is the first line | 35 of 39 |
+| Chatbot: questions outside the sources that were refused | 9 of 11 |
+| Chatbot: answer lines without a citation | 0 |
+| Chatbot: time per question, median / 95th percentile | 0.3 ms / 1.2 ms |
+| Event study on synthetic data: mean estimate of a planted -1.0 | -0.968 |
+| Event study on synthetic data: planted effect found | 95.0% of 200 trials |
+| Event study on synthetic data: false alarms (5% expected) | 6.5% |
+| Scenario with both sides and 4,000 draws each | 2.7 ms |
+| Map measure for all countries | 2.7 ms |
+| Load all stored data | 38 ms |
+| Build the search index (3504 passages) | 203 ms |
+| Countries and territories with rates charged on all partners | 186 of 235 |
+| ... with rates charged on US goods | 185 of 234 |
+| ... with ordinary US rates on them | 217 of 234 |
+| ... under a live country-wide US heading | 86 |
+| Missing figures without a stated reason | 0 |
+| HTS chapter 99 headings whose rate text was not read | 65 of 637 |
+
+The program was not changed after the first run on these questions. It is still a small set by one person, and some topics
+(IEEPA, steel, medicines, drones, coal, the section 122 surcharge) had been tried while the chatbot was being built. The four misses are listed in `benchmarks/results.json`. Two
+are wrong refusals ("polysilicon", "ship building port fees"), and two are off-topic questions that were answered anyway
+(one about Norway's value added tax, one about Spain's prime minister).
+
+The event study on real returns found no reliable pattern: of 24 averages, the largest t was 2.01, and about one in 24
+passes 2 by chance.
+
+## Limitations
+
+- WITS averages are from 2023 for most countries and older for some. They leave out chapter 99 duties and later retaliation.
+- Averages hide peaks inside a product group.
+- Exemption lists are not read. The share of goods covered is an assumption (50% to 100%) with no source.
+- The scenario uses country-wide duties only. Duties on product lists (steel, vehicles, wood, chips) are listed, not modelled.
+- Where two country-wide headings name one country (Brazil), the larger is used; whether they add up is not settled.
+- "In force" means a stored document supports it and none ends it. Court rulings appear only if a Federal Register document
+  reports them.
+- Long Federal Register documents are cut at 24,000 characters, before their annexes.
+- First-round effects only: no supplier switching, exchange rates or supply chains.
+- Signing dates are used as event dates. Some actions were expected or announced earlier, and other news fell on the same days.
+- The mapping from product groups to industries, and the direction of each event, were set by hand.
+- Borders are Natural Earth's de facto borders and imply no position on any territory.
+
+## Licences
+
+Code by Victor Ashkar. Vendored D3, topojson-client and world-atlas keep their ISC licences in
+`tariffatlas/web/static/vendor`. Data terms are listed per dataset in `data/manifest.json`.
