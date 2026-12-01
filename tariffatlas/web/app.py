@@ -12,6 +12,7 @@ from ..store import US, WORLD, default_store
 from . import mapdata
 from .csvfile import csv_response
 from .customs_pages import customs_pages
+from .diversion_pages import diversion_pages
 from .formatting import day_text, dollars, fixed, money, pct
 from .inputs import read_points
 
@@ -32,6 +33,7 @@ def create_app(store=None, news=None):
     app.jinja_env.globals.update(industry_names=NAMES, disclaimer=analysis.DISCLAIMER)
 
     app.register_blueprint(customs_pages(store))
+    app.register_blueprint(diversion_pages(store))
 
     def country_or_404(iso3):
         place = store.find_country(iso3)

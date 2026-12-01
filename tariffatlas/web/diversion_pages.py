@@ -1,0 +1,68 @@
+"""Page and export on where lost trade goes."""
+from flask import Blueprint, Response, abort, render_template, request
+
+from .. import charts, diversion, trade_shift
+from .csvfile import csv_response
+from .formatting import money
+from .inputs import read_number, read_points
+
+NAMES = {"single": "One elasticity", "ces": "Two-level CES", "smart": "SMART"}
+
+
+def settings(args):
+    """Keyword arguments for trade_shift.run; ValueError carries a message for the page."""
+    return {"points": read_points(args.get("points")),
+            "coverage": read_number(args.get("coverage"), "share of goods covered, in percent", 0, 100, 75.0) / 100,
+            "sigma": read_number(args.get("sigma"), "elasticity between origins", 0, 10, diversion.SIGMA),
+            "eta": read_number(args.get("eta"), "elasticity of the product group", 0, 10, diversion.ETA)}
+
+
+def totals_chart(totals):
+    """Losses and gains as bars of size, so each label carries its own direction."""
+    rows = []
+    for method, row in totals.items():
+        rows.append(("%s: lost" % NAMES[method], -row["target"]))
+        if row["rest"] > 0:
+            rows.append(("%s: gained elsewhere" % NAMES[method], row["rest"]))
+    return charts.bars("Sales lost by the country and gained by other origins", rows, money)
+
+
+def diversion_pages(store):
+    pages = Blueprint("diversion", __name__)
+
+    def country_or_404(iso3):
+        place = store.find_country(iso3)
+        if place is None or place["iso3"] == "USA":
+            abort(404)
+        return place
+
+    @pages.get("/diversion/<iso3>")
+    def page(iso3):
+        place, error = country_or_404(iso3), None
+        try:
+            chosen = settings(request.args)
+        except ValueError as exc:
+            chosen, error = settings({}), str(exc)
+        result = trade_shift.run(store, place["iso3"], **chosen)
+        moved = not result["problem"] and result["totals"]["single"]["target"] < 0
+        return render_template("diversion.html", place=place, result=result, error=error, names=NAMES,
+                               args=request.args, moved=moved, chart=totals_chart(result["totals"]) if moved else "",
+                               notes=store.notes(place["iso3"]))
+
+    @pages.get("/export/diversion/<iso3>.csv")
+    def export(iso3):
+        iso3 = country_or_404(iso3)["iso3"]
+        try:
+            result = trade_shift.run(store, iso3, **settings(request.args))
+        except ValueError as exc:
+            return Response(str(exc), status=400, mimetype="text/plain")
+        if result["problem"]:
+            return Response(result["problem"], status=404, mimetype="text/plain")
+        rows = [[g["group"], round(g["imports"]), round(g["share"], 4), round(g["extra"] * 100, 4), method,
+                 round(g[method]["target"]), round(g[method]["rest"]), g[method]["capped"], result["basis"]]
+                for g in result["groups"] for method in diversion.METHODS]
+        return csv_response("diversion_%s.csv" % iso3, [
+            "product_group", "imports_usd", "share_of_us_imports", "extra_points_after_coverage", "method",
+            "change_for_country_usd", "change_for_others_usd", "capped", "scenario"], rows)
+
+    return pages
