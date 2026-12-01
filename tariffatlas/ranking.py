@@ -17,8 +17,8 @@ def row_for(store, iso3, points=None):
     table = store.table(US, iso3)
     if table is None or not table.has_rates:
         return dict(row, missing=store.gap(US, iso3))
-    groups, _ = analysis.build_groups(table, kind, duty)
-    row["before"] = sum(g["imports"] for g in groups)
+    groups, _ = analysis.build_groups(table, kind, duty, analysis.excepted_groups(heading))
+    row["before"] = analysis.total_sales(table)
     row["lost_sales"] = impact.central(groups, impact.US_IMPORTS)["lost_sales"]
     gdp = store.economy_figure(iso3, "gdp_usd")
     if gdp:

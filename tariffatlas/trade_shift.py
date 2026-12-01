@@ -3,10 +3,10 @@ from . import analysis, diversion
 from .store import US, WORLD
 
 
-def markets_for(store, iso3, kind, points, coverage):
+def markets_for(store, iso3, kind, points, coverage, excepted=None):
     """([(group, Market)], [(group, reason)]) for US imports from one country."""
     inbound, world = store.table(US, iso3), store.table(US, WORLD)
-    groups, skipped = analysis.build_groups(inbound, kind, points)
+    groups, skipped = analysis.build_groups(inbound, kind, points, excepted)
     markets = []
     for g in groups:
         row = world.rows[g["group"]]
@@ -26,8 +26,8 @@ def run(store, iso3, points=None, coverage=0.75, sigma=diversion.SIGMA, eta=dive
     inbound = store.table(US, iso3)
     if inbound is None or not inbound.has_rates:
         return {"problem": "Not calculated: %s." % store.gap(US, iso3)}
-    _, kind, points, basis = analysis.starting_duty(store, iso3, points)
-    markets, skipped = markets_for(store, iso3, kind, points, coverage)
+    heading, kind, points, basis = analysis.starting_duty(store, iso3, points)
+    markets, skipped = markets_for(store, iso3, kind, points, coverage, analysis.excepted_groups(heading))
     groups = sorted(({"group": name, "imports": m.target, "share": m.target / (m.target + m.rest), "extra": m.extra,
                       **{method: values for method, values in diversion.compare([m], sigma, eta).items()}}
                      for name, m in markets), key=lambda g: g["ces"]["target"])

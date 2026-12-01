@@ -111,3 +111,17 @@ def test_exceptions_written_for_the_country_are_reported_with_its_heading(store)
     canada = analysis.analyse(store, "CAN", draws=10)
     assert [h["htsno"] for h in canada["exceptions"]] == ["9903.05.93"]
     assert analysis.analyse(store, "CAN", points=5.0, draws=10)["exceptions"] == []
+
+
+def test_metals_are_outside_the_country_wide_action_and_inside_a_rate_you_enter(store):
+    live, typed = analysis.analyse(store, "CHN", draws=10), analysis.analyse(store, "CHN", points=12.5, draws=10)
+    assert "9903.05.90" in dict(live["imports"]["skipped"])["Metals"]
+    assert "Metals" in {g["group"] for g in typed["imports"]["groups"]}
+    metals = next(g["lost_sales"] for g in typed["imports"]["groups"] if g["group"] == "Metals")
+    assert typed["imports"]["central"]["lost_sales"] - live["imports"]["central"]["lost_sales"] == pytest.approx(metals)
+
+
+def test_exposure_to_gdp_counts_all_sales_even_the_excepted_ones(store):
+    china = analysis.analyse(store, "CHN", draws=10)
+    sales = sum(r["import_kusd"] for r in store.table("USA", "CHN").products()) * 1000
+    assert china["exposure_share_gdp"] == pytest.approx(sales / store.economy_figure("CHN", "gdp_usd")["value"])

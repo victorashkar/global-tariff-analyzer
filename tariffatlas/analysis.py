@@ -1,6 +1,6 @@
 """Turns the stored figures for one country into a scenario, its effects and who is exposed."""
 from . import impact
-from .customs.stacking import named_exceptions
+from .customs.stacking import SECTION_232_EXCEPTION, named_exceptions
 from .store import US
 
 # Which French-library industry makes, sells or uses each WITS product group in the US.
@@ -53,12 +53,29 @@ def usable_rate(row):
     return None, None
 
 
-def build_groups(table, kind, points):
+def excepted_groups(heading):
+    """{product group: reason} that the heading's own action does not reach.
+
+    The exception for section 232 goods covers articles of steel, aluminum and copper, which
+    are nearly all of the WITS group Metals. It also covers vehicles and wood products, but
+    the groups Transportation and Wood hold much else (aircraft, pulp, paper) and stay in.
+    """
+    number = SECTION_232_EXCEPTION.get(heading["program"]["id"]) if heading else None
+    if number is None:
+        return {}
+    return {"Metals": "heading %s keeps steel, aluminum and copper goods out of this action; they pay "
+                      "section 232 duties instead" % number}
+
+
+def build_groups(table, kind, points, excepted=None):
     """(groups for the model, [(group, reason)] left out)."""
+    excepted = excepted or {}
     groups, skipped = [], []
     for row in table.products():
         rate, measure = usable_rate(row)
-        if not row["import_kusd"]:
+        if row["group"] in excepted:
+            skipped.append((row["group"], excepted[row["group"]]))
+        elif not row["import_kusd"]:
             skipped.append((row["group"], "no trade reported"))
         elif rate is None:
             skipped.append((row["group"], "no tariff average reported"))
@@ -68,6 +85,11 @@ def build_groups(table, kind, points):
                            "old_rate": rate / 100, "extra_rate": extra / 100,
                            "extra_points": extra, "measure": measure})
     return groups, skipped
+
+
+def total_sales(table):
+    """Dollars over every product group, whether or not the scenario reaches it."""
+    return 1000 * sum(row["import_kusd"] or 0.0 for row in table.products())
 
 
 def run(groups, ranges, draws):
@@ -117,12 +139,12 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000):
 
     inbound, outbound = store.table(US, iso3), store.table(iso3, US)
     if inbound is not None and inbound.has_rates:
-        groups, skipped = build_groups(inbound, kind, points)
+        groups, skipped = build_groups(inbound, kind, points, excepted_groups(heading))
         out["imports"] = dict(run(groups, impact.US_IMPORTS, draws), skipped=skipped,
                               citation=store.citation(inbound))
         gdp = store.economy_figure(iso3, "gdp_usd")
         if gdp:
-            out["exposure_share_gdp"] = out["imports"]["before"] / gdp["value"]
+            out["exposure_share_gdp"] = total_sales(inbound) / gdp["value"]
             out["lost_share_gdp"] = out["imports"]["central"]["lost_sales"] / gdp["value"]
             out["gdp"] = gdp
     else:
