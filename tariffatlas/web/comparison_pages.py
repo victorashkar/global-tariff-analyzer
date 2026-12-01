@@ -46,7 +46,8 @@ def comparison_pages(store):
         except ValueError as exc:
             return Response(str(exc), status=400, mimetype="text/plain")
         header = ["iso3", "name", "kind", "points", "basis", "before", "lost_sales", "lost_share", "exposure", "missing"]
-        return csv_response("ranking.csv", header, [[r[name] for name in header] for r in have + lack])
+        return csv_response("ranking.csv", header + ["own_exceptions"], [
+            [r[name] for name in header] + [" ".join(r["exceptions"])] for r in have + lack])
 
     def profile(iso3):
         """The figures of one country that the side-by-side page shows, each with its reason when missing."""

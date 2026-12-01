@@ -67,3 +67,19 @@ def test_headings_that_cannot_apply_are_refused(store, options):
 def test_every_layer_has_a_reason(store):
     for iso3 in store.countries:
         assert all(layer.why for layer in stacking.layers(store, iso3, 3.0))
+
+
+def test_exceptions_written_for_one_country(store):
+    def numbers(iso3):
+        return [h["htsno"] for h in stacking.named_exceptions(store, iso3)]
+    assert numbers("CAN") == ["9903.05.93"] and numbers("MEX") == ["9903.05.94"]
+    assert numbers("FRA") == ["9903.05.97"]                  # through the European Union
+    assert numbers("CHN") == [] and numbers("ALB") == []
+
+
+def test_every_total_country_wide_heading_has_a_twin_that_nobody_can_claim(store):
+    twins = {"DEU": "9903.05.38", "JPN": "9903.05.48", "KOR": "9903.05.70", "CHE": "9903.05.73", "TWN": "9903.05.75"}
+    for iso3, number in twins.items():
+        assert store.country_wide(iso3)[0]["kind"] == "total"
+        with pytest.raises(stacking.StackingError):
+            stacking.layers(store, iso3, 0.0, exception=number)

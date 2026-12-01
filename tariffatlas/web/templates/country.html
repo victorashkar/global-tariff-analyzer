@@ -47,6 +47,7 @@
 {% if error %}<p class="error" role="alert">{{ error }} The starting scenario is shown.</p>{% endif %}
 <p>Scenario: {{ '%g'|format(result.points) }} points ({{ 'in total, absorbing the ordinary rate' if result.kind == 'total' else 'on top of the ordinary rate' }}); basis: {{ result.basis }}.
 {% for h in result.other_headings %}Heading {{ h.htsno }} ({{ h.general }}) also covers the country's goods in general. The stored text does not settle whether the two add up, so the larger one is used. {% endfor %}</p>
+{% if result.exceptions %}<p class="note">The schedule has {{ result.exceptions|length }} exception heading{{ 's' if result.exceptions|length > 1 }} written for {{ place.name }} in particular ({% for h in result.exceptions %}<a href="{{ h.url }}" rel="noopener">{{ h.htsno }}</a>{{ ', ' if not loop.last }}{% endfor %}). The goods it frees are in the notes, which this project does not read, so the effects below can be much too large.</p>{% endif %}
 <p>This model leaves other suppliers out. <a href="/diversion/{{ place.iso3 }}?points={{ args.get('points', '')|urlencode }}">See where US buyers might go instead</a>, with two more methods.</p>
 {% for p in result.problems %}<p class="missing">{{ p }}</p>{% endfor %}
 {% for side, title, seller in [('imports', 'US imports from ' ~ place.name, place.name ~ "'s exporters"), ('exports', 'US exports to ' ~ place.name, 'US exporters')] %}

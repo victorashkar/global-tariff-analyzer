@@ -38,3 +38,10 @@ def test_compare_every_country_with_one_that_has_everything(browser, store):
 @pytest.mark.parametrize("query", ["a=XXX&b=CHN", "a=USA&b=CHN", "a=&b=CHN"])
 def test_wrong_countries_are_explained(browser, query):
     assert "Choose two countries" in browser.text("/compare?" + query, 400)
+
+
+def test_countries_with_their_own_exceptions_are_marked(browser):
+    assert "can be much too large" in browser.text("/country/CAN")
+    assert "can be much too large" not in browser.text("/country/CHN")
+    marked = {r["iso3"]: r["own_exceptions"] for r in browser.rows("/export/ranking.csv")}
+    assert marked["MEX"] == "9903.05.94" and marked["CHN"] == ""

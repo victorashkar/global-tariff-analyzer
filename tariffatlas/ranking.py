@@ -1,5 +1,6 @@
 """Every country under the same question: how much of its trade with the US is exposed?"""
 from . import analysis, impact
+from .customs.stacking import named_exceptions
 from .store import US
 
 ORDERS = {"lost_sales": "sales lost, dollars", "lost_share": "sales lost, share of GDP",
@@ -9,9 +10,10 @@ ORDERS = {"lost_sales": "sales lost, dollars", "lost_share": "sales lost, share 
 
 def row_for(store, iso3, points=None):
     """One country's line; `missing` says why there is no result."""
-    _, kind, duty, basis = analysis.starting_duty(store, iso3, points)
+    heading, kind, duty, basis = analysis.starting_duty(store, iso3, points)
     row = {"iso3": iso3, "name": store.name(iso3), "kind": kind, "points": duty, "basis": basis, "before": None,
-           "lost_sales": None, "lost_share": None, "exposure": None, "missing": ""}
+           "lost_sales": None, "lost_share": None, "exposure": None, "missing": "",
+           "exceptions": [h["htsno"] for h in named_exceptions(store, iso3)] if heading else []}
     table = store.table(US, iso3)
     if table is None or not table.has_rates:
         return dict(row, missing=store.gap(US, iso3))

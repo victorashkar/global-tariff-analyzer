@@ -16,6 +16,7 @@ from ..impact import effective_extra
 
 SECTION_232_EXCEPTION = {"s301-brazil": "9903.05.07", "s301-forced-labor": "9903.05.90"}
 EXCEPTED_LISTS = frozenset(["s232-metals", "s232-autos", "s232-trucks", "s232-wood", "s232-pharma", "s232-chips"])
+TOTAL_TWIN = "rate of duty under column 1 equal to or greater than"
 TWO_HEADINGS = ("largest", "add")
 
 
@@ -41,11 +42,18 @@ def product_list_choices(store, iso3):
 
 
 def exception_choices(store, iso3):
-    """Exception headings of the country-wide actions on this origin."""
+    """Exception headings of the country-wide actions on this origin. The twin of a total
+    heading, for goods whose ordinary duty is already as high, is not one: nobody claims it."""
     programs = {h["program"]["id"] for h in store.country_wide(iso3)}
     return [h for h in store.headings
             if h["kind"] == "none" and h["program"]["id"] in programs and h["program"]["status"] == "in force"
-            and (not h["countries"] or store.applies_to(h, iso3))]
+            and TOTAL_TWIN not in h["description"] and (not h["countries"] or store.applies_to(h, iso3))]
+
+
+def named_exceptions(store, iso3):
+    """Exceptions of the country-wide actions written for this origin in particular, such as
+    9903.05.93 for Canada. Their goods lists are in the notes, which this project does not read."""
+    return [h for h in exception_choices(store, iso3) if h["countries"]]
 
 
 def _pick(choices, htsno, what):

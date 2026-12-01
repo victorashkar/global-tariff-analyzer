@@ -12,12 +12,13 @@ def row(group, imports, ahs=None, simple=None):
 
 class FakeStore:
     def __init__(self, heading=None, tables=None, gdp=None):
-        self.headings = [heading] if heading else []
+        self.headings = []
+        self.wide = [heading] if heading else []
         self.tables = tables or {}
         self.gdp = gdp
 
     def country_wide(self, iso3):
-        return self.headings
+        return self.wide
 
     def table(self, reporter, partner):
         return self.tables.get((reporter, partner))
@@ -60,7 +61,7 @@ def test_total_heading_adds_only_the_difference():
 
 
 def test_scenario_uses_the_live_heading_and_reports_gdp_share():
-    heading = {"htsno": "9903.05.31", "kind": "additive", "points": 12.5}
+    heading = {"htsno": "9903.05.31", "kind": "additive", "points": 12.5, "program": {"id": "x"}}
     store = FakeStore(heading, {("USA", "CHN"): table("USA", "CHN", row("Metals", 100.0, 0.0))}, gdp=1e6)
     result = analysis.analyse(store, "CHN", draws=50)
     assert result["points"] == 12.5 and "9903.05.31" in result["basis"]
@@ -69,7 +70,7 @@ def test_scenario_uses_the_live_heading_and_reports_gdp_share():
 
 
 def test_a_rate_you_enter_replaces_the_heading():
-    heading = {"htsno": "x", "kind": "total", "points": 12.5}
+    heading = {"htsno": "x", "kind": "total", "points": 12.5, "program": {"id": "x"}}
     result = analysis.analyse(FakeStore(heading), "CHN", points=30, draws=10)
     assert (result["kind"], result["points"], result["heading"]) == ("additive", 30, None)
 
@@ -81,8 +82,8 @@ def test_no_heading_means_zero_and_says_so():
 
 def test_the_larger_of_two_headings_is_used_and_the_other_is_listed():
     store = FakeStore()
-    store.headings = [{"htsno": "a", "kind": "additive", "points": 12.5},
-                      {"htsno": "b", "kind": "additive", "points": 25.0}]
+    store.wide = [{"htsno": "a", "kind": "additive", "points": 12.5, "program": {"id": "x"}},
+                      {"htsno": "b", "kind": "additive", "points": 25.0, "program": {"id": "x"}}]
     result = analysis.analyse(store, "BRA", draws=10)
     assert result["points"] == 25.0
     assert [h["htsno"] for h in result["other_headings"]] == ["a"]
@@ -104,3 +105,9 @@ def test_starting_duty_is_the_live_heading_unless_a_rate_is_entered(store):
     assert analysis.starting_duty(store, "JPN", None)[1:] == ("total", 12.5, "heading 9903.05.49")
     assert analysis.starting_duty(store, "JPN", 30.0) == (None, "additive", 30.0, "rate you entered")
     assert analysis.starting_duty(store, "ALB", None)[:3] == (None, "additive", 0.0)
+
+
+def test_exceptions_written_for_the_country_are_reported_with_its_heading(store):
+    canada = analysis.analyse(store, "CAN", draws=10)
+    assert [h["htsno"] for h in canada["exceptions"]] == ["9903.05.93"]
+    assert analysis.analyse(store, "CAN", points=5.0, draws=10)["exceptions"] == []

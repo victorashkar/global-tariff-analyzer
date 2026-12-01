@@ -1,5 +1,6 @@
 """Turns the stored figures for one country into a scenario, its effects and who is exposed."""
 from . import impact
+from .customs.stacking import named_exceptions
 from .store import US
 
 # Which French-library industry makes, sells or uses each WITS product group in the US.
@@ -106,6 +107,7 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000):
     """Scenario for one country. points=None uses the live country-wide heading."""
     heading, kind, points, basis = starting_duty(store, iso3, points)
     out = {"iso3": iso3, "kind": kind, "points": points, "basis": basis, "heading": heading,
+           "exceptions": named_exceptions(store, iso3) if heading else [],
            "other_headings": [h for h in store.country_wide(iso3) if h is not heading],
            "retaliation": retaliation, "imports": None, "exports": None, "problems": [],
            "disclaimer": DISCLAIMER, "exposure_share_gdp": None, "lost_share_gdp": None}
