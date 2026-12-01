@@ -22,8 +22,9 @@ def totals_chart(totals):
     rows = []
     for method, row in totals.items():
         rows.append(("%s: lost" % NAMES[method], -row["target"]))
-        if row["rest"] > 0:
-            rows.append(("%s: gained elsewhere" % NAMES[method], row["rest"]))
+        if abs(row["rest"]) >= 0.5:
+            word = "gained" if row["rest"] > 0 else "lost"
+            rows.append(("%s: %s elsewhere" % (NAMES[method], word), abs(row["rest"])))
     return charts.bars("Sales lost by the country and gained by other origins", rows, money)
 
 

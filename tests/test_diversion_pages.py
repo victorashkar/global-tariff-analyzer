@@ -39,3 +39,14 @@ def test_export_adds_up_to_the_page_total(browser, store):
     rows = browser.rows("/export/diversion/CHN.csv?points=25")
     total = sum(float(r["change_for_country_usd"]) for r in rows if r["method"] == "ces")
     assert total == pytest.approx(trade_shift.run(store, "CHN", points=25)["totals"]["ces"]["target"], abs=20)
+
+
+@pytest.mark.parametrize("query,words", [("", "softens its own loss"), ("?sigma=1&eta=2", "costs the other origins sales"),
+                                         ("?sigma=2&eta=2", "gives the one-elasticity result")])
+def test_the_explanation_follows_the_elasticities(browser, query, words):
+    assert words in browser.text("/diversion/CHN" + query)
+
+
+def test_losses_elsewhere_are_not_drawn_as_gains(browser):
+    html = browser.text("/diversion/CHN?sigma=1&eta=2")
+    assert "Two-level CES: lost elsewhere" in html and "Two-level CES: gained elsewhere" not in html
