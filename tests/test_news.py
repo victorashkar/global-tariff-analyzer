@@ -86,3 +86,12 @@ def test_one_broken_feed_leaves_the_others_up():
 
 def test_sources_without_a_free_feed_are_named_as_stubs():
     assert all(s["why"] for s in news.STUBS)
+
+
+def test_headlines_are_newest_first_whatever_order_the_feed_uses():
+    rss = """<rss><channel>
+    <item><title>Old tariff</title><pubDate>Mon, 20 Jul 2009 10:00:00 +0000</pubDate></item>
+    <item><title>New tariff</title><pubDate>Tue, 24 Nov 2026 10:00:00 +0000</pubDate></item>
+    </channel></rss>"""
+    feed = news.NewsDesk(fetch=lambda url: rss).read(news.FEEDS[1])
+    assert [i["title"] for i in feed["items"]] == ["New tariff", "Old tariff"]

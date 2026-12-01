@@ -90,7 +90,8 @@ class NewsDesk:
         text = self._fetch(feed_url(feed))
         items = parse_rss(text) if feed["kind"] == "rss" else parse_fedreg(text)
         relevant = [i for i in items if RELEVANT.search(i["title"] + " " + i["summary"])]
-        return relevant[:LIMIT]
+        # Feeds are not always in date order; undated items go last.
+        return sorted(relevant, key=lambda i: i["date"], reverse=True)[:LIMIT]
 
     def read(self, feed):
         now = self._clock()
