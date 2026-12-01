@@ -1,34 +1,38 @@
 # Roadmap
 
-Work for later sessions, most useful first. Each item should arrive with its tests.
+What a trade-compliance analyst or customs broker would still need, most useful first. Each item should arrive with
+its tests and its part of HOW_IT_WORKS.md.
 
-## Data
-- Read the exemption lists in the US notes (notes 50 and 52) and replace the coverage assumption where they can be matched.
-- Add HTS chapters 1 to 97 ordinary rates for a product search by code.
-- Add WITS bound rates and the share of duty-free lines.
-- Keep earlier refreshes as dated snapshots and show what changed between two dates.
-- Read the part of long Federal Register documents that is cut at 24,000 characters, starting with the annex text.
-- Find and cite partner measures against the US (retaliation) from WTO notifications.
-- Settle the stacking question for countries with two country-wide headings from the schedule notes.
+## 1. What will this shipment cost? (nothing here yet)
+- Customs value from the sale terms: additions and deductions, and the FOB basis against the CIF basis.
+- Ordinary duty as it is written in column 1: ad valorem, specific and compound rates.
+- Chapter 99 duties on top, with the rule that keeps section 232 goods out of the country-wide section 301 duties.
+- Merchandise processing fee with its floor and cap, and harbor maintenance fee.
+- A worksheet that shows every step, a form, a CSV of many shipments with an error for each bad row, and exports.
+- The same product priced from several origins.
 
-## Map
-- Arc lines for the largest US trade flows of a chosen country.
-- Two-finger zoom and arrow-key movement.
-- Compare two countries side by side.
-- A time slider for WITS years.
+## 2. Where does lost trade go? (one model only)
+- A two-level CES model and the SMART formulas next to the single-elasticity one, with when each is right.
 
-## Analysis
-- Product-list duties (metals, vehicles, wood, chips) as scenario parts, with the trade they really cover.
-- Supplier switching: a second elasticity between origins.
-- Event study on the 49-industry files, and a placebo test on random dates.
-- A correction for testing many industries at once, shown next to t.
+## 3. What does a tariff average hide?
+- Spread across product groups, the welfare-weighted average, tariff escalation and effective protection.
 
-## Chatbot
-- Questions about two countries at once, and follow-up questions.
-- Fix the recorded misses (see benchmarks/results.json) on a new question set, so the old one stays a fair record.
-- Optional language model for wording only, off by default, and never a source of figures.
+## 4. Is the event-study result luck?
+- p-values, a correction for testing many industries, and rank tests that do not assume normal returns.
 
-## Engineering
+## 5. Comparing
+- Two countries side by side, and all countries ranked by exposure.
+
+## 6. Data
+- Read the exemption lists in the US notes (notes 50 and 52) and replace the coverage assumption where they match.
+- HTS chapters 1 to 97, so that the ordinary rate is looked up by code and not typed in.
+- WITS bound rates and the share of duty-free lines.
+- Dated snapshots of each refresh, and what changed between two dates.
+- The annexes of long Federal Register documents, now cut at 24,000 characters.
+- Partner measures against the US from WTO notifications.
+
+## 7. Later
+- Product-list duties as scenario parts, with the trade they really cover.
+- Question box: two countries at once; a new question set before any recorded miss is fixed.
+- Map: arrow keys, two-finger zoom, trade-flow lines.
 - Browser tests that click the map.
-- A scheduled job that checks whether the HTS release changed.
-- Type hints checked in CI.
