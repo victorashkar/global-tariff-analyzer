@@ -15,9 +15,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tariffatlas import countries                                        # noqa: E402
+from tariffatlas import countries, events                                # noqa: E402
 from tariffatlas.paths import DATA, ROOT                                 # noqa: E402
-from tariffatlas.sources import fedreg, hts, http, wits, worldbank       # noqa: E402
+from tariffatlas.sources import fedreg, french, hts, http, wits, worldbank  # noqa: E402
 
 ATLAS = ROOT / "tariffatlas" / "web" / "static" / "vendor" / "countries-50m.json"
 MANIFEST = DATA / "manifest.json"
@@ -163,8 +163,37 @@ def refresh_worldbank(log=print):
            records=len(rows), gaps=sum(r["gdp_usd"] == "" for r in rows), licence="CC BY 4.0")
 
 
+def refresh_events(log=print):
+    """Compute the event study. Raw returns stay in memory; only results are stored."""
+    documents = {d["document_number"]: d for d in map(
+        json.loads, (DATA / "federal_register" / "documents.jsonl").read_text().splitlines())}
+    listed = json.loads((DATA / "events.json").read_text())["events"]
+    dates, industries, market = french.fetch()
+    out = {"data_through": int(dates[-1]), "window": list(events.WINDOW),
+           "estimation_days": events.ESTIMATION_DAYS, "gap_days": events.GAP_DAYS,
+           "directions": {}, "events": []}
+    for direction in ("raise", "ease"):
+        days = [documents[e["document"]]["signing_date"] for e in listed if e["direction"] == direction]
+        out["directions"][direction] = events.study(dates, industries, market, days)
+    for item in listed:
+        document = documents[item["document"]]
+        index = events.event_index(dates, document["signing_date"])
+        cars = {}
+        if index is not None:
+            for name, series in industries.items():
+                result = events.abnormal(dates, series, market, index)
+                cars[name] = result and {"car": round(result["car"], 3), "t": round(result["t"], 2)}
+        out["events"].append(dict(item, signed=document["signing_date"], url=document["html_url"],
+                                  trading_day=None if index is None else int(dates[index]), cars=cars))
+    write_json(DATA / "markets" / "event_study.json", out)
+    record("events", source="Computed from the Kenneth R. French data library (12 industry portfolios, daily)",
+           url=french.LIBRARY_URL, files=["data/markets/event_study.json"], records=len(listed),
+           gaps=sum(e["trading_day"] is None for e in out["events"]),
+           licence="Returns copyright E. F. Fama and K. R. French; only computed results are stored")
+
+
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "hts": refresh_hts,
-         "fedreg": refresh_fedreg, "worldbank": refresh_worldbank}
+         "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "events": refresh_events}
 
 
 def main(argv):

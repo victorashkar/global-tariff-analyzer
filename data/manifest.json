@@ -9,6 +9,17 @@
   "source": "World Bank WITS country metadata",
   "url": "https://wits.worldbank.org/API/V1/wits/datasource/tradestats-tariff/country/ALL"
  },
+ "events": {
+  "files": [
+   "data/markets/event_study.json"
+  ],
+  "gaps": 0,
+  "licence": "Returns copyright E. F. Fama and K. R. French; only computed results are stored",
+  "records": 27,
+  "retrieved": "2026-12-01",
+  "source": "Computed from the Kenneth R. French data library (12 industry portfolios, daily)",
+  "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html"
+ },
  "hts": {
   "files": [
    "data/hts/chapter99.json"

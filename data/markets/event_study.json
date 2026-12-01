@@ -1,0 +1,1787 @@
+{
+ "data_through": 20260930,
+ "directions": {
+  "ease": {
+   "industries": {
+    "BusEq": {
+     "events": 9,
+     "mean_car": 0.1808404603950023,
+     "se": 0.3137143100636105,
+     "share_negative": 0.4444444444444444,
+     "t": 0.5764495102513304
+    },
+    "Chems": {
+     "events": 9,
+     "mean_car": 0.3457417351534002,
+     "se": 0.49478136092616604,
+     "share_negative": 0.4444444444444444,
+     "t": 0.6987767981118304
+    },
+    "Durbl": {
+     "events": 9,
+     "mean_car": -0.23067945023362713,
+     "se": 0.7615577979562226,
+     "share_negative": 0.5555555555555556,
+     "t": -0.30290471826655435
+    },
+    "Enrgy": {
+     "events": 9,
+     "mean_car": 0.24250117993961245,
+     "se": 0.7010986483686916,
+     "share_negative": 0.4444444444444444,
+     "t": 0.34588738760780874
+    },
+    "Hlth": {
+     "events": 9,
+     "mean_car": -0.15871056939301242,
+     "se": 0.5557169685686748,
+     "share_negative": 0.4444444444444444,
+     "t": -0.28559604685419854
+    },
+    "Manuf": {
+     "events": 9,
+     "mean_car": 0.4963631945277254,
+     "se": 0.24756183046620728,
+     "share_negative": 0.2222222222222222,
+     "t": 2.00500696570621
+    },
+    "Money": {
+     "events": 9,
+     "mean_car": -0.3076048016342991,
+     "se": 0.3753146682372724,
+     "share_negative": 0.6666666666666666,
+     "t": -0.8195917390572984
+    },
+    "NoDur": {
+     "events": 9,
+     "mean_car": -0.048171621511773774,
+     "se": 0.4383165605966212,
+     "share_negative": 0.5555555555555556,
+     "t": -0.1099014407445711
+    },
+    "Other": {
+     "events": 9,
+     "mean_car": -0.19339097534584035,
+     "se": 0.30615968014529443,
+     "share_negative": 0.6666666666666666,
+     "t": -0.6316670283103988
+    },
+    "Shops": {
+     "events": 9,
+     "mean_car": -0.24937882117894133,
+     "se": 0.5013840631410531,
+     "share_negative": 0.5555555555555556,
+     "t": -0.49738082941177214
+    },
+    "Telcm": {
+     "events": 9,
+     "mean_car": 0.16369974877969856,
+     "se": 0.511672601454401,
+     "share_negative": 0.4444444444444444,
+     "t": 0.3199306515814822
+    },
+    "Utils": {
+     "events": 9,
+     "mean_car": -0.597414765730409,
+     "se": 0.32994192636873576,
+     "share_negative": 0.7777777777777778,
+     "t": -1.8106664172856635
+    }
+   },
+   "outside_data": 0,
+   "used_days": [
+    20250306,
+    20250429,
+    20250512,
+    20250616,
+    20250904,
+    20251104,
+    20251114,
+    20251120,
+    20260601
+   ]
+  },
+  "raise": {
+   "industries": {
+    "BusEq": {
+     "events": 17,
+     "mean_car": -0.003202040102193973,
+     "se": 0.16587442557752505,
+     "share_negative": 0.47058823529411764,
+     "t": -0.019304001150541615
+    },
+    "Chems": {
+     "events": 17,
+     "mean_car": 0.17441210937348886,
+     "se": 0.3144936254896986,
+     "share_negative": 0.5294117647058824,
+     "t": 0.5545807458002096
+    },
+    "Durbl": {
+     "events": 17,
+     "mean_car": -1.6488608993285268,
+     "se": 1.1097185366666444,
+     "share_negative": 0.7058823529411765,
+     "t": -1.4858370342099088
+    },
+    "Enrgy": {
+     "events": 17,
+     "mean_car": 0.06644528856601038,
+     "se": 0.5910348804947793,
+     "share_negative": 0.4117647058823529,
+     "t": 0.11242194117272121
+    },
+    "Hlth": {
+     "events": 17,
+     "mean_car": -0.006925089287658944,
+     "se": 0.39236431821412593,
+     "share_negative": 0.47058823529411764,
+     "t": -0.017649640821517563
+    },
+    "Manuf": {
+     "events": 17,
+     "mean_car": -0.17056352119992071,
+     "se": 0.3352223337295633,
+     "share_negative": 0.5882352941176471,
+     "t": -0.5088071528596924
+    },
+    "Money": {
+     "events": 17,
+     "mean_car": -0.15613372062853037,
+     "se": 0.20679110182479576,
+     "share_negative": 0.5882352941176471,
+     "t": -0.7550311364983926
+    },
+    "NoDur": {
+     "events": 17,
+     "mean_car": 0.5498471161823498,
+     "se": 0.37101220511403254,
+     "share_negative": 0.35294117647058826,
+     "t": 1.4820189433211541
+    },
+    "Other": {
+     "events": 17,
+     "mean_car": 0.19773818682739155,
+     "se": 0.15416703701297502,
+     "share_negative": 0.5294117647058824,
+     "t": 1.282622995541839
+    },
+    "Shops": {
+     "events": 17,
+     "mean_car": 0.204222740082396,
+     "se": 0.22611614261359397,
+     "share_negative": 0.47058823529411764,
+     "t": 0.9031762956941503
+    },
+    "Telcm": {
+     "events": 17,
+     "mean_car": 0.6089541824867101,
+     "se": 0.31590837164656826,
+     "share_negative": 0.35294117647058826,
+     "t": 1.9276291391479659
+    },
+    "Utils": {
+     "events": 17,
+     "mean_car": 0.11040515342996954,
+     "se": 0.2216317410540994,
+     "share_negative": 0.47058823529411764,
+     "t": 0.4981468489345129
+    }
+   },
+   "outside_data": 0,
+   "used_days": [
+    20250203,
+    20250210,
+    20250326,
+    20250402,
+    20250408,
+    20250603,
+    20250730,
+    20250806,
+    20250929,
+    20251017,
+    20260114,
+    20260402,
+    20260715,
+    20260720,
+    20260723,
+    20260806,
+    20260813
+   ]
+  }
+ },
+ "estimation_days": 120,
+ "events": [
+  {
+   "cars": {
+    "BusEq": {
+     "car": -0.002,
+     "t": -0.0
+    },
+    "Chems": {
+     "car": -0.336,
+     "t": -0.34
+    },
+    "Durbl": {
+     "car": -3.155,
+     "t": -0.86
+    },
+    "Enrgy": {
+     "car": 2.824,
+     "t": 1.72
+    },
+    "Hlth": {
+     "car": 0.648,
+     "t": 0.71
+    },
+    "Manuf": {
+     "car": -0.966,
+     "t": -1.18
+    },
+    "Money": {
+     "car": -0.622,
+     "t": -0.54
+    },
+    "NoDur": {
+     "car": -1.823,
+     "t": -1.95
+    },
+    "Other": {
+     "car": -0.326,
+     "t": -0.53
+    },
+    "Shops": {
+     "car": 1.286,
+     "t": 1.77
+    },
+    "Telcm": {
+     "car": 0.825,
+     "t": 0.75
+    },
+    "Utils": {
+     "car": -0.312,
+     "t": -0.25
+    }
+   },
+   "direction": "raise",
+   "document": "2025-02408",
+   "label": "First China duties, with Canada and Mexico orders the same day",
+   "signed": "2025-02-01",
+   "trading_day": 20250203,
+   "url": "https://www.federalregister.gov/documents/2025/02/07/2025-02408/imposing-duties-to-address-the-synthetic-opioid-supply-chain-in-the-peoples-republic-of-china"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": 0.316,
+     "t": 0.43
+    },
+    "Chems": {
+     "car": 1.215,
+     "t": 1.33
+    },
+    "Durbl": {
+     "car": -8.913,
+     "t": -2.43
+    },
+    "Enrgy": {
+     "car": 3.197,
+     "t": 1.96
+    },
+    "Hlth": {
+     "car": -0.587,
+     "t": -0.65
+    },
+    "Manuf": {
+     "car": 0.52,
+     "t": 0.64
+    },
+    "Money": {
+     "car": -1.224,
+     "t": -1.11
+    },
+    "NoDur": {
+     "car": 2.0,
+     "t": 2.15
+    },
+    "Other": {
+     "car": -0.352,
+     "t": -0.6
+    },
+    "Shops": {
+     "car": 0.694,
+     "t": 0.95
+    },
+    "Telcm": {
+     "car": 1.532,
+     "t": 1.4
+    },
+    "Utils": {
+     "car": 1.125,
+     "t": 0.88
+    }
+   },
+   "direction": "raise",
+   "document": "2025-02832",
+   "label": "Steel and aluminum duties restored and raised",
+   "signed": "2025-02-10",
+   "trading_day": 20250210,
+   "url": "https://www.federalregister.gov/documents/2025/02/18/2025-02832/adjusting-imports-of-aluminum-into-the-united-states"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": -1.311,
+     "t": -1.49
+    },
+    "Chems": {
+     "car": 2.557,
+     "t": 2.36
+    },
+    "Durbl": {
+     "car": -0.836,
+     "t": -0.22
+    },
+    "Enrgy": {
+     "car": 0.629,
+     "t": 0.35
+    },
+    "Hlth": {
+     "car": 0.131,
+     "t": 0.13
+    },
+    "Manuf": {
+     "car": 0.029,
+     "t": 0.03
+    },
+    "Money": {
+     "car": 0.46,
+     "t": 0.4
+    },
+    "NoDur": {
+     "car": 2.469,
+     "t": 2.16
+    },
+    "Other": {
+     "car": 0.813,
+     "t": 1.19
+    },
+    "Shops": {
+     "car": 1.154,
+     "t": 1.38
+    },
+    "Telcm": {
+     "car": 2.299,
+     "t": 1.68
+    },
+    "Utils": {
+     "car": 0.6,
+     "t": 0.42
+    }
+   },
+   "direction": "raise",
+   "document": "2025-05930",
+   "label": "25 percent on automobiles and parts",
+   "signed": "2025-03-26",
+   "trading_day": 20250326,
+   "url": "https://www.federalregister.gov/documents/2025/04/03/2025-05930/adjusting-imports-of-automobiles-and-automobile-parts-into-the-united-states"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": -0.212,
+     "t": -0.23
+    },
+    "Chems": {
+     "car": -0.414,
+     "t": -0.36
+    },
+    "Durbl": {
+     "car": 8.732,
+     "t": 2.14
+    },
+    "Enrgy": {
+     "car": -6.457,
+     "t": -3.46
+    },
+    "Hlth": {
+     "car": 1.095,
+     "t": 1.03
+    },
+    "Manuf": {
+     "car": -1.84,
+     "t": -2.03
+    },
+    "Money": {
+     "car": -0.322,
+     "t": -0.27
+    },
+    "NoDur": {
+     "car": 0.388,
+     "t": 0.32
+    },
+    "Other": {
+     "car": -0.151,
+     "t": -0.21
+    },
+    "Shops": {
+     "car": 0.384,
+     "t": 0.44
+    },
+    "Telcm": {
+     "car": -0.843,
+     "t": -0.59
+    },
+    "Utils": {
+     "car": 0.765,
+     "t": 0.53
+    }
+   },
+   "direction": "raise",
+   "document": "2025-06063",
+   "label": "Reciprocal duties on most countries",
+   "signed": "2025-04-02",
+   "trading_day": 20250402,
+   "url": "https://www.federalregister.gov/documents/2025/04/07/2025-06063/regulating-imports-with-a-reciprocal-tariff-to-rectify-trade-practices-that-contribute-to-large-and"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": 0.593,
+     "t": 0.59
+    },
+    "Chems": {
+     "car": 0.882,
+     "t": 0.71
+    },
+    "Durbl": {
+     "car": -5.464,
+     "t": -1.21
+    },
+    "Enrgy": {
+     "car": 2.199,
+     "t": 1.11
+    },
+    "Hlth": {
+     "car": -1.015,
+     "t": -0.88
+    },
+    "Manuf": {
+     "car": 1.557,
+     "t": 1.57
+    },
+    "Money": {
+     "car": -0.573,
+     "t": -0.44
+    },
+    "NoDur": {
+     "car": 1.17,
+     "t": 0.88
+    },
+    "Other": {
+     "car": 0.904,
+     "t": 1.15
+    },
+    "Shops": {
+     "car": -0.532,
+     "t": -0.56
+    },
+    "Telcm": {
+     "car": 0.748,
+     "t": 0.49
+    },
+    "Utils": {
+     "car": -0.04,
+     "t": -0.03
+    }
+   },
+   "direction": "raise",
+   "document": "2025-06378",
+   "label": "Higher reciprocal rate on China",
+   "signed": "2025-04-08",
+   "trading_day": 20250408,
+   "url": "https://www.federalregister.gov/documents/2025/04/14/2025-06378/amendment-to-reciprocal-tariffs-and-updated-duties-as-applied-to-low-value-imports-from-the-peoples"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": 0.717,
+     "t": 0.8
+    },
+    "Chems": {
+     "car": -0.223,
+     "t": -0.17
+    },
+    "Durbl": {
+     "car": -3.47,
+     "t": -1.04
+    },
+    "Enrgy": {
+     "car": -0.786,
+     "t": -0.4
+    },
+    "Hlth": {
+     "car": 0.253,
+     "t": 0.18
+    },
+    "Manuf": {
+     "car": 0.589,
+     "t": 0.68
+    },
+    "Money": {
+     "car": -0.686,
+     "t": -0.74
+    },
+    "NoDur": {
+     "car": -0.705,
+     "t": -0.53
+    },
+    "Other": {
+     "car": -0.159,
+     "t": -0.22
+    },
+    "Shops": {
+     "car": -0.388,
+     "t": -0.47
+    },
+    "Telcm": {
+     "car": -1.14,
+     "t": -0.74
+    },
+    "Utils": {
+     "car": -1.917,
+     "t": -1.36
+    }
+   },
+   "direction": "raise",
+   "document": "2025-10524",
+   "label": "Steel and aluminum duties doubled",
+   "signed": "2025-06-03",
+   "trading_day": 20250603,
+   "url": "https://www.federalregister.gov/documents/2025/06/09/2025-10524/adjusting-imports-of-aluminum-and-steel-into-the-united-states"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": 1.132,
+     "t": 1.28
+    },
+    "Chems": {
+     "car": -2.802,
+     "t": -2.13
+    },
+    "Durbl": {
+     "car": -1.772,
+     "t": -0.51
+    },
+    "Enrgy": {
+     "car": -1.841,
+     "t": -0.9
+    },
+    "Hlth": {
+     "car": -2.001,
+     "t": -1.44
+    },
+    "Manuf": {
+     "car": -0.495,
+     "t": -0.68
+    },
+    "Money": {
+     "car": -0.796,
+     "t": -0.88
+    },
+    "NoDur": {
+     "car": -2.035,
+     "t": -1.58
+    },
+    "Other": {
+     "car": -0.798,
+     "t": -1.12
+    },
+    "Shops": {
+     "car": 0.388,
+     "t": 0.47
+    },
+    "Telcm": {
+     "car": -0.151,
+     "t": -0.1
+    },
+    "Utils": {
+     "car": 1.398,
+     "t": 1.06
+    }
+   },
+   "direction": "raise",
+   "document": "2025-14893",
+   "label": "Copper duties; Brazil duties the same day",
+   "signed": "2025-07-30",
+   "trading_day": 20250730,
+   "url": "https://www.federalregister.gov/documents/2025/08/05/2025-14893/adjusting-imports-of-copper-into-the-united-states"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": 0.75,
+     "t": 0.86
+    },
+    "Chems": {
+     "car": -0.605,
+     "t": -0.46
+    },
+    "Durbl": {
+     "car": -0.01,
+     "t": -0.0
+    },
+    "Enrgy": {
+     "car": -0.938,
+     "t": -0.46
+    },
+    "Hlth": {
+     "car": 0.218,
+     "t": 0.16
+    },
+    "Manuf": {
+     "car": 0.059,
+     "t": 0.08
+    },
+    "Money": {
+     "car": -1.573,
+     "t": -1.75
+    },
+    "NoDur": {
+     "car": -0.774,
+     "t": -0.6
+    },
+    "Other": {
+     "car": 0.204,
+     "t": 0.29
+    },
+    "Shops": {
+     "car": -0.818,
+     "t": -0.99
+    },
+    "Telcm": {
+     "car": -0.41,
+     "t": -0.28
+    },
+    "Utils": {
+     "car": 1.632,
+     "t": 1.27
+    }
+   },
+   "direction": "raise",
+   "document": "2025-15010",
+   "label": "New country-by-country reciprocal rates",
+   "signed": "2025-07-31",
+   "trading_day": 20250731,
+   "url": "https://www.federalregister.gov/documents/2025/08/06/2025-15010/further-modifying-the-reciprocal-tariff-rates"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": 0.581,
+     "t": 0.77
+    },
+    "Chems": {
+     "car": -0.026,
+     "t": -0.02
+    },
+    "Durbl": {
+     "car": 2.343,
+     "t": 0.67
+    },
+    "Enrgy": {
+     "car": -1.712,
+     "t": -0.85
+    },
+    "Hlth": {
+     "car": -3.418,
+     "t": -2.52
+    },
+    "Manuf": {
+     "car": -0.862,
+     "t": -1.24
+    },
+    "Money": {
+     "car": -1.278,
+     "t": -1.49
+    },
+    "NoDur": {
+     "car": 1.333,
+     "t": 1.09
+    },
+    "Other": {
+     "car": -0.253,
+     "t": -0.39
+    },
+    "Shops": {
+     "car": 1.956,
+     "t": 2.57
+    },
+    "Telcm": {
+     "car": -1.27,
+     "t": -0.88
+    },
+    "Utils": {
+     "car": -0.514,
+     "t": -0.41
+    }
+   },
+   "direction": "raise",
+   "document": "2025-15267",
+   "label": "Added duty on India over Russian oil",
+   "signed": "2025-08-06",
+   "trading_day": 20250806,
+   "url": "https://www.federalregister.gov/documents/2025/08/11/2025-15267/addressing-threats-to-the-united-states-by-the-government-of-the-russian-federation"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": 0.001,
+     "t": 0.0
+    },
+    "Chems": {
+     "car": 0.494,
+     "t": 0.41
+    },
+    "Durbl": {
+     "car": -0.634,
+     "t": -0.19
+    },
+    "Enrgy": {
+     "car": -3.44,
+     "t": -1.87
+    },
+    "Hlth": {
+     "car": 2.524,
+     "t": 1.74
+    },
+    "Manuf": {
+     "car": 0.729,
+     "t": 1.1
+    },
+    "Money": {
+     "car": -0.755,
+     "t": -0.95
+    },
+    "NoDur": {
+     "car": 0.1,
+     "t": 0.09
+    },
+    "Other": {
+     "car": -0.112,
+     "t": -0.18
+    },
+    "Shops": {
+     "car": -0.564,
+     "t": -0.7
+    },
+    "Telcm": {
+     "car": 0.287,
+     "t": 0.22
+    },
+    "Utils": {
+     "car": 0.043,
+     "t": 0.04
+    }
+   },
+   "direction": "raise",
+   "document": "2025-19482",
+   "label": "Timber, lumber and furniture duties",
+   "signed": "2025-09-29",
+   "trading_day": 20250929,
+   "url": "https://www.federalregister.gov/documents/2025/10/06/2025-19482/adjusting-imports-of-timber-lumber-and-their-derivative-products-into-the-united-states"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": -0.583,
+     "t": -0.85
+    },
+    "Chems": {
+     "car": 0.797,
+     "t": 0.72
+    },
+    "Durbl": {
+     "car": 0.719,
+     "t": 0.22
+    },
+    "Enrgy": {
+     "car": 1.033,
+     "t": 0.61
+    },
+    "Hlth": {
+     "car": 0.521,
+     "t": 0.37
+    },
+    "Manuf": {
+     "car": -0.389,
+     "t": -0.57
+    },
+    "Money": {
+     "car": 0.897,
+     "t": 1.17
+    },
+    "NoDur": {
+     "car": 0.653,
+     "t": 0.65
+    },
+    "Other": {
+     "car": 0.546,
+     "t": 0.88
+    },
+    "Shops": {
+     "car": -0.278,
+     "t": -0.36
+    },
+    "Telcm": {
+     "car": 0.187,
+     "t": 0.16
+    },
+    "Utils": {
+     "car": -0.752,
+     "t": -0.68
+    }
+   },
+   "direction": "raise",
+   "document": "2025-19639",
+   "label": "Truck, truck parts and bus duties",
+   "signed": "2025-10-17",
+   "trading_day": 20251017,
+   "url": "https://www.federalregister.gov/documents/2025/10/22/2025-19639/adjusting-imports-of-medium--and-heavy-duty-vehicles-medium--and-heavy-duty-vehicle-parts-and-buses"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": -0.837,
+     "t": -1.15
+    },
+    "Chems": {
+     "car": 1.193,
+     "t": 1.04
+    },
+    "Durbl": {
+     "car": -1.475,
+     "t": -0.55
+    },
+    "Enrgy": {
+     "car": 1.627,
+     "t": 1.05
+    },
+    "Hlth": {
+     "car": -0.506,
+     "t": -0.4
+    },
+    "Manuf": {
+     "car": 1.852,
+     "t": 2.28
+    },
+    "Money": {
+     "car": 1.069,
+     "t": 1.15
+    },
+    "NoDur": {
+     "car": 1.645,
+     "t": 1.6
+    },
+    "Other": {
+     "car": 0.462,
+     "t": 0.61
+    },
+    "Shops": {
+     "car": -0.037,
+     "t": -0.04
+    },
+    "Telcm": {
+     "car": 0.901,
+     "t": 0.83
+    },
+    "Utils": {
+     "car": 1.529,
+     "t": 1.56
+    }
+   },
+   "direction": "raise",
+   "document": "2026-01052",
+   "label": "Advanced chip duties",
+   "signed": "2026-01-14",
+   "trading_day": 20260114,
+   "url": "https://www.federalregister.gov/documents/2026/01/20/2026-01052/adjusting-imports-of-semiconductors-semiconductor-manufacturing-equipment-and-their-derivative"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": 0.395,
+     "t": 0.54
+    },
+    "Chems": {
+     "car": -1.08,
+     "t": -0.84
+    },
+    "Durbl": {
+     "car": -6.815,
+     "t": -2.99
+    },
+    "Enrgy": {
+     "car": 0.855,
+     "t": 0.46
+    },
+    "Hlth": {
+     "car": -1.729,
+     "t": -1.36
+    },
+    "Manuf": {
+     "car": -1.14,
+     "t": -1.03
+    },
+    "Money": {
+     "car": 0.882,
+     "t": 0.77
+    },
+    "NoDur": {
+     "car": 1.309,
+     "t": 1.12
+    },
+    "Other": {
+     "car": 0.547,
+     "t": 0.64
+    },
+    "Shops": {
+     "car": 0.729,
+     "t": 0.73
+    },
+    "Telcm": {
+     "car": -0.319,
+     "t": -0.24
+    },
+    "Utils": {
+     "car": 0.011,
+     "t": 0.01
+    }
+   },
+   "direction": "raise",
+   "document": "2026-06956",
+   "label": "Patented pharmaceutical duties; metals changes the same day",
+   "signed": "2026-04-02",
+   "trading_day": 20260402,
+   "url": "https://www.federalregister.gov/documents/2026/04/09/2026-06956/adjusting-imports-of-pharmaceuticals-and-pharmaceutical-ingredients-into-the-united-states"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": -1.109,
+     "t": -1.42
+    },
+    "Chems": {
+     "car": 2.196,
+     "t": 1.59
+    },
+    "Durbl": {
+     "car": -0.325,
+     "t": -0.15
+    },
+    "Enrgy": {
+     "car": -0.101,
+     "t": -0.05
+    },
+    "Hlth": {
+     "car": 2.346,
+     "t": 1.61
+    },
+    "Manuf": {
+     "car": -2.851,
+     "t": -1.75
+    },
+    "Money": {
+     "car": 0.802,
+     "t": 0.65
+    },
+    "NoDur": {
+     "car": 3.55,
+     "t": 2.72
+    },
+    "Other": {
+     "car": 1.327,
+     "t": 1.59
+    },
+    "Shops": {
+     "car": 1.599,
+     "t": 1.38
+    },
+    "Telcm": {
+     "car": 2.433,
+     "t": 1.57
+    },
+    "Utils": {
+     "car": -0.54,
+     "t": -0.39
+    }
+   },
+   "direction": "raise",
+   "document": "2026-14654",
+   "label": "25 percent on Brazil under Section 301",
+   "signed": "2026-07-15",
+   "trading_day": 20260715,
+   "url": "https://www.federalregister.gov/documents/2026/07/20/2026-14654/action-by-the-united-states-in-the-investigation-under-section-301-of-the-trade-act-of-1974-of"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": 0.664,
+     "t": 0.86
+    },
+    "Chems": {
+     "car": -1.421,
+     "t": -1.04
+    },
+    "Durbl": {
+     "car": -0.959,
+     "t": -0.42
+    },
+    "Enrgy": {
+     "car": 2.082,
+     "t": 0.97
+    },
+    "Hlth": {
+     "car": -0.707,
+     "t": -0.48
+    },
+    "Manuf": {
+     "car": -0.21,
+     "t": -0.12
+    },
+    "Money": {
+     "car": -0.374,
+     "t": -0.29
+    },
+    "NoDur": {
+     "car": -1.207,
+     "t": -0.92
+    },
+    "Other": {
+     "car": -0.562,
+     "t": -0.66
+    },
+    "Shops": {
+     "car": -1.292,
+     "t": -1.14
+    },
+    "Telcm": {
+     "car": 0.011,
+     "t": 0.01
+    },
+    "Utils": {
+     "car": -0.734,
+     "t": -0.52
+    }
+   },
+   "direction": "raise",
+   "document": "2026-14997",
+   "label": "Section 338 duties on Canadian goods",
+   "signed": "2026-07-20",
+   "trading_day": 20260720,
+   "url": "https://www.federalregister.gov/documents/2026/07/23/2026-14997/imposing-additional-duties-to-offset-canadian-discrimination-against-the-commerce-of-the-united"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": -0.474,
+     "t": -0.6
+    },
+    "Chems": {
+     "car": -0.205,
+     "t": -0.15
+    },
+    "Durbl": {
+     "car": -10.112,
+     "t": -4.23
+    },
+    "Enrgy": {
+     "car": -0.831,
+     "t": -0.38
+    },
+    "Hlth": {
+     "car": 2.303,
+     "t": 1.52
+    },
+    "Manuf": {
+     "car": 2.644,
+     "t": 1.52
+    },
+    "Money": {
+     "car": 0.963,
+     "t": 0.76
+    },
+    "NoDur": {
+     "car": -0.594,
+     "t": -0.45
+    },
+    "Other": {
+     "car": 1.269,
+     "t": 1.45
+    },
+    "Shops": {
+     "car": -0.789,
+     "t": -0.69
+    },
+    "Telcm": {
+     "car": -0.392,
+     "t": -0.25
+    },
+    "Utils": {
+     "car": 0.363,
+     "t": 0.25
+    }
+   },
+   "direction": "raise",
+   "document": "2026-15274",
+   "label": "Section 301 duties on 60 economies",
+   "signed": "2026-07-23",
+   "trading_day": 20260723,
+   "url": "https://www.federalregister.gov/documents/2026/07/28/2026-15274/actions-by-the-united-states-in-the-investigations-under-section-301-of-the-trade-act-of-1974-of-the"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": 0.184,
+     "t": 0.23
+    },
+    "Chems": {
+     "car": -0.121,
+     "t": -0.09
+    },
+    "Durbl": {
+     "car": 0.807,
+     "t": 0.34
+    },
+    "Enrgy": {
+     "car": 0.867,
+     "t": 0.4
+    },
+    "Hlth": {
+     "car": 0.991,
+     "t": 0.64
+    },
+    "Manuf": {
+     "car": -1.045,
+     "t": -0.61
+    },
+    "Money": {
+     "car": -1.314,
+     "t": -1.07
+    },
+    "NoDur": {
+     "car": -0.277,
+     "t": -0.2
+    },
+    "Other": {
+     "car": -0.162,
+     "t": -0.18
+    },
+    "Shops": {
+     "car": 0.063,
+     "t": 0.05
+    },
+    "Telcm": {
+     "car": 2.44,
+     "t": 1.57
+    },
+    "Utils": {
+     "car": -0.328,
+     "t": -0.23
+    }
+   },
+   "direction": "raise",
+   "document": "2026-16400",
+   "label": "Polysilicon duties",
+   "signed": "2026-08-06",
+   "trading_day": 20260806,
+   "url": "https://www.federalregister.gov/documents/2026/08/11/2026-16400/adjusting-imports-of-polysilicon-and-its-derivatives-into-the-united-states"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": -0.111,
+     "t": -0.14
+    },
+    "Chems": {
+     "car": 0.259,
+     "t": 0.19
+    },
+    "Durbl": {
+     "car": 3.297,
+     "t": 1.3
+    },
+    "Enrgy": {
+     "car": 0.985,
+     "t": 0.46
+    },
+    "Hlth": {
+     "car": -0.967,
+     "t": -0.62
+    },
+    "Manuf": {
+     "car": -1.023,
+     "t": -0.57
+    },
+    "Money": {
+     "car": 0.215,
+     "t": 0.17
+    },
+    "NoDur": {
+     "car": 1.371,
+     "t": 0.95
+    },
+    "Other": {
+     "car": 0.366,
+     "t": 0.41
+    },
+    "Shops": {
+     "car": -0.899,
+     "t": -0.77
+    },
+    "Telcm": {
+     "car": 2.806,
+     "t": 1.75
+    },
+    "Utils": {
+     "car": 1.179,
+     "t": 0.82
+    }
+   },
+   "direction": "raise",
+   "document": "2026-16979",
+   "label": "Unmanned aircraft duties",
+   "signed": "2026-08-13",
+   "trading_day": 20260813,
+   "url": "https://www.federalregister.gov/documents/2026/08/19/2026-16979/adjusting-imports-of-unmanned-aircraft-systems-and-unmanned-aircraft-systems-components-into-the"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": 0.416,
+     "t": 0.49
+    },
+    "Chems": {
+     "car": 1.534,
+     "t": 1.49
+    },
+    "Durbl": {
+     "car": -1.115,
+     "t": -0.29
+    },
+    "Enrgy": {
+     "car": 3.223,
+     "t": 1.87
+    },
+    "Hlth": {
+     "car": -0.57,
+     "t": -0.57
+    },
+    "Manuf": {
+     "car": 2.205,
+     "t": 2.58
+    },
+    "Money": {
+     "car": -0.734,
+     "t": -0.65
+    },
+    "NoDur": {
+     "car": 1.5,
+     "t": 1.4
+    },
+    "Other": {
+     "car": -0.971,
+     "t": -1.46
+    },
+    "Shops": {
+     "car": -1.738,
+     "t": -2.17
+    },
+    "Telcm": {
+     "car": 2.223,
+     "t": 1.83
+    },
+    "Utils": {
+     "car": -0.255,
+     "t": -0.19
+    }
+   },
+   "direction": "ease",
+   "document": "2025-03990",
+   "label": "Exemption for USMCA goods of Canada; Mexico the same day",
+   "signed": "2025-03-06",
+   "trading_day": 20250306,
+   "url": "https://www.federalregister.gov/documents/2025/03/11/2025-03990/amendment-to-duties-to-address-the-flow-of-illicit-drugs-across-our-northern-border"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": -0.244,
+     "t": -0.27
+    },
+    "Chems": {
+     "car": 1.517,
+     "t": 1.18
+    },
+    "Durbl": {
+     "car": -2.844,
+     "t": -0.71
+    },
+    "Enrgy": {
+     "car": -3.267,
+     "t": -1.7
+    },
+    "Hlth": {
+     "car": 1.523,
+     "t": 1.29
+    },
+    "Manuf": {
+     "car": 0.038,
+     "t": 0.04
+    },
+    "Money": {
+     "car": -0.087,
+     "t": -0.07
+    },
+    "NoDur": {
+     "car": 1.217,
+     "t": 0.93
+    },
+    "Other": {
+     "car": 0.663,
+     "t": 0.94
+    },
+    "Shops": {
+     "car": -0.387,
+     "t": -0.45
+    },
+    "Telcm": {
+     "car": 1.94,
+     "t": 1.32
+    },
+    "Utils": {
+     "car": -0.653,
+     "t": -0.45
+    }
+   },
+   "direction": "ease",
+   "document": "2025-07833",
+   "label": "Offset for car makers' parts duties",
+   "signed": "2025-04-29",
+   "trading_day": 20250429,
+   "url": "https://www.federalregister.gov/documents/2025/05/02/2025-07833/amendments-to-adjusting-imports-of-automobiles-and-automobile-parts-into-the-united-states"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": 1.282,
+     "t": 1.38
+    },
+    "Chems": {
+     "car": -0.273,
+     "t": -0.2
+    },
+    "Durbl": {
+     "car": 1.386,
+     "t": 0.38
+    },
+    "Enrgy": {
+     "car": 0.667,
+     "t": 0.33
+    },
+    "Hlth": {
+     "car": -1.122,
+     "t": -0.89
+    },
+    "Manuf": {
+     "car": 0.545,
+     "t": 0.62
+    },
+    "Money": {
+     "car": -1.716,
+     "t": -1.42
+    },
+    "NoDur": {
+     "car": -2.105,
+     "t": -1.56
+    },
+    "Other": {
+     "car": -1.146,
+     "t": -1.6
+    },
+    "Shops": {
+     "car": 0.254,
+     "t": 0.29
+    },
+    "Telcm": {
+     "car": -2.601,
+     "t": -1.68
+    },
+    "Utils": {
+     "car": -2.554,
+     "t": -1.74
+    }
+   },
+   "direction": "ease",
+   "document": "2025-09297",
+   "label": "China rate cut after talks",
+   "signed": "2025-05-12",
+   "trading_day": 20250512,
+   "url": "https://www.federalregister.gov/documents/2025/05/21/2025-09297/modifying-reciprocal-tariff-rates-to-reflect-discussions-with-the-peoples-republic-of-china"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": 0.618,
+     "t": 0.7
+    },
+    "Chems": {
+     "car": -0.593,
+     "t": -0.45
+    },
+    "Durbl": {
+     "car": -2.477,
+     "t": -0.75
+    },
+    "Enrgy": {
+     "car": 1.282,
+     "t": 0.67
+    },
+    "Hlth": {
+     "car": -2.063,
+     "t": -1.46
+    },
+    "Manuf": {
+     "car": 0.199,
+     "t": 0.24
+    },
+    "Money": {
+     "car": 0.353,
+     "t": 0.39
+    },
+    "NoDur": {
+     "car": -0.631,
+     "t": -0.47
+    },
+    "Other": {
+     "car": -0.149,
+     "t": -0.22
+    },
+    "Shops": {
+     "car": -0.035,
+     "t": -0.04
+    },
+    "Telcm": {
+     "car": -1.464,
+     "t": -0.95
+    },
+    "Utils": {
+     "car": -1.356,
+     "t": -0.98
+    }
+   },
+   "direction": "ease",
+   "document": "2025-11473",
+   "label": "UK deal implemented",
+   "signed": "2025-06-16",
+   "trading_day": 20250616,
+   "url": "https://www.federalregister.gov/documents/2025/06/23/2025-11473/implementing-the-general-terms-of-the-united-states-of-america-united-kingdom-economic-prosperity"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": -0.219,
+     "t": -0.29
+    },
+    "Chems": {
+     "car": 0.722,
+     "t": 0.57
+    },
+    "Durbl": {
+     "car": 2.865,
+     "t": 0.85
+    },
+    "Enrgy": {
+     "car": -1.823,
+     "t": -0.94
+    },
+    "Hlth": {
+     "car": 0.51,
+     "t": 0.36
+    },
+    "Manuf": {
+     "car": 0.995,
+     "t": 1.41
+    },
+    "Money": {
+     "car": -1.03,
+     "t": -1.21
+    },
+    "NoDur": {
+     "car": -0.687,
+     "t": -0.6
+    },
+    "Other": {
+     "car": -0.342,
+     "t": -0.52
+    },
+    "Shops": {
+     "car": 1.208,
+     "t": 1.63
+    },
+    "Telcm": {
+     "car": 0.364,
+     "t": 0.26
+    },
+    "Utils": {
+     "car": -0.749,
+     "t": -0.59
+    }
+   },
+   "direction": "ease",
+   "document": "2025-17389",
+   "label": "Japan deal implemented",
+   "signed": "2025-09-04",
+   "trading_day": 20250904,
+   "url": "https://www.federalregister.gov/documents/2025/09/09/2025-17389/implementing-the-united-states-japan-agreement"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": -1.097,
+     "t": -1.63
+    },
+    "Chems": {
+     "car": 0.476,
+     "t": 0.45
+    },
+    "Durbl": {
+     "car": 1.05,
+     "t": 0.33
+    },
+    "Enrgy": {
+     "car": -0.554,
+     "t": -0.34
+    },
+    "Hlth": {
+     "car": 1.472,
+     "t": 1.07
+    },
+    "Manuf": {
+     "car": 0.235,
+     "t": 0.34
+    },
+    "Money": {
+     "car": 1.398,
+     "t": 1.73
+    },
+    "NoDur": {
+     "car": 0.933,
+     "t": 0.95
+    },
+    "Other": {
+     "car": 1.126,
+     "t": 1.79
+    },
+    "Shops": {
+     "car": 0.595,
+     "t": 0.76
+    },
+    "Telcm": {
+     "car": 0.803,
+     "t": 0.72
+    },
+    "Utils": {
+     "car": -0.108,
+     "t": -0.1
+    }
+   },
+   "direction": "ease",
+   "document": "2025-19826",
+   "label": "China truce: lower rates kept",
+   "signed": "2025-11-04",
+   "trading_day": 20251104,
+   "url": "https://www.federalregister.gov/documents/2025/11/07/2025-19826/modifying-reciprocal-tariff-rates-consistent-with-the-economic-and-trade-arrangement-between-the"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": 0.665,
+     "t": 0.99
+    },
+    "Chems": {
+     "car": -1.712,
+     "t": -1.59
+    },
+    "Durbl": {
+     "car": 2.686,
+     "t": 0.84
+    },
+    "Enrgy": {
+     "car": 0.369,
+     "t": 0.23
+    },
+    "Hlth": {
+     "car": 0.459,
+     "t": 0.37
+    },
+    "Manuf": {
+     "car": -0.184,
+     "t": -0.24
+    },
+    "Money": {
+     "car": -1.789,
+     "t": -2.15
+    },
+    "NoDur": {
+     "car": -0.553,
+     "t": -0.54
+    },
+    "Other": {
+     "car": -1.478,
+     "t": -2.16
+    },
+    "Shops": {
+     "car": -0.369,
+     "t": -0.46
+    },
+    "Telcm": {
+     "car": -0.287,
+     "t": -0.26
+    },
+    "Utils": {
+     "car": 1.005,
+     "t": 0.95
+    }
+   },
+   "direction": "ease",
+   "document": "2025-21203",
+   "label": "Food products exempted",
+   "signed": "2025-11-14",
+   "trading_day": 20251114,
+   "url": "https://www.federalregister.gov/documents/2025/11/25/2025-21203/modifying-the-scope-of-the-reciprocal-tariffs-with-respect-to-certain-agricultural-products"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": -1.201,
+     "t": -1.83
+    },
+    "Chems": {
+     "car": 2.83,
+     "t": 2.75
+    },
+    "Durbl": {
+     "car": -0.878,
+     "t": -0.28
+    },
+    "Enrgy": {
+     "car": -0.646,
+     "t": -0.4
+    },
+    "Hlth": {
+     "car": 1.453,
+     "t": 1.26
+    },
+    "Manuf": {
+     "car": -0.142,
+     "t": -0.19
+    },
+    "Money": {
+     "car": 1.055,
+     "t": 1.27
+    },
+    "NoDur": {
+     "car": 1.296,
+     "t": 1.32
+    },
+    "Other": {
+     "car": 0.846,
+     "t": 1.24
+    },
+    "Shops": {
+     "car": 1.553,
+     "t": 1.75
+    },
+    "Telcm": {
+     "car": 0.747,
+     "t": 0.68
+    },
+    "Utils": {
+     "car": 0.075,
+     "t": 0.07
+    }
+   },
+   "direction": "ease",
+   "document": "2025-21417",
+   "label": "Brazilian farm goods exempted",
+   "signed": "2025-11-20",
+   "trading_day": 20251120,
+   "url": "https://www.federalregister.gov/documents/2025/11/26/2025-21417/modifying-the-scope-of-tariffs-on-the-government-of-brazil"
+  },
+  {
+   "cars": {
+    "BusEq": {
+     "car": 1.409,
+     "t": 1.87
+    },
+    "Chems": {
+     "car": -1.389,
+     "t": -1.04
+    },
+    "Durbl": {
+     "car": -2.749,
+     "t": -1.27
+    },
+    "Enrgy": {
+     "car": 2.931,
+     "t": 1.38
+    },
+    "Hlth": {
+     "car": -3.091,
+     "t": -2.44
+    },
+    "Manuf": {
+     "car": 0.576,
+     "t": 0.43
+    },
+    "Money": {
+     "car": -0.218,
+     "t": -0.2
+    },
+    "NoDur": {
+     "car": -1.403,
+     "t": -1.18
+    },
+    "Other": {
+     "car": -0.289,
+     "t": -0.37
+    },
+    "Shops": {
+     "car": -3.326,
+     "t": -3.42
+    },
+    "Telcm": {
+     "car": -0.252,
+     "t": -0.18
+    },
+    "Utils": {
+     "car": -0.78,
+     "t": -0.61
+    }
+   },
+   "direction": "ease",
+   "document": "2026-11314",
+   "label": "Lower metal-derivative rate for farm and other machinery",
+   "signed": "2026-06-01",
+   "trading_day": 20260601,
+   "url": "https://www.federalregister.gov/documents/2026/06/04/2026-11314/further-adjusting-the-tariff-regimes-for-imports-of-aluminum-steel-and-copper-into-the-united-states"
+  }
+ ],
+ "gap_days": 10,
+ "window": [
+  0,
+  1
+ ]
+}

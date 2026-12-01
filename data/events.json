@@ -1,0 +1,149 @@
+{
+ "left_out": [
+  {
+   "document": "2025-06462",
+   "why": "Mixed: paused most country rates and raised the rate on China on the same day."
+  },
+  {
+   "document": "2026-03824",
+   "why": "Mixed: a new surcharge and the end of the IEEPA duties were signed on the same day."
+  }
+ ],
+ "events": [
+  {
+   "document": "2025-02408",
+   "direction": "raise",
+   "label": "First China duties, with Canada and Mexico orders the same day"
+  },
+  {
+   "document": "2025-02832",
+   "direction": "raise",
+   "label": "Steel and aluminum duties restored and raised"
+  },
+  {
+   "document": "2025-05930",
+   "direction": "raise",
+   "label": "25 percent on automobiles and parts"
+  },
+  {
+   "document": "2025-06063",
+   "direction": "raise",
+   "label": "Reciprocal duties on most countries"
+  },
+  {
+   "document": "2025-06378",
+   "direction": "raise",
+   "label": "Higher reciprocal rate on China"
+  },
+  {
+   "document": "2025-10524",
+   "direction": "raise",
+   "label": "Steel and aluminum duties doubled"
+  },
+  {
+   "document": "2025-14893",
+   "direction": "raise",
+   "label": "Copper duties; Brazil duties the same day"
+  },
+  {
+   "document": "2025-15010",
+   "direction": "raise",
+   "label": "New country-by-country reciprocal rates"
+  },
+  {
+   "document": "2025-15267",
+   "direction": "raise",
+   "label": "Added duty on India over Russian oil"
+  },
+  {
+   "document": "2025-19482",
+   "direction": "raise",
+   "label": "Timber, lumber and furniture duties"
+  },
+  {
+   "document": "2025-19639",
+   "direction": "raise",
+   "label": "Truck, truck parts and bus duties"
+  },
+  {
+   "document": "2026-01052",
+   "direction": "raise",
+   "label": "Advanced chip duties"
+  },
+  {
+   "document": "2026-06956",
+   "direction": "raise",
+   "label": "Patented pharmaceutical duties; metals changes the same day"
+  },
+  {
+   "document": "2026-14654",
+   "direction": "raise",
+   "label": "25 percent on Brazil under Section 301"
+  },
+  {
+   "document": "2026-14997",
+   "direction": "raise",
+   "label": "Section 338 duties on Canadian goods"
+  },
+  {
+   "document": "2026-15274",
+   "direction": "raise",
+   "label": "Section 301 duties on 60 economies"
+  },
+  {
+   "document": "2026-16400",
+   "direction": "raise",
+   "label": "Polysilicon duties"
+  },
+  {
+   "document": "2026-16979",
+   "direction": "raise",
+   "label": "Unmanned aircraft duties"
+  },
+  {
+   "document": "2025-03990",
+   "direction": "ease",
+   "label": "Exemption for USMCA goods of Canada; Mexico the same day"
+  },
+  {
+   "document": "2025-07833",
+   "direction": "ease",
+   "label": "Offset for car makers' parts duties"
+  },
+  {
+   "document": "2025-09297",
+   "direction": "ease",
+   "label": "China rate cut after talks"
+  },
+  {
+   "document": "2025-11473",
+   "direction": "ease",
+   "label": "UK deal implemented"
+  },
+  {
+   "document": "2025-17389",
+   "direction": "ease",
+   "label": "Japan deal implemented"
+  },
+  {
+   "document": "2025-19826",
+   "direction": "ease",
+   "label": "China truce: lower rates kept"
+  },
+  {
+   "document": "2025-21203",
+   "direction": "ease",
+   "label": "Food products exempted"
+  },
+  {
+   "document": "2025-21417",
+   "direction": "ease",
+   "label": "Brazilian farm goods exempted"
+  },
+  {
+   "document": "2026-11314",
+   "direction": "ease",
+   "label": "Lower metal-derivative rate for farm and other machinery"
+  }
+ ]
+}
