@@ -3,11 +3,11 @@
  "language": "Python",
  "tech": ["Python", "Flask", "D3 interactive world map", "global trade and tariff data", "market impact analysis", "event study"],
  "targets": ["global trade and tariffs", "interactive world map", "market impact analysis"],
- "bullets": ["Built a Flask app mapping global trade tariffs on a 2D/3D world map with cited market impact analysis"],
+ "bullets": ["Built a Flask app with an interactive world map of tariffs, shipment duty costing and market impact analysis"],
  "summary": {
-  "what": "A web app with a 2D and 3D world map of tariffs. Each country page shows the rates it charges, US duties on it with sources and dates, first-round effects with uncertainty ranges, and an event study of US industries. A question box answers only from stored public sources.",
-  "how": "Python readers turn WITS tables, HTS chapter 99 text and Federal Register documents into stored data with a citation per figure. A partial-equilibrium model with simulated ranges, a market-model event study and BM25 search run on that data behind a Flask app with vendored D3.",
+  "what": "A web app with a 2D and 3D world map of tariffs. Country pages show rates, US duties with sources, first-round effects and where trade may move. Shipment pages take a form or a CSV and show the duty owed step by step. An event study covers US industries, and a question box answers only from stored sources.",
+  "how": "Python readers turn WITS tables, HTS chapter 99 text and Federal Register documents into stored data with a citation per figure. Customs modules build value, duty, chapter 99 and fees. Single-elasticity, CES and SMART models, rank tests and BM25 search run behind a Flask app with vendored D3.",
   "hardest": "Deciding which US duties are still running. The tariff schedule keeps printing ended duties, so every status must quote a stored Federal Register document word for word, and a test enforces it.",
-  "say": "I built a tariff map where every figure has a source, a year and a retrieval date, and a missing figure says why. The hardest part was telling live duties from ended ones that are still printed in the US schedule. My event study found no reliable industry pattern around tariff signings, and the app says so."
+  "say": "I built a tariff app where every figure has a source and a date, and a shipment's duty is shown line by line with the rule behind it. The hardest part was telling live duties from ended ones still printed in the US schedule. My event study found no reliable pattern once I corrected for testing 24 averages, and the app says so."
  }
 }

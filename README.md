@@ -1,9 +1,9 @@
 # Global Tariff Analyzer
 
-A web app with a world map (2D, or a 3D globe you can turn). Click a country to see the tariffs it charges, the
-tariffs it charges on US goods, the US tariffs on it, and an estimate of first-round effects. Every figure carries its
-source, its period and the date it was retrieved. Where a figure could not be fetched, the app says so and gives the
-reason.
+A web app about tariffs, with a world map (2D, or a 3D globe you can turn). Click a country to see the tariffs it
+charges, the US tariffs on it, and an estimate of first-round effects. Enter a shipment, or load a file of shipments, to
+see the duty owed step by step. Every figure carries its source, its period and the date it was retrieved. Where a figure
+could not be fetched, the app says so and gives the reason.
 
 This is a personal learning project. It is analysis with stated assumptions, not a forecast, not legal advice and not
 investment advice. It contains no employer's work or data.
@@ -26,7 +26,15 @@ Tests: `.venv/bin/python -m pytest`
   a figure are hatched.
 - **Country page:** rates for 16 product groups, the chapter 99 headings that name the country with the document that
   supports each status, a scenario form, uncertainty ranges and CSV exports.
-- **US stocks:** an event study of 12 US industry portfolios around 27 signed tariff actions.
+- **One shipment:** customs value from the sale terms, ordinary duty (percentage, per unit or both), chapter 99 duties
+  with the rule that applied, fees, landed cost, and the same goods from other origins.
+- **Many shipments:** upload or paste a CSV. Rows that cannot be read are listed with their reason. A synthetic sample is
+  included.
+- **Diversion:** where US buyers might go instead, by three methods, with when each is right.
+- **Tariff structure:** spread, peaks, a restrictiveness index, escalation, and an effective-protection calculator.
+- **Ranking and two countries:** every country under its own duty or a shared one, and any two side by side.
+- **US stocks:** an event study of 12 US industry portfolios around 27 signed tariff actions, with three tests and
+  two corrections for testing 24 averages at once.
 - **Ask:** a question box that answers only from the stored sources and cites each line. It uses lookups and BM25 search.
   There is no language model. An optional one is planned, would be off by default, and is not built.
 - **News:** live headlines from the Federal Register, USTR and WTO, with separate live, cached, stale and error states.
@@ -54,8 +62,12 @@ Download everything again (the WITS part takes a while because requests are spac
 .venv/bin/python scripts/refresh.py hts fedreg     # only some
 ```
 
-If a source fails, the stored copy stays and the script says so. The only made-up data is the output of
-`scripts/make_synthetic_returns.py`. It is labelled synthetic and is used only to test the event study.
+If a source fails, the stored copy stays and the script says so.
+
+Two sets of made-up data are labelled synthetic wherever they appear: the sample of shipments
+(`scripts/make_synthetic_shipments.py`, stored in `data/synthetic`) and the returns that test the event study
+(`scripts/make_synthetic_returns.py`). The fee limits are those of fiscal 2027, typed in from the
+[Federal Register notice](https://public-inspection.federalregister.gov/2026-15530.pdf).
 
 ## Architecture
 
@@ -69,9 +81,11 @@ flowchart LR
   D --> S[store.py<br>figure + citation]
   P[programs.json<br>status + quote] --> S
   S --> A[analysis.py + impact.py]
+  S --> K2[customs/<br>shipment worksheets]
+  S --> T[diversion.py, structure.py, ranking.py]
   S --> C[corpus.py + retrieval.py + chat.py]
   R --> E[events.py] --> D
-  S & A & C --> X[Flask app<br>map, pages, CSV]
+  S & A & C & K2 & T --> X[Flask app<br>map, pages, CSV]
   N[Live feeds] --> NW[news.py] --> X
 ```
 
@@ -82,12 +96,17 @@ flowchart LR
 | `store.py` | stored data with a citation for each figure |
 | `impact.py` | price, quantity, duty and cost formulas; simulation; sensitivity |
 | `analysis.py` | a country's scenario and the US industries it touches |
+| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins |
+| `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
+| `structure.py`, `ranking.py` | what an average hides; all countries under one question |
 | `events.py` | event study |
+| `significance.py`, `market_tests.py` | p-values, rank tests, corrections; the stored study put through them |
 | `retrieval.py`, `chat.py` | BM25 search and the question box |
 | `news.py` | live feeds and their states |
-| `web/` | pages, map (vendored D3), exports |
+| `web/` | one blueprint per subject, map (vendored D3), exports |
 
-A plain-language explanation is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), and next steps are in
+A plain-language explanation is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Two cases are worked by hand: a
+[shipment](docs/WORKED_EXAMPLE_SHIPMENT.md) and a [diversion](docs/WORKED_EXAMPLE_DIVERSION.md). Next steps are in
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Measured results
@@ -125,7 +144,7 @@ are wrong refusals ("polysilicon", "ship building port fees"), and two are off-t
 (one about Norway's value added tax, one about Spain's prime minister).
 
 The event study on real returns found no reliable pattern: of 24 averages, the largest t was 2.01, and about one in 24
-passes 2 by chance.
+passes 2 by chance. After either correction for 24 tests, none is below 5%.
 
 ## Limitations
 
@@ -133,11 +152,17 @@ passes 2 by chance.
 - Averages hide peaks inside a product group.
 - Exemption lists are not read. The share of goods covered is an assumption (50% to 100%) with no source.
 - The scenario uses country-wide duties only. Duties on product lists (steel, vehicles, wood, chips) are listed, not modelled.
+  The group Metals is left out of a scenario that starts from a country-wide heading, because the schedule excepts it.
+- Some countries, such as Canada and Mexico, have exceptions of their own whose goods lists are not read. Their effects can
+  be much too large, and the pages say so.
 - Where two country-wide headings name one country (Brazil), the larger is used; whether they add up is not settled.
 - "In force" means a stored document supports it and none ends it. Court rulings appear only if a Federal Register document
   reports them.
 - Long Federal Register documents are cut at 24,000 characters, before their annexes.
-- First-round effects only: no supplier switching, exchange rates or supply chains.
+- First-round effects only: no exchange rates or supply chains. Supplier switching treats all other origins as one, and
+  leaves their own new duties out.
+- The shipment pages do not classify goods. You type the ordinary rate and choose the product lists. Antidumping and
+  countervailing duties, drawback, informal entries and other agencies' fees are left out.
 - Signing dates are used as event dates. Some actions were expected or announced earlier, and other news fell on the same days.
 - The mapping from product groups to industries, and the direction of each event, were set by hand.
 - Borders are Natural Earth's de facto borders and imply no position on any territory.
