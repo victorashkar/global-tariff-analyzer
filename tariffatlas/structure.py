@@ -52,3 +52,15 @@ def effective_protection(output_rate, input_rate, input_share):
     if not 0 <= input_share < 1:
         raise ValueError("The input share must be at least 0 and below 1.")
     return (output_rate - input_share * input_rate) / (1 - input_share)
+
+
+def rank(store, iso3, partner, measure="applied"):
+    """(place, number of countries) by TRI on that partner's goods, 1 being the most restrictive."""
+    scores = {}
+    for (reporter, other), table in store.tables.items():
+        found = summary(weighted_rates(table, measure)) if other == partner else None
+        if found:
+            scores[reporter] = found["tri"]
+    if iso3 not in scores:
+        return None
+    return 1 + sum(score > scores[iso3] for score in scores.values()), len(scores)

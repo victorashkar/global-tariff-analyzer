@@ -20,6 +20,7 @@
 {% if v.key != 'us_on' %}Duties announced after {{ v.table.year }}, including retaliation, are not in these averages.{% endif %}</p>
 <p class="explain">Applied is the lowest rate on file, with trade agreements. MFN is the rate for WTO members without one. Where applied is below MFN, an agreement or preference is at work.</p>
 {{ v.chart|safe }}
+{% if v.key != 'us_on' %}<p><a href="/structure/{{ place.iso3 }}?partner={{ 'USA' if v.key == 'on_us' else 'WLD' }}">What this average hides: spread, peaks, escalation</a></p>{% endif %}
 <details><summary>Table</summary><table><thead><tr><th>Product group</th><th>Imports</th><th>Applied, weighted</th><th>Applied, simple</th><th>MFN, weighted</th><th>MFN, simple</th></tr></thead><tbody>
 {% for r in v.rows %}<tr><td>{{ r.group }}</td><td>{{ (r.import_kusd * 1000)|money if r.import_kusd is not none else 'no data' }}</td><td>{{ r.ahs_weighted|pct }}</td><td>{{ r.ahs_simple|pct }}</td><td>{{ r.mfn_weighted|pct }}</td><td>{{ r.mfn_simple|pct }}</td></tr>{% endfor %}
 </tbody></table></details>

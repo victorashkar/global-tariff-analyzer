@@ -56,3 +56,10 @@ def test_effective_protection_invariants():
 def test_an_impossible_input_share_is_refused(share):
     with pytest.raises(ValueError):
         structure.effective_protection(10, 5, share)
+
+
+def test_rank_counts_the_countries_above(store):
+    places = [structure.rank(store, iso3, WORLD) for iso3 in store.countries]
+    places = [p for p in places if p]
+    assert min(p[0] for p in places) == 1 and max(p[0] for p in places) <= len(places) == places[0][1]
+    assert structure.rank(store, "PRI", WORLD) is None

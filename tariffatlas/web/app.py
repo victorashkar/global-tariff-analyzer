@@ -15,6 +15,7 @@ from .customs_pages import customs_pages
 from .diversion_pages import diversion_pages
 from .formatting import day_text, dollars, fixed, money, pct
 from .inputs import read_points
+from .structure_pages import structure_pages
 
 MAX_UPLOAD_BYTES = 1_000_000
 
@@ -34,6 +35,7 @@ def create_app(store=None, news=None):
 
     app.register_blueprint(customs_pages(store))
     app.register_blueprint(diversion_pages(store))
+    app.register_blueprint(structure_pages(store))
 
     def country_or_404(iso3):
         place = store.find_country(iso3)

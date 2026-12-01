@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "macros.html" import cite %}
+{% block title %}Tariff structure: {{ place.name }}{% endblock %}
+{% block main %}
+<h1>What the tariff average of {{ place.name }} hides</h1>
+<p class="lead">Tariffs on goods from {{ partner }}.</p>
+{% if gap %}<p class="missing">No tariff figure: {{ gap }}.</p>{% else %}
+<table><thead><tr><th>Measure</th><th class="num">Average</th><th class="num">Spread</th><th class="num">Restrictiveness index</th><th>Rank by index</th><th>Groups at {{ '%g'|format(peak) }}% or more</th></tr></thead><tbody>
+{% for name, s, place_of in summaries %}<tr><td>{{ name }}</td>{% if s %}<td class="num">{{ s.average|pct }}</td><td class="num">{{ s.spread|fixed }}</td><td class="num">{{ s.tri|pct }}</td><td>{{ place_of[0] }} of {{ place_of[1] }}</td><td>{{ s.peaks|join(', ') or 'none' }}{% if s.peaks %} ({{ (s.peak_share * 100)|pct(1) }} of imports){% endif %}</td>{% else %}<td colspan="5">no data</td>{% endif %}</tr>{% endfor %}</tbody></table>
+<p class="explain">Average: group rates weighted by imports. Spread: how far group rates lie from the average. Restrictiveness index: the single rate on everything that would cost as much welfare. It squares each rate, because the loss from a tariff grows with its square, so it is never below the average. Index squared = average squared + spread squared; check it from the table. It assumes the same elasticity in every group. Rank 1 is the most restrictive.</p>
+<h2>By product group</h2>{{ group_chart|safe }}
+<h2>Escalation: does the tariff rise with processing?</h2>
+{{ stage_chart|safe }}
+<table><thead><tr><th>Stage</th><th class="num">Applied rate</th></tr></thead><tbody>{% for stage, rate in stages %}<tr><td>{{ stage }}</td><td class="num">{{ rate|pct }}</td></tr>{% endfor %}</tbody></table>
+<h3>Effective protection of a maker's value added</h3>
+<form method="get" class="controls"><input type="hidden" name="partner" value="{{ partner_code }}">
+<label>Rate on the finished good, % <input name="output" inputmode="decimal" value="{{ request.args.get('output', '') }}" placeholder="{{ calculator.output }}"></label>
+<label>Rate on its inputs, % <input name="inputs" inputmode="decimal" value="{{ request.args.get('inputs', '') }}" placeholder="{{ calculator.inputs }}"></label>
+<label>Inputs as a share of value, % <input name="share" inputmode="decimal" value="{{ request.args.get('share', '') }}" placeholder="60"></label><button>Calculate</button></form>
+{% if error %}<p class="error" role="alert">{{ error }} The starting values are shown.</p>{% endif %}
+<p>({{ '%g'|format(calculator.output) }} - {{ '%g'|format(calculator.share / 100) }} x {{ '%g'|format(calculator.inputs) }}) / (1 - {{ '%g'|format(calculator.share / 100) }}) = <strong>{{ calculator.rate|pct }}</strong></p>
+<p class="explain">{% if calculator.rate > calculator.output + 0.005 %}The maker is protected more than the tariff on the finished good shows, because its inputs carry a lower rate.{% elif calculator.rate < 0 %}The tariff on inputs costs the maker more than the tariff on the finished good gives back.{% elif calculator.rate < calculator.output - 0.005 %}The maker is protected less than the tariff on the finished good shows, because its inputs carry a higher rate.{% else %}Inputs and output carry the same rate, so the two kinds of protection agree.{% endif %} The input share is yours to choose; this project has no input-output data. The 60% start is only an example.</p>
+<p><a href="/export/structure/{{ place.iso3 }}.csv?partner={{ partner_code }}">Export (CSV)</a></p>
+{{ cite(citation) }}
+<p class="small">Group averages, not tariff lines: peaks inside a group do not show. Retaliation and chapter 99 duties are not in these rates.</p>
+{% endif %}
+<p><a href="/country/{{ place.iso3 }}">Back to {{ place.name }}</a></p>
+{% endblock %}
