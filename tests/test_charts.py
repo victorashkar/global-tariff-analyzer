@@ -1,0 +1,51 @@
+import re
+from xml.etree import ElementTree
+
+import pytest
+
+from tariffatlas import charts
+
+
+def parse(svg):
+    return ElementTree.fromstring(svg)
+
+
+@pytest.mark.parametrize("span,step", [(10, 2), (1, 0.2), (0.3, 0.1), (47, 10), (0, 1)])
+def test_steps_are_round(span, step):
+    assert charts.nice_step(span) == pytest.approx(step)
+
+
+def test_ticks_stay_inside_the_range():
+    assert charts.ticks(-1.2, 2.1) == [-1, 0, 1, 2]
+
+
+def test_missing_value_is_words_not_a_bar():
+    svg = charts.paired_bars("t", [("Wood", 4.0, None), ("Fuels", 0.0, 2.0)], ("Applied", "MFN"))
+    parse(svg)
+    assert svg.count("no data") == 1
+    assert len(re.findall(r"<rect[^>]*height=\"12\"", svg)) == 3      # a true zero still gets a mark
+
+
+def test_bar_length_is_proportional():
+    svg = charts.paired_bars("t", [("a", 10.0, 5.0)], ("x", "y"))
+    widths = [float(w) for w in re.findall(r'width="([\d.]+)" height="12"', svg)]
+    assert widths[0] == pytest.approx(2 * widths[1], rel=0.01)
+
+
+def test_labels_are_escaped():
+    svg = charts.paired_bars("<t>", [("<script>", 1.0, 1.0)], ("x", "y"))
+    parse(svg)
+    assert "<script>" not in svg
+
+
+def test_interval_dot_sits_between_its_ends():
+    svg = charts.intervals("t", [("a", -2.0, 1.0, 3.0)])
+    parse(svg)
+    line = re.search(r'<g>.*?x1="([\d.]+)" x2="([\d.]+)".*?cx="([\d.]+)"', svg)
+    x1, x2, cx = map(float, line.groups())
+    assert x1 < cx < x2 and (cx - x1) / (x2 - x1) == pytest.approx(0.6, abs=0.01)
+
+
+def test_nothing_to_draw_gives_nothing():
+    assert charts.paired_bars("t", [], ("a", "b")) == ""
+    assert charts.intervals("t", [("a", None, None, None)]) == ""
