@@ -134,3 +134,9 @@ def test_markets_page_reports_corrected_tests(browser):
     assert "0 by Benjamini-Hochberg, 0 by Holm" in html and "None" not in html
     rows = browser.rows("/export/event-tests.csv")
     assert len(rows) == 24 and all(float(r["holm"]) >= float(r["p"]) for r in rows)
+
+
+def test_method_page_covers_every_calculation(browser):
+    html = browser.text("/method")
+    for words in ("customs value", "P^(sigma - eta)", "restrictiveness index", "effective protection", "signed-rank"):
+        assert words in html

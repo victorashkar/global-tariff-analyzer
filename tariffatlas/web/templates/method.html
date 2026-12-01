@@ -13,10 +13,29 @@ buyer cost          = (P1/P0 - 1) * (1 + t0) * M * Q1/Q0</pre>
 <p>M: imports before. t0: old rate. d: extra rate that applies. r: share of the duty in the price paid. s: elasticity.</p>
 {% for title, list in [('US imports', us), ('US exports', foreign)] %}<h3>{{ title }}</h3><table><thead><tr><th>Assumption</th><th>Low</th><th>Centre</th><th>High</th><th>Why</th></tr></thead><tbody>
 {% for a in list %}<tr><td>{{ a.name|replace('_', ' ') }}</td><td>{{ a.low }}</td><td>{{ a.mid }}</td><td>{{ a.high }}</td><td>{{ a.why }}{% if a.url %} <a href="{{ a.url }}">Paper</a>{% endif %}</td></tr>{% endfor %}</tbody></table>{% endfor %}
+<h2>One shipment</h2>
+<pre>customs value  = price + additions - freight and insurance inside the price   (FOB basis, whole dollars)
+ordinary duty  = rate x value + amount per unit x quantity
+chapter 99     = points x value, or the points that top the ordinary duty up to a total
+processing fee = 0.3464% of value, between a floor and a cap that change each 1 October
+harbor fee     = 0.125% of value, ocean cargo only
+landed cost    = goods, freight, insurance, additions + duty + fees</pre>
+<p>Goods on most section 232 lists are kept out of the country-wide section 301 duties by headings 9903.05.07 and 9903.05.90.</p>
+<h2>Where lost trade goes</h2>
+<pre>k    = (1 + t0 + d) / (1 + t0)
+one  : M1 = M * k^-sigma
+CES  : M1 = M * k^-sigma * P^(sigma - eta),  others * P^(sigma - eta),  P = (share * k^(1-sigma) + 1 - share)^(1/(1-sigma))
+SMART: M1 = M * (1 - eta * (k - 1)) - moved, moved = M * others * (1 - k^-sigma) / (M * k^-sigma + others)</pre>
+<h2>Structure of a tariff</h2>
+<pre>restrictiveness index = sqrt(sum of import share * rate^2)
+effective protection  = (output rate - input share * input rate) / (1 - input share)</pre>
+<h2>Event study</h2>
+<p>Abnormal return = actual return minus (a + b x market), summed over the signing day and the next trading day. The averages are tested by a t test, a signed-rank test and a sign test, and corrected for 24 tests at once by Benjamini-Hochberg and Holm.</p>
 <h2>Limits</h2><ul>
-<li>First round only: no switching to other suppliers, no exchange-rate change, no effects through supply chains.</li>
+<li>First round only. Switching to other suppliers is on the diversion pages. No exchange-rate change, no effects through supply chains.</li>
 <li>Averages hide peaks. A group average of 4% can contain lines at 0% and at 30%.</li>
-<li>Product-list duties (metals, vehicles and others) are listed but not in the starting scenario, because WITS groups are too wide for them.</li>
+<li>Product-list duties (metals, vehicles and others) are listed but not in the country scenario, because WITS groups are too wide for them. Metals are left out of a scenario that starts from a country-wide heading. Vehicles and wood products should be too, but their groups hold much else.</li>
 <li>Trade values are from before the 2025 and 2026 duties.</li>
+<li>The shipment pages do not classify goods and do not know antidumping or countervailing duties, drawback, or the exemption annexes.</li>
 <li>The event study looks back at a few dozen dates that other news also moved.</li></ul>
 {% endblock %}
