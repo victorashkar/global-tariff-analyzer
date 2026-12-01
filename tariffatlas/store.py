@@ -1,0 +1,148 @@
+"""Reads the stored datasets and answers questions with a source attached to every figure."""
+import csv
+import json
+from collections import defaultdict
+from functools import lru_cache
+
+from . import programs
+from .countries import EU_MEMBERS, NOTES
+from .paths import DATA
+from .sources import wits
+
+US = "USA"
+WORLD = "WLD"
+RATE_FIELDS = ("ahs_simple", "ahs_weighted", "mfn_simple", "mfn_weighted")
+
+
+def _csv(path):
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+def _number(text):
+    return float(text) if text not in ("", None) else None
+
+
+class Table:
+    """One WITS table: reporter's imports from a partner, by product group."""
+
+    def __init__(self, reporter, partner, year, rows, url):
+        self.reporter, self.partner, self.year, self.rows, self.url = reporter, partner, year, rows, url
+
+    @property
+    def total(self):
+        return self.rows.get(wits.TOTAL_GROUP)
+
+    def products(self):
+        return [self.rows[g] for g in wits.PRODUCT_GROUPS if g in self.rows]
+
+    @property
+    def has_rates(self):
+        return any(r[f] is not None for r in self.rows.values() for f in RATE_FIELDS)
+
+
+class Store:
+    def __init__(self, data=DATA):
+        self.data = data
+        self.countries = {r["iso3"]: r for r in _csv(data / "countries.csv")}
+        self.manifest = json.loads((data / "manifest.json").read_text(encoding="utf-8"))
+        self.programs = programs.load(data / "programs.json")
+        chapter = json.loads((data / "hts" / "chapter99.json").read_text(encoding="utf-8"))
+        self.release = chapter["release"]
+        self.headings = [dict(h, program=programs.program_for(h["htsno"], self.programs))
+                         for h in chapter["headings"]]
+        self.economy = {r["iso3"]: r for r in _csv(data / "worldbank" / "economy.csv")}
+        self.gaps = {(g["reporter"], g["partner"]): g["reason"] for g in _csv(data / "wits" / "gaps.csv")}
+        self.tables = self._tables(_csv(data / "wits" / "tariffs.csv"))
+        lines = (data / "federal_register" / "documents.jsonl").read_text(encoding="utf-8").splitlines()
+        self.documents = {d["document_number"]: d for d in map(json.loads, lines)}
+
+    def _tables(self, rows):
+        grouped = defaultdict(dict)
+        for row in rows:
+            clean = {"group": row["group"], "import_kusd": _number(row["import_kusd"])}
+            clean.update((f, _number(row[f])) for f in RATE_FIELDS)
+            grouped[row["reporter"], row["partner"], int(row["year"])][row["group"]] = clean
+        return {(rep, part): Table(rep, part, year, groups, self._wits_url(rep, part, year))
+                for (rep, part, year), groups in grouped.items()}
+
+    def _wits_url(self, reporter, partner, year):
+        def code(iso):
+            return WORLD if iso == WORLD else self.countries[iso]["wits_code"]
+        return wits.profile_url(code(reporter), year, code(partner))
+
+    # -- places -------------------------------------------------------------
+    def name(self, iso3):
+        return "World" if iso3 == WORLD else self.countries[iso3]["name"]
+
+    def find_country(self, iso3):
+        return self.countries.get((iso3 or "").upper())
+
+    # -- WITS ---------------------------------------------------------------
+    def table(self, reporter, partner):
+        return self.tables.get((reporter, partner))
+
+    def gap(self, reporter, partner):
+        """Why a table or its rates are missing, or None when they are there."""
+        table = self.table(reporter, partner)
+        if table is not None and table.has_rates:
+            return None
+        if (reporter, partner) in self.gaps:
+            return self.gaps[reporter, partner]
+        for iso in (reporter, partner):
+            if iso != WORLD and not self.countries.get(iso, {}).get("wits_code"):
+                return "WITS has no entry for %s" % self.name(iso)
+        return "not in the stored data"
+
+    def citation(self, table):
+        return {"source": "World Bank WITS, %s imports from %s" % (self.name(table.reporter),
+                                                                   self.name(table.partner)),
+                "url": table.url, "period": str(table.year),
+                "retrieved": self.manifest["wits"]["retrieved"]}
+
+    # -- HTS chapter 99 -----------------------------------------------------
+    def applies_to(self, heading, iso3):
+        named = heading["countries"]
+        return iso3 in named or ("EU" in named and iso3 in EU_MEMBERS)
+
+    def headings_for(self, iso3, include_ended=False):
+        """Headings that name this country and set an extra rate."""
+        return [h for h in self.headings
+                if h["kind"] in ("additive", "total", "partial") and self.applies_to(h, iso3)
+                and (include_ended or h["program"]["status"] in ("in force", "not reviewed"))]
+
+    def country_wide(self, iso3):
+        """Live headings that cover a country's goods in general (exemptions aside)."""
+        return [h for h in self.headings_for(iso3)
+                if h["program"]["scope"] == "country-wide" and h["program"]["status"] == "in force"]
+
+    def all_origin_headings(self):
+        """Live product-list headings that apply whatever the origin."""
+        return [h for h in self.headings if h["kind"] in ("additive", "total")
+                and h["program"]["status"] == "in force"
+                and (not h["countries"] or h["countries"] == ["*"])]
+
+    def heading_citation(self, heading):
+        return {"source": "USITC HTS heading %s" % heading["htsno"], "url": heading["url"],
+                "period": self.release["title"], "retrieved": self.manifest["hts"]["retrieved"]}
+
+    # -- World Bank ---------------------------------------------------------
+    def economy_figure(self, iso3, field):
+        row = self.economy.get(iso3, {})
+        value, year = _number(row.get(field)), row.get(field.split("_")[0] + "_year")
+        if value is None:
+            return None
+        return {"value": value, "period": year, "source": "World Bank WDI",
+                "url": "https://data.worldbank.org/country/%s" % iso3,
+                "retrieved": self.manifest["worldbank"]["retrieved"]}
+
+    def notes(self, iso3):
+        notes = [NOTES[iso3]] if iso3 in NOTES else []
+        if iso3 in EU_MEMBERS:
+            notes.append("EU member: it applies the EU's common external tariff.")
+        return notes
+
+
+@lru_cache(maxsize=1)
+def default_store():
+    return Store()
