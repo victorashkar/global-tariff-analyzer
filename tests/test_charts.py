@@ -49,3 +49,15 @@ def test_interval_dot_sits_between_its_ends():
 def test_nothing_to_draw_gives_nothing():
     assert charts.paired_bars("t", [], ("a", "b")) == ""
     assert charts.intervals("t", [("a", None, None, None)]) == ""
+
+
+def test_bars_are_proportional_and_labelled():
+    svg = charts.bars("t", [("Duty & fees", 50.0), ("Goods", 100.0)], "${:.0f}".format)
+    parse(svg)
+    widths = [float(w) for w in re.findall(r'<rect [^>]*width="([\d.]+)"', svg)]
+    assert widths[1] == pytest.approx(2 * widths[0], abs=0.2)
+    assert "Duty &amp; fees: $50" in svg and charts.bars("t", [], str) == ""
+
+
+def test_bars_of_zero_do_not_divide_by_zero():
+    parse(charts.bars("t", [("None", 0.0)], str))

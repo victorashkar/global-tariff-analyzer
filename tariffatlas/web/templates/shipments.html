@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Many shipments - Global Tariff Analyzer{% endblock %}
+{% block main %}
+<h1>Assess a file of shipments</h1>
+<p class="lead">Upload a CSV or paste a table. A row that cannot be assessed is listed with its reason, and the others still count.</p>
+<form method="post" action="/shipments" enctype="multipart/form-data" class="fields">
+<label>CSV file (up to 1 MB, 2,000 rows) <input type="file" name="file" accept=".csv,text/csv"></label>
+<label class="wide">or paste the table <textarea name="table" rows="4" placeholder="origin,price,rate&#10;CHN,50000,3%">{{ table if problems else '' }}</textarea></label>
+<button>Assess</button> <a href="/shipments?sample=1">Use the synthetic sample</a> | <a href="/export/shipments-template.csv">Empty template (CSV)</a>
+</form>
+<details><summary>Columns</summary><p>Needed: origin (three letters), price, rate. Optional: {{ columns|reject('in', ['origin', 'price', 'rate'])|join(', ') }}. They mean the same as on the <a href="/shipment">one-shipment page</a>. Several product lists in one cell are separated by a space or a semicolon.</p></details>
+{% if problems %}<div class="error" role="alert"><p>The table could not be used:</p><ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+{% if shown and not problems %}
+{% if synthetic %}<p class="note">SYNTHETIC data: random numbers written by scripts/make_synthetic_shipments.py. No real company, product or shipment.</p>{% endif %}
+<section aria-live="polite"><h2>Result</h2>
+<p>{{ assessed|length }} assessed, {{ rejected|length }} not.{% if value %} Owed: <strong>{{ owed|dollars }}</strong> on {{ value|dollars }} of entered value.{% endif %}</p>
+{% if rejected %}<table><caption>Rows not assessed</caption><thead><tr><th>Line</th><th>Reference</th><th>Reason</th></tr></thead><tbody>
+{% for r in rejected %}<tr><td>{{ r.line }}</td><td>{{ r.reference }}</td><td>{{ r.problems|join(' ') }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% if origins %}<h3>Duty by origin</h3>{{ chart|safe }}
+<table><thead><tr><th>Origin</th><th class="num">Shipments</th><th class="num">Value</th><th class="num">Ordinary duty</th><th class="num">Chapter 99</th><th class="num">Fees</th><th class="num">Duty rate</th></tr></thead><tbody>
+{% for r in origins %}<tr><td>{{ store.name(r.origin) }}</td><td class="num">{{ r.shipments }}</td><td class="num">{{ r.value|dollars }}</td><td class="num">{{ r.ordinary|dollars }}</td><td class="num">{{ r.chapter_99|dollars }}</td><td class="num">{{ r.fees|dollars }}</td><td class="num">{{ (r.rate * 100)|pct }}</td></tr>{% endfor %}</tbody></table>
+<h3>Each shipment</h3>
+<table><thead><tr><th>Reference</th><th>Origin</th><th class="num">Value</th><th class="num">Ordinary</th><th class="num">Chapter 99</th><th class="num">Fees</th><th>Why</th></tr></thead><tbody>
+{% for a in assessed %}<tr><td>{{ a.reference }}</td><td>{{ store.name(a.result.entry.origin) }}</td><td class="num">{{ a.result.entered_value|dollars }}</td><td class="num">{{ a.result.part('duty')|dollars }}</td><td class="num">{{ a.result.part('chapter 99')|dollars }}</td><td class="num">{{ a.result.part('fee')|dollars }}</td><td><details><summary>Steps</summary><ul>{% for s in a.result.steps if s.part != 'value' %}<li>{{ s.label }}: {{ s.rule }} = {{ s.amount|dollars }}</li>{% endfor %}</ul></details></td></tr>{% endfor %}</tbody></table>
+{% endif %}
+<form method="post" action="/export/shipments.csv"><textarea name="table" hidden>{{ table }}</textarea><button>Export the result (CSV)</button></form></section>
+{% endif %}
+<p class="warn">A learning tool, not a customs ruling. Nothing you upload is stored.</p>
+{% endblock %}

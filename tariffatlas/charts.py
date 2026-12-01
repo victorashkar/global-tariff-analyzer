@@ -74,6 +74,22 @@ def legend(entries, y=14):
     return out
 
 
+def bars(title, rows, label):
+    """rows: [(name, value)] with values of zero or more; label writes a value for the reader."""
+    if not rows:
+        return ""
+    high = max([value for _, value in rows] + [1e-9]) * 1.05
+    x, top, row_height = _scale(0, high), 6, 26
+    body = []
+    for i, (name, value) in enumerate(rows):
+        y = top + i * row_height
+        body.append(_text(LABEL - 8, y + 16, name, "end"))
+        body.append('<rect x="%d" y="%d" width="%.1f" height="16" rx="3" fill="%s"><title>%s: %s</title></rect>'
+                    % (LABEL, y + 3, max(x(value) - LABEL, 1), BLUE, escape(name), escape(label(value))))
+        body.append(_text(x(value) + 4, y + 16, label(value), size=11, fill=MUTED))
+    return _frame(title, top + row_height * len(rows) + 6, body)
+
+
 def paired_bars(title, rows, names, unit="%"):
     """rows: [(label, first, second)]; None is drawn as the words "no data", never as a zero bar."""
     if not rows:

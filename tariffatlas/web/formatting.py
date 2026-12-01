@@ -13,6 +13,11 @@ def money(value):
     return "%s$%.0f" % (sign, value)
 
 
+def dollars(value):
+    """Full amount in cents, for a worksheet that must add up on the page."""
+    return "%s$%s" % ("-" if value < 0 else "", format(abs(value), ",.2f"))
+
+
 def pct(value, digits=2):
     return "no data" if value is None else "%.*f%%" % (digits, value)
 

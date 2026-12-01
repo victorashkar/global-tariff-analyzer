@@ -1,0 +1,118 @@
+"""Pages that assess one shipment or a file of shipments."""
+from flask import Blueprint, Response, render_template, request
+
+from .. import charts
+from ..customs import batch, fees, sourcing, stacking, valuation
+from ..customs.reading import COLUMNS, ReadingError
+from ..paths import SYNTHETIC_SHIPMENTS
+from .csvfile import csv_response
+from .formatting import dollars
+
+EXAMPLE = {"origin": "CHN", "price": "50000", "terms": "FOB", "freight": "2000", "insurance": "200",
+           "rate": "3%", "transport": "ocean"}
+COMPARED = ("CHN", "VNM", "MEX", "CAN", "JPN", "DEU", "IND", "BRA")
+AMOUNTS = {"freight": "International freight", "insurance": "International insurance",
+           "inland_freight": "Factory to export port (EXW)", "packing": "Packing", "assists": "Assists",
+           "selling_commission": "Selling commission", "royalties": "Royalties", "proceeds": "Resale proceeds"}
+
+
+def form_fields(source):
+    """Text of every column; several chosen product lists become one text."""
+    fields = {name: source.get(name, "") for name in COLUMNS}
+    fields["product_lists"] = " ".join(source.getlist("product_lists"))
+    return fields
+
+
+def cost_chart(result):
+    rows = [("Goods, freight, insurance", result.goods_cost), ("Ordinary duty", result.part("duty")),
+            ("Chapter 99 duty", result.part("chapter 99")), ("Fees", result.part("fee"))]
+    return charts.bars("Landed cost by part", rows, dollars)
+
+
+def origin_chart(store, rows):
+    return charts.bars("Duty paid by origin", [(store.name(r["origin"]), r["ordinary"] + r["chapter_99"])
+                                               for r in rows], dollars)
+
+
+def customs_pages(store):
+    pages = Blueprint("customs", __name__)
+
+    @pages.get("/shipment")
+    def shipment():
+        fields = form_fields(request.args) if request.args else dict(EXAMPLE)
+        result, problems, compared, cif_value = None, [], [], None
+        try:
+            result = batch.assess_text(store, fields)
+        except ReadingError as exc:
+            problems = exc.problems
+        if result:
+            cif_value = valuation.total(valuation.customs_value(result.entry.sale, "CIF"))
+            compared = sourcing.compare(store, result.entry, (result.entry.origin, *COMPARED))
+        origin = fields.get("origin", "").upper()
+        known = origin in store.countries and origin != "USA"
+        return render_template(
+            "shipment.html", fields=fields, chosen=fields.get("product_lists", "").split(), problems=problems,
+            result=result, chart=cost_chart(result) if result else "", compared=compared, cif_value=cif_value,
+            places=sorted((c for c in store.countries.values() if c["iso3"] != "USA"), key=lambda c: c["name"]),
+            lists=stacking.product_list_choices(store, origin) if known else [],
+            exceptions=stacking.exception_choices(store, origin) if known else [],
+            two_headings=known and len(store.country_wide(origin)) > 1, terms=valuation.TERMS,
+            transport=fees.TRANSPORT, amounts=AMOUNTS, schedule=fees.FISCAL_2027, store=store,
+            example=not request.args)
+
+    @pages.get("/export/shipment.csv")
+    def export_shipment():
+        try:
+            result = batch.assess_text(store, form_fields(request.args))
+        except ReadingError as exc:
+            return Response("\n".join(exc.problems), status=400, mimetype="text/plain")
+        rows = [[s.part, s.label, s.rule, "%.2f" % s.amount, s.url] for s in result.steps]
+        rows += [["total", "Entered value", "whole dollars", result.entered_value, ""],
+                 ["total", "Duty and fees owed", "", "%.2f" % result.owed, ""],
+                 ["total", "Landed cost", "", "%.2f" % result.landed_cost, ""]]
+        return csv_response("shipment.csv", ["part", "item", "rule", "usd", "source_url"], rows)
+
+    def uploaded():
+        """(raw file, is the synthetic sample). A pasted table counts when no file is chosen."""
+        if request.method == "GET":
+            return (SYNTHETIC_SHIPMENTS.read_bytes(), True) if "sample" in request.args else (None, False)
+        file = request.files.get("file")
+        raw = file.read() if file and file.filename else request.form.get("table", "")
+        return raw, request.form.get("synthetic") == "yes"
+
+    @pages.route("/shipments", methods=["GET", "POST"])
+    def shipments():
+        raw, synthetic = uploaded()
+        problems, assessed, rejected = [], [], []
+        if raw is not None:
+            try:
+                assessed, rejected = batch.assess_file(store, raw)
+            except ReadingError as exc:
+                problems = exc.problems
+        origins = batch.by_origin(assessed)
+        text = raw.decode("utf-8-sig", "replace") if isinstance(raw, bytes) else raw or ""
+        return render_template("shipments.html", shown=raw is not None, synthetic=synthetic, problems=problems,
+                               assessed=assessed, rejected=rejected, origins=origins, store=store, table=text,
+                               chart=origin_chart(store, origins), columns=("reference",) + COLUMNS,
+                               owed=sum(a.result.owed for a in assessed),
+                               value=sum(a.result.entered_value for a in assessed))
+
+    @pages.post("/export/shipments.csv")
+    def export_shipments():
+        try:
+            assessed, rejected = batch.assess_file(store, uploaded()[0])
+        except ReadingError as exc:
+            return Response("\n".join(exc.problems), status=400, mimetype="text/plain")
+        rows = [[a.line, a.reference, a.result.entry.origin, a.result.entered_value,
+                 "%.2f" % a.result.part("duty"), "%.2f" % a.result.part("chapter 99"),
+                 "%.2f" % a.result.part("fee"), "%.2f" % a.result.landed_cost, "assessed"] for a in assessed]
+        rows += [[r.line, r.reference, "", "", "", "", "", "", " ".join(r.problems)] for r in rejected]
+        return csv_response("shipments_assessed.csv", [
+            "line", "reference", "origin", "entered_value_usd", "ordinary_duty_usd", "chapter_99_usd", "fees_usd",
+            "landed_cost_usd", "result"], sorted(rows, key=lambda r: r[0]))
+
+    @pages.get("/export/shipments-template.csv")
+    def template():
+        return csv_response("shipments_template.csv", ("reference",) + COLUMNS, [])
+
+    return pages

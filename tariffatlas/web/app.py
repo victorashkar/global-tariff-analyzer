@@ -11,12 +11,16 @@ from ..sources.french import NAMES
 from ..store import US, WORLD, default_store
 from . import mapdata
 from .csvfile import csv_response
-from .formatting import day_text, fixed, money, pct
+from .customs_pages import customs_pages
+from .formatting import day_text, dollars, fixed, money, pct
 from .inputs import read_points
+
+MAX_UPLOAD_BYTES = 1_000_000
 
 
 def create_app(store=None, news=None):
     app = Flask(__name__)
+    app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
     store = store or default_store()
     news = news or NewsDesk()
     bot = Chatbot(store)
@@ -24,8 +28,10 @@ def create_app(store=None, news=None):
     market_events = json.loads((DATA / "events.json").read_text(encoding="utf-8"))
     for e in market["events"]:
         e["trading_day_text"] = day_text(e["trading_day"])
-    app.jinja_env.filters.update(money=money, pct=pct, fixed=fixed)
+    app.jinja_env.filters.update(money=money, dollars=dollars, pct=pct, fixed=fixed)
     app.jinja_env.globals.update(industry_names=NAMES, disclaimer=analysis.DISCLAIMER)
+
+    app.register_blueprint(customs_pages(store))
 
     def country_or_404(iso3):
         place = store.find_country(iso3)
@@ -225,6 +231,10 @@ def create_app(store=None, news=None):
     @app.errorhandler(404)
     def not_found(_):
         return render_template("missing.html"), 404
+
+    @app.errorhandler(413)
+    def too_large(_):
+        return render_template("too_large.html", limit=MAX_UPLOAD_BYTES), 413
 
     @app.after_request
     def headers(response):
