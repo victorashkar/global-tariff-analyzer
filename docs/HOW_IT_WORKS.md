@@ -96,6 +96,9 @@ same cost: take each group's rate squared, average by imports, take the square r
 Every step is a line of the worksheet with its reason. A file of shipments gives the same lines for each row, and a bad
 row is reported without stopping the others. [Worked by hand](WORKED_EXAMPLE_SHIPMENT.md). The sample file is synthetic.
 
+The comparison of origins also shows the **break-even price**: what a seller elsewhere could charge for the same landed
+cost. The program tries prices and halves the gap each time, because the fee's floor and cap rule out one formula.
+
 The user types the ordinary rate and picks the product lists. The program does not classify goods.
 
 ## 8. US stocks: an event study

@@ -8,6 +8,8 @@ from dataclasses import replace
 from .entry import assess
 from .stacking import StackingError
 
+TOLERANCE = 0.005
+
 
 def compare(store, entry, origins):
     """[(origin, Assessment or None, reason)] with the lowest amount owed first.
@@ -22,3 +24,22 @@ def compare(store, entry, origins):
         except StackingError as exc:
             rows.append((origin, None, str(exc)))
     return sorted(rows, key=lambda row: (row[1] is None, row[1].owed if row[1] else 0, row[0]))
+
+
+def break_even_price(store, entry, origin, target):
+    """Price from `origin` at which the landed cost equals `target`, or None when even a price
+    near the freight inside it costs more. Found by bisection: landed cost rises with price,
+    and the fee's floor and cap rule out one formula. Whole-dollar values leave steps of cents.
+    """
+    def landed(price):
+        sale = replace(entry.sale, price=price)
+        return assess(store, replace(entry, origin=origin, sale=sale)).landed_cost
+
+    inside = entry.sale.freight + entry.sale.insurance if entry.sale.terms in ("CFR", "CIF") else 0.0
+    low, high = inside + 1.0, max(target, inside + 1.0)
+    if landed(low) > target:
+        return None
+    while high - low > TOLERANCE:
+        middle = (low + high) / 2
+        low, high = (middle, high) if landed(middle) <= target else (low, middle)
+    return round(low, 2)

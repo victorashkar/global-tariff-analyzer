@@ -1,5 +1,9 @@
+from dataclasses import replace
+
+import pytest
+
 from tariffatlas.customs import rates, sourcing
-from tariffatlas.customs.entry import Entry
+from tariffatlas.customs.entry import Entry, assess
 from tariffatlas.customs.valuation import Sale
 
 
@@ -28,3 +32,25 @@ def test_a_list_that_names_one_origin_is_reported_for_the_others(store):
 
 def test_repeated_origins_and_the_united_states_are_dropped(store):
     assert [r[0] for r in sourcing.compare(store, shipment(), ["CHN", "USA", "CHN"])] == ["CHN"]
+
+
+def test_break_even_price_by_hand(store):
+    """China's landed cost is 10,000 + 1,650 + 34.64 = 11,684.64. From Japan 1.125 p + fee = 11,684.64,
+    with the fee 0.3464% of p above its floor: p = 11,684.64 / 1.128464 = 10,354.46."""
+    china = assess(store, shipment())
+    assert sourcing.break_even_price(store, shipment(), "JPN", china.landed_cost) == pytest.approx(10354.46, abs=1)
+
+
+def test_the_break_even_price_really_breaks_even(store):
+    sale = Sale(price=80000, terms="CIF", freight=4000, insurance=300)
+    entry = Entry("CHN", sale, rates.parse("2¢/kg + 3%"), quantity=20000)
+    target = assess(store, entry).landed_cost
+    for origin in ("CHN", "JPN", "BRA", "ALB"):
+        price = sourcing.break_even_price(store, entry, origin, target)
+        again = assess(store, replace(entry, origin=origin, sale=replace(sale, price=price)))
+        assert again.landed_cost == pytest.approx(target, abs=1)
+    assert sourcing.break_even_price(store, entry, "CHN", target) == pytest.approx(80000, abs=1)
+
+
+def test_an_impossible_target_has_no_break_even_price(store):
+    assert sourcing.break_even_price(store, shipment(), "JPN", 10.0) is None

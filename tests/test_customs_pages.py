@@ -95,3 +95,8 @@ def test_the_batch_export_lists_every_row_in_file_order(browser):
 
 def test_the_template_has_the_documented_columns(browser):
     assert browser.text("/export/shipments-template.csv").startswith("reference,origin,price,terms")
+
+
+def test_each_other_origin_has_a_break_even_price(browser):
+    html = browser.text("/shipment?origin=CHN&price=10000&rate=4%25&transport=air")
+    assert "$10,354." in html and "$10,000.00" in html

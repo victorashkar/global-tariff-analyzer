@@ -18,7 +18,6 @@ its tests and its part of HOW_IT_WORKS.md.
 - Antidumping and countervailing cash deposits typed in per producer.
 - First-sale valuation for a chain of sales, next to the transaction value.
 - Rules of origin: regional value content by the build-up, build-down and net-cost methods.
-- The break-even price cut that a supplier in another origin would need.
 - Save two versions of a worksheet and show what changed.
 
 ## 3. Models
@@ -37,5 +36,5 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
-Shipment worksheets, batches, origins and worked example. CES and SMART diversion. Tariff structure, escalation and
+Shipment worksheets, batches, origins, break-even prices and worked example. CES and SMART diversion. Tariff structure, escalation and
 effective protection. Exact p-values, rank tests and corrections. Ranking and two-country pages. Map keys.

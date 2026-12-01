@@ -47,7 +47,10 @@ def customs_pages(store):
             problems = exc.problems
         if result:
             cif_value = valuation.total(valuation.customs_value(result.entry.sale, "CIF"))
-            compared = sourcing.compare(store, result.entry, (result.entry.origin, *COMPARED))
+            compared = [(origin, other, why, other and sourcing.break_even_price(
+                            store, result.entry, origin, result.landed_cost))
+                        for origin, other, why in sourcing.compare(
+                            store, result.entry, (result.entry.origin, *COMPARED))]
         origin = fields.get("origin", "").upper()
         known = origin in store.countries and origin != "USA"
         return render_template(
