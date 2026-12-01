@@ -2,6 +2,7 @@ import pytest
 
 from tariffatlas import diversion
 from tariffatlas.diversion import Change, DiversionError, Market
+from tariffatlas.paths import ROOT
 
 # 100 of the target's goods among 400 in all, no duty before, 25% extra: k = 1.25.
 BASE = Market(100.0, 300.0, 0.0, 0.0, 0.25)
@@ -98,3 +99,12 @@ def test_compare_adds_up_groups():
     rows = diversion.compare([BASE, BASE])
     assert rows["ces"]["target"] == pytest.approx(2 * diversion.ces(BASE).target)
     assert rows["single"]["total"] == rows["single"]["target"]
+
+
+def test_the_table_in_the_worked_example():
+    doc = (ROOT / "docs" / "WORKED_EXAMPLE_DIVERSION.md").read_text(encoding="utf-8")
+    results = {"One elasticity": diversion.single(BASE, 2), "Two-level CES": diversion.ces(BASE, 2, 1),
+               "SMART": diversion.smart(BASE, 2, 1)}
+    for name, change in results.items():
+        line = "| %s | %.2f | %.2f | %.2f |" % (name, change.target, change.rest, change.total)
+        assert line in doc
