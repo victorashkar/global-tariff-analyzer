@@ -1,0 +1,129 @@
+"""The page, the JSON and the exports of one country."""
+from flask import Blueprint, Response, abort, jsonify, render_template, request
+
+from .. import analysis, charts
+from ..store import US, WORLD
+from .csvfile import csv_response
+from .inputs import read_points
+
+EFFECTS = {"lost_sales": "Lost sales", "extra_duty": "Duty collected", "buyer_cost": "Extra cost to buyers",
+           "triangle": "Lost-trade triangle"}
+
+
+def band_chart(run):
+    """Intervals of each effect in billions, or nothing when the scenario changes nothing."""
+    if not run or not any(band["p95"] for band in run["band"].values()):
+        return ""
+    rows = [(label, *(run["band"][key][p] / 1e9 for p in ("p5", "p50", "p95"))) for key, label in EFFECTS.items()]
+    return charts.intervals("5th to 95th percentile", rows, " bn")
+
+
+def country_pages(store):
+    pages = Blueprint("country", __name__)
+
+    def country_or_404(iso3):
+        place = store.find_country(iso3)
+        if place is None:
+            abort(404)
+        return place
+
+    def tables_for(iso3):
+        """The three WITS views of a country, each with its table or the reason it is missing."""
+        wanted = [("charges", iso3, WORLD, "Tariffs %s charges on all partners")]
+        if iso3 != US:
+            wanted += [("on_us", iso3, US, "Tariffs %s charges on US goods"),
+                       ("us_on", US, iso3, "Ordinary US tariffs on goods from %s")]
+        views = []
+        for key, reporter, partner, title in wanted:
+            table = store.table(reporter, partner)
+            rows = table.products() if table else []
+            view = {"key": key, "title": title % store.name(iso3), "table": table, "rows": rows,
+                    "gap": store.gap(reporter, partner),
+                    "citation": store.citation(table) if table else None, "chart": ""}
+            if table and not view["gap"]:
+                view["chart"] = charts.paired_bars(
+                    view["title"], [(r["group"], r["ahs_weighted"], r["mfn_weighted"]) for r in rows],
+                    ("Applied rate", "MFN rate"))
+            views.append(view)
+        return views
+
+    def scenario(iso3):
+        points = read_points(request.args.get("points"))
+        retaliation = read_points(request.args.get("retaliation"), 0.0)
+        return analysis.analyse(store, iso3, points, retaliation)
+
+    @pages.get("/country/<iso3>")
+    def country(iso3):
+        place = country_or_404(iso3)
+        iso3, error = place["iso3"], None
+        try:
+            result = scenario(iso3)
+        except ValueError as exc:
+            error = str(exc)
+            result = analysis.analyse(store, iso3)
+        bands = {side: band_chart(result[side]) for side in ("imports", "exports")}
+        live = [h for h in store.headings_for(iso3) if h["program"]["status"] == "in force"]
+        ended = [h for h in store.headings_for(iso3, include_ended=True)
+                 if h["program"]["status"] in ("ended", "lapsed", "suspended", "not started")]
+        unreviewed = [h for h in store.headings_for(iso3) if h["program"]["status"] == "not reviewed"]
+        return render_template("country.html", place=place, views=tables_for(iso3), result=result, error=error,
+                               bands=bands, live=live, ended=ended, unreviewed=unreviewed,
+                               notes=store.notes(iso3), all_origin=store.all_origin_headings(),
+                               gdp=store.economy_figure(iso3, "gdp_usd"), release=store.release,
+                               exports=store.economy_figure(iso3, "exports_usd"), manifest=store.manifest,
+                               documents=store.documents, is_us=iso3 == US, args=request.args)
+
+    @pages.get("/api/country/<iso3>")
+    def api_country(iso3):
+        place = country_or_404(iso3)
+        iso3 = place["iso3"]
+        tables = {}
+        for view in tables_for(iso3):
+            tables[view["key"]] = {"title": view["title"], "gap": view["gap"], "citation": view["citation"],
+                                   "total": view["table"].total if view["table"] else None}
+        return jsonify(iso3=iso3, name=place["name"], notes=store.notes(iso3), tables=tables,
+                       country_wide=[{"htsno": h["htsno"], "kind": h["kind"], "points": h["points"],
+                                      "program": h["program"]["name"], "citation": store.heading_citation(h)}
+                                     for h in store.country_wide(iso3)])
+
+    @pages.get("/export/tariffs/<iso3>.csv")
+    def export_tariffs(iso3):
+        iso3 = country_or_404(iso3)["iso3"]
+        rows = []
+        for view in tables_for(iso3):
+            for r in view["rows"]:
+                rows.append([view["title"], r["group"], r["import_kusd"], r["ahs_weighted"], r["ahs_simple"],
+                             r["mfn_weighted"], r["mfn_simple"], view["citation"]["period"],
+                             view["citation"]["url"], view["citation"]["retrieved"]])
+        return csv_response("tariffs_%s.csv" % iso3, [
+            "table", "product_group", "imports_thousand_usd", "applied_weighted_pct", "applied_simple_pct",
+            "mfn_weighted_pct", "mfn_simple_pct", "year", "source_url", "retrieved"], rows)
+
+    @pages.get("/export/analysis/<iso3>.csv")
+    def export_analysis(iso3):
+        iso3 = country_or_404(iso3)["iso3"]
+        try:
+            result = scenario(iso3)
+        except ValueError as exc:
+            return Response(str(exc), status=400, mimetype="text/plain")
+        rows = []
+        for side in ("imports", "exports"):
+            for g in (result[side] or {}).get("groups", []):
+                rows.append([side, g["group"], g["imports"], g["old_rate"] * 100, g["extra_points"],
+                             round(g["lost_sales"]), round(g["extra_duty"]), round(g["buyer_cost"]),
+                             round(g["triangle"]), result["basis"], analysis.DISCLAIMER])
+        return csv_response("analysis_%s.csv" % iso3, [
+            "side", "product_group", "trade_before_usd", "old_rate_pct", "extra_points", "lost_sales_usd",
+            "extra_duty_usd", "buyer_cost_usd", "triangle_usd", "scenario", "note"], rows)
+
+    @pages.get("/export/headings/<iso3>.csv")
+    def export_headings(iso3):
+        iso3 = country_or_404(iso3)["iso3"]
+        rows = [[h["htsno"], h["program"]["name"], h["program"]["status"], h["program"]["scope"], h["general"],
+                 h["description"], h["url"], store.release["title"], store.manifest["hts"]["retrieved"]]
+                for h in store.headings_for(iso3, include_ended=True)]
+        return csv_response("headings_%s.csv" % iso3, [
+            "heading", "program", "status", "scope", "rate_text", "description", "url", "hts_release",
+            "retrieved"], rows)
+
+    return pages

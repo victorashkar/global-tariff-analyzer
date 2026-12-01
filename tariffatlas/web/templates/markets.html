@@ -19,7 +19,7 @@
 <p class="explain">The t test assumes averages close to normal, and a single extreme event can move it. The rank test (Wilcoxon) uses only the order of the sizes, and the sign test only counts ups and downs, so they resist one extreme day but need more events to find a small effect. Benjamini-Hochberg limits the expected share of false finds. Holm limits the chance of even one, so it is stricter. <a href="/export/event-tests.csv">Export (CSV)</a></p></section>
 <section><h2>Events used</h2>
 <table><thead><tr><th>Signed</th><th>First trading day</th><th>Direction</th><th>Action</th></tr></thead><tbody>
-{% for e in market.events %}<tr><td>{{ e.signed }}</td><td>{{ e.trading_day_text or 'outside the data' }}</td><td>{{ e.direction }}</td><td><a href="{{ e.url }}" rel="noopener">{{ e.label }}</a></td></tr>{% endfor %}</tbody></table>
+{% for e in market.events %}<tr><td>{{ e.signed }}</td><td>{{ e.trading_day|day or 'outside the data' }}</td><td>{{ e.direction }}</td><td><a href="{{ e.url }}" rel="noopener">{{ e.label }}</a></td></tr>{% endfor %}</tbody></table>
 <p>The direction was judged by hand from each document. Left out:</p><ul>{% for l in left_out %}<li><a href="{{ documents[l.document].html_url }}">{{ documents[l.document].title }}</a>: {{ l.why }}</li>{% endfor %}</ul>
 <p><a href="/export/events.csv">Export every event and industry (CSV)</a></p>
 <p class="cite">Source: <a href="{{ source.url }}" rel="noopener">{{ source.source }}</a>, retrieved {{ source.retrieved }}. {{ source.licence }}.</p></section>
