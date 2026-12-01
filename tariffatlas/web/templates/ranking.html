@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Ranking{% endblock %}
+{% block main %}
+<h1>Which countries are most exposed?</h1>
+<p class="warn">{{ disclaimer }}</p>
+<form method="get" class="controls"><label>Order by <select name="order">{% for key, label in orders.items() %}<option value="{{ key }}"{% if key == order %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Same extra duty on every country, points (blank: each country's live heading) <input name="points" inputmode="decimal" value="{{ args.get('points', '') }}" placeholder="live headings"></label><button>Rank</button></form>
+{% if error %}<p class="error" role="alert">{{ error }} The starting view is shown.</p>{% endif %}
+<p>{{ have|length }} countries ranked, {{ lack|length }} without a result. {% if points is none %}Each country carries its own live country-wide heading.{% else %}Every country carries {{ '%g'|format(points) }} points on top of its ordinary rate.{% endif %}</p>
+{% if chart %}<h2>First {{ shown }}</h2>{{ chart|safe }}{% endif %}
+<p class="explain">Sales lost use the central assumptions of the country scenario. In dollars, large traders lead. As a share of GDP, small economies that sell mostly to the US lead. Both are right, for different questions.</p>
+<table><thead><tr><th>#</th><th>Country</th><th class="num">Extra duty</th><th class="num">Sales to the US</th><th class="num">Share of GDP</th><th class="num">Sales lost</th><th class="num">Share of GDP</th></tr></thead><tbody>
+{% for r in have %}<tr><td>{{ loop.index }}</td><td><a href="/country/{{ r.iso3 }}">{{ r.name }}</a></td><td class="num">{{ '%g'|format(r.points) }}{% if r.kind == 'total' %} in total{% endif %}</td><td class="num">{{ r.before|money }}</td><td class="num">{{ (r.exposure * 100)|pct(1) if r.exposure is not none else 'no data' }}</td><td class="num">{{ r.lost_sales|money }}</td><td class="num">{{ (r.lost_share * 100)|pct if r.lost_share is not none else 'no data' }}</td></tr>{% endfor %}</tbody></table>
+<details><summary>{{ lack|length }} countries without a result</summary><ul>{% for r in lack %}<li>{{ r.name }}: {{ r.missing }}</li>{% endfor %}</ul></details>
+<p><a href="/export/ranking.csv?{{ request.query_string.decode() }}">Export (CSV)</a></p>
+<p class="cite">Sources: <a href="{{ manifest.wits.url }}">{{ manifest.wits.source }}</a>, retrieved {{ manifest.wits.retrieved }}; <a href="{{ manifest.hts.url }}">{{ manifest.hts.source }}</a>, retrieved {{ manifest.hts.retrieved }}; {{ manifest.worldbank.source }}, retrieved {{ manifest.worldbank.retrieved }}.</p>
+{% endblock %}

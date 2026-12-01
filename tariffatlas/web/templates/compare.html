@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "macros.html" import cite %}
+{% block title %}Two countries{% endblock %}
+{% macro rate(r) %}{% if r.value is none %}<span class="small">no figure: {{ r.why or 'no average for all products' }}</span>{% else %}{{ r.value|pct }} <span class="small">({{ r.period }})</span>{% endif %}{% endmacro %}
+{% block main %}
+<h1>Two countries side by side</h1>
+<form method="get" class="controls">{% for name in ('a', 'b') %}<label>{{ 'First' if name == 'a' else 'Second' }} country <select name="{{ name }}">{% for c in places %}<option value="{{ c.iso3 }}"{% if c.iso3 == wanted[0 if name == 'a' else 1] %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>{% endfor %}<button>Compare</button></form>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% else %}
+{% macro line(label) %}<tr><th scope="row">{{ label }}</th>{% for p in pair %}<td>{{ caller(p) }}</td>{% endfor %}</tr>{% endmacro %}
+<table><thead><tr><th></th>{% for p in pair %}<th><a href="/country/{{ p.iso3 }}">{{ p.name }}</a></th>{% endfor %}</tr></thead><tbody>
+{% call(p) line('Country-wide US duty') %}{% for h in p.headings %}<a href="{{ h.url }}" rel="noopener">{{ h.htsno }}</a>: {{ '%g'|format(h.points) }} {{ 'in total' if h.kind == 'total' else 'points on top' }}{{ '; ' if not loop.last }}{% else %}none{% endfor %}{% endcall %}
+{% call(p) line('Ordinary US rate on it') %}{{ rate(p.ordinary) }}{% endcall %}
+{% call(p) line('Rate it charges on US goods') %}{{ rate(p.on_us) }}{% endcall %}
+{% call(p) line('Rate it charges on all partners') %}{{ rate(p.charged) }}{% endcall %}
+{% call(p) line('Restrictiveness index of those rates') %}{% if p.index %}{{ p.index.tri|pct }} (spread {{ p.index.spread|fixed }}){% else %}no data{% endif %}{% endcall %}
+{% call(p) line('Sales to the US') %}{{ p.line.before|money }}{% if p.line.exposure is not none %}, {{ (p.line.exposure * 100)|pct(1) }} of GDP{% endif %}{% endcall %}
+{% call(p) line('Sales lost under the live heading') %}{{ p.line.lost_sales|money }}{% if p.line.lost_share is not none %}, {{ (p.line.lost_share * 100)|pct }} of GDP{% endif %}{% endcall %}
+{% call(p) line('GDP') %}{% if p.gdp %}{{ p.gdp.value|money }} ({{ p.gdp.period }}){% else %}no data{% endif %}{% endcall %}
+</tbody></table>
+<h2>Ordinary US rate by product group</h2>
+{% if rows %}{{ chart|safe }}
+<table><thead><tr><th>Group</th>{% for p in pair %}<th class="num">Rate, {{ p.name }}</th>{% endfor %}{% for p in pair %}<th class="num">Imports, {{ p.name }}</th>{% endfor %}</tr></thead><tbody>
+{% for group, ra, rb, ia, ib in rows %}<tr><td>{{ group }}</td><td class="num">{{ ra|pct }}</td><td class="num">{{ rb|pct }}</td><td class="num">{{ ia|money }}</td><td class="num">{{ ib|money }}</td></tr>{% endfor %}</tbody></table>
+<p class="explain">The same schedule can give two countries different average rates in one group, for two reasons: one has a trade agreement or preference, or they sell different goods inside the group.</p>
+{% else %}<p class="missing">At least one of the two has no US import table, so the groups cannot be compared.</p>{% endif %}
+{% for c in sources %}{{ cite(c) }} {% endfor %}
+{% endif %}
+{% endblock %}

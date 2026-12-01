@@ -9,7 +9,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header><a class="brand" href="/">Global Tariff Analyzer</a>
 <nav aria-label="Pages">
-{% for href, label in [('/', 'Map'), ('/shipment', 'One shipment'), ('/shipments', 'Many shipments'), ('/markets', 'US stocks'), ('/ask', 'Ask'), ('/news', 'News'), ('/sources', 'Sources and gaps'), ('/method', 'Method')] %}
+{% for href, label in [('/', 'Map'), ('/shipment', 'One shipment'), ('/shipments', 'Many shipments'), ('/ranking', 'Ranking'), ('/compare', 'Two countries'), ('/markets', 'US stocks'), ('/ask', 'Ask'), ('/news', 'News'), ('/sources', 'Sources and gaps'), ('/method', 'Method')] %}
 <a href="{{ href }}"{% if request.path == href %} aria-current="page"{% endif %}>{{ label }}</a>
 {% endfor %}
 </nav></header>

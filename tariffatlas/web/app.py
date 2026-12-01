@@ -10,6 +10,7 @@ from ..paths import DATA
 from ..sources.french import NAMES
 from ..store import US, WORLD, default_store
 from . import mapdata
+from .comparison_pages import comparison_pages
 from .csvfile import csv_response
 from .customs_pages import customs_pages
 from .diversion_pages import diversion_pages
@@ -33,6 +34,7 @@ def create_app(store=None, news=None):
     app.jinja_env.filters.update(money=money, dollars=dollars, pct=pct, fixed=fixed)
     app.jinja_env.globals.update(industry_names=NAMES, disclaimer=analysis.DISCLAIMER)
 
+    app.register_blueprint(comparison_pages(store))
     app.register_blueprint(customs_pages(store))
     app.register_blueprint(diversion_pages(store))
     app.register_blueprint(structure_pages(store))
