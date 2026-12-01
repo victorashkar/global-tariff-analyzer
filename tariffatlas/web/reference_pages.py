@@ -3,6 +3,7 @@ from flask import Blueprint, jsonify, render_template, request
 
 from .. import impact
 from ..chat import Chatbot
+from ..customs.fees import FISCAL_2027
 from ..news import STUBS
 
 
@@ -32,7 +33,7 @@ def reference_pages(store, news):
     def sources():
         missing = sorted(store.gaps.items())
         return render_template("sources.html", manifest=store.manifest, missing=missing, store=store,
-                               programs=store.programs, stubs=STUBS)
+                               programs=store.programs, stubs=STUBS, fees=FISCAL_2027)
 
     @pages.get("/method")
     def method():

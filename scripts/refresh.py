@@ -18,11 +18,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tariffatlas import countries, events                                # noqa: E402
 from tariffatlas.paths import DATA, ROOT                                 # noqa: E402
 from tariffatlas.sources import fedreg, french, hts, http, wits, worldbank  # noqa: E402
+from tariffatlas.store import US                                         # noqa: E402
 
 ATLAS = ROOT / "tariffatlas" / "web" / "static" / "vendor" / "countries-50m.json"
 MANIFEST = DATA / "manifest.json"
 PAUSE = 0.15
-US = "USA"
 # A reporter's newest year is sometimes listed before its tables are published.
 YEARS_BACK = 3
 
@@ -72,7 +72,7 @@ def refresh_countries():
            licence="World Bank terms of use; cite WITS")
 
 
-def newest_table(reporter, partner, first_year, log):
+def newest_table(reporter, partner, first_year):
     """(year, rows) for the newest year that has a tariff average, else the newest with trade."""
     fallback = None
     for year in range(first_year, first_year - YEARS_BACK, -1):
@@ -98,7 +98,7 @@ def refresh_wits(log=print):
     for i, (reporter, partner, year, rep_iso, part_iso) in enumerate(jobs):
         gap = {"reporter": rep_iso, "partner": part_iso}
         try:
-            found, rows = newest_table(reporter, partner, year, log)
+            found, rows = newest_table(reporter, partner, year)
         except (http.FetchError, ValueError) as exc:
             gaps.append(dict(gap, reason="could not be fetched: %s" % exc))
             continue
@@ -123,7 +123,7 @@ def refresh_wits(log=print):
            records=len(out), gaps=len(gaps), licence="World Bank terms of use; cite WITS")
 
 
-def refresh_hts(log=print):
+def refresh_hts():
     names = {r["name"]: r["iso3"] for r in registry()}
     release, rows = hts.fetch(names)
     write_json(DATA / "hts" / "chapter99.json", {"release": release, "headings": rows})
@@ -147,7 +147,7 @@ def refresh_fedreg(log=print):
            licence="US government work")
 
 
-def refresh_worldbank(log=print):
+def refresh_worldbank():
     data, rows = worldbank.fetch(), []
     for place in registry():
         row = {"iso3": place["iso3"]}
@@ -163,7 +163,7 @@ def refresh_worldbank(log=print):
            records=len(rows), gaps=sum(r["gdp_usd"] == "" for r in rows), licence="CC BY 4.0")
 
 
-def refresh_events(log=print):
+def refresh_events():
     """Compute the event study. Raw returns stay in memory; only results are stored."""
     documents = {d["document_number"]: d for d in map(
         json.loads, (DATA / "federal_register" / "documents.jsonl").read_text().splitlines())}

@@ -140,3 +140,8 @@ def test_method_page_covers_every_calculation(browser):
     html = browser.text("/method")
     for words in ("customs value", "P^(sigma - eta)", "restrictiveness index", "effective protection", "signed-rank"):
         assert words in html
+
+
+def test_sources_page_names_the_synthetic_data_and_the_fee_year(browser):
+    html = browser.text("/sources")
+    assert "make_synthetic_shipments.py" in html and "fiscal 2027" in html and "$670.86" in html
