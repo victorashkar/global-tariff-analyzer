@@ -1,0 +1,88 @@
+{
+ "chat": {
+  "questions": 50,
+  "answerable": 39,
+  "answered_from_expected_source": 37,
+  "expected_source_first": 35,
+  "refused_wrongly": 2,
+  "unanswerable": 11,
+  "refused_rightly": 9,
+  "lines_without_citation": 0,
+  "median_ms": 0.2828119999999934,
+  "p95_ms": 1.1548329999999662,
+  "passages": 3504,
+  "misses": [
+   {
+    "q": "What did the President decide about polysilicon?",
+    "expected": [
+     "2026-16400"
+    ],
+    "got": []
+   },
+   {
+    "q": "Chinese ship building port fees",
+    "expected": [
+     "2026-22867",
+     "2025-06927",
+     "2025-19873",
+     "2026-21755",
+     "2025-10660",
+     "2025-19568",
+     "2025-03134",
+     "2025-01540",
+     "2025-19839"
+    ],
+    "got": []
+   },
+   {
+    "q": "Who is the prime minister of Spain?",
+    "expected": "refusal",
+    "got": [
+     "2025-11473"
+    ]
+   },
+   {
+    "q": "What is the value added tax in Norway?",
+    "expected": "refusal",
+    "got": [
+     "9903.05.60",
+     "wits"
+    ]
+   }
+  ]
+ },
+ "event_study": {
+  "trials": 200,
+  "events_per_trial": 12,
+  "planted_effect": -1.0,
+  "mean_estimate": -0.967610982710446,
+  "mean_absolute_error": 0.18935222895414325,
+  "detected_share": 0.95,
+  "false_alarm_share": 0.065
+ },
+ "coverage": {
+  "countries_on_map": 235,
+  "charges_all_partners": 186,
+  "charges_us_goods": 185,
+  "us_charges": 217,
+  "country_wide_heading": 86,
+  "headings": 637,
+  "headings_with_unread_rate": 65,
+  "documents": 125,
+  "gaps_without_reason": 0
+ },
+ "speed": {
+  "scenarios": 217,
+  "draws_per_side": 4000,
+  "ms_per_scenario": 2.686706414746544,
+  "load_data_ms": 38.43287500000003,
+  "build_search_index_ms": 203.0583749999999,
+  "ms_per_map_measure": 2.7485915999999833
+ },
+ "machine": {
+  "python": "3.9.6",
+  "system": "Darwin",
+  "processor": "arm64",
+  "date": "2026-12-01"
+ }
+}
