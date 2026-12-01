@@ -225,10 +225,31 @@
   canvas.addEventListener("pointerleave", function () { tip.hidden = true; });
   canvas.addEventListener("wheel", function (e) {
     e.preventDefault();
-    state.zoom = Math.max(1, Math.min(8, state.zoom * Math.exp(-e.deltaY / 500)));
+    zoomTo(state.zoom * Math.exp(-e.deltaY / 500));
+  }, { passive: false });
+
+  function zoomTo(level) {
+    state.zoom = Math.max(1, Math.min(8, level));
     if (state.zoom === 1) state.shift = [0, 0];
     queueDraw();
-  }, { passive: false });
+  }
+
+  const STEP = 40;                                 // pixels moved, or a fixed turn, per key press
+  const MOVES = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+  canvas.addEventListener("keydown", function (e) {
+    const move = MOVES[e.key];
+    if (move && state.globe) {
+      state.rotate = [state.rotate[0] + move[0] * 10, Math.max(-90, Math.min(90, state.rotate[1] - move[1] * 10))];
+      queueDraw();
+    } else if (move) {
+      state.shift = [state.shift[0] + move[0] * STEP, state.shift[1] + move[1] * STEP];
+      queueDraw();
+    } else if (e.key === "+" || e.key === "=") { zoomTo(state.zoom * 1.3);
+    } else if (e.key === "-") { zoomTo(state.zoom / 1.3);
+    } else if (e.key === "0") { zoomTo(1);
+    } else { return; }
+    e.preventDefault();
+  });
 
   function setView(globe) {
     state.globe = globe; state.zoom = 1; state.shift = [0, 0];
