@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Method{% endblock %}
+{% block main %}
+<h1>Method and limits</h1>
+<p class="warn">{{ disclaimer }}</p>
+<h2>Effect of an extra tariff</h2>
+<p>For each product group the program raises the price by the part of the duty that reaches buyers, lowers the quantity by one elasticity, and adds up the groups.</p>
+<pre>price paid    P1/P0 = 1 + r * d / (1 + t0)
+quantity      Q1/Q0 = (P1/P0) ** -s
+sale value    M1    = M * Q1/Q0 * (seller's price ratio)
+extra duty          = (t0 + d) * M1 - t0 * M
+buyer cost          = (P1/P0 - 1) * (1 + t0) * M * Q1/Q0</pre>
+<p>M: imports before. t0: old rate. d: extra rate that applies. r: share of the duty in the price paid. s: elasticity.</p>
+{% for title, list in [('US imports', us), ('US exports', foreign)] %}<h3>{{ title }}</h3><table><thead><tr><th>Assumption</th><th>Low</th><th>Centre</th><th>High</th><th>Why</th></tr></thead><tbody>
+{% for a in list %}<tr><td>{{ a.name|replace('_', ' ') }}</td><td>{{ a.low }}</td><td>{{ a.mid }}</td><td>{{ a.high }}</td><td>{{ a.why }}{% if a.url %} <a href="{{ a.url }}">Paper</a>{% endif %}</td></tr>{% endfor %}</tbody></table>{% endfor %}
+<h2>Limits</h2><ul>
+<li>First round only: no switching to other suppliers, no exchange-rate change, no effects through supply chains.</li>
+<li>Averages hide peaks. A group average of 4% can contain lines at 0% and at 30%.</li>
+<li>Product-list duties (metals, vehicles and others) are listed but not in the starting scenario, because WITS groups are too wide for them.</li>
+<li>Trade values are from before the 2025 and 2026 duties.</li>
+<li>The event study looks back at a few dozen dates that other news also moved.</li></ul>
+{% endblock %}

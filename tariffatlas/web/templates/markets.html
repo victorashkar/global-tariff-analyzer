@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}US stocks around tariff actions{% endblock %}
+{% block main %}
+<h1>US industries around signed tariff actions</h1>
+<p class="warn">{{ disclaimer }}</p>
+<p>For each signing date, how far did each of 12 US industry portfolios move from its usual link to the market, over the signing day and the next trading day? The usual link is fitted on {{ market.estimation_days }} earlier trading days. Returns run through {{ through }}.</p>
+<p><strong>Reading the result:</strong> {{ tested }} averages are tested. Those beyond a t of 2 in size: {{ above_two }}; the largest is {{ largest|fixed }}. With {{ tested }} tests, about one would pass 2 by chance alone. {% if above_two <= 2 %}No industry pattern here should be called reliable.{% else %}More pass than chance alone would give, which is worth a closer look but is not proof.{% endif %} Events also share days with other news, and some were expected beforehand.</p>
+{% for direction, title in [('raise', 'Actions that raised duties'), ('ease', 'Actions that eased duties')] %}
+{% set block = market.directions[direction] %}
+<section><h2>{{ title }} ({{ block.used_days|length }} separate event windows)</h2>
+{{ chart[direction]|safe }}
+<p class="explain">Dot: average abnormal return in percentage points. Line: two standard errors each way. A line that crosses zero means the average could be nothing.</p>
+<details><summary>Table</summary><table><thead><tr><th>Industry</th><th>Average</th><th>Standard error</th><th>t</th><th>Share of events below zero</th></tr></thead><tbody>
+{% for code, r in block.industries.items() %}<tr><td>{{ industry_names[code] }}</td><td>{{ r.mean_car|fixed }}</td><td>{{ r.se|fixed }}</td><td>{{ r.t|fixed }}</td><td>{{ (r.share_negative*100)|pct(0) }}</td></tr>{% endfor %}</tbody></table></details></section>
+{% endfor %}
+<section><h2>Events used</h2>
+<table><thead><tr><th>Signed</th><th>First trading day</th><th>Direction</th><th>Action</th></tr></thead><tbody>
+{% for e in market.events %}<tr><td>{{ e.signed }}</td><td>{{ e.trading_day_text or 'outside the data' }}</td><td>{{ e.direction }}</td><td><a href="{{ e.url }}" rel="noopener">{{ e.label }}</a></td></tr>{% endfor %}</tbody></table>
+<p>The direction was judged by hand from each document. Left out:</p><ul>{% for l in left_out %}<li><a href="{{ documents[l.document].html_url }}">{{ documents[l.document].title }}</a>: {{ l.why }}</li>{% endfor %}</ul>
+<p><a href="/export/events.csv">Export every event and industry (CSV)</a></p>
+<p class="cite">Source: <a href="{{ source.url }}" rel="noopener">{{ source.source }}</a>, retrieved {{ source.retrieved }}. {{ source.licence }}.</p></section>
+{% endblock %}

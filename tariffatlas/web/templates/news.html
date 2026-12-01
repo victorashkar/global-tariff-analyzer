@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Tariff news{% endblock %}
+{% block main %}
+<h1>Live news</h1>
+<p id="news-state" role="status">Loading the feeds...</p>
+<div id="news"></div>
+<noscript><p>This tab needs JavaScript. The same content as data: <a href="/api/news">/api/news</a>.</p></noscript>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='news.js') }}"></script>{% endblock %}

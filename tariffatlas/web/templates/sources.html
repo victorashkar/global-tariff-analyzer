@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Sources and gaps{% endblock %}
+{% block main %}
+<h1>Sources and gaps</h1>
+<table><thead><tr><th>Dataset</th><th>Source</th><th>Retrieved</th><th>Records</th><th>Gaps</th><th>Terms</th></tr></thead><tbody>
+{% for key, m in manifest.items() %}<tr><td>{{ key }}</td><td><a href="{{ m.url }}" rel="noopener">{{ m.source }}</a></td><td>{{ m.retrieved }}</td><td>{{ m.records }}</td><td>{{ m.gaps if m.gaps is defined else '-' }}</td><td>{{ m.licence }}</td></tr>{% endfor %}</tbody></table>
+<h2>How each US tariff action's status was decided</h2>
+<table><thead><tr><th>Action</th><th>Status</th><th>Evidence, word for word</th><th>Note</th></tr></thead><tbody>
+{% for p in programs %}<tr><td>{{ p.name }}<br><span class="small">{{ p.authority }}</span></td><td>{{ p.status }}</td><td>{% for e in p.evidence %}"{{ e.quote }}" (<a href="{{ store.documents[e.document].html_url }}">{{ e.document }}</a>)<br>{% endfor %}</td><td>{{ p.note }}</td></tr>{% endfor %}</tbody></table>
+<h2>Parts of the app with no source (stubs)</h2><ul>{% for s in stubs %}<li><strong>Stub:</strong> {{ s.name }}. {{ s.why }}</li>{% endfor %}</ul>
+<h2>Missing WITS tables ({{ missing|length }})</h2>
+<details><summary>Show the list</summary><table><thead><tr><th>Reporter</th><th>Partner</th><th>Reason</th></tr></thead><tbody>
+{% for (r, p), why in missing %}<tr><td>{{ store.name(r) }}</td><td>{{ store.name(p) }}</td><td>{{ why }}</td></tr>{% endfor %}</tbody></table></details>
+{% endblock %}

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Global Tariff Analyzer{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><a class="brand" href="/">Global Tariff Analyzer</a>
+<nav aria-label="Pages">
+{% for href, label in [('/', 'Map'), ('/markets', 'US stocks'), ('/ask', 'Ask'), ('/news', 'News'), ('/sources', 'Sources and gaps'), ('/method', 'Method')] %}
+<a href="{{ href }}"{% if request.path == href %} aria-current="page"{% endif %}>{{ label }}</a>
+{% endfor %}
+</nav></header>
+<main id="main">{% block main %}{% endblock %}</main>
+<footer>Personal learning project. {{ disclaimer }} Figures come from the public sources named beside them; a figure that could not be fetched is shown as missing.</footer>
+{% block scripts %}{% endblock %}
+</body></html>

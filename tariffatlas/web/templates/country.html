@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}{{ place.name }} - Global Tariff Analyzer{% endblock %}
+{% macro cite(c) %}<span class="cite">Source: <a href="{{ c.url }}" rel="noopener">{{ c.source }}</a>, {{ c.period }}; retrieved {{ c.retrieved }}.</span>{% endmacro %}
+{% macro headings(list) %}
+<table><thead><tr><th>Heading</th><th>Rate in the schedule</th><th>Action</th><th>Status</th><th>Scope</th></tr></thead><tbody>
+{% for h in list %}<tr><td><a href="{{ h.url }}" rel="noopener">{{ h.htsno }}</a></td><td>{{ h.general }}</td><td>{{ h.program.name }}
+{% for e in h.program.evidence %}<br><span class="small">"{{ e.quote }}" (<a href="{{ documents[e.document].html_url }}" rel="noopener">{{ e.document }}</a>)</span>{% endfor %}</td><td>{{ h.program.status }}</td><td>{{ h.program.scope }}</td></tr>{% endfor %}
+</tbody></table>{% endmacro %}
+{% block main %}
+<h1>{{ place.name }}</h1>
+{% for n in notes %}<p class="note">{{ n }}</p>{% endfor %}
+<p>{% if gdp %}GDP {{ gdp.value|money }} ({{ gdp.period }}){{ '; ' }}{% else %}GDP: no data. {% endif %}{% if exports %}goods exports {{ exports.value|money }} ({{ exports.period }}). Source: <a href="{{ exports.url }}">World Bank</a>, retrieved {{ exports.retrieved }}.{% else %}Goods exports: no data.{% endif %}</p>
+<p>Export: <a href="/export/tariffs/{{ place.iso3 }}.csv">tariff tables</a> | <a href="/export/headings/{{ place.iso3 }}.csv">US headings</a>{% if not is_us %} | <a href="/export/analysis/{{ place.iso3 }}.csv?points={{ args.get('points', '')|urlencode }}&amp;retaliation={{ args.get('retaliation', '')|urlencode }}">analysis</a>{% endif %} (CSV)</p>
+
+{% for v in views %}
+<section><h2>{{ v.title }}</h2>
+{% if v.gap %}<p class="missing">No tariff figure: {{ v.gap }}.</p>{% endif %}
+{% if v.table and not v.gap %}
+<p>Across all products in {{ v.table.year }}: applied {{ v.table.total.ahs_weighted|pct }}, MFN {{ v.table.total.mfn_weighted|pct }} (weighted by trade){% if v.key == 'us_on' %}. These are ordinary rates; the chapter 99 duties below come on top{% endif %}.
+{% if v.key != 'us_on' %}Duties announced after {{ v.table.year }}, including retaliation, are not in these averages.{% endif %}</p>
+<p class="explain">Applied is the lowest rate on file, with trade agreements. MFN is the rate for WTO members without one. Where applied is below MFN, an agreement or preference is at work.</p>
+{{ v.chart|safe }}
+<details><summary>Table</summary><table><thead><tr><th>Product group</th><th>Imports</th><th>Applied, weighted</th><th>Applied, simple</th><th>MFN, weighted</th><th>MFN, simple</th></tr></thead><tbody>
+{% for r in v.rows %}<tr><td>{{ r.group }}</td><td>{{ (r.import_kusd * 1000)|money if r.import_kusd is not none else 'no data' }}</td><td>{{ r.ahs_weighted|pct }}</td><td>{{ r.ahs_simple|pct }}</td><td>{{ r.mfn_weighted|pct }}</td><td>{{ r.mfn_simple|pct }}</td></tr>{% endfor %}
+</tbody></table></details>
+{% endif %}
+{% if v.citation %}{{ cite(v.citation) }}{% endif %}
+</section>
+{% endfor %}
+
+{% if not is_us %}
+<section><h2>Extra US duties that name {{ place.name }} (HTS chapter 99)</h2>
+{% if live %}{{ headings(live) }}{% else %}<p>No live heading in the stored schedule names this country.</p>{% endif %}
+<p class="small">Schedule: USITC HTS {{ release.title }}, retrieved {{ manifest.hts.retrieved }}. "In force" means a stored Federal Register document supports it and no stored document ends it; it is not legal advice. Exempt products are listed in the schedule notes, which this project does not read.</p>
+{% if unreviewed %}<details><summary>{{ unreviewed|length }} headings not reviewed (listed, never calculated with)</summary>{{ headings(unreviewed) }}</details>{% endif %}
+{% if ended %}<details><summary>{{ ended|length }} headings printed but not collected now (ended, lapsed, suspended or not started)</summary>{{ headings(ended) }}</details>{% endif %}
+<details><summary>{{ all_origin|length }} live product-list headings with no country named (metals, vehicles, wood, chips and others)</summary>{{ headings(all_origin) }}</details>
+</section>
+
+<section id="analysis"><h2>Likely first-round effects</h2>
+<p class="warn">{{ disclaimer }}</p>
+<form method="get" action="#analysis" class="controls">
+<label>Extra US duty on {{ place.name }}, points <input name="points" value="{{ args.get('points', '') }}" placeholder="{{ result.points }}" inputmode="decimal"></label>
+<label>Duty {{ place.name }} adds on US goods, points <input name="retaliation" value="{{ args.get('retaliation', '') }}" placeholder="0" inputmode="decimal"></label>
+<button>Recalculate</button></form>
+{% if error %}<p class="error" role="alert">{{ error }} The starting scenario is shown.</p>{% endif %}
+<p>Scenario: {{ '%g'|format(result.points) }} points ({{ 'in total, absorbing the ordinary rate' if result.kind == 'total' else 'on top of the ordinary rate' }}); basis: {{ result.basis }}.
+{% for h in result.other_headings %}Heading {{ h.htsno }} ({{ h.general }}) also covers the country's goods in general. The stored text does not settle whether the two add up, so the larger one is used. {% endfor %}</p>
+{% for p in result.problems %}<p class="missing">{{ p }}</p>{% endfor %}
+{% for side, title, seller in [('imports', 'US imports from ' ~ place.name, place.name ~ "'s exporters"), ('exports', 'US exports to ' ~ place.name, 'US exporters')] %}
+{% set run = result[side] %}{% if run %}
+<h3>{{ title }}</h3>
+{% if not run.groups %}<p class="missing">No product group has both trade and a tariff average.</p>
+{% elif not run.band.lost_sales.p95 %}<p>The scenario adds no duty here, so nothing changes. Enter a rate above to test one.</p>
+{% else %}
+<p>On {{ run.before|money }} of trade, {{ seller }} lose about <strong>{{ run.central.lost_sales|money }}</strong> of sales (5% to 95% range {{ run.band.lost_sales.p5|money }} to {{ run.band.lost_sales.p95|money }}). Buyers pay about {{ run.central.buyer_cost|money }} more, and the extra duty collected is about {{ run.central.extra_duty|money }}.
+{% if side == 'imports' and result.lost_share_gdp is not none %}The lost sales equal {{ (result.lost_share_gdp * 100)|pct }} of {{ place.name }}'s GDP ({{ result.gdp.period }}); all its sales to the US equal {{ (result.exposure_share_gdp * 100)|pct(1) }}.{% endif %}</p>
+{{ bands[side]|safe }}
+<p class="explain">Chart: billions of US dollars. The dot is the middle result and the line covers 90% of results when the assumptions vary. It shows what the assumptions allow, not the chance that they are right.</p>
+<details><summary>By product group</summary><table><thead><tr><th>Group</th><th>Trade before</th><th>Old rate</th><th>Extra points</th><th>Lost sales</th><th>Buyer cost</th><th>Extra duty</th></tr></thead><tbody>
+{% for g in run.groups %}<tr><td>{{ g.group }}</td><td>{{ g.imports|money }}</td><td>{{ (g.old_rate*100)|pct }}{% if g.measure == 'ahs_simple' %} (simple){% endif %}</td><td>{{ '%.2f'|format(g.extra_points) }}</td><td>{{ g.lost_sales|money }}</td><td>{{ g.buyer_cost|money }}</td><td>{{ g.extra_duty|money }}</td></tr>{% endfor %}</tbody></table></details>
+<details><summary>Which assumption matters most</summary><table><thead><tr><th>Assumption</th><th>Range</th><th>Lost sales at low</th><th>Lost sales at high</th></tr></thead><tbody>
+{% for s in run.sensitivity %}<tr><td>{{ s.assumption|replace('_', ' ') }}</td><td>{{ s.low_value }} to {{ s.high_value }}</td><td>{{ s.low|money }}</td><td>{{ s.high|money }}</td></tr>{% endfor %}</tbody></table></details>
+{% endif %}
+{% for name, why in run.skipped %}<p class="missing small">{{ name }} left out: {{ why }}.</p>{% endfor %}
+{{ cite(run.citation) }}
+{% endif %}{% endfor %}
+{% set active = result.industries|selectattr('buyer_cost')|list + result.industries|rejectattr('buyer_cost')|selectattr('lost_exports')|list %}
+{% if active %}
+<h3>US industries most exposed</h3>
+<p>Dollar amounts from the scenario, spread over the 12 industry portfolios by a mapping in the code. No direction is claimed for share prices: a cost can be passed on, and protection can be offset by dearer inputs. How these industries moved around past tariff actions is on the <a href="/markets">US stocks</a> page.</p>
+<table><thead><tr><th>Industry</th><th>Higher import cost</th><th>Sales lost by foreign rivals</th><th>Lost exports</th></tr></thead><tbody>
+{% for r in active %}<tr><td>{{ industry_names[r.industry] }}</td><td>{{ r.buyer_cost|money }}</td><td>{{ r.protected_sales|money }}</td><td>{{ r.lost_exports|money }}</td></tr>{% endfor %}</tbody></table>
+{% endif %}
+<details><summary>Assumptions and limits</summary><ul>
+{% for side in ('imports', 'exports') %}{% if result[side] %}{% for a in result[side].assumptions %}<li>{{ 'US imports' if side == 'imports' else 'US exports' }}, {{ a.name|replace('_', ' ') }}: {{ a.low }} / {{ a.mid }} / {{ a.high }}. {{ a.why }}{% if a.url %} <a href="{{ a.url }}" rel="noopener">Paper</a>{% endif %}</li>{% endfor %}{% endif %}{% endfor %}
+<li>Trade values are from the WITS year shown, before the 2025 and 2026 duties. Suppliers in other countries, exchange rates and knock-on effects are left out.</li></ul></details>
+</section>
+{% endif %}
+{% endblock %}
