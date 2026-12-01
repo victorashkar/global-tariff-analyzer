@@ -114,7 +114,7 @@ def intervals(title, rows, unit=""):
                 % (x(0), x(0), top, bottom, MUTED))
     for i, (label, a, middle, b) in enumerate(rows):
         y = top + i * row_height + row_height / 2
-        tip = "%s: %.2f (%.2f to %.2f)%s" % (label, middle, a, b, unit)
+        tip = "%s: %.2f (%.2f to %.2f)%s" % (label, round(middle, 2) + 0.0, a, b, unit)
         body.append(_text(LABEL - 8, y + 4, label, "end"))
         body.append('<g><title>%s</title><line x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f" stroke="%s" '
                     'stroke-width="2"/><circle cx="%.1f" cy="%.1f" r="5" fill="%s" stroke="#fff" stroke-width="2"/></g>'
