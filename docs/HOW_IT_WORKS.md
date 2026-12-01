@@ -57,7 +57,48 @@ first two use published estimates. The third is this project's own guess, so it 
 program draws the three together 4,000 times and shows the 5% to 95% range. It also moves one at a time to show which
 matters most.
 
-## 5. US stocks: an event study
+Two limits come from the schedule itself. Goods on section 232 lists are kept out of the country-wide duties, so the
+group Metals is left out of a scenario that starts from such a heading. And some countries (Canada and Mexico among them)
+have an exception heading of their own. Its goods list is not read, so the page warns that the result can be too large.
+
+## 5. Where the lost trade goes
+
+The model above looks at one seller. The diversion pages add the other sellers, in two ways.
+
+- **Two-level CES:** buyers first decide how much of the product to buy, then from which country. The two elasticities
+  say how easily they leave the product (1.53) and the country (2.53). A big seller's duty makes the whole product
+  dearer, so it loses a bit less, and the others gain.
+- **SMART:** the World Bank's shortcut. It adds lost demand in a straight line and a move between sellers that keeps the
+  total fixed. It is good for small changes and breaks for large ones, where the line goes below zero.
+
+For a small seller, CES and the single elasticity agree. A test checks that. [Worked by hand](WORKED_EXAMPLE_DIVERSION.md).
+
+## 6. What an average hides
+
+Two countries can both average 5%: one charges 5% on everything, the other 0% on most goods and 50% on a few. The loss
+from a tariff grows with its square, so the second costs more. The **restrictiveness index** is the single rate with the
+same cost: take each group's rate squared, average by imports, take the square root. It can never be below the average.
+
+**Escalation** is a tariff that rises with processing. It protects the finishing step more than it seems. With cloth at
+20%, yarn at 5% and yarn making up 60% of the cloth's value, the weaver's own 40% is protected by
+(20 - 0.6 x 5) / 0.4 = 42.5%. That is the **effective rate of protection**.
+
+## 7. What one shipment owes
+
+1. **Customs value.** Start from the price. Add what the buyer gave besides the price, such as moulds, royalties or
+   packing. In the US, take out freight and insurance (FOB basis). Most other countries leave them in (CIF basis).
+   The sale terms only say what the price already includes, so the same goods get the same value under all of them.
+2. **Ordinary duty.** A percentage, an amount per unit, or both. An amount per unit weighs more on cheap goods.
+3. **Chapter 99.** An additive heading adds its points. A total heading only tops the ordinary duty up. Goods on most
+   section 232 lists skip the country-wide section 301 duties.
+4. **Fees.** 0.3464% of value with a floor and a cap, and 0.125% for ocean cargo.
+
+Every step is a line of the worksheet with its reason. A file of shipments gives the same lines for each row, and a bad
+row is reported without stopping the others. [Worked by hand](WORKED_EXAMPLE_SHIPMENT.md). The sample file is synthetic.
+
+The user types the ordinary rate and picks the product lists. The program does not classify goods.
+
+## 8. US stocks: an event study
 
 Question: did an industry move differently from its usual link to the market when a tariff action was signed?
 
@@ -68,13 +109,23 @@ Question: did an industry move differently from its usual link to the market whe
 Windows that overlap count once. A weekend signing moves to Monday. Documents that raised some duties and cut
 others on one day are left out, with the reason.
 
-On these dates nothing reliable shows up. With 24 averages, about one would pass t = 2 by luck. That is the
-honest result, and the page says so.
+**Is it luck?** A p-value is the chance of a result at least this far from zero when there is no effect.
+
+| Test | Looks at | Right when | Weak when |
+|---|---|---|---|
+| t test | the average | returns are near normal | one extreme day moves the average |
+| signed-rank test | the order of the sizes | there are extreme days | events are few |
+| sign test | ups and downs only | nothing else can be assumed | almost always the weakest on normal returns |
+
+The benchmark shows this on synthetic events: the t test finds most effects when the spread is normal, and the rank test
+when it is heavy-tailed. With 24 averages, about one passes 5% by luck, so the p-values are also corrected.
+**Benjamini-Hochberg** limits the expected share of false finds. **Holm** limits the chance of even one. After either
+correction nothing is left. A t of 2.01 on 9 events sounds like a find, but with 8 degrees of freedom its p is 0.08.
 
 The exposure table on each country page is separate. It spreads the scenario's dollars over industries (dearer
 imports, rivals' lost sales, lost exports) and makes no claim about share prices.
 
-## 6. The chatbot
+## 9. The chatbot
 
 There is no language model. Steps:
 
@@ -87,15 +138,18 @@ There is no language model. Steps:
 
 It quotes sentences. It can miss a question whose words differ from the documents' words.
 
-## 7. The news tab
+## 10. The news tab
 
 Three free feeds are read separately with a short time limit. Each shows live, cached, stale or error. A failing feed
 does not hide the others. Services without a free feed are listed as stubs.
 
-## 8. Questions to expect
+## 11. Questions to expect
 
 - *Why keep WITS and chapter 99 apart?* Different years and different scopes. Adding them would double count or mix dates.
 - *Why does Brazil show two headings?* Two actions name all its goods. The stored text does not say whether they add up, so
   the program uses the larger and shows both.
 - *Why is Taiwan's rate missing?* WITS files Taiwan's trade under "Other Asia, nes" and publishes no tariff average there.
+- *Why do the ranking in dollars and in share of GDP differ?* A large trader loses more dollars, and a country that depends
+  on sales to the US loses more of its income.
+- *Could you import goods with the shipment page?* No. It shows the arithmetic. A broker decides the classification.
 - *What would you improve first?* The exemption lists, because coverage is an assumption without a source.
