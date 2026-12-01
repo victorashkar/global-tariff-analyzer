@@ -1,0 +1,42 @@
+import pytest
+
+from tariffatlas.customs import batch
+
+FILE = """reference,origin,price,rate,transport
+A,CHN,50000,3%,ocean
+B,CHN,10000,Free,air
+C,JPN,20000,4%,air
+D,XXX,100,5%,air
+E,CHN,abc,5%,air
+F,CHN,100,5%,air,surplus
+"""
+
+
+def test_good_rows_count_and_bad_rows_are_reported(store):
+    assessed, rejected = batch.assess_file(store, FILE)
+    assert [a.reference for a in assessed] == ["A", "B", "C"]
+    assert {r.reference: r.line for r in rejected} == {"D": 5, "E": 6, "F": 7}
+    reasons = {r.reference: r.problems[0] for r in rejected}
+    assert "Unknown country" in reasons["D"] and "must be a number" in reasons["E"] and "more cells" in reasons["F"]
+
+
+def test_totals_by_origin_by_hand(store):
+    """China: ordinary 1,500 + 0; chapter 99 12.5% of 60,000 = 7,500; fees 173.20 + 62.50 + 34.64.
+    Japan: ordinary 800; tops 4% up to 12.5% of 20,000 = 1,700."""
+    china, japan = batch.by_origin(batch.assess_file(store, FILE)[0])
+    assert (china["origin"], china["shipments"], china["value"]) == ("CHN", 2, 60000)
+    assert (china["ordinary"], china["chapter_99"]) == (1500, 7500)
+    assert china["fees"] == pytest.approx(270.34) and china["rate"] == pytest.approx(0.15)
+    assert (japan["ordinary"], japan["chapter_99"], japan["rate"]) == (800, 1700, pytest.approx(0.125))
+
+
+def test_totals_equal_the_sum_of_the_shipments(store):
+    assessed, _ = batch.assess_file(store, FILE)
+    rows = batch.by_origin(assessed)
+    assert sum(r["ordinary"] + r["chapter_99"] + r["fees"] for r in rows) == pytest.approx(
+        sum(a.result.owed for a in assessed))
+
+
+def test_a_rate_per_unit_without_a_quantity_is_a_row_problem(store):
+    _, rejected = batch.assess_file(store, "origin,price,rate\nCHN,10,5¢/kg\n")
+    assert "quantity in kg" in rejected[0].problems[0] and rejected[0].reference == "line 2"
