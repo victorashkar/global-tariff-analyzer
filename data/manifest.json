@@ -20,6 +20,34 @@
   "source": "Computed from the Kenneth R. French data library (12 industry portfolios, daily)",
   "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html"
  },
+ "fedreg": {
+  "failures": [],
+  "files": [
+   "data/federal_register/documents.jsonl"
+  ],
+  "gaps": 0,
+  "licence": "US government work",
+  "queries": {
+   "presidential": {
+    "conditions[term]": "\"Harmonized Tariff Schedule\"",
+    "conditions[type][]": "PRESDOCU"
+   },
+   "section 232": {
+    "conditions[agencies][]": "industry-and-security-bureau",
+    "conditions[term]": "\"section 232\""
+   },
+   "section 301": {
+    "conditions[agencies][]": "trade-representative-office-of-united-states",
+    "conditions[term]": "\"section 301\""
+   }
+  },
+  "records": 125,
+  "retrieved": "2026-12-01",
+  "since": "2025-01-20",
+  "source": "Federal Register API",
+  "truncated": 21,
+  "url": "https://www.federalregister.gov/api/v1/documents.json"
+ },
  "hts": {
   "files": [
    "data/hts/chapter99.json"
@@ -30,6 +58,18 @@
   "retrieved": "2026-12-01",
   "source": "USITC Harmonized Tariff Schedule, 2026 HTS Revision 23, headings 9903",
   "url": "https://hts.usitc.gov/reststop/exportList?from=9903&to=9904&format=JSON&styles=false"
+ },
+ "wits": {
+  "files": [
+   "data/wits/tariffs.csv",
+   "data/wits/gaps.csv"
+  ],
+  "gaps": 91,
+  "licence": "World Bank terms of use; cite WITS",
+  "records": 11676,
+  "retrieved": "2026-12-01",
+  "source": "World Bank WITS, country profile tables (UNCTAD TRAINS / WTO IDB tariffs)",
+  "url": "https://wits.worldbank.org"
  },
  "worldbank": {
   "files": [
