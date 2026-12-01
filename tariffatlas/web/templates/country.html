@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ place.name }} - Global Tariff Analyzer{% endblock %}
-{% macro cite(c) %}<span class="cite">Source: <a href="{{ c.url }}" rel="noopener">{{ c.source }}</a>, {{ c.period }}; retrieved {{ c.retrieved }}.</span>{% endmacro %}
+{% from "macros.html" import cite %}
 {% macro headings(list) %}
 <table><thead><tr><th>Heading</th><th>Rate in the schedule</th><th>Action</th><th>Status</th><th>Scope</th></tr></thead><tbody>
 {% for h in list %}<tr><td><a href="{{ h.url }}" rel="noopener">{{ h.htsno }}</a></td><td>{{ h.general }}</td><td>{{ h.program.name }}

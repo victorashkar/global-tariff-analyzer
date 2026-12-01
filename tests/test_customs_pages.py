@@ -1,46 +1,27 @@
-import csv
 import io
 import re
 
 import pytest
 
-from tariffatlas.news import NewsDesk
-from tariffatlas.web import create_app
 from tariffatlas.web.app import MAX_UPLOAD_BYTES
-
-
-@pytest.fixture(scope="module")
-def client():
-    app = create_app(news=NewsDesk(fetch=lambda url: ""))
-    app.testing = True
-    return app.test_client()
-
-
-def text(response, status=200):
-    assert response.status_code == status
-    return response.get_data(as_text=True)
-
-
-def table(response):
-    return list(csv.DictReader(io.StringIO(text(response))))
 
 
 BASE = "origin=CHN&price=50000&freight=2000&insurance=200&rate=3%25&transport=ocean"
 
 
-def test_the_form_opens_with_a_labelled_example_that_matches_the_hand_calculation(client):
-    html = text(client.get("/shipment"))
+def test_the_form_opens_with_a_labelled_example_that_matches_the_hand_calculation(browser):
+    html = browser.text("/shipment")
     assert "invented example" in html and "$7,985.70" in html and "$60,185.70" in html
 
 
-def test_changing_an_input_changes_the_worksheet(client):
-    html = text(client.get("/shipment?" + BASE + "&product_lists=9903.82.02"))
+def test_changing_an_input_changes_the_worksheet(browser):
+    html = browser.text("/shipment?" + BASE + "&product_lists=9903.82.02")
     assert "keeps goods under 9903.82.02 out of this action" in html
     assert "$25,000.00" in html and "invented example" not in html
 
 
-def test_several_product_lists_can_be_chosen(client):
-    html = text(client.get("/shipment?" + BASE + "&product_lists=9903.88.03&product_lists=9903.82.02"))
+def test_several_product_lists_can_be_chosen(browser):
+    html = browser.text("/shipment?" + BASE + "&product_lists=9903.88.03&product_lists=9903.82.02")
     assert "$12,500.00" in html and "$25,000.00" in html
 
 
@@ -49,68 +30,68 @@ def test_several_product_lists_can_be_chosen(client):
     ("origin=CHN&price=10&rate=lots", "Cannot read the rate"), ("origin=XXX&price=10&rate=3%25", "Unknown country"),
     ("origin=CHN&price=10&rate=3%25&product_lists=9903.01.01", "not a live product-list heading"),
     ("origin=CHN&price=10&rate=5%C2%A2/kg", "needs the quantity in kg")])
-def test_wrong_input_gives_a_message_and_no_result(client, query, message):
-    html = text(client.get("/shipment?" + query))
+def test_wrong_input_gives_a_message_and_no_result(browser, query, message):
+    html = browser.text("/shipment?" + query)
     assert 'role="alert"' in html and message in html and "<h2>Worksheet" not in html
-    assert message in text(client.get("/export/shipment.csv?" + query), 400)
+    assert message in browser.text("/export/shipment.csv?" + query, 400)
 
 
-def test_typed_text_is_escaped(client):
-    assert "<script>x" not in text(client.get("/shipment?origin=CHN&price=<script>x&rate=<script>x"))
+def test_typed_text_is_escaped(browser):
+    assert "<script>x" not in browser.text("/shipment?origin=CHN&price=<script>x&rate=<script>x")
 
 
-def test_the_export_link_of_the_page_gives_the_same_worksheet(client):
+def test_the_export_link_of_the_page_gives_the_same_worksheet(browser):
     for url in ("/shipment", "/shipment?" + BASE):
-        link = re.search(r'href="(/export/shipment\.csv[^"]*)"', text(client.get(url))).group(1)
-        rows = table(client.get(link.replace("&amp;", "&")))
+        link = re.search(r'href="(/export/shipment\.csv[^"]*)"', browser.text(url)).group(1)
+        rows = browser.rows(link.replace("&amp;", "&"))
         owed = next(r for r in rows if r["item"] == "Duty and fees owed")
         assert float(owed["usd"]) == 7985.70
         assert sum(float(r["usd"]) for r in rows if r["part"] in ("duty", "chapter 99", "fee")) == pytest.approx(7985.70)
 
 
-def test_brazil_offers_the_choice_between_two_readings(client):
+def test_brazil_offers_the_choice_between_two_readings(browser):
     query = "/shipment?origin=BRA&price=10000&rate=Free&transport=air"
-    assert "$2,500.00" in text(client.get(query))
-    assert "$1,250.00" in text(client.get(query + "&two_headings=add"))
+    assert "$2,500.00" in browser.text(query)
+    assert "$1,250.00" in browser.text(query + "&two_headings=add")
 
 
-def test_the_sample_says_it_is_synthetic_and_is_fully_assessed(client):
-    html = text(client.get("/shipments?sample=1"))
+def test_the_sample_says_it_is_synthetic_and_is_fully_assessed(browser):
+    html = browser.text("/shipments?sample=1")
     assert "SYNTHETIC data" in html and "60 assessed, 0 not" in html
-    assert "SYNTHETIC" not in text(client.get("/shipments"))
+    assert "SYNTHETIC" not in browser.text("/shipments")
 
 
-def upload(client, raw, url="/shipments"):
-    return client.post(url, data={"file": (io.BytesIO(raw), "a.csv")}, content_type="multipart/form-data")
+def upload(browser, raw, url="/shipments", status=200):
+    return browser.text(url, status, data={"file": (io.BytesIO(raw), "a.csv")}, content_type="multipart/form-data")
 
 
-def test_an_uploaded_file_shows_results_and_rejected_rows(client):
-    html = text(upload(client, b"reference,origin,price,rate\nA1,CHN,1000,Free\nB2,CHN,x,Free\n"))
+def test_an_uploaded_file_shows_results_and_rejected_rows(browser):
+    html = upload(browser, b"reference,origin,price,rate\nA1,CHN,1000,Free\nB2,CHN,x,Free\n")
     assert "1 assessed, 1 not" in html and "B2" in html and "must be a number" in html
 
 
-def test_a_pasted_table_works_like_a_file(client):
-    html = text(client.post("/shipments", data={"table": "origin,price,rate\nJPN,1000,Free\n"}))
+def test_a_pasted_table_works_like_a_file(browser):
+    html = browser.text("/shipments", data={"table": "origin,price,rate\nJPN,1000,Free\n"})
     assert "1 assessed, 0 not" in html and "Japan" in html
 
 
 @pytest.mark.parametrize("raw,message", [(b"", "empty"), (b"a,b\n1,2\n", "Missing: origin, price, rate"),
                                          (b"\xff\xfe", "UTF-8")])
-def test_unusable_uploads_give_a_message(client, raw, message):
-    assert message in text(upload(client, raw))
-    assert message in text(upload(client, raw, "/export/shipments.csv"), 400)
+def test_unusable_uploads_give_a_message(browser, raw, message):
+    assert message in upload(browser, raw)
+    assert message in upload(browser, raw, "/export/shipments.csv", status=400)
 
 
-def test_too_large_an_upload_is_explained(client):
-    assert "limited to 1 MB" in text(upload(client, b"x" * (MAX_UPLOAD_BYTES + 10)), 413)
+def test_too_large_an_upload_is_explained(browser):
+    assert "limited to 1 MB" in upload(browser, b"x" * (MAX_UPLOAD_BYTES + 10), status=413)
 
 
-def test_the_batch_export_lists_every_row_in_file_order(client):
-    rows = table(client.post("/export/shipments.csv", data={
-        "table": "reference,origin,price,rate\n=A1,CHN,1000,Free\nB2,CHN,x,Free\nC3,JPN,1000,Free\n"}))
+def test_the_batch_export_lists_every_row_in_file_order(browser):
+    rows = browser.rows("/export/shipments.csv", data={
+        "table": "reference,origin,price,rate\n=A1,CHN,1000,Free\nB2,CHN,x,Free\nC3,JPN,1000,Free\n"})
     assert [r["reference"] for r in rows] == ["'=A1", "B2", "C3"]
     assert rows[0]["chapter_99_usd"] == "125.00" and "must be a number" in rows[1]["result"]
 
 
-def test_the_template_has_the_documented_columns(client):
-    assert text(client.get("/export/shipments-template.csv")).startswith("reference,origin,price,terms")
+def test_the_template_has_the_documented_columns(browser):
+    assert browser.text("/export/shipments-template.csv").startswith("reference,origin,price,terms")
