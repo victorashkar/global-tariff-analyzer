@@ -1,0 +1,62 @@
+"""Start the app the way the README says and ask it for real pages over HTTP.
+
+    python scripts/smoke_test.py
+
+Exits with 1 and a message when the server does not start or a page is wrong.
+"""
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+SHIPMENT = urllib.parse.urlencode({"origin": "CHN", "price": "50000", "rate": "3%", "transport": "ocean"})
+PASTED = urllib.parse.urlencode({"table": "origin,price,rate\nCHN,1000,Free\n"}).encode()
+CHECKS = [
+    ("/", None, "Tariffs by country"),
+    ("/api/map?metric=mfn", None, '"countries"'),
+    ("/country/CHN?points=25", None, "Scenario: 25 points"),
+    ("/shipment?" + SHIPMENT, None, "$7,985.70"),
+    ("/shipments?sample=1", None, "60 assessed, 0 not"),
+    ("/shipments", PASTED, "1 assessed, 0 not"),
+    ("/export/shipment.csv?" + SHIPMENT, None, "7985.70")]
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def wait_until_up(server, base, seconds=30):
+    for _ in range(seconds * 5):
+        if server.poll() is not None:
+            raise SystemExit("the server stopped before answering")
+        try:
+            return urllib.request.urlopen(base + "/", timeout=5).close()
+        except (urllib.error.URLError, ConnectionError):
+            time.sleep(0.2)
+    raise SystemExit("the server did not answer within %d seconds" % seconds)
+
+
+def main():
+    port = free_port()
+    base = "http://127.0.0.1:%d" % port
+    server = subprocess.Popen([sys.executable, "-m", "tariffatlas", "--port", str(port)],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        wait_until_up(server, base)
+        for url, body, expected in CHECKS:
+            with urllib.request.urlopen(base + url, body, timeout=20) as response:
+                if expected not in response.read().decode("utf-8"):
+                    raise SystemExit("%s does not contain %r" % (url, expected))
+            print("ok", url.split("?")[0])
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    main()

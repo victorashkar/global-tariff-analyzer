@@ -17,5 +17,7 @@ jobs:
         run: |
           node --check tariffatlas/web/static/map.js
           node --check tariffatlas/web/static/news.js
+      - name: Start the app and request its pages
+        run: python scripts/smoke_test.py
       - name: Benchmark
         run: python benchmarks/run.py
