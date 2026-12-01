@@ -6,7 +6,8 @@ import pytest
 from tariffatlas.news import NewsDesk
 from tariffatlas.sources.http import FetchError
 from tariffatlas.web import create_app
-from tariffatlas.web import app as web
+from tariffatlas.web.csvfile import safe_cell
+from tariffatlas.web.formatting import money
 
 
 def offline(url):
@@ -119,7 +120,7 @@ def test_other_exports(client):
 
 
 def test_cells_that_a_spreadsheet_would_run_are_defused():
-    assert web.safe_cell("=1+1") == "'=1+1" and web.safe_cell(-5) == -5 and web.safe_cell(None) == ""
+    assert safe_cell("=1+1") == "'=1+1" and safe_cell(-5) == -5 and safe_cell(None) == ""
 
 
 def test_ask_page_answers_with_links_and_refuses(client):
@@ -155,4 +156,4 @@ def test_responses_restrict_scripts_to_this_site(client):
 @pytest.mark.parametrize("value,text", [(None, "no data"), (1.25e12, "$1.2 trillion"), (3.0e9, "$3.0 billion"),
                                         (-4.0e6, "-$4.0 million"), (1500, "$1.5 thousand"), (-1e-6, "$0")])
 def test_money(value, text):
-    assert web.money(value) == text
+    assert money(value) == text

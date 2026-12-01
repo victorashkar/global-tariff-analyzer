@@ -1,74 +1,18 @@
 """Routes. Every figure on a page comes from the store with its citation."""
-import csv
-import io
 import json
 
 from flask import Flask, Response, abort, jsonify, render_template, request
 
-from .. import analysis, charts
+from .. import analysis, charts, impact
 from ..chat import Chatbot
-from ..news import NewsDesk
+from ..news import STUBS, NewsDesk
 from ..paths import DATA
 from ..sources.french import NAMES
 from ..store import US, WORLD, default_store
 from . import mapdata
-
-MAX_POINTS = 300.0
-
-
-def money(value):
-    if value is None:
-        return "no data"
-    if abs(value) < 0.5:
-        return "$0"                               # also keeps a rounding error from showing as -$0
-    sign, value = ("-" if value < 0 else ""), abs(value)
-    for size, word in ((1e12, "trillion"), (1e9, "billion"), (1e6, "million"), (1e3, "thousand")):
-        if value >= size:
-            return "%s$%.1f %s" % (sign, value / size, word)
-    return "%s$%.0f" % (sign, value)
-
-
-def pct(value, digits=2):
-    return "no data" if value is None else "%.*f%%" % (digits, value)
-
-
-def fixed(value, digits=2):
-    """Rounded text without a negative zero."""
-    return "no data" if value is None else "%.*f" % (digits, round(value, digits) + 0.0)
-
-
-def read_points(text, default=None):
-    """A rate typed by the user. Raises ValueError with a message meant for the page."""
-    if text is None or text.strip() == "":
-        return default
-    try:
-        value = float(text)
-    except ValueError:
-        raise ValueError("Enter the rate as a number, for example 25.")
-    if not 0 <= value <= MAX_POINTS:              # also refuses nan and infinity
-        raise ValueError("Enter a rate between 0 and %d." % MAX_POINTS)
-    return value
-
-
-def day_text(yyyymmdd):
-    s = str(yyyymmdd or "")
-    return "%s-%s-%s" % (s[:4], s[4:6], s[6:]) if s else ""
-
-
-def safe_cell(value):
-    """A spreadsheet would run a cell that starts with = + - @; prefix text ones."""
-    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@"):
-        return "'" + value
-    return "" if value is None else value
-
-
-def csv_response(name, header, rows):
-    buffer = io.StringIO()
-    writer = csv.writer(buffer, lineterminator="\n")
-    writer.writerow(header)
-    writer.writerows([[safe_cell(c) for c in row] for row in rows])
-    return Response(buffer.getvalue(), mimetype="text/csv",
-                    headers={"Content-Disposition": 'attachment; filename="%s"' % name})
+from .csvfile import csv_response
+from .formatting import day_text, fixed, money, pct
+from .inputs import read_points
 
 
 def create_app(store=None, news=None):
@@ -181,17 +125,12 @@ def create_app(store=None, news=None):
     def sources():
         missing = sorted(store.gaps.items())
         return render_template("sources.html", manifest=store.manifest, missing=missing, store=store,
-                               programs=store.programs, stubs=news_stubs())
+                               programs=store.programs, stubs=STUBS)
 
     @app.get("/method")
     def method():
-        from .. import impact
         return render_template("method.html", us=impact.describe(impact.US_IMPORTS),
                                foreign=impact.describe(impact.US_EXPORTS))
-
-    def news_stubs():
-        from ..news import STUBS
-        return STUBS
 
     # -- JSON -----------------------------------------------------------------
     @app.get("/api/map")
