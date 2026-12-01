@@ -8,8 +8,8 @@
   "unanswerable": 11,
   "refused_rightly": 9,
   "lines_without_citation": 0,
-  "median_ms": 0.2828119999999934,
-  "p95_ms": 1.1548329999999662,
+  "median_ms": 0.30629200000001355,
+  "p95_ms": 1.2179999999999969,
   "passages": 3504,
   "misses": [
    {
@@ -60,6 +60,31 @@
   "detected_share": 0.95,
   "false_alarm_share": 0.065
  },
+ "power": {
+  "normal_false_alarms": {
+   "t": 0.039,
+   "rank": 0.033,
+   "sign": 0.026
+  },
+  "normal_found": {
+   "t": 0.693,
+   "rank": 0.659,
+   "sign": 0.494
+  },
+  "heavy_false_alarms": {
+   "t": 0.039,
+   "rank": 0.049,
+   "sign": 0.043
+  },
+  "heavy_found": {
+   "t": 0.351,
+   "rank": 0.42,
+   "sign": 0.407
+  },
+  "trials": 1000,
+  "events_per_trial": 12,
+  "effect": 0.8
+ },
  "coverage": {
   "countries_on_map": 235,
   "charges_all_partners": 186,
@@ -74,10 +99,10 @@
  "speed": {
   "scenarios": 217,
   "draws_per_side": 4000,
-  "ms_per_scenario": 2.686706414746544,
-  "load_data_ms": 38.43287500000003,
-  "build_search_index_ms": 203.0583749999999,
-  "ms_per_map_measure": 2.7485915999999833
+  "ms_per_scenario": 2.748176460829492,
+  "load_data_ms": 52.239167000000194,
+  "build_search_index_ms": 210.34133300000013,
+  "ms_per_map_measure": 3.04215000000001
  },
  "machine": {
   "python": "3.9.6",

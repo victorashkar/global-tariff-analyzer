@@ -15,8 +15,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
+import numpy as np                                               # noqa: E402
+
 from make_synthetic_returns import make                          # noqa: E402
-from tariffatlas import analysis, events                         # noqa: E402
+from tariffatlas import analysis, events, significance                         # noqa: E402
 from tariffatlas.chat import Chatbot                             # noqa: E402
 from tariffatlas.store import US, WORLD, Store                   # noqa: E402
 from tariffatlas.web import mapdata                              # noqa: E402
@@ -76,6 +78,29 @@ def event_study_recovery(trials=200, effect=-1.0):
             "detected_share": found / trials, "false_alarm_share": false_alarms / trials}
 
 
+def power_of_tests(trials=1000, events_per_trial=12, effect=0.8):
+    """SYNTHETIC event returns, with and without an effect: how often does each test say "below 5%"?
+
+    "normal" spreads have few extreme events. "heavy" ones (Student t with 2 degrees of
+    freedom) have many, as market days around big news do.
+    """
+    rng = np.random.default_rng(20261201)
+    spreads = {"normal": lambda: rng.normal(0, 1, events_per_trial),
+               "heavy": lambda: rng.standard_t(2, events_per_trial)}
+    out = {}
+    for name, draw in spreads.items():
+        for label, shift in (("false_alarms", 0.0), ("found", effect)):
+            counts = {"t": 0, "rank": 0, "sign": 0}
+            for _ in range(trials):
+                values = draw() + shift
+                t = values.mean() / (values.std(ddof=1) / len(values) ** 0.5)
+                counts["t"] += significance.student_p(float(t), len(values) - 1) < 0.05
+                counts["rank"] += significance.signed_rank(values.tolist()) < 0.05
+                counts["sign"] += significance.sign_test(values.tolist()) < 0.05
+            out["%s_%s" % (name, label)] = {test: n / trials for test, n in counts.items()}
+    return dict(out, trials=trials, events_per_trial=events_per_trial, effect=effect)
+
+
 def coverage(store):
     def share(pairs):
         return sum(1 for p in pairs if store.gap(*p) is None)
@@ -101,7 +126,10 @@ def speed(store):
 
 
 def markdown(r):
-    c, e, d, s = r["chat"], r["event_study"], r["coverage"], r["speed"]
+    c, e, d, s, p = r["chat"], r["event_study"], r["coverage"], r["speed"], r["power"]
+
+    def three(name):
+        return " / ".join("%.1f%%" % (100 * p[name][test]) for test in ("t", "rank", "sign"))
     rows = [
         ("Chatbot: answerable questions answered from an expected source", "%d of %d" % (c["answered_from_expected_source"], c["answerable"])),
         ("Chatbot: expected source is the first line", "%d of %d" % (c["expected_source_first"], c["answerable"])),
@@ -111,6 +139,10 @@ def markdown(r):
         ("Event study on synthetic data: mean estimate of a planted %.1f" % e["planted_effect"], "%.3f" % e["mean_estimate"]),
         ("Event study on synthetic data: planted effect found", "%.1f%% of %d trials" % (100 * e["detected_share"], e["trials"])),
         ("Event study on synthetic data: false alarms (5% expected)", "%.1f%%" % (100 * e["false_alarm_share"])),
+        ("Synthetic events, normal spread, t / rank / sign test: effect of %.1f found" % p["effect"], three("normal_found")),
+        ("... false alarms (5% expected at most)", three("normal_false_alarms")),
+        ("Synthetic events, heavy spread, t / rank / sign test: effect of %.1f found" % p["effect"], three("heavy_found")),
+        ("... false alarms, heavy spread", three("heavy_false_alarms")),
         ("Scenario with both sides and 4,000 draws each", "%.1f ms" % s["ms_per_scenario"]),
         ("Map measure for all countries", "%.1f ms" % s["ms_per_map_measure"]),
         ("Load all stored data", "%.0f ms" % s["load_data_ms"]),
@@ -129,7 +161,7 @@ def main():
     store = Store()
     bot = Chatbot(store)
     questions = json.loads((HERE / "questions.json").read_text())
-    results = {"chat": chat_accuracy(bot, questions), "event_study": event_study_recovery(),
+    results = {"chat": chat_accuracy(bot, questions), "event_study": event_study_recovery(), "power": power_of_tests(),
                "coverage": coverage(store), "speed": speed(store),
                "machine": {"python": platform.python_version(), "system": platform.system(),
                            "processor": platform.machine(), "date": datetime.date.today().isoformat()}}

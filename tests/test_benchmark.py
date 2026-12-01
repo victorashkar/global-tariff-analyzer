@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from benchmarks import run
 from tariffatlas.paths import ROOT
 
@@ -48,3 +50,15 @@ def test_readme_event_count_and_largest_t_match_the_stored_study():
     ts = [abs(r["t"]) for b in study["directions"].values() for r in b["industries"].values()]
     assert "around %d signed tariff actions" % len(study["events"]) in readme
     assert "of %d averages, the largest t was %.2f" % (len(ts), max(ts)) in readme
+
+
+def test_the_comparison_of_tests_repeats_and_supports_what_the_docs_say():
+    """No test raises too many false alarms. The t test is best on normal spreads, the rank test on heavy ones."""
+    power = run.power_of_tests(trials=1000)
+    saved = json.loads((ROOT / "benchmarks" / "results.json").read_text())["power"]
+    for name in ("normal_found", "normal_false_alarms", "heavy_found", "heavy_false_alarms"):
+        assert power[name] == pytest.approx(saved[name], abs=0.003)     # the random draws use each platform's math library
+    for spread in ("normal", "heavy"):
+        assert max(power[spread + "_false_alarms"].values()) < 0.07
+    assert power["normal_found"]["t"] >= power["normal_found"]["rank"] > power["normal_found"]["sign"]
+    assert power["heavy_found"]["rank"] > power["heavy_found"]["t"]
