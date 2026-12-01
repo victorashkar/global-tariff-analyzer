@@ -24,7 +24,7 @@ ALIASES = {
     "Russian Federation": "RUS", "Türkiye": "TUR", "Turkey": "TUR", "Vietnam": "VNM",
     "United Kingdom": "GBR", "Dominican Republic": "DOM", "United Arab Emirates": "ARE",
     "Trinidad and Tobago": "TTO", "Taiwan": "TWN", "Federal Republic of Germany": "DEU",
-    "Bosnia and Herzegovina": "BIH", "Côte d'Ivoire": "CIV", "North Macedonia": "MKD",
+    "Bosnia and Herzegovina": "BIH", "Côte d'Ivoire": "CIV", "Côte d’Ivoire": "CIV", "North Macedonia": "MKD",
     "Democratic Republic of the Congo": "COD", "Equatorial Guinea": "GNQ", "Laos": "LAO",
     "Myanmar": "MMR", "Brunei": "BRN", "Falkland Islands": "FLK", "Syria": "SYR",
     "Moldova": "MDA", "Macau": "MAC", "Burma": "MMR", "Czech Republic": "CZE",

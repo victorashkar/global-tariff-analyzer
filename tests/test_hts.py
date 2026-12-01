@@ -49,6 +49,11 @@ def test_lists_union_and_any_country():
     assert countries("Semiconductor articles as provided for in subdivisions (a)") == set()
 
 
+def test_both_apostrophes_are_understood():
+    assert countries("articles the product of Côte d’Ivoire, as provided for") == {"CIV"}
+    assert countries("articles the product of Côte d'Ivoire, as provided for") == {"CIV"}
+
+
 def test_two_origins_joined_by_and():
     assert countries("articles the product of China and Hong Kong, as provided for") == {"CHN", "HKG"}
 

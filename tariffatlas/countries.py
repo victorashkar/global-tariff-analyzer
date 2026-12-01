@@ -35,4 +35,11 @@ def build_registry(map_shapes, wits_countries, latest_years):
             continue
         rows.append({"iso3": iso3, "numeric": numeric, "name": name,
                      "wits_code": code or "", "wits_year": latest_years.get(code, "")})
-    return sorted({r["iso3"]: r for r in rows}.values(), key=lambda r: r["iso3"])
+    # A territory can share its state's code (Ashmore and Cartier Is. is also 036, Australia).
+    # The shape whose name WITS uses wins; otherwise the first one.
+    chosen = {}
+    for row in rows:
+        official = wits_countries.get(row["numeric"], ("", ""))[1]
+        if row["iso3"] not in chosen or row["name"] == official:
+            chosen[row["iso3"]] = row
+    return sorted(chosen.values(), key=lambda r: r["iso3"])

@@ -29,3 +29,11 @@ def test_shapes_without_an_iso_code_are_left_out():
 
 def test_there_are_27_eu_members():
     assert len(countries.EU_MEMBERS) == 27
+
+
+def test_a_territory_sharing_a_code_does_not_take_the_countrys_name():
+    wits = {"036": ("AUS", "Australia")}
+    for shapes in ([("036", "Australia"), ("036", "Ashmore and Cartier Is.")],
+                   [("036", "Ashmore and Cartier Is."), ("036", "Australia")]):
+        rows = countries.build_registry(shapes, wits, {})
+        assert [r["name"] for r in rows] == ["Australia"]
