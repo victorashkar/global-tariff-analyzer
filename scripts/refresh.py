@@ -1,0 +1,186 @@
+"""Download every stored dataset again from its public source.
+
+    python scripts/refresh.py              all datasets
+    python scripts/refresh.py hts fedreg   only those
+
+Each dataset is written with an entry in data/manifest.json: where it came from,
+when, how many records, and what could not be fetched. A failed fetch leaves the
+previous file alone and is reported; it never produces a made-up figure.
+"""
+import csv
+import datetime
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from tariffatlas import countries                                        # noqa: E402
+from tariffatlas.paths import DATA, ROOT                                 # noqa: E402
+from tariffatlas.sources import fedreg, hts, http, wits, worldbank       # noqa: E402
+
+ATLAS = ROOT / "tariffatlas" / "web" / "static" / "vendor" / "countries-50m.json"
+MANIFEST = DATA / "manifest.json"
+PAUSE = 0.15
+US = "USA"
+# A reporter's newest year is sometimes listed before its tables are published.
+YEARS_BACK = 3
+
+
+def today():
+    return datetime.date.today().isoformat()
+
+
+def write_csv(path, rows, fields):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def read_csv(path):
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+def write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=1, ensure_ascii=False, sort_keys=True) + "\n",
+                    encoding="utf-8")
+
+
+def record(name, **entry):
+    manifest = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
+    manifest[name] = dict(entry, retrieved=today())
+    write_json(MANIFEST, manifest)
+
+
+def registry():
+    return read_csv(DATA / "countries.csv")
+
+
+def refresh_countries():
+    shapes = json.loads(ATLAS.read_text())["objects"]["countries"]["geometries"]
+    latest = wits.parse_latest_years(http.get_text(wits.AVAILABILITY_URL))
+    known = wits.parse_countries(http.get_text(wits.COUNTRIES_URL))
+    rows = countries.build_registry([(s.get("id"), s["properties"]["name"]) for s in shapes],
+                                    known, latest)
+    write_csv(DATA / "countries.csv", rows, ["iso3", "numeric", "name", "wits_code", "wits_year"])
+    record("countries", source="World Bank WITS country metadata", url=wits.COUNTRIES_URL,
+           files=["data/countries.csv"], records=len(rows),
+           licence="World Bank terms of use; cite WITS")
+
+
+def newest_table(reporter, partner, first_year, log):
+    """(year, rows) for the newest year that has a tariff average, else the newest with trade."""
+    fallback = None
+    for year in range(first_year, first_year - YEARS_BACK, -1):
+        rows = wits.fetch_profile(reporter, year, partner, pause=PAUSE)
+        if any(r["mfn_weighted"] is not None or r["ahs_weighted"] is not None for r in rows):
+            return year, rows
+        if rows and fallback is None:
+            fallback = (year, rows)
+    return fallback or (None, [])
+
+
+def refresh_wits(log=print):
+    out, gaps = [], []
+    places = [r for r in registry() if r["wits_code"]]
+    us_year = int(next(r["wits_year"] for r in places if r["iso3"] == US))
+    jobs = []
+    for place in places:
+        own_year = int(place["wits_year"] or us_year)
+        jobs.append((place["wits_code"], "WLD", own_year, place["iso3"], "WLD"))
+        if place["iso3"] != US:
+            jobs.append((place["wits_code"], US, own_year, place["iso3"], US))
+            jobs.append((US, place["wits_code"], us_year, US, place["iso3"]))
+    for i, (reporter, partner, year, rep_iso, part_iso) in enumerate(jobs):
+        gap = {"reporter": rep_iso, "partner": part_iso}
+        try:
+            found, rows = newest_table(reporter, partner, year, log)
+        except (http.FetchError, ValueError) as exc:
+            gaps.append(dict(gap, reason="could not be fetched: %s" % exc))
+            continue
+        if not rows:
+            gaps.append(dict(gap, reason="WITS publishes no table for %d to %d"
+                             % (year - YEARS_BACK + 1, year)))
+            continue
+        if all(r["mfn_weighted"] is None and r["ahs_weighted"] is None for r in rows):
+            gaps.append(dict(gap, reason="WITS publishes trade values but no tariff averages"))
+        for row in rows:
+            out.append(dict(row, reporter=rep_iso, partner=part_iso, year=found))
+        if i % 50 == 0:
+            log("wits %d of %d" % (i, len(jobs)))
+    if len(out) < 5000:
+        raise SystemExit("only %d WITS rows; refusing to replace the stored file" % len(out))
+    fields = ["reporter", "partner", "year", "group", "import_kusd", "ahs_simple",
+              "ahs_weighted", "mfn_simple", "mfn_weighted"]
+    write_csv(DATA / "wits" / "tariffs.csv", out, fields)
+    write_csv(DATA / "wits" / "gaps.csv", gaps, ["reporter", "partner", "reason"])
+    record("wits", source="World Bank WITS, country profile tables (UNCTAD TRAINS / WTO IDB tariffs)",
+           url=wits.BASE, files=["data/wits/tariffs.csv", "data/wits/gaps.csv"],
+           records=len(out), gaps=len(gaps), licence="World Bank terms of use; cite WITS")
+
+
+def refresh_hts(log=print):
+    names = {r["name"]: r["iso3"] for r in registry()}
+    release, rows = hts.fetch(names)
+    write_json(DATA / "hts" / "chapter99.json", {"release": release, "headings": rows})
+    record("hts", source="USITC Harmonized Tariff Schedule, %s, headings 9903" % release["description"],
+           url=hts.EXPORT_URL, files=["data/hts/chapter99.json"], records=len(rows),
+           gaps=sum(r["kind"] == "unread" for r in rows), licence="US government work")
+
+
+def refresh_fedreg(log=print):
+    documents, failures = fedreg.fetch_collection(log=log, pause=0.05)
+    if len(documents) < 50:
+        raise SystemExit("only %d documents; refusing to replace the stored file" % len(documents))
+    path = DATA / "federal_register" / "documents.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(d, ensure_ascii=False, sort_keys=True) + "\n"
+                            for d in documents), encoding="utf-8")
+    record("fedreg", source="Federal Register API", url=fedreg.API, files=["data/federal_register/documents.jsonl"],
+           records=len(documents), gaps=len(failures), failures=failures,
+           truncated=sum(d["text_truncated"] for d in documents),
+           queries={k: dict(v) for k, v in fedreg.QUERIES.items()}, since=fedreg.SINCE,
+           licence="US government work")
+
+
+def refresh_worldbank(log=print):
+    data, rows = worldbank.fetch(), []
+    for place in registry():
+        row = {"iso3": place["iso3"]}
+        for field, series in data.items():
+            years = [y for (iso, y) in series if iso == place["iso3"]]
+            row[field] = series[place["iso3"], max(years)] if years else ""
+            row[field.split("_")[0] + "_year"] = max(years) if years else ""
+        rows.append(row)
+    write_csv(DATA / "worldbank" / "economy.csv", rows,
+              ["iso3", "gdp_usd", "gdp_year", "exports_usd", "exports_year"])
+    record("worldbank", source="World Bank World Development Indicators",
+           url="https://api.worldbank.org/v2/", files=["data/worldbank/economy.csv"],
+           records=len(rows), gaps=sum(r["gdp_usd"] == "" for r in rows), licence="CC BY 4.0")
+
+
+STEPS = {"countries": refresh_countries, "wits": refresh_wits, "hts": refresh_hts,
+         "fedreg": refresh_fedreg, "worldbank": refresh_worldbank}
+
+
+def main(argv):
+    unknown = [a for a in argv if a not in STEPS]
+    if unknown:
+        raise SystemExit("unknown dataset %s; choose from %s" % (unknown, ", ".join(STEPS)))
+    failed = []
+    for name in argv or STEPS:
+        print("refreshing %s" % name, flush=True)
+        try:
+            STEPS[name]()
+        except http.FetchError as exc:
+            failed.append(name)
+            print("  FAILED, stored copy kept: %s" % exc)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

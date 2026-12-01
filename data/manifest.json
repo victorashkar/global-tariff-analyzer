@@ -1,0 +1,34 @@
+{
+ "countries": {
+  "files": [
+   "data/countries.csv"
+  ],
+  "licence": "World Bank terms of use; cite WITS",
+  "records": 235,
+  "retrieved": "2026-12-01",
+  "source": "World Bank WITS country metadata",
+  "url": "https://wits.worldbank.org/API/V1/wits/datasource/tradestats-tariff/country/ALL"
+ },
+ "hts": {
+  "files": [
+   "data/hts/chapter99.json"
+  ],
+  "gaps": 65,
+  "licence": "US government work",
+  "records": 637,
+  "retrieved": "2026-12-01",
+  "source": "USITC Harmonized Tariff Schedule, 2026 HTS Revision 23, headings 9903",
+  "url": "https://hts.usitc.gov/reststop/exportList?from=9903&to=9904&format=JSON&styles=false"
+ },
+ "worldbank": {
+  "files": [
+   "data/worldbank/economy.csv"
+  ],
+  "gaps": 26,
+  "licence": "CC BY 4.0",
+  "records": 235,
+  "retrieved": "2026-12-01",
+  "source": "World Bank World Development Indicators",
+  "url": "https://api.worldbank.org/v2/"
+ }
+}
