@@ -6,7 +6,7 @@ with the same numbers next to it on the page.
 from html import escape
 
 BLUE, ORANGE, INK, MUTED, GRID = "#2a6fbb", "#c2571a", "#1d2733", "#5b6673", "#dfe4ea"
-LABEL = 190
+LABEL = 225      # wide enough for the longest industry name
 WIDTH = 720
 RIGHT = 70
 
@@ -119,5 +119,5 @@ def intervals(title, rows, unit=""):
         body.append('<g><title>%s</title><line x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f" stroke="%s" '
                     'stroke-width="2"/><circle cx="%.1f" cy="%.1f" r="5" fill="%s" stroke="#fff" stroke-width="2"/></g>'
                     % (escape(tip), x(a), x(b), y, y, BLUE, x(middle), y, BLUE))
-        body.append(_text(WIDTH - RIGHT + 8, y + 4, "%.2f" % middle, size=11, fill=MUTED))
+        body.append(_text(WIDTH - RIGHT + 8, y + 4, "%.2f" % (round(middle, 2) + 0.0), size=11, fill=MUTED))
     return _frame(title, bottom + 22, body)
