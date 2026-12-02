@@ -13,16 +13,16 @@ its tests and its part of HOW_IT_WORKS.md.
 - Partner measures against the US from WTO notifications.
 
 ## 2. Shipments
-- Informal entries and their fee, instead of only a note.
-- Drawback of 99% of duty on goods that are exported again, and entry through a foreign-trade zone.
-- Antidumping and countervailing cash deposits typed in per producer.
-- First-sale valuation for a chain of sales, next to the transaction value.
-- Rules of origin: regional value content by the build-up, build-down and net-cost methods.
 - Save two versions of a worksheet and show what changed.
+- Which antidumping and countervailing orders cover a good, from Commerce's published case lists, instead of a typed rate.
+- The conditions some proclamations set on drawback (no goods under an antidumping order, listed headings only).
+- Product-specific rules of origin: the change of tariff heading that most rules ask for next to or instead of a value
+  test, accumulation and de minimis. They need the agreements' annexes as data.
+- Other agencies' fees (FDA, APHIS) and the formal-entry surcharge for manual filing.
 
 ## 3. Models
-- Diversion: new duties on the other origins too, and more than one of them.
-- The optimal tariff and the terms-of-trade gain, with their assumptions.
+- Diversion with a separate duty for each other origin, not one rate for all of them.
+- Retaliation in the optimal-tariff page: the partner's own optimal tariff and the outcome when both set one.
 - Product-list duties as scenario parts, with the trade they really cover.
 - Passenger vehicles and wood products taken out of country-wide scenarios, when finer trade data allow it.
 
@@ -36,5 +36,8 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
-Shipment worksheets, batches, origins, break-even prices and worked example. CES and SMART diversion. Tariff structure, escalation and
+Shipment worksheets, batches, origins, break-even prices and worked example. Antidumping and countervailing deposits,
+informal entries with the fiscal 2027 fees, first-sale value, and drawback following each proclamation's quoted rule.
+Regional value content by four methods under USMCA, KORUS and CAFTA-DR, with a worked example. Diversion with a duty on
+the other origins. The optimal tariff and the terms-of-trade gain. CES and SMART diversion. Tariff structure, escalation and
 effective protection. Exact p-values, rank tests and corrections. Ranking and two-country pages. Map keys.
