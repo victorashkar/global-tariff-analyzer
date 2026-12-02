@@ -101,6 +101,10 @@ same cost: take each group's rate squared, average by imports, take the square r
 5. **Fees.** 0.3464% of value with a floor and a cap, and 0.125% for ocean cargo. Goods worth $2,500 or less may go on
    an informal entry, which pays a flat processing fee instead ($2.77 when filed electronically in fiscal 2027). For a
    small formal entry the worksheet says how much the informal one would save.
+6. **Drawback.** If the goods, or goods made from them, leave the US again, 99% of the duty on the share exported can
+   be refunded. Each section 232 proclamation says whether its duty can be: some allow all drawback, some only when the
+   goods were used to make exports, some none. The worksheet quotes that sentence for each line. Antidumping and
+   countervailing duties are never refunded.
 
 Every step is a line of the worksheet with its reason. A file of shipments gives the same lines for each row, and a bad
 row is reported without stopping the others. [Worked by hand](WORKED_EXAMPLE_SHIPMENT.md). The sample file is synthetic.

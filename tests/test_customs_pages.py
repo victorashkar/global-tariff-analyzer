@@ -118,3 +118,18 @@ def test_an_informal_entry_can_be_chosen_on_the_form(browser):
 def test_a_first_sale_price_can_be_entered_on_the_form(browser):
     html = browser.text("/shipment?" + BASE + "&first_sale=40000")
     assert "First sale: price the middleman paid the producer" in html and "saves $1,597.14" in html
+
+
+def test_drawback_is_shown_line_by_line_and_exported(browser):
+    """Half exported unused: 99% x 50% of 1,500 and 6,250 = 742.50 + 3,093.75 = 3,836.25."""
+    query = BASE + "&exported=50&drawback=unused"
+    html = browser.text("/shipment?" + query)
+    assert "Drawback on the share exported" in html and "$3,836.25" in html and "$4,149.45" in html
+    rows = [r for r in browser.rows("/export/shipment.csv?" + query) if r["part"] == "drawback"]
+    assert sum(float(r["usd"]) for r in rows) == pytest.approx(3836.25)
+
+
+def test_a_wrong_share_exported_keeps_the_worksheet_and_explains(browser):
+    html = browser.text("/shipment?" + BASE + "&exported=150")
+    assert "Drawback not computed" in html and "<h2>Worksheet" in html
+    assert "between 0 and 100" in browser.text("/export/shipment.csv?" + BASE + "&exported=150", 400)

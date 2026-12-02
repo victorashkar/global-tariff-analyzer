@@ -2,11 +2,12 @@
 from flask import Blueprint, Response, render_template, request
 
 from .. import charts
-from ..customs import batch, fees, sourcing, stacking, valuation
+from ..customs import batch, drawback, fees, sourcing, stacking, valuation
 from ..customs.reading import COLUMNS, ReadingError
 from ..paths import SYNTHETIC_SHIPMENTS
 from .csvfile import csv_response
 from .formatting import dollars
+from .inputs import read_number
 
 EXAMPLE = {"origin": "CHN", "price": "50000", "terms": "FOB", "freight": "2000", "insurance": "200",
            "rate": "3%", "transport": "ocean"}
@@ -22,6 +23,17 @@ def form_fields(source):
     fields = {name: source.get(name, "") for name in COLUMNS}
     fields["product_lists"] = " ".join(source.getlist("product_lists"))
     return fields
+
+
+def drawback_claim(args, store, result):
+    """(refunds, problem) for the share exported typed on the form; ([], None) when it is blank."""
+    try:
+        exported = read_number(args.get("exported"), "share exported, in percent,", 0, 100)
+        if exported is None or result is None:
+            return [], None
+        return drawback.refunds(result, store.programs, exported / 100, args.get("drawback") or "unused"), None
+    except (ValueError, drawback.DrawbackError) as exc:
+        return [], str(exc)
 
 
 def cost_chart(result):
@@ -52,6 +64,7 @@ def customs_pages(store):
                             store, result.entry, origin, result.landed_cost))
                         for origin, other, why in sourcing.compare(
                             store, result.entry, (result.entry.origin, *COMPARED))]
+        refunds, refund_problem = drawback_claim(request.args, store, result)
         origin = fields.get("origin", "").upper()
         known = origin in store.countries and origin != "USA"
         return render_template(
@@ -61,6 +74,7 @@ def customs_pages(store):
             lists=stacking.product_list_choices(store, origin) if known else [],
             exceptions=stacking.exception_choices(store, origin) if known else [],
             two_headings=known and len(store.country_wide(origin)) > 1, terms=valuation.TERMS,
+            refunds=refunds, refund_problem=refund_problem, kinds=drawback.KINDS, drawback_law=drawback.LAW,
             transport=fees.TRANSPORT, entry_types=fees.ENTRY_TYPES, amounts=AMOUNTS, schedule=fees.FISCAL_2027, store=store,
             example=not request.args)
 
@@ -74,6 +88,10 @@ def customs_pages(store):
         rows += [["total", "Entered value", "whole dollars", result.entered_value, ""],
                  ["total", "Duty and fees owed", "", "%.2f" % result.owed, ""],
                  ["total", "Landed cost", "", "%.2f" % result.landed_cost, ""]]
+        refunds, problem = drawback_claim(request.args, store, result)
+        if problem:
+            return Response(problem, status=400, mimetype="text/plain")
+        rows += [["drawback", r.label, r.why, "%.2f" % r.refunded, drawback.LAW] for r in refunds]
         return csv_response("shipment.csv", ["part", "item", "rule", "usd", "source_url"], rows)
 
     def uploaded():

@@ -22,6 +22,10 @@
 <label>Countervailing deposit rate of the producer, % <input name="countervailing" inputmode="decimal" value="{{ fields.countervailing }}" placeholder="0"></label>
 {% if two_headings %}<label class="wide">Two country-wide headings name this origin <select name="two_headings"><option value="largest">use the largest only</option><option value="add"{% if fields.two_headings == 'add' %} selected{% endif %}>add them up</option></select></label>{% endif %}
 </fieldset>
+<fieldset><legend>If the goods leave the US again (drawback)</legend>
+<label>Share exported, % <input name="exported" inputmode="decimal" value="{{ request.args.get('exported', '') }}" placeholder="none"></label>
+<label>How <select name="drawback">{% for code, text in kinds.items() %}<option value="{{ code }}"{% if code == request.args.get('drawback') %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
+</fieldset>
 <button>Assess</button>
 </form>
 <p class="small">The lists of headings belong to the origin last assessed. After changing the origin, press Assess once to refresh them.</p>
@@ -39,6 +43,13 @@
 <tr><td>Goods, freight, insurance and additions</td><td>what the buyer pays before the border</td><td class="num">{{ result.goods_cost|dollars }}</td></tr>
 <tr class="total"><td>Landed cost</td><td></td><td class="num">{{ result.landed_cost|dollars }}</td></tr></tbody></table>
 {% for n in result.notes %}<p class="note">{{ n }}</p>{% endfor %}
+{% if refund_problem %}<p class="error" role="alert">Drawback not computed: {{ refund_problem }}</p>{% endif %}
+{% if refunds %}<h3>Drawback on the share exported</h3>
+<table><thead><tr><th>Duty</th><th class="num">Paid</th><th>Refunded because</th><th class="num">Refunded</th></tr></thead><tbody>
+{% for r in refunds %}<tr><td>{{ r.label }}</td><td class="num">{{ r.paid|dollars }}</td><td>{{ r.why }}</td><td class="num">{{ r.refunded|dollars }}</td></tr>{% endfor %}
+{% set back = refunds|sum(attribute='refunded') %}<tr class="total"><td>Refunded</td><td></td><td>99% at most, under <a href="{{ drawback_law }}" rel="noopener">19 U.S.C. 1313</a></td><td class="num">{{ back|dollars }}</td></tr>
+<tr class="total"><td>Duty and fees owed after drawback</td><td></td><td></td><td class="num">{{ (result.owed - back)|dollars }}</td></tr></tbody></table>
+<p class="explain">A claim must be filed within five years of import, with proof of export. Fees are left out of the refund here.</p>{% endif %}
 <p>A country that values imports on the CIF basis would start from {{ cif_value|dollars }} for the same sale.</p>
 <p><a href="/export/shipment.csv?{{ request.query_string.decode() if not example else fields|urlencode }}">Export this worksheet (CSV)</a></p></section>
 <section><h2>The same goods from other origins</h2>
