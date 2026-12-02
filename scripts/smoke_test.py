@@ -23,7 +23,8 @@ CHECKS = [
     ("/shipments", PASTED, "1 assessed, 0 not"),
     ("/export/shipment.csv?" + SHIPMENT, None, "7985.70"),
     ("/origin", None, "meets the value rule"),
-    ("/terms-of-trade", None, "The optimal tariff is")]
+    ("/terms-of-trade", None, "The optimal tariff is"),
+    ("/diversion/every-origin", None, "Largest losses")]
 
 
 def free_port():

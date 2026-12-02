@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "macros.html" import cite %}
+{% block title %}Every origin under its own US duty{% endblock %}
+{% block main %}
+<h1>Every origin under its own US duty, at once</h1>
+<p class="lead">Each country's live country-wide US heading is applied to its goods at the same time, and two-level CES moves buyers between all origins.</p>
+<p class="warn">{{ disclaimer }}</p>
+<form method="get" class="controls">
+<label>Share of goods covered, % <input name="coverage" inputmode="decimal" value="{{ args.get('coverage', '') }}" placeholder="75"></label>
+<label>Elasticity between origins <input name="sigma" inputmode="decimal" value="{{ args.get('sigma', '') }}" placeholder="2.53"></label>
+<label>Elasticity of the product group <input name="eta" inputmode="decimal" value="{{ args.get('eta', '') }}" placeholder="1.53"></label>
+<button>Recalculate</button></form>
+{% if error %}<p class="error" role="alert">{{ error }} The starting values are shown.</p>{% endif %}
+{% set r = result %}
+<p>US imports of {{ r.before|money }} change by <strong>{{ r.change|money }}</strong> ({{ (100 * r.change / r.before)|pct(1) }}), before duty, with {{ '%g'|format(r.coverage * 100) }}% of goods covered.</p>
+<p class="explain">A country under a high duty loses sales; one under a low duty or none gains some of them, because its goods are now cheaper than its rivals'. The gains are smaller than the losses: the product groups as a whole become dearer, and buyers buy less of them. {% if r.sigma <= r.eta %}You set buyers to leave a group as easily as they switch origin, so even origins without a duty lose here.{% endif %}</p>
+{{ chart|safe }}
+<table><caption>Largest losses</caption><thead><tr><th>Origin</th><th>Heading</th><th class="num">Imports before</th><th class="num">Change</th></tr></thead><tbody>
+{% for row in losers %}<tr><td><a href="/diversion/{{ row.iso3 }}">{{ store.name(row.iso3) }}</a></td><td>{{ row.heading.htsno if row.heading else 'none' }}</td><td class="num">{{ row.before|money }}</td><td class="num">{{ row.change|money }}</td></tr>{% endfor %}</tbody></table>
+<table><caption>Largest gains</caption><thead><tr><th>Origin</th><th>Heading</th><th class="num">Imports before</th><th class="num">Change</th></tr></thead><tbody>
+{% for row in gainers %}<tr><td><a href="/diversion/{{ row.iso3 }}">{{ store.name(row.iso3) }}</a></td><td>{{ row.heading.htsno if row.heading else 'none' }}</td><td class="num">{{ row.before|money }}</td><td class="num">{{ row.change|money }}</td></tr>{% else %}<tr><td colspan="4">No origin gains with these settings.</td></tr>{% endfor %}</tbody></table>
+<p class="note">{{ r.own_exceptions|length }} origins, among them {% for iso in r.own_exceptions[:4] %}{{ store.name(iso) }}{{ ', ' if not loop.last }}{% endfor %}, have exception headings of their own whose goods lists are not read (for Canada and Mexico, goods that qualify under USMCA). Their losses here can be much too large.</p>
+<p class="small">{{ r.without|length }} countries and territories have no usable US tariff table; their imports, {{ r.rest.before|money }} with those of groups without a rate, are pooled at the world's average rate with no extra duty, and change by {{ r.rest.change|money }}. Product-list duties (steel, vehicles, chips) are not in this scenario. Metals are left out for origins whose heading excepts them.</p>
+<p><a href="/export/diversion/every-origin.csv?{{ request.query_string.decode() }}">Export every origin (CSV)</a></p>
+{{ cite(r.citation) }}
+{% endblock %}

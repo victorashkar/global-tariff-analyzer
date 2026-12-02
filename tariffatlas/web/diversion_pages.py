@@ -28,8 +28,42 @@ def totals_chart(totals, place):
     return charts.bars("Sales lost and gained by origin", rows, money)
 
 
+def model_settings(args):
+    """Coverage and elasticities for the every-origin page; ValueError carries a message."""
+    chosen = settings(args)
+    return {name: chosen[name] for name in ("coverage", "sigma", "eta")}
+
+
 def diversion_pages(store):
     pages = Blueprint("diversion", __name__)
+
+    @pages.get("/diversion/every-origin")
+    def every_origin():
+        error = None
+        try:
+            chosen = model_settings(request.args)
+        except ValueError as exc:
+            chosen, error = model_settings({}), str(exc)
+        result = trade_shift.every_origin(store, **chosen)
+        losers = [r for r in result["rows"] if r["change"] < 0][:12]
+        gainers = [r for r in reversed(result["rows"]) if r["change"] > 0][:12]
+        chart = charts.bars("Largest losses of sales to the US", [(store.name(r["iso3"]), -r["change"])
+                                                                   for r in losers], money)
+        return render_template("every_origin.html", result=result, losers=losers, gainers=gainers, chart=chart,
+                               error=error, args=request.args, store=store)
+
+    @pages.get("/export/diversion/every-origin.csv")
+    def export_every_origin():
+        try:
+            result = trade_shift.every_origin(store, **model_settings(request.args))
+        except ValueError as exc:
+            return Response(str(exc), status=400, mimetype="text/plain")
+        rows = [[r["iso3"], store.name(r["iso3"]), r["heading"]["htsno"] if r["heading"] else "", round(r["before"]),
+                 round(r["change"])] for r in result["rows"]]
+        rows.append(["", "origins without a usable rate, pooled", "", round(result["rest"]["before"]),
+                     round(result["rest"]["change"])])
+        return csv_response("diversion_every_origin.csv", ["iso3", "origin", "heading", "imports_before_usd",
+                                                           "change_usd"], rows)
 
     def country_or_404(iso3):
         place = store.find_country(iso3)

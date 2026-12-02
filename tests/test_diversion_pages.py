@@ -65,3 +65,23 @@ def test_a_duty_on_every_other_origin_shrinks_what_they_gain(browser, store):
 def test_a_duty_on_the_others_alone_moves_trade_to_the_country(browser):
     html = browser.text("/diversion/CHN?points=0&rest=20")
     assert "no trade moves" not in html and "Two-level CES: China gain" in html
+
+
+def test_the_every_origin_page_lists_losers_gainers_and_its_limits(browser):
+    html = browser.text("/diversion/every-origin")
+    assert "Largest losses" in html and "Largest gains" in html and "China</a>" in html
+    assert "Canada" in html and "can be much too large" in html and "pooled" in html
+
+
+def test_every_origin_inputs_change_the_result_and_bad_ones_are_explained(browser):
+    assert browser.text("/diversion/every-origin?coverage=50") != browser.text("/diversion/every-origin")
+    assert "even origins without a duty lose" in browser.text("/diversion/every-origin?sigma=1&eta=2")
+    assert 'role="alert"' in browser.text("/diversion/every-origin?coverage=abc")
+    assert "Enter the" in browser.text("/export/diversion/every-origin.csv?coverage=abc", 400)
+
+
+def test_the_every_origin_export_adds_up(browser, store):
+    rows = browser.rows("/export/diversion/every-origin.csv")
+    assert sum(float(r["change_usd"]) for r in rows) == pytest.approx(trade_shift.every_origin(store)["change"],
+                                                                      abs=len(rows))
+    assert next(r for r in rows if r["iso3"] == "CHN")["heading"].startswith("9903.")
