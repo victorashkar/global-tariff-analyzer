@@ -101,6 +101,19 @@ cost. The program tries prices and halves the gap each time, because the fee's f
 
 The user types the ordinary rate and picks the product lists. The program does not classify goods.
 
+**Does the good qualify for an agreement's rate?** A good with imported parts counts as made inside a trade agreement
+only if enough of its value is regional (the regional value content). There are four formulas:
+
+- **Build-down:** price minus imported parts, over price. The producer's own work and profit count as regional.
+- **Build-up:** regional parts over price. Only bought-in regional materials count, so the score is lower and so is the
+  threshold (KORUS: 45% build-down or 35% build-up).
+- **Transaction value:** USMCA's name for build-down (60%).
+- **Net cost:** the same, but on cost without profit, promotion and royalties (USMCA: 50%). A sale to the producer's own
+  subsidiary may have to use it.
+
+Passing one allowed method is enough. The page also says how many more dollars of imported parts would still pass. A
+part of unknown origin counts as imported. [Worked by hand](WORKED_EXAMPLE_ORIGIN.md).
+
 ## 8. US stocks: an event study
 
 Question: did an industry move differently from its usual link to the market when a tariff action was signed?

@@ -30,6 +30,8 @@ Tests: `.venv/bin/python -m pytest`
   with the rule that applied, fees, landed cost, and the same goods from other origins.
 - **Many shipments:** upload or paste a CSV. Rows that cannot be read are listed with their reason. A synthetic sample is
   included.
+- **Origin content:** whether a good's regional value content meets USMCA, KORUS or CAFTA-DR, by each method the
+  agreement allows, with the formula and the room left for imported parts.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right.
 - **Tariff structure:** spread, peaks, a restrictiveness index, escalation, and an effective-protection calculator.
 - **Ranking and two countries:** every country under its own duty or a shared one, and any two side by side.
@@ -96,7 +98,7 @@ flowchart LR
 | `store.py` | stored data with a citation for each figure |
 | `impact.py` | price, quantity, duty and cost formulas; simulation; sensitivity |
 | `analysis.py` | a country's scenario and the US industries it touches |
-| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins |
+| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, regional value content |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
 | `structure.py`, `ranking.py` | what an average hides; all countries under one question |
 | `events.py` | event study |
@@ -105,8 +107,9 @@ flowchart LR
 | `news.py` | live feeds and their states |
 | `web/` | one blueprint per subject, map (vendored D3), exports |
 
-A plain-language explanation is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Two cases are worked by hand: a
-[shipment](docs/WORKED_EXAMPLE_SHIPMENT.md) and a [diversion](docs/WORKED_EXAMPLE_DIVERSION.md). Next steps are in
+A plain-language explanation is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Three cases are worked by hand: a
+[shipment](docs/WORKED_EXAMPLE_SHIPMENT.md), a [diversion](docs/WORKED_EXAMPLE_DIVERSION.md) and a
+[good's origin](docs/WORKED_EXAMPLE_ORIGIN.md). Next steps are in
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Measured results
@@ -163,6 +166,8 @@ passes 2 by chance. After either correction for 24 tests, none is below 5%.
   leaves their own new duties out.
 - The shipment pages do not classify goods. You type the ordinary rate and choose the product lists. Antidumping and
   countervailing duties, drawback, informal entries and other agencies' fees are left out.
+- The origin page applies only the value test, with each agreement's usual thresholds. It does not read the rule of
+  the good's tariff heading, which may ask for a change of heading instead, nor apply accumulation or de minimis rules.
 - Signing dates are used as event dates. Some actions were expected or announced earlier, and other news fell on the same days.
 - The mapping from product groups to industries, and the direction of each event, were set by hand.
 - Borders are Natural Earth's de facto borders and imply no position on any territory.
