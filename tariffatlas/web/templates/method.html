@@ -18,8 +18,10 @@ buyer cost          = (P1/P0 - 1) * (1 + t0) * M * Q1/Q0</pre>
 ordinary duty  = rate x value + amount per unit x quantity
 chapter 99     = points x value, or the points that top the ordinary duty up to a total
 processing fee = 0.3464% of value, between a floor and a cap that change each 1 October
-harbor fee     = 0.125% of value, ocean cargo only
-landed cost    = goods, freight, insurance, additions + duty + fees</pre>
+harbor fee     = 0.125% of value, ocean cargo only; an informal entry pays a flat processing fee instead
+AD/CVD         = the producer's deposit rates x value
+landed cost    = goods, freight, insurance, additions + duty + fees
+drawback       = 99% x share exported x each duty its proclamation lets be refunded</pre>
 <p>Goods on most section 232 lists are kept out of the country-wide section 301 duties by headings 9903.05.07 and 9903.05.90.</p>
 <h2>Where lost trade goes</h2>
 <pre>k    = (1 + t0 + d) / (1 + t0)
@@ -29,6 +31,10 @@ SMART: M1 = M * (1 - eta * (k - 1)) - moved, moved = M * others * (1 - k^-sigma)
 <h2>Structure of a tariff</h2>
 <pre>restrictiveness index = sqrt(sum of import share * rate^2)
 effective protection  = (output rate - input share * input rate) / (1 - input share)</pre>
+<h2>Optimal tariff</h2>
+<pre>seller price   p = (1 + t)^(-eta / (eta + eps)),  buyer price P = (1 + t) p,  quantity Q = P^-eta
+terms of trade = (1 - p) Q,  deadweight = importers' surplus lost - (P - 1) Q
+optimal tariff = 1 / eps,  eps = pass-through x eta / (1 - pass-through)</pre>
 <h2>Event study</h2>
 <p>Abnormal return = actual return minus (a + b x market), summed over the signing day and the next trading day. The averages are tested by a t test, a signed-rank test and a sign test, and corrected for 24 tests at once by Benjamini-Hochberg and Holm.</p>
 <h2>Limits</h2><ul>
@@ -36,6 +42,6 @@ effective protection  = (output rate - input share * input rate) / (1 - input sh
 <li>Averages hide peaks. A group average of 4% can contain lines at 0% and at 30%.</li>
 <li>Product-list duties (metals, vehicles and others) are listed but not in the country scenario, because WITS groups are too wide for them. Metals are left out of a scenario that starts from a country-wide heading. Vehicles and wood products should be too, but their groups hold much else.</li>
 <li>Trade values are from before the 2025 and 2026 duties.</li>
-<li>The shipment pages do not classify goods and do not know antidumping or countervailing duties, drawback, or the exemption annexes.</li>
+<li>The shipment pages do not classify goods or read the exemption annexes. Antidumping and countervailing rates are typed in; the conditions some proclamations set on drawback are not checked.</li>
 <li>The event study looks back at a few dozen dates that other news also moved.</li></ul>
 {% endblock %}

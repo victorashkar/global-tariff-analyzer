@@ -73,7 +73,23 @@ The model above looks at one seller. The diversion pages add the other sellers, 
 
 For a small seller, CES and the single elasticity agree. A test checks that. [Worked by hand](WORKED_EXAMPLE_DIVERSION.md).
 
-## 6. What an average hides
+## 6. Can a tariff pay for itself? The optimal tariff
+
+The model of part 4 takes the share of the duty that reaches buyers (pass-through) as given. If foreign sellers cut their
+price when buyers turn away, they pay the rest: the importing country gets duty from foreigners, a **terms-of-trade gain**.
+Against it stands the **deadweight loss** of trades that no longer happen. The gain wins for small tariffs, the loss for
+large ones. The best tariff for the importer alone is **1 / the foreign supply elasticity**.
+
+By hand, with both elasticities 1 and a 21% tariff on $1 of imports: sellers' price falls to 1/1.1 = 0.909, buyers' price
+rises to 1.1, and 0.909 of the goods are still bought. Sellers give up (1 - 0.909) x 0.909 = $0.0826. Buyers lose
+ln 1.1 = $0.0953, of which 0.1 x 0.909 = $0.0909 is paying more on goods still bought; the rest, $0.0044, is deadweight.
+The country gains 0.0826 - 0.0044 = $0.0782. The optimal tariff here is 1 / 1 = 100%.
+
+The page reads the supply elasticity from pass-through: pass-through = supply / (demand + supply). The US evidence (95% or
+more) gives an elasticity near 48 and an optimal tariff near 2%. At full pass-through any tariff makes the country worse
+off. The foreign country always loses more than the importer gains, and retaliation is left out.
+
+## 7. What an average hides
 
 Two countries can both average 5%: one charges 5% on everything, the other 0% on most goods and 50% on a few. The loss
 from a tariff grows with its square, so the second costs more. The **restrictiveness index** is the single rate with the
@@ -83,7 +99,7 @@ same cost: take each group's rate squared, average by imports, take the square r
 20%, yarn at 5% and yarn making up 60% of the cloth's value, the weaver's own 40% is protected by
 (20 - 0.6 x 5) / 0.4 = 42.5%. That is the **effective rate of protection**.
 
-## 7. What one shipment owes
+## 8. What one shipment owes
 
 1. **Customs value.** Start from the price. Add what the buyer gave besides the price, such as moulds, royalties or
    packing. In the US, take out freight and insurance (FOB basis). Most other countries leave them in (CIF basis).
@@ -127,7 +143,7 @@ only if enough of its value is regional (the regional value content). There are 
 Passing one allowed method is enough. The page also says how many more dollars of imported parts would still pass. A
 part of unknown origin counts as imported. [Worked by hand](WORKED_EXAMPLE_ORIGIN.md).
 
-## 8. US stocks: an event study
+## 9. US stocks: an event study
 
 Question: did an industry move differently from its usual link to the market when a tariff action was signed?
 
@@ -154,7 +170,7 @@ correction nothing is left. A t of 2.01 on 9 events sounds like a find, but with
 The exposure table on each country page is separate. It spreads the scenario's dollars over industries (dearer
 imports, rivals' lost sales, lost exports) and makes no claim about share prices.
 
-## 9. The chatbot
+## 10. The chatbot
 
 There is no language model. Steps:
 
@@ -167,12 +183,12 @@ There is no language model. Steps:
 
 It quotes sentences. It can miss a question whose words differ from the documents' words.
 
-## 10. The news tab
+## 11. The news tab
 
 Three free feeds are read separately with a short time limit. Each shows live, cached, stale or error. A failing feed
 does not hide the others. Services without a free feed are listed as stubs.
 
-## 11. Questions to expect
+## 12. Questions to expect
 
 - *Why keep WITS and chapter 99 apart?* Different years and different scopes. Adding them would double count or mix dates.
 - *Why does Brazil show two headings?* Two actions name all its goods. The stored text does not say whether they add up, so

@@ -34,6 +34,8 @@ Tests: `.venv/bin/python -m pytest`
 - **Origin content:** whether a good's regional value content meets USMCA, KORUS or CAFTA-DR, by each method the
   agreement allows, with the formula and the room left for imported parts.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right.
+- **Optimal tariff:** the terms-of-trade gain and the deadweight loss of a tariff for a large importer, and the tariff
+  that maximises their difference, from the measured pass-through.
 - **Tariff structure:** spread, peaks, a restrictiveness index, escalation, and an effective-protection calculator.
 - **Ranking and two countries:** every country under its own duty or a shared one, and any two side by side.
 - **US stocks:** an event study of 12 US industry portfolios around 27 signed tariff actions, with three tests and
@@ -101,6 +103,7 @@ flowchart LR
 | `analysis.py` | a country's scenario and the US industries it touches |
 | `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, regional value content |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
+| `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff |
 | `structure.py`, `ranking.py` | what an average hides; all countries under one question |
 | `events.py` | event study |
 | `significance.py`, `market_tests.py` | p-values, rank tests, corrections; the stored study put through them |
