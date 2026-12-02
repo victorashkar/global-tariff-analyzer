@@ -52,3 +52,11 @@ def test_an_ended_action_stays_ended_whatever_the_heading_says():
 def test_a_new_start_date_counts_once_it_has_come():
     text = "Effective with respect to entries, on or after January 10, 2027, of chassis"
     assert programs.heading_status(text, "in force", datetime.date(2027, 1, 10)) == "in force"
+
+
+def test_a_drawback_rule_must_quote_its_document_too():
+    program = dict(PROGRAMS[0], drawback={"rule": "none", "document": "1", "quote": "No drawback"})
+    documents = [{"document_number": "1", "text": "shall no longer apply"}]
+    assert programs.missing_evidence([program], documents) == [("a", "1")]
+    documents[0]["text"] += ". No drawback shall be available"
+    assert programs.missing_evidence([program], documents) == []

@@ -49,6 +49,7 @@ class Step:
     rule: str
     amount: float
     url: str = ""
+    program: str = ""         # the tariff action of a chapter 99 step
 
 
 @dataclass(frozen=True)
@@ -104,7 +105,7 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
                                  entry.two_headings):
         heading = layer.heading
         steps.append(Step("chapter 99", "%s, %s" % (heading["htsno"], heading["program"]["name"]), layer.why,
-                          round(value * layer.points / 100, 2), heading["url"]))
+                          round(value * layer.points / 100, 2), heading["url"], heading["program"]["id"]))
     for name in ("antidumping", "countervailing"):
         rate = getattr(entry, name)
         if rate:

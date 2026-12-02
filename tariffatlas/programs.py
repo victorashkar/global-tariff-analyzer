@@ -2,7 +2,7 @@
 
 The schedule prints ended duties next to live ones. data/programs.json assigns each
 reviewed range of headings a status, and every status must quote a stored Federal
-Register document word for word. `missing_evidence` is the check; a test runs it.
+Register document word for word. So must a program's drawback rule, where its document states one. `missing_evidence` is the check; a test runs it.
 Headings outside every range are reported as "not reviewed" and never counted.
 """
 import datetime
@@ -70,7 +70,7 @@ def missing_evidence(programs, documents):
     for program in programs:
         if not program["evidence"]:
             missing.append((program["id"], None))
-        for item in program["evidence"]:
+        for item in program["evidence"] + ([program["drawback"]] if "drawback" in program else []):
             if item["quote"] not in text.get(item["document"], ""):
                 missing.append((program["id"], item["document"]))
     return missing
