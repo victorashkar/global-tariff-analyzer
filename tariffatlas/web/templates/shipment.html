@@ -26,6 +26,7 @@
 <label>Share exported, % <input name="exported" inputmode="decimal" value="{{ request.args.get('exported', '') }}" placeholder="none"></label>
 <label>How <select name="drawback">{% for code, text in kinds.items() %}<option value="{{ code }}"{% if code == request.args.get('drawback') %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
 </fieldset>
+{% if kept %}<input type="hidden" name="kept" value="{{ kept }}">{% endif %}
 <button>Assess</button>
 </form>
 <p class="small">The lists of headings belong to the origin last assessed. After changing the origin, press Assess once to refresh them.</p>
@@ -51,6 +52,14 @@
 <tr class="total"><td>Duty and fees owed after drawback</td><td></td><td></td><td class="num">{{ (result.owed - back)|dollars }}</td></tr></tbody></table>
 <p class="explain">A claim must be filed within five years of import, with proof of export. Fees are left out of the refund here.</p>{% endif %}
 <p>A country that values imports on the CIF basis would start from {{ cif_value|dollars }} for the same sale.</p>
+{% if kept_problem %}<p class="error" role="alert">{{ kept_problem }}</p>{% endif %}
+{% if kept and not kept_problem %}<h3>Changes since the kept version</h3>
+{% if changes %}<p>{% for name, old, new in changed %}{{ name|replace('_', ' ') }}: {{ old or 'blank' }} to {{ new or 'blank' }}{{ '; ' if not loop.last }}{% else %}No input changed.{% endfor %}</p>
+<table><thead><tr><th>Line</th><th class="num">Kept version</th><th class="num">This version</th><th class="num">Change</th></tr></thead><tbody>
+{% for line in changes %}<tr><td>{{ line.label }}</td><td class="num">{{ line.before|dollars if line.before is not none else 'not there' }}</td><td class="num">{{ line.after|dollars if line.after is not none else 'not there' }}</td><td class="num">{{ line.change|dollars }}</td></tr>{% endfor %}</tbody></table>
+{% else %}<p>No line has changed. Change an input above and press Assess to compare.</p>{% endif %}
+<p><a href="/shipment?{{ kept }}">Back to the kept version</a></p>{% endif %}
+<p><a href="/shipment?{{ current }}&amp;kept={{ current|urlencode }}">Keep this version</a> to compare it with your next change. The kept version is held in the link, so a bookmark keeps both.</p>
 <p><a href="/export/shipment.csv?{{ request.query_string.decode() if not example else fields|urlencode }}">Export this worksheet (CSV)</a></p></section>
 <section><h2>The same goods from other origins</h2>
 <p class="explain">Price, freight and the ordinary rate are held fixed, so only the duty layers differ. Antidumping and countervailing deposits belong to an order on one origin's producers, and a first sale to one producer's middleman, so the other origins are shown without them. Real prices differ by origin, and an agreement can lower the ordinary rate. The last price says how much dearer, or cheaper, a seller in that origin could be at the same landed cost.</p>

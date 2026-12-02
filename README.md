@@ -28,7 +28,8 @@ Tests: `.venv/bin/python -m pytest`
   supports each status, a scenario form, uncertainty ranges and CSV exports.
 - **One shipment:** customs value from the sale terms or a first sale, ordinary duty (percentage, per unit or both),
   chapter 99 duties with the rule that applied, antidumping and countervailing deposits, fees for a formal or informal
-  entry, landed cost, drawback on goods exported again, and the same goods from other origins.
+  entry, landed cost, drawback on goods exported again, the same goods from other origins, and what changed since a
+  version you kept.
 - **Many shipments:** upload or paste a CSV. Rows that cannot be read are listed with their reason. A synthetic sample is
   included.
 - **Origin content:** whether a good's regional value content meets USMCA, KORUS or CAFTA-DR, by each method the
@@ -101,7 +102,7 @@ flowchart LR
 | `store.py` | stored data with a citation for each figure |
 | `impact.py` | price, quantity, duty and cost formulas; simulation; sensitivity |
 | `analysis.py` | a country's scenario and the US industries it touches |
-| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, regional value content |
+| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, regional value content |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
 | `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff |
 | `structure.py`, `ranking.py` | what an average hides; all countries under one question |

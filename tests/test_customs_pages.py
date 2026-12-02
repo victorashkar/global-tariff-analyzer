@@ -133,3 +133,26 @@ def test_a_wrong_share_exported_keeps_the_worksheet_and_explains(browser):
     html = browser.text("/shipment?" + BASE + "&exported=150")
     assert "Drawback not computed" in html and "<h2>Worksheet" in html
     assert "between 0 and 100" in browser.text("/export/shipment.csv?" + BASE + "&exported=150", 400)
+
+
+def kept_link(browser, url):
+    link = re.search(r'href="(/shipment\?[^"]*kept=[^"]*)"', browser.text(url)).group(1)
+    return link.replace("&amp;", "&")
+
+
+def test_a_kept_version_shows_what_a_later_change_did(browser):
+    link = kept_link(browser, "/shipment?" + BASE)
+    assert "No line has changed" in browser.text(link)
+    html = browser.text(link.replace("rate=3%25", "rate=5%25", 1))
+    assert "rate: 3% to 5%" in html
+    assert "<td>Ordinary duty (ad valorem)</td><td class=\"num\">$1,500.00</td><td class=\"num\">$2,500.00</td>" in html
+    assert "<td>Duty and fees owed</td><td class=\"num\">$7,985.70</td><td class=\"num\">$8,985.70</td>" in html
+
+
+def test_the_example_can_be_kept_too(browser):
+    assert "kept=origin%3DCHN" in kept_link(browser, "/shipment")
+
+
+def test_a_kept_version_that_no_longer_reads_is_reported(browser):
+    html = browser.text("/shipment?" + BASE + "&kept=origin%3DCHN%26price%3Dabc%26rate%3D3%2525")
+    assert "kept version cannot be assessed" in html and "<h2>Worksheet" in html

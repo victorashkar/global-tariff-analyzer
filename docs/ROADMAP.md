@@ -13,7 +13,6 @@ its tests and its part of HOW_IT_WORKS.md.
 - Partner measures against the US from WTO notifications.
 
 ## 2. Shipments
-- Save two versions of a worksheet and show what changed.
 - Which antidumping and countervailing orders cover a good, from Commerce's published case lists, instead of a typed rate.
 - The conditions some proclamations set on drawback (no goods under an antidumping order, listed headings only).
 - Product-specific rules of origin: the change of tariff heading that most rules ask for next to or instead of a value
@@ -36,7 +35,7 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
-Shipment worksheets, batches, origins, break-even prices and worked example. Antidumping and countervailing deposits,
+Shipment worksheets, batches, origins, break-even prices, kept versions and worked example. Antidumping and countervailing deposits,
 informal entries with the fiscal 2027 fees, first-sale value, and drawback following each proclamation's quoted rule.
 Regional value content by four methods under USMCA, KORUS and CAFTA-DR, with a worked example. Diversion with a duty on
 the other origins. The optimal tariff and the terms-of-trade gain. CES and SMART diversion. Tariff structure, escalation and

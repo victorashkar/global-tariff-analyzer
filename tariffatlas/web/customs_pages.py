@@ -1,8 +1,11 @@
 """Pages that assess one shipment or a file of shipments."""
+from urllib.parse import parse_qsl, urlencode
+
 from flask import Blueprint, Response, render_template, request
+from werkzeug.datastructures import MultiDict
 
 from .. import charts
-from ..customs import batch, drawback, fees, sourcing, stacking, valuation
+from ..customs import batch, drawback, fees, sourcing, stacking, valuation, versions
 from ..customs.reading import COLUMNS, ReadingError
 from ..paths import SYNTHETIC_SHIPMENTS
 from .csvfile import csv_response
@@ -36,6 +39,18 @@ def drawback_claim(args, store, result):
         return [], str(exc)
 
 
+def kept_version(store, query, fields, result):
+    """Changes from a version the user kept, carried in the page's own link: (inputs, lines, problem)."""
+    if not query or result is None:
+        return [], [], None
+    kept_fields = form_fields(MultiDict(parse_qsl(query)))
+    try:
+        kept = batch.assess_text(store, kept_fields)
+    except ReadingError as exc:
+        return [], [], "The kept version cannot be assessed any more: %s" % " ".join(exc.problems)
+    return versions.changed_inputs(kept_fields, fields), versions.compare(kept, result), None
+
+
 def cost_chart(result):
     rows = [("Goods, freight, insurance", result.goods_cost), ("Ordinary duty", result.part("duty")),
             ("Chapter 99 duty", result.part("chapter 99")), ("AD/CVD deposits", result.part("deposit")),
@@ -65,6 +80,9 @@ def customs_pages(store):
                         for origin, other, why in sourcing.compare(
                             store, result.entry, (result.entry.origin, *COMPARED))]
         refunds, refund_problem = drawback_claim(request.args, store, result)
+        current = urlencode([(k, v) for k, v in request.args.items(multi=True) if k != "kept"] if request.args
+                            else EXAMPLE)
+        changed, changes, kept_problem = kept_version(store, request.args.get("kept"), fields, result)
         origin = fields.get("origin", "").upper()
         known = origin in store.countries and origin != "USA"
         return render_template(
@@ -74,7 +92,8 @@ def customs_pages(store):
             lists=stacking.product_list_choices(store, origin) if known else [],
             exceptions=stacking.exception_choices(store, origin) if known else [],
             two_headings=known and len(store.country_wide(origin)) > 1, terms=valuation.TERMS,
-            refunds=refunds, refund_problem=refund_problem, kinds=drawback.KINDS, drawback_law=drawback.LAW,
+            refunds=refunds, refund_problem=refund_problem, current=current, changed=changed, changes=changes,
+            kept_problem=kept_problem, kept=request.args.get("kept", ""), kinds=drawback.KINDS, drawback_law=drawback.LAW,
             transport=fees.TRANSPORT, entry_types=fees.ENTRY_TYPES, amounts=AMOUNTS, schedule=fees.FISCAL_2027, store=store,
             example=not request.args)
 

@@ -129,6 +129,10 @@ same cost: take each group's rate squared, average by imports, take the square r
 Every step is a line of the worksheet with its reason. A file of shipments gives the same lines for each row, and a bad
 row is reported without stopping the others. [Worked by hand](WORKED_EXAMPLE_SHIPMENT.md). The sample file is synthetic.
 
+**Keep this version** puts the current worksheet into the page's link. After a change, the page lists the inputs that
+differ and every line that moved, so a broker can show a client what a different rate or product list does. Nothing is
+stored on the server.
+
 The comparison of origins also shows the **break-even price**: what a seller elsewhere could charge for the same landed
 cost. The program tries prices and halves the gap each time, because the fee's floor and cap rule out one formula.
 
