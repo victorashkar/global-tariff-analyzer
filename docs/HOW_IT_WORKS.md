@@ -71,7 +71,11 @@ The model above looks at one seller. The diversion pages add the other sellers, 
 - **SMART:** the World Bank's shortcut. It adds lost demand in a straight line and a move between sellers that keeps the
   total fixed. It is good for small changes and breaks for large ones, where the line goes below zero.
 
-For a small seller, CES and the single elasticity agree. A test checks that. [Worked by hand](WORKED_EXAMPLE_DIVERSION.md).
+For a small seller, CES and the single elasticity agree. A test checks that.
+
+The other sellers can get a duty of their own, as when a duty is put on every country. Buyers then move only by the gap
+between the two duties, so the others gain less, or lose too. With the same duty on everybody nobody gains: the whole
+product is simply dearer. [Worked by hand](WORKED_EXAMPLE_DIVERSION.md).
 
 ## 6. Can a tariff pay for itself? The optimal tariff
 

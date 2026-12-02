@@ -27,3 +27,26 @@ The cost factor is k = 1.25. Use an elasticity between origins of 2 and, for the
 SMART gives the largest loss because it adds creation and diversion, each worked out from the sales before the duty.
 The CES result is the one that keeps the buyer's budget consistent (step 4). For a small duty the straight line of SMART
 is a fair approximation; a test shows it passing below zero sales at a duty of 100%.
+
+## If the others pay 10% too
+
+Now every other origin gets 10% at the same time, so their cost factor is 1.1. Buyers move between origins only by
+the gap between the two duties, and both duties make the group dearer.
+
+**Two-level CES.**
+1. The group's cost index is 1 / (0.25 / 1.25 + 0.75 / 1.1) = 1 / 0.8818 = 1.1340.
+2. A sells 100 x 1.25^-2 x 1.1340 = 72.58 and loses $27.42.
+3. The others sell 300 x 1.1^-2 x 1.1340 = 281.16 and lose $18.84 instead of gaining.
+
+**SMART.**
+1. Creation: A loses 100 x 0.25 = 25.00, the others 300 x 0.10 = 30.00.
+2. The price ratio is (1.25 / 1.1)^-2 = 0.7744, so diversion moves 100 x 300 x (1 - 0.7744) / (77.44 + 300) = 17.93 to the others.
+3. A loses 25.00 + 17.93 = 42.93; the others lose 30.00 - 17.93 = 12.07.
+
+| Method, others at 10% | Change for A | Change for others | Total |
+|---|---|---|---|
+| Two-level CES | -27.42 | -18.84 | -46.26 |
+| SMART | -42.93 | -12.07 | -55.00 |
+
+The one-elasticity method has no other origins, so their duty cannot enter it. With the same duty on everybody, CES and
+SMART divert nothing: each origin only loses what the dearer group costs it.

@@ -14,18 +14,18 @@ def settings(args):
     return {"points": read_points(args.get("points")),
             "coverage": read_number(args.get("coverage"), "share of goods covered, in percent", 0, 100, 75.0) / 100,
             "sigma": read_number(args.get("sigma"), "elasticity between origins", 0, 10, diversion.SIGMA),
-            "eta": read_number(args.get("eta"), "elasticity of the product group", 0, 10, diversion.ETA)}
+            "eta": read_number(args.get("eta"), "elasticity of the product group", 0, 10, diversion.ETA),
+            "rest_points": read_points(args.get("rest"), 0.0)}
 
 
-def totals_chart(totals):
+def totals_chart(totals, place):
     """Losses and gains as bars of size, so each label carries its own direction."""
     rows = []
     for method, row in totals.items():
-        rows.append(("%s: lost" % NAMES[method], -row["target"]))
-        if abs(row["rest"]) >= 0.5:
-            word = "gained" if row["rest"] > 0 else "lost"
-            rows.append(("%s: %s elsewhere" % (NAMES[method], word), abs(row["rest"])))
-    return charts.bars("Sales lost by the country and gained by other origins", rows, money)
+        for side, change in ((place, row["target"]), ("others", row["rest"])):
+            if abs(change) >= 0.5:
+                rows.append(("%s: %s %s" % (NAMES[method], side, "gain" if change > 0 else "lose"), abs(change)))
+    return charts.bars("Sales lost and gained by origin", rows, money)
 
 
 def diversion_pages(store):
@@ -45,9 +45,10 @@ def diversion_pages(store):
         except ValueError as exc:
             chosen, error = settings({}), str(exc)
         result = trade_shift.run(store, place["iso3"], **chosen)
-        moved = not result["problem"] and result["totals"]["single"]["target"] < 0
+        moved = not result["problem"] and any(abs(t["target"]) >= 0.5 or abs(t["rest"]) >= 0.5
+                                              for t in result["totals"].values())
         return render_template("diversion.html", place=place, result=result, error=error, names=NAMES,
-                               args=request.args, moved=moved, chart=totals_chart(result["totals"]) if moved else "",
+                               args=request.args, moved=moved, chart=totals_chart(result["totals"], place["name"]) if moved else "",
                                notes=store.notes(place["iso3"]))
 
     @pages.get("/export/diversion/<iso3>.csv")
@@ -60,10 +61,12 @@ def diversion_pages(store):
         if result["problem"]:
             return Response(result["problem"], status=404, mimetype="text/plain")
         rows = [[g["group"], round(g["imports"]), round(g["share"], 4), round(g["extra"] * 100, 4), method,
-                 round(g[method]["target"]), round(g[method]["rest"]), g[method]["capped"], result["basis"]]
+                 round(g[method]["target"]), round(g[method]["rest"]), g[method]["capped"], result["basis"],
+                 result["rest_points"]]
                 for g in result["groups"] for method in diversion.METHODS]
         return csv_response("diversion_%s.csv" % iso3, [
             "product_group", "imports_usd", "share_of_us_imports", "extra_points_after_coverage", "method",
-            "change_for_country_usd", "change_for_others_usd", "capped", "scenario"], rows)
+            "change_for_country_usd", "change_for_others_usd", "capped", "scenario",
+            "extra_points_on_others"], rows)
 
     return pages

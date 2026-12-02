@@ -49,4 +49,19 @@ def test_the_explanation_follows_the_elasticities(browser, query, words):
 
 def test_losses_elsewhere_are_not_drawn_as_gains(browser):
     html = browser.text("/diversion/CHN?sigma=1&eta=2")
-    assert "Two-level CES: lost elsewhere" in html and "Two-level CES: gained elsewhere" not in html
+    assert "Two-level CES: others lose" in html and "Two-level CES: others gain" not in html
+
+
+def test_a_duty_on_every_other_origin_shrinks_what_they_gain(browser, store):
+    alone = trade_shift.run(store, "CHN", points=25, coverage=1)["totals"]["ces"]
+    both = trade_shift.run(store, "CHN", points=25, coverage=1, rest_points=25)["totals"]["ces"]
+    assert alone["rest"] > 0 > both["rest"] and both["target"] > alone["target"]
+    html = browser.text("/diversion/CHN?points=25&coverage=100&rest=25")
+    assert "25 extra points on every other origin" in html and "only by the difference" in html
+    rows = browser.rows("/export/diversion/CHN.csv?points=25&rest=25")
+    assert {r["extra_points_on_others"] for r in rows} == {"25.0"}
+
+
+def test_a_duty_on_the_others_alone_moves_trade_to_the_country(browser):
+    html = browser.text("/diversion/CHN?points=0&rest=20")
+    assert "no trade moves" not in html and "Two-level CES: China gain" in html

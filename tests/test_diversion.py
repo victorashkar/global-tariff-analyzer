@@ -137,3 +137,11 @@ def test_the_others_gain_less_the_higher_their_own_duty():
 def test_smart_stops_either_side_at_zero():
     change = diversion.smart(Market(100.0, 300.0, 0.0, 0.0, 0.10, rest_extra=1.0), 1.5, 1.53)
     assert change.capped and change.rest == -300
+
+
+def test_the_worked_example_with_a_duty_on_the_others():
+    doc = (ROOT / "docs" / "WORKED_EXAMPLE_DIVERSION.md").read_text(encoding="utf-8")
+    section = doc.split("## If the others pay 10% too")[1]
+    market = Market(100.0, 300.0, 0.0, 0.0, 0.25, rest_extra=0.10)
+    for name, change in (("Two-level CES", diversion.ces(market, 2, 1)), ("SMART", diversion.smart(market, 2, 1))):
+        assert "| %s | %.2f | %.2f | %.2f |" % (name, change.target, change.rest, change.total) in section

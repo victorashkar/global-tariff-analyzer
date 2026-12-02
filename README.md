@@ -166,8 +166,8 @@ passes 2 by chance. After either correction for 24 tests, none is below 5%.
 - "In force" means a stored document supports it and none ends it. Court rulings appear only if a Federal Register document
   reports them.
 - Long Federal Register documents are cut at 24,000 characters, before their annexes.
-- First-round effects only: no exchange rates or supply chains. Supplier switching treats all other origins as one, and
-  leaves their own new duties out.
+- First-round effects only: no exchange rates or supply chains. Supplier switching treats all other origins as one, so
+  a duty on the others is one rate for all of them.
 - The shipment pages do not classify goods. You type the ordinary rate, choose the product lists and type any
   antidumping or countervailing deposit rate; the program does not know which orders cover the goods. Other agencies'
   fees are left out. Drawback refunds duty only, since whether fees come back depends on the claim, and the conditions
