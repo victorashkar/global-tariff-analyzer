@@ -63,3 +63,11 @@ def test_deposits_stay_with_the_origin_under_the_order(store):
     target = rows["CHN"].landed_cost
     assert (sourcing.break_even_price(store, shipment(antidumping=1.0), "JPN", target)
             == sourcing.break_even_price(store, shipment(), "JPN", target))
+
+
+def test_a_first_sale_stays_with_the_origin_of_its_producer(store):
+    entry = Entry("CHN", Sale(price=10000, first_sale=8000), rates.parse("4%"), transport="air")
+    rows = dict((o, r) for o, r, _ in sourcing.compare(store, entry, ["CHN", "JPN"]))
+    assert rows["CHN"].entered_value == 8000 and rows["JPN"].entered_value == 10000
+    assert sourcing.break_even_price(store, entry, "JPN", 11000) == sourcing.break_even_price(
+        store, shipment(), "JPN", 11000)

@@ -113,3 +113,8 @@ def test_an_informal_entry_can_be_chosen_on_the_form(browser):
     assert "flat fee of an informal by CBP entry" in html and "$12.45" in html
     assert "informal entry is only for goods worth" in browser.text(
         "/shipment?origin=CHN&price=3000&rate=3%25&entry_type=informal+manual")
+
+
+def test_a_first_sale_price_can_be_entered_on_the_form(browser):
+    html = browser.text("/shipment?" + BASE + "&first_sale=40000")
+    assert "First sale: price the middleman paid the producer" in html and "saves $1,597.14" in html

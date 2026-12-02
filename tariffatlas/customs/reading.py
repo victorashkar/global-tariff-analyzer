@@ -6,8 +6,8 @@ import math
 from . import rates, valuation
 from .entry import Entry, EntryError
 
-MONEY = ("price", "freight", "insurance", "inland_freight", *valuation.ADDITIONS)
-COLUMNS = ("origin", "price", "terms", "freight", "insurance", "inland_freight", *valuation.ADDITIONS,
+MONEY = ("price", "freight", "insurance", "inland_freight", *valuation.ADDITIONS, "first_sale")
+COLUMNS = ("origin", "price", "terms", "freight", "insurance", "inland_freight", *valuation.ADDITIONS, "first_sale",
            "rate", "quantity", "transport", "fee_exempt", "product_lists", "exception", "two_headings",
            "antidumping", "countervailing", "entry_type")
 DEPOSITS = ("antidumping", "countervailing")

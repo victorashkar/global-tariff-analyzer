@@ -53,3 +53,22 @@ def test_wrong_sales_are_refused(fields, message):
 def test_freight_larger_than_a_cif_price_is_refused():
     with pytest.raises(ValuationError, match="larger than the price"):
         customs_value(Sale(price=100, terms="CIF", freight=200))
+
+
+def test_first_sale_replaces_the_price_and_keeps_the_additions():
+    """The middleman paid 40,000; the importer pays 48,000 CIF with 2,580 of freight and insurance inside.
+    First-sale value 40,000 + 1,500 assists = 41,500, against 46,920 on the last sale."""
+    sale = dict(price=48000, terms="CIF", freight=2400, insurance=180, assists=1500)
+    assert value(**sale) == 46920
+    assert value(first_sale=40000, **sale) == 41500
+
+
+def test_a_cif_country_ignores_the_first_sale():
+    sale = dict(price=48000, terms="CIF", freight=2400, insurance=180)
+    assert value("CIF", first_sale=40000, **sale) == value("CIF", **sale) == 48000
+
+
+@pytest.mark.parametrize("first_sale,message", [(0, "more than zero"), (45420, "would not lower")])
+def test_a_first_sale_that_cannot_be_used_is_refused(first_sale, message):
+    with pytest.raises(ValuationError, match=message):
+        value(price=48000, terms="CIF", freight=2400, insurance=180, first_sale=first_sale)

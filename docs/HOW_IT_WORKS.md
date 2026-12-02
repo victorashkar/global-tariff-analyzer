@@ -88,6 +88,9 @@ same cost: take each group's rate squared, average by imports, take the square r
 1. **Customs value.** Start from the price. Add what the buyer gave besides the price, such as moulds, royalties or
    packing. In the US, take out freight and insurance (FOB basis). Most other countries leave them in (CIF basis).
    The sale terms only say what the price already includes, so the same goods get the same value under all of them.
+   When a middleman bought the goods from the factory and resold them, the US accepts the factory's price (the
+   **first sale**) if that sale was at arm's length and the goods were already meant for the US. The middleman's
+   margin then pays no duty. The worksheet says how much that saves; the European Union no longer allows it.
 2. **Ordinary duty.** A percentage, an amount per unit, or both. An amount per unit weighs more on cheap goods.
 3. **Chapter 99.** An additive heading adds its points. A total heading only tops the ordinary duty up. Goods on most
    section 232 lists skip the country-wide section 301 duties.

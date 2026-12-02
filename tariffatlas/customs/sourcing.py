@@ -2,7 +2,8 @@
 
 This answers "what would the border charge", not "who is cheaper": prices, freight and
 eligibility for a trade agreement differ by origin and are held fixed here. Antidumping and
-countervailing deposits belong to an order on one origin's producers, so other origins drop them.
+countervailing deposits belong to an order on one origin's producers, and a first sale to one
+producer's middleman, so other origins drop both.
 """
 from dataclasses import replace
 
@@ -13,9 +14,10 @@ TOLERANCE = 0.005
 
 
 def from_origin(entry, origin, **changes):
-    """The same shipment made in `origin`; deposits stay only on the entry's own origin."""
+    """The same shipment made in `origin`; deposits and the first sale stay only on the entry's own origin."""
     if origin != entry.origin:
-        changes.update(antidumping=0.0, countervailing=0.0)
+        changes.update(antidumping=0.0, countervailing=0.0,
+                       sale=replace(changes.get("sale", entry.sale), first_sale=None))
     return replace(entry, origin=origin, **changes)
 
 

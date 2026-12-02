@@ -13,7 +13,8 @@ EXAMPLE = {"origin": "CHN", "price": "50000", "terms": "FOB", "freight": "2000",
 COMPARED = ("CHN", "VNM", "MEX", "CAN", "JPN", "DEU", "IND", "BRA")
 AMOUNTS = {"freight": "International freight", "insurance": "International insurance",
            "inland_freight": "Factory to export port (EXW)", "packing": "Packing", "assists": "Assists",
-           "selling_commission": "Selling commission", "royalties": "Royalties", "proceeds": "Resale proceeds"}
+           "selling_commission": "Selling commission", "royalties": "Royalties", "proceeds": "Resale proceeds",
+           "first_sale": "First sale: what a middleman paid the producer (FOB)"}
 
 
 def form_fields(source):
@@ -47,7 +48,7 @@ def customs_pages(store):
             problems = exc.problems
         if result:
             cif_value = valuation.total(valuation.customs_value(result.entry.sale, "CIF"))
-            compared = [(origin, other, why, other and sourcing.break_even_price(
+            compared = [(origin, other, why, other and origin != result.entry.origin and sourcing.break_even_price(
                             store, result.entry, origin, result.landed_cost))
                         for origin, other, why in sourcing.compare(
                             store, result.entry, (result.entry.origin, *COMPARED))]

@@ -118,3 +118,12 @@ def test_an_informal_entry_above_the_limit_is_refused(store):
 def test_an_unknown_entry_type_is_refused():
     with pytest.raises(EntryError, match="entry type must be one of formal"):
         entry(entry_type="express")
+
+
+def test_first_sale_lowers_every_duty_that_follows_value_and_says_by_how_much(store):
+    """Value 40,000 instead of 50,000. Duty 3% = 1,200, heading 12.5% = 5,000, MPF 138.56, HMF 50.
+    Owed 6,388.56 against 7,985.70: 1,597.14 saved."""
+    result = assess(store, entry(sale=Sale(price=50000, freight=2000, insurance=200, first_sale=40000)))
+    assert result.entered_value == 40000 and result.owed == pytest.approx(6388.56)
+    assert result.landed_cost == pytest.approx(52200 + 6388.56)
+    assert "duty and fees $7,985.70, so the first sale saves $1,597.14" in result.notes[0]

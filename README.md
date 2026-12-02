@@ -27,7 +27,7 @@ Tests: `.venv/bin/python -m pytest`
 - **Country page:** rates for 16 product groups, the chapter 99 headings that name the country with the document that
   supports each status, a scenario form, uncertainty ranges and CSV exports.
 - **One shipment:** customs value from the sale terms, ordinary duty (percentage, per unit or both), chapter 99 duties
-  with the rule that applied, antidumping and countervailing deposits, fees, landed cost, and the same goods from other origins.
+  with the rule that applied, antidumping and countervailing deposits, first-sale value, informal entries, fees, landed cost, and the same goods from other origins.
 - **Many shipments:** upload or paste a CSV. Rows that cannot be read are listed with their reason. A synthetic sample is
   included.
 - **Origin content:** whether a good's regional value content meets USMCA, KORUS or CAFTA-DR, by each method the

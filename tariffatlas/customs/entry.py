@@ -1,5 +1,5 @@
 """One shipment assessed from sale to landed cost, as a worksheet a reader can follow."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from . import fees, rates, stacking, valuation
 
@@ -117,7 +117,19 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
     steps.append(Step("fee", "Harbor maintenance fee",
                       "0.125% of value" if entry.transport == "ocean" else "ocean cargo only",
                       fees.harbor_maintenance(value, entry.transport), fees.HMF_RULE))
-    return Assessment(entry, value, steps, valuation.delivered_cost_before_duty(entry.sale), notes_for(entry, value, schedule))
+    notes = notes_for(entry, value, schedule)
+    result = Assessment(entry, value, steps, valuation.delivered_cost_before_duty(entry.sale), notes)
+    if entry.sale.first_sale is not None:
+        notes.insert(0, first_sale_note(result, assess(store, replace(entry, sale=replace(entry.sale, first_sale=None)),
+                                                       schedule)))
+    return result
+
+
+def first_sale_note(first, last):
+    return ("On the price you paid the entered value would be $%s and the duty and fees $%s, so the first sale "
+            "saves $%s. Customs accepts it only if that sale was at arm's length and the goods were already meant "
+            "for the US; the importer must be able to show both." % (
+                format(last.entered_value, ","), format(last.owed, ",.2f"), format(last.owed - first.owed, ",.2f")))
 
 
 def ordinary_rule(entry, value, percent):
