@@ -95,6 +95,37 @@ def smart(market, sigma=SMART_SIGMA, eta=ETA):
     return Change(max(target, -market.target), max(rest, -market.rest), capped)
 
 
+@dataclass(frozen=True)
+class Origin:
+    """One origin among many in the same product group. Rates are fractions."""
+    imports: float
+    rate: float
+    extra: float = 0.0
+
+    @property
+    def cost_factor(self):
+        return (1 + self.rate + self.extra) / (1 + self.rate)
+
+
+def ces_many(origins, sigma=SIGMA, eta=ETA):
+    """[change in sales before duty] of each origin when each has its own extra duty: the two-level
+    CES of `ces` with any number of origins. Splitting an origin in two with the same duty
+    changes nothing, so the two-origin case is `ces` itself."""
+    spent = [o.imports * (1 + o.rate) for o in origins]
+    total = sum(spent)
+    if total <= 0:
+        raise DiversionError("no imports in the group")
+    shares = [s / total for s in spent]
+    if abs(sigma - 1) < 1e-9:
+        index = 1.0
+        for share, o in zip(shares, origins):
+            index *= o.cost_factor ** share
+    else:
+        index = sum(share * o.cost_factor ** (1 - sigma) for share, o in zip(shares, origins)) ** (1 / (1 - sigma))
+    pull = index ** (sigma - eta)
+    return [o.imports * (o.cost_factor ** -sigma * pull - 1) for o in origins]
+
+
 def rest_of_world_rate(world, world_rate, target, target_rate):
     """The rate on other origins that makes the two parts average to the world rate."""
     rest = world - target

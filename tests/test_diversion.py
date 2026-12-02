@@ -145,3 +145,27 @@ def test_the_worked_example_with_a_duty_on_the_others():
     market = Market(100.0, 300.0, 0.0, 0.0, 0.25, rest_extra=0.10)
     for name, change in (("Two-level CES", diversion.ces(market, 2, 1)), ("SMART", diversion.smart(market, 2, 1))):
         assert "| %s | %.2f | %.2f | %.2f |" % (name, change.target, change.rest, change.total) in section
+
+
+def test_ces_with_many_origins_is_ces_when_there_are_two():
+    market = Market(80.0, 50.0, 0.10, 0.04, 0.30, rest_extra=0.05)
+    two = diversion.ces(market, 3.1, 1.2)
+    many = diversion.ces_many([diversion.Origin(80.0, 0.10, 0.30), diversion.Origin(50.0, 0.04, 0.05)], 3.1, 1.2)
+    assert many == [pytest.approx(two.target), pytest.approx(two.rest)]
+
+
+def test_splitting_an_origin_in_two_changes_nothing():
+    whole = diversion.ces_many([diversion.Origin(100, 0, 0.25), diversion.Origin(300, 0.02, 0.1)])
+    split = diversion.ces_many([diversion.Origin(100, 0, 0.25), diversion.Origin(120, 0.02, 0.1),
+                                diversion.Origin(180, 0.02, 0.1)])
+    assert split[0] == pytest.approx(whole[0]) and split[1] + split[2] == pytest.approx(whole[1])
+
+
+def test_three_origins_by_hand():
+    """No duty before; A +25%, B +10%, C none; 100 each, sigma 2, eta 1.
+    Index = 1 / ((0.8 + 1/1.1 + 1) / 3) = 1.107383. A: 100 x 0.64 x 1.107383 = 70.872;
+    B: 100 / 1.21 x 1.107383 = 91.519; C: 110.738."""
+    changes = diversion.ces_many([diversion.Origin(100, 0, 0.25), diversion.Origin(100, 0, 0.10),
+                                  diversion.Origin(100, 0, 0.0)], 2, 1)
+    assert changes == [pytest.approx(-29.128, abs=1e-3), pytest.approx(-8.481, abs=1e-3),
+                       pytest.approx(10.738, abs=1e-3)]
