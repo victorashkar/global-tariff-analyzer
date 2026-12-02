@@ -8,6 +8,10 @@ smart     the WITS SMART formulas (Laird and Yeats 1986): linear trade creation 
 
 All three use full pass-through, so a seller's price before duty does not change and the
 cost factor of the target's goods is k = (1 + t0 + d) / (1 + t0). Values are before duty.
+
+Other origins can get an extra duty of their own (`rest_extra`), as under a duty on every
+country. CES and SMART then move buyers by the ratio of the two cost factors, so equal
+duties divert nothing and only shrink the group. The single elasticity still ignores them.
 """
 from dataclasses import dataclass
 
@@ -27,6 +31,7 @@ class Market:
     target_rate: float
     rest_rate: float
     extra: float
+    rest_extra: float = 0.0
 
     def __post_init__(self):
         if self.target <= 0:
@@ -37,6 +42,10 @@ class Market:
     @property
     def cost_factor(self):
         return (1 + self.target_rate + self.extra) / (1 + self.target_rate)
+
+    @property
+    def rest_cost_factor(self):
+        return (1 + self.rest_rate + self.rest_extra) / (1 + self.rest_rate)
 
     @property
     def target_share(self):
@@ -63,25 +72,27 @@ def single(market, sigma=SIGMA):
 
 def price_index(market, sigma):
     """Cost of the product group relative to before, with origins combined by CES."""
-    k, share = market.cost_factor, market.target_share
+    k, kr, share = market.cost_factor, market.rest_cost_factor, market.target_share
     if abs(sigma - 1) < 1e-9:
-        return k ** share
-    return (share * k ** (1 - sigma) + 1 - share) ** (1 / (1 - sigma))
+        return k ** share * kr ** (1 - share)
+    return (share * k ** (1 - sigma) + (1 - share) * kr ** (1 - sigma)) ** (1 / (1 - sigma))
 
 
 def ces(market, sigma=SIGMA, eta=ETA):
     pull = price_index(market, sigma) ** (sigma - eta)
-    return Change(market.target * (market.cost_factor ** -sigma * pull - 1), market.rest * (pull - 1))
+    return Change(market.target * (market.cost_factor ** -sigma * pull - 1),
+                  market.rest * (market.rest_cost_factor ** -sigma * pull - 1))
 
 
 def smart(market, sigma=SMART_SIGMA, eta=ETA):
-    creation = -market.target * eta * (market.cost_factor - 1)
-    ratio = market.cost_factor ** -sigma
+    """Creation on each side from its own cost factor; diversion from the ratio of the two.
+    A side whose straight line passes below zero sales is stopped at zero."""
+    ratio = (market.cost_factor / market.rest_cost_factor) ** -sigma
     moved = market.target * market.rest * (ratio - 1) / (market.target * ratio + market.rest)
-    change = creation + moved
-    if change < -market.target:
-        return Change(-market.target, -moved, capped=True)
-    return Change(change, -moved)
+    target = -market.target * eta * (market.cost_factor - 1) + moved
+    rest = -market.rest * eta * (market.rest_cost_factor - 1) - moved
+    capped = target < -market.target or rest < -market.rest
+    return Change(max(target, -market.target), max(rest, -market.rest), capped)
 
 
 def rest_of_world_rate(world, world_rate, target, target_rate):

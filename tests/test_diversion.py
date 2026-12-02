@@ -108,3 +108,32 @@ def test_the_table_in_the_worked_example():
     for name, change in results.items():
         line = "| %s | %.2f | %.2f | %.2f |" % (name, change.target, change.rest, change.total)
         assert line in doc
+
+
+def test_the_same_duty_on_every_origin_diverts_nothing():
+    """k = 1.25 on both sides. CES with eta 1: every origin keeps 1/1.25 = 0.8. SMART: no diversion, creation
+    100 x 0.25 = 25 and 300 x 0.25 = 75."""
+    both = Market(100.0, 300.0, 0.0, 0.0, 0.25, rest_extra=0.25)
+    ces = diversion.ces(both, 2, 1)
+    assert (ces.target, ces.rest) == (pytest.approx(-20), pytest.approx(-60))
+    smart = diversion.smart(both, 2, 1)
+    assert (smart.target, smart.rest, smart.capped) == (pytest.approx(-25), pytest.approx(-75), False)
+
+
+def test_a_smaller_duty_on_the_others_by_hand():
+    """A 25%, others 10%. CES, sigma 2, eta 1: index = 1 / (0.25 / 1.25 + 0.75 / 1.1) = 1.134021.
+    A: 100 x 1.25^-2 x 1.134021 = 72.577; others: 300 x 1.1^-2 x 1.134021 = 281.162."""
+    market = Market(100.0, 300.0, 0.0, 0.0, 0.25, rest_extra=0.10)
+    change = diversion.ces(market, 2, 1)
+    assert change.target == pytest.approx(72.577 - 100, abs=1e-3)
+    assert change.rest == pytest.approx(281.162 - 300, abs=1e-3)
+
+
+def test_the_others_gain_less_the_higher_their_own_duty():
+    gains = [diversion.ces(Market(100.0, 300.0, 0.05, 0.03, 0.25, rest_extra=r)).rest for r in (0, 0.05, 0.1, 0.25)]
+    assert gains == sorted(gains, reverse=True) and gains[0] > 0 > gains[-1]
+
+
+def test_smart_stops_either_side_at_zero():
+    change = diversion.smart(Market(100.0, 300.0, 0.0, 0.0, 0.10, rest_extra=1.0), 1.5, 1.53)
+    assert change.capped and change.rest == -300
