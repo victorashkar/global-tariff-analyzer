@@ -2,7 +2,8 @@
 from flask import Blueprint, Response, render_template, request
 
 from .. import charts, impact
-from ..terms_of_trade import INFINITE, TermsError, optimal_tariff, outcome, supply_from_pass_through
+from ..terms_of_trade import (INFINITE, Side, TermsError, optimal_tariff, outcome, supply_from_pass_through,
+                              trade_war)
 from .csvfile import csv_response
 from .inputs import read_number
 
@@ -14,13 +15,26 @@ def read(args):
     demand = read_number(args.get("demand"), "import demand elasticity", 0.01, 20,
                          impact.US_IMPORTS["elasticity"].mid)
     supply = read_number(args.get("supply"), "foreign supply elasticity", 0.01, 1000)
-    pass_through = read_number(args.get("pass_through"), "pass-through, in percent,", 0, 100,
+    pass_through = read_number(args.get("pass_through"), "pass-through, in percent,", 0.1, 100,
                                100 * impact.US_IMPORTS["pass_through"].mid)
     if supply is None:
         supply = supply_from_pass_through(pass_through / 100, demand)
+    imports = read_number(args.get("imports"), "imports before, in dollars,", 1, 1e13, 1e9)
+    partner_demand = read_number(args.get("partner_demand"), "partner's import demand elasticity", 0.01, 20,
+                                 impact.US_EXPORTS["elasticity"].mid)
+    partner_pass_through = read_number(args.get("partner_pass_through"), "partner's pass-through, in percent,", 0.1, 100,
+                                       100 * impact.US_EXPORTS["pass_through"].mid)
     return {"demand": demand, "supply": supply, "pass_through": pass_through, "given_supply": bool(args.get("supply")),
-            "tariff": read_number(args.get("tariff"), "tariff, in percent,", 0, 1000, 10.0) / 100,
-            "imports": read_number(args.get("imports"), "imports before, in dollars,", 1, 1e13, 1e9)}
+            "tariff": read_number(args.get("tariff"), "tariff, in percent,", 0, 1000, 10.0) / 100, "imports": imports,
+            "partner": Side(partner_demand, supply_from_pass_through(partner_pass_through / 100, partner_demand),
+                            read_number(args.get("exports"), "exports before, in dollars,", 1, 1e13, imports)),
+            "partner_pass_through": partner_pass_through}
+
+
+def war_grid(chosen, home_best, partner_best):
+    """[[(home gain, partner gain)]]: rows are your tariff (none, optimal), columns the partner's."""
+    war = trade_war(Side(chosen["demand"], chosen["supply"], chosen["imports"]), chosen["partner"])
+    return [[war[(h, p)] for p in (0.0, partner_best)] for h in (0.0, home_best)]
 
 
 def study(args):
@@ -32,7 +46,9 @@ def study(args):
     tariffs = sorted(set(SWEEP) | {chosen["tariff"], round(best, 6)})
     return dict(chosen, problem=None, best=best, yours=outcome(chosen["tariff"], chosen["demand"], chosen["supply"]),
                 at_best=outcome(best, chosen["demand"], chosen["supply"]),
-                rows=[outcome(t, chosen["demand"], chosen["supply"]) for t in tariffs])
+                rows=[outcome(t, chosen["demand"], chosen["supply"]) for t in tariffs],
+                partner_best=optimal_tariff(chosen["partner"].supply),
+                war=war_grid(chosen, best, optimal_tariff(chosen["partner"].supply)))
 
 
 def terms_pages():

@@ -9,6 +9,11 @@
 <label>or foreign supply elasticity <input name="supply" inputmode="decimal" value="{{ args.get('supply', '') }}" placeholder="from pass-through"></label>
 <label>Tariff, % <input name="tariff" inputmode="decimal" value="{{ args.get('tariff', '') }}" placeholder="10"></label>
 <label>Imports before, US dollars <input name="imports" inputmode="decimal" value="{{ args.get('imports', '') }}" placeholder="1000000000"></label>
+<fieldset><legend>The partner, as a buyer of your exports</legend>
+<label>Its import demand elasticity <input name="partner_demand" inputmode="decimal" value="{{ args.get('partner_demand', '') }}" placeholder="1.04"></label>
+<label>Its pass-through, % <input name="partner_pass_through" inputmode="decimal" value="{{ args.get('partner_pass_through', '') }}" placeholder="75"></label>
+<label>Your exports to it, US dollars <input name="exports" inputmode="decimal" value="{{ args.get('exports', '') }}" placeholder="same as imports"></label>
+</fieldset>
 <button>Calculate</button></form>
 {% if result.problem %}<p class="error" role="alert">{{ result.problem }}</p>{% else %}
 {% set r = result %}{% set o = r.yours %}
@@ -20,7 +25,12 @@ The optimal tariff is 1 / elasticity = <strong>{{ (r.best * 100)|pct }}</strong>
 <table><thead><tr><th class="num">Tariff</th><th class="num">Seller price</th><th class="num">Buyer price</th><th class="num">Quantity</th><th class="num">Duty collected</th><th class="num">Terms-of-trade gain</th><th class="num">Deadweight loss</th><th class="num">National gain</th><th class="num">Foreign loss</th></tr></thead><tbody>
 {% for row in r.rows %}<tr{% if row.tariff == o.tariff %} class="total"{% endif %}><td class="num">{{ (row.tariff * 100)|pct }}{% if (row.tariff - r.best)|abs < 1e-6 %} (optimal){% endif %}</td><td class="num">{{ row.seller_price|fixed(4) }}</td><td class="num">{{ row.buyer_price|fixed(4) }}</td><td class="num">{{ row.quantity|fixed(4) }}</td><td class="num">{{ (row.revenue * r.imports)|money }}</td><td class="num">{{ (row.terms_of_trade * r.imports)|money }}</td><td class="num">{{ (row.deadweight * r.imports)|money }}</td><td class="num">{{ (row.national_gain * r.imports)|money }}</td><td class="num">{{ (row.foreign_loss * r.imports)|money }}</td></tr>{% endfor %}</tbody></table>
 <p class="explain">Prices and quantity are relative to before (1.0000). National gain = terms-of-trade gain - deadweight loss = duty collected - what importers lose.</p>
+<h2>If the partner answers with its own optimal tariff</h2>
+<p>The partner's supply elasticity for your goods is {{ '%.2f'|format(r.partner.supply) if r.partner.supply != infinite else 'infinite' }}, from its {{ '%g'|format(r.partner_pass_through) }}% pass-through, so its optimal tariff is <strong>{{ (r.partner_best * 100)|pct }}</strong>.</p>
+<table><thead><tr><th></th><th class="num">Partner sets no tariff</th><th class="num">Partner sets {{ (r.partner_best * 100)|pct }}</th></tr></thead><tbody>
+{% for row in r.war %}<tr><th>{{ 'You set no tariff' if loop.first else 'You set ' ~ (r.best * 100)|pct }}</th>{% for cell in row %}<td class="num">you {{ cell[0]|money }}, partner {{ cell[1]|money }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+<p class="explain">Your imports and your exports are separate markets here, so each country's best tariff is the same whatever the other does: setting it always pays for the one who sets it. {% set end = r.war[1][1] %}{% if end[0] < 0 and end[1] < 0 %}Yet when both set it, both end worse off than with no tariffs: each pays for the other's terms-of-trade gain.{% elif end[0] < 0 %}When both set it, you end worse off than with no tariffs, and the partner better off.{% elif end[1] < 0 %}When both set it, the partner ends worse off than with no tariffs, and you better off.{% else %}Even when both set it, both gain here, because each buys from sellers who absorb much of the duty.{% endif %} Gains are in dollars against free trade.</p>
 <p><a href="/export/terms-of-trade.csv?{{ args|urlencode }}">Export the table (CSV)</a></p></section>
 {% endif %}
-<p class="warn">A textbook model with constant elasticities and one product, not a forecast. The pass-through of US tariffs measured after 2018 was near complete, which makes the foreign supply elasticity large and the optimal tariff small. Retaliation, which would take the gain away, is left out. See <a href="/method">Method</a>.</p>
+<p class="warn">A textbook model with constant elasticities and one product, not a forecast. The pass-through of US tariffs measured after 2018 was near complete, which makes the foreign supply elasticity large and the optimal tariff small. Retaliation is shown only as the partner's own optimal tariff, set once; rounds of answers, other partners and exchange rates are left out. See <a href="/method">Method</a>.</p>
 {% endblock %}

@@ -18,7 +18,7 @@ def test_the_explanation_follows_the_tariff(browser, tariff, words):
     assert words in browser.text("/terms-of-trade?supply=1&demand=1&tariff=" + tariff)
 
 
-@pytest.mark.parametrize("query,message", [("tariff=abc", "as a number"), ("pass_through=0", "more than 0%"),
+@pytest.mark.parametrize("query,message", [("tariff=abc", "as a number"), ("pass_through=0", "between 0.1 and 100"),
                                            ("demand=0", "between 0.01 and 20"), ("tariff=2000", "between 0 and 1000")])
 def test_wrong_input_is_explained(browser, query, message):
     html = browser.text("/terms-of-trade?" + query)
@@ -36,3 +36,20 @@ def test_the_export_holds_the_hand_case_and_its_identity(browser):
     for r in rows:
         assert float(r["national_gain_usd"]) == pytest.approx(
             float(r["terms_of_trade_usd"]) - float(r["deadweight_usd"]), abs=0.02)
+
+
+def test_a_symmetric_trade_war_is_explained_as_a_loss_for_both(browser):
+    html = browser.text("/terms-of-trade?supply=4&demand=2&partner_demand=2&partner_pass_through=66.6667")
+    assert "its optimal tariff is <strong>25.00%</strong>" in html
+    assert "you -$28.0 million, partner -$28.0 million" in html and "both end worse off" in html
+
+
+def test_the_default_partner_reads_the_export_assumptions(browser):
+    """Partner pass-through 75% and elasticity 1.04: 0.75 x 1.04 / 0.25 = 3.12, so 1 / 3.12 = 32.05%."""
+    html = browser.text("/terms-of-trade")
+    assert "elasticity for your goods is 3.12" in html and "<strong>32.05%</strong>" in html
+    assert "you end worse off than with no tariffs, and the partner better off" in html
+
+
+def test_a_wrong_partner_input_is_explained(browser):
+    assert "partner&#39;s pass-through" in browser.text("/terms-of-trade?partner_pass_through=0")

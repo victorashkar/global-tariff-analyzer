@@ -91,7 +91,13 @@ The country gains 0.0826 - 0.0044 = $0.0782. The optimal tariff here is 1 / 1 = 
 
 The page reads the supply elasticity from pass-through: pass-through = supply / (demand + supply). The US evidence (95% or
 more) gives an elasticity near 48 and an optimal tariff near 2%. At full pass-through any tariff makes the country worse
-off. The foreign country always loses more than the importer gains, and retaliation is left out.
+off. The foreign country always loses more than the importer gains.
+
+**If the partner answers.** The partner can do the same with the goods it buys from you. Its best tariff depends only on
+how your sellers react, not on your tariff, so each country gains by setting its own, whatever the other does. When both
+do, each pays for the other's gain, and with equal markets both end worse off than with no tariffs: a prisoner's dilemma.
+With the project's assumptions the partner's best tariff (32%) is far above the US one (2%), because foreign buyers'
+pass-through is lower (75%), so in that table the US ends worse off.
 
 ## 7. What an average hides
 
