@@ -20,7 +20,7 @@ its tests and its part of HOW_IT_WORKS.md.
 - Other agencies' fees (FDA, APHIS) and the formal-entry surcharge for manual filing.
 
 ## 3. Models
-- Diversion with a separate duty for each other origin, not one rate for all of them.
+- Taiwan and the other countries without a WITS table in the every-origin scenario, from another source of US imports.
 - Retaliation over several rounds and with more than one partner; now it is one answer by one partner.
 - Product-list duties as scenario parts, with the trade they really cover.
 - Passenger vehicles and wood products taken out of country-wide scenarios, when finer trade data allow it.
@@ -35,8 +35,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
-Shipment worksheets, batches, origins, break-even prices, kept versions and worked example. Antidumping and countervailing deposits,
-informal entries with the fiscal 2027 fees, first-sale value, and drawback following each proclamation's quoted rule.
-Regional value content by four methods under USMCA, KORUS and CAFTA-DR, with a worked example. Diversion with a duty on
-the other origins. The optimal tariff, the terms-of-trade gain and the two-country tariff game. CES and SMART diversion. Tariff structure, escalation and
+Shipment worksheets, batches, origins, break-even prices, kept versions and worked example. Antidumping and
+countervailing deposits, informal entries with the fiscal 2027 fees, first-sale value, and drawback following each
+proclamation's quoted rule. Regional value content by four methods under USMCA, KORUS and CAFTA-DR, with a worked
+example. Diversion with a duty on the other origins, and every origin under its own duty at once. The optimal tariff,
+the terms-of-trade gain and the two-country tariff game. CES and SMART diversion. Tariff structure, escalation and
 effective protection. Exact p-values, rank tests and corrections. Ranking and two-country pages. Map keys.

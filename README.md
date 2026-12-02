@@ -34,7 +34,8 @@ Tests: `.venv/bin/python -m pytest`
   included.
 - **Origin content:** whether a good's regional value content meets USMCA, KORUS or CAFTA-DR, by each method the
   agreement allows, with the formula and the dollars of room or shortfall.
-- **Diversion:** where US buyers might go instead, by three methods, with when each is right.
+- **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
+  its own US duty at once.
 - **Optimal tariff:** the terms-of-trade gain and the deadweight loss of a tariff for a large importer, the tariff
   that maximises their difference, read from the measured pass-through, and what happens when the partner answers.
 - **Tariff structure:** spread, peaks, a restrictiveness index, escalation, and an effective-protection calculator.
@@ -167,8 +168,9 @@ passes 2 by chance. After either correction for 24 tests, none is below 5%.
 - "In force" means a stored document supports it and none ends it. Court rulings appear only if a Federal Register document
   reports them.
 - Long Federal Register documents are cut at 24,000 characters, before their annexes.
-- First-round effects only: no exchange rates or supply chains. Supplier switching treats all other origins as one, so
-  a duty on the others is one rate for all of them.
+- First-round effects only: no exchange rates or supply chains. On a country's diversion page all other origins are
+  one, with one rate. The every-origin page separates them, but only with their country-wide duties, and pools the
+  countries without a US tariff table (Taiwan among them) with no extra duty.
 - The shipment pages do not classify goods. You type the ordinary rate, choose the product lists and type any
   antidumping or countervailing deposit rate; the program does not know which orders cover the goods. Other agencies'
   fees are left out. Drawback refunds duty only, since whether fees come back depends on the claim, and the conditions

@@ -75,7 +75,12 @@ For a small seller, CES and the single elasticity agree. A test checks that.
 
 The other sellers can get a duty of their own, as when a duty is put on every country. Buyers then move only by the gap
 between the two duties, so the others gain less, or lose too. With the same duty on everybody nobody gains: the whole
-product is simply dearer. [Worked by hand](WORKED_EXAMPLE_DIVERSION.md).
+product is simply dearer.
+
+**Every origin at once.** CES works with any number of sellers: each one's sales change by its own cost factor against the
+cost of the whole product. One page applies every country's live US duty to its own goods at the same time. China,
+Mexico and Canada lose the most dollars; countries without a country-wide duty gain a little, because their goods
+become cheaper than their rivals'. Splitting a seller in two with the same duty changes nothing, and a test checks that. [Worked by hand](WORKED_EXAMPLE_DIVERSION.md).
 
 ## 6. Can a tariff pay for itself? The optimal tariff
 
