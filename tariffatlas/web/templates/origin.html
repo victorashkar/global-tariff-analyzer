@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Regional value content - Global Tariff Analyzer{% endblock %}
+{% block main %}
+<h1>Is enough of the good made inside the agreement?</h1>
+<p class="lead">A good with imported parts gets an agreement's rate only if enough of its value is regional. Enter its costs to score it by each method the agreement allows.</p>
+<form method="get" class="fields">
+<fieldset><legend>The good</legend>
+<label>Agreement <select name="agreement">{% for code, a in agreements.items() %}<option value="{{ code }}"{% if code == args.get('agreement') %} selected{% endif %}>{{ code }}: {{ a.name }}</option>{% endfor %}</select></label>
+{% for name, label in figures.items() %}<label>{{ label }}, US dollars <input name="{{ name }}" inputmode="decimal" value="{{ args.get(name, '') }}"></label>
+{% endfor %}</fieldset>
+<fieldset><legend>Thresholds of the product-specific rule, % (blank: the agreement's usual one)</legend>
+{% set chosen = agreements.get(args.get('agreement')) or agreements['KORUS'] %}
+{% for method, usual in chosen.thresholds.items() %}<label>{{ method }} <input name="{{ field_name(method) }}" inputmode="decimal" value="{{ args.get(field_name(method), '') }}" placeholder="{{ '%g'|format(usual) }}"></label>
+{% endfor %}</fieldset>
+<button>Score</button>
+</form>
+{% if result.problem %}<div class="error" role="alert"><p>The good could not be scored: {{ result.problem }}</p></div>{% else %}
+<section aria-live="polite"><h2>Result</h2>
+{% if example %}<p class="note">This is an invented example. Change any field above.</p>{% endif %}
+<p>{% if result.passing %}<strong>The good meets the value rule</strong> of {{ result.code }} by the {{ result.passing|join(' and the ') }} method{{ 's' if result.passing|length > 1 }}. The producer may use whichever allowed method passes.{% else %}<strong>The good does not meet the value rule</strong> of {{ result.code }} by any method scored here.{% endif %}</p>
+{{ chart|safe }}
+<table><thead><tr><th>Method</th><th>Formula with your figures</th><th class="num">Content</th><th class="num">Threshold</th><th>Passes</th><th class="num">Non-originating material that could still be added</th></tr></thead><tbody>
+{% for t in result.tests %}{% set room = t.score.headroom(t.threshold) %}<tr><td>{{ t.score.method }}</td><td>{{ t.score.formula }}</td><td class="num">{{ t.score.content|pct }}</td><td class="num">{{ t.threshold|pct }}</td><td>{{ 'yes' if t.passes else 'no' }}</td><td class="num">{% if room is none %}not counted by this method{% else %}{{ room|dollars }}{% endif %}</td></tr>{% endfor %}
+{% for method, reason in result.skipped %}<tr><td>{{ method }}</td><td colspan="5">not scored: {{ reason }}</td></tr>{% endfor %}</tbody></table>
+<h3>Why the methods disagree</h3>
+<ul class="explain">
+<li>Build-down and transaction value count everything that is not an imported part as regional: the producer's labour, overhead and profit too. Build-up counts only regional materials, so the same good scores lower, and its threshold is lower.</li>
+<li>Net cost takes profit, selling costs and royalties out of the value first. A producer with a high margin scores less by it; one whose price to a related buyer is not accepted as a transaction value has to use it.</li>
+<li>A material of unknown origin counts as non-originating in the build-down formulas and is not counted in build-up.</li>
+</ul>
+<p><a href="/export/origin.csv?{{ args|urlencode }}">Export the scores (CSV)</a></p></section>
+{% endif %}
+<p class="warn">A learning tool. The thresholds shown are the usual pair of each agreement; the product-specific rule of the good's tariff heading can set others, or ask for a change of tariff heading instead of a value test, or both. Rules on accumulation, de minimis non-originating content and automotive parts are not applied. Sources: {% for code, a in agreements.items() %}<a href="{{ a.source }}" rel="noopener">{{ code }} rules of origin</a>{{ ', ' if not loop.last }}{% endfor %}.</p>
+{% endblock %}

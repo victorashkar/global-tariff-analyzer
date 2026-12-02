@@ -12,6 +12,7 @@ from .customs_pages import customs_pages
 from .diversion_pages import diversion_pages
 from .map_pages import map_pages
 from .market_pages import market_pages
+from .origin_pages import origin_pages
 from .reference_pages import reference_pages
 from .structure_pages import structure_pages
 
@@ -28,6 +29,7 @@ def create_app(store=None, news=None):
     for build in (map_pages, country_pages, comparison_pages, customs_pages, diversion_pages, structure_pages,
                   market_pages):
         app.register_blueprint(build(store))
+    app.register_blueprint(origin_pages())
     app.register_blueprint(reference_pages(store, news or NewsDesk()))
 
     @app.errorhandler(404)

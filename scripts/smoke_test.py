@@ -21,7 +21,8 @@ CHECKS = [
     ("/shipment?" + SHIPMENT, None, "$7,985.70"),
     ("/shipments?sample=1", None, "60 assessed, 0 not"),
     ("/shipments", PASTED, "1 assessed, 0 not"),
-    ("/export/shipment.csv?" + SHIPMENT, None, "7985.70")]
+    ("/export/shipment.csv?" + SHIPMENT, None, "7985.70"),
+    ("/origin", None, "meets the value rule")]
 
 
 def free_port():
