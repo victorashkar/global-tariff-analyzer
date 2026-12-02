@@ -43,6 +43,49 @@ Heading 9903.82.02 adds 50%. Heading 9903.05.90 then keeps the goods out of the 
 | Heading 9903.05.31 | excepted | 0.00 |
 | Duty and fees owed | 2,538 + 23,460 + 162.53 + 58.65 | 26,219.18 |
 
+## D. The same goods of China, bought through a middleman
+
+The seller of case A is a trading company. It paid the factory $40,000 for the goods at the export port (the first
+sale). If that sale was at arm's length and the goods were already meant for the US, the first sale is the value.
+
+| Step | Calculation | US dollars |
+|---|---|---|
+| Entered value | 40,000 + 1,500 assist | 41,500.00 |
+| Ordinary duty | 0.024 x 8,000 + 5% x 41,500 = 192 + 2,075 | 2,267.00 |
+| Heading 9903.05.31 | 12.5% x 41,500 | 5,187.50 |
+| Merchandise processing fee | 0.3464% x 41,500 | 143.76 |
+| Harbor maintenance fee | 0.125% x 41,500 | 51.88 |
+| Duty and fees owed | sum of the four | 7,650.14 |
+| Landed cost | 48,000 + 1,500 + 7,650.14 | 57,150.14 |
+
+The buyer still pays $48,000; only the duty base falls. The trading company's margin of 46,920 - 40,000 = 6,920 pays no
+duty, which saves 8,624.18 - 7,650.14 = 974.04.
+
+## E. Drawback on the steel articles of case C
+
+The importer exports 40% of the steel articles again. Drawback refunds 99% of the duty on that share, but the
+proclamation behind heading 9903.82.02 allows it only for manufacturing drawback: goods used to make exports.
+
+| Duty | Calculation | Unused goods exported | Used to make exports |
+|---|---|---|---|
+| Ordinary duty | 99% x 40% x 2,538 | 1,005.05 | 1,005.05 |
+| Heading 9903.82.02 | 99% x 40% x 23,460 | 0.00 | 9,290.16 |
+
+## F. A small parcel by air
+
+Goods of China worth $2,200 FOB at 5%, with $150 of air freight, filed electronically as an informal entry.
+
+| Step | Calculation | US dollars |
+|---|---|---|
+| Entered value | the FOB price | 2,200.00 |
+| Ordinary duty | 5% x 2,200 | 110.00 |
+| Heading 9903.05.31 | 12.5% x 2,200 | 275.00 |
+| Merchandise processing fee | flat informal fee, fiscal 2027 | 2.77 |
+| Harbor maintenance fee | not ocean cargo | 0.00 |
+| Duty and fees owed | sum of the four | 387.77 |
+
+On a formal entry the processing fee would be the floor, $34.58, so the informal entry saves $31.81.
+
 ## Which value basis is right?
 
 | Basis | Used by | Freight and insurance | When it matters |

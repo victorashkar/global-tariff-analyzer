@@ -3,7 +3,9 @@ import re
 
 import pytest
 
-from tariffatlas.customs import rates
+from dataclasses import replace
+
+from tariffatlas.customs import drawback, rates
 from tariffatlas.customs.entry import Entry, assess
 from tariffatlas.customs.valuation import Sale, customs_value, total
 from tariffatlas.paths import ROOT
@@ -27,11 +29,17 @@ def computed(result):
     return out
 
 
-@pytest.mark.parametrize("letter,origin,lists,lines", [
-    ("A", "CHN", (), 7), ("B", "JPN", (), 3), ("C", "CHN", ("9903.82.02",), 4)])
-def test_the_tables_are_what_the_program_computes(store, letter, origin, lists, lines):
-    entry = Entry(origin, SALE, rates.parse("2.4¢/kg + 5%"), quantity=8000, product_lists=lists)
-    results, printed = computed(assess(store, entry)), section(letter)
+def case(letter):
+    entry = Entry("CHN", SALE, rates.parse("2.4¢/kg + 5%"), quantity=8000)
+    return {"A": entry, "B": replace(entry, origin="JPN"), "C": replace(entry, product_lists=("9903.82.02",)),
+            "D": replace(entry, sale=replace(SALE, first_sale=40000)),
+            "F": Entry("CHN", Sale(price=2200, freight=150), rates.parse("5%"), transport="air",
+                       entry_type="informal automated")}[letter]
+
+
+@pytest.mark.parametrize("letter,lines", [("A", 7), ("B", 3), ("C", 4), ("D", 7), ("F", 6)])
+def test_the_tables_are_what_the_program_computes(store, letter, lines):
+    results, printed = computed(assess(store, case(letter))), section(letter)
     assert len(printed) == lines
     for label, amount in printed.items():
         assert results[label] == pytest.approx(amount, abs=0.005), label
@@ -41,3 +49,21 @@ def test_the_cif_paragraph():
     cif = total(customs_value(SALE, "CIF"))
     assert cif == 49500 and "start from 49,500" in DOC
     assert "%.2f%%" % (5 * cif / 46920) == "5.27%" and "= 5.27%" in DOC
+
+
+def test_the_drawback_table(store):
+    body = re.search(r"^## E\. .*?(?=^## )", DOC, re.S | re.M).group(0)
+    printed = {label: (float(unused.replace(",", "")), float(made.replace(",", ""))) for label, unused, made in
+               re.findall(r"^\| ([^|]+?) \| [^|]+ \| ([\d,]+\.\d\d) \| ([\d,]+\.\d\d) \|$", body, re.M)}
+    result = assess(store, case("C"))
+    for kind, column in (("unused", 0), ("manufacturing", 1)):
+        refunds = drawback.refunds(result, store.programs, 0.4, kind)
+        assert {r.label.split(",")[0].split(" (")[0]: r.refunded for r in refunds} == {
+            label.replace("Heading ", ""): amounts[column] for label, amounts in printed.items()}
+
+
+def test_the_savings_sentences(store):
+    first, last = assess(store, case("D")), assess(store, case("A"))
+    assert "%.2f" % (last.owed - first.owed) == "974.04" and "saves 8,624.18 - 7,650.14 = 974.04" in DOC
+    formal = assess(store, replace(case("F"), entry_type="formal"))
+    assert "%.2f" % (formal.owed - assess(store, case("F")).owed) == "31.81" and "saves $31.81" in DOC
