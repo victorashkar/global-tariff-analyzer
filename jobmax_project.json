@@ -1,12 +1,12 @@
 {
  "name": "global-tariff-analyzer",
  "language": "Python",
- "tech": ["Python", "Flask", "D3 interactive world map", "global trade and tariff data", "market impact analysis", "event study"],
+ "tech": ["Python", "Flask", "D3 interactive world map", "global trade and tariff data", "customs valuation and duty", "rules of origin", "trade diversion and optimal tariff models", "event study"],
  "targets": ["global trade and tariffs", "interactive world map", "market impact analysis"],
- "bullets": ["Built a Flask app with an interactive world map of tariffs, shipment duty costing and market impact analysis"],
+ "bullets": ["Built a Flask app with a tariff world map, shipment duty worksheets, rules-of-origin checks and diversion models"],
  "summary": {
-  "what": "A web app with a 2D and 3D world map of tariffs. Country pages show rates, US duties with sources, first-round effects and where trade may move. Shipment pages take a form or a CSV and show the duty owed step by step. An event study covers US industries, and a question box answers only from stored sources.",
-  "how": "Python readers turn WITS tables, HTS chapter 99 text and Federal Register documents into stored data with a citation per figure. Customs modules build value, duty, chapter 99 and fees. Single-elasticity, CES and SMART models, rank tests and BM25 search run behind a Flask app with vendored D3.",
+  "what": "A web app with a 2D and 3D world map of tariffs. Country pages show rates, US duties with sources, first-round effects and where trade may move, also with every origin under its own duty at once. Shipment pages take a form or a CSV and show the duty owed step by step, with antidumping deposits, first sale, informal entries and drawback. Other pages score a good's regional value content, find the optimal tariff, and run an event study of US industries; a question box answers only from stored sources.",
+  "how": "Python readers turn WITS tables, HTS chapter 99 text and Federal Register documents into stored data with a citation per figure. Customs modules build value, duty, chapter 99, deposits, fees and drawback, with each action's drawback rule quoted from its document. Four regional value content formulas, single-elasticity, two-origin and many-origin CES, SMART, a terms-of-trade model, rank tests and BM25 search run behind a Flask app with vendored D3.",
   "hardest": "Deciding which US duties are still running. The tariff schedule keeps printing ended duties, so every status must quote a stored Federal Register document word for word, and a test enforces it.",
   "say": "I built a tariff app where every figure has a source and a date, and a shipment's duty is shown line by line with the rule behind it. The hardest part was telling live duties from ended ones still printed in the US schedule. My event study found no reliable pattern once I corrected for testing 24 averages, and the app says so."
  }
