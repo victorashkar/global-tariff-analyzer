@@ -33,10 +33,10 @@ Tests: `.venv/bin/python -m pytest`
 - **Many shipments:** upload or paste a CSV. Rows that cannot be read are listed with their reason. A synthetic sample is
   included.
 - **Origin content:** whether a good's regional value content meets USMCA, KORUS or CAFTA-DR, by each method the
-  agreement allows, with the formula and the room left for imported parts.
+  agreement allows, with the formula and the dollars of room or shortfall.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right.
-- **Optimal tariff:** the terms-of-trade gain and the deadweight loss of a tariff for a large importer, and the tariff
-  that maximises their difference, from the measured pass-through.
+- **Optimal tariff:** the terms-of-trade gain and the deadweight loss of a tariff for a large importer, the tariff
+  that maximises their difference, read from the measured pass-through, and what happens when the partner answers.
 - **Tariff structure:** spread, peaks, a restrictiveness index, escalation, and an effective-protection calculator.
 - **Ranking and two countries:** every country under its own duty or a shared one, and any two side by side.
 - **US stocks:** an event study of 12 US industry portfolios around 27 signed tariff actions, with three tests and
@@ -175,6 +175,8 @@ passes 2 by chance. After either correction for 24 tests, none is below 5%.
   some proclamations set on it are not checked. An informal entry is only checked against the $2,500 limit.
 - The origin page applies only the value test, with each agreement's usual thresholds. It does not read the rule of
   the good's tariff heading, which may ask for a change of heading instead, nor apply accumulation or de minimis rules.
+- The optimal-tariff page is a one-product textbook model with constant elasticities. The partner answers once, with
+  its own optimal tariff; repeated rounds, other partners and exchange rates are left out.
 - Signing dates are used as event dates. Some actions were expected or announced earlier, and other news fell on the same days.
 - The mapping from product groups to industries, and the direction of each event, were set by hand.
 - Borders are Natural Earth's de facto borders and imply no position on any territory.

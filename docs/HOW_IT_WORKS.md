@@ -212,4 +212,14 @@ does not hide the others. Services without a free feed are listed as stubs.
 - *Why do the ranking in dollars and in share of GDP differ?* A large trader loses more dollars, and a country that depends
   on sales to the US loses more of its income.
 - *Could you import goods with the shipment page?* No. It shows the arithmetic. A broker decides the classification.
+- *Is first-sale valuation a loophole?* It is a rule from a 1992 court case, and the US still accepts it. The importer
+  must prove the factory sale was at arm's length and the goods were meant for the US; many cannot, because the
+  middleman will not show its purchase price.
+- *Why does the origin page pass a good by one method and fail it by another?* The methods count different things as
+  regional. The agreement lets the producer choose, so one pass is enough.
+- *If a tariff can help the importer, why not always use one?* The help needs sellers who cut their price, and the
+  evidence says US buyers paid nearly all of the duty. Even where it helps, a partner can answer with its own tariff,
+  and then both can be worse off.
+- *Why are drawback rules quoted?* They differ by proclamation and change, so each rule is a sentence from the stored
+  document, and a test checks that the sentence is there word for word.
 - *What would you improve first?* The exemption lists, because coverage is an assumption without a source.
