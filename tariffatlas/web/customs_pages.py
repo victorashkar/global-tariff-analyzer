@@ -60,7 +60,7 @@ def customs_pages(store):
             lists=stacking.product_list_choices(store, origin) if known else [],
             exceptions=stacking.exception_choices(store, origin) if known else [],
             two_headings=known and len(store.country_wide(origin)) > 1, terms=valuation.TERMS,
-            transport=fees.TRANSPORT, amounts=AMOUNTS, schedule=fees.FISCAL_2027, store=store,
+            transport=fees.TRANSPORT, entry_types=fees.ENTRY_TYPES, amounts=AMOUNTS, schedule=fees.FISCAL_2027, store=store,
             example=not request.args)
 
     @pages.get("/export/shipment.csv")

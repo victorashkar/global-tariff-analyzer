@@ -9,7 +9,7 @@ from .entry import Entry, EntryError
 MONEY = ("price", "freight", "insurance", "inland_freight", *valuation.ADDITIONS)
 COLUMNS = ("origin", "price", "terms", "freight", "insurance", "inland_freight", *valuation.ADDITIONS,
            "rate", "quantity", "transport", "fee_exempt", "product_lists", "exception", "two_headings",
-           "antidumping", "countervailing")
+           "antidumping", "countervailing", "entry_type")
 DEPOSITS = ("antidumping", "countervailing")
 REQUIRED = ("origin", "price", "rate")
 YES = {"yes", "y", "true", "1", "on"}
@@ -71,6 +71,7 @@ def read_entry(fields):
         transport=text["transport"].lower() or "ocean", fee_exempt=exempt in YES,
         product_lists=tuple(text["product_lists"].replace(";", " ").split()),
         exception=text["exception"] or None, two_headings=text["two_headings"].lower() or "largest",
+        entry_type=" ".join(text["entry_type"].lower().split()).replace("cbp", "CBP") or "formal",
         **{name: rate / 100 for name, rate in deposits.items()}))
     if entry is None:
         raise ReadingError(problems)

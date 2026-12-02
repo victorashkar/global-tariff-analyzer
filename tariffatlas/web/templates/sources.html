@@ -7,7 +7,7 @@
 <h2>Synthetic data</h2>
 <p>Two sets of random numbers are written by scripts in this repository and are no one's data: the sample on the <a href="/shipments?sample=1">shipments page</a> (scripts/make_synthetic_shipments.py), and the returns that test the event study (scripts/make_synthetic_returns.py, not shown in the app).</p>
 <h2>Fee limits</h2>
-<p>The floor and cap of the merchandise processing fee are those of <a href="{{ fees.source }}" rel="noopener">{{ fees.year }}</a>: ${{ fees.floor }} and ${{ fees.cap }}. They were typed in by hand and change each 1 October.</p>
+<p>The floor and cap of the merchandise processing fee are those of <a href="{{ fees.source }}" rel="noopener">{{ fees.year }}</a>: ${{ fees.floor }} and ${{ fees.cap }}, and the flat fee of an informal entry is {% for kind, fee in fees.informal.items() %}${{ '%.2f'|format(fee) }} ({{ kind[9:] }}){{ ', ' if not loop.last }}{% endfor %}. They were typed in by hand and change each 1 October.</p>
 <h2>How each US tariff action's status was decided</h2>
 <table><thead><tr><th>Action</th><th>Status</th><th>Evidence, word for word</th><th>Note</th></tr></thead><tbody>
 {% for p in programs %}<tr><td>{{ p.name }}<br><span class="small">{{ p.authority }}</span></td><td>{{ p.status }}</td><td>{% for e in p.evidence %}"{{ e.quote }}" (<a href="{{ store.documents[e.document].html_url }}">{{ e.document }}</a>)<br>{% endfor %}</td><td>{{ p.note }}</td></tr>{% endfor %}</tbody></table>

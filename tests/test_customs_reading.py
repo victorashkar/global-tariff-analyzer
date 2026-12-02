@@ -58,3 +58,8 @@ def test_deposit_rates_are_read_as_percentages():
     entry = read_entry(dict(GOOD, antidumping="25.5%", countervailing="10"))
     assert (entry.antidumping, entry.countervailing) == (0.255, 0.10)
     assert "The antidumping rate must be a number" in problems(dict(GOOD, antidumping="high"))[0]
+
+
+def test_the_entry_type_is_read_whatever_its_case():
+    assert read_entry(dict(GOOD, entry_type="Informal  by cbp")).entry_type == "informal by CBP"
+    assert read_entry(GOOD).entry_type == "formal"

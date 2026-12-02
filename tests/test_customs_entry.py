@@ -95,3 +95,26 @@ def test_deposits_do_not_change_the_other_layers(store):
 def test_deposit_rates_out_of_range_are_refused(rate):
     with pytest.raises(EntryError, match="antidumping deposit rate must be between 0% and 1000%"):
         entry(antidumping=rate)
+
+
+def test_an_informal_entry_pays_the_flat_fee_and_the_harbor_fee(store):
+    """Value 2,000 at 3%: duty 60, heading 12.5 = 250, flat fee 2.77, harbor 0.125% = 2.50."""
+    result = assess(store, entry(price=2000, entry_type="informal automated"))
+    assert amounts(result)["Merchandise processing fee"] == 2.77
+    assert result.owed == pytest.approx(60 + 250 + 2.77 + 2.50)
+    assert "quota" in result.notes[0]
+
+
+def test_a_formal_entry_under_the_limit_says_what_an_informal_one_would_cost(store):
+    (note,) = assess(store, entry(price=2000)).notes
+    assert "$2.77 instead of $34.58" in note
+
+
+def test_an_informal_entry_above_the_limit_is_refused(store):
+    with pytest.raises(EntryError, match=r"\$2,500 or less; these are worth \$2,501"):
+        assess(store, entry(price=2501, entry_type="informal manual"))
+
+
+def test_an_unknown_entry_type_is_refused():
+    with pytest.raises(EntryError, match="entry type must be one of formal"):
+        entry(entry_type="express")

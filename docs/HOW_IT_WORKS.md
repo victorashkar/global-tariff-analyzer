@@ -95,7 +95,9 @@ same cost: take each group's rate squared, average by imports, take the square r
    helped by a foreign subsidy, it issues an order with a rate for each producer. The importer pays that rate as a cash
    deposit at entry; the final duty is set years later when the order is reviewed. The user types the producer's
    rates. They belong to one origin, so the comparison of origins leaves them out for the others.
-5. **Fees.** 0.3464% of value with a floor and a cap, and 0.125% for ocean cargo.
+5. **Fees.** 0.3464% of value with a floor and a cap, and 0.125% for ocean cargo. Goods worth $2,500 or less may go on
+   an informal entry, which pays a flat processing fee instead ($2.77 when filed electronically in fiscal 2027). For a
+   small formal entry the worksheet says how much the informal one would save.
 
 Every step is a line of the worksheet with its reason. A file of shipments gives the same lines for each row, and a bad
 row is reported without stopping the others. [Worked by hand](WORKED_EXAMPLE_SHIPMENT.md). The sample file is synthetic.

@@ -106,3 +106,10 @@ def test_deposits_appear_as_their_own_lines_and_leave_the_other_origins(browser)
     html = browser.text("/shipment?" + BASE + "&antidumping=25.5&countervailing=10")
     assert "Antidumping duty cash deposit" in html and "$12,750.00" in html and "$25,735.70" in html
     assert "shown without them" in html
+
+
+def test_an_informal_entry_can_be_chosen_on_the_form(browser):
+    html = browser.text("/shipment?origin=CHN&price=2000&rate=3%25&entry_type=informal+by+CBP")
+    assert "flat fee of an informal by CBP entry" in html and "$12.45" in html
+    assert "informal entry is only for goods worth" in browser.text(
+        "/shipment?origin=CHN&price=3000&rate=3%25&entry_type=informal+manual")

@@ -24,3 +24,10 @@ def test_originating_goods_pay_no_processing_fee():
 def test_harbor_fee_is_for_ocean_cargo_only():
     assert fees.harbor_maintenance(50000, "ocean") == 62.50
     assert fees.harbor_maintenance(50000, "air") == fees.harbor_maintenance(50000, "land") == 0
+
+
+@pytest.mark.parametrize("entry_type,fee", [
+    ("informal automated", 2.77), ("informal manual", 8.30), ("informal by CBP", 12.45)])
+def test_an_informal_entry_pays_the_flat_fee_of_fiscal_2027(entry_type, fee):
+    assert fees.merchandise_processing(2000, entry_type=entry_type) == fee
+    assert fees.merchandise_processing(2000, exempt=True, entry_type=entry_type) == 0

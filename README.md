@@ -165,8 +165,8 @@ passes 2 by chance. After either correction for 24 tests, none is below 5%.
 - First-round effects only: no exchange rates or supply chains. Supplier switching treats all other origins as one, and
   leaves their own new duties out.
 - The shipment pages do not classify goods. You type the ordinary rate, choose the product lists and type any
-  antidumping or countervailing deposit rate; the program does not know which orders cover the goods. Drawback,
-  informal entries and other agencies' fees are left out.
+  antidumping or countervailing deposit rate; the program does not know which orders cover the goods. Drawback and
+  other agencies' fees are left out. Whether goods may go on an informal entry is only checked against the $2,500 limit.
 - The origin page applies only the value test, with each agreement's usual thresholds. It does not read the rule of
   the good's tariff heading, which may ask for a change of heading instead, nor apply accumulation or de minimis rules.
 - Signing dates are used as event dates. Some actions were expected or announced earlier, and other news fell on the same days.

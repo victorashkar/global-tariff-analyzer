@@ -26,12 +26,15 @@ class Entry:
     two_headings: str = "largest"
     antidumping: float = 0.0              # cash deposit rates of the producer, fractions of entered value
     countervailing: float = 0.0
+    entry_type: str = "formal"
 
     def __post_init__(self):
         if self.origin == "USA":
             raise EntryError("Goods of US origin are not covered; choose another origin.")
         if self.transport not in fees.TRANSPORT:
             raise EntryError("Transport must be one of %s." % ", ".join(fees.TRANSPORT))
+        if self.entry_type not in fees.ENTRY_TYPES:
+            raise EntryError("The entry type must be one of %s." % ", ".join(fees.ENTRY_TYPES))
         if self.quantity is not None and not self.quantity > 0:
             raise EntryError("The quantity must be more than zero.")
         for name in ("antidumping", "countervailing"):
@@ -90,6 +93,9 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
     value = whole_dollars(valuation.total((s.label, s.amount) for s in steps))
     if not value:
         raise EntryError("The customs value rounds to zero dollars.")
+    if entry.entry_type != "formal" and value > fees.INFORMAL_LIMIT:
+        raise EntryError("An informal entry is only for goods worth $%s or less; these are worth $%s. Choose a "
+                         "formal entry." % (format(int(fees.INFORMAL_LIMIT), ","), format(value, ",")))
     ordinary = entry.rate.duty(value, entry.quantity)
     percent = 100 * entry.rate.equivalent(value, entry.quantity)
     steps.append(Step("duty", "Ordinary duty (%s)" % entry.rate.kind, ordinary_rule(entry, value, percent),
@@ -106,14 +112,12 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
                               "%g%% of $%s, the producer's rate in the order; the final duty is set when the "
                               "order is reviewed and may differ" % (round(rate * 100, 4), format(value, ",")),
                               round(value * rate, 2), DEPOSIT_RULE))
-    steps.append(Step("fee", "Merchandise processing fee",
-                      "waived for originating goods" if entry.fee_exempt else
-                      "0.3464%% of value, from $%.2f to $%.2f, %s" % (schedule.floor, schedule.cap, schedule.year),
-                      fees.merchandise_processing(value, schedule, entry.fee_exempt), fees.MPF_RULE))
+    steps.append(Step("fee", "Merchandise processing fee", processing_rule(entry, schedule),
+                      fees.merchandise_processing(value, schedule, entry.fee_exempt, entry.entry_type), fees.MPF_RULE))
     steps.append(Step("fee", "Harbor maintenance fee",
                       "0.125% of value" if entry.transport == "ocean" else "ocean cargo only",
                       fees.harbor_maintenance(value, entry.transport), fees.HMF_RULE))
-    return Assessment(entry, value, steps, valuation.delivered_cost_before_duty(entry.sale), notes_for(value))
+    return Assessment(entry, value, steps, valuation.delivered_cost_before_duty(entry.sale), notes_for(entry, value, schedule))
 
 
 def ordinary_rule(entry, value, percent):
@@ -128,8 +132,20 @@ def ordinary_rule(entry, value, percent):
     return " + ".join(parts) + tail
 
 
-def notes_for(value):
-    if value > fees.INFORMAL_LIMIT:
+def processing_rule(entry, schedule):
+    if entry.fee_exempt:
+        return "waived for originating goods"
+    if entry.entry_type != "formal":
+        return "flat fee of an %s entry, %s" % (entry.entry_type, schedule.year)
+    return "0.3464%% of value, from $%.2f to $%.2f, %s" % (schedule.floor, schedule.cap, schedule.year)
+
+
+def notes_for(entry, value, schedule):
+    if entry.entry_type != "formal":
+        return ["Some goods must be entered formally whatever their value, for example under a quota; the "
+                "program does not check this."]
+    if value > fees.INFORMAL_LIMIT or entry.fee_exempt:
         return []
-    return ["At $%s or less an informal entry may be possible, with a smaller fee. This worksheet "
-            "assumes a formal entry." % format(int(fees.INFORMAL_LIMIT), ",")]
+    return ["At $%s or less an informal entry may be possible. Filed electronically, its processing fee would be "
+            "$%.2f instead of $%.2f." % (format(int(fees.INFORMAL_LIMIT), ","), schedule.informal["informal automated"],
+                                        fees.merchandise_processing(value, schedule))]
