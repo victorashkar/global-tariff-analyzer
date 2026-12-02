@@ -65,37 +65,48 @@ def origin_chart(store, rows):
 def customs_pages(store):
     pages = Blueprint("customs", __name__)
 
+    @pages.context_processor
+    def form_choices():
+        return {"terms": valuation.TERMS, "transport": fees.TRANSPORT, "entry_types": fees.ENTRY_TYPES,
+                "kinds": drawback.KINDS, "drawback_law": drawback.LAW, "amounts": AMOUNTS, "schedule": fees.FISCAL_2027,
+                "store": store}
+
+    def headings_for(origin):
+        """Product lists, exceptions and the two-headings choice offered for one origin."""
+        if origin not in store.countries or origin == "USA":
+            return {"lists": [], "exceptions": [], "two_headings": False}
+        return {"lists": stacking.product_list_choices(store, origin),
+                "exceptions": stacking.exception_choices(store, origin),
+                "two_headings": len(store.country_wide(origin)) > 1}
+
+    def other_origins(result):
+        """[(origin, assessment, reason, break-even price)] for the comparison table."""
+        own = result.entry.origin
+        return [(origin, other, why, other and origin != own and sourcing.break_even_price(
+                    store, result.entry, origin, result.landed_cost))
+                for origin, other, why in sourcing.compare(store, result.entry, (own, *COMPARED))]
+
     @pages.get("/shipment")
     def shipment():
         fields = form_fields(request.args) if request.args else dict(EXAMPLE)
-        result, problems, compared, cif_value = None, [], [], None
+        result, problems = None, []
         try:
             result = batch.assess_text(store, fields)
         except ReadingError as exc:
             problems = exc.problems
-        if result:
-            cif_value = valuation.total(valuation.customs_value(result.entry.sale, "CIF"))
-            compared = [(origin, other, why, other and origin != result.entry.origin and sourcing.break_even_price(
-                            store, result.entry, origin, result.landed_cost))
-                        for origin, other, why in sourcing.compare(
-                            store, result.entry, (result.entry.origin, *COMPARED))]
         refunds, refund_problem = drawback_claim(request.args, store, result)
         current = urlencode([(k, v) for k, v in request.args.items(multi=True) if k != "kept"] if request.args
                             else EXAMPLE)
         changed, changes, kept_problem = kept_version(store, request.args.get("kept"), fields, result)
-        origin = fields.get("origin", "").upper()
-        known = origin in store.countries and origin != "USA"
         return render_template(
             "shipment.html", fields=fields, chosen=fields.get("product_lists", "").split(), problems=problems,
-            result=result, chart=cost_chart(result) if result else "", compared=compared, cif_value=cif_value,
+            result=result, chart=cost_chart(result) if result else "",
+            compared=other_origins(result) if result else [],
+            cif_value=result and valuation.total(valuation.customs_value(result.entry.sale, "CIF")),
             places=sorted((c for c in store.countries.values() if c["iso3"] != "USA"), key=lambda c: c["name"]),
-            lists=stacking.product_list_choices(store, origin) if known else [],
-            exceptions=stacking.exception_choices(store, origin) if known else [],
-            two_headings=known and len(store.country_wide(origin)) > 1, terms=valuation.TERMS,
             refunds=refunds, refund_problem=refund_problem, current=current, changed=changed, changes=changes,
-            kept_problem=kept_problem, kept=request.args.get("kept", ""), kinds=drawback.KINDS, drawback_law=drawback.LAW,
-            transport=fees.TRANSPORT, entry_types=fees.ENTRY_TYPES, amounts=AMOUNTS, schedule=fees.FISCAL_2027, store=store,
-            example=not request.args)
+            kept_problem=kept_problem, kept=request.args.get("kept", ""), example=not request.args,
+            **headings_for(fields.get("origin", "").upper()))
 
     @pages.get("/export/shipment.csv")
     def export_shipment():
@@ -133,7 +144,7 @@ def customs_pages(store):
         origins = batch.by_origin(assessed)
         text = raw.decode("utf-8-sig", "replace") if isinstance(raw, bytes) else raw or ""
         return render_template("shipments.html", shown=raw is not None, synthetic=synthetic, problems=problems,
-                               assessed=assessed, rejected=rejected, origins=origins, store=store, table=text,
+                               assessed=assessed, rejected=rejected, origins=origins, table=text,
                                chart=origin_chart(store, origins), columns=("reference",) + COLUMNS,
                                owed=sum(a.result.owed for a in assessed),
                                value=sum(a.result.entered_value for a in assessed))
