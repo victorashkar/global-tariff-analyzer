@@ -191,6 +191,7 @@ There is no language model. Steps:
 1. Refuse investment questions.
 2. Find a country, a product group, a direction (their duty on us, or ours on them) and words like "proposed".
 3. If those are found, look the figure up and print it with its source.
+   A question about drawback on an action's duties gets that action's drawback rule, quoted from its document.
 4. Otherwise search the stored passages with BM25. Rare words count more, repeats count less each time, and long
    passages are marked down.
 5. If the best passage has under 55% of the question's weighted words, say the sources do not answer it.

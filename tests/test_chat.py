@@ -95,3 +95,14 @@ def test_searched_answers_are_word_for_word_from_the_document(bot, store):
             source = " ".join(document["text"].split())
             for sentence in line["text"].split(". ")[:1]:
                 assert sentence in source
+
+
+@pytest.mark.parametrize("question,words", [
+    ("Is drawback available on steel duties?", "Only manufacturing drawback is available"),
+    ("Can I get a refund of semiconductor tariffs on export?", "No drawback is available"),
+    ("drawback for lumber duties", "Drawback is available for the duties of Timber"),
+    ("Drawback on duties on Brazilian goods?", "state no drawback rule")])
+def test_drawback_questions_quote_the_rule_of_the_action(bot, question, words):
+    answer = bot.ask(question)
+    assert answer["intent"] == "drawback" and words in answer["lines"][0]["text"]
+    assert all(line["citation"]["url"] for line in answer["lines"])

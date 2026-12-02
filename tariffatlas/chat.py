@@ -32,6 +32,9 @@ ADVICE = re.compile(r"\b(should i (buy|sell|invest|short)|which stocks?|stock pi
                     r"will .*(stock|share price|s&p|market) (go|rise|fall|crash)|price target)\b", re.I)
 PROPOSED = re.compile(r"\b(propos\w*|pending|planned|upcoming|under (review|investigation)|investigat\w*|"
                       r"might|could (be|change))\b", re.I)
+DRAWBACK = re.compile(r"\b(drawbacks?|refund\w*)\b", re.I)
+DRAWBACK_LAW = {"source": "19 U.S.C. 1313 (drawback)", "url": "https://www.law.cornell.edu/uscode/text/19/1313",
+                "period": "current", "retrieved": ""}
 RATE_QUESTION = re.compile(r"\b(tariffs?|dut(y|ies)|rates?|charges?|levy|levies|imposes?|mfn|tax(es|ed)?)\b", re.I)
 # Words that point at one reviewed tariff action. Checked in this order.
 PROGRAM_WORDS = (
@@ -92,7 +95,13 @@ class Chatbot:
         if ADVICE.search(question):
             return self._refuse("This tool does not give investment advice or predict prices. Ask about "
                                 "tariff rates, tariff actions or proposals.")
+        program = self.program(question)
         iso, name = self.country(question)
+        if DRAWBACK.search(question) and (program or iso):
+            programs = [program] if program else list({h["program"]["id"]: h["program"]
+                                                       for h in self.store.country_wide(iso)}.values())
+            if programs:
+                return self._answer("drawback", [self._drawback_line(p) for p in programs])
         if iso and PROPOSED.search(question):
             lines = self._proposals(iso, name)
             if lines:
@@ -100,10 +109,8 @@ class Chatbot:
         elif iso and RATE_QUESTION.search(question):
             if self.partner_charges_us(question, name):
                 return self._answer("rates", self._their_rates(iso, self.group(question)))
-            program = self.program(question)
             named = self._program_lines(program, iso) if program else []
             return self._answer("rates", self._us_rates(iso, self.group(question)) + named)
-        program = self.program(question)
         if program and not PROPOSED.search(question):
             return self._answer("program", self._program_lines(program))
         return self._search(question)
@@ -134,6 +141,20 @@ class Chatbot:
                           "citation": self.store.heading_citation(h), "stage": h["program"]["status"],
                           "document": h["htsno"]})
         return lines
+
+    def _drawback_line(self, program):
+        """Whether the action's duties can be refunded on export, in the words of its document."""
+        rule = program.get("drawback")
+        if rule is None:
+            return {"text": "The stored documents of %s state no drawback rule. The general drawback law then "
+                            "applies: 99%% of duty on goods exported again can be refunded." % program["name"],
+                    "citation": DRAWBACK_LAW, "stage": program["status"], "document": program["id"]}
+        meaning = {"all": "Drawback is available", "manufacturing": "Only manufacturing drawback is available",
+                   "none": "No drawback is available"}[rule["rule"]]
+        return {"text": "%s for the duties of %s. The document says: \"%s\"." % (meaning, program["name"], rule["quote"]),
+                "citation": corpus.document_citation(self.store.documents[rule["document"]],
+                                                     self.store.manifest["fedreg"]["retrieved"]),
+                "stage": program["status"], "document": rule["document"]}
 
     def _search(self, question):
         proposed = PROPOSED.search(question)
