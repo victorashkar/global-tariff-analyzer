@@ -9,13 +9,13 @@ from tariffatlas.terms_of_trade import (INFINITE, TermsError, optimal_tariff, ou
 def test_a_case_by_hand():
     """eta = eps = 1, t = 21%: p = 1.21^-0.5 = 1/1.1, P = 1.1, Q = 1/1.1.
     Revenue 0.21 / 1.21 = 0.173554. Terms of trade (1 - 1/1.1) / 1.1 = 0.082645.
-    Importers lose ln 1.1 = 0.095310, of which 0.1 / 1.1 = 0.090909 is paying more: deadweight 0.004401."""
+    Importers lose ln 1.1 = 0.0953102, of which 0.1 / 1.1 = 0.0909091 is paying more: deadweight 0.0044011."""
     o = outcome(0.21, 1, 1)
     assert (o.seller_price, o.buyer_price, o.quantity) == (pytest.approx(1 / 1.1), pytest.approx(1.1),
                                                            pytest.approx(1 / 1.1))
     assert o.revenue == pytest.approx(0.173554, abs=1e-6)
     assert o.terms_of_trade == pytest.approx(0.082645, abs=1e-6)
-    assert o.deadweight == pytest.approx(0.004401, abs=1e-6)
+    assert o.deadweight == pytest.approx(0.0044011, abs=1e-7)
     assert o.national_gain == pytest.approx(o.revenue - math.log(1.1))
 
 

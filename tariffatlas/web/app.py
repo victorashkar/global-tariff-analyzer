@@ -15,6 +15,7 @@ from .market_pages import market_pages
 from .origin_pages import origin_pages
 from .reference_pages import reference_pages
 from .structure_pages import structure_pages
+from .terms_pages import terms_pages
 
 MAX_UPLOAD_BYTES = 1_000_000
 
@@ -30,6 +31,7 @@ def create_app(store=None, news=None):
                   market_pages):
         app.register_blueprint(build(store))
     app.register_blueprint(origin_pages())
+    app.register_blueprint(terms_pages())
     app.register_blueprint(reference_pages(store, news or NewsDesk()))
 
     @app.errorhandler(404)

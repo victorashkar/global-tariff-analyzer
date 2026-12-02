@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Terms of trade and the optimal tariff - Global Tariff Analyzer{% endblock %}
+{% block main %}
+<h1>Can a tariff make the importing country better off?</h1>
+<p class="lead">Only if foreign sellers cut their price when buyers turn away. Then they pay part of the duty: a terms-of-trade gain. Against it stands the loss from trades that no longer happen.</p>
+<form method="get" class="controls">
+<label>Import demand elasticity <input name="demand" inputmode="decimal" value="{{ args.get('demand', '') }}" placeholder="2.53"></label>
+<label>Pass-through to buyers, % <input name="pass_through" inputmode="decimal" value="{{ args.get('pass_through', '') }}" placeholder="95"></label>
+<label>or foreign supply elasticity <input name="supply" inputmode="decimal" value="{{ args.get('supply', '') }}" placeholder="from pass-through"></label>
+<label>Tariff, % <input name="tariff" inputmode="decimal" value="{{ args.get('tariff', '') }}" placeholder="10"></label>
+<label>Imports before, US dollars <input name="imports" inputmode="decimal" value="{{ args.get('imports', '') }}" placeholder="1000000000"></label>
+<button>Calculate</button></form>
+{% if result.problem %}<p class="error" role="alert">{{ result.problem }}</p>{% else %}
+{% set r = result %}{% set o = r.yours %}
+<section aria-live="polite">
+<p>Foreign supply elasticity: <strong>{{ 'infinite' if r.supply == infinite else '%.2f'|format(r.supply) }}</strong>{% if r.given_supply %}, as you typed it{% elif r.supply == infinite %}, because 100% pass-through means sellers' price does not move{% else %}, from {{ '%g'|format(r.pass_through) }}% pass-through and a demand elasticity of {{ '%g'|format(r.demand) }}: {{ '%g'|format(r.pass_through / 100) }} x {{ '%g'|format(r.demand) }} / (1 - {{ '%g'|format(r.pass_through / 100) }}){% endif %}.
+The optimal tariff is 1 / elasticity = <strong>{{ (r.best * 100)|pct }}</strong>; at it the country gains {{ (r.at_best.national_gain * r.imports)|money }}.</p>
+<p class="explain">{% if r.best == 0 %}Sellers do not cut their price at all, so buyers pay the whole duty, and any tariff makes the country worse off.{% elif o.national_gain < 0 %}At {{ (o.tariff * 100)|pct }} the deadweight loss is larger than the terms-of-trade gain: the country is worse off than with no tariff.{% elif o.tariff < r.best - 1e-9 %}At {{ (o.tariff * 100)|pct }} the country gains, and a slightly higher tariff would add more terms-of-trade gain than deadweight loss.{% elif o.tariff > r.best + 1e-9 %}At {{ (o.tariff * 100)|pct }} the country still gains, but less than at {{ (r.best * 100)|pct }}: the extra deadweight loss outweighs the extra gain.{% else %}This is the optimal tariff.{% endif %} Foreign sellers lose {{ (o.foreign_loss * r.imports)|money }}, and the world as a whole loses {{ (-o.world_gain * r.imports)|money }}.</p>
+{{ chart|safe }}
+<table><thead><tr><th class="num">Tariff</th><th class="num">Seller price</th><th class="num">Buyer price</th><th class="num">Quantity</th><th class="num">Duty collected</th><th class="num">Terms-of-trade gain</th><th class="num">Deadweight loss</th><th class="num">National gain</th><th class="num">Foreign loss</th></tr></thead><tbody>
+{% for row in r.rows %}<tr{% if row.tariff == o.tariff %} class="total"{% endif %}><td class="num">{{ (row.tariff * 100)|pct }}{% if (row.tariff - r.best)|abs < 1e-6 %} (optimal){% endif %}</td><td class="num">{{ row.seller_price|fixed(4) }}</td><td class="num">{{ row.buyer_price|fixed(4) }}</td><td class="num">{{ row.quantity|fixed(4) }}</td><td class="num">{{ (row.revenue * r.imports)|money }}</td><td class="num">{{ (row.terms_of_trade * r.imports)|money }}</td><td class="num">{{ (row.deadweight * r.imports)|money }}</td><td class="num">{{ (row.national_gain * r.imports)|money }}</td><td class="num">{{ (row.foreign_loss * r.imports)|money }}</td></tr>{% endfor %}</tbody></table>
+<p class="explain">Prices and quantity are relative to before (1.0000). National gain = terms-of-trade gain - deadweight loss = duty collected - what importers lose.</p>
+<p><a href="/export/terms-of-trade.csv?{{ args|urlencode }}">Export the table (CSV)</a></p></section>
+{% endif %}
+<p class="warn">A textbook model with constant elasticities and one product, not a forecast. The pass-through of US tariffs measured after 2018 was near complete, which makes the foreign supply elasticity large and the optimal tariff small. Retaliation, which would take the gain away, is left out. See <a href="/method">Method</a>.</p>
+{% endblock %}

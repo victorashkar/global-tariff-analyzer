@@ -1,0 +1,38 @@
+import pytest
+
+
+def test_the_default_starts_from_the_scenario_assumptions(browser):
+    html = browser.text("/terms-of-trade")
+    assert "0.95 x 2.53 / (1 - 0.95)" in html and "<strong>2.08%</strong>" in html
+    assert "worse off than with no tariff" in html
+
+
+def test_full_pass_through_means_no_tariff_helps(browser):
+    html = browser.text("/terms-of-trade?pass_through=100")
+    assert "sellers' price does not move" in html and "any tariff makes the country worse off" in html
+
+
+@pytest.mark.parametrize("tariff,words", [("21", "a slightly higher tariff would add"), ("100", "This is the optimal"),
+                                          ("150", "but less than at 100.00%")])
+def test_the_explanation_follows_the_tariff(browser, tariff, words):
+    assert words in browser.text("/terms-of-trade?supply=1&demand=1&tariff=" + tariff)
+
+
+@pytest.mark.parametrize("query,message", [("tariff=abc", "as a number"), ("pass_through=0", "more than 0%"),
+                                           ("demand=0", "between 0.01 and 20"), ("tariff=2000", "between 0 and 1000")])
+def test_wrong_input_is_explained(browser, query, message):
+    html = browser.text("/terms-of-trade?" + query)
+    assert 'role="alert"' in html and message in html
+    assert message in browser.text("/export/terms-of-trade.csv?" + query, 400)
+
+
+def test_the_export_holds_the_hand_case_and_its_identity(browser):
+    """eta = eps = 1, t = 21%, imports 1,000,000: terms of trade 82,644.63,
+    deadweight (0.0953102 - 0.0909091) x 1,000,000 = 4,401.1."""
+    rows = browser.rows("/export/terms-of-trade.csv?supply=1&demand=1&tariff=21&imports=1000000")
+    row = next(r for r in rows if r["tariff_percent"] == "21.0")
+    assert float(row["terms_of_trade_usd"]) == pytest.approx(82644.63, abs=0.01)
+    assert float(row["deadweight_usd"]) == pytest.approx(4401.1, abs=0.1)
+    for r in rows:
+        assert float(r["national_gain_usd"]) == pytest.approx(
+            float(r["terms_of_trade_usd"]) - float(r["deadweight_usd"]), abs=0.02)
