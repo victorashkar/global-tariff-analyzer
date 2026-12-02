@@ -36,11 +36,12 @@ def test_a_score_equal_to_the_threshold_passes():
     assert [t.score.content for t in tests] == [pytest.approx(60.0), pytest.approx(50.0)]
 
 
-def test_headroom_is_the_non_originating_material_that_can_still_be_added():
+def test_the_margin_is_the_material_that_could_move_before_the_threshold():
     # 45% build-down: VNM may reach 55% of 10,000 = 5,500, which is 1,500 more than now.
-    assert score(GOOD, "build-down").headroom(45) == pytest.approx(1500)
-    assert score(GOOD, "net cost").headroom(55) == pytest.approx(-400)
-    assert score(GOOD, "build-up").headroom(35) is None
+    assert score(GOOD, "build-down").margin(45) == pytest.approx(1500)
+    assert score(GOOD, "net cost").margin(55) == pytest.approx(-400)
+    # 35% build-up needs 3,500 of regional materials: 500 short.
+    assert score(GOOD, "build-up").margin(35) == pytest.approx(-500)
     more = Costs(10000, 5500, 3000)
     assert score(more, "build-down").content == pytest.approx(45)
 

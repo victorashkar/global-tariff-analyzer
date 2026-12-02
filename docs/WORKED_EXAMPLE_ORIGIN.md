@@ -23,7 +23,8 @@ The producer's total cost is $9,000. Of it, $1,000 is sales promotion and royalt
 | build-up | 3,000 / 10,000 | 30.00% | 35% | no |
 
 One passing method is enough, so the pump qualifies. Build-up fails because it does not count the producer's own
-$3,000 of work and profit. Under build-down the motor could cost up to 55% of $10,000 = $5,500, so $1,500 more.
+$3,000 of work and profit: it needs 35% of $10,000 = $3,500 of regional materials, and the pump is $500 short. Under
+build-down the motor could cost up to 55% of $10,000 = $5,500, so $1,500 more.
 
 ## B. The motor costs $5,600
 

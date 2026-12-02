@@ -19,8 +19,8 @@
 {% if example %}<p class="note">This is an invented example. Change any field above.</p>{% endif %}
 <p>{% if result.passing %}<strong>The good meets the value rule</strong> of {{ result.code }} by the {{ result.passing|join(' and the ') }} method{{ 's' if result.passing|length > 1 }}. The producer may use whichever allowed method passes.{% else %}<strong>The good does not meet the value rule</strong> of {{ result.code }} by any method scored here.{% endif %}</p>
 {{ chart|safe }}
-<table><thead><tr><th>Method</th><th>Formula with your figures</th><th class="num">Content</th><th class="num">Threshold</th><th>Passes</th><th class="num">Non-originating material that could still be added</th></tr></thead><tbody>
-{% for t in result.tests %}{% set room = t.score.headroom(t.threshold) %}<tr><td>{{ t.score.method }}</td><td>{{ t.score.formula }}</td><td class="num">{{ t.score.content|pct }}</td><td class="num">{{ t.threshold|pct }}</td><td>{{ 'yes' if t.passes else 'no' }}</td><td class="num">{% if room is none %}not counted by this method{% else %}{{ room|dollars }}{% endif %}</td></tr>{% endfor %}
+<table><thead><tr><th>Method</th><th>Formula with your figures</th><th class="num">Content</th><th class="num">Threshold</th><th>Passes</th><th>Room before the threshold</th></tr></thead><tbody>
+{% for t in result.tests %}{% set room = t.score.margin(t.threshold) %}<tr><td>{{ t.score.method }}</td><td>{{ t.score.formula }}</td><td class="num">{{ t.score.content|pct }}</td><td class="num">{{ t.threshold|pct }}</td><td>{{ 'yes' if t.passes else 'no' }}</td><td>{% if t.score.counted == 'originating' %}{% if room >= 0 %}{{ room|dollars }} of regional material above the minimum{% else %}{{ (-room)|dollars }} more regional material needed{% endif %}{% else %}{% if room >= 0 %}{{ room|dollars }} more imported material allowed{% else %}{{ (-room)|dollars }} of imported material too much{% endif %}{% endif %}</td></tr>{% endfor %}
 {% for method, reason in result.skipped %}<tr><td>{{ method }}</td><td colspan="5">not scored: {{ reason }}</td></tr>{% endfor %}</tbody></table>
 <h3>Why the methods disagree</h3>
 <ul class="explain">

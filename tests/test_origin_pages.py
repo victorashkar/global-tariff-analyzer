@@ -6,7 +6,8 @@ USMCA = "/origin?agreement=USMCA&value=10000&non_originating=4500&total_cost=900
 def test_the_page_opens_with_a_labelled_example_scored_by_hand(browser):
     html = browser.text("/origin")
     assert "invented example" in html and "meets the value rule</strong> of KORUS by the build-down method" in html
-    assert "(AV - VNM) / AV = (10,000 - 4,000) / 10,000" in html and "$1,500.00" in html
+    assert "(AV - VNM) / AV = (10,000 - 4,000) / 10,000" in html and "$1,500.00 more imported material allowed" in html
+    assert "$500.00 more regional material needed" in html
 
 
 def test_a_good_that_fails_every_method_is_told_so(browser):
@@ -41,4 +42,4 @@ def test_the_export_matches_the_page(browser):
     rows = browser.rows("/export/origin.csv?" + USMCA.split("?")[1])
     assert [(r["method"], r["content_percent"], r["passes"]) for r in rows] == [
         ("transaction value", "55.0", "no"), ("net cost", "43.75", "no")]
-    assert float(rows[0]["vnm_headroom_usd"]) == -500.0
+    assert (rows[0]["material_counted"], float(rows[0]["margin_usd"])) == ("non-originating", -500.0)

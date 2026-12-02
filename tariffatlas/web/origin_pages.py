@@ -65,11 +65,11 @@ def origin_pages():
         if result["problem"]:
             return Response(result["problem"], status=400, mimetype="text/plain")
         rows = [[result["code"], t.score.method, t.score.formula, round(t.score.content, 4), t.threshold,
-                 "yes" if t.passes else "no", "" if t.score.headroom(t.threshold) is None
-                 else round(t.score.headroom(t.threshold), 2)] for t in result["tests"]]
-        rows += [[result["code"], method, reason, "", "", "not scored", ""] for method, reason in result["skipped"]]
+                 "yes" if t.passes else "no", t.score.counted, round(t.score.margin(t.threshold), 2)]
+                for t in result["tests"]]
+        rows += [[result["code"], method, reason, "", "", "not scored", "", ""] for method, reason in result["skipped"]]
         return csv_response("regional_value_content.csv", [
             "agreement", "method", "formula", "content_percent", "threshold_percent", "passes",
-            "vnm_headroom_usd"], rows)
+            "material_counted", "margin_usd"], rows)
 
     return pages

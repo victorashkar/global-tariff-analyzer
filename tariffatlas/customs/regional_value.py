@@ -77,14 +77,15 @@ class Score:
     base: float                # the denominator
     content: float             # percent
     formula: str
-    non_originating: float = None   # VNM in the formula; build-up has none
+    counted: str               # the material the formula counts: "non-originating" or "originating"
+    amount: float              # its value
 
-    def headroom(self, threshold):
-        """Dollars of non-originating material that could still be added (negative: must be removed)
-        before the score falls to the threshold. None for build-up, which does not count them."""
-        if self.non_originating is None:
-            return None
-        return self.base * (1 - threshold / 100) - self.non_originating
+    def margin(self, threshold):
+        """Dollars of room before the score reaches the threshold: non-originating material that could
+        still be added, or originating material above the minimum. Negative: the shortfall."""
+        if self.counted == "originating":
+            return self.amount - self.base * threshold / 100
+        return self.base * (1 - threshold / 100) - self.amount
 
 
 def score(costs, method):
@@ -94,16 +95,19 @@ def score(costs, method):
         av = costs.value
         name = "AV" if method == "build-down" else "TV"
         return Score(method, av, 100 * (av - vnm) / av,
-                     "(%s - VNM) / %s = (%s - %s) / %s" % (name, name, _n(av), _n(vnm), _n(av)), vnm)
+                     "(%s - VNM) / %s = (%s - %s) / %s" % (name, name, _n(av), _n(vnm), _n(av)),
+                     "non-originating", vnm)
     if method == "build-up":
-        return Score(method, costs.value, 100 * vom / costs.value, "VOM / AV = %s / %s" % (_n(vom), _n(costs.value)))
+        return Score(method, costs.value, 100 * vom / costs.value, "VOM / AV = %s / %s" % (_n(vom), _n(costs.value)),
+                     "originating", vom)
     if method == "net cost":
         nc = costs.net_cost
         if nc is None:
             raise ContentError("The net cost method needs the producer's total cost.")
         if vnm > nc:
             raise ContentError("The non-originating materials cost more than the net cost; check the figures.")
-        return Score(method, nc, 100 * (nc - vnm) / nc, "(NC - VNM) / NC = (%s - %s) / %s" % (_n(nc), _n(vnm), _n(nc)), vnm)
+        return Score(method, nc, 100 * (nc - vnm) / nc, "(NC - VNM) / NC = (%s - %s) / %s" % (_n(nc), _n(vnm), _n(nc)),
+                     "non-originating", vnm)
     raise ContentError("Unknown method %r; use one of %s." % (method, ", ".join(METHODS)))
 
 

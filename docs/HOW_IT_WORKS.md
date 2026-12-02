@@ -154,7 +154,7 @@ only if enough of its value is regional (the regional value content). There are 
 - **Net cost:** the same, but on cost without profit, promotion and royalties (USMCA: 50%). A sale to the producer's own
   subsidiary may have to use it.
 
-Passing one allowed method is enough. The page also says how many more dollars of imported parts would still pass. A
+Passing one allowed method is enough. The page also says how many more dollars of imported parts would still pass, or how many more regional ones build-up needs. A
 part of unknown origin counts as imported. [Worked by hand](WORKED_EXAMPLE_ORIGIN.md).
 
 ## 9. US stocks: an event study

@@ -26,7 +26,8 @@ def test_the_tables_are_what_the_program_computes(letter, agreement, motor):
                                               test.passes)
 
 
-def test_the_headroom_sentence():
+def test_the_margin_sentences():
     costs = Costs(10000, 4000, 3000)
     tests, _ = qualify(costs, AGREEMENTS["KORUS"].thresholds)
-    assert tests[0].score.headroom(tests[0].threshold) == 1500 and "so $1,500 more" in DOC
+    assert tests[0].score.margin(tests[0].threshold) == 1500 and "so $1,500 more" in DOC
+    assert tests[1].score.margin(tests[1].threshold) == -500 and "$500 short" in DOC
