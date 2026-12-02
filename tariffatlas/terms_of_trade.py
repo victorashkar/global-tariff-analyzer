@@ -76,3 +76,28 @@ def outcome(tariff, demand, supply):
     foreign = 0.0 if supply == INFINITE else (1 - seller ** (1 + supply)) / (1 + supply)
     return Outcome(tariff, seller, buyer, quantity, tariff * seller * quantity, (1 - seller) * quantity,
                    surplus_lost - (buyer - 1) * quantity, foreign)
+
+
+@dataclass(frozen=True)
+class Side:
+    """One country as an importer: its import demand elasticity, the supply elasticity of the
+    goods it buys, and what it buys before any tariff, in dollars."""
+    demand: float
+    supply: float
+    imports: float
+
+
+def trade_war(home, partner, home_tariff=None, partner_tariff=None):
+    """{(home tariff, partner tariff): (home gain, partner gain)} in dollars, for each country at no
+    tariff or at the given one (its optimal tariff when None). Each country's own imports and
+    exports are separate markets, so a country's best tariff does not depend on the other's: setting
+    it is a dominant choice, and when both do, both can end worse off than with none."""
+    home_tariff = optimal_tariff(home.supply) if home_tariff is None else home_tariff
+    partner_tariff = optimal_tariff(partner.supply) if partner_tariff is None else partner_tariff
+    table = {}
+    for h in (0.0, home_tariff):
+        for p in (0.0, partner_tariff):
+            at_home, abroad = outcome(h, home.demand, home.supply), outcome(p, partner.demand, partner.supply)
+            table[(h, p)] = (home.imports * at_home.national_gain - partner.imports * abroad.foreign_loss,
+                             partner.imports * abroad.national_gain - home.imports * at_home.foreign_loss)
+    return table

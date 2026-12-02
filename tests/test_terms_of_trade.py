@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from tariffatlas.terms_of_trade import (INFINITE, TermsError, optimal_tariff, outcome,
+from tariffatlas.terms_of_trade import (INFINITE, Side, TermsError, optimal_tariff, outcome, trade_war,
                                         supply_from_pass_through)
 
 
@@ -54,3 +54,24 @@ def test_pass_through_gives_the_supply_elasticity():
 def test_unusable_inputs_are_refused(call):
     with pytest.raises(TermsError):
         call()
+
+
+def test_a_symmetric_trade_war_leaves_both_worse_off_than_free_trade():
+    """Each gains by setting 1/eps whatever the other does, yet both lose when both do."""
+    side = Side(demand=2.0, supply=4.0, imports=100.0)
+    table = trade_war(side, side)
+    t = optimal_tariff(4.0)
+    free, home_only, partner_only, both = table[(0, 0)], table[(t, 0)], table[(0, t)], table[(t, t)]
+    assert free == (0, 0)
+    assert home_only[0] > free[0] and both[0] > partner_only[0]                 # dominant for home
+    assert partner_only[1] > free[1] and both[1] > home_only[1]                 # and for the partner
+    assert both[0] < 0 and both[1] < 0 and both[0] == pytest.approx(both[1])
+
+
+def test_trade_war_by_hand():
+    """Home alone at its optimum: home gains its national gain on 100; the partner loses the foreign loss on 100."""
+    home, partner = Side(1.0, 1.0, 100.0), Side(1.0, INFINITE, 50.0)
+    o = outcome(1.0, 1.0, 1.0)
+    assert trade_war(home, partner)[(1.0, 0.0)] == (pytest.approx(100 * o.national_gain),
+                                                    pytest.approx(-100 * o.foreign_loss))
+    assert set(trade_war(home, partner, home_tariff=0.21)) == {(0, 0), (0.21, 0)}     # the partner's optimum is 0
