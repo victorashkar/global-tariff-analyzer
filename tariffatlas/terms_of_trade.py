@@ -1,0 +1,78 @@
+"""When can a tariff make the importing country better off? The large-country case.
+
+If foreign sellers cut their price when buyers turn away, part of a tariff is paid by
+them: a terms-of-trade gain. Against it stands the deadweight loss of the trades that no
+longer happen. With constant elasticities, and every figure per dollar of imports before:
+
+    import demand     Q = P ** -eta             P: price buyers pay, duty included
+    foreign supply    Q = p ** eps              p: price sellers get
+    tariff            P = (1 + t) * p
+
+    seller price      p = (1 + t) ** (-eta / (eta + eps))
+    terms of trade    (1 - p) * Q               what sellers give up on the goods still bought
+    deadweight        importers' surplus lost minus what they pay more on the goods still bought
+    national gain     duty revenue - importers' surplus lost = terms of trade - deadweight
+
+The national gain peaks at the optimal tariff t* = 1 / eps, whatever eta is. The share of
+the tariff in the buyers' price, measured in logs as ln P / ln(1 + t), is eps / (eta + eps);
+measured pass-through near 1 means a large eps and an optimal tariff near zero. The foreign country loses more than the
+importer gains, so the world as a whole loses at any tariff. Partners can retaliate, which
+this model leaves out.
+"""
+import math
+from dataclasses import dataclass
+
+INFINITE = math.inf
+
+
+class TermsError(ValueError):
+    """The elasticities or the tariff cannot be used; the message is for the user."""
+
+
+def supply_from_pass_through(pass_through, demand):
+    """Foreign supply elasticity that gives this pass-through: pass-through = eps / (eta + eps).
+    impact.py applies pass-through to the price level rather than its log; for tariffs of a few
+    tens of percent the two differ by little."""
+    if not 0 < pass_through <= 1:
+        raise TermsError("Pass-through must be more than 0% and at most 100%.")
+    return INFINITE if pass_through == 1 else pass_through * demand / (1 - pass_through)
+
+
+def optimal_tariff(supply):
+    return 0.0 if supply == INFINITE else 1 / supply
+
+
+@dataclass(frozen=True)
+class Outcome:
+    tariff: float
+    seller_price: float
+    buyer_price: float
+    quantity: float
+    revenue: float
+    terms_of_trade: float
+    deadweight: float
+    foreign_loss: float
+
+    @property
+    def national_gain(self):
+        return self.terms_of_trade - self.deadweight
+
+    @property
+    def world_gain(self):
+        return self.national_gain - self.foreign_loss
+
+
+def outcome(tariff, demand, supply):
+    """Outcome per dollar of imports before. demand: eta > 0; supply: eps > 0 or INFINITE."""
+    if not demand > 0 or not supply > 0:
+        raise TermsError("Both elasticities must be more than zero.")
+    if not 0 <= tariff <= 10:
+        raise TermsError("The tariff must be between 0% and 1000%.")
+    k = 1 + tariff
+    seller = 1.0 if supply == INFINITE else k ** (-demand / (demand + supply))
+    buyer = k * seller
+    quantity = buyer ** -demand
+    surplus_lost = math.log(buyer) if abs(demand - 1) < 1e-12 else (buyer ** (1 - demand) - 1) / (1 - demand)
+    foreign = 0.0 if supply == INFINITE else (1 - seller ** (1 + supply)) / (1 + supply)
+    return Outcome(tariff, seller, buyer, quantity, tariff * seller * quantity, (1 - seller) * quantity,
+                   surplus_lost - (buyer - 1) * quantity, foreign)
