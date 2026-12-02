@@ -76,3 +76,22 @@ def test_unknown_origin_and_tiny_value_are_refused(store):
         assess(store, entry("XXX"))
     with pytest.raises(EntryError, match="rounds to zero"):
         assess(store, entry(price=0.3))
+
+
+def test_antidumping_and_countervailing_deposits_by_hand(store):
+    """25.5% and 10% of 50,000 are 12,750 and 5,000, on top of the 7,985.70 of the plain case."""
+    result = assess(store, entry(antidumping=0.255, countervailing=0.10))
+    assert amounts(result)["Antidumping duty cash deposit"] == 12750
+    assert amounts(result)["Countervailing duty cash deposit"] == 5000
+    assert result.owed == pytest.approx(25735.70) and result.effective_rate == pytest.approx(0.155 + 0.355)
+
+
+def test_deposits_do_not_change_the_other_layers(store):
+    plain, with_deposit = assess(store, entry()), assess(store, entry(antidumping=1.5))
+    assert [s for s in with_deposit.steps if s.part != "deposit"] == plain.steps
+
+
+@pytest.mark.parametrize("rate", [-0.01, 10.5])
+def test_deposit_rates_out_of_range_are_refused(rate):
+    with pytest.raises(EntryError, match="antidumping deposit rate must be between 0% and 1000%"):
+        entry(antidumping=rate)

@@ -54,3 +54,12 @@ def test_the_break_even_price_really_breaks_even(store):
 
 def test_an_impossible_target_has_no_break_even_price(store):
     assert sourcing.break_even_price(store, shipment(), "JPN", 10.0) is None
+
+
+def test_deposits_stay_with_the_origin_under_the_order(store):
+    """A 100% antidumping deposit on China adds 10,000; Japan's row and break-even price ignore it."""
+    rows = dict((o, r) for o, r, _ in sourcing.compare(store, shipment(antidumping=1.0), ["CHN", "JPN"]))
+    assert rows["CHN"].owed == pytest.approx(11684.64) and rows["JPN"].owed == pytest.approx(1284.64)
+    target = rows["CHN"].landed_cost
+    assert (sourcing.break_even_price(store, shipment(antidumping=1.0), "JPN", target)
+            == sourcing.break_even_price(store, shipment(), "JPN", target))

@@ -50,12 +50,14 @@ def by_origin(assessed):
     totals = {}
     for item in assessed:
         row = totals.setdefault(item.result.entry.origin, {"shipments": 0, "value": 0, "ordinary": 0.0,
-                                                           "chapter_99": 0.0, "fees": 0.0})
+                                                           "chapter_99": 0.0, "deposits": 0.0,
+                                                           "fees": 0.0})
         row["shipments"] += 1
         row["value"] += item.result.entered_value
         row["ordinary"] += item.result.part("duty")
         row["chapter_99"] += item.result.part("chapter 99")
+        row["deposits"] += item.result.part("deposit")
         row["fees"] += item.result.part("fee")
-    rows = [dict(row, origin=origin, rate=(row["ordinary"] + row["chapter_99"]) / row["value"])
+    rows = [dict(row, origin=origin, duty=row["ordinary"] + row["chapter_99"] + row["deposits"])
             for origin, row in totals.items()]
-    return sorted(rows, key=lambda r: -(r["ordinary"] + r["chapter_99"]))
+    return sorted((dict(row, rate=row["duty"] / row["value"]) for row in rows), key=lambda r: -r["duty"])

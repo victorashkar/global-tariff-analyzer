@@ -52,3 +52,9 @@ def test_rows_keep_their_line_numbers_and_ignore_a_byte_order_mark():
 def test_unusable_files_are_refused_with_a_reason(raw, message):
     with pytest.raises(ReadingError, match=message):
         read_rows(raw)
+
+
+def test_deposit_rates_are_read_as_percentages():
+    entry = read_entry(dict(GOOD, antidumping="25.5%", countervailing="10"))
+    assert (entry.antidumping, entry.countervailing) == (0.255, 0.10)
+    assert "The antidumping rate must be a number" in problems(dict(GOOD, antidumping="high"))[0]

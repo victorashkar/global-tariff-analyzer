@@ -4,6 +4,10 @@ from dataclasses import dataclass, field
 from . import fees, rates, stacking, valuation
 
 
+MAX_DEPOSIT = 10.0                        # some antidumping rates pass 200%; none passes 1000%
+DEPOSIT_RULE = "https://www.trade.gov/us-antidumping-and-countervailing-duties"
+
+
 class EntryError(ValueError):
     """The shipment cannot be assessed as entered; the message is for the user."""
 
@@ -20,6 +24,8 @@ class Entry:
     product_lists: tuple = ()
     exception: str = None
     two_headings: str = "largest"
+    antidumping: float = 0.0              # cash deposit rates of the producer, fractions of entered value
+    countervailing: float = 0.0
 
     def __post_init__(self):
         if self.origin == "USA":
@@ -28,11 +34,14 @@ class Entry:
             raise EntryError("Transport must be one of %s." % ", ".join(fees.TRANSPORT))
         if self.quantity is not None and not self.quantity > 0:
             raise EntryError("The quantity must be more than zero.")
+        for name in ("antidumping", "countervailing"):
+            if not 0 <= getattr(self, name) <= MAX_DEPOSIT:
+                raise EntryError("The %s deposit rate must be between 0%% and %d%%." % (name, MAX_DEPOSIT * 100))
 
 
 @dataclass(frozen=True)
 class Step:
-    part: str                 # "value", "duty", "chapter 99" or "fee"
+    part: str                 # "value", "duty", "chapter 99", "deposit" or "fee"
     label: str
     rule: str
     amount: float
@@ -52,7 +61,8 @@ class Assessment:
 
     @property
     def duty(self):
-        return self.part("duty") + self.part("chapter 99")
+        """Ordinary, chapter 99, and antidumping and countervailing deposits."""
+        return self.part("duty") + self.part("chapter 99") + self.part("deposit")
 
     @property
     def owed(self):
@@ -89,6 +99,13 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
         heading = layer.heading
         steps.append(Step("chapter 99", "%s, %s" % (heading["htsno"], heading["program"]["name"]), layer.why,
                           round(value * layer.points / 100, 2), heading["url"]))
+    for name in ("antidumping", "countervailing"):
+        rate = getattr(entry, name)
+        if rate:
+            steps.append(Step("deposit", "%s duty cash deposit" % name.capitalize(),
+                              "%g%% of $%s, the producer's rate in the order; the final duty is set when the "
+                              "order is reviewed and may differ" % (round(rate * 100, 4), format(value, ",")),
+                              round(value * rate, 2), DEPOSIT_RULE))
     steps.append(Step("fee", "Merchandise processing fee",
                       "waived for originating goods" if entry.fee_exempt else
                       "0.3464%% of value, from $%.2f to $%.2f, %s" % (schedule.floor, schedule.cap, schedule.year),

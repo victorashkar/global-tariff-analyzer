@@ -17,6 +17,8 @@
 <label>Processing fee waived (agreement goods) <select name="fee_exempt"><option value="">no</option><option value="yes"{% if fields.fee_exempt == 'yes' %} selected{% endif %}>yes</option></select></label>
 <label class="wide">Product-list headings that cover the goods (hold Ctrl or Cmd for several) <select name="product_lists" multiple size="5">{% for h in lists %}<option value="{{ h.htsno }}"{% if h.htsno in chosen %} selected{% endif %}>{{ h.htsno }} {{ h.general|truncate(60) }} | {{ h.description|truncate(110) }}</option>{% endfor %}</select></label>
 <label class="wide">Exception you claim <select name="exception"><option value="">none</option>{% for h in exceptions %}<option value="{{ h.htsno }}"{% if h.htsno == fields.exception %} selected{% endif %}>{{ h.htsno }} {{ h.description|truncate(110) }}</option>{% endfor %}</select></label>
+<label>Antidumping deposit rate of the producer, % <input name="antidumping" inputmode="decimal" value="{{ fields.antidumping }}" placeholder="0"></label>
+<label>Countervailing deposit rate of the producer, % <input name="countervailing" inputmode="decimal" value="{{ fields.countervailing }}" placeholder="0"></label>
 {% if two_headings %}<label class="wide">Two country-wide headings name this origin <select name="two_headings"><option value="largest">use the largest only</option><option value="add"{% if fields.two_headings == 'add' %} selected{% endif %}>add them up</option></select></label>{% endif %}
 </fieldset>
 <button>Assess</button>
@@ -39,10 +41,10 @@
 <p>A country that values imports on the CIF basis would start from {{ cif_value|dollars }} for the same sale.</p>
 <p><a href="/export/shipment.csv?{{ request.query_string.decode() if not example else fields|urlencode }}">Export this worksheet (CSV)</a></p></section>
 <section><h2>The same goods from other origins</h2>
-<p class="explain">Price, freight and the ordinary rate are held fixed, so only the duty layers differ. Real prices differ by origin, and an agreement can lower the ordinary rate. The last price says how much dearer, or cheaper, a seller in that origin could be at the same landed cost.</p>
+<p class="explain">Price, freight and the ordinary rate are held fixed, so only the duty layers differ. Antidumping and countervailing deposits belong to an order on one origin's producers, so the other origins are shown without them. Real prices differ by origin, and an agreement can lower the ordinary rate. The last price says how much dearer, or cheaper, a seller in that origin could be at the same landed cost.</p>
 <table><thead><tr><th>Origin</th><th class="num">Owed</th><th class="num">Duty rate</th><th class="num">Landed cost</th><th class="num">Price that would land at the same cost</th><th>Headings that add something</th></tr></thead><tbody>
 {% for origin, other, why, even in compared %}<tr{% if origin == result.entry.origin %} class="total"{% endif %}><td>{{ store.name(origin) }}</td>
 {% if other %}<td class="num">{{ other.owed|dollars }}</td><td class="num">{{ (other.effective_rate * 100)|pct }}</td><td class="num">{{ other.landed_cost|dollars }}</td><td class="num">{% if origin == result.entry.origin %}{{ result.entry.sale.price|dollars }}{% else %}{{ even|dollars if even else 'none' }}{% endif %}</td><td>{% for s in other.steps if s.part == 'chapter 99' and s.amount %}{{ s.label }}{{ '; ' if not loop.last }}{% else %}none{% endfor %}</td>{% else %}<td colspan="5">{{ why }}</td>{% endif %}</tr>{% endfor %}</tbody></table></section>
 {% endif %}
-<p class="warn">A learning tool, not a customs ruling. You choose the ordinary rate and the product lists: the program does not classify goods, read exemption annexes, or know antidumping and countervailing duties. Fee limits: {{ schedule.year }}, <a href="{{ schedule.source }}" rel="noopener">Federal Register notice</a>.</p>
+<p class="warn">A learning tool, not a customs ruling. You choose the ordinary rate and the product lists: the program does not classify goods or read exemption annexes. Antidumping and countervailing rates are typed in from the order; the program does not know which orders cover the goods. Fee limits: {{ schedule.year }}, <a href="{{ schedule.source }}" rel="noopener">Federal Register notice</a>.</p>
 {% endblock %}

@@ -100,3 +100,9 @@ def test_the_template_has_the_documented_columns(browser):
 def test_each_other_origin_has_a_break_even_price(browser):
     html = browser.text("/shipment?origin=CHN&price=10000&rate=4%25&transport=air")
     assert "$10,354." in html and "$10,000.00" in html
+
+
+def test_deposits_appear_as_their_own_lines_and_leave_the_other_origins(browser):
+    html = browser.text("/shipment?" + BASE + "&antidumping=25.5&countervailing=10")
+    assert "Antidumping duty cash deposit" in html and "$12,750.00" in html and "$25,735.70" in html
+    assert "shown without them" in html

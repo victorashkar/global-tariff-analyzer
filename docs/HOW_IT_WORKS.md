@@ -91,7 +91,11 @@ same cost: take each group's rate squared, average by imports, take the square r
 2. **Ordinary duty.** A percentage, an amount per unit, or both. An amount per unit weighs more on cheap goods.
 3. **Chapter 99.** An additive heading adds its points. A total heading only tops the ordinary duty up. Goods on most
    section 232 lists skip the country-wide section 301 duties.
-4. **Fees.** 0.3464% of value with a floor and a cap, and 0.125% for ocean cargo.
+4. **Antidumping and countervailing deposits.** When the US finds goods sold below their home price (dumping) or
+   helped by a foreign subsidy, it issues an order with a rate for each producer. The importer pays that rate as a cash
+   deposit at entry; the final duty is set years later when the order is reviewed. The user types the producer's
+   rates. They belong to one origin, so the comparison of origins leaves them out for the others.
+5. **Fees.** 0.3464% of value with a floor and a cap, and 0.125% for ocean cargo.
 
 Every step is a line of the worksheet with its reason. A file of shipments gives the same lines for each row, and a bad
 row is reported without stopping the others. [Worked by hand](WORKED_EXAMPLE_SHIPMENT.md). The sample file is synthetic.

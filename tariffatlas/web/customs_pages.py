@@ -25,13 +25,13 @@ def form_fields(source):
 
 def cost_chart(result):
     rows = [("Goods, freight, insurance", result.goods_cost), ("Ordinary duty", result.part("duty")),
-            ("Chapter 99 duty", result.part("chapter 99")), ("Fees", result.part("fee"))]
+            ("Chapter 99 duty", result.part("chapter 99")), ("AD/CVD deposits", result.part("deposit")),
+            ("Fees", result.part("fee"))]
     return charts.bars("Landed cost by part", rows, dollars)
 
 
 def origin_chart(store, rows):
-    return charts.bars("Duty paid by origin", [(store.name(r["origin"]), r["ordinary"] + r["chapter_99"])
-                                               for r in rows], dollars)
+    return charts.bars("Duty paid by origin", [(store.name(r["origin"]), r["duty"]) for r in rows], dollars)
 
 
 def customs_pages(store):
@@ -108,10 +108,11 @@ def customs_pages(store):
             return Response("\n".join(exc.problems), status=400, mimetype="text/plain")
         rows = [[a.line, a.reference, a.result.entry.origin, a.result.entered_value,
                  "%.2f" % a.result.part("duty"), "%.2f" % a.result.part("chapter 99"),
-                 "%.2f" % a.result.part("fee"), "%.2f" % a.result.landed_cost, "assessed"] for a in assessed]
-        rows += [[r.line, r.reference, "", "", "", "", "", "", " ".join(r.problems)] for r in rejected]
+                 "%.2f" % a.result.part("deposit"), "%.2f" % a.result.part("fee"), "%.2f" % a.result.landed_cost,
+                 "assessed"] for a in assessed]
+        rows += [[r.line, r.reference, "", "", "", "", "", "", "", " ".join(r.problems)] for r in rejected]
         return csv_response("shipments_assessed.csv", [
-            "line", "reference", "origin", "entered_value_usd", "ordinary_duty_usd", "chapter_99_usd", "fees_usd",
+            "line", "reference", "origin", "entered_value_usd", "ordinary_duty_usd", "chapter_99_usd", "deposits_usd", "fees_usd",
             "landed_cost_usd", "result"], sorted(rows, key=lambda r: r[0]))
 
     @pages.get("/export/shipments-template.csv")

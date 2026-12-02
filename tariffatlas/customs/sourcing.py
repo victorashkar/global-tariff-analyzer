@@ -1,7 +1,8 @@
 """The same goods at the same price from other origins: only the duty layers change.
 
 This answers "what would the border charge", not "who is cheaper": prices, freight and
-eligibility for a trade agreement differ by origin and are held fixed here.
+eligibility for a trade agreement differ by origin and are held fixed here. Antidumping and
+countervailing deposits belong to an order on one origin's producers, so other origins drop them.
 """
 from dataclasses import replace
 
@@ -9,6 +10,13 @@ from .entry import assess
 from .stacking import StackingError
 
 TOLERANCE = 0.005
+
+
+def from_origin(entry, origin, **changes):
+    """The same shipment made in `origin`; deposits stay only on the entry's own origin."""
+    if origin != entry.origin:
+        changes.update(antidumping=0.0, countervailing=0.0)
+    return replace(entry, origin=origin, **changes)
 
 
 def compare(store, entry, origins):
@@ -20,7 +28,7 @@ def compare(store, entry, origins):
     rows = []
     for origin in dict.fromkeys(o for o in origins if o != "USA"):
         try:
-            rows.append((origin, assess(store, replace(entry, origin=origin)), ""))
+            rows.append((origin, assess(store, from_origin(entry, origin)), ""))
         except StackingError as exc:
             rows.append((origin, None, str(exc)))
     return sorted(rows, key=lambda row: (row[1] is None, row[1].owed if row[1] else 0, row[0]))
@@ -32,8 +40,7 @@ def break_even_price(store, entry, origin, target):
     and the fee's floor and cap rule out one formula. Whole-dollar values leave steps of cents.
     """
     def landed(price):
-        sale = replace(entry.sale, price=price)
-        return assess(store, replace(entry, origin=origin, sale=sale)).landed_cost
+        return assess(store, from_origin(entry, origin, sale=replace(entry.sale, price=price))).landed_cost
 
     inside = entry.sale.freight + entry.sale.insurance if entry.sale.terms in ("CFR", "CIF") else 0.0
     low, high = inside + 1.0, max(target, inside + 1.0)

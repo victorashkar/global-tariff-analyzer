@@ -8,7 +8,9 @@ from .entry import Entry, EntryError
 
 MONEY = ("price", "freight", "insurance", "inland_freight", *valuation.ADDITIONS)
 COLUMNS = ("origin", "price", "terms", "freight", "insurance", "inland_freight", *valuation.ADDITIONS,
-           "rate", "quantity", "transport", "fee_exempt", "product_lists", "exception", "two_headings")
+           "rate", "quantity", "transport", "fee_exempt", "product_lists", "exception", "two_headings",
+           "antidumping", "countervailing")
+DEPOSITS = ("antidumping", "countervailing")
 REQUIRED = ("origin", "price", "rate")
 YES = {"yes", "y", "true", "1", "on"}
 NO = {"", "no", "n", "false", "0"}
@@ -53,6 +55,8 @@ def read_entry(fields):
     money = {name: attempt(number, text[name], name.replace("_", " ").capitalize())
              for name in MONEY if text[name]}
     quantity = attempt(number, text["quantity"], "Quantity") if text["quantity"] else None
+    deposits = {name: attempt(number, text[name].rstrip("%"), "The %s rate" % name)
+                for name in DEPOSITS if text[name]}
     rate = attempt(rates.parse, text["rate"])
     exempt = text["fee_exempt"].lower()
     if exempt not in YES | NO:
@@ -66,7 +70,8 @@ def read_entry(fields):
         origin=text["origin"].upper(), sale=sale, rate=rate, quantity=quantity,
         transport=text["transport"].lower() or "ocean", fee_exempt=exempt in YES,
         product_lists=tuple(text["product_lists"].replace(";", " ").split()),
-        exception=text["exception"] or None, two_headings=text["two_headings"].lower() or "largest"))
+        exception=text["exception"] or None, two_headings=text["two_headings"].lower() or "largest",
+        **{name: rate / 100 for name, rate in deposits.items()}))
     if entry is None:
         raise ReadingError(problems)
     return entry

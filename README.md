@@ -27,7 +27,7 @@ Tests: `.venv/bin/python -m pytest`
 - **Country page:** rates for 16 product groups, the chapter 99 headings that name the country with the document that
   supports each status, a scenario form, uncertainty ranges and CSV exports.
 - **One shipment:** customs value from the sale terms, ordinary duty (percentage, per unit or both), chapter 99 duties
-  with the rule that applied, fees, landed cost, and the same goods from other origins.
+  with the rule that applied, antidumping and countervailing deposits, fees, landed cost, and the same goods from other origins.
 - **Many shipments:** upload or paste a CSV. Rows that cannot be read are listed with their reason. A synthetic sample is
   included.
 - **Origin content:** whether a good's regional value content meets USMCA, KORUS or CAFTA-DR, by each method the
@@ -164,8 +164,9 @@ passes 2 by chance. After either correction for 24 tests, none is below 5%.
 - Long Federal Register documents are cut at 24,000 characters, before their annexes.
 - First-round effects only: no exchange rates or supply chains. Supplier switching treats all other origins as one, and
   leaves their own new duties out.
-- The shipment pages do not classify goods. You type the ordinary rate and choose the product lists. Antidumping and
-  countervailing duties, drawback, informal entries and other agencies' fees are left out.
+- The shipment pages do not classify goods. You type the ordinary rate, choose the product lists and type any
+  antidumping or countervailing deposit rate; the program does not know which orders cover the goods. Drawback,
+  informal entries and other agencies' fees are left out.
 - The origin page applies only the value test, with each agreement's usual thresholds. It does not read the rule of
   the good's tariff heading, which may ask for a change of heading instead, nor apply accumulation or de minimis rules.
 - Signing dates are used as event dates. Some actions were expected or announced earlier, and other news fell on the same days.

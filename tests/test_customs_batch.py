@@ -40,3 +40,10 @@ def test_totals_equal_the_sum_of_the_shipments(store):
 def test_a_rate_per_unit_without_a_quantity_is_a_row_problem(store):
     _, rejected = batch.assess_file(store, "origin,price,rate\nCHN,10,5¢/kg\n")
     assert "quantity in kg" in rejected[0].problems[0] and rejected[0].reference == "line 2"
+
+
+def test_deposits_count_in_the_duty_rate_of_their_origin(store):
+    """China, 10,000 at Free: the 12.5-point heading is 1,250 and a 30% deposit 3,000, so 42.5% in all."""
+    assessed, _ = batch.assess_file(store, "origin,price,rate,transport,antidumping\nCHN,10000,Free,air,30\n")
+    (china,) = batch.by_origin(assessed)
+    assert (china["chapter_99"], china["deposits"]) == (1250, 3000) and china["rate"] == pytest.approx(0.425)
