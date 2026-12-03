@@ -7,11 +7,15 @@ jobs:
       matrix:
         python-version: ["3.9", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      # actions/setup-python has no Python 3.9 for the Ubuntu 26.04 that ubuntu-latest now is;
+      # uv's managed Python builds still cover it, so both versions come from the same place.
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ matrix.python-version }}
-      - run: python -m pip install -r requirements.txt
+          activate-environment: true
+      - run: uv pip install -r requirements.txt
+      - run: python --version
       - run: python -m pytest -q
       - name: JavaScript syntax
         run: |
