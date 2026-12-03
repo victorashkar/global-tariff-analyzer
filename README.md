@@ -8,19 +8,24 @@ could not be fetched, the app says so and gives the reason.
 This is a personal learning project. It is analysis with stated assumptions, not a forecast, not legal advice and not
 investment advice. It contains no employer's work or data.
 
-## Run it
+![The map coloured by MFN rate](docs/screenshots/map.png)
 
-```
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m tariffatlas
-```
+## Problem
 
-Then open http://127.0.0.1:5000. No key and no account are needed. Everything except the News tab works offline. If
-port 5000 is taken, add `--port 5050`.
+Since January 2025 the US has added, changed and ended extra import duties many times. Anyone who wants to know what a
+shipment owes today, or where US buyers would turn if one country's duty rose, has to reconcile three sources that do
+not agree: tariff averages that are a year or more old (WITS), a US tariff schedule that keeps printing duties that
+have ended (HTS chapter 99), and the Federal Register notices that say which ones still run. The design is in
+[docs/DESIGN.md](docs/DESIGN.md).
 
-Tests: `.venv/bin/python -m pytest`
+## Approach
 
-## What is in it
+Each source is downloaded by a script and stored with its link and date ([docs/DATA.md](docs/DATA.md)). Each US tariff
+action gets a status (in force, ended, lapsed) that quotes a stored Federal Register document word for word; a test
+checks the quote. On top of that stored data sit the customs rules a broker applies (customs value, ordinary and
+chapter 99 duty, deposits, fees, drawback, regional value content) and the trade models an economist uses
+(first-round price effects, three diversion methods, the optimal tariff, an event study). Every result page shows how
+it was reached, line by line, and exports it as CSV. The pages:
 
 - **Map:** five measures: MFN rate, applied rate, rate on US goods, ordinary US rate, and extra US country-wide duty. Countries without
   a figure are hatched.
@@ -49,7 +54,9 @@ Tests: `.venv/bin/python -m pytest`
 
 Stubs, named as such in the app: newswires, company statements on tariffs, and the WTO API that needs a key. None is connected.
 
-## Data
+![A shipment's duty worksheet: value, each duty with its rule, fees and landed cost](docs/screenshots/shipment.png)
+
+### Data
 
 | Data | Source | Stored in |
 |---|---|---|
@@ -59,7 +66,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | GDP, goods exports | World Bank indicators | `data/worldbank` |
 | Event-study results | computed from the Kenneth R. French data library | `data/markets` |
 
-`data/manifest.json` records the link, date, record count and gaps of each. `data/programs.json` gives each tariff action a
+Links, licences and retrieval dates are in [docs/DATA.md](docs/DATA.md); `data/manifest.json` records the link, date, record count and gaps of each. `data/programs.json` gives each tariff action a
 status; a test checks that its quote is in the stored document word for word. Raw French returns are not stored.
 
 Download everything again (the WITS part takes a while because requests are spaced out):
@@ -118,7 +125,12 @@ A plain-language explanation is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 [good's origin](docs/WORKED_EXAMPLE_ORIGIN.md). Next steps are in
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## Measured results
+## Results
+
+A $50,000 FOB shipment from China at an ordinary rate of 3%, by sea (the screenshot above), owes $7,985.70: $1,500.00
+ordinary duty, $6,250.00 under heading 9903.05.31 (12.5 points), a $173.20 processing fee and a $62.50 harbor fee.
+The same goods from Germany would owe $5,235.70. `.venv/bin/python scripts/smoke_test.py` starts the app and checks
+this figure, among others.
 
 Command: `.venv/bin/python benchmarks/run.py` (run on 2026-12-01, Python 3.9.6, Darwin arm64). Times depend on the computer.
 
@@ -154,6 +166,18 @@ are wrong refusals ("polysilicon", "ship building port fees"), and two are off-t
 
 The event study on real returns found no reliable pattern: of 24 averages, the largest t was 2.01, and about one in 24
 passes 2 by chance. After either correction for 24 tests, none is below 5%.
+
+## How to run
+
+```
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m tariffatlas
+```
+
+Then open http://127.0.0.1:5000. No key and no account are needed. Everything except the News tab works offline. If
+port 5000 is taken, add `--port 5050`.
+
+Tests: `.venv/bin/python -m pytest`
 
 ## Limitations
 

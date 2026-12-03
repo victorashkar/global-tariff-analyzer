@@ -1,0 +1,50 @@
+# Design
+
+## Problem
+
+Since January 2025 the US has added, changed and ended extra import duties (chapter 99 of its tariff schedule) many
+times. A buyer, a customs broker or a student who wants to know "what does this shipment from China owe today, and
+why?" or "where would US buyers turn if Vietnam's duty went up?" has to read three things that do not agree with each
+other: average tariff tables that are a year or more old, a tariff schedule that keeps printing duties that have
+ended, and the Federal Register notices that say which ones still run. This project puts them side by side, with a
+source and a date on every figure.
+
+## Who uses it, for what
+
+- A trade-compliance analyst or broker: the duty on one shipment or a file of them, step by step, with the rule that
+  applied to each line; whether a good qualifies for an agreement's rate by its regional value content; drawback.
+- A business or economics student: a country's tariff structure, where trade may move under a duty (three methods,
+  with when each is right), the optimal tariff of a large importer, and whether US industry stocks moved on tariff
+  news.
+
+It is not a classification tool, a filing tool or a forecast.
+
+## Data
+
+Real public data only, listed with links, licences and dates in [DATA.md](DATA.md): World Bank WITS tariff tables,
+the USITC tariff schedule (headings 9903), the Federal Register API, World Bank indicators, and the Kenneth R. French
+industry returns. A small synthetic sample of shipments is made by a script and labelled synthetic wherever it shows.
+
+## Architecture
+
+1. `tariffatlas/sources/`: one reader per source; fetching and parsing are separate, so parsing is tested on stored
+   copies.
+2. `store.py` and `programs.py`: stored data, a citation for each figure, and the status of each tariff action backed
+   by a quoted document.
+3. Domain modules, each one idea: `customs/` (value, rates, stacking, deposits, fees, drawback, origin content),
+   `impact.py` (first-round price and quantity), `diversion.py` and `trade_shift.py` (where trade moves),
+   `terms_of_trade.py`, `structure.py`, `ranking.py`, `events.py` and `significance.py`, `retrieval.py` and `chat.py`.
+4. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports. The map is vendored D3, so
+   nothing is loaded from the internet except the News tab.
+
+## Interface
+
+A local web app started with `python -m tariffatlas`. The map (2D or a 3D globe) colours countries by a chosen
+measure; clicking one opens its page. Every result page has a form to change inputs, a table that shows how the
+result was reached with the rule or source of each line, and a CSV export. Empty or unreadable input returns the page
+with a message naming the field, never a server error.
+
+## What sets it apart
+
+Not a tariff lookup and not a dashboard over one dataset: the point is that each live US duty is tied to the document
+that keeps it running, and each computed figure can be traced back by hand (see the worked examples).
