@@ -24,6 +24,7 @@ CHECKS = [
     ("/export/shipment.csv?" + SHIPMENT, None, "7985.70"),
     ("/origin", None, "meets the value rule"),
     ("/terms-of-trade", None, "The optimal tariff is"),
+    ("/terms-of-trade?supply=4&demand=2&partner_demand=2&partner_pass_through=66.6667", None, "at most 82.0%"),
     ("/diversion/every-origin", None, "Largest losses")]
 
 
