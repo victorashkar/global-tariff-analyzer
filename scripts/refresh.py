@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from tariffatlas import countries, events                                # noqa: E402
 from tariffatlas.paths import DATA, ROOT                                 # noqa: E402
-from tariffatlas.sources import fedreg, french, hts, http, wits, worldbank  # noqa: E402
+from tariffatlas.sources import fedreg, french, hts, http, imf, wits, worldbank  # noqa: E402
 from tariffatlas.store import US                                         # noqa: E402
 
 ATLAS = ROOT / "tariffatlas" / "web" / "static" / "vendor" / "countries-50m.json"
@@ -163,6 +163,33 @@ def refresh_worldbank():
            records=len(rows), gaps=sum(r["gdp_usd"] == "" for r in rows), licence="CC BY 4.0")
 
 
+def refresh_imf():
+    """US imports from each partner by year. Partners the map does not know are listed as gaps, not dropped quietly."""
+    series = imf.fetch()
+    known = {r["iso3"] for r in registry()}
+    if imf.WORLD not in series:
+        raise SystemExit("the IMF answer has no world total; refusing to replace the stored file")
+    rows, unmatched = [], []
+    for code, values in sorted(series.items()):
+        if code == imf.WORLD:
+            iso3 = "WLD"
+        elif code in known:
+            iso3 = code
+        else:
+            if not imf.is_aggregate(code):
+                unmatched.append(code)
+            continue
+        rows += [{"partner": iso3, "year": year, "imports_usd": "%.0f" % value}
+                 for year, value in sorted(values.items())]
+    missing = sorted(known - {r["partner"] for r in rows} - {"USA"})
+    write_csv(DATA / "imf" / "us_imports.csv", rows, ["partner", "year", "imports_usd"])
+    record("imf", source="IMF International Trade in Goods (IMTS), US imports by partner",
+           url=imf.DATASET_URL, query=imf.url(), files=["data/imf/us_imports.csv"], records=len(rows),
+           gaps=len(missing), missing=missing, unmatched=unmatched,
+           licence="IMF terms for statistical data: reuse with attribution "
+                   "(Source: International Monetary Fund, IMTS)")
+
+
 def refresh_events():
     """Compute the event study. Raw returns stay in memory; only results are stored."""
     documents = {d["document_number"]: d for d in map(
@@ -193,7 +220,7 @@ def refresh_events():
 
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "hts": refresh_hts,
-         "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "events": refresh_events}
+         "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events}
 
 
 def main(argv):

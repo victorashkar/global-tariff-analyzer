@@ -59,6 +59,55 @@
   "source": "USITC Harmonized Tariff Schedule, 2026 HTS Revision 23, headings 9903",
   "url": "https://hts.usitc.gov/reststop/exportList?from=9903&to=9904&format=JSON&styles=false"
  },
+ "imf": {
+  "files": [
+   "data/imf/us_imports.csv"
+  ],
+  "gaps": 30,
+  "licence": "IMF terms for statistical data: reuse with attribution (Source: International Monetary Fund, IMTS)",
+  "missing": [
+   "ALA",
+   "AND",
+   "ASM",
+   "ATA",
+   "ATF",
+   "BLM",
+   "COK",
+   "CYM",
+   "ESH",
+   "GGY",
+   "GUM",
+   "HMD",
+   "IMN",
+   "IOT",
+   "JEY",
+   "LIE",
+   "MAF",
+   "MCO",
+   "MNP",
+   "NFK",
+   "NIU",
+   "PCN",
+   "PRI",
+   "SGS",
+   "SHN",
+   "SPM",
+   "TCA",
+   "VGB",
+   "VIR",
+   "WLF"
+  ],
+  "query": "https://api.imf.org/external/sdmx/2.1/data/IMF.STA,IMTS/USA.MG_CIF_USD..A?startPeriod=2022",
+  "records": 819,
+  "retrieved": "2026-12-03",
+  "source": "IMF International Trade in Goods (IMTS), US imports by partner",
+  "unmatched": [
+   "GIB",
+   "KOS",
+   "TUV"
+  ],
+  "url": "https://data.imf.org/en/datasets/IMF.STA:IMTS"
+ },
  "wits": {
   "files": [
    "data/wits/tariffs.csv",

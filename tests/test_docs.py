@@ -1,4 +1,5 @@
 """The README and docs point only at files that exist, and the README has the sections a reader looks for."""
+import json
 import re
 from pathlib import Path
 
@@ -21,3 +22,12 @@ def test_the_readme_has_its_sections_and_a_screenshot():
     for name in ("Problem", "Approach", "Architecture", "Results", "How to run", "Limitations"):
         assert name in headings
     assert re.search(r"!\[[^\]]+\]\(docs/screenshots/\w+\.png\)", readme)
+
+
+def test_data_doc_names_every_stored_file_with_its_retrieval_date():
+    data_doc = (ROOT / "docs" / "DATA.md").read_text()
+    manifest = json.loads((ROOT / "data" / "manifest.json").read_text())
+    for entry in manifest.values():
+        for path in entry["files"]:
+            assert "`%s`" % path in data_doc
+        assert entry["retrieved"] in data_doc

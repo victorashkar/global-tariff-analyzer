@@ -22,8 +22,8 @@ It is not a classification tool, a filing tool or a forecast.
 ## Data
 
 Real public data only, listed with links, licences and dates in [DATA.md](DATA.md): World Bank WITS tariff tables,
-the USITC tariff schedule (headings 9903), the Federal Register API, World Bank indicators, and the Kenneth R. French
-industry returns. A small synthetic sample of shipments is made by a script and labelled synthetic wherever it shows.
+the USITC tariff schedule (headings 9903), the Federal Register API, World Bank indicators, IMF trade by partner (US imports for 2022 to 2025),
+and the Kenneth R. French industry returns. A small synthetic sample of shipments is made by a script and labelled synthetic wherever it shows.
 
 ## Architecture
 

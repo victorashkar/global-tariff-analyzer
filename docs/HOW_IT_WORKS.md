@@ -24,6 +24,7 @@ Written so that a business student can explain every part.
 | Is a duty still running? | Federal Register | Each status quotes a document word for word |
 | GDP and goods exports | World Bank | Latest year differs by country |
 | Industry returns | Ken French library | Only computed results are stored |
+| US imports by partner, 2022 to 2025 | IMF trade statistics (IMTS) | Totals only, no product detail |
 
 A blank cell in WITS means "not reported". It is stored as unknown and never as zero. If a table is missing, the
 app shows the reason.
@@ -219,12 +220,38 @@ It quotes sentences. It can miss a question whose words differ from the document
 Three free feeds are read separately with a short time limit. Each shows live, cached, stale or error. A failing feed
 does not hide the others. Services without a free feed are listed as stubs.
 
-## 12. Questions to expect
+## 12. What really happened to US imports
+
+Every model above starts from WITS trade of 2023, before the duties of 2025. The "US imports" page sets the models
+aside and shows what the US recorded importing from each partner, as published by the IMF. Pick two years; for each
+partner the page shows:
+
+- **Change** = imports in the second year minus imports in the first, in dollars and as a percentage of the first.
+- **Share** = imports from the partner divided by US imports from the whole world, in each year.
+- **Points** = the second share minus the first. A partner can sell more dollars and still lose share, if total
+  imports grew faster.
+
+From 2024 to 2025, all US imports rose 4.54%, from $3,267.4 billion to $3,415.7 billion. China fell 29.7%, from
+$438.9 billion to $308.4 billion, and its share from 13.43% to 9.03% (-4.41 points). Taiwan rose 73.2% and Vietnam
+41.9%. Check one by hand: 308.4 / 3,415.7 = 9.03%.
+
+What this page cannot tell you is why. A fall in one country and a rise in another fits trade moving away from a
+duty, as section 5 describes, but exchange rates, demand for particular goods, buying ahead of a
+duty, and goods sent through a third country move the same figures. The IMF gives totals only, so a jump like
+Switzerland's (+66.8%) could come from a single good. Mexico is a useful check on the models: the every-origin page
+has it among the largest losers, yet its sales to the US rose 5.7%. The model reads the country-wide duty but not
+the exception for goods that qualify under USMCA, which is exactly the limit the pages already warn about.
+
+The US counts imports at customs value, without freight and insurance, and so does this page. Puerto Rico and Guam
+have no figure: they are inside the US customs area, so their goods are not imports.
+
+## 13. Questions to expect
 
 - *Why keep WITS and chapter 99 apart?* Different years and different scopes. Adding them would double count or mix dates.
 - *Why does Brazil show two headings?* Two actions name all its goods. The stored text does not say whether they add up, so
   the program uses the larger and shows both.
-- *Why is Taiwan's rate missing?* WITS files Taiwan's trade under "Other Asia, nes" and publishes no tariff average there.
+- *Why is Taiwan's rate missing?* WITS files Taiwan's trade under "Other Asia, nes" and publishes no tariff average there. Its trade with
+  the US is still shown, from the IMF, on its country page and the "US imports" page.
 - *Why do the ranking in dollars and in share of GDP differ?* A large trader loses more dollars, and a country that depends
   on sales to the US loses more of its income.
 - *Could you import goods with the shipment page?* No. It shows the arithmetic. A broker decides the classification.
@@ -238,4 +265,6 @@ does not hide the others. Services without a free feed are listed as stubs.
   and then both can be worse off.
 - *Why are drawback rules quoted?* They differ by proclamation and change, so each rule is a sentence from the stored
   document, and a test checks that the sentence is there word for word.
+- *Does the US imports page prove the duties moved trade?* No. It shows recorded changes. Proving the cause needs
+  product detail and a comparison with goods that got no duty.
 - *What would you improve first?* The exemption lists, because coverage is an assumption without a source.

@@ -51,6 +51,8 @@ it was reached, line by line, and exports it as CSV. The pages:
 - **Ask:** a question box that answers only from the stored sources and cites each line. It uses lookups and BM25 search.
   There is no language model. An optional one is planned, would be off by default, and is not built.
 - **News:** live headlines from the Federal Register, USTR and WTO, with separate live, cached, stale and error states.
+- **US imports:** what the US recorded importing from each partner in two years from 2022 to 2025 (IMF), with the
+  change and the share of the total. Recorded trade, not a model; country pages show the same figures.
 - **Sources and gaps:** every dataset, its retrieval date, and every missing table with its reason.
 
 Stubs, named as such in the app: newswires, company statements on tariffs, and the WTO API that needs a key. None is connected.
@@ -65,6 +67,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Extra US duties, headings 9903 | USITC Harmonized Tariff Schedule | `data/hts` |
 | US tariff actions and proposals since January 2025 | Federal Register API | `data/federal_register` |
 | GDP, goods exports | World Bank indicators | `data/worldbank` |
+| US imports by partner, 2022 to 2025 | IMF International Trade in Goods (IMTS) | `data/imf` |
 | Event-study results | computed from the Kenneth R. French data library | `data/markets` |
 
 Links, licences and retrieval dates are in [docs/DATA.md](docs/DATA.md); `data/manifest.json` records the link, date, record count and gaps of each. `data/programs.json` gives each tariff action a
@@ -89,9 +92,9 @@ Two sets of made-up data are labelled synthetic wherever they appear: the sample
 ```mermaid
 flowchart LR
   subgraph Public sources
-    W[WITS] ; H[USITC HTS] ; F[Federal Register] ; B[World Bank] ; K[French library]
+    W[WITS] ; H[USITC HTS] ; F[Federal Register] ; B[World Bank] ; I[IMF IMTS] ; K[French library]
   end
-  W & H & F & B & K --> R[scripts/refresh.py<br>tariffatlas/sources]
+  W & H & F & B & I & K --> R[scripts/refresh.py<br>tariffatlas/sources]
   R --> D[(data/ + manifest.json)]
   D --> S[store.py<br>figure + citation]
   P[programs.json<br>status + quote] --> S
@@ -115,6 +118,7 @@ flowchart LR
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
 | `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff |
 | `structure.py`, `ranking.py` | what an average hides; all countries under one question |
+| `recorded.py` | recorded US imports by partner: change and share between two years |
 | `events.py` | event study |
 | `significance.py`, `market_tests.py` | p-values, rank tests, corrections; the stored study put through them |
 | `retrieval.py`, `chat.py` | BM25 search and the question box |
@@ -165,6 +169,12 @@ The program was not changed after the first run on these questions. It is still 
 are wrong refusals ("polysilicon", "ship building port fees"), and two are off-topic questions that were answered anyway
 (one about Norway's value added tax, one about Spain's prime minister).
 
+Recorded US imports (IMF, page "US imports", 2024 against 2025): imports from China fell from $438.9 billion to
+$308.4 billion (-29.7%), and its share of all US imports from 13.43% to 9.03%. Taiwan rose from $116.3 billion to
+$201.4 billion (+73.2%) and Vietnam from $136.6 billion to $193.8 billion (+41.9%). Mexico rose 5.7% although the
+every-origin model, which does not read the exceptions for goods that qualify under USMCA, has it among the largest
+losers. All US imports rose 4.54%.
+
 The event study on real returns found no reliable pattern: of 24 averages, the largest t was 2.01, and about one in 24
 passes 2 by chance. After either correction for 24 tests, none is below 5%.
 
@@ -193,6 +203,7 @@ Tests: `.venv/bin/python -m pytest`
 - "In force" means a stored document supports it and none ends it. Court rulings appear only if a Federal Register document
   reports them.
 - Long Federal Register documents are cut at 24,000 characters, before their annexes.
+- The IMF figures are totals with no product detail, so the US imports page cannot say which goods moved or why.
 - First-round effects only: no exchange rates or supply chains. On a country's diversion page all other origins are
   one, with one rate. The every-origin page separates them, but only with their country-wide duties, and pools the
   countries without a US tariff table (Taiwan among them) with no extra duty.

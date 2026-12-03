@@ -59,6 +59,9 @@ class Store:
         self.economy = {r["iso3"]: r for r in _csv(data / "worldbank" / "economy.csv")}
         self.gaps = {(g["reporter"], g["partner"]): g["reason"] for g in _csv(data / "wits" / "gaps.csv")}
         self.tables = self._tables(_csv(data / "wits" / "tariffs.csv"))
+        self.us_imports = defaultdict(dict)
+        for row in _csv(data / "imf" / "us_imports.csv"):
+            self.us_imports[row["partner"]][int(row["year"])] = float(row["imports_usd"])
         lines = (data / "federal_register" / "documents.jsonl").read_text(encoding="utf-8").splitlines()
         self.documents = {d["document_number"]: d for d in map(json.loads, lines)}
 
@@ -140,6 +143,15 @@ class Store:
         return {"value": value, "period": year, "source": "World Bank WDI",
                 "url": "https://data.worldbank.org/country/%s" % iso3,
                 "retrieved": self.manifest["worldbank"]["retrieved"]}
+
+    # -- IMF ----------------------------------------------------------------
+    def recorded_imports(self, iso3):
+        """US imports from a partner by year as the IMF publishes them, or None."""
+        years = self.us_imports.get(iso3)
+        if not years:
+            return None
+        return {"years": dict(sorted(years.items())), "source": "IMF International Trade in Goods (IMTS)",
+                "url": self.manifest["imf"]["url"], "retrieved": self.manifest["imf"]["retrieved"]}
 
     def notes(self, iso3):
         notes = [NOTES[iso3]] if iso3 in NOTES else []

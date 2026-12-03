@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Where US imports came from{% endblock %}
+{% block main %}
+<h1>Where US imports came from, {{ result.base }} and {{ result.latest }}</h1>
+<p>Recorded trade, not a model. The scenarios on the country pages start from WITS trade of {{ wits_year }}; this page shows how US imports from each partner changed in the years since, as the IMF publishes them. It says what happened, not why: exchange rates, demand, buying ahead of a duty and goods sent through a third country all move these figures too, and there is no product detail here.</p>
+<form method="get" class="controls">
+<label>From <select name="base">{% for y in available %}<option{% if y == result.base %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
+<label>to <select name="latest">{% for y in available %}<option{% if y == result.latest %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></label><button>Compare</button></form>
+{% if error %}<p class="error" role="alert">{{ error }} The latest two years are shown.</p>{% endif %}
+<p>US imports from the world: {{ result.world_before|money }} in {{ result.base }}, {{ result.world_after|money }} in {{ result.latest }} ({{ result.world_change|money }}). Goods not assigned to any country: {{ result.unassigned[result.base]|money }} and {{ result.unassigned[result.latest]|money }}.</p>
+{{ chart|safe }}
+<p class="explain">Rows are ordered from the largest fall in dollars to the largest rise. A share change in points is the partner's share in {{ result.latest }} minus its share in {{ result.base }}.</p>
+<table><thead><tr><th>Partner</th><th class="num">{{ result.base }}</th><th class="num">{{ result.latest }}</th><th class="num">Change</th><th class="num">Change, %</th><th class="num">Share {{ result.base }}</th><th class="num">Share {{ result.latest }}</th><th class="num">Points</th></tr></thead><tbody>
+{% for r in result.rows %}<tr><td><a href="/country/{{ r.iso3 }}">{{ r.name }}</a></td><td class="num">{{ r.before|money }}</td><td class="num">{{ r.after|money }}</td><td class="num">{{ r.change|money }}</td><td class="num">{{ r.change_pct|pct(1) }}</td><td class="num">{{ r.share_before|pct }}</td><td class="num">{{ r.share_after|pct }}</td><td class="num">{{ r.share_points|fixed }}</td></tr>{% endfor %}</tbody></table>
+{% if result.missing %}<p>No figure for both years: {{ result.missing|join(', ') }}.</p>{% endif %}
+<p><a href="/export/us-imports.csv?base={{ result.base }}&amp;latest={{ result.latest }}">Export (CSV)</a></p>
+<p class="cite">Source: International Monetary Fund, <a href="{{ manifest.imf.url }}" rel="noopener">International Trade in Goods (IMTS)</a>, series {{ 'MG_CIF_USD' }}, retrieved {{ manifest.imf.retrieved }}. Changes and shares are computed here from the IMF figures.</p>
+{% endblock %}
