@@ -71,6 +71,7 @@ def country_pages(store):
                                notes=store.notes(iso3), all_origin=store.all_origin_headings(),
                                gdp=store.economy_figure(iso3, "gdp_usd"), release=store.release,
                                exports=store.economy_figure(iso3, "exports_usd"), manifest=store.manifest,
+                               recorded=store.recorded_imports(iso3),
                                documents=store.documents, is_us=iso3 == US, args=request.args)
 
     @pages.get("/api/country/<iso3>")

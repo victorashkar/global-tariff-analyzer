@@ -10,6 +10,7 @@
 <h1>{{ place.name }}</h1>
 {% for n in notes %}<p class="note">{{ n }}</p>{% endfor %}
 <p>{% if gdp %}GDP {{ gdp.value|money }} ({{ gdp.period }}){{ '; ' }}{% else %}GDP: no data. {% endif %}{% if exports %}goods exports {{ exports.value|money }} ({{ exports.period }}). Source: <a href="{{ exports.url }}">World Bank</a>, retrieved {{ exports.retrieved }}.{% else %}Goods exports: no data.{% endif %}</p>
+{% if recorded %}<p>US imports from {{ place.name }}, recorded: {% for y, v in recorded.years.items() %}{{ v|money }} ({{ y }}){{ ', ' if not loop.last }}{% endfor %}. Source: <a href="{{ recorded.url }}" rel="noopener">{{ recorded.source }}</a>, retrieved {{ recorded.retrieved }}. <a href="/us-imports">All partners</a>.</p>{% elif not is_us %}<p>US imports from {{ place.name }}, recorded: the IMF publishes no figure.</p>{% endif %}
 <p>Export: <a href="/export/tariffs/{{ place.iso3 }}.csv">tariff tables</a> | <a href="/export/headings/{{ place.iso3 }}.csv">US headings</a>{% if not is_us %} | <a href="/export/analysis/{{ place.iso3 }}.csv?points={{ args.get('points', '')|urlencode }}&amp;retaliation={{ args.get('retaliation', '')|urlencode }}">analysis</a>{% endif %} (CSV)</p>
 
 {% for v in views %}
