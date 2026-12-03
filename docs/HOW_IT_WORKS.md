@@ -104,6 +104,17 @@ do, each pays for the other's gain, and with equal markets both end worse off th
 With the project's assumptions the partner's best tariff (32%) is far above the US one (2%), because foreign buyers'
 pass-through is lower (75%), so in that table the US ends worse off.
 
+**If they meet again every year.** A one-off prisoner's dilemma ends in the trade war; a repeated one need not. Each
+country can keep free trade by threat: "if you set your tariff, I set mine for ever". Cheating then gains T once and the
+war W every year after (W below zero when the war hurts). A dollar next year is worth d today (d = 1 / (1 + r) at a
+yearly rate r), so cheating is worth T + W x (d + d² + ...) = T + W x d / (1 - d). Free trade holds when that is not
+above zero: d at least T / (T - W). With equal sides (both elasticities 2 and 4, a 25% optimal tariff) T is the
+national gain 0.0341 and W is 0.0341 - 0.0621 = -0.0280 per dollar of imports, so d must be at least 0.0341 / 0.0621
+= 0.549: free trade holds for anyone who discounts the future at less than 1 / 0.549 - 1 = 82% a year. With the
+project's assumptions it cannot be held: the US threat of 2% costs the partner less than its own 32% tariff gains
+it, so the war is no punishment. This is the reasoning behind trade agreements that allow retaliation (Bagwell and
+Staiger); the page assumes the threat is believed and the punishment is the optimal tariff, not something harsher.
+
 ## 7. What an average hides
 
 Two countries can both average 5%: one charges 5% on everything, the other 0% on most goods and 50% on a few. The loss

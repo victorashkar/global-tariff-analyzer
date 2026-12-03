@@ -21,7 +21,9 @@ its tests and its part of HOW_IT_WORKS.md.
 
 ## 3. Models
 - Taiwan and the other countries without a WITS table in the every-origin scenario, from another source of US imports.
-- Retaliation over several rounds and with more than one partner; now it is one answer by one partner.
+- More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
+  optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
+  tariff does not depend on the other's; a model where it does needs general equilibrium.
 - Product-list duties as scenario parts, with the trade they really cover.
 - Passenger vehicles and wood products taken out of country-wide scenarios, when finer trade data allow it.
 
@@ -39,5 +41,5 @@ Shipment worksheets, batches, origins, break-even prices, kept versions and work
 countervailing deposits, informal entries with the fiscal 2027 fees, first-sale value, and drawback following each
 proclamation's quoted rule. Regional value content by four methods under USMCA, KORUS and CAFTA-DR, with a worked
 example. Diversion with a duty on the other origins, and every origin under its own duty at once. The optimal tariff,
-the terms-of-trade gain and the two-country tariff game. CES and SMART diversion. Tariff structure, escalation and
+the terms-of-trade gain, the two-country tariff game and the patience free trade needs when it repeats every year. CES and SMART diversion. Tariff structure, escalation and
 effective protection. Exact p-values, rank tests and corrections. Ranking and two-country pages. Map keys.

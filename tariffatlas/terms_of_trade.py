@@ -16,8 +16,13 @@ longer happen. With constant elasticities, and every figure per dollar of import
 The national gain peaks at the optimal tariff t* = 1 / eps, whatever eta is. The share of
 the tariff in the buyers' price, measured in logs as ln P / ln(1 + t), is eps / (eta + eps);
 measured pass-through near 1 means a large eps and an optimal tariff near zero. The foreign country loses more than the
-importer gains, so the world as a whole loses at any tariff. Partners can retaliate, which
-this model leaves out.
+importer gains, so the world as a whole loses at any tariff.
+
+When both countries set their optimal tariffs, both can end worse off than with none. If they
+meet again every year, free trade can still hold: each keeps it as long as cheating once (its
+optimal tariff while the other stays at zero, gain T) is worth less than the trade war that
+follows for ever (gain W each year after). With a yearly discount factor d, keeping free trade
+is worth 0 and cheating T + W d / (1 - d), so free trade holds when d >= T / (T - W).
 """
 import math
 from dataclasses import dataclass
@@ -101,3 +106,31 @@ def trade_war(home, partner, home_tariff=None, partner_tariff=None):
             table[(h, p)] = (home.imports * at_home.national_gain - partner.imports * abroad.foreign_loss,
                              partner.imports * abroad.national_gain - home.imports * at_home.foreign_loss)
     return table
+
+
+def patience_for_free_trade(alone, both):
+    """Smallest yearly discount factor at which a country keeps free trade rather than cheat once and
+    face a trade war for ever. alone: its gain from its tariff while the other sets none; both: its
+    gain when both set theirs. 0 when cheating gains nothing; INFINITE when the war is no punishment."""
+    if alone <= 0:
+        return 0.0
+    if both >= 0:
+        return INFINITE
+    return alone / (alone - both)
+
+
+def highest_discount_rate(patience):
+    """The yearly rate r with 1 / (1 + r) = patience: free trade holds for rates up to it."""
+    if patience == 0:
+        return INFINITE
+    return None if patience == INFINITE else 1 / patience - 1
+
+
+def free_trade_patience(home, partner, home_tariff=None, partner_tariff=None):
+    """(home, partner) patience for free trade under the threat of the trade war of trade_war()."""
+    home_tariff = optimal_tariff(home.supply) if home_tariff is None else home_tariff
+    partner_tariff = optimal_tariff(partner.supply) if partner_tariff is None else partner_tariff
+    war = trade_war(home, partner, home_tariff, partner_tariff)
+    both = war[(home_tariff, partner_tariff)]
+    return (patience_for_free_trade(war[(home_tariff, 0.0)][0], both[0]),
+            patience_for_free_trade(war[(0.0, partner_tariff)][1], both[1]))

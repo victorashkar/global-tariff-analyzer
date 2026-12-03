@@ -2,8 +2,9 @@ import math
 
 import pytest
 
-from tariffatlas.terms_of_trade import (INFINITE, Side, TermsError, optimal_tariff, outcome, trade_war,
-                                        supply_from_pass_through)
+from tariffatlas.terms_of_trade import (INFINITE, Side, TermsError, free_trade_patience, highest_discount_rate,
+                                        optimal_tariff, outcome, patience_for_free_trade, supply_from_pass_through,
+                                        trade_war)
 
 
 def test_a_case_by_hand():
@@ -75,3 +76,37 @@ def test_trade_war_by_hand():
     assert trade_war(home, partner)[(1.0, 0.0)] == (pytest.approx(100 * o.national_gain),
                                                     pytest.approx(-100 * o.foreign_loss))
     assert set(trade_war(home, partner, home_tariff=0.21)) == {(0, 0), (0.21, 0)}     # the partner's optimum is 0
+
+
+def test_patience_for_free_trade_by_hand():
+    """Cheating gains 3, the war costs 1 a year: 0 >= 3 + d(-1)/(1 - d) when d >= 3 / (3 + 1) = 0.75,
+    which is a yearly discount rate of 1 / 0.75 - 1 = 33.3%."""
+    assert patience_for_free_trade(3.0, -1.0) == 0.75
+    assert highest_discount_rate(0.75) == pytest.approx(1 / 3)
+    assert patience_for_free_trade(0.0, -1.0) == 0.0 and highest_discount_rate(0.0) == INFINITE
+    assert patience_for_free_trade(3.0, 0.5) == INFINITE and highest_discount_rate(INFINITE) is None
+
+
+def test_at_the_threshold_keeping_free_trade_and_cheating_are_worth_the_same():
+    side = Side(demand=2.0, supply=4.0, imports=100.0)
+    d, partner_d = free_trade_patience(side, side)
+    assert d == partner_d
+    t = optimal_tariff(4.0)
+    war = trade_war(side, side)
+    cheat = war[(t, 0.0)][0] + d / (1 - d) * war[(t, t)][0]
+    assert cheat == pytest.approx(0.0, abs=1e-9)
+
+
+def test_symmetric_patience_is_the_national_gain_over_the_foreign_loss():
+    """Equal sides: cheating gains G = national gain, the war gives G - F a year, so d = G / F.
+    eta = 2, eps = 4, t = 25%: p = 1.25^(-1/3) = 0.928318, G = 0.034129, F = (1 - p^5) / 5 = 0.062116, d = 0.549."""
+    o = outcome(0.25, 2.0, 4.0)
+    assert o.national_gain == pytest.approx(0.034129, abs=1e-6) and o.foreign_loss == pytest.approx(0.062116, abs=1e-6)
+    d = free_trade_patience(Side(2.0, 4.0, 100.0), Side(2.0, 4.0, 100.0))[0]
+    assert d == pytest.approx(o.national_gain / o.foreign_loss) and d == pytest.approx(0.5494, abs=1e-4)
+
+
+def test_a_partner_with_no_tariff_to_answer_with_cannot_hold_free_trade_by_threat():
+    """A small partner (infinite supply of your goods) has optimal tariff 0: cheating costs home nothing later."""
+    home, partner = Side(2.0, 4.0, 100.0), Side(2.0, INFINITE, 100.0)
+    assert free_trade_patience(home, partner) == (INFINITE, 0.0)

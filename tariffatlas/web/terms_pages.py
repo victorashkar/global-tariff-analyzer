@@ -2,8 +2,8 @@
 from flask import Blueprint, Response, render_template, request
 
 from .. import charts, impact
-from ..terms_of_trade import (INFINITE, Side, TermsError, optimal_tariff, outcome, supply_from_pass_through,
-                              trade_war)
+from ..terms_of_trade import (INFINITE, Side, TermsError, free_trade_patience, highest_discount_rate, optimal_tariff,
+                              outcome, supply_from_pass_through, trade_war)
 from .csvfile import csv_response
 from .inputs import read_number
 
@@ -33,8 +33,18 @@ def read(args):
 
 def war_grid(chosen, home_best, partner_best):
     """[[(home gain, partner gain)]]: rows are your tariff (none, optimal), columns the partner's."""
-    war = trade_war(Side(chosen["demand"], chosen["supply"], chosen["imports"]), chosen["partner"])
+    war = trade_war(home_side(chosen), chosen["partner"])
     return [[war[(h, p)] for p in (0.0, partner_best)] for h in (0.0, home_best)]
+
+
+def home_side(chosen):
+    return Side(chosen["demand"], chosen["supply"], chosen["imports"])
+
+
+def patience(chosen):
+    """[(who, smallest discount factor, highest yearly discount rate)] for keeping free trade."""
+    return [(who, d, highest_discount_rate(d))
+            for who, d in zip(("you", "the partner"), free_trade_patience(home_side(chosen), chosen["partner"]))]
 
 
 def study(args):
@@ -48,7 +58,7 @@ def study(args):
                 at_best=outcome(best, chosen["demand"], chosen["supply"]),
                 rows=[outcome(t, chosen["demand"], chosen["supply"]) for t in tariffs],
                 partner_best=optimal_tariff(chosen["partner"].supply),
-                war=war_grid(chosen, best, optimal_tariff(chosen["partner"].supply)))
+                war=war_grid(chosen, best, optimal_tariff(chosen["partner"].supply)), patience=patience(chosen))
 
 
 def terms_pages():

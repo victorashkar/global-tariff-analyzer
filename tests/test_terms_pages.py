@@ -53,3 +53,20 @@ def test_the_default_partner_reads_the_export_assumptions(browser):
 
 def test_a_wrong_partner_input_is_explained(browser):
     assert "partner&#39;s pass-through" in browser.text("/terms-of-trade?partner_pass_through=0")
+
+
+def test_the_yearly_game_gives_the_patience_free_trade_needs(browser):
+    """Equal sides at eta = 2, eps = 4: d = 0.034129 / 0.062116 = 0.549, so rates up to 1 / 0.549 - 1 = 82.0%."""
+    html = browser.text("/terms-of-trade?supply=4&demand=2&partner_demand=2&partner_pass_through=66.6667")
+    assert html.count('<td class="num">0.549</td><td class="num">82.0%</td>') == 2
+    assert "at most 82.0%" in html
+
+
+def test_the_default_explains_why_free_trade_cannot_be_held_by_threat(browser):
+    """US optimal tariff 2.08% hurts the partner less than its 32.05% tariff gains it, so the war is no punishment."""
+    html = browser.text("/terms-of-trade")
+    assert "none below 1" in html and "costs it less than its own tariff gains it" in html
+
+
+def test_with_full_pass_through_on_both_sides_no_threat_is_needed(browser):
+    assert "free trade needs no threat" in browser.text("/terms-of-trade?pass_through=100&partner_pass_through=100")

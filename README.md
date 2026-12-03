@@ -42,7 +42,8 @@ it was reached, line by line, and exports it as CSV. The pages:
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
   its own US duty at once.
 - **Optimal tariff:** the terms-of-trade gain and the deadweight loss of a tariff for a large importer, the tariff
-  that maximises their difference, read from the measured pass-through, and what happens when the partner answers.
+  that maximises their difference, read from the measured pass-through, what happens when the partner answers, and
+  how patient both must be for free trade to hold when they meet every year.
 - **Tariff structure:** spread, peaks, a restrictiveness index, escalation, and an effective-protection calculator.
 - **Ranking and two countries:** every country under its own duty or a shared one, and any two side by side.
 - **US stocks:** an event study of 12 US industry portfolios around 27 signed tariff actions, with three tests and
@@ -201,8 +202,9 @@ Tests: `.venv/bin/python -m pytest`
   some proclamations set on it are not checked. An informal entry is only checked against the $2,500 limit.
 - The origin page applies only the value test, with each agreement's usual thresholds. It does not read the rule of
   the good's tariff heading, which may ask for a change of heading instead, nor apply accumulation or de minimis rules.
-- The optimal-tariff page is a one-product textbook model with constant elasticities. The partner answers once, with
-  its own optimal tariff; repeated rounds, other partners and exchange rates are left out.
+- The optimal-tariff page is a one-product textbook model with constant elasticities. The partner answers with its own
+  optimal tariff; in the yearly game the threat of a war for ever is assumed to be believed, and harsher punishments,
+  other partners and exchange rates are left out.
 - Signing dates are used as event dates. Some actions were expected or announced earlier, and other news fell on the same days.
 - The mapping from product groups to industries, and the direction of each event, were set by hand.
 - Borders are Natural Earth's de facto borders and imply no position on any territory.
