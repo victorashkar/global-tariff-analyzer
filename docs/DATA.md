@@ -11,8 +11,27 @@ stored copies are committed, so the tests and the app run offline.
 | USITC Harmonized Tariff Schedule, 2026 Revision 23, headings 9903 (chapter 99) | https://hts.usitc.gov/reststop/exportList?from=9903&to=9904&format=JSON&styles=false | US government work | 2026-12-01 | 637 | `data/hts/chapter99.json` |
 | Federal Register API: presidential documents naming the HTS, section 232 and section 301 notices since 20 January 2025 | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-01 | 125 | `data/federal_register/documents.jsonl` |
 | World Bank World Development Indicators: GDP and goods exports | https://api.worldbank.org/v2/ | CC BY 4.0 | 2026-12-01 | 235 | `data/worldbank/economy.csv` |
+| IMF International Trade in Goods (IMTS): US imports from each partner, yearly, 2022 to 2025 | https://data.imf.org/en/datasets/IMF.STA:IMTS (query: https://api.imf.org/external/sdmx/2.1/data/IMF.STA,IMTS/USA.MG_CIF_USD..A?startPeriod=2022) | IMF terms for statistical data: reuse and redistribution allowed with the citation "Source: International Monetary Fund, International Trade in Goods (IMTS)" ([terms](https://www.imf.org/en/About/copyright-and-terms)); commercial reuse needs the IMF's permission | 2026-12-03 | 819 | `data/imf/us_imports.csv` |
 | Kenneth R. French data library, 12 industry portfolios, daily returns | https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html | Returns copyright E. F. Fama and K. R. French; only computed results are stored | 2026-12-01 | 27 events | `data/markets/event_study.json` |
 | Merchandise processing fee limits for fiscal 2027 (typed in by hand) | https://public-inspection.federalregister.gov/2026-15530.pdf | US government work | 2026-12-01 | 2 limits | `tariffatlas/customs/fees.py` |
+
+## The IMF extract
+
+`python scripts/refresh.py imf` sends one request and stores a small extract (204 partners and the world total, up to
+four years each, 16 KB), so the tests and the "US imports" page run offline. It is the IMF's figure as published; the
+app computes changes and shares from it and says so on the page.
+
+- Series `MG_CIF_USD`, "imports of goods, CIF". The US records imports at customs value, without freight and
+  insurance. The IMF figure for Taiwan in 2024 ($116,264,026,887) is the same, to the dollar, as the value UN Comtrade
+  gives as FOB for that flow, so read these as customs value.
+- Values are in US dollars. The series is tagged `SCALE="6"` (millions), but the 2024 world total is
+  3,267,388,705,988, which only makes sense in dollars; a test checks the size of the world totals.
+- The IMF code `WBG` (West Bank and Gaza) is stored as `PSE`. Gibraltar, Kosovo and Tuvalu have IMF figures but no
+  shape on the map, so they are left out and named in the manifest (`unmatched`).
+- 30 places on the map have no IMF series (`missing` in the manifest). Most are US territories, such as Puerto Rico
+  and Guam, whose goods are inside the US customs area and so are not imports, and very small territories.
+- North Korea has no figure for 2023.
+- The world total includes goods not assigned to a country: $181.5 million in 2024 and $90.6 million in 2025.
 
 ## Typed by hand
 
@@ -25,7 +44,8 @@ stored copies are committed, so the tests and the app run offline.
 
 ## Synthetic
 
-Two sets of made-up data exist, and every page that shows them says so:
+Two sets of made-up data exist, and every page that shows them says so. Neither has a public replacement: no source
+publishes single importers' entries, and the benchmark needs returns with a known, planted effect.
 
 - `data/synthetic/shipments.csv`, the sample of 60 shipments on the "Many shipments" page, made by
   `scripts/make_synthetic_shipments.py`. No real importer's entries are in it.
