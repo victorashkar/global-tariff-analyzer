@@ -119,6 +119,7 @@ flowchart LR
 | `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff |
 | `structure.py`, `ranking.py` | what an average hides; all countries under one question |
 | `recorded.py` | recorded US imports by partner: change and share between two years |
+| `model_check.py` | the every-origin model against recorded imports: rank correlation and direction |
 | `events.py` | event study |
 | `significance.py`, `market_tests.py` | p-values, rank tests, corrections; the stored study put through them |
 | `retrieval.py`, `chat.py` | BM25 search and the question box |
@@ -169,14 +170,50 @@ The program was not changed after the first run on these questions. It is still 
 are wrong refusals ("polysilicon", "ship building port fees"), and two are off-topic questions that were answered anyway
 (one about Norway's value added tax, one about Spain's prime minister).
 
-Recorded US imports (IMF, page "US imports", 2024 against 2025): imports from China fell from $438.9 billion to
-$308.4 billion (-29.7%), and its share of all US imports from 13.43% to 9.03%. Taiwan rose from $116.3 billion to
-$201.4 billion (+73.2%) and Vietnam from $136.6 billion to $193.8 billion (+41.9%). Mexico rose 5.7% although the
-every-origin model, which does not read the exceptions for goods that qualify under USMCA, has it among the largest
-losers. All US imports rose 4.54%.
+### Findings on the real data
 
-The event study on real returns found no reliable pattern: of 24 averages, the largest t was 2.01, and about one in 24
-passes 2 by chance. After either correction for 24 tests, none is below 5%.
+Command: `.venv/bin/python scripts/results.py` (stored data, nothing fetched; the same data prints the same figures).
+`tests/test_model_check.py` checks the calculation on a small case worked by hand and pins these figures.
+
+**What the US recorded importing (IMF, 2024 against 2025).** All US imports rose 4.54%, from $3,267.4 billion to
+$3,415.7 billion. Imports from China fell 29.7%, from $438.9 billion to $308.4 billion, and its share of the total from
+13.43% to 9.03%. Taiwan rose 73.2% (share 3.56% to 5.90%) and Vietnam 41.9% (4.18% to 5.67%). Mexico rose 5.7% and
+Canada fell 7.2%.
+
+**Does the every-origin model point the same way?** The model puts each origin under its own country-wide US duty in
+force today and predicts the change in its sales to the US. Lined up against the recorded change for the 57 origins
+that sold the US at least $5 billion in 2024:
+
+| Measure | Result |
+|---|---|
+| Model: all US imports | -10.03% |
+| Record: all US imports, 2024 to 2025 | +4.54% |
+| Rank correlation (Spearman) of predicted and recorded % change | -0.018 (p = 0.90) |
+| Origins that gained or lost share as the model said | 32 of 57 |
+| The same, guessing that every origin loses share | 36 of 57 |
+| Largest misses, predicted vs recorded | Australia -14.1% vs +74.5%, Switzerland -9.7% vs +66.8%, Thailand -14.1% vs +44.2%, Vietnam -13.7% vs +41.9% |
+
+The model's order of origins has no relation to what happened, and it does worse than the plain guess that every
+origin lost share. The comparison is not a fair test of the model, and why is itself the finding: the duties that shaped 2025
+(the IEEPA duties) have ended. Their headings, still printed in the stored schedule, set rates from 10% to 50% by country;
+today's country-wide headings set 10% or 12.5% for every origin in the comparison except Brazil (25%), so they
+say little about which countries were hit harder in 2025. The model also starts from WITS trade of 2023, does not read the
+exemption lists or USMCA, and has no demand growth. A duty-based model needs the duties of the same period, by
+product, before it can be judged on recorded trade.
+
+**US industry stocks.** The event study on real returns found no reliable pattern: of 24 averages, the largest t was
+2.01, and about one in 24 passes 2 by chance. After either correction for 24 tests, none is below 5%.
+
+### What the data cannot show
+
+- Why trade moved. The IMF figures are totals by partner with no product detail, so a jump such as Switzerland's or
+  Australia's could come from a single good, and exchange rates, demand, buying ahead of a duty and goods sent through
+  a third country move the same figures.
+- What the 2025 duties did. The stored schedule and notices give today's duties; the 2025 rates by product and month
+  are not stored, so the model cannot be run on the duties that were in force.
+- Taiwan in the model: WITS publishes no US tariff table for it, so the model pools it with the rest and it is not
+  among the 57.
+- Whether US buyers or foreign sellers paid. Recorded values are before duty and there are no prices.
 
 ## How to run
 
