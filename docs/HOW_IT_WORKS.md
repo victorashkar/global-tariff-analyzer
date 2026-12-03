@@ -245,6 +245,24 @@ the exception for goods that qualify under USMCA, which is exactly the limit the
 The US counts imports at customs value, without freight and insurance, and so does this page. Puerto Rico and Guam
 have no figure: they are inside the US customs area, so their goods are not imports.
 
+### Checking the model against the record
+
+`scripts/results.py` lines up the every-origin model (section 5) with the recorded change from 2024 to 2025, for the
+57 origins that sold the US at least $5 billion in 2024. Two simple measures:
+
+- **Rank correlation (Spearman).** Sort the origins from the largest predicted fall to the largest predicted rise and
+  number them 1, 2, 3 and so on; do the same with the recorded change; then measure how closely the two numberings
+  agree. +1 is the same order, 0 no relation, -1 the reverse. Check one by hand: three origins ranked 1, 2, 3 by the
+  model and 1, 3, 2 by the record differ by 0, 1 and 1 places, so rho = 1 - 6 x (0 + 1 + 1) / (3 x (9 - 1)) = 0.5.
+- **Direction.** An origin "loses ground" when it does worse than all imports together, which is the same as losing
+  share. Count the origins where the model and the record agree.
+
+The answer is no relation: a rank correlation of -0.018, and 32 of 57 directions right, fewer than the 36 a plain
+guess that every origin lost share would get. The model is run on the duties in force now, and those are 10% or
+12.5% for nearly every origin, while the 2025 duties that moved trade (since ended) ranged from 10% to 50% by
+country. A model is only tested fairly on the duties of the same period, and those, by product and month, are not
+stored.
+
 ## 13. Questions to expect
 
 - *Why keep WITS and chapter 99 apart?* Different years and different scopes. Adding them would double count or mix dates.
@@ -267,4 +285,6 @@ have no figure: they are inside the US customs area, so their goods are not impo
   document, and a test checks that the sentence is there word for word.
 - *Does the US imports page prove the duties moved trade?* No. It shows recorded changes. Proving the cause needs
   product detail and a comparison with goods that got no duty.
+- *Was the diversion model right about 2025?* Not testably. On today's duties its order of origins has no relation
+  to 2025's recorded changes, but the duties of 2025 were different ones.
 - *What would you improve first?* The exemption lists, because coverage is an assumption without a source.
