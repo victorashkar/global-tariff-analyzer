@@ -19,7 +19,8 @@ def test_local_links_and_images_exist(doc):
 def test_the_readme_has_its_sections_and_a_screenshot():
     readme = (ROOT / "README.md").read_text()
     headings = re.findall(r"^## (.+)$", readme, re.M)
-    for name in ("Problem", "Approach", "Architecture", "Results", "How to run", "Limitations"):
+    for name in ("Problem", "Approach", "Architecture", "Results", "How to run", "Limitations",
+                 "What I learned", "Next steps"):
         assert name in headings
     assert re.search(r"!\[[^\]]+\]\(docs/screenshots/\w+\.png\)", readme)
 
@@ -53,3 +54,35 @@ def test_the_readme_opens_with_the_badge_of_the_ci_workflow_that_runs_on_push_an
     workflow = (ROOT / ".github" / "workflows" / badge.group(2)).read_text()
     triggers = re.search(r"^on: \[(.+)\]$", workflow, re.M).group(1)
     assert {"push", "pull_request"} <= {t.strip() for t in triggers.split(",")}
+
+
+def _section(readme, name):
+    return readme.split("\n## %s\n" % name, 1)[1].split("\n## ", 1)[0]
+
+
+def test_what_i_learned_quotes_the_stored_schedule_and_programs():
+    from tariffatlas.store import default_store
+    learned = _section((ROOT / "README.md").read_text(), "What I learned")
+    store = default_store()
+    headings = store.headings
+    ieepa = [h for h in headings if h["htsno"].startswith(("9903.01", "9903.02"))]
+    unread = [h for h in headings if h["kind"] == "unread"]
+    assert "Of the %d chapter 99 headings in the stored schedule, %d sit in the IEEPA" % (len(headings), len(ieepa)) \
+        in learned.replace("\n  ", " ")
+    assert "(%d of %d headings today)" % (len(unread), len(headings)) in learned
+    programs = json.loads((ROOT / "data" / "programs.json").read_text())
+    statuses = [p["status"] for p in programs]
+    counted = "%d tariff actions, each with a status (%d in force, %d ended, %d lapsed)" % (
+        len(programs), statuses.count("in force"), statuses.count("ended"), statuses.count("lapsed"))
+    assert counted in learned.replace("\n  ", " ")
+    # The IEEPA range is the one action marked ended, so every heading counted above is a printed duty that has ended.
+    assert [p["ranges"] for p in programs if p["status"] == "ended"] == [[["9903.01.01", "9903.02.91"]]]
+
+
+def test_next_steps_point_at_the_roadmap_and_name_its_first_item():
+    readme = (ROOT / "README.md").read_text()
+    steps = _section(readme, "Next steps")
+    assert "[docs/ROADMAP.md](docs/ROADMAP.md)" in steps
+    assert re.findall(r"^(\d)\. ", steps, re.M) == [str(i) for i in range(1, 7)]
+    roadmap = (ROOT / "docs" / "ROADMAP.md").read_text()
+    assert "notes 50 and 52" in roadmap and "notes 50 and 52" in steps.split("\n2. ")[0]

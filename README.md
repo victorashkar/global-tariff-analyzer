@@ -148,7 +148,7 @@ under Results.
 
 A plain-language explanation is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Three cases are worked by hand: a
 [shipment](docs/WORKED_EXAMPLE_SHIPMENT.md), a [diversion](docs/WORKED_EXAMPLE_DIVERSION.md) and a
-[good's origin](docs/WORKED_EXAMPLE_ORIGIN.md). Next steps are in
+[good's origin](docs/WORKED_EXAMPLE_ORIGIN.md). Next steps are below and in full in
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Results
@@ -283,6 +283,45 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - Signing dates are used as event dates. Some actions were expected or announced earlier, and other news fell on the same days.
 - The mapping from product groups to industries, and the direction of each event, were set by hand.
 - Borders are Natural Earth's de facto borders and imply no position on any territory.
+
+## What I learned
+
+- **A printed rate is not a live rate.** Of the 637 chapter 99 headings in the stored schedule, 166 sit in the IEEPA
+  range (9903.01 and 9903.02), whose duties have ended. Taking the schedule at its word would have charged them. The
+  fix was `data/programs.json`: 14 tariff actions, each with a status (12 in force, 1 ended, 1 lapsed) that has to
+  quote a stored Federal Register document word for word, and a test that fails if the quote is not there.
+- **Say when a figure is missing, and why.** The rate parser in `sources/hts.py` marks text it does not understand as
+  `unread` instead of guessing a number (65 of 637 headings today). The store does the same for countries: 0 missing
+  figures are left without a stated reason. Keeping fetching apart from parsing let every parser be tested offline on
+  stored copies.
+- **A model that is right on paper can still be wrong about the year.** The every-origin diversion model passes its
+  hand-worked tests, yet its ranking of 57 origins has a rank correlation of -0.018 with what the IMF recorded for
+  2024 to 2025, and it gets 32 of 57 directions right where "every origin loses share" gets 36. The reason was the
+  input, not the formula: today's duties are not the duties that shaped 2025. I now check which period a model's
+  inputs describe before reading its output.
+- **Twenty-four tests will find something.** On real returns one of 24 averages passed the rank test at 5% and the
+  largest t was 2.01; after Holm or Benjamini-Hochberg none is left. The synthetic runs in `benchmarks/run.py` showed
+  why the choice of test matters too: with heavy-tailed returns the rank test found a planted effect 42.0% of the time
+  and the t test 35.1%.
+- **A small search engine can be honest.** BM25 over 3,504 stored passages with a citation on every line answered 37
+  of 39 questions from an expected source. Of the four misses, two are wrong refusals ("polysilicon",
+  "ship building port fees") and two are off-topic questions answered because they share words with a source. I kept the question set fixed after the first run, so the record stays fair.
+- **Customs arithmetic is order and rules, not hard maths.** The $7,985.70 owed on the sample China shipment is four
+  lines, but each needs the right base (customs value, not landed cost), the right heading and its stacking rule, and
+  the fee's floor and cap for the fiscal year. Writing each worksheet line with its rule made the errors easy to see.
+
+## Next steps
+
+Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
+
+1. Read the exemption lists in the US notes (notes 50 and 52), so that the share of goods a duty covers comes from the
+   schedule and not an assumed 50% to 100%, and the exceptions for Canada and Mexico stop inflating their scenarios.
+2. Store the 2025 duties by product and month and run the every-origin model on them, so it can be judged fairly
+   against the recorded 2024 to 2025 imports instead of today's duties.
+3. Load HTS chapters 1 to 97, so a shipment's ordinary rate is looked up by code instead of typed in.
+4. Teach the rate parser the 65 headings it reads as `unread`, and read the annexes cut off at 24,000 characters.
+5. Run the event study on placebo dates, which needs the raw French returns stored, to see what luck looks like here.
+6. Write a new question set for the question box before fixing any of its recorded misses.
 
 ## Licences
 
