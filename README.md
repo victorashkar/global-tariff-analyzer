@@ -92,20 +92,29 @@ Two sets of made-up data are labelled synthetic wherever they appear: the sample
 ```mermaid
 flowchart LR
   subgraph Public sources
-    W[WITS] ; H[USITC HTS] ; F[Federal Register] ; B[World Bank] ; I[IMF IMTS] ; K[French library]
+    W[WITS tariffs] ; H[USITC HTS ch. 99] ; F[Federal Register] ; B[World Bank] ; I[IMF IMTS] ; K[French returns]
   end
-  W & H & F & B & I & K --> R[scripts/refresh.py<br>tariffatlas/sources]
-  R --> D[(data/ + manifest.json)]
-  D --> S[store.py<br>figure + citation]
-  P[programs.json<br>status + quote] --> S
-  S --> A[analysis.py + impact.py]
-  S --> K2[customs/<br>shipment worksheets]
-  S --> T[diversion.py, structure.py, ranking.py]
-  S --> C[corpus.py + retrieval.py + chat.py]
-  R --> E[events.py] --> D
-  S & A & C & K2 & T --> X[Flask app<br>map, pages, CSV]
-  N[Live feeds] --> NW[news.py] --> X
+  W & H & F & B & I & K --> R["scripts/refresh.py<br>tariffatlas/sources/"]
+  R --> E["events.py<br>event study"]
+  R --> D[("data/<br>manifest.json")]
+  E --> D
+  P["programs.py<br>status + quoted notice"] --> S
+  D --> S["store.py<br>figure + citation"]
+  S --> CU["customs/<br>value, duty, fees, drawback"]
+  S --> M["impact.py, analysis.py<br>diversion.py, trade_shift.py<br>terms_of_trade.py, structure.py, ranking.py"]
+  S --> RC["recorded.py<br>IMF imports by partner"]
+  M & RC --> MC["model_check.py<br>model vs record"]
+  D --> MT["significance.py<br>market_tests.py"]
+  S --> Q["corpus.py, retrieval.py<br>chat.py"]
+  L[Live feeds] --> N[news.py]
+  CU & M & RC & MT & Q & N --> X["web/<br>Flask pages, map, CSV"]
+  MC & RC & MT --> RS["scripts/results.py<br>README findings"]
+  X --> SH["scripts/smoke_test.py<br>scripts/screenshots.py"]
 ```
+
+Stored data flows left to right: a download script is the only part that touches the internet (apart from the News
+tab), every page reads the same store, and the scripts on the right check the running app and print the figures quoted
+under Results.
 
 | File | Job |
 |---|---|
