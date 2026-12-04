@@ -48,7 +48,8 @@ def test_rows_keep_their_line_numbers_and_ignore_a_byte_order_mark():
 @pytest.mark.parametrize("raw,message", [
     (b"", "empty"), (b"  \n", "empty"), (b"\xff\xfe\x00", "UTF-8"), (b"origin,price\nCHN,1", "Missing: rate"),
     (b"origin,price,rate\n", "no shipments"), (b"origin,price,rate,price\nCHN,1,5%,2", "appears twice"),
-    (b"origin,price,rate\n" + b"CHN,1,5%\n" * (MAX_ROWS + 1), "the limit is")])
+    (b"origin,price,rate\n" + b"CHN,1,5%\n" * (MAX_ROWS + 1), "the limit is"),
+    (b"orig\x00in,price,rate\nCHN,1,5%\n", "not a readable CSV")])
 def test_unusable_files_are_refused_with_a_reason(raw, message):
     with pytest.raises(ReadingError, match=message):
         read_rows(raw)

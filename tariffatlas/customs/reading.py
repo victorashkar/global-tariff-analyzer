@@ -87,6 +87,8 @@ def read_rows(raw):
             raise ReadingError(["The file is not UTF-8 text. Save it as CSV (UTF-8)."])
     if not raw.strip():
         raise ReadingError(["The file is empty."])
+    if "\x00" in raw:                     # a binary or UTF-16 file; older csv modules raise on it
+        raise ReadingError(["The file is not a readable CSV: it holds NUL bytes. Save it as CSV (UTF-8)."])
     reader = csv.DictReader(io.StringIO(raw), restkey="extra")
     header = [(name or "").strip().lower() for name in reader.fieldnames]
     missing = [name for name in REQUIRED if name not in header]
