@@ -1,6 +1,56 @@
 # Changelog
 
+All changes a user would notice. Versions follow [semantic versioning](https://semver.org/).
+
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-03
+
+First release. A local Flask app, started with `python -m tariffatlas`, that puts three public sources on US tariffs
+side by side (World Bank WITS averages, the USITC tariff schedule's chapter 99 and the Federal Register notices) with
+a source and a retrieval date on every figure, and shows each calculation line by line.
+
+### What it does
+
+- A world map, flat or as a 3D globe, coloured by one of five measures: MFN rate, applied rate, rate on US goods,
+  ordinary US rate and extra US country-wide duty. Countries without a figure are hatched and the reason is given.
+- Country pages: rates for 16 product groups, the chapter 99 headings that name the country with the Federal Register
+  document that supports each status (in force, ended, lapsed), a first-round scenario with uncertainty ranges, and the
+  US imports the IMF recorded from the country.
+- A shipment worksheet: customs value from the sale terms or a first sale, ordinary duty (percentage, per unit or
+  both), chapter 99 duties with the rule that applied, antidumping and countervailing deposits, fees for a formal or
+  informal entry at the fiscal 2027 limits, landed cost, drawback following each proclamation's quoted rule, the same
+  goods from other origins, and what changed since a kept version.
+- Batches of shipments from an uploaded or pasted CSV, with each unreadable row listed with its reason. A synthetic
+  sample is included and labelled.
+- Regional value content under USMCA, KORUS and CAFTA-DR by each method the agreement allows, with the dollars of room
+  or shortfall.
+- Diversion by three methods (single elasticity, two-level CES, SMART), and every origin under its own US duty at once.
+- The optimal tariff of a large importer, the partner's answer, and the patience free trade needs when the game repeats
+  every year.
+- Tariff structure (spread, peaks, a restrictiveness index, escalation, effective protection), a ranking of all
+  countries and a two-country comparison.
+- An event study of 12 US industry portfolios around signed tariff actions, with t, sign and rank tests and Holm and
+  Benjamini-Hochberg corrections.
+- A US imports page: what the US recorded importing from each partner in two years from 2022 to 2025 (IMF).
+- A question box that answers only from the stored sources with a citation on every line (lookups and BM25 search, no
+  language model), live news from the Federal Register, USTR and WTO, and a sources page listing every dataset and gap.
+- CSV export on every result page. Everything except the News tab works offline.
+- `python -m tariffatlas --version` prints the version.
+
+### Measured at this release
+
+From `benchmarks/run.py` and `scripts/results.py` on 2026-12-03 with the stored data:
+
+- The question box answered 37 of 39 answerable questions from an expected source and refused 9 of 11 questions
+  outside the sources; no answer line lacked a citation.
+- Rates charged on all partners are stored for 186 of 235 countries and territories; every missing figure has a stated
+  reason.
+- Recorded US imports rose 4.54% from 2024 to 2025 while the every-origin model, run on today's duties, gives -10.03%;
+  the rank correlation of predicted and recorded change across 57 origins is -0.018 (p = 0.90).
+- The event study on real returns: of 24 averages none is below 5% after either correction.
+
+### Added in the last round before release
 
 - `scripts/screenshots.py` takes the README's screenshots from the running app with headless Chrome; the README
   now also shows the US imports page. The shipment worksheet has an anchor (`#worksheet`).
