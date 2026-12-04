@@ -31,3 +31,14 @@ def test_data_doc_names_every_stored_file_with_its_retrieval_date():
         for path in entry["files"]:
             assert "`%s`" % path in data_doc
         assert entry["retrieved"] in data_doc
+
+
+def test_the_architecture_diagram_names_only_files_that_exist():
+    readme = (ROOT / "README.md").read_text()
+    architecture = readme.split("\n## Architecture\n", 1)[1].split("\n## ", 1)[0]
+    diagram = re.search(r"```mermaid\n(.+?)```", architecture, re.S).group(1)
+    named = set(re.findall(r"[\w/]+\.(?:py|json)|[a-z_]+/(?=<br>|\"|\))", diagram))
+    assert {"store.py", "recorded.py", "model_check.py", "scripts/screenshots.py"} <= named
+    places = [ROOT, ROOT / "tariffatlas", ROOT / "data"]
+    missing = [name for name in named if not any((place / name).exists() for place in places)]
+    assert not missing

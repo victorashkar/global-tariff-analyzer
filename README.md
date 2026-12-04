@@ -12,11 +12,20 @@ investment advice. It contains no employer's work or data.
 
 ## Problem
 
-Since January 2025 the US has added, changed and ended extra import duties many times. Anyone who wants to know what a
-shipment owes today, or where US buyers would turn if one country's duty rose, has to reconcile three sources that do
-not agree: tariff averages that are a year or more old (WITS), a US tariff schedule that keeps printing duties that
-have ended (HTS chapter 99), and the Federal Register notices that say which ones still run. The design is in
-[docs/DESIGN.md](docs/DESIGN.md).
+Since January 2025 the US has added, changed and ended extra import duties many times. Two kinds of people need to
+keep up with them:
+
+- A trade-compliance analyst or customs broker asks: what does this shipment from China owe today, and under which
+  rule is each dollar charged?
+- A business or economics student asks: if one country's duty rose, where would US buyers turn, and did the duties
+  of 2025 change where the US bought?
+
+Answering either means reconciling three public sources that do not agree. Tariff averages (World Bank WITS) are a
+year or more old and leave the extra US duties out. The US tariff schedule (HTS chapter 99) still prints duties that
+have ended. Only the Federal Register notices say which ones still run. Reading them side by side by hand is slow and
+easy to get wrong, and a rate quoted without its source and date cannot be checked against them. This project puts
+the three together, attaches a source and a date to every figure, and shows each calculation line by line so it can be
+checked. It does not classify goods, file entries or forecast. The design is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Approach
 
@@ -92,20 +101,29 @@ Two sets of made-up data are labelled synthetic wherever they appear: the sample
 ```mermaid
 flowchart LR
   subgraph Public sources
-    W[WITS] ; H[USITC HTS] ; F[Federal Register] ; B[World Bank] ; I[IMF IMTS] ; K[French library]
+    W[WITS tariffs] ; H[USITC HTS ch. 99] ; F[Federal Register] ; B[World Bank] ; I[IMF IMTS] ; K[French returns]
   end
-  W & H & F & B & I & K --> R[scripts/refresh.py<br>tariffatlas/sources]
-  R --> D[(data/ + manifest.json)]
-  D --> S[store.py<br>figure + citation]
-  P[programs.json<br>status + quote] --> S
-  S --> A[analysis.py + impact.py]
-  S --> K2[customs/<br>shipment worksheets]
-  S --> T[diversion.py, structure.py, ranking.py]
-  S --> C[corpus.py + retrieval.py + chat.py]
-  R --> E[events.py] --> D
-  S & A & C & K2 & T --> X[Flask app<br>map, pages, CSV]
-  N[Live feeds] --> NW[news.py] --> X
+  W & H & F & B & I & K --> R["scripts/refresh.py<br>tariffatlas/sources/"]
+  R --> E["events.py<br>event study"]
+  R --> D[("data/<br>manifest.json")]
+  E --> D
+  P["programs.py<br>status + quoted notice"] --> S
+  D --> S["store.py<br>figure + citation"]
+  S --> CU["customs/<br>value, duty, fees, drawback"]
+  S --> M["impact.py, analysis.py<br>diversion.py, trade_shift.py<br>terms_of_trade.py, structure.py, ranking.py"]
+  S --> RC["recorded.py<br>IMF imports by partner"]
+  M & RC --> MC["model_check.py<br>model vs record"]
+  D --> MT["significance.py<br>market_tests.py"]
+  S --> Q["corpus.py, retrieval.py<br>chat.py"]
+  L[Live feeds] --> N[news.py]
+  CU & M & RC & MT & Q & N --> X["web/<br>Flask pages, map, CSV"]
+  MC & RC & MT --> RS["scripts/results.py<br>README findings"]
+  X --> SH["scripts/smoke_test.py<br>scripts/screenshots.py"]
 ```
+
+Stored data flows left to right: a download script is the only part that touches the internet (apart from the News
+tab), every page reads the same store, and the scripts on the right check the running app and print the figures quoted
+under Results.
 
 | File | Job |
 |---|---|
@@ -180,6 +198,8 @@ $3,415.7 billion. Imports from China fell 29.7%, from $438.9 billion to $308.4 b
 13.43% to 9.03%. Taiwan rose 73.2% (share 3.56% to 5.90%) and Vietnam 41.9% (4.18% to 5.67%). Mexico rose 5.7% and
 Canada fell 7.2%.
 
+![The US imports page: each partner's share of US imports in 2024 and 2025](docs/screenshots/us_imports.png)
+
 **Does the every-origin model point the same way?** The model puts each origin under its own country-wide US duty in
 force today and predicts the change in its sales to the US. Lined up against the recorded change for the 57 origins
 that sold the US at least $5 billion in 2024:
@@ -226,6 +246,9 @@ Then open http://127.0.0.1:5000. No key and no account are needed. Everything ex
 port 5000 is taken, add `--port 5050`.
 
 Tests: `.venv/bin/python -m pytest`
+
+Screenshots: `.venv/bin/python scripts/screenshots.py` starts the app, opens the pages in headless Chrome and saves the
+images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 
 ## Limitations
 

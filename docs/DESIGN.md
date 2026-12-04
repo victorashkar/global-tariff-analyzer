@@ -33,7 +33,8 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    by a quoted document.
 3. Domain modules, each one idea: `customs/` (value, rates, stacking, deposits, fees, drawback, origin content),
    `impact.py` (first-round price and quantity), `diversion.py` and `trade_shift.py` (where trade moves),
-   `terms_of_trade.py`, `structure.py`, `ranking.py`, `events.py` and `significance.py`, `retrieval.py` and `chat.py`.
+   `terms_of_trade.py`, `structure.py`, `ranking.py`, `events.py` and `significance.py`, `recorded.py` (IMF imports
+   by partner) and `model_check.py` (the diversion model against them), `retrieval.py` and `chat.py`.
 4. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports. The map is vendored D3, so
    nothing is loaded from the internet except the News tab.
 
