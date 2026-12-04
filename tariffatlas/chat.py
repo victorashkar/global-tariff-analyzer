@@ -5,14 +5,11 @@ product group and a direction), answered from the tables, or a search over the s
 texts, answered with quoted sentences. If the sources do not cover enough of the
 question, the answer is that they do not.
 """
-from . import corpus, retrieval
+from . import answers, corpus, retrieval
 from .question import (ADVICE, DRAWBACK, PROPOSED, RATE_QUESTION, CountryNames, partner_charges_us, product_group,
                        program_id)
-from .store import US, WORLD
 
 MIN_COVERAGE = 0.55         # share of the question's weighted words a passage must contain
-DRAWBACK_LAW = {"source": "19 U.S.C. 1313 (drawback)", "url": "https://www.law.cornell.edu/uscode/text/19/1313",
-                "period": "current", "retrieved": ""}
 
 
 class Chatbot:
@@ -43,58 +40,23 @@ class Chatbot:
             programs = [program] if program else list({h["program"]["id"]: h["program"]
                                                        for h in self.store.country_wide(iso)}.values())
             if programs:
-                return self._answer("drawback", [self._drawback_line(p) for p in programs])
+                return self._answer("drawback", [answers.drawback_line(self.store, p) for p in programs])
         if iso and PROPOSED.search(question):
-            lines = self._proposals(iso, name)
+            lines = answers.proposals(self.store, self.countries.pattern_for(iso, name))
             if lines:
                 return self._answer("proposals", lines)
         elif iso and RATE_QUESTION.search(question):
             if self.partner_charges_us(question, name):
-                return self._answer("rates", self._their_rates(iso, self.group(question)))
-            named = self._program_lines(program, iso) if program else []
-            return self._answer("rates", self._us_rates(iso, self.group(question)) + named)
+                return self._answer("rates", answers.their_rates(self.store, iso, self.group(question)))
+            named = answers.program_lines(self.store, program, iso) if program else []
+            return self._answer("rates", answers.us_rates(self.store, iso, self.group(question)) + named)
         if program and not PROPOSED.search(question):
-            return self._answer("program", self._program_lines(program))
+            return self._answer("program", answers.program_lines(self.store, program))
         return self._search(question)
 
     def program(self, question):
         wanted = program_id(question)
         return next(p for p in self.store.programs if p["id"] == wanted) if wanted else None
-
-    def _program_lines(self, program, iso=None):
-        """Status with its evidence, then the headings that set a rate (for one country if given)."""
-        proof = program["evidence"][0]
-        lines = []
-        if iso is None:
-            lines.append({"text": "%s (%s): %s. Scope: %s. The document says: \"%s\". %s"
-                          % (program["name"], program["authority"], program["status"], program["scope"],
-                             proof["quote"], program["note"]),
-                          "citation": corpus.document_citation(self.store.documents[proof["document"]],
-                                                               self.store.manifest["fedreg"]["retrieved"]),
-                          "stage": program["status"], "document": program["id"]})
-        rated = [h for h in self.store.headings if h["program"]["id"] == program["id"]
-                 and h["kind"] in ("additive", "total") and h["program"]["status"] == "in force"
-                 and (iso is None or self.store.applies_to(h, iso) or h["countries"] in ([], ["*"]))]
-        for h in rated[:4]:
-            text = h["description"] if len(h["description"]) < 260 else h["description"][:260] + "..."
-            lines.append({"text": "Heading %s: %s. Rate: %s." % (h["htsno"], text.rstrip("."), h["general"].rstrip(".")),
-                          "citation": self.store.heading_citation(h), "stage": h["program"]["status"],
-                          "document": h["htsno"]})
-        return lines
-
-    def _drawback_line(self, program):
-        """Whether the action's duties can be refunded on export, in the words of its document."""
-        rule = program.get("drawback")
-        if rule is None:
-            return {"text": "The stored documents of %s state no drawback rule. The general drawback law then "
-                            "applies: 99%% of duty on goods exported again can be refunded." % program["name"],
-                    "citation": DRAWBACK_LAW, "stage": program["status"], "document": program["id"]}
-        meaning = {"all": "Drawback is available", "manufacturing": "Only manufacturing drawback is available",
-                   "none": "No drawback is available"}[rule["rule"]]
-        return {"text": "%s for the duties of %s. The document says: \"%s\"." % (meaning, program["name"], rule["quote"]),
-                "citation": corpus.document_citation(self.store.documents[rule["document"]],
-                                                     self.store.manifest["fedreg"]["retrieved"]),
-                "stage": program["status"], "document": rule["document"]}
 
     def _search(self, question):
         proposed = PROPOSED.search(question)
@@ -115,70 +77,6 @@ class Chatbot:
             return self._refuse("The stored sources do not answer that. They cover US tariff documents since "
                                 "January 2025, HTS chapter 99 and WITS tariff averages.")
         return self._answer("search", lines)
-
-    def _us_rates(self, iso, group):
-        store, lines = self.store, []
-        wide = store.country_wide(iso)
-        for h in wide:
-            rule = ("%g points on top of the ordinary rate" % h["points"] if h["kind"] == "additive"
-                    else "%g%% in total, absorbing the ordinary rate" % h["points"])
-            lines.append({"text": "US duty on goods of %s: %s under heading %s, %s (%s). Exemption lists apply."
-                          % (store.name(iso), rule, h["htsno"], h["program"]["name"], h["program"]["status"]),
-                          "citation": store.heading_citation(h), "stage": h["program"]["status"],
-                          "document": h["htsno"]})
-        if not wide:
-            cite = {"source": "USITC HTS chapter 99, %s" % store.release["title"],
-                    "url": "https://hts.usitc.gov/", "period": store.release["title"],
-                    "retrieved": store.manifest["hts"]["retrieved"]}
-            lines.append({"text": "No live country-wide chapter 99 heading in the stored schedule names %s. "
-                                  "Product-list duties can still apply." % store.name(iso),
-                          "citation": cite, "stage": "in force", "document": "hts"})
-        lines.append(self._wits_line(US, iso, group))
-        others = [h for h in store.headings_for(iso) if h not in wide and h["program"]["status"] == "in force"]
-        if others:
-            lines.append({"text": "%d more live headings name %s for listed products, for example %s (%s: %s)."
-                          % (len(others), store.name(iso), others[0]["htsno"], others[0]["program"]["name"],
-                             others[0]["general"]),
-                          "citation": store.heading_citation(others[0]), "stage": "in force",
-                          "document": others[0]["htsno"]})
-        return lines
-
-    def _their_rates(self, iso, group):
-        return [self._wits_line(iso, US, group), self._wits_line(iso, WORLD, group)]
-
-    def _wits_line(self, reporter, partner, group):
-        store = self.store
-        table = store.table(reporter, partner)
-        who = "%s tariff on goods from %s" % (store.name(reporter), store.name(partner))
-        wanted = group or "All Products"
-        row = table.rows.get(wanted) if table else None
-        if row is None or (row["ahs_weighted"] is None and row["mfn_weighted"] is None):
-            reason = store.gap(reporter, partner) or "no average is published for %s" % wanted
-            return {"text": "%s, %s: no figure. %s." % (who, wanted, reason[:1].upper() + reason[1:]),
-                    "citation": {"source": "World Bank WITS", "url": "https://wits.worldbank.org",
-                                 "period": "", "retrieved": store.manifest["wits"]["retrieved"]},
-                    "stage": "gap", "document": "wits"}
-        parts = ["%s %.2f%%" % (label, row[f]) for label, f in
-                 (("applied (trade-weighted)", "ahs_weighted"), ("MFN (trade-weighted)", "mfn_weighted"))
-                 if row[f] is not None]
-        tail = (" Ordinary rates only; chapter 99 duties are extra." if reporter == US else
-                " Duties announced after %d, including retaliation, are not in it." % table.year)
-        return {"text": "%s, %s, %d: %s.%s" % (who, wanted, table.year, ", ".join(parts), tail),
-                "citation": store.citation(table), "stage": "statistics", "document": "wits"}
-
-    def _proposals(self, iso, name):
-        pattern = self.countries.pattern_for(iso, name)
-        retrieved = self.store.manifest["fedreg"]["retrieved"]
-        lines = []
-        for document in sorted(self.store.documents.values(), key=lambda d: d["publication_date"], reverse=True):
-            if corpus.stage(document) != "proposed or under review" or not pattern.search(document["title"]):
-                continue
-            closes = document.get("comments_close_on")
-            lines.append({"text": "%s: %s%s" % (document["publication_date"], document["title"],
-                                               " Comments close %s." % closes if closes else ""),
-                          "citation": corpus.document_citation(document, retrieved),
-                          "stage": "proposed or under review", "document": document["document_number"]})
-        return lines[:4]
 
     @staticmethod
     def _answer(intent, lines):
