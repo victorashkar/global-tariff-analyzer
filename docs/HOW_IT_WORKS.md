@@ -215,6 +215,10 @@ There is no language model. Steps:
 
 It quotes sentences. It can miss a question whose words differ from the documents' words.
 
+In the code, step 2 is `question.py`, step 3 builds its lines in `answers.py`, and `chat.py` tries the lookups in a
+fixed order (drawback, proposals, rates, a named tariff action) before falling back to the search. A question with
+"proposed" in it never gets a rate answer: if no proposal names the country, the search looks only at proposals.
+
 ## 11. The news tab
 
 Three free feeds are read separately with a short time limit. Each shows live, cached, stale or error. A failing feed

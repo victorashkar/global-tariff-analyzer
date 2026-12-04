@@ -116,7 +116,7 @@ flowchart LR
   S --> RC["recorded.py<br>IMF imports by partner"]
   M & RC --> MC["model_check.py<br>model vs record"]
   D --> MT["significance.py<br>market_tests.py"]
-  S --> Q["corpus.py, retrieval.py<br>chat.py"]
+  S --> Q["corpus.py, retrieval.py<br>question.py, answers.py, chat.py"]
   L[Live feeds] --> N[news.py]
   CU & M & RC & MT & Q & N --> X["web/<br>Flask pages, map, CSV"]
   MC & RC & MT --> RS["scripts/results.py<br>README findings"]
@@ -142,7 +142,7 @@ under Results.
 | `model_check.py` | the every-origin model against recorded imports: rank correlation and direction |
 | `events.py` | event study |
 | `significance.py`, `market_tests.py` | p-values, rank tests, corrections; the stored study put through them |
-| `retrieval.py`, `chat.py` | BM25 search and the question box |
+| `retrieval.py`, `question.py`, `answers.py`, `chat.py` | BM25 search; reading a question; the cited answer lines; the question box, which picks the first rule that answers |
 | `news.py` | live feeds and their states |
 | `web/` | one blueprint per subject, map (vendored D3), exports |
 
