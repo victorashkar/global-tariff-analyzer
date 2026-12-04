@@ -12,11 +12,20 @@ investment advice. It contains no employer's work or data.
 
 ## Problem
 
-Since January 2025 the US has added, changed and ended extra import duties many times. Anyone who wants to know what a
-shipment owes today, or where US buyers would turn if one country's duty rose, has to reconcile three sources that do
-not agree: tariff averages that are a year or more old (WITS), a US tariff schedule that keeps printing duties that
-have ended (HTS chapter 99), and the Federal Register notices that say which ones still run. The design is in
-[docs/DESIGN.md](docs/DESIGN.md).
+Since January 2025 the US has added, changed and ended extra import duties many times. Two kinds of people need to
+keep up with them:
+
+- A trade-compliance analyst or customs broker asks: what does this shipment from China owe today, and under which
+  rule is each dollar charged?
+- A business or economics student asks: if one country's duty rose, where would US buyers turn, and did the duties
+  of 2025 change where the US bought?
+
+Answering either means reconciling three public sources that do not agree. Tariff averages (World Bank WITS) are a
+year or more old and leave the extra US duties out. The US tariff schedule (HTS chapter 99) still prints duties that
+have ended. Only the Federal Register notices say which ones still run. Reading them side by side by hand is slow and
+easy to get wrong, and a rate quoted without its source and date cannot be checked against them. This project puts
+the three together, attaches a source and a date to every figure, and shows each calculation line by line so it can be
+checked. It does not classify goods, file entries or forecast. The design is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Approach
 
