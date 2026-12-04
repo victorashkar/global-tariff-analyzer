@@ -78,6 +78,14 @@ def read_entry(fields):
     return entry
 
 
+def without_blank(row, blank):
+    """The row without its unnamed columns; "unnamed" holds whatever was written in them."""
+    written = [(row.pop(key) or "").strip() for key in blank]
+    if any(written):
+        row["unnamed"] = [text for text in written if text]
+    return row
+
+
 def read_rows(raw):
     """[(line number, {column: text})] from CSV bytes or text. Raises ReadingError when it is not a usable table."""
     if isinstance(raw, bytes):
@@ -94,12 +102,15 @@ def read_rows(raw):
     missing = [name for name in REQUIRED if name not in header]
     if missing:
         raise ReadingError(["The first line must name the columns. Missing: %s." % ", ".join(missing)])
-    repeated = sorted({name for name in header if header.count(name) > 1})
+    repeated = sorted({name for name in header if name and header.count(name) > 1})
     if repeated:
         raise ReadingError(["The column %r appears twice." % repeated[0]])
-    reader.fieldnames = header
+    # A spreadsheet saved as CSV often ends each line with empty columns that have no name. Each gets a key no
+    # column name can equal, so they do not count as repeated, and is then dropped from the row.
+    blank = [(None, i) for i, name in enumerate(header) if not name]
+    reader.fieldnames = [name or (None, i) for i, name in enumerate(header)]
     try:
-        rows = [(reader.line_num, row) for row in reader]
+        rows = [(reader.line_num, without_blank(row, blank)) for row in reader]
     except csv.Error as exc:
         raise ReadingError(["The file is not a readable CSV: %s." % exc])
     if not rows:

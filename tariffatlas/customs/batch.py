@@ -39,6 +39,8 @@ def assess_file(store, raw):
         try:
             if row.get("extra"):
                 raise ReadingError(["The row has more cells than the header."])
+            if row.get("unnamed"):
+                raise ReadingError(["The row has a value in a column with no name."])
             assessed.append(Assessed(line, reference, assess_text(store, row)))
         except ReadingError as exc:
             rejected.append(Rejected(line, reference, exc.problems))

@@ -47,3 +47,9 @@ def test_deposits_count_in_the_duty_rate_of_their_origin(store):
     assessed, _ = batch.assess_file(store, "origin,price,rate,transport,antidumping\nCHN,10000,Free,air,30\n")
     (china,) = batch.by_origin(assessed)
     assert (china["chapter_99"], china["deposits"]) == (1250, 3000) and china["rate"] == pytest.approx(0.425)
+
+
+def test_a_row_with_a_value_under_a_blank_column_name_is_still_reported(store):
+    assessed, rejected = batch.assess_file(store, "origin,price,rate,,\nCHN,1000,Free,,\nJPN,1000,Free,x,\n")
+    assert [a.line for a in assessed] == [2]
+    assert [(r.line, r.problems) for r in rejected] == [(3, ["The row has a value in a column with no name."])]

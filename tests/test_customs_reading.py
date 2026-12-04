@@ -64,3 +64,10 @@ def test_deposit_rates_are_read_as_percentages():
 def test_the_entry_type_is_read_whatever_its_case():
     assert read_entry(dict(GOOD, entry_type="Informal  by cbp")).entry_type == "informal by CBP"
     assert read_entry(GOOD).entry_type == "formal"
+
+
+def test_empty_columns_a_spreadsheet_adds_at_the_end_are_ignored():
+    rows = read_rows(b"origin,price,rate,,\nCHN,1,5%,,\nJPN,2,Free,,\n")
+    assert [(line, row["origin"], row["price"]) for line, row in rows] == [(2, "CHN", "1"), (3, "JPN", "2")]
+    with pytest.raises(ReadingError, match="appears twice"):
+        read_rows(b"origin,price,rate,price,,\nCHN,1,5%,2,,\n")
