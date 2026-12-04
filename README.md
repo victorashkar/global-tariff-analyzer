@@ -1,5 +1,7 @@
 # Global Tariff Analyzer
 
+[![CI](https://github.com/victorashkar/global-tariff-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/victorashkar/global-tariff-analyzer/actions/workflows/ci.yml)
+
 A web app about tariffs, with a world map (2D, or a 3D globe you can turn). Click a country to see the tariffs it
 charges, the US tariffs on it, and an estimate of first-round effects. Enter a shipment, or load a file of shipments, to
 see the duty owed step by step. Every figure carries its source, its period and the date it was retrieved. Where a figure
@@ -246,6 +248,8 @@ Then open http://127.0.0.1:5000. No key and no account are needed. Everything ex
 port 5000 is taken, add `--port 5050`.
 
 Tests: `.venv/bin/python -m pytest`
+
+Version: `.venv/bin/python -m tariffatlas --version` prints it; changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 Screenshots: `.venv/bin/python scripts/screenshots.py` starts the app, opens the pages in headless Chrome and saves the
 images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).

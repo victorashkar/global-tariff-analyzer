@@ -42,3 +42,14 @@ def test_the_architecture_diagram_names_only_files_that_exist():
     places = [ROOT, ROOT / "tariffatlas", ROOT / "data"]
     missing = [name for name in named if not any((place / name).exists() for place in places)]
     assert not missing
+
+
+def test_the_readme_opens_with_the_badge_of_the_ci_workflow_that_runs_on_push_and_pull_request():
+    readme = (ROOT / "README.md").read_text().splitlines()
+    badge = re.fullmatch(r"\[!\[CI\]\((\S+)/actions/workflows/([\w.]+)/badge\.svg\)\]\(\1/actions/workflows/\2\)",
+                         readme[2])
+    assert readme[0] == "# Global Tariff Analyzer" and badge
+    assert badge.group(1) == "https://github.com/victorashkar/global-tariff-analyzer"
+    workflow = (ROOT / ".github" / "workflows" / badge.group(2)).read_text()
+    triggers = re.search(r"^on: \[(.+)\]$", workflow, re.M).group(1)
+    assert {"push", "pull_request"} <= {t.strip() for t in triggers.split(",")}
