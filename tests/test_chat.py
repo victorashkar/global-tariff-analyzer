@@ -106,3 +106,16 @@ def test_drawback_questions_quote_the_rule_of_the_action(bot, question, words):
     answer = bot.ask(question)
     assert answer["intent"] == "drawback" and words in answer["lines"][0]["text"]
     assert all(line["citation"]["url"] for line in answer["lines"])
+
+
+def test_drawback_with_no_action_on_the_country_falls_through_to_its_rates(bot):
+    # No country-wide chapter 99 heading names Aruba, so there is no action whose drawback rule to quote.
+    answer = bot.ask("Drawback on duties on goods from Aruba?")
+    assert answer["intent"] == "rates" and documents(answer) == ["hts", "wits"]
+
+
+def test_proposed_with_no_titled_proposal_searches_proposals_only(bot):
+    # No proposal title names Switzerland; the rate rule must not answer a question about proposals.
+    answer = bot.ask("What tariff is proposed for Switzerland?")
+    assert answer["intent"] == "search"
+    assert {line["stage"] for line in answer["lines"]} == {"proposed or under review"}
