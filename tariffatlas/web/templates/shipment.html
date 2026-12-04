@@ -32,7 +32,7 @@
 <p class="small">The lists of headings belong to the origin last assessed. After changing the origin, press Assess once to refresh them.</p>
 {% if problems %}<div class="error" role="alert"><p>The shipment could not be assessed:</p><ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
 {% if result %}
-<section aria-live="polite"><h2>Worksheet</h2>
+<section id="worksheet" aria-live="polite"><h2>Worksheet</h2>
 {% if example %}<p class="note">This is an invented example. Change any field above.</p>{% endif %}
 <p>Owed: <strong>{{ result.owed|dollars }}</strong> on an entered value of {{ result.entered_value|dollars }}. Duty alone is {{ (result.effective_rate * 100)|pct }} of the value. Landed cost: <strong>{{ result.landed_cost|dollars }}</strong>.</p>
 {{ chart|safe }}

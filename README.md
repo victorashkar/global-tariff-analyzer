@@ -180,6 +180,8 @@ $3,415.7 billion. Imports from China fell 29.7%, from $438.9 billion to $308.4 b
 13.43% to 9.03%. Taiwan rose 73.2% (share 3.56% to 5.90%) and Vietnam 41.9% (4.18% to 5.67%). Mexico rose 5.7% and
 Canada fell 7.2%.
 
+![The US imports page: each partner's share of US imports in 2024 and 2025](docs/screenshots/us_imports.png)
+
 **Does the every-origin model point the same way?** The model puts each origin under its own country-wide US duty in
 force today and predicts the change in its sales to the US. Lined up against the recorded change for the 57 origins
 that sold the US at least $5 billion in 2024:
@@ -226,6 +228,9 @@ Then open http://127.0.0.1:5000. No key and no account are needed. Everything ex
 port 5000 is taken, add `--port 5050`.
 
 Tests: `.venv/bin/python -m pytest`
+
+Screenshots: `.venv/bin/python scripts/screenshots.py` starts the app, opens the pages in headless Chrome and saves the
+images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 
 ## Limitations
 
