@@ -76,7 +76,8 @@ def test_a_pasted_table_works_like_a_file(browser):
 
 
 @pytest.mark.parametrize("raw,message", [(b"", "empty"), (b"a,b\n1,2\n", "Missing: origin, price, rate"),
-                                         (b"\xff\xfe", "UTF-8")])
+                                         (b"\xff\xfe", "UTF-8"),
+                                         (b"orig\x00in,price,rate\nCHN,1,Free\n", "not a readable CSV")])
 def test_unusable_uploads_give_a_message(browser, raw, message):
     assert message in upload(browser, raw)
     assert message in upload(browser, raw, "/export/shipments.csv", status=400)

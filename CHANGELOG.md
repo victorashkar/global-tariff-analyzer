@@ -6,6 +6,10 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 - The README has two new sections: "What I learned", with the figures from this code behind each lesson, and
   "Next steps", the six most useful items from the roadmap.
+- A shipments file with a NUL byte in its first line (a binary or UTF-16 file) now gets a message on the page; it
+  used to give a server error.
+- Empty unnamed columns at the end of each line, as a spreadsheet often saves them, no longer refuse the whole file
+  with "The column '' appears twice". A row with a value under a column with no name is listed as not assessed.
 
 ## [1.0.0] - 2026-12-03
 

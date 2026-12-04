@@ -48,7 +48,8 @@ def test_rows_keep_their_line_numbers_and_ignore_a_byte_order_mark():
 @pytest.mark.parametrize("raw,message", [
     (b"", "empty"), (b"  \n", "empty"), (b"\xff\xfe\x00", "UTF-8"), (b"origin,price\nCHN,1", "Missing: rate"),
     (b"origin,price,rate\n", "no shipments"), (b"origin,price,rate,price\nCHN,1,5%,2", "appears twice"),
-    (b"origin,price,rate\n" + b"CHN,1,5%\n" * (MAX_ROWS + 1), "the limit is")])
+    (b"origin,price,rate\n" + b"CHN,1,5%\n" * (MAX_ROWS + 1), "the limit is"),
+    (b"orig\x00in,price,rate\nCHN,1,5%\n", "not a readable CSV")])
 def test_unusable_files_are_refused_with_a_reason(raw, message):
     with pytest.raises(ReadingError, match=message):
         read_rows(raw)
@@ -63,3 +64,10 @@ def test_deposit_rates_are_read_as_percentages():
 def test_the_entry_type_is_read_whatever_its_case():
     assert read_entry(dict(GOOD, entry_type="Informal  by cbp")).entry_type == "informal by CBP"
     assert read_entry(GOOD).entry_type == "formal"
+
+
+def test_empty_columns_a_spreadsheet_adds_at_the_end_are_ignored():
+    rows = read_rows(b"origin,price,rate,,\nCHN,1,5%,,\nJPN,2,Free,,\n")
+    assert [(line, row["origin"], row["price"]) for line, row in rows] == [(2, "CHN", "1"), (3, "JPN", "2")]
+    with pytest.raises(ReadingError, match="appears twice"):
+        read_rows(b"origin,price,rate,price,,\nCHN,1,5%,2,,\n")
