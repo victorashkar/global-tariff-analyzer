@@ -4,6 +4,9 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The README has two new sections: "What I learned", with the figures from this code behind each lesson, and
+  "Next steps", the six most useful items from the roadmap.
+
 ## [1.0.0] - 2026-12-03
 
 First release. A local Flask app, started with `python -m tariffatlas`, that puts three public sources on US tariffs
