@@ -1,0 +1,26 @@
+name: tariff_history
+version: "1.0.0"
+config-version: 2
+profile: tariff_history
+
+model-paths: ["models"]
+snapshot-paths: ["snapshots"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target"]
+
+# Paths are read by DuckDB from the directory dbt runs in (warehouse/). scripts/warehouse.py passes
+# absolute paths, and the tests pass the paths of their hand-made refreshes.
+vars:
+  data_dir: "../data"
+  history_dir: "../data/history"
+  # changes_between: blank means the first and the last date in the history.
+  start_date: ""
+  end_date: ""
+
+models:
+  tariff_history:
+    +materialized: view
+    marts:
+      +materialized: table

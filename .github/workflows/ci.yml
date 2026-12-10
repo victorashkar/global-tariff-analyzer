@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           activate-environment: true
-      - run: uv pip install -r requirements.txt
+      - run: uv pip install -r requirements.txt -r warehouse/requirements.txt
       - run: python --version
       - run: python -m pytest -q
       - name: JavaScript syntax
@@ -23,5 +23,9 @@ jobs:
           node --check tariffatlas/web/static/news.js
       - name: Start the app and request its pages
         run: python scripts/smoke_test.py
+      - name: dbt build and tests rebuild the committed history exactly
+        run: |
+          python scripts/warehouse.py
+          git diff --exit-code data/history
       - name: Benchmark
         run: python benchmarks/run.py

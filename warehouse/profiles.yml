@@ -1,0 +1,8 @@
+tariff_history:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      # A scratch file: it is rebuilt from data/history/ on every run, so it is never kept.
+      path: "{{ env_var('TARIFF_WAREHOUSE_DB', 'target/history.duckdb') }}"
+      threads: 1

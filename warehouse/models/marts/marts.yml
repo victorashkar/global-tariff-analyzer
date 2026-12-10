@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: changes_between
+    description: >
+      Headings added, ended, re-rated, with a new status or new countries, and ordinary lines added, ended or
+      with new rate text, between the vars start_date and end_date.
+    columns:
+      - name: part
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['chapter 99', 'ordinary']
+      - name: change
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['added', 'ended', 're-rated', 'new status', 'new countries', 'rate text changed']
+      - name: htsno
+        data_tests: [not_null]

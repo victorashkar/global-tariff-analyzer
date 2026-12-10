@@ -1,0 +1,27 @@
+version: 2
+
+sources:
+  - name: stored
+    description: The files scripts/refresh.py writes under data/. DuckDB reads them where they are; nothing is copied.
+    tables:
+      - name: manifest
+        description: data/manifest.json, one entry per dataset with the date it was retrieved.
+        meta:
+          external_location: "read_json('{{ var('data_dir') }}/manifest.json')"
+      - name: chapter99
+        description: data/hts/chapter99.json, the HTS release and its 9903 headings with the parsed rate.
+        meta:
+          external_location: "read_json('{{ var('data_dir') }}/hts/chapter99.json')"
+      - name: programs
+        description: data/programs.json, each tariff action's ranges of headings and its status, with the quoted documents.
+        meta:
+          external_location: "read_json('{{ var('data_dir') }}/programs.json', format = 'array')"
+      - name: chapters
+        description: data/hts/chapters.jsonl, HTS chapters 1 to 97, one line of the schedule per row.
+        meta:
+          external_location: "read_json('{{ var('data_dir') }}/hts/chapters.jsonl', format = 'newline_delimited')"
+      - name: wits
+        description: data/wits/tariffs.csv, WITS averages by reporter, partner and product group.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/wits/tariffs.csv', header = true, all_varchar = true)
