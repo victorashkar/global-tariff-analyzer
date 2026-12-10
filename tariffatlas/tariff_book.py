@@ -207,6 +207,18 @@ class TariffBook:
         """[(product group, trade, listed, conditional)] in dollars; see exempt_trade.sql."""
         return self._rows("exempt_trade.sql", partner=partner, year=year, heading=heading)
 
+    def lifted_lists(self):
+        """[(lifted heading, hts_prefix, condition_text)] of every list entry down to 8 digits; see lifted_lists.sql."""
+        return self._rows("lifted_lists.sql")
+
+    def subheadings(self):
+        """[8-digit code] of every subheading in chapters 1 to 97."""
+        return [row[0] for row in self._rows("subheadings.sql")]
+
+    def wits_groups(self):
+        """[(first chapter, last chapter, product group)] as in schema.sql."""
+        return self._rows("wits_groups.sql")
+
     def counts(self):
         names = ("lines", "statistical_lines", "rate_lines", "special_rates")
         return dict(zip(names, self._rows("counts.sql")[0]))

@@ -6,9 +6,9 @@ its tests and its part of HOW_IT_WORKS.md.
 ## 1. Data the results wait for
 - The share of Canadian and Mexican imports entered under USMCA. Heading 9903.05.93 (and 9903.05.94 for Mexico) frees
   those goods by a condition, not a list, so it is now the widest range left in their scenarios.
-- The full run of the trade DAG: US imports by code from the 224 partners not fetched yet, so that their scenarios
-  and diversion pages use the exemption lists instead of the coverage assumption. The DAG is there; the run takes
-  hours because of the throttle.
+- The full run of the trade DAG: US imports by code from the 224 partners not fetched yet, then the Spark job, so
+  that their scenarios and diversion pages use the exemption lists instead of the coverage assumption. The DAG and
+  the job are there; the run takes hours because of the throttle.
 - The annexes of long Federal Register documents, now cut at 24,000 characters.
 - WITS bound rates and the share of duty-free lines (the distance between bound and applied rates is room to raise them).
 - Partner measures against the US from WTO notifications.
@@ -24,8 +24,10 @@ its tests and its part of HOW_IT_WORKS.md.
   arrival fees on carriers.
 
 ## 3. Models
-- Taiwan and the other countries without a WITS table in the every-origin scenario. Their recorded US imports are
-  now stored (IMF, totals only); the scenario still needs them by product group.
+- The other countries without a WITS table in the every-origin scenario (Taiwan has joined). They need their US
+  imports by code from the trade DAG; the Spark job then gives them product groups.
+- Taiwan's own tariff averages by group, from its trade by code and the ordinary rate of each code, instead of the
+  US MFN average over all origins.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
@@ -42,6 +44,12 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Covered shares for every partner with trade by code, as a PySpark job in local mode
+(`tariffatlas/spark/covered_shares.py`): 6-digit trade split over 8-digit subheadings, the lists of notes 50 and 52
+joined by prefix, imports, listed and conditional dollars and the covered share per partner and WITS group in
+`data/comtrade/covered_shares.csv`, equal to the SQLite query to the dollar. The scenarios, the ranking and both
+diversion pages read it for every partner with a row and say when one has none; Taiwan joins the every-origin
+scenario and has a diversion page from its imports by code, at the US MFN rate of each group.
 US imports by 6-digit code for every partner as an Airflow DAG (`airflow/dags/refresh_trade.py`): one task per
 partner with six retries and a doubling wait, the per-call cache so a rerun asks only for what is missing, a merge
 that lists the partners that never came in `data/comtrade/gaps.csv` with their reasons, then the manifest and the

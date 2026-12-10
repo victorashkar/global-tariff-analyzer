@@ -14,7 +14,12 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           activate-environment: true
-      - run: uv pip install -r requirements.txt -r warehouse/requirements.txt -r airflow/requirements.txt
+      # PySpark runs the covered-shares job in local mode inside the tests; Spark 4 needs Java 17 or 21.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: uv pip install -r requirements.txt -r warehouse/requirements.txt -r airflow/requirements.txt -r spark/requirements.txt
       - run: python --version
       - run: python -m pytest -q
       - name: JavaScript syntax

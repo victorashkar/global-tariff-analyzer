@@ -1,7 +1,7 @@
 """Turns the stored figures for one country into a scenario, its effects and who is exposed."""
 from . import impact
 from .customs.stacking import SECTION_232_EXCEPTION, named_exceptions
-from .store import US
+from .store import US, WORLD
 
 # Which French-library industry makes, sells or uses each WITS product group in the US.
 # This mapping is an assumption of the project: WITS groups and industry portfolios
@@ -67,29 +67,32 @@ def excepted_groups(heading):
                       "section 232 duties instead" % number}
 
 
-def code_coverage(store, iso3, heading):
-    """{product group: shares} of the heading's reach, from US imports by HTS code and notes 50 and 52.
+# Share of the trade on a conditional list taken to meet the condition where no range is drawn (the
+# diversion pages): the centre of impact.US_IMPORTS["condition_met"].
+CONDITION_MET = impact.US_IMPORTS["condition_met"].mid
 
-    For each WITS group with code-level trade: cover_high, the share left once the lists that the
-    code alone decides are taken out, and cover_low, the share left if every conditional list
-    (civil aircraft, pharmaceutical use, USMCA) were met as well. {} when no trade is stored.
+
+def code_coverage(store, iso3, heading):
+    """{product group: shares} of the heading's reach, from data/comtrade/covered_shares.csv.
+
+    That file is written by the Spark job tariffatlas/spark/covered_shares.py from US imports by HTS code and
+    the lists of notes 50 and 52. For each group: cover_high, the share left once the lists that the code
+    alone decides are taken out, and cover_low, the share left if every conditional list (civil aircraft,
+    pharmaceutical use, USMCA) were met as well. {} when the file has no row for this partner and heading:
+    then the flat coverage assumption applies.
     """
-    year = store.code_trade_year(iso3)
-    if heading is None or year is None:
+    if heading is None:
         return {}
-    cache = getattr(store, "coverage_cache", None)        # the stored data never change while the app runs
-    key = (iso3, year, heading["htsno"])
-    if cache is not None and key in cache:
-        return cache[key]
-    out = {}
-    for group, trade, listed, conditional in store.book.exempt_trade(iso3, year, heading["htsno"]):
-        if trade > 0:
-            high = 1 - listed / trade
-            out[group] = {"cover_high": high, "cover_low": max(0.0, high - conditional / trade),
-                          "code_trade": trade, "code_year": year}
-    if cache is not None:
-        cache[key] = out
-    return out
+    return {group: {"cover_high": row["covered_share"], "cover_low": row["covered_share_if_conditions_met"],
+                    "code_trade": row["imports_usd"], "code_year": row["year"]}
+            for group, row in store.covered_shares(iso3, heading["htsno"]).items()}
+
+
+def covered(group, coverage):
+    """(share of the group the duty reaches, where it comes from) at the central condition_met."""
+    if "cover_high" in group:
+        return impact.group_coverage(group, coverage, CONDITION_MET), "trade by code"
+    return coverage, "assumed"
 
 
 def build_groups(table, kind, points, excepted=None, cover=None):
@@ -110,6 +113,45 @@ def build_groups(table, kind, points, excepted=None, cover=None):
                            "old_rate": rate / 100, "extra_rate": extra / 100,
                            "extra_points": extra, "measure": measure, **cover.get(row["group"], {})})
     return groups, skipped
+
+
+def groups_from_code_trade(store, iso3, kind, points, excepted=None, cover=None):
+    """(groups, skipped) for a partner with no usable WITS table, from its covered shares by code.
+
+    The imports of each group are its US imports by 6-digit code (UN Comtrade) added up by the Spark job. WITS
+    has no tariff average for the partner, so its old rate is the US MFN rate of the group weighted by imports
+    from all origins (WITS, US imports from the world): right for a partner with no US trade agreement, such as
+    Taiwan, whose goods pay the MFN rate."""
+    excepted, cover = excepted or {}, cover or {}
+    groups, skipped = [], []
+    for row in store.table(US, WORLD).products():
+        rate = row["mfn_weighted"] if row["mfn_weighted"] is not None else row["mfn_simple"]
+        shares = cover.get(row["group"])
+        if row["group"] in excepted:
+            skipped.append((row["group"], excepted[row["group"]]))
+        elif not shares:
+            skipped.append((row["group"], "no trade by code"))
+        elif rate is None:
+            skipped.append((row["group"], "no US MFN average reported"))
+        else:
+            extra = impact.effective_extra(points, kind, rate)
+            groups.append({"group": row["group"], "imports": shares["code_trade"], "old_rate": rate / 100,
+                           "extra_rate": extra / 100, "extra_points": extra, "measure": "US MFN, all origins",
+                           **shares})
+    return groups, skipped
+
+
+def inbound_groups(store, iso3, kind, points, excepted=None):
+    """(groups, skipped, source) of US imports from one partner, with the covered shares of its country-wide
+    heading where the Spark job wrote them. source is "WITS" when the partner's WITS table has rates, "trade by
+    code" when it has none but covered shares exist, and None (with no groups) when it has neither."""
+    cover = code_coverage(store, iso3, default_heading(store, iso3))
+    table = store.table(US, iso3)
+    if table is not None and table.has_rates:
+        return build_groups(table, kind, points, excepted, cover) + ("WITS",)
+    if cover:
+        return groups_from_code_trade(store, iso3, kind, points, excepted, cover) + ("trade by code",)
+    return [], [], None
 
 
 def total_sales(table):

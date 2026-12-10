@@ -9,11 +9,12 @@ from . import history, programs
 from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
 from .paths import DATA
-from .sources import adcvd, notes, wits
+from .sources import adcvd, comtrade, notes, wits
 
 US = "USA"
 WORLD = "WLD"
 RATE_FIELDS = ("ahs_simple", "ahs_weighted", "mfn_simple", "mfn_weighted")
+COVERED_FIELDS = ("imports_usd", "listed_usd", "conditional_usd", "covered_share", "covered_share_if_conditions_met")
 
 
 def _csv(path):
@@ -66,10 +67,11 @@ class Store:
         trade = data / "comtrade" / "us_imports_hs6.csv"
         rows = [dict(r, year=int(r["year"]), value_usd=float(r["value_usd"])) for r in _csv(trade)] if trade.exists() else []
         self.book.add_trade(rows)
-        self.trade_years = {}
-        self.coverage_cache = {}
-        for row in rows:
-            self.trade_years[row["partner"]] = max(row["year"], self.trade_years.get(row["partner"], 0))
+        self.covered = defaultdict(dict)
+        shares = data / "comtrade" / "covered_shares.csv"
+        for row in _csv(shares) if shares.exists() else []:
+            self.covered[row["partner"], row["heading"]][row["product_group"]] = {
+                "year": int(row["year"]), **{f: float(row[f]) for f in COVERED_FIELDS}}
         self.economy = {r["iso3"]: r for r in _csv(data / "worldbank" / "economy.csv")}
         self.gaps = {(g["reporter"], g["partner"]): g["reason"] for g in _csv(data / "wits" / "gaps.csv")}
         self.tables = self._tables(_csv(data / "wits" / "tariffs.csv"))
@@ -152,9 +154,21 @@ class Store:
                 "url": table.url, "period": str(table.year),
                 "retrieved": self.manifest["wits"]["retrieved"]}
 
-    def code_trade_year(self, iso3):
-        """The year of the US imports from this partner stored by HTS code, or None."""
-        return self.trade_years.get(iso3)
+    def covered_shares(self, iso3, heading):
+        """{product group: {year, imports_usd, listed_usd, conditional_usd, covered_share,
+        covered_share_if_conditions_met}} of US imports from this partner under this heading, as the Spark job
+        tariffatlas/spark/covered_shares.py wrote them to data/comtrade/covered_shares.csv; {} when it has no row."""
+        return self.covered.get((iso3, heading), {})
+
+    def covered_partners(self):
+        """The partners data/comtrade/covered_shares.csv has rows for."""
+        return sorted({partner for partner, _ in self.covered})
+
+    def covered_citation(self, iso3, year):
+        return {"source": "UN Comtrade, US imports from %s by 6-digit HS code, matched to the lists of US notes 50 "
+                          "and 52 by tariffatlas/spark/covered_shares.py" % self.name(iso3),
+                "url": comtrade.PAGE, "period": str(year),
+                "retrieved": self.manifest.get("comtrade", {}).get("retrieved", "")}
 
     # -- HTS chapter 99 -----------------------------------------------------
     def applies_to(self, heading, iso3):

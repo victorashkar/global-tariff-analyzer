@@ -10,7 +10,10 @@ def test_markets_use_the_stored_tables(store):
     metals = markets["Metals"]
     assert metals.target == row["import_kusd"] * 1000
     assert metals.target + metals.rest == pytest.approx(world["import_kusd"] * 1000)
-    assert metals.extra == pytest.approx(0.05)
+    # China's covered share of Metals from trade by code replaces the 50% passed in: high - 0.5 x (high - low).
+    shares = store.covered_shares("CHN", "9903.05.31")["Metals"]
+    reach = shares["covered_share"] - 0.5 * (shares["covered_share"] - shares["covered_share_if_conditions_met"])
+    assert metals.extra == pytest.approx(0.10 * reach) and 0 < reach < 1
     average = (metals.target * metals.target_rate + metals.rest * metals.rest_rate) / (metals.target + metals.rest)
     assert average == pytest.approx(world["ahs_weighted"] / 100)
 
@@ -37,8 +40,20 @@ def test_diversion_matters_more_for_a_big_supplier(store):
     assert gap("ALB") < 0.01 < gap("CHN")
 
 
-def test_a_country_without_a_table_gives_the_reason(store):
-    assert "no tariff averages" in trade_shift.run(store, "TWN")["problem"]
+def test_a_country_without_a_table_or_trade_by_code_gives_the_reason(store):
+    assert "publishes no table" in trade_shift.run(store, "GUM")["problem"]
+
+
+def test_taiwan_has_no_wits_table_but_gets_its_groups_from_trade_by_code(store):
+    """WITS has no US tariff averages for Taiwan, so its groups are its US imports by code from covered_shares.csv
+    at the US MFN rate of the group over all origins. Its heading 9903.05.76 is 10% in total; Footwear's MFN
+    rate weighted over all origins is 11.95%, above 10, so 9903.05.76 adds nothing there."""
+    result = trade_shift.run(store, "TWN")
+    assert result["problem"] is None and result["source"] == "trade by code" and result["code_year"] == 2023
+    groups = {g["group"]: g for g in result["groups"]}
+    assert groups["Mach and Elec"]["imports"] == store.covered_shares("TWN", "9903.05.76")["Mach and Elec"]["imports_usd"]
+    assert groups["Footwear"]["extra"] == 0
+    assert "Metals" in dict(result["skipped"])                      # 9903.05.90 keeps metals out
 
 
 def test_every_origin_adds_up_and_loses_trade(store):
@@ -55,9 +70,21 @@ def test_origins_without_a_duty_gain_when_buyers_switch_more_easily_than_they_st
     assert free and all(r["change"] > 0 for r in free)
 
 
-def test_with_nothing_covered_nothing_moves(store):
+def test_the_coverage_assumption_reaches_only_origins_without_covered_shares(store):
+    """With the assumed share at 0, only the origins whose covered shares are stored still face a duty."""
     result = trade_shift.every_origin(store, coverage=0)
-    assert result["change"] == pytest.approx(0, abs=1) and all(abs(r["change"]) < 1 for r in result["rows"])
+    by_code = set(result["covered_by_code"])
+    assert by_code == set(store.covered_partners())
+    assert all(r["change"] < 0 for r in result["rows"] if r["iso3"] in by_code)
+    assert all(r["change"] > 0 for r in result["rows"] if r["iso3"] not in by_code and r["before"] > 1e9)
+
+
+def test_taiwan_joins_the_every_origin_scenario_with_its_share(store):
+    result = trade_shift.every_origin(store)
+    taiwan = next(r for r in result["rows"] if r["iso3"] == "TWN")
+    assert result["from_code_trade"] == ["TWN"] and "TWN" not in result["without"]
+    assert taiwan["source"] == "trade by code" and taiwan["heading"]["htsno"] == "9903.05.76"
+    assert taiwan["change"] < 0 and taiwan["before"] > 80e9
 
 
 def test_canada_and_mexico_are_flagged_for_their_own_exceptions(store):

@@ -4,6 +4,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Taiwan, a top-ten US supplier with no WITS tariff table, is now in the every-origin scenario (US imports of $80.3
+  billion by code, 2023, without metals; a fall of $0.7 billion) and has its own diversion page, at the US MFN rate
+  of each product group. The diversion pages and the every-origin scenario now take each group's covered share from
+  trade by code for the nine partners stored, instead of 75% of goods: on the every-origin page US imports change by
+  -$263.2 billion instead of -$317.9 billion, and Canada's loss there is $6.9 billion instead of $40.4 billion. The
+  covered shares are written to `data/comtrade/covered_shares.csv` by a PySpark job,
+  `python -m tariffatlas.spark.covered_shares`, that gives the same dollars as before. A country with no row says
+  that it keeps the coverage assumption. The model check now compares 58 origins: rank correlation +0.147 (p = 0.27),
+  33 of 58 directions right.
 - US imports by 6-digit code are now stored for Germany, Vietnam, India, Japan, Korea and Taiwan as well as Canada,
   Mexico and China, so the scenarios of the first five use the exemption lists instead of the coverage assumption
   (Vietnam's lost sales: about $19.0 billion, range $13.9 to $23.0 billion, where the assumption gave $22.3 billion,

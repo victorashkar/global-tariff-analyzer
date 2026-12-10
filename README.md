@@ -43,8 +43,8 @@ lines are live formulas. The pages:
   a figure are hatched.
 - **Country page:** rates for 16 product groups, the chapter 99 headings that name the country with the document that
   supports each status, a scenario form, uncertainty ranges and CSV exports. For Canada, Mexico, China, Germany, Vietnam,
-  India, Japan and Korea the share of each group the duty reaches comes from the exemption lists of US notes 50 and 52
-  matched to their trade by code.
+  India, Japan and Korea the share of each group the duty reaches is its covered share: the exemption lists of US notes
+  50 and 52 matched to their trade by code by a PySpark job. Other countries say that they use an assumed share.
 - **One shipment:** the ordinary rate looked up by HTS code from the stored schedule (or typed), customs value from
   the sale terms or a first sale, ordinary duty (percentage, per unit or both),
   chapter 99 duties with the rule that applied (a code on an exemption list of US note 50 or 52 drops the
@@ -62,7 +62,8 @@ lines are live formulas. The pages:
 - **Origin content:** whether a good's regional value content meets USMCA, KORUS or CAFTA-DR, by each method the
   agreement allows, with the formula and the dollars of room or shortfall.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
-  its own US duty at once.
+  its own US duty at once (Taiwan included, from its imports by code), each reaching the covered share of its goods
+  where its trade by code is stored.
 - **Optimal tariff:** the terms-of-trade gain and the deadweight loss of a tariff for a large importer, the tariff
   that maximises their difference, read from the measured pass-through, what happens when the partner answers, and
   how patient both must be for free trade to hold when they meet every year.
@@ -97,6 +98,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | US tariff actions and proposals since January 2025 | Federal Register API | `data/federal_register` |
 | GDP, goods exports | World Bank indicators | `data/worldbank` |
 | US imports by partner, 2022 to 2025 | IMF International Trade in Goods (IMTS) | `data/imf` |
+| Covered share of each partner's US imports by product group | computed from the two rows above by a PySpark job | `data/comtrade/covered_shares.csv` |
 | Event-study results | computed from the Kenneth R. French data library | `data/markets` |
 | Dated history of the headings, ordinary rates and WITS averages | written from the files above by dbt | `data/history` |
 
@@ -176,6 +178,26 @@ partners are listed there as "not fetched yet": the full run has not been made. 
 `airflow standalone` ran the same tasks through the scheduler. On macOS its log servers print `SIGSEGV` lines
 (gunicorn workers after a fork); the tasks were not affected.
 
+**Covered shares for every partner, with Spark (`tariffatlas/spark/covered_shares.py`).** The trade by code becomes
+a covered share per partner and WITS product group: the part of the group's imports that no list of notes 50 and 52
+for the partner's country-wide heading takes out (worked by hand in
+[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 15). A PySpark job reads `data/comtrade/partners/*.csv`, splits
+each 6-digit code's trade over its 8-digit subheadings, writes out the five prefixes a list entry could have
+('' and the first 2, 4, 6 and 8 digits) and joins them to the 10,877 entries on equality, maps chapters to the 16
+WITS groups, and writes imports, listed and conditional dollars and the two shares to
+`data/comtrade/covered_shares.csv`. The country scenarios, the ranking and the diversion pages read that file for
+every partner it has; a partner without a row keeps the coverage assumption and its pages say so. Spark runs in
+local mode inside Python (no cluster, no account) and needs Java 17 or 21:
+
+```
+.venv/bin/pip install -r spark/requirements.txt
+JAVA_HOME=/path/to/jdk-17 .venv/bin/python -m tariffatlas.spark.covered_shares
+```
+
+Here it wrote 144 rows for the nine stored partners in about 11 seconds. A test checks that its dollars equal the
+SQLite query `tariffatlas/sql/exempt_trade.sql` for Canada, Mexico and China to the dollar (they agree within half a
+cent for all nine), and another works a two-partner table by hand. Rerun it after the trade DAG fetches more partners.
+
 Two sets of made-up data are labelled synthetic wherever they appear: the sample of shipments
 (`scripts/make_synthetic_shipments.py`, stored in `data/synthetic`) and the returns that test the event study
 (`scripts/make_synthetic_returns.py`). The fee limits and the manual-entry surcharge are those of fiscal 2027,
@@ -193,6 +215,8 @@ flowchart LR
   W & H & F & B & I & K --> R["scripts/refresh.py<br>tariffatlas/sources/"]
   C --> AF["airflow/dags/refresh_trade.py<br>trade_refresh.py<br>one retrying task per partner"]
   AF --> D
+  D --> SP["spark/covered_shares.py<br>PySpark, local mode<br>covered share by group"]
+  SP --> D
   R --> AF
   R --> E["events.py<br>event study"]
   R --> WH["scripts/warehouse.py<br>warehouse/<br>dbt snapshots on DuckDB"]
@@ -228,6 +252,7 @@ under Results.
 | `tariff_book.py`, `sql/` | chapters 1 to 97, the exemption lists of notes 50 and 52, US imports by code and the AD/CVD orders with their scope's HTS numbers in an in-memory SQLite database; schema and every query are plain `.sql` files |
 | `impact.py` | price, quantity, duty and cost formulas; simulation; sensitivity |
 | `analysis.py` | a country's scenario and the US industries it touches |
+| `spark/covered_shares.py` | the PySpark job that writes each partner's covered share by product group |
 | `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, regional value content |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
 | `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff |
@@ -303,24 +328,26 @@ Canada fell 7.2%.
 ![The US imports page: each partner's share of US imports in 2024 and 2025](docs/screenshots/us_imports.png)
 
 **Does the every-origin model point the same way?** The model puts each origin under its own country-wide US duty in
-force today and predicts the change in its sales to the US. Lined up against the recorded change for the 57 origins
+force today and predicts the change in its sales to the US. Lined up against the recorded change for the 58 origins
 that sold the US at least $5 billion in 2024:
 
 | Measure | Result |
 |---|---|
-| Model: all US imports | -10.03% |
+| Model: all US imports | -8.31% |
 | Record: all US imports, 2024 to 2025 | +4.54% |
-| Rank correlation (Spearman) of predicted and recorded % change | -0.018 (p = 0.90) |
-| Origins that gained or lost share as the model said | 32 of 57 |
-| The same, guessing that every origin loses share | 36 of 57 |
-| Largest misses, predicted vs recorded | Australia -14.1% vs +74.5%, Switzerland -9.7% vs +66.8%, Thailand -14.1% vs +44.2%, Vietnam -13.7% vs +41.9% |
+| Rank correlation (Spearman) of predicted and recorded % change | +0.147 (p = 0.27) |
+| Origins that gained or lost share as the model said | 33 of 58 |
+| The same, guessing that every origin loses share | 36 of 58 |
+| Largest misses, predicted vs recorded | Australia -14.8% vs +74.5%, Switzerland -10.4% vs +66.8%, Taiwan -0.8% vs +73.2%, Thailand -15.2% vs +44.2% |
 
-The model's order of origins has no relation to what happened, and it does worse than the plain guess that every
-origin lost share. The comparison is not a fair test of the model, and why is itself the finding: the duties that shaped 2025
+Before the covered shares reached this model and Taiwan joined it, the figures were -10.03%, -0.018 (p = 0.90) and
+32 of 57. The order of origins still has no relation to what happened that chance cannot explain, and the model
+still does worse than the plain guess that every origin lost share. The comparison is not a fair test of the model, and why is itself the finding: the duties that shaped 2025
 (the IEEPA duties) have ended. Their headings, still printed in the stored schedule, set rates from 10% to 50% by country;
 today's country-wide headings set 10% or 12.5% for every origin in the comparison except Brazil (25%), so they
-say little about which countries were hit harder in 2025. The model also starts from WITS trade of 2023, does not apply the
-exemption lists or USMCA (it uses one coverage share for every origin), and has no demand growth. A duty-based model needs the duties of the same period, by
+say little about which countries were hit harder in 2025. The model also starts from WITS trade of 2023, applies the
+exemption lists only for the nine origins whose trade by code is stored (an assumed share for the rest), and has no
+demand growth. A duty-based model needs the duties of the same period, by
 product, before it can be judged on recorded trade.
 
 **What the exemption lists change (Canada).** Canada's live duty is heading 9903.05.29, 10 points on all its goods
@@ -350,8 +377,8 @@ which the schedule cannot answer; the share of trade really entered under USMCA 
   a third country move the same figures.
 - What the 2025 duties did. The stored schedule and notices give today's duties; the 2025 rates by product and month
   are not stored, so the model cannot be run on the duties that were in force.
-- Taiwan in the model: WITS publishes no US tariff table for it, so the model pools it with the rest and it is not
-  among the 57.
+- Taiwan's own tariff averages: WITS publishes none, so in the every-origin model it pays the US MFN rate of each
+  group weighted over all origins, not the rate of its own mix of goods.
 - Whether US buyers or foreign sellers paid. Recorded values are before duty and there are no prices.
 
 ## How to run
@@ -365,8 +392,10 @@ Then open http://127.0.0.1:5000. No key and no account are needed. Everything ex
 port 5000 is taken, add `--port 5050`.
 
 Tests: `.venv/bin/python -m pytest`. The dbt tests (`tests/test_warehouse.py`) need
-`.venv/bin/pip install -r warehouse/requirements.txt` and the Airflow tests (`tests/test_airflow_dag.py`)
-`-r airflow/requirements.txt`; each is skipped without it, and CI installs both.
+`.venv/bin/pip install -r warehouse/requirements.txt`, the Airflow tests (`tests/test_airflow_dag.py`)
+`-r airflow/requirements.txt` and the Spark tests (`tests/test_covered_shares.py`) `-r spark/requirements.txt` and
+Java 17 or 21 (`JAVA_HOME`); each is skipped without it, and CI installs all three (there, a Spark test without Java
+fails instead of skipping).
 
 Version: `.venv/bin/python -m tariffatlas --version` prints it; changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
@@ -379,8 +408,8 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - Averages hide peaks inside a product group.
 - The exemption lists of US notes 50 and 52 are matched to trade only for the nine partners whose US imports by code
   are stored (Canada, Mexico, China, Germany, Vietnam, India, Japan, Korea and Taiwan; Taiwan has no WITS table, so
-  its scenario still cannot use them). Elsewhere, and on the diversion and ranking pages for other countries, the
-  share of goods covered is still an assumption (50% to 100%) with no source, until the trade DAG runs for all 234.
+  it has no country scenario, only the diversion pages). For every other country the share of goods covered is
+  still an assumption (50% to 100%) with no source, until the trade DAG runs for all 234 and the Spark job is run again.
 - Trade is stored by 6 digits and the lists name 8 or 10, so a 6-digit code's trade is split evenly over its 8-digit
   lines; 10-digit entries are applied on the worksheet but left out of the scenario.
 - A list with a condition (civil aircraft, pharmaceutical use, named articles, USMCA) cannot be settled by code. The
@@ -396,7 +425,7 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - The IMF figures are totals with no product detail, so the US imports page cannot say which goods moved or why.
 - First-round effects only: no exchange rates or supply chains. On a country's diversion page all other origins are
   one, with one rate. The every-origin page separates them, but only with their country-wide duties, and pools the
-  countries without a US tariff table (Taiwan among them) with no extra duty.
+  countries without a US tariff table or trade by code with no extra duty.
 - The shipment pages do not classify goods. You give the HTS code (or type the ordinary rate), choose the product lists and type any
   antidumping or countervailing deposit rate. Orders are found only by the HTS numbers their scope names, which
   guide but do not decide; open cases whose scope could not be read (listed on the worksheet for the origin) are not
@@ -434,8 +463,8 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   figures are left without a stated reason. Keeping fetching apart from parsing let every parser be tested offline on
   stored copies.
 - **A model that is right on paper can still be wrong about the year.** The every-origin diversion model passes its
-  hand-worked tests, yet its ranking of 57 origins has a rank correlation of -0.018 with what the IMF recorded for
-  2024 to 2025, and it gets 32 of 57 directions right where "every origin loses share" gets 36. The reason was the
+  hand-worked tests, yet its ranking of 58 origins has a rank correlation of +0.147 (p = 0.27) with what the IMF
+  recorded for 2024 to 2025, and it gets 33 of 58 directions right where "every origin loses share" gets 36. The reason was the
   input, not the formula: today's duties are not the duties that shaped 2025. I now check which period a model's
   inputs describe before reading its output.
 - **Twenty-four tests will find something.** On real returns one of 24 averages passed the rank test at 5% and the
@@ -449,6 +478,10 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   Canada's central lost sales from $64.27 billion to $26.37 billion, but its largest exception (goods entered under
   USMCA) names no code, so the range is still $8.84 to $43.04 billion. Keeping the two kinds apart in one SQL column
   (`condition_text`) let the worksheet drop a duty only when the code alone decides, and ask the importer otherwise.
+- **A second engine is a check on the first.** The covered shares were first computed in SQLite, one partner at a
+  time. Writing the same rule as a Spark job, with the list prefixes spelled out so the join is on equality, and
+  requiring the two to agree to the dollar made each one's reading of the rule testable against the other; they agree
+  within half a cent for all nine partners.
 - **A snapshot is only as good as its date.** dbt's snapshot stamps each period with the time dbt ran, and a
   heading that leaves the schedule is closed with that clock time too. Run a refresh's history a day late and it
   would say the schedule changed on the day of the run, not the day it was downloaded. Taking every date from the manifest instead (by overriding
@@ -469,7 +502,7 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 1. Find the share of Canadian and Mexican imports entered under USMCA, now the widest range left in their scenarios,
-   and run the trade DAG for all 234 partners so that their scenarios use the exemption lists too.
+   and run the trade DAG for all 234 partners, then the Spark job, so that their scenarios use the exemption lists too.
 2. Store the 2025 duties by product and month and run the every-origin model on them, so it can be judged fairly
    against the recorded 2024 to 2025 imports instead of today's duties.
 3. Store each producer's antidumping and countervailing deposit rate from the latest review results, so that the

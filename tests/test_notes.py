@@ -146,17 +146,6 @@ def test_covered_share_of_a_group_from_three_codes(rows):
     book.add_trade([{"partner": "CHN", "year": 2024, "hs6": hs6, "value_usd": value}
                     for hs6, value in (("080510", 600.0), ("070999", 300.0), ("080590", 100.0))])
     assert book.exempt_trade("CHN", 2024, "9903.05.31") == [("Vegetable", 1000.0, pytest.approx(700.0), 100.0)]
-    from tariffatlas import analysis
-
-    class Store:
-        book = None
-
-        def code_trade_year(self, iso3):
-            return 2024
-    shop = Store()
-    shop.book = book
-    shares = analysis.code_coverage(shop, "CHN", {"htsno": "9903.05.31"})["Vegetable"]
-    assert shares["cover_high"] == pytest.approx(0.30) and shares["cover_low"] == pytest.approx(0.20)
 
 
 # -- the worksheet ---------------------------------------------------------------------
