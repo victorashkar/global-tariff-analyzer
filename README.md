@@ -79,8 +79,9 @@ lines are live formulas. The pages:
   how patient both must be for free trade to hold when they meet every year.
 - **Tariff structure:** spread, peaks, a restrictiveness index, escalation, and an effective-protection calculator.
 - **Ranking and two countries:** every country under its own duty or a shared one, and any two side by side.
-- **US stocks:** an event study of 12 US industry portfolios around 27 signed tariff actions, with three tests and
-  two corrections for testing 24 averages at once.
+- **US stocks:** an event study of 12 US industry portfolios around 27 signed tariff actions, with three tests,
+  two corrections for testing 24 averages at once, and the same study on 2,000 sets of random placebo dates to show
+  what luck looks like.
 - **Ask:** a question box that answers only from the stored sources and cites each line. It uses lookups and BM25 search.
   There is no language model. An optional one is planned, would be off by default, and is not built.
 - **News:** live headlines from the Federal Register, USTR and WTO, with separate live, cached, stale and error states.
@@ -112,11 +113,11 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | GDP, goods exports | World Bank indicators | `data/worldbank` |
 | US imports by partner, 2022 to 2025 | IMF International Trade in Goods (IMTS) | `data/imf` |
 | Covered share of each partner's US imports by product group | computed from the two rows above by a PySpark job | `data/comtrade/covered_shares.csv` |
-| Event-study results | computed from the Kenneth R. French data library | `data/markets` |
+| Event-study and placebo-date results | computed from the Kenneth R. French data library | `data/markets` |
 | Dated history of the headings, ordinary rates, WITS averages, duty-free shares and bound rates | written from the files above by dbt | `data/history` |
 
 Links, licences and retrieval dates are in [docs/DATA.md](docs/DATA.md); `data/manifest.json` records the link, date, record count and gaps of each. `data/programs.json` gives each tariff action a
-status; a test checks that its quote is in the stored document word for word. Raw French returns are not stored.
+status; a test checks that its quote is in the stored document word for word. Raw French returns are not stored: a refresh keeps them in the git-ignored `.cache/french`, where the placebo step reads them.
 
 Download everything again (the WITS part takes a while because requests are spaced out):
 
@@ -238,10 +239,12 @@ flowchart LR
   SP --> D
   R --> AF
   R --> E["events.py<br>event study"]
+  E --> PL["placebo.py<br>placebo dates"]
   R --> WH["scripts/warehouse.py<br>warehouse/<br>dbt snapshots on DuckDB"]
   WH --> D
   R --> D[("data/<br>manifest.json")]
   E --> D
+  PL --> D
   P["programs.py<br>status + quoted notice"] --> S
   D --> S["store.py<br>figure + citation"]
   D --> T["tariff_book.py<br>SQLite, tariffatlas/sql"]
@@ -282,6 +285,7 @@ under Results.
 | `../warehouse/` | the dbt project that writes that history: staging models, three snapshots, the `changes_between` and `binding_overhang` models, tests |
 | `binding.py` | the binding overhang and its flags, the same rules as the dbt mart |
 | `events.py` | event study |
+| `placebo.py` | the same study on random days outside every event window: percentiles and empirical p-values |
 | `significance.py`, `market_tests.py` | p-values, rank tests, corrections; the stored study put through them |
 | `retrieval.py`, `question.py`, `answers.py`, `chat.py` | BM25 search; reading a question; the cited answer lines; the question box, which picks the first rule that answers |
 | `news.py` | live feeds and their states |
@@ -398,8 +402,15 @@ bound rate in the source. Over all 160 reporters with bound rates: 64 fully boun
 31 not comparable. Command: `.venv/bin/python scripts/results.py` (section 5); `tests/test_warehouse.py` and
 `tests/test_binding.py` check Mexico, Brazil and China by hand.
 
-**US industry stocks.** The event study on real returns found no reliable pattern: of 24 averages, the largest t was
-2.01, and about one in 24 passes 2 by chance. After either correction for 24 tests, none is below 5%.
+**US industry stocks.** The event study on real returns (French data through 2026-10-30) found no reliable pattern:
+of 24 averages, the largest t was 1.84 (manufacturing after actions that eased duties, 9 events, p 0.104), and none
+is below 5% by the t, rank or sign test, before or after correction. The same study on 2,000 sets of random days
+with no listed action, 2,639 candidate days from 2016 on, shows what luck looks like here: in 61.1% of the placebo
+runs at least one of the 24 averages passed 5% by the t test (1.06 per run on average). Against the placebo
+averages, three real averages are below 5%, all after actions that raised duties: cars and other durables (-1.66,
+p 0.002, the only one left after Holm at 0.048), telecom (p 0.004) and non-durables (p 0.017). Against the placebo
+t statistics none is: tariff days were stormier than ordinary days, so their averages were large, but the moves did
+not lean one way reliably. Command: `.venv/bin/python scripts/results.py` (section 3).
 
 ### What the data cannot show
 
@@ -517,8 +528,10 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   recorded for 2024 to 2025, and it gets 33 of 58 directions right where "every origin loses share" gets 36. The reason was the
   input, not the formula: today's duties are not the duties that shaped 2025. I now check which period a model's
   inputs describe before reading its output.
-- **Twenty-four tests will find something.** On real returns one of 24 averages passed the rank test at 5% and the
-  largest t was 2.01; after Holm or Benjamini-Hochberg none is left. The synthetic runs in `benchmarks/run.py` showed
+- **Twenty-four tests will find something, and calm days are the wrong yardstick.** On random placebo days, 61.1%
+  of runs found at least one average below 5%. Placebo days also showed that comparing averages alone calls tariff
+  days unusual because they were volatile, not because industries moved one way; the placebo t, which allows for
+  each event's spread, does not. The synthetic runs in `benchmarks/run.py` showed
   why the choice of test matters too: with heavy-tailed returns the rank test found a planted effect 42.0% of the time
   and the t test 35.1%.
 - **A small search engine can be honest.** BM25 over 3,504 stored passages with a citation on every line answered 37
@@ -569,7 +582,8 @@ Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
 3. Read the appendices of review results that list the companies not examined one by one, so that their deposit
    rate is offered by name, and the 105 orders whose rates are not read yet.
 4. Teach the rate parser the 65 headings it reads as `unread`, and read the annexes cut off at 24,000 characters.
-5. Run the event study on placebo dates, which needs the raw French returns stored, to see what luck looks like here.
+5. Add event windows before signing, for leaks and announcements, and a placebo draw that matches the volatility of
+   tariff days, since calm placebo days make stormy event days look unusual in size alone.
 6. Write a new question set for the question box before fixing any of its recorded misses.
 
 ## Licences

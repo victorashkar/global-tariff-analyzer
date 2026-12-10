@@ -30,6 +30,8 @@ CHECKS = [
     ("/terms-of-trade?supply=4&demand=2&partner_demand=2&partner_pass_through=66.6667", None, "at most 82.0%"),
     ("/diversion/every-origin", None, "Largest losses"),
     ("/us-imports", None, "Recorded trade, not a model."),
+    ("/markets", None, "Placebo dates: what luck looks like here"),
+    ("/export/event-placebo.csv", None, "empirical_p_average,real_t,empirical_p_t"),
     ("/changes", None, "Chapter 99 headings</td><td>2026-12-01"),
     ("/export/changes.csv", None, "start_date,end_date,part,htsno,change,field")]
 
