@@ -5,7 +5,7 @@ import json
 from collections import defaultdict
 from functools import cached_property, lru_cache
 
-from . import history, programs
+from . import binding, history, programs
 from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
 from .paths import DATA
@@ -14,6 +14,8 @@ from .sources import adcvd, comtrade, notes, wits
 US = "USA"
 WORLD = "WLD"
 RATE_FIELDS = ("ahs_simple", "ahs_weighted", "mfn_simple", "mfn_weighted")
+SHARE_FIELDS = ("mfn_duty_free_share", "ahs_duty_free_share")
+BOUND_FIELDS = ("bound_simple", "bound_lines_share", "mfn_simple")
 COVERED_FIELDS = ("imports_usd", "listed_usd", "conditional_usd", "covered_share", "covered_share_if_conditions_met")
 
 
@@ -75,6 +77,11 @@ class Store:
         self.economy = {r["iso3"]: r for r in _csv(data / "worldbank" / "economy.csv")}
         self.gaps = {(g["reporter"], g["partner"]): g["reason"] for g in _csv(data / "wits" / "gaps.csv")}
         self.tables = self._tables(_csv(data / "wits" / "tariffs.csv"))
+        self.bound = defaultdict(dict)
+        bound = data / "wits" / "bound.csv"
+        for row in _csv(bound) if bound.exists() else []:
+            clean = dict(row, year=int(row["year"]), **{f: _number(row[f]) for f in BOUND_FIELDS})
+            self.bound[row["reporter"]][row["product_group"]] = binding.judge(clean)
         self.us_imports = defaultdict(dict)
         for row in _csv(data / "imf" / "us_imports.csv"):
             self.us_imports[row["partner"]][int(row["year"])] = float(row["imports_usd"])
@@ -111,6 +118,7 @@ class Store:
         for row in rows:
             clean = {"group": row["group"], "import_kusd": _number(row["import_kusd"])}
             clean.update((f, _number(row[f])) for f in RATE_FIELDS)
+            clean.update((f, _number(row.get(f))) for f in SHARE_FIELDS)
             grouped[row["reporter"], row["partner"], int(row["year"])][row["group"]] = clean
         return {(rep, part): Table(rep, part, year, groups, self._wits_url(rep, part, year))
                 for (rep, part, year), groups in grouped.items()}
@@ -153,6 +161,18 @@ class Store:
                                                                    self.name(table.partner)),
                 "url": table.url, "period": str(table.year),
                 "retrieved": self.manifest["wits"]["retrieved"]}
+
+    def bindings(self, iso3):
+        """[judged row] of data/wits/bound.csv for this reporter, in the order of binding.GROUPS, each with its
+        binding, overhang and the reason when there is none (tariffatlas/binding.py); [] when it has no row."""
+        rows = self.bound.get(iso3, {})
+        return [dict(rows[g], why=binding.why_not(rows[g])) for g in binding.GROUPS if g in rows]
+
+    def bound_citation(self):
+        entry = self.manifest.get("wits_bound", {})
+        return {"source": "World Bank WDI computed with WITS from the WTO IDB and CTS: bound rate (simple mean), "
+                          "binding coverage and MFN simple mean", "url": wits.BOUND_PAGE,
+                "period": "latest year with a bound average", "retrieved": entry.get("retrieved", "")}
 
     def covered_shares(self, iso3, heading):
         """{product group: {year, imports_usd, listed_usd, conditional_usd, covered_share,

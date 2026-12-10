@@ -43,3 +43,34 @@ models:
         data_tests: [unique, not_null]
       - name: year
         data_tests: [not_null]
+      - name: mfn_duty_free_share
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 100}}
+      - name: ahs_duty_free_share
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 100}}
+  - name: stg_wits_bound
+    description: One row per reporter and bound-rate group.
+    columns:
+      - name: bound_key
+        data_tests: [unique, not_null]
+      - name: reporter
+        data_tests: [not_null]
+      - name: product_group
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['All Products', 'Manufactured products', 'Primary products']
+      - name: year
+        data_tests: [not_null]
+      - name: bound_simple
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1000}}
+      - name: bound_lines_share
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 100}}
+      - name: mfn_simple
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 1000}}

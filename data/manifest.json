@@ -206,9 +206,32 @@
   "gaps": 91,
   "licence": "World Bank terms of use; cite WITS",
   "records": 11676,
-  "retrieved": "2026-12-01",
+  "retrieved": "2026-12-10",
   "source": "World Bank WITS, country profile tables (UNCTAD TRAINS / WTO IDB tariffs)",
   "url": "https://wits.worldbank.org"
+ },
+ "wits_bound": {
+  "files": [
+   "data/wits/bound.csv"
+  ],
+  "gaps": 75,
+  "indicators": [
+   "TM.TAX.MRCH.BR.ZS",
+   "TM.TAX.MRCH.BC.ZS",
+   "TM.TAX.MRCH.SM.FN.ZS",
+   "TM.TAX.MANF.BR.ZS",
+   "TM.TAX.MANF.BC.ZS",
+   "TM.TAX.MANF.SM.FN.ZS",
+   "TM.TAX.TCOM.BR.ZS",
+   "TM.TAX.TCOM.BC.ZS",
+   "TM.TAX.TCOM.SM.FN.ZS"
+  ],
+  "licence": "CC BY 4.0",
+  "page": "https://data.worldbank.org/indicator/TM.TAX.MRCH.BR.ZS",
+  "records": 480,
+  "retrieved": "2026-12-10",
+  "source": "World Bank World Development Indicators computed with WITS from the WTO IDB and CTS databases: bound rate (simple mean), binding coverage and MFN simple mean",
+  "url": "https://api.worldbank.org/v2/country/all/indicator/TM.TAX.MRCH.BR.ZS?format=json&per_page=20000&date=1988:2026"
  },
  "worldbank": {
   "files": [

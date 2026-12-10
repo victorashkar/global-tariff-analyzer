@@ -18,3 +18,32 @@ models:
                 values: ['added', 'ended', 're-rated', 'new status', 'new countries', 'rate text changed']
       - name: htsno
         data_tests: [not_null]
+  - name: binding_overhang
+    description: >
+      Per reporter and group (all products, manufactured, primary), the bound simple average minus the MFN
+      simple average of the same year, where the group is fully bound (99 lines in 100 or more) and the two
+      averages are comparable; otherwise a binding flag that says why there is no overhang.
+    columns:
+      - name: reporter
+        data_tests: [not_null]
+      - name: product_group
+        data_tests: [not_null]
+      - name: year
+        data_tests: [not_null]
+      - name: bound_simple
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1000}}
+      - name: bound_lines_share
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 100}}
+      - name: binding
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['fully bound', 'partly bound', 'not comparable', 'unbound', 'no applied rate']
+      - name: overhang
+        description: Percentage points of room between the bound and the applied average; blank unless fully bound.
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 1000}}

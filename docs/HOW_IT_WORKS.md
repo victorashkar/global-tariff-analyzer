@@ -8,6 +8,8 @@ Written so that a business student can explain every part.
 - **MFN rate:** the rate a WTO member charges other members when no trade agreement applies.
 - **Applied rate:** the lowest rate really on file for that partner. It is below MFN when an agreement or a
   preference applies. US rates on Canadian goods are an example.
+- **Bound rate:** the highest rate a WTO member has promised ever to charge on a good, written in its schedule of
+  commitments. Charging more breaks the promise, and partners can take it to the WTO. See section 16.
 - **Simple average** counts every tariff line once. **Weighted average** counts lines by how much is traded.
   A very high tariff stops trade, so it almost disappears from the weighted average.
 - **HTS code:** the number of a good in the US tariff schedule (the Harmonized Tariff Schedule). Chapters 1 to 97
@@ -22,6 +24,8 @@ Written so that a business student can explain every part.
 | Figure | Source | Catch |
 |---|---|---|
 | Rates by product group | World Bank WITS | One or more years old; no chapter 99 duties |
+| Share of duty-free lines by product group | World Bank WITS, same tables | Counts lines, not trade |
+| Bound rates and the share of lines bound | World Bank indicators computed with WITS from the WTO's databases | Three groups only; simple averages only |
 | Ordinary US rate of a good | USITC HTS, chapters 1 to 97 | 229 of 11,414 rates are written as sentences the program does not compute |
 | Extra US duties | USITC HTS, headings 9903 | Ended duties stay printed |
 | Goods kept out of the country-wide duties | USITC HTS, chapter 99 PDF, US notes 50 and 52 | Some lists hold only under a condition no code shows |
@@ -610,7 +614,65 @@ up to a little more than the world total of the group, and the pooled rest is se
 **A partner with no row** keeps the coverage assumption (75% of goods, 50% to 100% in the range), and its country
 and diversion pages say so.
 
-## 16. Questions to expect
+## 16. Bound and applied rates: room to raise tariffs
+
+Every WTO member has a schedule of promises: for each tariff line, a **bound rate**, the most it will ever charge
+members. What it really charges members without an agreement is the **applied MFN rate**, and that is often well
+below the bound one. The distance between the two is the **binding overhang**: how far a country can raise its
+tariffs, for example to answer US duties, without breaking any promise. A country with a large overhang can
+retaliate quickly and lawfully; a country whose applied rates already sit at their bindings would have to break a
+commitment or find another tool. That is the first thing an analyst asks about a likely retaliator.
+
+Some lines are **unbound**: the country made no promise on them, so there is no ceiling at all. The **share of
+bound lines** (binding coverage) says how much of the schedule has a ceiling.
+
+**Duty-free lines.** The share of a group's tariff lines whose rate is zero, for the MFN rate and for the applied
+rate (which adds agreements and preferences). It is the other side of the same question: a line at zero is the
+easiest to raise and the most visible when it is. The country page shows both shares by product group, from the
+same WITS tables as the averages. The United States in 2023, all products: 37.72% of its lines are
+duty-free at the MFN rate and 55.32% at the applied rate. Mexico: 46.9% and 79.61%, because its many agreements
+free most lines for the partners they cover.
+
+**The overhang, by hand.** From `data/wits/bound.csv`, Mexico, all products, 2022: bound rates average 34.99%,
+applied MFN rates 7.24%, and 99.98% of lines are bound. Overhang = 34.99 - 7.24 = **27.75 points**: on average
+Mexico could raise its tariffs to almost five times today's (34.99 / 7.24 = 4.8) and stay within its promises. China, 2021: 10.01 - 7.49 = 2.52 points. The
+United States, 2021: 3.62 - 3.59 = 0.03 points, almost none.
+
+**When no overhang is given**, and why:
+
+- **Partly bound** (fewer than 99 lines in 100 bound). India, all products, 2021: 74.39% of lines are bound, so
+  25.61% have no ceiling at all. The bound average (51.96%) is over the bound lines only, while the applied average
+  (14.85%) is over every line, so 51.96 - 14.85 = 37.11 is not the room on any real set of goods. The page shows
+  both averages and the unbound share instead of one figure.
+- **Not comparable.** The EU (Germany's row), manufactured products, 2021: 100% bound, bound average 4.0%, applied
+  4.1%. Applied rates above bound ones would break the promises, so this is not negative room: the two averages are not
+  measured alike. The most likely reason is duties written per unit ("2.5 cents per kg") or bound that way, which
+  the two averages handle differently; Switzerland, whose tariff is almost all per-kilo duties, shows a bound
+  average of 0.0%. The source does not say which lines cause it, so the app only says the two cannot be compared.
+- **No bound rate at all**: the place is not a WTO member, or the source has no schedule for it (Taiwan, for
+  example, is a member, but the World Bank's series leave it out).
+
+Across the 160 reporters with bound rates, all products: 64 are fully bound with an overhang (median 18.32 points;
+Kuwait's 93.37 is the largest, the United States' 0.03 the smallest), 65 are partly bound and 31 not comparable.
+
+**Where the numbers come from, and the limits.** WITS computes bound averages from the WTO's databases of bindings
+(IDB and CTS), and the World Bank publishes them, with the binding coverage and the MFN average of the same lines and
+year, as development indicators for three groups: all products, manufactured products and primary products. The
+program takes, for each country and group, the latest year with a bound average and the coverage and MFN average
+*of that same year*, so the two are never compared across years. The averages are simple (every line counts once);
+no public source without an account gives a trade-weighted bound average or bound rates by the 16 WITS product
+groups, so the program has neither. The ceiling is on the MFN rate: retaliation aimed at the US alone is also
+limited by WTO rules on treating members alike, which this figure does not judge.
+
+**How it is built.** `scripts/refresh.py bound` stores the indicators in `data/wits/bound.csv`. In the dbt project
+a staging model (`stg_wits_bound`) cleans them, the mart `binding_overhang` applies the rules above, and dbt tests
+check that shares lie between 0 and 100, that every overhang is 0 or more, and (a test written for this project)
+that no group with unbound lines or incomparable averages has an overhang. The bound columns and the duty-free
+shares also join the WITS snapshot (section 14), so a change in a binding or a share is dated like any other. The
+app applies the same rules in `tariffatlas/binding.py`, and a test checks that it agrees with the dbt mart on every
+stored row. The map's sixth measure colours countries by the all-products overhang.
+
+## 17. Questions to expect
 
 - *Why is each partner its own Airflow task?* Because the free Comtrade address refuses calls for minutes at a time.
   As separate tasks, a refused partner waits and retries on its own, the others go on, and a partner that never
@@ -646,5 +708,7 @@ and diversion pages say so.
   while dbt runs.
 - *Is the date on the What changed page the date a duty started?* No. It is the date the change was downloaded. The
   legal date is in the heading's text and the notice.
+- *Why is there no overhang for India?* A quarter of its lines are unbound, so on those there is no limit at all;
+  one average gap would mix bound and unbound lines. The page shows the averages and the unbound share.
 - *What would you improve first?* The share of Canadian and Mexican trade entered under USMCA, which would turn the
   widest remaining range into a figure.

@@ -4,6 +4,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Country pages show how far the country could raise its tariffs under its WTO bindings: the bound simple average
+  minus the MFN simple average of the same year, for all, manufactured and primary products, with the share of
+  lines bound. Mexico has 27.75 points of room across all products (34.99% bound, 7.24% applied, 2022), China 2.52 and
+  Canada 1.77. Where more than 1 line in 100 is unbound (India: 25.61%) or the bound average is below the applied
+  one (the EU, Japan), no figure is given and the page says why. The map has this as a sixth measure, and a
+  "bound rates" CSV export is added. The tariff tables and their export now include the MFN and applied shares of
+  duty-free lines by product group. The bound rates come from `python scripts/refresh.py bound`
+  (`data/wits/bound.csv`); the dbt project models them in the mart `binding_overhang` and dates their changes in the
+  WITS history.
 - Taiwan, a top-ten US supplier with no WITS tariff table, is now in the every-origin scenario (US imports of $80.3
   billion by code, 2023, without metals; a fall of $0.7 billion) and has its own diversion page, at the US MFN rate
   of each product group. The diversion pages and the every-origin scenario now take each group's covered share from

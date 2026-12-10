@@ -2,7 +2,9 @@
 
 Between them one heading is added (9903.05.22), one ended (9903.05.21) and one re-rated from 10 to 15
 points (9903.05.20); one ordinary line goes from 6.8% to 7%. The fourth heading, in an action marked ended,
-does not change. dbt runs here, so these tests need warehouse/requirements.txt installed (CI installs it).
+does not change. Vietnam's bound average for all products goes from 11.38 to 11.50 with the second refresh of
+the bound rates; its manufactured products do not change. dbt runs here, so these tests need
+warehouse/requirements.txt installed (CI installs it).
 """
 import csv
 import json
@@ -13,6 +15,7 @@ pytest.importorskip("dbt.cli.main")
 import warehouse                                               # noqa: E402  (scripts/warehouse.py)
 
 from tariffatlas.history import History                         # noqa: E402
+from tariffatlas.paths import DATA                              # noqa: E402
 
 PROGRAMS = [
     {"id": "test-ended", "name": "An action that has ended", "ranges": [["9903.01.01", "9903.01.99"]],
@@ -34,7 +37,7 @@ def line(htsno, general):
             "special": "Free (AU,KR)", "other": "20%"}
 
 
-def write_refresh(folder, dates, headings, lines):
+def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     (folder / "hts").mkdir(parents=True)
     (folder / "wits").mkdir()
     manifest = {name: {"files": [], "retrieved": day} for name, day in dates.items()}
@@ -43,13 +46,20 @@ def write_refresh(folder, dates, headings, lines):
     (folder / "hts" / "chapter99.json").write_text(json.dumps({"release": {"name": "test"}, "headings": headings}))
     (folder / "hts" / "chapters.jsonl").write_text("".join(json.dumps(r) + "\n" for r in lines))
     (folder / "wits" / "tariffs.csv").write_text(
-        "reporter,partner,year,group,import_kusd,ahs_simple,ahs_weighted,mfn_simple,mfn_weighted\n"
-        "VNM,WLD,2023,All Products,1000,9.5,5.1,9.6,5.2\n")
+        "reporter,partner,year,group,import_kusd,ahs_simple,ahs_weighted,mfn_simple,mfn_weighted,"
+        "mfn_duty_free_share,ahs_duty_free_share\n"
+        "VNM,WLD,2023,All Products,1000,9.5,5.1,9.6,5.2,34.5,47.25\n")
+    (folder / "wits" / "bound.csv").write_text(
+        "reporter,product_group,year,bound_simple,bound_lines_share,mfn_simple\n"
+        "VNM,All Products,2022,%s,93.82,9.65\n"
+        "VNM,Manufactured products,2022,10.78,98.68,8.66\n" % bound_all)
     return folder
 
 
-FIRST = {"hts": "2026-01-05", "fedreg": "2026-01-05", "chapters": "2026-01-05", "wits": "2026-01-05"}
-SECOND = {"hts": "2026-02-10", "fedreg": "2026-01-20", "chapters": "2026-02-10", "wits": "2026-01-05"}
+FIRST = {"hts": "2026-01-05", "fedreg": "2026-01-05", "chapters": "2026-01-05", "wits": "2026-01-05",
+         "wits_bound": "2026-01-05"}
+SECOND = {"hts": "2026-02-10", "fedreg": "2026-01-20", "chapters": "2026-02-10", "wits": "2026-01-05",
+          "wits_bound": "2026-02-10"}
 
 
 @pytest.fixture(scope="module")
@@ -63,7 +73,7 @@ def built(tmp_path_factory):
     second = write_refresh(root / "second", SECOND,
                            [heading("9903.01.10", 25, ["CHN"]), heading("9903.05.20", 15, ["VNM"]),
                             heading("9903.05.22", 10, ["IDN"])],
-                           [line("0101.30.00", "7%"), line("0201.10.05", "4%")])
+                           [line("0101.30.00", "7%"), line("0201.10.05", "4%")], bound_all=11.5)
     warehouse.record(first, history)
     changes = warehouse.record(second, history, start_date="2026-01-05", end_date="2026-02-10")
     return {"first": first, "second": second, "history": history, "changes": changes}
@@ -97,7 +107,14 @@ def test_the_history_files_hold_each_period_with_its_dates(built):
                     ("9903.05.21", "2026-01-05", "2026-02-10", "12.5", "in force"),
                     ("9903.05.22", "2026-02-10", "", "10.0", "in force")]
     with (built["history"] / "wits_rates.csv").open() as handle:
-        assert [(r["valid_from"], r["valid_to"]) for r in csv.DictReader(handle)] == [("2026-01-05", "")]
+        rows = [("%s/%s/%s" % (r["reporter"], r["partner"], r["product_group"]), r["valid_from"], r["valid_to"],
+                 r["mfn_simple"], r["mfn_duty_free_share"], r["bound_year"], r["bound_simple"], r["bound_lines_share"])
+                for r in csv.DictReader(handle)]
+    # The WITS table did not change, but the bound rates were refreshed on Feb 10, so the all-products row of
+    # Vietnam and the world gets a new period then; the manufactured row, a bound-only row, does not.
+    assert rows == [("VNM/WLD/All Products", "2026-01-05", "2026-02-10", "9.6", "34.5", "2022", "11.38", "93.82"),
+                    ("VNM/WLD/All Products", "2026-02-10", "", "9.6", "34.5", "2022", "11.5", "93.82"),
+                    ("VNM/WLD/Manufactured products", "2026-01-05", "", "", "", "2022", "10.78", "98.68")]
 
 
 def test_the_app_reader_gives_the_same_list_as_the_dbt_model(built):
@@ -138,3 +155,56 @@ def test_the_period_test_fails_a_history_where_one_heading_has_two_open_periods(
     (history / "headings.csv").write_text("\n".join(rows[:2] + [overlapping] + rows[2:]) + "\n")
     with pytest.raises(warehouse.WarehouseError, match="valid_periods"):
         warehouse.record(built["second"], history)
+
+
+@pytest.fixture(scope="module")
+def overhang(tmp_path_factory):
+    """The binding_overhang mart built by dbt from the stored data/wits/bound.csv."""
+    import duckdb
+    folder = tmp_path_factory.mktemp("stored")
+    warehouse.record(history_dir=folder / "history", database=folder / "history.duckdb")
+    with duckdb.connect(str(folder / "history.duckdb")) as connection:
+        cursor = connection.execute("select * from main.binding_overhang")
+        names = [d[0] for d in cursor.description]
+        return {(r[0], r[1]): dict(zip(names, r)) for r in cursor.fetchall()}
+
+
+def stored_bound(reporter, group):
+    with (DATA / "wits" / "bound.csv").open() as handle:
+        return next(r for r in csv.DictReader(handle) if r["reporter"] == reporter and r["product_group"] == group)
+
+
+def test_overhang_of_mexico_and_brazil_worked_out_by_hand(overhang):
+    """data/wits/bound.csv: Mexico, all products, 2022: bound 34.99, MFN 7.24, 99.98% of lines bound;
+    Brazil, manufactured products, 2022: bound 30.59, MFN 15.14, 100% bound. By hand: 34.99 - 7.24 = 27.75 and
+    30.59 - 15.14 = 15.45 points of room before either breaks its bindings."""
+    assert stored_bound("MEX", "All Products") == {"reporter": "MEX", "product_group": "All Products", "year": "2022",
+                                                   "bound_simple": "34.99", "bound_lines_share": "99.98",
+                                                   "mfn_simple": "7.24"}
+    assert stored_bound("BRA", "Manufactured products")["bound_simple"] == "30.59"
+    assert stored_bound("BRA", "Manufactured products")["mfn_simple"] == "15.14"
+    mexico, brazil = overhang["MEX", "All Products"], overhang["BRA", "Manufactured products"]
+    assert (mexico["binding"], mexico["overhang"], mexico["year"]) == ("fully bound", 27.75, 2022)
+    assert (brazil["binding"], brazil["overhang"], brazil["year"]) == ("fully bound", 15.45, 2022)
+
+
+def test_india_has_unbound_lines_so_no_overhang(overhang):
+    """India, all products, 2021: 74.39% of lines bound, so 100 - 74.39 = 25.61% have no ceiling at all."""
+    india = overhang["IND", "All Products"]
+    assert (india["binding"], india["overhang"], india["unbound_lines_share"]) == ("partly bound", None, 25.61)
+    assert india["gap_of_averages"] == round(51.96 - 14.85, 2)
+
+
+def test_a_bound_average_below_the_applied_one_is_not_read_as_negative_room(overhang):
+    """Germany's (the EU's) manufactured products, 2021: 100% bound, bound average 4.0 and MFN average 4.1."""
+    germany = overhang["DEU", "Manufactured products"]
+    assert (germany["binding"], germany["overhang"], germany["gap_of_averages"]) == ("not comparable", None, -0.1)
+    assert all(r["overhang"] is None or r["overhang"] >= 0 for r in overhang.values())
+
+
+def test_the_app_judges_every_stored_row_as_the_dbt_mart_does(overhang, store):
+    ours = {(iso, r["product_group"]): r for iso in store.bound for r in store.bindings(iso)}
+    assert set(ours) == set(overhang)
+    for key, row in overhang.items():
+        assert (ours[key]["binding"], ours[key]["overhang"], ours[key]["gap_of_averages"]) == \
+            (row["binding"], row["overhang"], row["gap_of_averages"]), key

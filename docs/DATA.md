@@ -6,7 +6,8 @@ stored copies are committed, so the tests and the app run offline.
 
 | Source | URL | Licence | Retrieved | Records | Stored in |
 |---|---|---|---|---|---|
-| World Bank WITS, country profile tables (UNCTAD TRAINS / WTO IDB tariffs): applied and MFN rates and imports by product group | https://wits.worldbank.org | World Bank terms of use; cite WITS | 2026-12-01 | 11,676 | `data/wits/tariffs.csv`, `data/wits/gaps.csv` |
+| World Bank WITS, country profile tables (UNCTAD TRAINS / WTO IDB tariffs): applied and MFN rates, the MFN and applied shares of duty-free tariff lines, and imports by product group | https://wits.worldbank.org | World Bank terms of use; cite WITS | 2026-12-10 (first on 2026-12-01, without the duty-free shares; the rates and gaps fetched again were the same in every cell) | 11,676 | `data/wits/tariffs.csv`, `data/wits/gaps.csv` |
+| World Bank World Development Indicators computed with WITS from the WTO's IDB and CTS databases: bound rate (simple mean), binding coverage (share of lines bound) and MFN simple mean, for all, manufactured and primary products (9 series, TM.TAX.MRCH/MANF/TCOM .BR.ZS, .BC.ZS and .SM.FN.ZS); per reporter and group the latest year with a bound average and the other two of that same year | https://api.worldbank.org/v2/country/all/indicator/TM.TAX.MRCH.BR.ZS (and the other 8) | CC BY 4.0 | 2026-12-10 | 480 (160 reporters; 75 of the 235 places of the map have no bound average) | `data/wits/bound.csv` |
 | World Bank WITS country metadata | https://wits.worldbank.org/API/V1/wits/datasource/tradestats-tariff/country/ALL | World Bank terms of use; cite WITS | 2026-12-01 | 235 | `data/countries.csv` |
 | USITC Harmonized Tariff Schedule, 2026 Revision 23, headings 9903 (chapter 99) | https://hts.usitc.gov/reststop/exportList?from=9903&to=9904&format=JSON&styles=false | US government work | 2026-12-01 | 637 | `data/hts/chapter99.json` |
 | USITC Harmonized Tariff Schedule, 2026 Revision 24 (in effect from 2026-12-07), chapters 1 to 97: every line with its unit of quantity and its general, special and column 2 rates | https://hts.usitc.gov/reststop/exportList?from=0101&to=9800&format=JSON&styles=false | US government work | 2026-12-09 | 26,246 lines | `data/hts/chapters.jsonl` |
@@ -166,12 +167,14 @@ one row per period, so a refresh no longer loses the day before.
 |---|---|---|---|
 | `data/history/headings.csv` | chapter 99 heading and period | rate text, rate kind, points, countries named, status | the later of the `hts` and `fedreg` retrieval dates |
 | `data/history/ordinary_lines.csv` | line of chapters 1 to 97 that prints a rate, and period | general, special and column 2 rate text | the `chapters` retrieval date |
-| `data/history/wits_rates.csv` | WITS reporter, partner and product group, and period | year and the four averages | the `wits` retrieval date |
+| `data/history/wits_rates.csv` | WITS reporter, partner and product group, and period; the bound rates sit on the rows whose partner is WLD, and the groups "Manufactured products" and "Primary products" have rows with only bound columns | year, the four averages, the two duty-free shares, and the bound year, bound average, share of lines bound and MFN average of the bound year | the later of the `wits` and `wits_bound` retrieval dates |
 
 `valid_from` is the first refresh date of a period and `valid_to` the refresh date that ended it (blank while it
 holds). A heading's status, program and documents come from `data/programs.json` as the app reads it; dbt's copy of
 the status rules gives every one of the 637 stored headings the same status as the app, and a test checks it.
-The history starts with the stored data: headings and WITS on 2026-12-01, ordinary lines on 2026-12-09. A second
+The history starts with the stored data: headings and WITS on 2026-12-01, ordinary lines on 2026-12-09. The
+duty-free shares and bound columns were added on 2026-12-10: the periods of 2026-12-01 have them blank (not
+recorded then), and every WITS row has a new period from 2026-12-10, with the same averages and the new columns. A second
 run on the same refresh date replaces that date's record; a refresh date older than the history is refused.
 `data/programs.json` has no date of its own, so a status changed by hand there is dated by the next refresh.
 
@@ -189,6 +192,9 @@ publishes single importers' entries, and the benchmark needs returns with a know
 
 - WITS: 49 of 235 countries and territories have no table of rates charged on all partners; each gap and its reason
   is in `data/wits/gaps.csv` and on the "Sources and gaps" page.
+- Bound rates: 75 of 235 places have no bound average in the World Bank's series (not WTO members, or no schedule
+  in the WTO's databases; Taiwan is a member but is left out of the series). Groups of all, manufactured and primary
+  products only, simple averages only.
 - HTS chapters 1 to 97: 229 of 11,414 general rates are not computed (see above); their lines are still found.
 - HTS: the rate text of 65 of 637 chapter 99 headings could not be read into a number; they are listed, not used.
 - Federal Register: 21 long documents are cut at 24,000 characters, before their annexes.

@@ -2,6 +2,7 @@
 
     python scripts/refresh.py              all datasets
     python scripts/refresh.py hts fedreg   only those
+    python scripts/refresh.py bound        WTO bound rates and binding coverage computed by WITS (data/wits/bound.csv)
     python scripts/refresh.py chapters     HTS chapters 1 to 97 (about 5 MB)
     python scripts/refresh.py notes        US notes 50 and 52 to chapter 99 (a 14 MB PDF)
     python scripts/refresh.py partners     Comtrade's code for each partner (data/comtrade/partner_codes.csv)
@@ -131,12 +132,28 @@ def refresh_wits(log=print):
     if len(out) < 5000:
         raise SystemExit("only %d WITS rows; refusing to replace the stored file" % len(out))
     fields = ["reporter", "partner", "year", "group", "import_kusd", "ahs_simple",
-              "ahs_weighted", "mfn_simple", "mfn_weighted"]
+              "ahs_weighted", "mfn_simple", "mfn_weighted", "mfn_duty_free_share", "ahs_duty_free_share"]
     write_csv(DATA / "wits" / "tariffs.csv", out, fields)
     write_csv(DATA / "wits" / "gaps.csv", gaps, ["reporter", "partner", "reason"])
     record("wits", source="World Bank WITS, country profile tables (UNCTAD TRAINS / WTO IDB tariffs)",
            url=wits.BASE, files=["data/wits/tariffs.csv", "data/wits/gaps.csv"],
            records=len(out), gaps=len(gaps), licence="World Bank terms of use; cite WITS")
+
+
+def refresh_bound():
+    """Bound rates as WITS computes them (World Development Indicators): for each reporter and group, the
+    latest year with a bound average, with that year's binding coverage and MFN simple average."""
+    reporters = [r["iso3"] for r in registry()]
+    rows = wits.fetch_bound(reporters, pause=PAUSE)
+    if len(rows) < 300:
+        raise SystemExit("only %d bound-rate rows; refusing to replace the stored file" % len(rows))
+    write_csv(DATA / "wits" / "bound.csv", rows,
+              ["reporter", "product_group", "year", "bound_simple", "bound_lines_share", "mfn_simple"])
+    record("wits_bound", source="World Bank World Development Indicators computed with WITS from the WTO IDB and "
+                                "CTS databases: bound rate (simple mean), binding coverage and MFN simple mean",
+           url=wits.bound_url("TM.TAX.MRCH.BR.ZS"), page=wits.BOUND_PAGE,
+           indicators=[code for _, _, code in wits.bound_indicators()], files=["data/wits/bound.csv"],
+           records=len(rows), gaps=len(set(reporters) - {r["reporter"] for r in rows}), licence="CC BY 4.0")
 
 
 def refresh_hts():
@@ -323,9 +340,9 @@ def refresh_history():
 
 
 # Datasets whose refresh records the history afterwards (comtrade has no snapshot but its manifest date counts).
-SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "comtrade"}
+SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade"}
 
-STEPS = {"countries": refresh_countries, "wits": refresh_wits, "hts": refresh_hts, "chapters": refresh_chapters,
+STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "adcvd": refresh_adcvd,
          "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "history": refresh_history}
