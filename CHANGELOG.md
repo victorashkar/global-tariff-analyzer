@@ -4,6 +4,14 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Taiwan's scenarios now start from the ordinary US rate of the goods it really sells, not the US MFN average over all
+  origins: its diversion page, its row in the every-origin scenario and a new country scenario use, per product group,
+  the trade-weighted ordinary rate of the 8-digit subheadings of its 2023 US imports by code (0.29% on machinery and
+  electronics, against 0.94% over all origins; 0.98% over all its goods, against 2.59%). Its country page shows the
+  simple and trade-weighted averages with their source, the share of trade at rates per unit (not averaged) and
+  every such subheading, and exports them as CSV. The every-origin model now gives -8.32% for all US imports (it
+  was -8.31%) and Taiwan -1.4% (it was -0.8%). The same Spark command writes `data/comtrade/ordinary_rates.csv` and
+  `non_ad_valorem.csv` for all nine partners with trade by code.
 - The US stocks page now runs the event study on placebo dates: 2,000 sets of 17 and 9 random trading days since
   2016 that share no day with any event window (fixed seed), with the same averages and t tests. It shows where each
   real average falls among the placebo averages, an empirical p-value of the average and of its t next to the t,

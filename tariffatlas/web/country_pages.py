@@ -66,6 +66,7 @@ def country_pages(store):
         ended = [h for h in store.headings_for(iso3, include_ended=True)
                  if h["program"]["status"] in ("ended", "lapsed", "suspended", "not started")]
         unreviewed = [h for h in store.headings_for(iso3) if h["program"]["status"] == "not reviewed"]
+        own = store.ordinary_rates(iso3)
         return render_template("country.html", place=place, views=tables_for(iso3), result=result, error=error,
                                bands=bands, live=live, ended=ended, unreviewed=unreviewed,
                                notes=store.notes(iso3), all_origin=store.all_origin_headings(),
@@ -73,6 +74,9 @@ def country_pages(store):
                                exports=store.economy_figure(iso3, "exports_usd"), manifest=store.manifest,
                                recorded=store.recorded_imports(iso3),
                                bindings=store.bindings(iso3), bound_citation=store.bound_citation(),
+                               own_rates=own, other_lines=store.non_ad_valorem_lines(iso3),
+                               world_table=store.table(US, WORLD),
+                               own_citation=store.ordinary_citation(iso3, next(iter(own.values()))["year"]) if own else None,
                                documents=store.documents, is_us=iso3 == US, args=request.args)
 
     @pages.get("/api/country/<iso3>")
@@ -103,6 +107,20 @@ def country_pages(store):
             "table", "product_group", "imports_thousand_usd", "applied_weighted_pct", "applied_simple_pct",
             "mfn_weighted_pct", "mfn_simple_pct", "mfn_duty_free_lines_pct", "applied_duty_free_lines_pct", "year",
             "source_url", "retrieved"], rows)
+
+    @pages.get("/export/ordinary/<iso3>.csv")
+    def export_ordinary(iso3):
+        iso3 = country_or_404(iso3)["iso3"]
+        own = store.ordinary_rates(iso3)
+        if not own:
+            abort(404)
+        citation = store.ordinary_citation(iso3, next(iter(own.values()))["year"])
+        rows = [[g, r["year"], r["imports_usd"], r["ad_valorem_usd"], r["other_usd"], r["unmatched_usd"],
+                 r["ad_valorem_lines"], r["other_lines"], r["simple_average"], r["weighted_average"],
+                 citation["url"], citation["retrieved"]] for g, r in own.items()]
+        return csv_response("ordinary_rates_%s.csv" % iso3, [
+            "product_group", "year", "imports_usd", "ad_valorem_usd", "other_usd", "unmatched_usd", "ad_valorem_lines",
+            "other_lines", "simple_average_pct", "weighted_average_pct", "source_url", "retrieved"], rows)
 
     @pages.get("/export/bindings/<iso3>.csv")
     def export_bindings(iso3):

@@ -135,6 +135,43 @@ def binding_section(store):
     print()
 
 
+def taiwan_section(store):
+    """Taiwan's ordinary US rate from its own trade by code (data/comtrade/ordinary_rates.csv) against the US MFN
+    average over all origins (WITS) that its scenarios used before, and what the change does to its scenario."""
+    print("6. Taiwan's ordinary US rate from its own trade by code (UN Comtrade 2023, HTS chapters 1 to 97)")
+    own, world = store.ordinary_rates("TWN"), store.table(analysis.US, analysis.WORLD)
+    imports = sum(r["imports_usd"] for r in own.values())
+    ad_valorem = sum(r["ad_valorem_usd"] for r in own.values())
+    lines = sum(r["ad_valorem_lines"] for r in own.values())
+    simple = sum(r["simple_average"] * r["ad_valorem_lines"] for r in own.values() if r["ad_valorem_lines"]) / lines
+    weighted = sum(r["weighted_average"] * r["ad_valorem_usd"] for r in own.values() if r["ad_valorem_usd"]) / ad_valorem
+    print("   All groups: $%.1f bn by code; %d ad valorem subheadings, simple %.2f%%, trade-weighted %.2f%%; "
+          "US MFN over all origins, weighted: %.2f%% (WITS %d)" % (
+              imports / BILLION, lines, simple, weighted, world.total["mfn_weighted"], world.year))
+    print("   Trade at specific, compound or other rates, not averaged: $%.2f bn (%.2f%%) on %d subheadings" % (
+        sum(r["other_usd"] for r in own.values()) / BILLION,
+        100 * sum(r["other_usd"] for r in own.values()) / imports, sum(r["other_lines"] for r in own.values())))
+    for group in ("Mach and Elec", "Metals", "Plastic or Rubber", "Footwear", "Fuels"):
+        r = own[group]
+        print("   %-17s $%5.1f bn: simple %.2f%%, weighted %.2f%%, all origins %.2f%%; not ad valorem %.1f%% of trade" % (
+            group, r["imports_usd"] / BILLION, r["simple_average"], r["weighted_average"],
+            world.rows[group]["mfn_weighted"], 100 * r["other_usd"] / r["imports_usd"]))
+    result = analysis.analyse(store, "TWN")
+    groups = result["imports"]["groups"]
+    old = []
+    for g in groups:
+        rate = world.rows[g["group"]]["mfn_weighted"]
+        extra = impact.effective_extra(result["points"], result["kind"], rate)
+        old.append(dict(g, old_rate=rate / 100, extra_rate=extra / 100, extra_points=extra))
+    band = result["imports"]["band"]["lost_sales"]
+    print("   Scenario, heading %s (%g points in total), trade $%.1f bn: lost sales $%.2f bn ($%.2f bn to $%.2f bn); "
+          "at the all-origin MFN rates: $%.2f bn" % (
+              result["heading"]["htsno"], result["points"], sum(g["imports"] for g in groups) / BILLION,
+              result["imports"]["central"]["lost_sales"] / BILLION, band["p5"] / BILLION, band["p95"] / BILLION,
+              impact.central(old, impact.US_IMPORTS)["lost_sales"] / BILLION))
+    print()
+
+
 def main():
     store = default_store()
     recorded_section(store)
@@ -143,6 +180,7 @@ def main():
     print()
     scenario_section(store)
     binding_section(store)
+    taiwan_section(store)
 
 
 if __name__ == "__main__":

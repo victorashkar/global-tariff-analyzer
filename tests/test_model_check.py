@@ -73,7 +73,7 @@ def test_the_stored_data_gives_the_readme_figures(store):
     assert sum(p["record_says_lost"] for p in check["pairs"]) == 36
     assert round(check["spearman"], 3) == 0.147
     assert round(check["p"], 2) == 0.27
-    assert round(check["model_pct"], 2) == -8.31 and round(check["record_pct"], 2) == 4.54
+    assert round(check["model_pct"], 2) == -8.32 and round(check["record_pct"], 2) == 4.54
 
 
 def test_the_results_script_prints_them():
@@ -82,3 +82,4 @@ def test_the_results_script_prints_them():
     assert "Gained or lost ground as the model said: 33 of 58" in out
     assert "Spearman rank correlation, predicted vs recorded % change: +0.147 (p = 0.27)" in out
     assert "after Holm 0, after Benjamini-Hochberg 0" in out
+    assert "simple 3.99%, trade-weighted 0.98%; US MFN over all origins, weighted: 2.59% (WITS 2023)" in out

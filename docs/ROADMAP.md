@@ -30,8 +30,8 @@ its tests and its part of HOW_IT_WORKS.md.
 ## 3. Models
 - The other countries without a WITS table in the every-origin scenario (Taiwan has joined). They need their US
   imports by code from the trade DAG; the Spark job then gives them product groups.
-- Taiwan's own tariff averages by group, from its trade by code and the ordinary rate of each code, instead of the
-  US MFN average over all origins.
+- Ad valorem equivalents of the ordinary rates per unit (cents per kilogram), from the quantities Comtrade reports
+  with each code, so that they can join Taiwan's averages instead of being listed apart.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
@@ -49,6 +49,12 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+The ordinary US rate of each partner's own goods by product group, from its trade by code: the Spark job splits
+each 6-digit code over its 8-digit subheadings and writes the simple and trade-weighted average of their ad valorem
+ordinary rates (`data/comtrade/ordinary_rates.csv`), with the trade at specific, compound or other rates counted
+apart and each such subheading listed (`non_ad_valorem.csv`); `tariffatlas/sql/ordinary_rates.sql` gives the same
+figures in SQLite, within 0.01 points. Taiwan's country scenario (new), diversion page and every-origin row start from
+these averages instead of the US MFN average over all origins, and its country page shows them with their source.
 Placebo dates for the event study: the refresh keeps the French returns in the ignored cache, draws 2,000 sets of
 17 and 9 trading days outside every event window with a fixed seed, runs the same averages and t tests on each and
 stores only percentiles, empirical p-values of each average and its t, and how many averages passed 5% per run

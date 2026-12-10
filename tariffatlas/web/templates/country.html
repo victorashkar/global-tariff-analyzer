@@ -31,6 +31,23 @@
 </section>
 {% endfor %}
 
+{% if own_rates %}
+{% set first = own_rates.values()|first %}
+<section id="ordinary"><h2>Ordinary US rates on goods from {{ place.name }}, from its own trade by code</h2>
+<p>Source of these averages: the ordinary (column 1 general, MFN) rate of each 8-digit subheading in USITC HTS chapters 1 to 97, weighted by US imports from {{ place.name }} by 6-digit HS code in {{ first.year }} (UN Comtrade), each code's trade split evenly over its subheadings. A Spark job (tariffatlas/spark/ordinary_rates.py) writes them to data/comtrade/ordinary_rates.csv, and a test holds it to the SQLite query tariffatlas/sql/ordinary_rates.sql to a hundredth of a point.
+{% if result.rates_from == 'trade by code' %}WITS has no US tariff table for {{ place.name }}, so the scenario below, its diversion page and its row in the every-origin scenario use the trade-weighted average of each group, not the US MFN average over all origins.{% else %}The scenario below uses the WITS table above; these averages are for comparison.{% endif %}</p>
+<p class="explain">Simple: each subheading {{ place.name }} sells counts once. Trade-weighted: each counts by its dollars, so it shows the duty on what is really bought. Rates per unit (cents per kilogram) or compound rates cannot become a percentage without the quantity and price, so their trade is not averaged: it is shown apart, with the subheadings listed below.</p>
+<table><thead><tr><th>Group</th><th>Imports by code</th><th>Simple</th><th>Trade-weighted</th><th>US MFN, all origins, weighted ({{ world_table.year }})</th><th>Trade at specific or compound rates</th></tr></thead><tbody>
+{% for g, r in own_rates.items() %}<tr><td>{{ g }}</td><td>{{ r.imports_usd|money }}</td><td>{{ r.simple_average|pct }}</td><td>{{ r.weighted_average|pct }}</td><td>{{ world_table.rows[g].mfn_weighted|pct if g in world_table.rows else 'no data' }}</td><td>{{ (100 * r.other_usd / r.imports_usd)|pct(1) }} ({{ r.other_lines }} subheading{{ 's' if r.other_lines != 1 }})</td></tr>{% endfor %}
+</tbody></table>
+{% if other_lines %}<details><summary>{{ other_lines|length }} subheadings with a specific, compound or other rate, not averaged</summary><table><thead><tr><th>Group</th><th>Subheading</th><th>Ordinary rate</th><th>Trade</th><th>Share of the group</th></tr></thead><tbody>
+{% for o in other_lines %}<tr><td>{{ o.product_group }}</td><td>{{ o.subheading }}</td><td>{{ o.rate }}</td><td>{{ o.trade_usd|money }}</td><td>{{ (100 * o.trade_usd / own_rates[o.product_group].imports_usd)|pct }}</td></tr>{% endfor %}
+</tbody></table></details>{% endif %}
+<p>Export: <a href="/export/ordinary/{{ place.iso3 }}.csv">these averages</a> (CSV)</p>
+{{ cite(own_citation) }}
+</section>
+{% endif %}
+
 <section id="bindings"><h2>Room to raise tariffs under WTO bindings</h2>
 {% if bindings %}
 {% set total = bindings|selectattr('product_group', 'equalto', 'All Products')|first %}
@@ -63,6 +80,7 @@
 {% for h in result.other_headings %}Heading {{ h.htsno }} ({{ h.general }}) also covers the country's goods in general. The stored text does not settle whether the two add up, so the larger one is used. {% endfor %}</p>
 {% if result.exceptions %}<p class="note">The schedule has {{ result.exceptions|length }} exception heading{{ 's' if result.exceptions|length > 1 }} written for {{ place.name }} in particular ({% for h in result.exceptions %}<a href="{{ h.url }}" rel="noopener">{{ h.htsno }}</a>{{ ', ' if not loop.last }}{% endfor %}), with {{ 'its goods or condition' if result.exceptions|length == 1 else 'their goods or conditions' }} in US note 52.{% if result.code_level %} Lists with a condition (such as goods entered free under USMCA) cannot be settled by code, so the effects below assume half of that trade meets it, within a range from none to all.{% else %} US imports from {{ place.name }} are not stored by HTS code, so the lists cannot be matched to its trade: the share covered is an assumption and the effects below can be much too large.{% endif %}</p>{% endif %}
 {% if result.code_level %}<p class="small">Share of each product group the duty reaches: the covered share from US imports by 6-digit HS code ({{ result.code_level }}, UN Comtrade) matched to the lists of US notes 50 and 52 for heading {{ result.coverage_basis.htsno }} by a Spark job (data/comtrade/covered_shares.csv). Groups without such trade use the flat assumption.</p>{% elif result.imports %}<p class="small">No covered share is stored for {{ place.name }}: data/comtrade/covered_shares.csv has no row for it, because its US imports by HS code have not been fetched. Every product group uses the coverage assumption instead, 75% of goods within a range from 50% to 100%.</p>{% endif %}
+{% if result.rates_from == 'trade by code' %}<p class="small">WITS has no US tariff table for {{ place.name }}, so the trade of each group is its US imports by 6-digit HS code and the old rate is the ordinary rate weighted by that trade (<a href="#ordinary">above</a>), not the US MFN average over all origins. Its exports side needs a WITS table of {{ place.name }}'s own tariffs, which there is not.</p>{% endif %}
 <p>This model leaves other suppliers out. <a href="/diversion/{{ place.iso3 }}?points={{ args.get('points', '')|urlencode }}">See where US buyers might go instead</a>, with two more methods.</p>
 {% for p in result.problems %}<p class="missing">{{ p }}</p>{% endfor %}
 {% for side, title, seller in [('imports', 'US imports from ' ~ place.name, place.name ~ "'s exporters"), ('exports', 'US exports to ' ~ place.name, 'US exporters')] %}
@@ -76,7 +94,7 @@
 {{ bands[side]|safe }}
 <p class="explain">Chart: billions of US dollars. The sentence above uses the central value of every assumption. The dot is the middle result, and the line covers 90% of results, when all assumptions vary together, so the two can differ a little. It shows what the assumptions allow, not the chance that they are right.</p>
 <details><summary>By product group</summary><table><thead><tr><th>Group</th><th>Trade before</th><th>Old rate</th><th>Extra points</th><th>Share covered</th><th>Lost sales</th><th>Buyer cost</th><th>Extra duty</th></tr></thead><tbody>
-{% for g in run.groups %}<tr><td>{{ g.group }}</td><td>{{ g.imports|money }}</td><td>{{ (g.old_rate*100)|pct }}{% if g.measure == 'ahs_simple' %} (simple){% endif %}</td><td>{{ '%.2f'|format(g.extra_points) }}</td><td>{% if g.cover_high is defined %}{{ (g.cover_low*100)|pct(1) }} to {{ (g.cover_high*100)|pct(1) }}, by code{% else %}assumed{% endif %}</td><td>{{ g.lost_sales|money }}</td><td>{{ g.buyer_cost|money }}</td><td>{{ g.extra_duty|money }}</td></tr>{% endfor %}</tbody></table></details>
+{% for g in run.groups %}<tr><td>{{ g.group }}</td><td>{{ g.imports|money }}</td><td>{{ (g.old_rate*100)|pct }}{% if g.measure == 'ahs_simple' %} (simple){% elif g.measure == 'own trade by code' %} (own trade by code){% endif %}</td><td>{{ '%.2f'|format(g.extra_points) }}</td><td>{% if g.cover_high is defined %}{{ (g.cover_low*100)|pct(1) }} to {{ (g.cover_high*100)|pct(1) }}, by code{% else %}assumed{% endif %}</td><td>{{ g.lost_sales|money }}</td><td>{{ g.buyer_cost|money }}</td><td>{{ g.extra_duty|money }}</td></tr>{% endfor %}</tbody></table></details>
 <details><summary>Which assumption matters most</summary><table><thead><tr><th>Assumption</th><th>Range</th><th>Lost sales at low</th><th>Lost sales at high</th></tr></thead><tbody>
 {% for s in run.sensitivity %}<tr><td>{{ s.assumption|replace('_', ' ') }}</td><td>{{ s.low_value }} to {{ s.high_value }}</td><td>{{ s.low|money }}</td><td>{{ s.high|money }}</td></tr>{% endfor %}</tbody></table></details>
 {% endif %}

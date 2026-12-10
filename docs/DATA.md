@@ -146,9 +146,17 @@ from, because the code-level figures are used only as shares inside each WITS pr
   notes 50 and 52 for its country-wide heading and the covered share; 144 rows for the nine partners above, written on
   2026-12-10. Columns: partner, year, heading, product_group, imports_usd, listed_usd (on a list the code alone
   decides), conditional_usd (on a list with a condition only), covered_share, covered_share_if_conditions_met.
+- `data/comtrade/ordinary_rates.csv` and `data/comtrade/non_ad_valorem.csv` are computed by the same command, from
+  the trade by code and the ordinary (column 1 general) rates of HTS chapters 1 to 97, written on 2026-12-10. One row
+  per partner and product group (144 rows): imports_usd, ad_valorem_usd (on subheadings whose rate is Free or a plain
+  percentage), other_usd (specific, compound or other rates, not averaged), unmatched_usd (codes with no line),
+  ad_valorem_lines, other_lines, simple_average and weighted_average (percent; blank in a group with no ad valorem
+  subheading). `non_ad_valorem.csv` lists the 6,708 partner subheadings behind other_usd with their rate text and
+  trade. Each code's trade is split evenly over its 8-digit subheadings.
 - Every other partner's scenario still uses the flat coverage assumption until it is fetched and the job is run again.
-  Taiwan's trade by code is stored, but WITS has no US table for it, so it has no country scenario; its rows of
-  covered_shares.csv put it in the every-origin scenario and give it a diversion page.
+  Taiwan's trade by code is stored, but WITS has no US table for it; its rows of covered_shares.csv and
+  ordinary_rates.csv give it a country scenario, a diversion page and a row in the every-origin scenario, at the
+  ordinary rate of its own goods.
 
 ## Antidumping and countervailing orders
 

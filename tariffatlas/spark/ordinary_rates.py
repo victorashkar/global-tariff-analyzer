@@ -1,0 +1,121 @@
+"""The ordinary US rate on every partner's US imports by WITS product group, as a PySpark job in local mode.
+
+    python -m tariffatlas.spark.covered_shares     writes this file's two outputs next to covered_shares.csv
+
+For each partner with trade by code (data/comtrade/partners/*.csv, latest year) and each product group:
+
+- the simple average of the ordinary (column 1 general, MFN) rate over the 8-digit subheadings it sells,
+- the trade-weighted average over the same subheadings,
+- the dollars at an ad valorem rate, at another kind of rate, and on codes with no line in chapters 1 to 97.
+
+The rule is the one of tariffatlas/sql/ordinary_rates.sql, which the tests hold this job to, to a hundredth of a
+point per group:
+
+- A 6-digit code's trade is split evenly over its 8-digit subheadings (as for the covered shares).
+- 'Free' is 0% and 'N%' is N%. A specific or compound rate (2.4¢/kg, 30.9¢/kg + 14.9%) cannot become a
+  percentage without the quantity and the price, which Comtrade's stored rows do not give, so it is not guessed:
+  its trade is counted apart and each such subheading is listed in non_ad_valorem.csv with its rate and trade.
+
+    simple average    = (sum of the ad valorem rates) / (number of ad valorem subheadings)
+    weighted average  = sum(trade x rate) / sum(trade), over the same subheadings
+"""
+import csv
+
+from ..paths import DATA
+
+RATES_OUT = DATA / "comtrade" / "ordinary_rates.csv"
+OTHER_OUT = DATA / "comtrade" / "non_ad_valorem.csv"
+FIELDS = ("partner", "year", "product_group", "imports_usd", "ad_valorem_usd", "other_usd", "unmatched_usd",
+          "ad_valorem_lines", "other_lines", "simple_average", "weighted_average")
+OTHER_FIELDS = ("partner", "year", "product_group", "subheading", "rate", "trade_usd")
+AD_VALOREM = r"^[0-9]+(\.[0-9]+)?%$"
+
+
+def subheading_trade(trade, lines, groups):
+    """DataFrame of one row per partner and traded subheading (or traded code with no line): partner, year,
+    product_group, first_chapter, sub8, rate_text, ad_valorem (percent, NULL when not ad valorem), value_usd.
+
+    trade   partner, year, hs6, value_usd    (only each partner's latest year, and only codes with trade)
+    lines   code, general                     (the line printing each 8-digit subheading's rate)
+    groups  first_chapter, last_chapter, product_group
+    """
+    from pyspark.sql import Window
+    from pyspark.sql import functions as F
+
+    latest = trade.groupBy("partner").agg(F.max("year").alias("year"))
+    traded = trade.join(latest, ["partner", "year"]).where(F.col("value_usd") > 0)
+    text = F.trim(F.col("general"))
+    rates = (lines.select(F.substring("code", 1, 8).alias("sub8"), F.substring("code", 1, 6).alias("hs6"),
+                          text.alias("rate_text"))
+             .withColumn("subheadings", F.count(F.lit(1)).over(Window.partitionBy("hs6")))
+             .withColumn("ad_valorem",
+                         F.when(F.col("rate_text") == "Free", F.lit(0.0))
+                         .when(F.col("rate_text").rlike(AD_VALOREM),
+                               F.regexp_extract("rate_text", r"^([0-9.]+)%$", 1).cast("double"))))
+    split = (traded.join(rates, "hs6", "left")
+             .withColumn("value_usd", F.when(F.col("sub8").isNull(), F.col("value_usd"))
+                         .otherwise(F.col("value_usd") / F.col("subheadings")))
+             .withColumn("chapter", F.substring("hs6", 1, 2)))
+    return (split.join(F.broadcast(groups), (split.chapter >= groups.first_chapter)
+                       & (split.chapter <= groups.last_chapter))
+            .select("partner", "year", "product_group", "first_chapter", "sub8", "rate_text", "ad_valorem",
+                    "value_usd"))
+
+
+def ordinary_rates(trade, lines, groups):
+    """(averages, non_ad_valorem) DataFrames: one row of FIELDS per partner and product group with trade, and one
+    row of OTHER_FIELDS per subheading whose rate is not ad valorem, largest trade first within each group."""
+    from pyspark.sql import functions as F
+
+    rows = subheading_trade(trade, lines, groups).cache()
+    ad = F.col("ad_valorem").isNotNull()
+    other = F.col("sub8").isNotNull() & F.col("ad_valorem").isNull()
+    averages = (rows.groupBy("partner", "year", "product_group", "first_chapter").agg(
+        F.sum("value_usd").alias("imports_usd"),
+        F.sum(F.when(ad, F.col("value_usd")).otherwise(0.0)).alias("ad_valorem_usd"),
+        F.sum(F.when(other, F.col("value_usd")).otherwise(0.0)).alias("other_usd"),
+        F.sum(F.when(F.col("sub8").isNull(), F.col("value_usd")).otherwise(0.0)).alias("unmatched_usd"),
+        F.sum(ad.cast("int")).alias("ad_valorem_lines"),
+        F.sum(other.cast("int")).alias("other_lines"),
+        F.avg("ad_valorem").alias("simple_average"),
+        (F.sum(F.col("value_usd") * F.col("ad_valorem")) / F.sum(F.when(ad, F.col("value_usd"))))
+        .alias("weighted_average"))
+        .orderBy("partner", "first_chapter").select(*FIELDS))
+    listed = (rows.where(other)
+              .select("partner", "year", "product_group", "first_chapter", F.col("sub8").alias("subheading"),
+                      F.col("rate_text").alias("rate"), F.col("value_usd").alias("trade_usd"))
+              .orderBy("partner", "first_chapter", F.desc("trade_usd"), "subheading")
+              .select(*OTHER_FIELDS))
+    return averages, listed
+
+
+def inputs(spark, store, trade):
+    """(trade, lines, groups) DataFrames; trade is the one covered_shares.inputs read from the partner files."""
+    lines = spark.createDataFrame(store.book.rate_lines(), "code string, general string")
+    groups = spark.createDataFrame(store.book.wits_groups(),
+                                   "first_chapter string, last_chapter string, product_group string")
+    return trade, lines, groups
+
+
+def _number(value, pattern):
+    return "" if value is None else pattern % value
+
+
+def write(averages, listed, rates_path=RATES_OUT, other_path=OTHER_OUT):
+    """Write collected Rows as two small CSVs in a fixed order. Averages are in percent; a group with no ad
+    valorem subheading has them blank."""
+    rates_path.parent.mkdir(parents=True, exist_ok=True)
+    with rates_path.open("w", newline="", encoding="utf-8") as handle:
+        out = csv.writer(handle, lineterminator="\n")
+        out.writerow(FIELDS)
+        for r in averages:
+            out.writerow([r.partner, r.year, r.product_group, "%.2f" % r.imports_usd, "%.2f" % r.ad_valorem_usd,
+                          "%.2f" % r.other_usd, "%.2f" % r.unmatched_usd, r.ad_valorem_lines, r.other_lines,
+                          _number(r.simple_average, "%.6f"), _number(r.weighted_average, "%.6f")])
+    with other_path.open("w", newline="", encoding="utf-8") as handle:
+        out = csv.writer(handle, lineterminator="\n")
+        out.writerow(OTHER_FIELDS)
+        for r in listed:
+            code = r.subheading
+            out.writerow([r.partner, r.year, r.product_group, "%s.%s.%s" % (code[:4], code[4:6], code[6:]),
+                          r.rate, "%.2f" % r.trade_usd])

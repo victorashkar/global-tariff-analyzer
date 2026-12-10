@@ -16,6 +16,7 @@ WORLD = "WLD"
 RATE_FIELDS = ("ahs_simple", "ahs_weighted", "mfn_simple", "mfn_weighted")
 SHARE_FIELDS = ("mfn_duty_free_share", "ahs_duty_free_share")
 BOUND_FIELDS = ("bound_simple", "bound_lines_share", "mfn_simple")
+ORDINARY_FIELDS = ("imports_usd", "ad_valorem_usd", "other_usd", "unmatched_usd", "simple_average", "weighted_average")
 COVERED_FIELDS = ("imports_usd", "listed_usd", "conditional_usd", "covered_share", "covered_share_if_conditions_met")
 
 
@@ -77,6 +78,16 @@ class Store:
         for row in _csv(shares) if shares.exists() else []:
             self.covered[row["partner"], row["heading"]][row["product_group"]] = {
                 "year": int(row["year"]), **{f: float(row[f]) for f in COVERED_FIELDS}}
+        self.ordinary = defaultdict(dict)
+        rates = data / "comtrade" / "ordinary_rates.csv"
+        for row in _csv(rates) if rates.exists() else []:
+            self.ordinary[row["partner"]][row["product_group"]] = {
+                "year": int(row["year"]), "ad_valorem_lines": int(row["ad_valorem_lines"]),
+                "other_lines": int(row["other_lines"]), **{f: _number(row[f]) for f in ORDINARY_FIELDS}}
+        self.non_ad_valorem = defaultdict(list)
+        other = data / "comtrade" / "non_ad_valorem.csv"
+        for row in _csv(other) if other.exists() else []:
+            self.non_ad_valorem[row["partner"]].append(dict(row, year=int(row["year"]), trade_usd=float(row["trade_usd"])))
         self.economy = {r["iso3"]: r for r in _csv(data / "worldbank" / "economy.csv")}
         self.gaps = {(g["reporter"], g["partner"]): g["reason"] for g in _csv(data / "wits" / "gaps.csv")}
         self.tables = self._tables(_csv(data / "wits" / "tariffs.csv"))
@@ -214,6 +225,27 @@ class Store:
                           "and 52 by tariffatlas/spark/covered_shares.py" % self.name(iso3),
                 "url": comtrade.PAGE, "period": str(year),
                 "retrieved": self.manifest.get("comtrade", {}).get("retrieved", "")}
+
+    def ordinary_rates(self, iso3):
+        """{product group: {year, imports_usd, ad_valorem_usd, other_usd, unmatched_usd, ad_valorem_lines,
+        other_lines, simple_average, weighted_average}} of the ordinary US rate (percent) on US imports from this
+        partner, from its trade by code, as tariffatlas/spark/ordinary_rates.py wrote them to
+        data/comtrade/ordinary_rates.csv; {} when it has no row. Averages are None in a group with no ad valorem
+        subheading."""
+        return self.ordinary.get(iso3, {})
+
+    def non_ad_valorem_lines(self, iso3):
+        """[{product_group, subheading, rate, trade_usd, ...}] of the subheadings this partner sells whose ordinary
+        rate is specific, compound or other text, largest trade first within each group (data/comtrade/non_ad_valorem.csv)."""
+        return self.non_ad_valorem.get(iso3, [])
+
+    def ordinary_citation(self, iso3, year):
+        return {"source": "Ordinary (column 1 general) rate of each 8-digit subheading in USITC HTS chapters 1 to 97, "
+                          "weighted by US imports from %s by 6-digit HS code (UN Comtrade) split evenly over its "
+                          "subheadings, by tariffatlas/spark/ordinary_rates.py" % self.name(iso3),
+                "url": comtrade.PAGE, "period": str(year),
+                "retrieved": "HTS %s, Comtrade %s" % (self.manifest["chapters"]["retrieved"],
+                                                      self.manifest.get("comtrade", {}).get("retrieved", ""))}
 
     # -- HTS chapter 99 -----------------------------------------------------
     def applies_to(self, heading, iso3):
