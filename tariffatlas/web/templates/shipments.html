@@ -23,7 +23,8 @@
 <table><thead><tr><th>Reference</th><th>Origin</th><th class="num">Value</th><th class="num">Ordinary</th><th class="num">Chapter 99</th><th class="num">AD/CVD deposits</th><th class="num">Fees</th><th>Why</th></tr></thead><tbody>
 {% for a in assessed %}<tr><td>{{ a.reference }}</td><td>{{ store.name(a.result.entry.origin) }}</td><td class="num">{{ a.result.entered_value|dollars }}</td><td class="num">{{ a.result.part('duty')|dollars }}</td><td class="num">{{ a.result.part('chapter 99')|dollars }}</td><td class="num">{{ a.result.part('deposit')|dollars }}</td><td class="num">{{ a.result.part('fee')|dollars }}</td><td><details><summary>Steps</summary><ul>{% for s in a.result.steps if s.part != 'value' %}<li>{{ s.label }}: {{ s.rule }} = {{ s.amount|dollars }}</li>{% endfor %}</ul></details></td></tr>{% endfor %}</tbody></table>
 {% endif %}
-<form method="post" action="/export/shipments.csv"><textarea name="table" hidden>{{ table }}</textarea><button>Export the result (CSV)</button></form></section>
+<form method="post" action="/export/shipments.csv"><textarea name="table" hidden>{{ table }}</textarea><button>Export the result (CSV)</button></form>
+<form method="post" action="/export/shipments.xlsx"><textarea name="table" hidden>{{ table }}</textarea>{% if synthetic %}<input type="hidden" name="synthetic" value="yes">{% endif %}<button>Export as an Excel workbook (live formulas, totals and the rows not read)</button></form></section>
 {% endif %}
 <p class="warn">A learning tool, not a customs ruling. Nothing you upload is stored.</p>
 {% endblock %}

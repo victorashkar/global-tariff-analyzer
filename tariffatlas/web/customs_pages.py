@@ -5,7 +5,7 @@ from flask import Blueprint, Response, render_template, request
 from werkzeug.datastructures import MultiDict
 
 from .. import charts, history
-from ..customs import batch, drawback, fees, sourcing, stacking, valuation, versions
+from ..customs import batch, drawback, fees, sourcing, stacking, valuation, versions, workbook
 from ..customs.reading import COLUMNS, ReadingError
 from ..paths import SYNTHETIC_SHIPMENTS
 from ..sources import adcvd
@@ -27,6 +27,11 @@ def form_fields(source):
     fields = {name: source.get(name, "") for name in COLUMNS}
     fields["product_lists"] = " ".join(source.getlist("product_lists"))
     return fields
+
+
+def xlsx_response(name, content):
+    return Response(content, mimetype=workbook.MIMETYPE,
+                    headers={"Content-Disposition": 'attachment; filename="%s"' % name})
 
 
 def orders_for(store, fields, result=None):
@@ -183,6 +188,23 @@ def customs_pages(store):
                   "scope names HTS %s; the written scope decides" % o.listed, "", o.url] for o in orders]
         return csv_response("shipment.csv", ["part", "item", "rule", "usd", "source_url"], rows)
 
+    @pages.get("/export/shipment.xlsx")
+    def export_shipment_workbook():
+        try:
+            result = batch.assess_text(store, form_fields(request.args))
+            exported = read_number(request.args.get("exported"), "share exported, in percent,", 0, 100)
+        except ReadingError as exc:
+            return Response("\n".join(exc.problems), status=400, mimetype="text/plain")
+        except ValueError as exc:
+            return Response(str(exc), status=400, mimetype="text/plain")
+        kind = request.args.get("drawback") or "unused"
+        if kind not in drawback.KINDS:
+            return Response("The kind of drawback must be one of %s." % ", ".join(drawback.KINDS), status=400,
+                            mimetype="text/plain")
+        wanted = (exported / 100, kind) if exported is not None else None
+        return xlsx_response("shipment.xlsx", workbook.shipment_workbook(store, result, wanted,
+                                                                         orders_for(store, {}, result)))
+
     def uploaded():
         """(raw file, is the synthetic sample). A pasted table counts when no file is chosen."""
         if request.method == "GET":
@@ -222,6 +244,15 @@ def customs_pages(store):
         return csv_response("shipments_assessed.csv", [
             "line", "reference", "origin", "entered_value_usd", "ordinary_duty_usd", "chapter_99_usd", "deposits_usd", "fees_usd",
             "landed_cost_usd", "result"], sorted(rows, key=lambda r: r[0]))
+
+    @pages.post("/export/shipments.xlsx")
+    def export_shipments_workbook():
+        raw, synthetic = uploaded()
+        try:
+            assessed, rejected = batch.assess_file(store, raw)
+        except ReadingError as exc:
+            return Response("\n".join(exc.problems), status=400, mimetype="text/plain")
+        return xlsx_response("shipments_assessed.xlsx", workbook.batch_workbook(store, assessed, rejected, synthetic))
 
     @pages.get("/export/shipments-template.csv")
     def template():

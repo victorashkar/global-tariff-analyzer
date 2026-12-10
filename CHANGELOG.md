@@ -4,6 +4,13 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The one-shipment and many-shipment pages export an Excel workbook (.xlsx) next to the CSV. Every line is a
+  formula over coloured input cells with names (Price_paid, Ad_valorem_rate, MPF_floor, MPF_cap, ...): customs
+  value from the sale terms, ordinary duty, each chapter 99 heading as points times value, deposits, the processing
+  fee as ROUND(MIN(MAX(value x rate, minimum), maximum), 2), the harbor and APHIS fees, landed cost and drawback,
+  so changing the value or a rate moves every line. A Sources sheet lists each rule and document. The batch
+  workbook has one row per shipment with a SUM totals row, a sheet of chapter 99 layers and a sheet of the rows that
+  could not be read, with their reasons.
 - Amounts of exactly half a cent now round up, as Excel's ROUND does. Python's rounding of the binary number
   used to round some down: the harbor fee on $26,564 (0.125% = $33.205) was $33.20 and is now $33.21. Ten of
   the 60 synthetic shipments move by one cent, and the sample now owes $433,722.28 in all.

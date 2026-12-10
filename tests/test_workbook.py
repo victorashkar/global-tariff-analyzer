@@ -1,0 +1,211 @@
+"""The Excel export: its formulas and named inputs as written, then worked out by tests/formula_evaluator.py
+and checked against the app and against hand sums."""
+import io
+import re
+
+import pytest
+from openpyxl import load_workbook
+
+from formula_evaluator import Evaluator, FormulaError, excel_round
+from tariffatlas.customs import batch, drawback, workbook
+from tariffatlas.paths import SYNTHETIC_SHIPMENTS
+
+README = {"origin": "CHN", "price": "50000", "terms": "FOB", "freight": "2000", "insurance": "200", "rate": "3%",
+          "transport": "ocean"}
+
+
+def book_for(store, fields=None, wanted=None, **changes):
+    result = batch.assess_text(store, dict(fields or README, **changes))
+    return result, load_workbook(io.BytesIO(workbook.shipment_workbook(store, result, wanted)))
+
+
+def formula(book, name):
+    sheet, ref = next(iter(book.defined_names[name].destinations))
+    cell = book[sheet][ref.replace("$", "")]
+    assert cell.data_type == "f", name
+    return cell.value
+
+
+def test_each_line_is_a_formula_over_named_inputs(store):
+    _, book = book_for(store)
+    assert book.sheetnames == ["Worksheet", "Sources"]
+    inputs = ("Price_paid", "Terms", "Freight", "Insurance", "First_sale", "Ad_valorem_rate", "Specific_rate",
+              "Quantity", "Heading_9903_05_31", "Heading_9903_05_31_counted", "Antidumping_rate", "MPF_rate",
+              "MPF_floor", "MPF_cap", "HMF_rate", "Manual_surcharge", "AQI_fee", "Share_exported")
+    for name in inputs:
+        sheet, ref = next(iter(book.defined_names[name].destinations))
+        cell = book[sheet][ref.replace("$", "")]
+        assert cell.data_type != "f" and cell.fill.fgColor.rgb.endswith("FFF2CC"), name
+    assert book["Worksheet"]["B" + next(iter(book.defined_names["MPF_floor"].destinations))[1].split("$")[-1]].value \
+        == 34.58
+    assert formula(book, "Customs_value").startswith("=INT(SUM(B")
+    assert formula(book, "Ordinary_duty") == "=ROUND(Ordinary_before_rounding,2)"
+    assert formula(book, "Ordinary_before_rounding") == "=Ad_valorem_rate*Customs_value+Specific_rate*Quantity"
+    assert formula(book, "Processing_fee") == (
+        '=IF(Fee_exempt=1,0,IF(Entry_type="formal",ROUND(MIN(MAX(Customs_value*MPF_rate,MPF_floor),MPF_cap),2),'
+        'IF(Entry_type="informal automated",Informal_automated_fee,IF(Entry_type="informal manual",'
+        'Informal_manual_fee,Informal_by_CBP_fee))))')
+    assert formula(book, "Harbor_fee") == '=IF(Transport="ocean",ROUND(Customs_value*HMF_rate,2),0)'
+    assert formula(book, "Landed_cost") == "=Goods_cost+Owed"
+    sheet = book["Worksheet"]
+    layer = [row[1].value for row in sheet.iter_rows() if row[0].value == "Heading 9903.05.31"]
+    assert layer[0] == "=IF(Heading_9903_05_31_counted=1,ROUND(Customs_value*Heading_9903_05_31/100,2),0)"
+    assert layer[1].startswith('=IF(IF(Drawback_kind="manufacturing",')  # its drawback line
+
+
+def test_the_sources_sheet_cites_each_rule_and_document(store):
+    _, book = book_for(store)
+    text = " ".join(str(c.value) for row in book["Sources"].iter_rows() for c in row if c.value)
+    for cited in ("19 CFR 152.103", "Heading 9903.05.31", "2026-15274", "shall impose a tariff rate of 12.5 percent",
+                  "FR Doc. 2026-15530", "19 CFR 24.24", "7 CFR 354.3", "19 U.S.C. 1313",
+                  "https://www.ecfr.gov/current/title-19/section-24.23"):
+        assert cited in text, cited
+
+
+@pytest.mark.parametrize("origin,owed,landed", [("CHN", 7985.70, 60185.70), ("DEU", 5235.70, 57435.70)])
+def test_the_workbook_works_out_the_readme_figures(store, origin, owed, landed):
+    """README: 1,500 + 6,250 (China, +12.5) or 3,500 (Germany, tops 3% up to 10%) + 173.20 + 62.50."""
+    _, book = book_for(store, origin=origin)
+    sheet = Evaluator(book)
+    assert sheet.name("Customs_value") == 50000
+    assert sheet.name("Owed") == pytest.approx(owed, abs=1e-9)
+    assert sheet.name("Landed_cost") == pytest.approx(landed, abs=1e-9)
+
+
+@pytest.mark.parametrize("price,fee", [(5000, 34.58), (100000, 346.40), (1000000, 670.86)])
+def test_changing_the_value_moves_the_processing_fee_within_its_limits(store, price, fee):
+    """0.3464% of 5,000 is 17.32, under the 34.58 minimum; of 100,000 it is 346.40; of 1,000,000 it is
+    3,464, over the 670.86 maximum."""
+    _, book = book_for(store)
+    sheet = Evaluator(book)
+    sheet.set_name("Price_paid", price)
+    assert sheet.name("Customs_value") == price
+    assert sheet.name("Processing_fee") == pytest.approx(fee, abs=1e-9)
+
+
+def test_changing_a_rate_moves_the_total(store):
+    """China at 5%: 2,500 + 6,250 + 173.20 + 62.50 = 8,985.70. Germany at 12%: 6,000 is above the 10%
+    total heading, which adds nothing: 6,000 + 173.20 + 62.50 = 6,235.70."""
+    _, book = book_for(store)
+    sheet = Evaluator(book)
+    sheet.set_name("Ad_valorem_rate", 0.05)
+    assert sheet.name("Owed") == pytest.approx(8985.70, abs=1e-9)
+    _, book = book_for(store, origin="DEU")
+    sheet = Evaluator(book)
+    sheet.set_name("Ad_valorem_rate", 0.12)
+    assert sheet.name("Owed") == pytest.approx(6235.70, abs=1e-9)
+
+
+@pytest.mark.parametrize("changes", [
+    {},
+    {"origin": "JPN", "rate": "10¢/kg", "quantity": "10000"},
+    {"terms": "CIF", "price": "52200"},
+    {"terms": "EXW", "price": "47000", "inland_freight": "900", "assists": "1500", "packing": "120"},
+    {"first_sale": "40000"},
+    {"price": "2000", "entry_type": "informal automated", "transport": "air"},
+    {"filing": "manual", "conveyance": "vessel", "food": "yes"},
+    {"origin": "CAN", "transport": "land", "conveyance": "truck", "prepaid": "yes", "crossing": "61"},
+    {"product_lists": "9903.82.02"},
+    {"antidumping": "25.5", "countervailing": "10", "fee_exempt": "yes"},
+    {"origin": "BRA", "price": "13388"},
+    {"origin": "TWN", "price": "26564", "rate": "16.5%"}])
+def test_the_workbook_agrees_with_the_app(store, changes):
+    result, book = book_for(store, **changes)
+    sheet = Evaluator(book)
+    assert sheet.name("Customs_value") == result.entered_value
+    for name, part in (("Duty", result.duty), ("Fees", result.part("fee")), ("Owed", result.owed),
+                       ("Landed_cost", result.landed_cost)):
+        assert sheet.name(name) == pytest.approx(part, abs=1e-6), name
+
+
+@pytest.mark.parametrize("kind", ["unused", "manufacturing"])
+def test_drawback_in_the_workbook_matches_the_app(store, kind):
+    """Steel articles of China under 9903.82.02, 40% exported: 99% x 40% x 1,500 = 594.00 of ordinary duty,
+    and 99% x 40% x 25,000 = 9,900.00 of the 50% heading, refunded only for manufacturing drawback."""
+    result, book = book_for(store, wanted=(0.4, kind), product_lists="9903.82.02")
+    sheet = Evaluator(book)
+    refunds = drawback.refunds(result, store.programs, 0.4, kind)
+    assert sheet.name("Refunded") == pytest.approx(sum(r.refunded for r in refunds), abs=1e-6)
+    assert sheet.name("Refunded") == pytest.approx(594.00 + (9900.00 if kind == "manufacturing" else 0), abs=1e-6)
+    sheet.set_name("Drawback_kind", "unused" if kind == "manufacturing" else "manufacturing")
+    assert sheet.name("Refunded") == pytest.approx(594.00 + (9900.00 if kind == "unused" else 0), abs=1e-6)
+
+
+def batch_book(store, raw, synthetic=False):
+    assessed, rejected = batch.assess_file(store, raw)
+    return assessed, rejected, load_workbook(io.BytesIO(workbook.batch_workbook(store, assessed, rejected, synthetic)))
+
+
+def test_the_synthetic_batch_totals_to_the_page(store, browser):
+    """The page prints the sum owed of the 60 synthetic shipments; the workbook's SUM must give it too."""
+    assessed, rejected, book = batch_book(store, SYNTHETIC_SHIPMENTS.read_bytes(), synthetic=True)
+    assert book.sheetnames == ["Fees", "Shipments", "Chapter 99", "Not read", "Sources"]
+    assert len(assessed) == 60 and not rejected
+    total = formula(book, "Total_Duty_and_fees_owed")
+    assert re.fullmatch(r"=SUM\(([A-Z]+)3:\1(62)\)", total), total     # rows 3 to 62, one per shipment
+    owed = Evaluator(book).name("Total_Duty_and_fees_owed")
+    assert owed == pytest.approx(sum(a.result.owed for a in assessed), abs=1e-6)
+    page = browser.text("/shipments?sample=1")
+    assert "Owed: <strong>$%s</strong>" % format(excel_round(owed, 2), ",.2f") in page
+    assert Evaluator(book).name("Total_Customs_value") == sum(a.result.entered_value for a in assessed)
+
+
+def test_each_chapter_99_layer_is_a_row_and_the_shipment_sums_them(store):
+    """Brazil, 13,388: 9903.05.01 adds 25 points = 3,347.00; 9903.05.27 (12.5) is not counted, since only the
+    largest of two country-wide headings is used. Counted, it would add 12.5% x 13,388 = 1,673.50."""
+    _, _, book = batch_book(store, "reference,origin,price,rate,transport\nB1,BRA,13388,3%,ocean\n")
+    layers = [[c.value for c in row] for row in book["Chapter 99"].iter_rows(min_row=2)]
+    assert [(r[2], r[5], r[6]) for r in layers] == [("9903.05.01", 25.0, 1), ("9903.05.27", 12.5, 0)]
+    sheet = Evaluator(book)
+    assert sheet.value("Chapter 99", "I2") == 3347.00 and sheet.value("Chapter 99", "I3") == 0
+    sheet.set("Chapter 99", "G3", 1)
+    assert sheet.value("Chapter 99", "I3") == pytest.approx(1673.50, abs=1e-9)
+
+
+def test_rows_not_read_are_listed_with_their_reasons(store):
+    raw = "reference,origin,price,rate,transport\nA,CHN,50000,3%,ocean\nD,XXX,100,5%,air\nE,CHN,abc,5%,air\n"
+    _, rejected, book = batch_book(store, raw)
+    rows = [[c.value for c in row] for row in book["Not read"].iter_rows(min_row=2)]
+    assert [r[:2] for r in rows] == [[3, "D"], [4, "E"]]
+    assert "Unknown country" in rows[0][2] and "must be a number" in rows[1][2]
+    assert Evaluator(book).name("Total_Duty_and_fees_owed") == pytest.approx(7985.70, abs=1e-9)
+
+
+def test_one_vessel_arrival_is_charged_once_in_the_batch(store):
+    """Three entries on vessel V-118: 3,059.61 once. Line A is the README worksheet, 7,985.70."""
+    raw = ("reference,origin,price,rate,transport,conveyance,arrival\nA,CHN,50000,3%,ocean,vessel,V-118\n"
+           "B,CHN,20000,Free,ocean,vessel,V-118\nC,VNM,30000,Free,ocean,vessel,V-118\n")
+    assessed, _, book = batch_book(store, raw)
+    sheet = Evaluator(book)
+    assert sheet.name("Total_APHIS_fee") == pytest.approx(3059.61, abs=1e-9)
+    assert sheet.name("Total_Duty_and_fees_owed") == pytest.approx(sum(a.result.owed for a in assessed), abs=1e-6)
+
+
+def test_text_from_the_file_is_never_run_as_a_formula(store):
+    _, _, book = batch_book(store, 'reference,origin,price,rate\n"=HYPERLINK(""http://x"")",CHN,1000,Free\n')
+    cell = book["Shipments"]["B3"]
+    assert cell.value.startswith("=HYPERLINK") and cell.data_type == "s"
+
+
+def test_the_pages_offer_the_workbooks(browser, client):
+    page = browser.text("/shipment")
+    assert '<a href="/export/shipment.xlsx?' in page
+    response = client.get("/export/shipment.xlsx?origin=DEU&price=50000&rate=3%25&transport=ocean&exported=40")
+    assert response.status_code == 200 and response.mimetype == workbook.MIMETYPE
+    sheet = Evaluator(load_workbook(io.BytesIO(response.data)))
+    assert sheet.name("Owed") == pytest.approx(5235.70, abs=1e-9) and sheet.name("Share_exported") == 0.4
+    assert client.get("/export/shipment.xlsx?origin=DEU&price=x&rate=3%25").status_code == 400
+    assert client.get("/export/shipment.xlsx?origin=DEU&price=1000&rate=3%25&exported=300").status_code == 400
+    assert 'action="/export/shipments.xlsx"' in browser.text("/shipments?sample=1")
+    response = client.post("/export/shipments.xlsx", data={"table": "origin,price,rate\nCHN,50000,3%\n"})
+    assert response.status_code == 200 and "attachment" in response.headers["Content-Disposition"]
+    assert client.post("/export/shipments.xlsx", data={"table": ""}).status_code == 400
+
+
+def test_the_evaluator_refuses_what_it_does_not_know(store):
+    _, book = book_for(store)
+    sheet = Evaluator(book)
+    sheet.set("Worksheet", "Z1", "=VLOOKUP(1,A:A,1)")
+    with pytest.raises(FormulaError):
+        sheet.value("Worksheet", "Z1")
+    assert (excel_round(33.205, 2), excel_round(-0.125, 2), excel_round(2.675, 2)) == (33.21, -0.13, 2.68)
