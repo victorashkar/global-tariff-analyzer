@@ -63,3 +63,44 @@ def test_a_file_with_codes_instead_of_rates(store):
     duty = {a.reference: a.result.part("duty") for a in assessed}
     assert duty == {"A": 680, "B": 38}
     assert rejected[0].reference == "C" and rejected[0].problems[0].startswith("HTS code:")
+
+
+THREE_ON_ONE_VESSEL = ("reference,origin,price,rate,transport,conveyance,arrival\n"
+                       "A,CHN,50000,3%,ocean,vessel,V-118\n"
+                       "B,CHN,20000,Free,ocean,vessel,V-118\n"
+                       "C,VNM,30000,Free,ocean,vessel,V-118\n")
+
+
+def aqi(item):
+    return sum(s.amount for s in item.result.steps if s.per == "arrival")
+
+
+def test_three_lines_on_one_vessel_pay_its_fee_once(store):
+    """One arrival, 3,059.61 on line 2 and nothing on lines 3 and 4. Line A is the worksheet of
+    test_ocean_shipment_from_china_by_hand: 7,985.70 + 3,059.61 = 11,045.31."""
+    assessed, rejected = batch.assess_file(store, THREE_ON_ONE_VESSEL)
+    assert not rejected and [aqi(a) for a in assessed] == [3059.61, 0, 0]
+    assert "charged once for arrival V-118, on line 2" in [s.rule for s in assessed[1].result.steps][-1]
+    assert assessed[0].result.owed == pytest.approx(11045.31)
+    assert sum(r["fees"] for r in batch.by_origin(assessed)) == pytest.approx(
+        3059.61 + sum(a.result.part("fee") - aqi(a) for a in assessed))
+
+
+def test_lines_without_an_arrival_are_each_an_arrival_of_their_own(store):
+    assessed, _ = batch.assess_file(store, THREE_ON_ONE_VESSEL.replace(",V-118", ","))
+    assert [aqi(a) for a in assessed] == [3059.61] * 3
+
+
+def test_an_arrival_described_two_ways_is_refused_on_the_later_line(store):
+    text = ("reference,origin,price,rate,transport,conveyance,prepaid,crossing,arrival\n"
+            "A,CAN,1000,Free,land,truck,yes,3,TRK-7\n"
+            "B,CAN,1000,Free,land,truck,yes,4,TRK-7\n")
+    assessed, rejected = batch.assess_file(store, text)
+    assert [a.reference for a in assessed] == ["A"] and aqi(assessed[0]) == 14.50
+    assert rejected[0].line == 3 and "truck on line 2" in rejected[0].problems[0]
+
+
+def test_fee_columns_are_read_with_one_message_each(store):
+    _, rejected = batch.assess_file(store, "origin,price,rate,food,crossing\nCHN,1000,Free,maybe,2.5\n")
+    assert rejected[0].problems == ["Food must be yes or no, not 'maybe'.",
+                                    "The crossing must be a whole number, not '2.5'."]

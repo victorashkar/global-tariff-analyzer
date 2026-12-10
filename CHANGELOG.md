@@ -4,6 +4,12 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The shipment worksheet adds the fees beyond the processing and harbor fees. A formal entry filed on paper pays the
+  $4.15 surcharge of fiscal 2027 on top of the capped processing fee. When the entry bears its conveyance's APHIS
+  inspection fee, the worksheet charges $3,059.61 a vessel arrival, $14.50 a truck crossing or $7.97 a railroad car
+  (fiscal 2027), and a truck with a transponder or a prepaid car stops paying once the year's prepaid fee is reached.
+  Food gets an FDA prior notice step, with no fee. The form and the shipments file take `filing`, `conveyance`,
+  `prepaid`, `crossing` and `food`, and rows of a file that name the same `arrival` pay its fee once.
 - Given an HTS code, the shipment worksheet lists the antidumping and countervailing duty orders on the origin whose
   scope names a matching code (907 orders in force, from ITA's case list and the Federal Register notice
   of each order), with the case number, the order date and a link to the notice, and fills in the case number next

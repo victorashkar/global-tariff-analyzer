@@ -31,3 +31,45 @@ def test_harbor_fee_is_for_ocean_cargo_only():
 def test_an_informal_entry_pays_the_flat_fee_of_fiscal_2027(entry_type, fee):
     assert fees.merchandise_processing(2000, entry_type=entry_type) == fee
     assert fees.merchandise_processing(2000, exempt=True, entry_type=entry_type) == 0
+
+
+def test_a_manual_formal_entry_adds_the_surcharge_on_top_of_the_capped_fee():
+    """19 CFR 24.23(b)(1)(i)(B) caps the ad valorem fee; (b)(1)(ii) adds the surcharge to it afterwards.
+    1,000,000 x 0.003464 = 3,464, capped at 670.86; + 4.15 = 675.01, above the cap."""
+    fee = fees.merchandise_processing(1000000)
+    surcharge = fees.manual_surcharge(filing="manual")
+    assert (fee, surcharge) == (670.86, 4.15)
+    assert round(fee + surcharge, 2) == 675.01 > fees.FISCAL_2027.cap
+
+
+def test_the_surcharge_is_for_manual_formal_entries_of_goods_that_pay_the_fee():
+    assert fees.manual_surcharge(filing="electronic") == 0
+    assert fees.manual_surcharge(filing="manual", exempt=True) == 0
+    assert fees.manual_surcharge(filing="manual", entry_type="informal manual") == 0
+
+
+def test_a_vessel_pays_on_every_arrival_without_a_yearly_limit():
+    assert fees.inspection("vessel") == fees.inspection("vessel", crossing=40) == 3059.61
+    with pytest.raises(fees.FeeError, match="cannot be prepaid"):
+        fees.inspection("vessel", prepaid=True)
+
+
+@pytest.mark.parametrize("crossing,fee", [
+    (1, 14.50),
+    (60, 14.50),    # 870.60 - 59 x 14.50 = 15.10 still left, more than one fee
+    (61, 0.60),     # 870.60 - 60 x 14.50 = 0.60 left
+    (62, 0.00)])    # the transponder has covered the year
+def test_a_truck_with_a_transponder_stops_paying_at_the_yearly_fee(crossing, fee):
+    assert fees.inspection("truck", crossing, prepaid=True) == fee
+
+
+def test_a_transponder_year_adds_up_to_the_prepaid_fee_and_a_truck_without_one_keeps_paying():
+    assert round(sum(fees.inspection("truck", n, prepaid=True) for n in range(1, 101)), 2) == 870.60
+    assert fees.inspection("truck", 61) == 14.50
+    assert round(sum(fees.inspection("truck", n) for n in range(1, 101)), 2) == 1450.00
+
+
+def test_a_prepaid_railroad_car_is_covered_after_48_arrivals():
+    """382.56 = 48 x 7.97, so the 48th arrival takes the last 7.97."""
+    assert fees.inspection("rail", 48, prepaid=True) == 7.97
+    assert fees.inspection("rail", 49, prepaid=True) == 0

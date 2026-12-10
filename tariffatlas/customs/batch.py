@@ -1,5 +1,5 @@
 """Many shipments at once. A bad row is reported with its line and reason; the rest still count."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from . import rates, stacking, valuation
 from .entry import Assessment, EntryError, assess
@@ -44,7 +44,34 @@ def assess_file(store, raw):
             assessed.append(Assessed(line, reference, assess_text(store, row)))
         except ReadingError as exc:
             rejected.append(Rejected(line, reference, exc.problems))
-    return assessed, rejected
+    return share_arrivals(assessed, rejected)
+
+
+def share_arrivals(assessed, rejected):
+    """One arrival owes its APHIS fee once. Rows naming the same arrival keep the fee on the first of them
+    and show it as already charged on the others; a row that names the arrival with another conveyance,
+    crossing or prepayment is rejected, since the fee would depend on which row is right."""
+    first, kept = {}, []
+    for item in assessed:
+        entry = item.result.entry
+        if not entry.arrival or entry.conveyance == "carrier":
+            kept.append(item)
+            continue
+        terms = (entry.conveyance, entry.prepaid, entry.crossing)
+        if entry.arrival not in first:
+            first[entry.arrival] = (item.line, terms)
+            kept.append(item)
+            continue
+        line, expected = first[entry.arrival]
+        if terms != expected:
+            rejected.append(Rejected(item.line, item.reference, [
+                "Arrival %s is a %s on line %d (prepaid: %s, crossing %d); this row describes it differently."
+                % (entry.arrival, expected[0], line, "yes" if expected[1] else "no", expected[2])]))
+            continue
+        steps = [replace(s, amount=0.0, rule="charged once for arrival %s, on line %d" % (entry.arrival, line))
+                 if s.per == "arrival" else s for s in item.result.steps]
+        kept.append(replace(item, result=replace(item.result, steps=steps)))
+    return kept, sorted(rejected, key=lambda r: r.line)
 
 
 def by_origin(assessed):

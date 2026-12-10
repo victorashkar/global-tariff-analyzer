@@ -166,7 +166,8 @@ same cost: take each group's rate squared, average by imports, take the square r
    user types the producer's rate. They belong to one origin, so the comparison of origins leaves them out for the others.
 5. **Fees.** 0.3464% of value with a floor and a cap, and 0.125% for ocean cargo. Goods worth $2,500 or less may go on
    an informal entry, which pays a flat processing fee instead ($2.77 when filed electronically in fiscal 2027). For a
-   small formal entry the worksheet says how much the informal one would save.
+   small formal entry the worksheet says how much the informal one would save. A formal entry filed on paper adds a
+   surcharge, and other agencies charge too; who charges what is set out below.
 6. **Drawback.** If the goods, or goods made from them, leave the US again, 99% of the duty on the share exported can
    be refunded. Each section 232 proclamation says whether its duty can be: some allow all drawback, some only when the
    goods were used to make exports, some none. The worksheet quotes that sentence for each line. Antidumping and
@@ -182,6 +183,47 @@ stored on the server.
 
 The comparison of origins also shows the **break-even price**: what a seller elsewhere could charge for the same landed
 cost. The program tries prices and halves the gap each time, because the fee's floor and cap rule out one formula.
+
+### Who charges each fee
+
+The duty is not the only money owed at the border, and not everything is owed by the same party or per shipment.
+
+| Charge | Who sets it | Who pays it | Charged per | Fiscal 2027 amount | Rule |
+|---|---|---|---|---|---|
+| Merchandise processing fee | CBP (Customs and Border Protection), under a 1985 law that pays for processing entries | the importer | entry | 0.3464% of value, at least $34.58 and at most $670.86 | 19 CFR 24.23(b)(1)(i) |
+| Surcharge for manual entry | CBP | the importer, when a formal entry is not filed electronically | entry | $4.15 | 19 CFR 24.23(b)(1)(ii) |
+| Harbor maintenance fee | CBP collects it for the upkeep of US ports | the importer, on ocean cargo | entry | 0.125% of value | 19 CFR 24.24 |
+| Agricultural quarantine inspection (AQI) fee | APHIS, the Department of Agriculture's animal and plant health service; CBP officers inspect and collect it | the carrier: the vessel's master or agent, the truck's owner or driver, the railroad | arrival of the vessel, truck or railroad car | $3,059.61 a vessel, $14.50 a truck, $7.97 a railroad car; $870.60 a year for a truck with a transponder, $382.56 a year for a prepaid car | 7 CFR 354.3 |
+| Prior notice of food | FDA, the Food and Drug Administration | no fee; the importer or broker must file it | shipment of food | none | 21 CFR 1.279 |
+
+**The surcharge and the cap.** The rule caps the ad valorem processing fee, then adds the surcharge "in addition to
+any ad valorem fee" under the cap. So the surcharge is never swallowed by the cap: a $1,000,000 entry filed on paper
+pays $670.86 + $4.15 = $675.01, more than the maximum. Brokers file almost everything electronically, so the surcharge
+is rare; it is a reason not to file on paper.
+
+**Why the AQI fee is per arrival.** Plant pests and animal diseases travel in wood pallets, soil on containers, food
+waste and the cargo itself, so APHIS inspects the conveyance, not one entry, and charges every commercial vessel,
+truck and railroad car whatever it carries, even empty. The carrier pays and usually passes the cost on in freight.
+That is why the worksheet leaves it off unless you say this entry bears it (the "APHIS arrival fee" choice): a
+vessel's $3,059.61 is shared by hundreds of shipments. When you do charge it, a file of shipments can name the
+`arrival`, and the rows on the same arrival pay the fee once, on the first row; the others show it as already charged.
+A row without an arrival is its own arrival.
+
+**The transponder as a yearly cap.** A truck that crosses often can prepay the year with a transponder ($870.60 in
+fiscal 2027, 60 times the per-crossing fee before rounding). The worksheet spreads it the way a cap works: each
+crossing of the calendar year is charged $14.50 until the year's charges reach $870.60. The 60th crossing still pays
+$14.50 (870.60 - 59 x 14.50 = 15.10 left), the 61st pays the last $0.60, and later crossings pay nothing. A prepaid
+railroad car works the same way: $382.56 is 48 times $7.97, so its 49th arrival is free. A vessel cannot prepay; it
+pays on every arrival.
+
+**FDA prior notice has no fee but can stop the goods.** Food for people or animals must be announced to FDA before it
+arrives, at least 8 hours before by sea, 4 by air or rail and 2 by road. Food without a confirmed notice is held at the
+port. The worksheet shows it as a step with $0, so the broker sees the task; whether the goods are food is yours to
+say.
+
+Not covered: the AQI fees for aircraft and cruise passengers, the lower vessel fee for Great Lakes and Cascadia
+trips between the US and Canada, and CBP's own arrival fees on carriers (such as $7.60 a truck crossing), which the
+carrier pays.
 
 The user gives the HTS code or types the ordinary rate, and picks the product lists. The program does not classify
 goods: choosing the right code is the importer's job, and the most common source of a wrong duty.

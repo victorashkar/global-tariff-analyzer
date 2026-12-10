@@ -49,10 +49,11 @@ it was reached, line by line, and exports it as CSV. The pages:
   country-wide duty, and the worksheet quotes the note and the list entry), the antidumping and countervailing
   orders on the origin whose scope names the code (case number, order date, a link to the notice; the case is
   filled in and the producer's deposit rate typed), fees for a formal or informal
-  entry, landed cost, drawback on goods exported again, the same goods from other origins, and what changed since a
+  entry (with the surcharge on a formal entry filed on paper), the APHIS inspection fee of the vessel, truck or
+  railroad car when the entry bears it, the FDA prior notice that food needs, landed cost, drawback on goods exported again, the same goods from other origins, and what changed since a
   version you kept: in your inputs, and in the stored schedule since the date of the data it was worked out on.
-- **Many shipments:** upload or paste a CSV with an HTS code or a rate on each row. Rows that cannot be read are listed
-  with their reason. A synthetic sample, which gives real codes, is included.
+- **Many shipments:** upload or paste a CSV with an HTS code or a rate on each row. Rows that name the same
+  `arrival` pay its APHIS fee once, on the first of them. Rows that cannot be read are listed with their reason. A synthetic sample, which gives real codes, is included.
 - **Origin content:** whether a good's regional value content meets USMCA, KORUS or CAFTA-DR, by each method the
   agreement allows, with the formula and the dollars of room or shortfall.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
@@ -131,8 +132,10 @@ reproduce the committed history exactly.
 
 Two sets of made-up data are labelled synthetic wherever they appear: the sample of shipments
 (`scripts/make_synthetic_shipments.py`, stored in `data/synthetic`) and the returns that test the event study
-(`scripts/make_synthetic_returns.py`). The fee limits are those of fiscal 2027, typed in from the
-[Federal Register notice](https://public-inspection.federalregister.gov/2026-15530.pdf).
+(`scripts/make_synthetic_returns.py`). The fee limits and the manual-entry surcharge are those of fiscal 2027,
+typed in from the [Federal Register notice](https://public-inspection.federalregister.gov/2026-15530.pdf); the APHIS
+inspection fees of fiscal 2027 are typed in from the tables of
+[7 CFR 354.3](https://www.ecfr.gov/current/title-7/section-354.3).
 
 ## Architecture
 
@@ -342,8 +345,10 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - The shipment pages do not classify goods. You give the HTS code (or type the ordinary rate), choose the product lists and type any
   antidumping or countervailing deposit rate. Orders are found only by the HTS numbers their scope names, which
   guide but do not decide; open cases whose scope could not be read (listed on the worksheet for the origin) are not
-  found, and the producer's deposit rate is not stored. Other agencies'
-  fees are left out. Drawback refunds duty only, since whether fees come back depends on the claim, and of the
+  found, and the producer's deposit rate is not stored. Of other agencies' charges only APHIS's
+  inspection fee on vessels, trucks and railroad cars is computed (not aircraft, cruise passengers or the reduced
+  Great Lakes vessel fee), and CBP's own arrival fees on carriers are left out. FDA prior notice is shown as a step;
+  whether goods are food is yours to say. Drawback refunds duty only, since whether fees come back depends on the claim, and of the
   conditions some proclamations set on it only a refusal for goods under an order is read, which no stored
   proclamation states yet. An informal entry is only checked against the $2,500 limit.
 - 229 of the 11,414 ordinary rates in chapters 1 to 97 are sentences the program does not compute (sugar by degree

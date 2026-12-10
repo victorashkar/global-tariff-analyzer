@@ -9,7 +9,8 @@ from .entry import Entry, EntryError
 MONEY = ("price", "freight", "insurance", "inland_freight", *valuation.ADDITIONS, "first_sale")
 COLUMNS = ("origin", "price", "terms", "freight", "insurance", "inland_freight", *valuation.ADDITIONS, "first_sale",
            "hts", "rate", "quantity", "transport", "fee_exempt", "product_lists", "exception", "two_headings",
-           "antidumping", "countervailing", "antidumping_case", "countervailing_case", "entry_type")
+           "antidumping", "countervailing", "antidumping_case", "countervailing_case", "entry_type",
+           "filing", "conveyance", "prepaid", "crossing", "food", "arrival")
 DEPOSITS = ("antidumping", "countervailing")
 REQUIRED = ("origin", "price")
 RATE_COLUMNS = ("hts", "rate")          # a file needs one of them; a row needs a code or a rate
@@ -36,6 +37,13 @@ def number(text, name):
     if not math.isfinite(value) or abs(value) > MAX_AMOUNT:
         raise EntryError("%s is out of range." % name)
     return value
+
+
+def whole_number(text, name):
+    value = number(text, name)
+    if value != int(value):
+        raise EntryError("%s must be a whole number, not %r." % (name, text))
+    return int(value)
 
 
 def ordinary_rate(text, book):
@@ -74,9 +82,12 @@ def read_entry(fields, book=None):
     deposits = {name: attempt(number, text[name].rstrip("%"), "The %s rate" % name)
                 for name in DEPOSITS if text[name]}
     looked = attempt(ordinary_rate, text, book)
-    exempt = text["fee_exempt"].lower()
-    if exempt not in YES | NO:
-        problems.append("Fee exempt must be yes or no, not %r." % text["fee_exempt"])
+    flags = {}
+    for name, label in (("fee_exempt", "Fee exempt"), ("prepaid", "Prepaid"), ("food", "Food")):
+        flags[name] = text[name].lower() in YES
+        if text[name].lower() not in YES | NO:
+            problems.append("%s must be yes or no, not %r." % (label, text[name]))
+    crossing = attempt(whole_number, text["crossing"], "The crossing") if text["crossing"] else 1
     if problems:
         raise ReadingError(problems)
     sale = attempt(lambda: valuation.Sale(terms=text["terms"].upper() or "FOB", **money))
@@ -86,7 +97,9 @@ def read_entry(fields, book=None):
     entry = attempt(lambda: Entry(
         origin=text["origin"].upper(), sale=sale, rate=rate, quantity=quantity, schedule=schedule,
         rate_from="typed" if text["rate"] else "schedule", overridden=overridden,
-        transport=text["transport"].lower() or "ocean", fee_exempt=exempt in YES,
+        transport=text["transport"].lower() or "ocean", fee_exempt=flags["fee_exempt"],
+        filing=text["filing"].lower() or "electronic", conveyance=text["conveyance"].lower() or "carrier",
+        prepaid=flags["prepaid"], crossing=crossing, food=flags["food"], arrival=text["arrival"],
         product_lists=tuple(text["product_lists"].replace(";", " ").split()),
         exception=text["exception"] or None, two_headings=text["two_headings"].lower() or "largest",
         antidumping_case=text["antidumping_case"].upper(), countervailing_case=text["countervailing_case"].upper(),
