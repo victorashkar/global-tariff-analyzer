@@ -73,3 +73,14 @@ def test_a_prepaid_railroad_car_is_covered_after_48_arrivals():
     """382.56 = 48 x 7.97, so the 48th arrival takes the last 7.97."""
     assert fees.inspection("rail", 48, prepaid=True) == 7.97
     assert fees.inspection("rail", 49, prepaid=True) == 0
+
+
+def test_half_a_cent_is_rounded_up_as_a_spreadsheet_does():
+    """26,564 x 0.125% = 33.205: Python's round(33.205, 2) gives 33.2 because the float is just below,
+    Excel's ROUND gives 33.21. 25,293 x 12.5% = 3,161.625 -> 3,161.63; 3,161.6249999999995 is float noise
+    for the same half cent."""
+    assert round(26564 * 0.00125, 2) == 33.2
+    assert fees.harbor_maintenance(26564, "ocean") == 33.21
+    assert fees.cents(25293 * 12.5 / 100) == 3161.63
+    assert fees.cents(3161.6249999999995) == 3161.63
+    assert fees.cents(3161.624) == 3161.62

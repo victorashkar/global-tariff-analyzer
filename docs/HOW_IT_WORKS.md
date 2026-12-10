@@ -184,6 +184,42 @@ stored on the server.
 The comparison of origins also shows the **break-even price**: what a seller elsewhere could charge for the same landed
 cost. The program tries prices and halves the gap each time, because the fee's floor and cap rule out one formula.
 
+### The worksheet in Excel
+
+Brokers and finance teams check and change duty in a spreadsheet, and a CSV of numbers no longer shows how each was
+reached. So both shipment pages also export an Excel workbook (.xlsx) in which every line is a formula, not a typed
+number. Open it in Excel or LibreOffice:
+
+1. **Inputs** are the cells filled light yellow with blue type, each with a name you can use in a formula: the sale
+   (`Price_paid`, `Terms`, `Freight`, `Insurance`, the additions, `First_sale`), the rates (`Ad_valorem_rate`,
+   `Specific_rate`, `Quantity`, each chapter 99 heading's points and whether it is counted, the deposit rates) and
+   the fee rules (`MPF_rate`, `MPF_floor`, `MPF_cap`, the informal fees, `Manual_surcharge`, `HMF_rate`, the APHIS
+   fee). Change one and every line below moves.
+2. **The lines** follow the steps above: the customs value is the price less the freight and insurance a CFR or CIF
+   price holds, plus the additions, rounded to whole dollars; the ordinary duty is rate x value + amount per unit x
+   quantity; an additive heading is points x value / 100; a total heading is
+   `MAX(0, points x value / 100 - ordinary duty)`, so a higher ordinary rate shrinks it; the processing fee is
+   `ROUND(MIN(MAX(value x 0.3464%, minimum), maximum), 2)`, which is the floor and the cap written as a formula;
+   deposits are value x rate. Duty and fees owed, landed cost and the drawback on the share exported come last.
+   At the bottom are the app's own figures when the file was made, to check against.
+3. **Sources** lists the rule or document behind each line: 19 CFR 152.103 for value, the HTS line, each heading
+   with the Federal Register document and the sentence that keeps it in force, the fee notice for fiscal 2027,
+   7 CFR 354.3 for APHIS and 19 U.S.C. 1313 for drawback.
+
+Try it: in the $50,000 China example (owed $7,985.70), type 5,000 as the price and the processing fee jumps to the
+$34.58 minimum, because 0.3464% of 5,000 is only $17.32; type 1,000,000 and it stops at the $670.86 maximum.
+
+Two things stay inputs because a formula cannot decide them: which chapter 99 headings apply to the goods (the app
+decides from the origin, the code and the exemption lists; a 0 in "counted" shows one that an exception, a list or
+the largest-heading rule took off), and whether each line's drawback rule allows a refund, unused or manufacturing.
+If you change the HTS code or the origin, assess the shipment again on the page instead.
+
+The batch workbook has one row per shipment with the same formulas, a totals row of `SUM`s that gives the same
+amount as the page, a Chapter 99 sheet with one row per heading on each shipment, and a sheet of the rows that could
+not be read with the reason. Amounts are rounded to the cent with half a cent going up, in the app as in Excel, so
+the two agree to the cent. The tests work the formulas out with a small evaluator written for the purpose, since
+Excel is not available where they run; the workbook was not opened in Excel itself.
+
 ### Who charges each fee
 
 The duty is not the only money owed at the border, and not everything is owed by the same party or per shipment.

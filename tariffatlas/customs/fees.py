@@ -13,6 +13,7 @@ charges nothing for the prior notice that food must have, but the entry cannot b
 without it.
 """
 from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
 
 MPF_RATE = 0.003464
 HMF_RATE = 0.00125
@@ -36,6 +37,16 @@ AQI_RULE = "https://www.ecfr.gov/current/title-7/section-354.3"
 PRIOR_NOTICE_RULE = "https://www.ecfr.gov/current/title-21/section-1.279"
 # 21 CFR 1.279(a): prior notice must be confirmed by FDA no less than this long before arrival
 PRIOR_NOTICE_HOURS = {"vessel": 8, "ocean": 8, "air": 4, "rail": 4, "truck": 2}
+
+
+def cents(amount):
+    """An amount in whole cents, half a cent rounded up, as a spreadsheet's ROUND(x, 2) does.
+
+    Python's round(x, 2) works on the binary float, so 0.125% of $26,564 (33.205) gives 33.20 while
+    Excel gives 33.21. The amount is first cut to 9 decimals, so that float noise such as
+    3161.6249999999995 counts as the half cent it stands for."""
+    exact = Decimal(repr(float(amount))).quantize(Decimal("1e-9"), rounding=ROUND_HALF_UP)
+    return float(exact.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
 class FeeError(ValueError):
@@ -92,7 +103,7 @@ def merchandise_processing(value, schedule=FISCAL_2027, exempt=False, entry_type
         return 0.0
     if entry_type != "formal":
         return schedule.informal[entry_type]
-    return round(min(max(value * MPF_RATE, schedule.floor), schedule.cap), 2)
+    return cents(min(max(value * MPF_RATE, schedule.floor), schedule.cap))
 
 
 def manual_surcharge(schedule=FISCAL_2027, exempt=False, entry_type="formal", filing="electronic"):
@@ -119,9 +130,9 @@ def inspection(conveyance, crossing=1, prepaid=False, schedule=AQI_FISCAL_2027):
     if fee.prepaid is None:
         raise FeeError("A %s pays the inspection fee on every arrival; it cannot be prepaid." % conveyance)
     left = fee.prepaid - (crossing - 1) * fee.per_arrival
-    return round(min(fee.per_arrival, max(left, 0.0)), 2)
+    return cents(min(fee.per_arrival, max(left, 0.0)))
 
 
 def harbor_maintenance(value, transport):
     """0.125% of the cargo's value, on ocean cargo only, without floor or cap."""
-    return round(value * HMF_RATE, 2) if transport == "ocean" else 0.0
+    return cents(value * HMF_RATE) if transport == "ocean" else 0.0

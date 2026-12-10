@@ -36,7 +36,8 @@ action gets a status (in force, ended, lapsed) that quotes a stored Federal Regi
 checks the quote. On top of that stored data sit the customs rules a broker applies (customs value, ordinary and
 chapter 99 duty, deposits, fees, drawback, regional value content) and the trade models an economist uses
 (first-round price effects, three diversion methods, the optimal tariff, an event study). Every result page shows how
-it was reached, line by line, and exports it as CSV. The pages:
+it was reached, line by line, and exports it as CSV; the shipment pages also export an Excel workbook whose
+lines are live formulas. The pages:
 
 - **Map:** five measures: MFN rate, applied rate, rate on US goods, ordinary US rate, and extra US country-wide duty. Countries without
   a figure are hatched.
@@ -52,8 +53,11 @@ it was reached, line by line, and exports it as CSV. The pages:
   entry (with the surcharge on a formal entry filed on paper), the APHIS inspection fee of the vessel, truck or
   railroad car when the entry bears it, the FDA prior notice that food needs, landed cost, drawback on goods exported again, the same goods from other origins, and what changed since a
   version you kept: in your inputs, and in the stored schedule since the date of the data it was worked out on.
+  Exports a CSV and an Excel workbook (.xlsx, written with openpyxl) in which each line is a formula over named,
+  coloured inputs, with a Sources sheet.
 - **Many shipments:** upload or paste a CSV with an HTS code or a rate on each row. Rows that name the same
   `arrival` pay its APHIS fee once, on the first of them. Rows that cannot be read are listed with their reason. A synthetic sample, which gives real codes, is included.
+  Exports a CSV, or an Excel workbook with one row of formulas per shipment, a SUM totals row and the rows not read.
 - **Origin content:** whether a good's regional value content meets USMCA, KORUS or CAFTA-DR, by each method the
   agreement allows, with the formula and the dollars of room or shortfall.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
@@ -204,6 +208,10 @@ A $50,000 FOB shipment from China at an ordinary rate of 3%, by sea (the screens
 ordinary duty, $6,250.00 under heading 9903.05.31 (12.5 points), a $173.20 processing fee and a $62.50 harbor fee.
 The same goods from Germany would owe $5,235.70. `.venv/bin/python scripts/smoke_test.py` starts the app and checks
 this figure, among others.
+The Excel export of each worksheet gives the same $7,985.70 and $5,235.70 when its formulas are worked out, and the
+batch workbook of the 60 synthetic shipments totals $433,722.28, the figure the page prints
+(`tests/test_workbook.py`, which works the formulas out with its own small evaluator; Excel and LibreOffice were not
+available, so the files were never opened in either).
 
 Command: `.venv/bin/python benchmarks/run.py` (run on 2026-12-09, Python 3.9.6, Darwin arm64). Times depend on the computer.
 

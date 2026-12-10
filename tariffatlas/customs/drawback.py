@@ -19,6 +19,8 @@ the code.
 """
 from dataclasses import dataclass
 
+from .fees import cents
+
 SHARE = 0.99
 KINDS = {"unused": "exported or destroyed unused (19 U.S.C. 1313(j))",
          "manufacturing": "used to make goods that were exported (19 U.S.C. 1313(a), (b))"}
@@ -49,8 +51,8 @@ def refunds(result, programs, exported, kind, orders=()):
     for step in result.steps:
         if step.part in ("value", "fee") or not step.amount:
             continue
-        allowed, why = _allowed(step, rules.get(step.program), kind, orders)
-        out.append(Refund(step.label, step.amount, round(step.amount * exported * SHARE, 2) if allowed else 0.0, why))
+        refunded, why = allowed(step, rules.get(step.program), kind, orders)
+        out.append(Refund(step.label, step.amount, cents(step.amount * exported * SHARE) if refunded else 0.0, why))
     return out
 
 
@@ -58,7 +60,9 @@ def _cases(orders):
     return ", ".join(o.case_number for o in orders)
 
 
-def _allowed(step, rule, kind, orders=()):
+def allowed(step, rule, kind, orders=()):
+    """(refunded or not, why) for one duty line: step.part is "duty", "deposit" or "chapter 99"; rule is the
+    drawback rule of the step's program, None when the stored text states none."""
     if step.part == "duty":
         return True, "99% of ordinary duty on the share exported"
     if step.part == "deposit":

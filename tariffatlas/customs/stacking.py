@@ -36,6 +36,7 @@ class Layer:
     heading: dict
     points: float
     why: str
+    counted: bool = True      # False when an exception, a list or the largest-heading rule took it off
 
 
 def product_list_choices(store, iso3):
@@ -152,7 +153,7 @@ def _on_list(store, iso3, code, heading):
 
 def _layer(heading, ordinary_percent, excluded):
     if excluded:
-        return Layer(heading, 0.0, excluded)
+        return Layer(heading, 0.0, excluded, counted=False)
     points = effective_extra(heading["points"], heading["kind"], ordinary_percent)
     if heading["kind"] == "additive":
         return Layer(heading, points, "adds %g points to the ordinary duty" % points)
@@ -168,4 +169,5 @@ def _keep_largest(wide):
         return wide
     largest = max(live, key=lambda layer: layer.points)
     why = "the stored text does not say it adds to %s, and only the largest is used" % largest.heading["htsno"]
-    return [layer if layer is largest or not layer.points else Layer(layer.heading, 0.0, why) for layer in wide]
+    return [layer if layer is largest or not layer.points else Layer(layer.heading, 0.0, why, counted=False)
+            for layer in wide]

@@ -1,0 +1,538 @@
+"""The shipment worksheet and a batch of shipments as Excel workbooks whose lines are formulas.
+
+A CSV of the worksheet keeps the numbers and loses how each was reached. Here every line is an
+Excel formula over a block of input cells (filled and in blue type, each with a defined name such
+as Customs_value or MPF_cap), so a broker who changes the price, a rate or a fee limit sees every
+line and the total move:
+
+    customs value       the price (or first sale), less the freight and insurance a CFR or CIF price
+                        holds, plus the additions; rounded to whole dollars as INT(x + 0.5)
+    ordinary duty       ROUND(ad valorem rate x value + specific rate x quantity, 2)
+    chapter 99          ROUND(value x points / 100, 2) for an additive heading; a total heading tops
+                        the ordinary duty up: ROUND(MAX(0, points / 100 x value - ordinary duty), 2)
+    deposits            ROUND(value x deposit rate, 2), antidumping and countervailing
+    processing fee      ROUND(MIN(MAX(value x 0.3464%, floor), cap), 2) on a formal entry, a flat fee
+                        on an informal one, nothing when waived; the manual surcharge after the cap
+    harbor fee          ROUND(value x 0.125%, 2) on ocean cargo
+    APHIS arrival fee   the per-arrival fee, or for a prepaid conveyance what is left of the year's fee
+    drawback            ROUND(paid x share exported x 99%, 2) on each line the rule allows
+
+What the formulas cannot decide stays an input the app filled in: which chapter 99 headings apply
+and whether each is counted (an exception, a goods list or the largest-heading rule can take one
+off), and for drawback whether each line's rule allows a refund. The workbook says so beside them.
+"""
+import io
+
+from openpyxl import Workbook
+from openpyxl.comments import Comment
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import column_index_from_string, get_column_letter
+from openpyxl.workbook.defined_name import DefinedName
+
+from . import drawback, fees, rates, valuation
+from .entry import DEPOSIT_RULE, rate_source
+
+MIMETYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+FONT = "Arial"
+INPUT_FILL = PatternFill("solid", fgColor="FFF2CC")
+INPUT_FONT = Font(name=FONT, color="0000FF")
+PLAIN = Font(name=FONT)
+BOLD = Font(name=FONT, bold=True)
+TITLE = Font(name=FONT, bold=True, size=13)
+MONEY = '#,##0.00;(#,##0.00);"-"'
+WHOLE = '#,##0'
+PERCENT = '0.00##%'
+VALUATION_RULE = "https://www.ecfr.gov/current/title-19/section-152.103"
+INPUT_LEGEND = ("Cells filled light yellow with blue type are inputs: change one and every line below it is "
+                "worked out again. All other figures are formulas.")
+
+
+def _text(cell, value):
+    """Text typed by a user is stored as text, so that '=...' in a reference is never run as a formula."""
+    cell.value = value
+    if isinstance(value, str):
+        cell.data_type = "s"
+    return cell
+
+
+def _name(book, name, sheet, ref):
+    book.defined_names[name] = DefinedName(name, attr_text="'%s'!%s" % (sheet.title, _absolute(ref)))
+
+
+def _absolute(ref):
+    letters = "".join(c for c in ref if c.isalpha())
+    return "$%s$%s" % (letters, ref[len(letters):])
+
+
+def _input(cell, value, number_format=None):
+    _text(cell, value)
+    cell.fill, cell.font = INPUT_FILL, INPUT_FONT
+    if number_format:
+        cell.number_format = number_format
+    return cell
+
+
+def _save(book):
+    buffer = io.BytesIO()
+    book.save(buffer)
+    return buffer.getvalue()
+
+
+# -- one shipment ----------------------------------------------------------
+
+class _Sheet:
+    """Rows written top to bottom: a label in A, a value or formula in B, a note in C, a source in D."""
+
+    def __init__(self, book, sheet):
+        self.book, self.sheet, self.row = book, sheet, 1
+
+    def heading(self, text, font=BOLD):
+        self.sheet.cell(self.row, 1, text).font = font
+        self.row += 1
+
+    def blank(self):
+        self.row += 1
+
+    def put(self, label, value, name=None, note="", number_format=None, is_input=False, source="", font=PLAIN):
+        self.sheet.cell(self.row, 1, label).font = font
+        cell = self.sheet.cell(self.row, 2)
+        if is_input:
+            _input(cell, value, number_format)
+        else:
+            cell.value = value
+            cell.font = font
+            if number_format:
+                cell.number_format = number_format
+        _text(self.sheet.cell(self.row, 3), note).font = PLAIN
+        if source:
+            _text(self.sheet.cell(self.row, 4), source).font = PLAIN
+        ref = "B%d" % self.row
+        if name:
+            _name(self.book, name, self.sheet, ref)
+        self.row += 1
+        return ref
+
+
+def layer_name(step):
+    return "Heading_" + step.layer.heading["htsno"].replace(".", "_")
+
+
+def chapter_99_formula(kind, points, counted, value="Customs_value", ordinary="Ordinary_before_rounding"):
+    if kind == "total":
+        amount = "ROUND(MAX(0,%s/100*%s-%s),2)" % (points, value, ordinary)
+    else:
+        amount = "ROUND(%s*%s/100,2)" % (value, points)
+    return "=IF(%s=1,%s,0)" % (counted, amount)
+
+
+PROCESSING = ('=IF({exempt}=1,0,IF({kind}="formal",ROUND(MIN(MAX({value}*MPF_rate,MPF_floor),MPF_cap),2),'
+              'IF({kind}="informal automated",Informal_automated_fee,IF({kind}="informal manual",'
+              'Informal_manual_fee,Informal_by_CBP_fee))))')
+SURCHARGE = '=IF(AND({exempt}=0,{kind}="formal",{filing}="manual"),Manual_surcharge,0)'
+HARBOR = '=IF({transport}="ocean",ROUND({value}*HMF_rate,2),0)'
+INSPECTION = ('=IF({conveyance}="carrier",0,IF({prepaid}=1,ROUND(MIN({fee},MAX({year}-({crossing}-1)*{fee},0)),2),'
+              '{fee}))')
+
+
+def _fee_inputs(out, schedule):
+    out.put("Processing fee rate", fees.MPF_RATE, "MPF_rate", "19 CFR 24.23(b)(1)(i)(A)", PERCENT, True,
+            fees.MPF_RULE)
+    out.put("Processing fee minimum", schedule.floor, "MPF_floor", schedule.year, MONEY, True, schedule.source)
+    out.put("Processing fee maximum", schedule.cap, "MPF_cap", schedule.year, MONEY, True, schedule.source)
+    for kind, name in (("informal automated", "Informal_automated_fee"), ("informal manual", "Informal_manual_fee"),
+                       ("informal by CBP", "Informal_by_CBP_fee")):
+        out.put("Flat fee, %s entry" % kind, schedule.informal[kind], name, schedule.year, MONEY, True,
+                schedule.source)
+    out.put("Surcharge for manual entry", schedule.manual_surcharge, "Manual_surcharge",
+            "added after the minimum and maximum, 19 CFR 24.23(b)(1)(ii)", MONEY, True, schedule.source)
+    out.put("Harbor maintenance fee rate", fees.HMF_RATE, "HMF_rate", "ocean cargo only, 19 CFR 24.24", PERCENT,
+            True, fees.HMF_RULE)
+
+
+def shipment_workbook(store, result, refunds_wanted=None, orders=(), schedule=fees.FISCAL_2027,
+                      aqi=fees.AQI_FISCAL_2027):
+    """Bytes of an .xlsx for one Assessment. refunds_wanted: (share exported 0 to 1, kind) or None."""
+    entry, sale = result.entry, result.entry.sale
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "Worksheet"
+    out = _Sheet(book, sheet)
+    out.heading("Shipment worksheet: goods of %s (%s)" % (store.name(entry.origin), entry.origin), TITLE)
+    out.heading(INPUT_LEGEND, PLAIN)
+    out.heading("Chapter 99 data retrieved %s; fee limits of %s. Not a customs ruling." % (
+        store.manifest["hts"]["retrieved"], schedule.year), PLAIN)
+    out.blank()
+
+    out.heading("Inputs: the sale")
+    out.put("Price paid", sale.price, "Price_paid", "US dollars", MONEY, True)
+    out.put("Sale terms", sale.terms, "Terms", "EXW, FOB, CFR or CIF: %s" % valuation.TERMS[sale.terms], None, True)
+    out.put("International freight", sale.freight, "Freight", "taken out when the price holds it (CFR, CIF)",
+            MONEY, True)
+    out.put("International insurance", sale.insurance, "Insurance", "taken out when the price holds it (CIF)",
+            MONEY, True)
+    out.put("Freight from the factory to the export port", sale.inland_freight, "Inland_freight",
+            "paid on top of an EXW price; not dutiable when shown separately", MONEY, True)
+    for field, reason in valuation.ADDITIONS.items():
+        out.put(field.replace("_", " ").capitalize(), getattr(sale, field), field.capitalize(), reason, MONEY, True)
+    out.put("First sale (blank if none)", sale.first_sale, "First_sale",
+            "price a middleman paid the producer, FOB; used instead of the price when filled in", MONEY, True)
+    out.blank()
+
+    out.heading("Inputs: rates")
+    rate = entry.rate
+    out.put("Ordinary duty, ad valorem", rate.ad_valorem, "Ad_valorem_rate", rate_source(entry), PERCENT, True,
+            entry.schedule.url if entry.schedule else "")
+    out.put("Ordinary duty, specific (US dollars per unit)", rate.specific, "Specific_rate",
+            "per %s" % rate.unit if rate.unit else "none", "0.0000", True)
+    out.put("Quantity", entry.quantity or 0, "Quantity", rate.unit or "needed only for a specific rate", "#,##0.###",
+            True)
+    out.put("Antidumping deposit rate", entry.antidumping, "Antidumping_rate",
+            ("case " + entry.antidumping_case) if entry.antidumping_case else "the producer's rate in the order",
+            PERCENT, True, DEPOSIT_RULE if entry.antidumping else "")
+    out.put("Countervailing deposit rate", entry.countervailing, "Countervailing_rate",
+            ("case " + entry.countervailing_case) if entry.countervailing_case else "the producer's rate in the order",
+            PERCENT, True, DEPOSIT_RULE if entry.countervailing else "")
+    layers = [s for s in result.steps if s.part == "chapter 99"]
+    for step in layers:
+        heading = step.layer.heading
+        out.put("Heading %s, %s points (%s)" % (heading["htsno"], heading["kind"], heading["program"]["name"]),
+                heading["points"], layer_name(step),
+                "printed rate; an additive heading adds it, a total heading tops the ordinary duty up to it",
+                "0.0##", True, heading["url"])
+        out.put("Heading %s counted (1 yes, 0 no)" % heading["htsno"], 1 if step.layer.counted else 0,
+                layer_name(step) + "_counted", step.layer.why if not step.layer.counted else
+                "counted; the app decides which headings apply, see Sources", "0", True)
+    out.blank()
+
+    out.heading("Inputs: entry and fees")
+    out.put("Transport", entry.transport, "Transport", "ocean, air or land; the harbor fee is on ocean cargo",
+            None, True)
+    out.put("Entry type", entry.entry_type, "Entry_type", ", ".join(fees.ENTRY_TYPES), None, True)
+    out.put("Filing of a formal entry", entry.filing, "Filing", "electronic or manual", None, True)
+    out.put("Processing fee waived (1 yes, 0 no)", 1 if entry.fee_exempt else 0, "Fee_exempt",
+            "originating goods under an agreement that waives it", "0", True)
+    _fee_inputs(out, schedule)
+    arrival = aqi.get(entry.conveyance)
+    out.put("APHIS fee charged to this entry", entry.conveyance, "Conveyance",
+            "carrier (not charged here), vessel, truck or rail", None, True, fees.AQI_RULE)
+    out.put("APHIS fee per arrival", arrival.per_arrival if arrival else 0, "AQI_fee",
+            ("%s, %s" % (arrival.cited, arrival.year)) if arrival else "none: the carrier pays it", MONEY, True,
+            fees.AQI_RULE)
+    out.put("APHIS fee for the calendar year, if prepaid", (arrival.prepaid or 0) if arrival else 0, "AQI_year_fee",
+            "truck transponder or railroad car", MONEY, True, fees.AQI_RULE)
+    out.put("Prepaid (1 yes, 0 no)", 1 if entry.prepaid else 0, "Prepaid", "", "0", True)
+    out.put("Crossing number this calendar year", entry.crossing, "Crossing", "for a prepaid conveyance", "0", True)
+    out.put("Share of the goods exported again", refunds_wanted[0] if refunds_wanted else 0, "Share_exported",
+            "for drawback; 0 when none", PERCENT, True)
+    out.put("Kind of drawback", refunds_wanted[1] if refunds_wanted else "unused", "Drawback_kind",
+            "unused or manufacturing", None, True, drawback.LAW)
+    out.put("Share of the duty drawback refunds", drawback.SHARE, "Drawback_share", "19 U.S.C. 1313(l)", PERCENT,
+            True, drawback.LAW)
+    out.blank()
+
+    out.heading("Worksheet: each line is a formula over the inputs")
+    first = out.put("Price paid, or the first sale when there is one", "=IF(ISNUMBER(First_sale),First_sale,Price_paid)",
+                    note="transaction value, 19 CFR 152.103", number_format=MONEY, source=VALUATION_RULE)
+    out.put("Take out international freight inside the price",
+            '=IF(AND(NOT(ISNUMBER(First_sale)),OR(Terms="CFR",Terms="CIF")),-Freight,0)',
+            note="the US values goods at the export port (FOB basis)", number_format=MONEY)
+    out.put("Take out international insurance inside the price",
+            '=IF(AND(NOT(ISNUMBER(First_sale)),Terms="CIF"),-Insurance,0)', number_format=MONEY)
+    last = out.put("Add packing, commission, assists, royalties and proceeds",
+                   "=Packing+Selling_commission+Assists+Royalties+Proceeds", number_format=MONEY)
+    out.put("Customs value (entered value)", "=INT(SUM(%s:%s)+0.5)" % (first, last), "Customs_value",
+            "whole dollars, halves rounded up", WHOLE, font=BOLD)
+    out.put("Ordinary duty before rounding", "=Ad_valorem_rate*Customs_value+Specific_rate*Quantity",
+            "Ordinary_before_rounding", "a total heading tops this amount up", MONEY)
+    duty_first = out.put("Ordinary duty", "=ROUND(Ordinary_before_rounding,2)", "Ordinary_duty",
+                         "ad valorem rate x value + specific rate x quantity", MONEY,
+                         source=entry.schedule.url if entry.schedule else "")
+    layer_refs = {}
+    for step in layers:
+        name, heading = layer_name(step), step.layer.heading
+        layer_refs[name] = out.put(
+            "Heading %s" % heading["htsno"], chapter_99_formula(heading["kind"], name, name + "_counted"),
+            note="points x value / 100" if heading["kind"] == "additive" else
+            "MAX(0, points x value / 100 - ordinary duty)", number_format=MONEY, source=heading["url"])
+    out.put("Antidumping duty cash deposit", "=ROUND(Customs_value*Antidumping_rate,2)", "Antidumping_deposit",
+            "value x deposit rate", MONEY)
+    duty_last = out.put("Countervailing duty cash deposit", "=ROUND(Customs_value*Countervailing_rate,2)",
+                        "Countervailing_deposit", "value x deposit rate", MONEY)
+    duty = out.put("Duty", "=SUM(%s:%s)" % (duty_first, duty_last), "Duty", "ordinary, chapter 99 and deposits",
+                   MONEY, font=BOLD)
+    fee_first = out.put("Merchandise processing fee", PROCESSING.format(exempt="Fee_exempt", kind="Entry_type",
+                                                                         value="Customs_value"),
+                        "Processing_fee", "value x rate, no less than the minimum and no more than the maximum",
+                        MONEY, source=fees.MPF_RULE)
+    out.put("Surcharge for manual entry", SURCHARGE.format(exempt="Fee_exempt", kind="Entry_type", filing="Filing"),
+            "Surcharge", "formal entry filed on paper", MONEY, source=fees.SURCHARGE_RULE)
+    out.put("Harbor maintenance fee", HARBOR.format(transport="Transport", value="Customs_value"), "Harbor_fee",
+            "value x rate, ocean cargo", MONEY, source=fees.HMF_RULE)
+    fee_last = out.put("APHIS agricultural inspection fee", INSPECTION.format(
+        conveyance="Conveyance", prepaid="Prepaid", fee="AQI_fee", year="AQI_year_fee", crossing="Crossing"),
+        "Inspection_fee", "per arrival; a prepaid conveyance pays until the year's fee is reached", MONEY,
+        source=fees.AQI_RULE)
+    out.put("Fees", "=SUM(%s:%s)" % (fee_first, fee_last), "Fees", "", MONEY, font=BOLD)
+    out.put("Duty and fees owed", "=%s+Fees" % duty, "Owed", "", MONEY, font=BOLD)
+    out.put("Goods, freight, insurance and additions",
+            '=Price_paid+Packing+Selling_commission+Assists+Royalties+Proceeds+IF(Terms="EXW",Inland_freight,0)'
+            '+IF(OR(Terms="EXW",Terms="FOB"),Freight,0)+IF(Terms<>"CIF",Insurance,0)', "Goods_cost",
+            "what the buyer pays before the border", MONEY)
+    out.put("Landed cost", "=Goods_cost+Owed", "Landed_cost", "", MONEY, font=BOLD)
+    out.put("Duty as a share of value", "=Duty/Customs_value", "Effective_rate", "fees left out", PERCENT)
+    out.blank()
+
+    out.heading("Drawback: refunded on the share exported where each line's rule allows it")
+    for col, text in enumerate(("Line", "Refund (formula)", "Allowed if unused (1/0)",
+                                "Allowed if manufacturing (1/0)", "Rule"), 1):
+        sheet.cell(out.row, col, text).font = BOLD
+    out.row += 1
+    rules = {p["id"]: p.get("drawback") for p in store.programs}
+    lines = [("Ordinary duty", "Ordinary_duty", _Line("duty"))] + [
+        ("Heading %s" % s.layer.heading["htsno"], layer_refs[layer_name(s)], s) for s in layers] + [
+        ("Antidumping duty cash deposit", "Antidumping_deposit", _Line("deposit")),
+        ("Countervailing duty cash deposit", "Countervailing_deposit", _Line("deposit"))]
+    refund_first = out.row
+    for label, paid, step in lines:
+        unused, manufacturing = (drawback.allowed(step, rules.get(step.program), kind, orders)
+                                 for kind in ("unused", "manufacturing"))
+        sheet.cell(out.row, 1, label).font = PLAIN
+        cell = sheet.cell(out.row, 2, '=IF(IF(Drawback_kind="manufacturing",D{r},C{r})=1,ROUND({paid}*Share_exported*'
+                                      'Drawback_share,2),0)'.format(r=out.row, paid=paid))
+        cell.number_format, cell.font = MONEY, PLAIN
+        _input(sheet.cell(out.row, 3), 1 if unused[0] else 0, "0")
+        _input(sheet.cell(out.row, 4), 1 if manufacturing[0] else 0, "0")
+        why = unused[1] if unused == manufacturing else "unused: %s; manufacturing: %s" % (unused[1], manufacturing[1])
+        _text(sheet.cell(out.row, 5), why).font = PLAIN
+        out.row += 1
+    out.put("Refunded", "=SUM(B%d:B%d)" % (refund_first, out.row - 1), "Refunded", "fees are left out", MONEY,
+            font=BOLD)
+    out.put("Duty and fees owed after drawback", "=Owed-Refunded", "Owed_after_drawback", "", MONEY, font=BOLD)
+
+    out.blank()
+    out.heading("The app's figures when this file was made, to check the formulas against")
+    out.put("Customs value", result.entered_value, number_format=WHOLE)
+    out.put("Duty and fees owed", round(result.owed, 2), number_format=MONEY)
+    out.put("Landed cost", round(result.landed_cost, 2), number_format=MONEY)
+    sheet.column_dimensions["A"].width = 52
+    sheet.column_dimensions["B"].width = 16
+    sheet.column_dimensions["C"].width = 70
+    sheet.column_dimensions["D"].width = 50
+    sheet.column_dimensions["E"].width = 70
+    sheet.freeze_panes = "B5"
+
+    _sources(book.create_sheet("Sources"), store, result, orders, schedule, aqi)
+    return _save(book)
+
+
+class _Line:
+    """An ordinary-duty or deposit line, as drawback.allowed reads a step: its part and no program."""
+
+    def __init__(self, part):
+        self.part, self.program = part, ""
+
+
+def _sources(sheet, store, result, orders, schedule, aqi):
+    entry = result.entry
+    rows = [("Customs value", "Transaction value, 19 CFR 152.103; the US leaves out freight and insurance from the "
+             "export port", VALUATION_RULE)]
+    if entry.sale.first_sale is not None:
+        rows.append(("First sale", "Accepted if the sale was at arm's length and the goods were already meant for the "
+                     "US (Nissho Iwai v. United States, 1992)", ""))
+    rows.append(("Ordinary duty", rate_source(entry), entry.schedule.url if entry.schedule else ""))
+    for step in result.steps:
+        if step.part != "chapter 99":
+            continue
+        heading = step.layer.heading
+        rows.append(("Heading %s" % heading["htsno"], "%s: %s" % (heading["program"]["name"], step.rule),
+                     heading["url"]))
+        for evidence in heading["program"].get("evidence", []):
+            document = store.documents.get(evidence["document"], {})
+            rows.append(("  status of %s" % heading["htsno"], "%s, Federal Register %s (%s): “%s”" % (
+                heading["program"]["status"], evidence["document"], document.get("title", "stored document"),
+                evidence["quote"]), document.get("html_url", "")))
+    if entry.antidumping or entry.countervailing:
+        rows.append(("Deposits", "Cash deposit at the producer's rate in the order; the final duty is set on review",
+                     DEPOSIT_RULE))
+    for order in orders:
+        rows.append(("Order %s" % order.case_number, "%s duty order: %s; scope names HTS %s, the written scope "
+                     "decides" % (order.kind, order.product, order.listed), order.url))
+    rows += [("Processing fee", "0.3464%% of value between the minimum and maximum of %s; flat fees of informal "
+              "entries; 19 CFR 24.23" % schedule.year, fees.MPF_RULE),
+             ("Fee limits", "CBP Dec. 26-14, FR Doc. 2026-15530, table 2", schedule.source),
+             ("Surcharge for manual entry", "19 CFR 24.23(b)(1)(ii), added after the minimum and maximum",
+              fees.SURCHARGE_RULE),
+             ("Harbor maintenance fee", "0.125% of the value of ocean cargo, 19 CFR 24.24", fees.HMF_RULE),
+             ("APHIS inspection fee", "%s: vessel $%s, truck $%s, railroad car $%s per arrival (%s)" % (
+                 fees.AQI_SOURCE, format(aqi["vessel"].per_arrival, ",.2f"), format(aqi["truck"].per_arrival, ",.2f"),
+                 format(aqi["rail"].per_arrival, ",.2f"), aqi["vessel"].year), fees.AQI_RULE)]
+    if entry.food:
+        rows.append(("FDA prior notice", "Required for food, no fee; 21 CFR 1.279", fees.PRIOR_NOTICE_RULE))
+    rows.append(("Drawback", "99% of the duty on the share exported, 19 U.S.C. 1313; each chapter 99 duty follows "
+                 "its proclamation's rule; deposits are not refunded (19 CFR 191.3(c))", drawback.LAW))
+    rows += [("Note", note, "") for note in result.notes]
+    _table(sheet, ("Item", "Rule or document", "Link"), rows, (34, 110, 60))
+
+
+def _table(sheet, header, rows, widths):
+    for col, text in enumerate(header, 1):
+        sheet.cell(1, col, text).font = BOLD
+    for r, row in enumerate(rows, 2):
+        for col, value in enumerate(row, 1):
+            _text(sheet.cell(r, col), value).font = PLAIN
+    for col, width in enumerate(widths):
+        sheet.column_dimensions[chr(ord("A") + col)].width = width
+    sheet.freeze_panes = "A2"
+
+
+# -- many shipments --------------------------------------------------------
+
+BATCH_INPUTS = [  # (header, width, number format)
+    ("Line", 6, "0"), ("Reference", 14, None), ("Origin", 8, None), ("HTS code", 15, None),
+    ("Price paid", 13, MONEY), ("Terms", 7, None), ("Freight", 11, MONEY), ("Insurance", 11, MONEY),
+    ("Inland freight (EXW)", 11, MONEY), ("Additions", 11, MONEY), ("First sale", 12, MONEY),
+    ("Ad valorem rate", 10, PERCENT), ("Specific rate", 10, "0.0000"), ("Quantity", 10, "#,##0.###"),
+    ("Antidumping rate", 11, PERCENT), ("Countervailing rate", 11, PERCENT), ("Transport", 9, None),
+    ("Entry type", 17, None), ("Filing", 10, None), ("Fee waived", 7, "0"), ("Conveyance", 10, None),
+    ("APHIS fee per arrival", 11, MONEY), ("APHIS fee for the year", 11, MONEY), ("Prepaid", 7, "0"),
+    ("Crossing", 8, "0"), ("First row of its arrival", 9, "0")]
+BATCH_FORMULAS = [  # (header, name of the column, formula with {c[...]} column letters and {r} row)
+    ("Customs value", "value",
+     '=INT(IF(ISNUMBER({c[First sale]}{r}),{c[First sale]}{r},{c[Price paid]}{r}'
+     '-IF(OR({c[Terms]}{r}="CFR",{c[Terms]}{r}="CIF"),{c[Freight]}{r},0)-IF({c[Terms]}{r}="CIF",{c[Insurance]}{r},0))'
+     '+{c[Additions]}{r}+0.5)'),
+    ("Ordinary duty", "ordinary",
+     '=ROUND({c[Ad valorem rate]}{r}*{c[Customs value]}{r}+{c[Specific rate]}{r}*{c[Quantity]}{r},2)'),
+    ("Chapter 99 duty", "chapter 99", "=SUMIF('Chapter 99'!$A:$A,{c[Line]}{r},'Chapter 99'!$I:$I)"),
+    ("Deposits", "deposits",
+     '=ROUND({c[Customs value]}{r}*{c[Antidumping rate]}{r},2)+ROUND({c[Customs value]}{r}*{c[Countervailing rate]}{r},2)'),
+    ("Processing fee", "processing", PROCESSING.format(exempt="{c[Fee waived]}{r}", kind="{c[Entry type]}{r}",
+                                                       value="{c[Customs value]}{r}")),
+    ("Manual surcharge", "surcharge", SURCHARGE.format(exempt="{c[Fee waived]}{r}", kind="{c[Entry type]}{r}",
+                                                       filing="{c[Filing]}{r}")),
+    ("Harbor fee", "harbor", HARBOR.format(transport="{c[Transport]}{r}", value="{c[Customs value]}{r}")),
+    ("APHIS fee", "inspection", "=IF({c[First row of its arrival]}{r}=0,0," + INSPECTION[1:].format(
+        conveyance="{c[Conveyance]}{r}", prepaid="{c[Prepaid]}{r}", fee="{c[APHIS fee per arrival]}{r}",
+        year="{c[APHIS fee for the year]}{r}", crossing="{c[Crossing]}{r}") + ")"),
+    ("Duty and fees owed", "owed", "=SUM({c[Ordinary duty]}{r}:{c[APHIS fee]}{r})"),
+    ("Goods cost", "goods",
+     '={c[Price paid]}{r}+{c[Additions]}{r}+IF({c[Terms]}{r}="EXW",{c[Inland freight (EXW)]}{r},0)'
+     '+IF(OR({c[Terms]}{r}="EXW",{c[Terms]}{r}="FOB"),{c[Freight]}{r},0)+IF({c[Terms]}{r}<>"CIF",{c[Insurance]}{r},0)'),
+    ("Landed cost", "landed", "={c[Goods cost]}{r}+{c[Duty and fees owed]}{r}")]
+SUMMED = ("Customs value", "Ordinary duty", "Chapter 99 duty", "Deposits", "Processing fee", "Manual surcharge",
+          "Harbor fee", "APHIS fee", "Duty and fees owed", "Goods cost", "Landed cost")
+
+
+def _batch_row(item):
+    entry, sale = item.result.entry, item.result.entry.sale
+    aqi = fees.AQI_FISCAL_2027.get(entry.conveyance)
+    shared = any(s.per == "arrival" and s.rule.startswith("charged once") for s in item.result.steps)
+    return [item.line, item.reference, entry.origin, entry.schedule.code if entry.schedule else "", sale.price,
+            sale.terms, sale.freight, sale.insurance, sale.inland_freight,
+            sum(getattr(sale, name) for name in valuation.ADDITIONS), sale.first_sale, entry.rate.ad_valorem,
+            entry.rate.specific, entry.quantity or 0, entry.antidumping, entry.countervailing, entry.transport,
+            entry.entry_type, entry.filing, 1 if entry.fee_exempt else 0, entry.conveyance,
+            aqi.per_arrival if aqi else 0, (aqi.prepaid or 0) if aqi else 0, 1 if entry.prepaid else 0,
+            entry.crossing, 0 if shared else 1]
+
+
+def batch_workbook(store, assessed, rejected, synthetic=False, schedule=fees.FISCAL_2027):
+    """Bytes of an .xlsx for a file of shipments: one row per shipment with its formulas, a totals row of
+    SUMs, one row per chapter 99 layer, the rows that could not be read, and the sources."""
+    book = Workbook()
+    rates_sheet = book.active
+    rates_sheet.title = "Fees"
+    out = _Sheet(book, rates_sheet)
+    out.heading("Fee rates and limits used by every row of Shipments", TITLE)
+    out.heading(INPUT_LEGEND, PLAIN)
+    out.blank()
+    _fee_inputs(out, schedule)
+    rates_sheet.column_dimensions["A"].width = 34
+    rates_sheet.column_dimensions["B"].width = 14
+    rates_sheet.column_dimensions["C"].width = 60
+    rates_sheet.column_dimensions["D"].width = 60
+
+    sheet = book.create_sheet("Shipments")
+    headers = [h for h, _, _ in BATCH_INPUTS] + [h for h, _, _ in BATCH_FORMULAS]
+    columns = {h: get_column_letter(i) for i, h in enumerate(headers, 1)}
+    sheet.cell(1, 1, "Shipments%s: inputs in the coloured columns, results in the columns after them" % (
+        " (synthetic sample)" if synthetic else "")).font = TITLE
+    for i, header in enumerate(headers, 1):
+        cell = sheet.cell(2, i, header)
+        cell.font, cell.alignment = BOLD, Alignment(wrap_text=True, vertical="top")
+    for i, (_, width, _) in enumerate(BATCH_INPUTS + [(h, 14, None) for h, _, _ in BATCH_FORMULAS], 1):
+        sheet.column_dimensions[get_column_letter(i)].width = width
+    sheet["%s2" % columns["First row of its arrival"]].comment = Comment(
+        "1 on the first row naming an arrival, 0 on the others: one arrival owes its APHIS fee once.", "tariffatlas")
+    first = 3
+    for r, item in enumerate(sorted(assessed, key=lambda a: a.line), first):
+        for i, ((_, _, number_format), value) in enumerate(zip(BATCH_INPUTS, _batch_row(item)), 1):
+            _input(sheet.cell(r, i), value, number_format)
+        for header, _, formula in BATCH_FORMULAS:
+            cell = sheet.cell(r, column_index_from_string(columns[header]), formula.format(c=columns, r=r))
+            cell.font, cell.number_format = PLAIN, MONEY if header != "Customs value" else WHOLE
+    last = first + len(assessed) - 1
+    total = last + 1
+    sheet.cell(total, 1, "Total").font = BOLD
+    for header in SUMMED:
+        col = columns[header]
+        cell = sheet.cell(total, column_index_from_string(col), "=SUM(%s%d:%s%d)" % (col, first, col, last) if assessed else 0)
+        cell.font, cell.number_format = BOLD, MONEY
+        _name(book, "Total_" + header.replace(" ", "_"), sheet, "%s%d" % (col, total))
+    sheet.freeze_panes = "C3"
+
+    layers = book.create_sheet("Chapter 99")
+    layer_header = ("Line", "Reference", "Heading", "Action", "Kind", "Points", "Counted (1/0)", "Why",
+                    "Amount (formula)")
+    for col, text in enumerate(layer_header, 1):
+        layers.cell(1, col, text).font = BOLD
+    row = 2
+    rows_of = {item.line: r for r, item in enumerate(sorted(assessed, key=lambda a: a.line), first)}
+    for item in sorted(assessed, key=lambda a: a.line):
+        r = rows_of[item.line]
+        for step in item.result.steps:
+            if step.part != "chapter 99":
+                continue
+            heading = step.layer.heading
+            values = (item.line, item.reference, heading["htsno"], heading["program"]["name"], heading["kind"])
+            for col, value in enumerate(values, 1):
+                _text(layers.cell(row, col), value).font = PLAIN
+            _input(layers.cell(row, 6), heading["points"], "0.0##")
+            _input(layers.cell(row, 7), 1 if step.layer.counted else 0, "0")
+            _text(layers.cell(row, 8), step.layer.why).font = PLAIN
+            value = "Shipments!%s%d" % (columns["Customs value"], r)
+            ordinary = "(Shipments!{a}{r}*{v}+Shipments!{s}{r}*Shipments!{q}{r})".format(
+                a=columns["Ad valorem rate"], s=columns["Specific rate"], q=columns["Quantity"], r=r, v=value)
+            cell = layers.cell(row, 9, chapter_99_formula(heading["kind"], "F%d" % row, "G%d" % row, value, ordinary))
+            cell.font, cell.number_format = PLAIN, MONEY
+            row += 1
+    for col, width in enumerate((6, 14, 12, 50, 9, 8, 9, 70, 14)):
+        layers.column_dimensions[chr(ord("A") + col)].width = width
+    layers.freeze_panes = "A2"
+
+    _table(book.create_sheet("Not read"), ("Line", "Reference", "Why it could not be assessed"),
+           [(r.line, r.reference, " ".join(r.problems)) for r in rejected], (6, 16, 120))
+    sources = [("Customs value", "Transaction value, 19 CFR 152.103 (FOB basis); the first sale replaces the price "
+                "when given", VALUATION_RULE),
+               ("Ordinary duty", "The rate printed for each row's HTS code in the stored schedule (a 10-digit line "
+                "takes its 8-digit line's rate), or the rate typed in the file", rates.PUBLIC_URL),
+               ("Chapter 99", "One row per heading on the Chapter 99 sheet; which headings apply is decided by the "
+                "app from the origin, the code and its lists, as on the one-shipment page", "")]
+    seen = set()
+    for item in assessed:
+        for step in item.result.steps:
+            if step.part == "chapter 99" and step.layer.heading["htsno"] not in seen:
+                seen.add(step.layer.heading["htsno"])
+                sources.append(("Heading %s" % step.layer.heading["htsno"], step.layer.heading["program"]["name"],
+                                step.layer.heading["url"]))
+    sources += [("Processing fee", "0.3464%% of value between the minimum and maximum of %s, 19 CFR 24.23" %
+                 schedule.year, fees.MPF_RULE),
+                ("Fee limits", "CBP Dec. 26-14, FR Doc. 2026-15530, table 2", schedule.source),
+                ("Harbor maintenance fee", "0.125% of the value of ocean cargo, 19 CFR 24.24", fees.HMF_RULE),
+                ("APHIS inspection fee", "%s; charged once per arrival named in the file" % fees.AQI_SOURCE,
+                 fees.AQI_RULE),
+                ("Deposits", "Cash deposit at the producer's rate in the order", DEPOSIT_RULE)]
+    if synthetic:
+        sources.insert(0, ("Data", "The shipments are synthetic, made by scripts/make_synthetic_shipments.py", ""))
+    _table(book.create_sheet("Sources"), ("Item", "Rule or document", "Link"), sources, (24, 110, 60))
+    return _save(book)
