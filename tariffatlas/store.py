@@ -9,7 +9,7 @@ from . import binding, history, programs
 from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
 from .paths import DATA
-from .sources import adcvd, comtrade, deposit_rates, notes, wits
+from .sources import adcvd, comtrade, deposit_rates, notes, usmca, wits
 
 US = "USA"
 WORLD = "WLD"
@@ -66,6 +66,9 @@ class Store:
         self.book.add_exemptions(notes.parse((data / "hts" / "notes_50_52.txt").read_text(encoding="utf-8"),
                                              {h["htsno"]: h["description"] for h in chapter["headings"]}))
         self.order_gaps = self._load_orders(data / "adcvd")
+        annexes = data / "usmca" / "chapter4_annexes.txt"
+        if annexes.exists():
+            self.book.add_origin_rules(usmca.parse(annexes.read_text(encoding="utf-8")))
         trade = data / "comtrade" / "us_imports_hs6.csv"
         rows = [dict(r, year=int(r["year"]), value_usd=float(r["value_usd"])) for r in _csv(trade)] if trade.exists() else []
         self.book.add_trade(rows)
@@ -120,6 +123,13 @@ class Store:
             return None
         return {"source": "Final results of reviews and order notices in the Federal Register", "url": adcvd.SEARCH_PAGE,
                 "retrieved": entry["retrieved"], "cases": entry["cases"], "gaps": entry["gaps"]}
+
+    def origin_rules_citation(self):
+        entry = self.manifest.get("usmca")
+        if not entry:
+            return None
+        return {"source": entry["source"], "url": entry["url"], "retrieved": entry["retrieved"],
+                **self.book.origin_counts()}
 
     def orders_citation(self):
         entry = self.manifest.get("adcvd")

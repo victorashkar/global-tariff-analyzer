@@ -10,6 +10,7 @@
     python scripts/refresh.py adcvd        Commerce's AD/CVD orders in force and the HTS codes of their scopes
     python scripts/refresh.py rates        each producer's and exporter's deposit rate under those orders, from the
                                            final results of the latest reviews and the order notices (slow)
+    python scripts/refresh.py usmca        USMCA Annexes 4-A and 4-B (product-specific rules of origin), from the Chapter 4 PDF
     python scripts/refresh.py history      only record the stored data in data/history/ (dbt, DuckDB)
 
 Each dataset is written with an entry in data/manifest.json: where it came from,
@@ -37,7 +38,8 @@ from tariffatlas import countries, events, trade_refresh                 # noqa:
 from tariffatlas.customs import rates                                   # noqa: E402
 from tariffatlas.paths import DATA, ROOT                                 # noqa: E402
 from tariffatlas.tariff_book import company_key                           # noqa: E402
-from tariffatlas.sources import adcvd, comtrade, deposit_rates, fedreg, french, hts, http, imf, notes, wits, worldbank  # noqa: E402
+from tariffatlas.sources import (adcvd, comtrade, deposit_rates, fedreg, french, hts, http, imf, notes, usmca,  # noqa: E402
+                                 wits, worldbank)
 from tariffatlas.store import US                                         # noqa: E402
 
 ATLAS = ROOT / "tariffatlas" / "web" / "static" / "vendor" / "countries-50m.json"
@@ -197,6 +199,21 @@ def refresh_notes():
     record("notes", source="USITC Harmonized Tariff Schedule, %s, chapter 99, US notes 50 and 52" % release["description"],
            url=notes.PDF_URL, files=["data/hts/notes_50_52.txt"], records=len(rows), release=release,
            licence="US government work")
+
+
+def refresh_usmca():
+    """USMCA Annex 4-A and Sections A and B of Annex 4-B, cut out of the Chapter 4 PDF and stored as text."""
+    text = usmca.excerpt(usmca.pdf_text(usmca.fetch()))
+    rules = usmca.parse(text)
+    if len(rules) < 900:
+        raise SystemExit("only %d rules read; refusing to replace the stored file" % len(rules))
+    path = DATA / "usmca" / "chapter4_annexes.txt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    alternatives = [a for rule in rules for a in rule["alternatives"]]
+    record("usmca", source="USMCA Chapter 4 (Rules of Origin), Annex 4-A and Annex 4-B Sections A and B, USTR",
+           url=usmca.PDF_URL, files=["data/usmca/chapter4_annexes.txt"], records=len(rules),
+           gaps=sum(not a["parsed"] for a in alternatives), licence="US government work")
 
 
 def refresh_partners():
@@ -377,7 +394,7 @@ SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade"}
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "adcvd": refresh_adcvd,
-         "rates": refresh_deposit_rates,
+         "rates": refresh_deposit_rates, "usmca": refresh_usmca,
          "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "history": refresh_history}
 
