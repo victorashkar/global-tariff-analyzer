@@ -40,3 +40,15 @@ jobs:
           python -c "from airflow.models.dagbag import DagBag; b = DagBag('airflow/dags', include_examples=False); assert not b.import_errors, b.import_errors; print(sorted(b.dags), len(b.dags['refresh_trade'].tasks), 'tasks')"
       - name: Benchmark
         run: python benchmarks/run.py
+  docker:
+    # The images of docker-compose.yml build, and the compose file is valid; the full run itself takes hours.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose config --quiet
+      - run: bash -n docker/run_trade_dag.sh
+      - run: docker compose build
+      - name: Airflow and Java in the images
+        run: |
+          docker run --rm tariff-trade-airflow:3.0.6 airflow version
+          docker run --rm tariff-trade-spark:4.0.1 java -version

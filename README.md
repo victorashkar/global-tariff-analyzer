@@ -175,6 +175,21 @@ same retries. Comtrade's code for each partner comes from its reference list (`d
 France is 251 and Switzerland 757 (their ISO numbers 250 and 756 gave nothing for US wine imports in 2023, the code tried), India 699, and
 Taiwan's trade is recorded under 490, "Other Asia, nes".
 
+**The full run in Docker.** The DAG and then the Spark job, unattended, with nothing but Docker installed:
+
+```
+docker compose up
+```
+
+`Dockerfile` builds two images: `airflow` (Python 3.12, Airflow 3.0.6, the DAG, its steps and dbt) and `spark`
+(Python 3.12, Java 17, PySpark 4.0.1). The versions are those of `airflow/requirements.txt` and
+`spark/requirements.txt`, installed together, so the build stops if they ever differ. `docker-compose.yml` starts
+the `airflow` service, which checks that `refresh_trade` parses with its 237 tasks and runs it once to the end with
+`airflow dags test` (every retry and wait of the DAG, no scheduler or web page); the `spark` service starts only if
+that ended well and writes `data/comtrade/covered_shares.csv`. `data/` and `.cache/comtrade` are mounted, not
+copied: the results land in this folder, and a run that is stopped and started again reads the answers it already
+has from the cache and asks Comtrade only for the rest. `TRADE_PARTNERS=CAN,MEX docker compose up` is a short try.
+
 To run the DAG locally (Airflow 3.0 needs no account; it keeps its settings, a SQLite database and a generated
 password in `AIRFLOW_HOME`):
 
