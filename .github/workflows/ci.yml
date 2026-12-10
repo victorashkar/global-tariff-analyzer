@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           activate-environment: true
-      - run: uv pip install -r requirements.txt -r warehouse/requirements.txt
+      - run: uv pip install -r requirements.txt -r warehouse/requirements.txt -r airflow/requirements.txt
       - run: python --version
       - run: python -m pytest -q
       - name: JavaScript syntax
@@ -27,5 +27,11 @@ jobs:
         run: |
           python scripts/warehouse.py
           git diff --exit-code data/history
+      - name: The trade DAG parses in Airflow with no import errors
+        env:
+          AIRFLOW_HOME: ${{ runner.temp }}/airflow
+          AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+        run: |
+          python -c "from airflow.models.dagbag import DagBag; b = DagBag('airflow/dags', include_examples=False); assert not b.import_errors, b.import_errors; print(sorted(b.dags), len(b.dags['refresh_trade'].tasks), 'tasks')"
       - name: Benchmark
         run: python benchmarks/run.py

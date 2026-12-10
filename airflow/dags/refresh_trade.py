@@ -1,0 +1,99 @@
+"""US imports by 6-digit code for every partner, as an Airflow DAG.
+
+    fetch_<ISO3> (one task per partner) -> merge -> manifest -> history
+
+Why one task per partner: the Comtrade preview has no key and throttles hard (HTTP 429, then 403 for some
+minutes). As one loop, the first long refusal would stop every partner after it. As separate tasks, a refused
+partner fails alone, Airflow waits longer before each retry (2, 4, 8, 16, 30 and 30 minutes), and the next
+partner starts in the meantime. Every Comtrade answer is kept in .cache/comtrade, so a retry, or a rerun of
+the whole DAG, only asks for the batches still missing.
+
+`merge` runs once every fetch task has finished, whether it succeeded or not (trigger rule all_done): a
+partner that failed every retry is written to data/comtrade/gaps.csv with the reason of its last try. Then
+`manifest` records partners asked, partners got and gaps in data/manifest.json, and `history` runs the dbt
+project in warehouse/ (scripts/warehouse.py).
+
+The steps themselves are plain Python in tariffatlas/trade_refresh.py; `python scripts/refresh.py comtrade`
+runs them in order without Airflow. Two environment variables help local tries:
+TRADE_PARTNERS=CAN,MEX,CHN fetches only those partners (the merge keeps the others' stored CSVs), TRADE_DATA_DIR points at a copy of data/ and
+TRADE_CACHE_DIR at another answer cache.
+"""
+import datetime
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+for folder in (ROOT, ROOT / "scripts"):
+    if str(folder) not in sys.path:
+        sys.path.insert(0, str(folder))
+
+from airflow.exceptions import AirflowFailException                          # noqa: E402
+from airflow.providers.standard.operators.python import PythonOperator      # noqa: E402
+from airflow.sdk import DAG                                                  # noqa: E402
+
+from tariffatlas import trade_refresh                                        # noqa: E402
+
+DATA = Path(os.environ.get("TRADE_DATA_DIR") or ROOT / "data")
+CACHE = Path(os.environ.get("TRADE_CACHE_DIR") or ROOT / ".cache" / "comtrade")
+ONLY = {p for p in os.environ.get("TRADE_PARTNERS", "").split(",") if p}
+# Every partner is asked for and merged; TRADE_PARTNERS only limits which ones are fetched in this run, so the
+# stored CSVs of the others are kept and the ones never fetched are listed as gaps.
+PARTNERS = trade_refresh.partners(DATA)
+FETCHED = [p for p in PARTNERS if not ONLY or p[0] in ONLY]
+
+
+def fetch(iso3, code, pause=5.0):
+    """One partner. A refusal (Refused) fails the try, and Airflow retries it; an answer that waiting will
+    not change (Unusable, such as a partner without a Comtrade code) fails the task at once, without retries."""
+    try:
+        return trade_refresh.fetch_partner(iso3, code, DATA, cache=CACHE, pause=pause)
+    except trade_refresh.Unusable as exc:
+        raise AirflowFailException(str(exc))
+
+
+def merge():
+    rows, got, gaps = trade_refresh.merge(DATA, PARTNERS)
+    return {"rows": rows, "got": got, "gaps": gaps}
+
+
+def manifest(ti):
+    merged = ti.xcom_pull(task_ids="merge")
+    codes = len(trade_refresh.codes_asked(DATA))
+    return trade_refresh.record_manifest(DATA, PARTNERS, merged["got"], merged["gaps"], merged["rows"], codes)
+
+
+def history():
+    import warehouse
+    changes = warehouse.record(data_dir=DATA)
+    return len(changes)
+
+
+with DAG(
+    dag_id="refresh_trade",
+    description="US imports by 6-digit code for every partner (UN Comtrade preview), one retrying task each",
+    schedule=None,
+    start_date=datetime.datetime(2026, 12, 1),
+    catchup=False,
+    # One partner at a time: the throttle counts calls from this machine, so parallel tasks only meet it sooner.
+    max_active_tasks=1,
+    max_active_runs=1,
+    default_args={"retries": 0},
+    tags=["comtrade", "refresh"],
+) as dag:
+    fetches = [
+        PythonOperator(
+            task_id="fetch_%s" % iso3,
+            python_callable=fetch,
+            op_kwargs={"iso3": iso3, "code": code},
+            retries=trade_refresh.RETRIES,
+            retry_delay=datetime.timedelta(seconds=trade_refresh.RETRY_DELAY),
+            retry_exponential_backoff=True,
+            max_retry_delay=datetime.timedelta(seconds=trade_refresh.MAX_RETRY_DELAY),
+        )
+        for iso3, code in FETCHED
+    ]
+    merged = PythonOperator(task_id="merge", python_callable=merge, trigger_rule="all_done")
+    recorded = PythonOperator(task_id="manifest", python_callable=manifest)
+    dated = PythonOperator(task_id="history", python_callable=history)
+    fetches >> merged >> recorded >> dated

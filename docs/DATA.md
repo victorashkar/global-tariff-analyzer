@@ -11,7 +11,8 @@ stored copies are committed, so the tests and the app run offline.
 | USITC Harmonized Tariff Schedule, 2026 Revision 23, headings 9903 (chapter 99) | https://hts.usitc.gov/reststop/exportList?from=9903&to=9904&format=JSON&styles=false | US government work | 2026-12-01 | 637 | `data/hts/chapter99.json` |
 | USITC Harmonized Tariff Schedule, 2026 Revision 24 (in effect from 2026-12-07), chapters 1 to 97: every line with its unit of quantity and its general, special and column 2 rates | https://hts.usitc.gov/reststop/exportList?from=0101&to=9800&format=JSON&styles=false | US government work | 2026-12-09 | 26,246 lines | `data/hts/chapters.jsonl` |
 | USITC Harmonized Tariff Schedule, 2026 Revision 24, chapter 99 PDF: the text of US notes 50 and 52 (the goods lists of the exceptions to the country-wide headings 9903.05.01 and 9903.05.20 to 9903.05.84) | https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099 | US government work | 2026-12-09 | 10,877 list entries | `data/hts/notes_50_52.txt` |
-| UN Comtrade, public preview API (no key): US imports in 2023 from Canada, Mexico and China by 6-digit HS code | https://comtradeapi.un.org/public/v1/preview/C/A/HS | UN Comtrade terms of use; cite UN Comtrade | 2026-12-09 | 13,206 | `data/comtrade/us_imports_hs6.csv` |
+| UN Comtrade, public preview API (no key): US imports in 2023 by 6-digit HS code from the partners fetched so far (9 of 234), one file per partner and the partners not got with their reasons | https://comtradeapi.un.org/public/v1/preview/C/A/HS | UN Comtrade terms of use; cite UN Comtrade | 2026-12-10 (Canada, Mexico and China first on 2026-12-09) | 34,502 | `data/comtrade/us_imports_hs6.csv`, `data/comtrade/gaps.csv`, `data/comtrade/partners/` |
+| UN Comtrade reference list of partner areas: Comtrade's code for each place of the map but the US | https://comtradeapi.un.org/files/v1/app/reference/partnerAreas.json | UN Comtrade terms of use; cite UN Comtrade | 2026-12-10 | 234 (1 without a current code) | `data/comtrade/partner_codes.csv` |
 | ITA AD/CVD case list (the data behind the AD/CVD search at https://access.trade.gov/adcvd): every case with its number, status, country and product; and, for each open case, the newest ITA notice in the Federal Register that prints the order's scope (case numbers, scope text and background paragraph kept) | https://accessmanagement-apim.azure-api.net/api/public/cases and https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-09 | 907 orders with HTS numbers, from 416 notices | `data/adcvd/cases.json`, `data/adcvd/notices.jsonl`, `data/adcvd/gaps.csv` |
 | Federal Register API: presidential documents naming the HTS, section 232 and section 301 notices since 20 January 2025 | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-01 | 125 | `data/federal_register/documents.jsonl` |
 | World Bank World Development Indicators: GDP and goods exports | https://api.worldbank.org/v2/ | CC BY 4.0 | 2026-12-01 | 235 | `data/worldbank/economy.csv` |
@@ -77,16 +78,39 @@ into the SQLite table `exemption`, one row per list entry.
 
 ## US imports by code (UN Comtrade)
 
-`python scripts/refresh.py comtrade` asks the preview API for every 6-digit code of the stored chapters 1 to 97 (5,612
-codes, 450 to a call) for each partner, and stores the codes with trade: 4,581 from Canada ($409.6 billion),
-3,978 from Mexico ($469.1 billion) and 4,647 from China ($438.0 billion). The year is 2023, the year of the WITS tables
-the scenario starts from, because the code-level figures are used only as shares inside each WITS product group.
+`python scripts/refresh.py comtrade`, or the Airflow DAG `airflow/dags/refresh_trade.py` (see the README), asks the
+preview API for every 6-digit code of the stored chapters 1 to 97 (5,612 codes, 450 to a call) for each partner in
+`data/comtrade/partner_codes.csv`, writes the codes with trade of each to `data/comtrade/partners/<ISO3>.csv`, and
+joins them in `data/comtrade/us_imports_hs6.csv`. The year is 2023, the year of the WITS tables the scenario starts
+from, because the code-level figures are used only as shares inside each WITS product group. Stored so far:
 
-- The preview refuses calls after a few in a row (HTTP 429, then 403 for some minutes). The script waits and tries
-  again, and keeps each answer under `.cache/comtrade` (not committed), so a stopped run starts where it was.
-- The stored value is the one Comtrade marks as primary. For all 13,206 records it equals Comtrade's CIF value. The
-  totals differ from the WITS tables (Canada $429.6 billion), which is why only shares are taken from them.
-- Only three partners are stored, so every other country's scenario still uses the flat coverage assumption.
+| Partner | Codes with trade | US imports, 2023 |
+|---|---|---|
+| Canada | 4,581 | $409.6 billion |
+| Mexico | 3,978 | $469.1 billion |
+| China | 4,647 | $438.0 billion |
+| Germany | 4,215 | $152.7 billion |
+| Japan | 3,886 | $147.6 billion |
+| Korea | 3,438 | $117.9 billion |
+| Vietnam | 2,601 | $117.7 billion |
+| Taiwan | 3,223 | $87.6 billion |
+| India | 3,933 | $85.9 billion |
+
+- Canada, Mexico and China were fetched on 2026-12-09 and merged again on 2026-12-10 from the cached answers, which
+  give the same 13,206 records. The six others were fetched on 2026-12-10 by the DAG (78 calls, no refusal).
+- The preview refuses calls after a few in a row (HTTP 429, then 403 for some minutes). Each partner is retried with a
+  doubling wait, and each answer is kept under `.cache/comtrade` (not committed), so a stopped run starts where it was.
+- `data/comtrade/gaps.csv` lists the 225 partners without a file and why: the US Virgin Islands have no current
+  Comtrade code (their only one, 850, ended in 1980), and 224 are "not fetched yet".
+- Partner codes come from Comtrade's reference list, not from ISO numbers. Where an ISO code has two current
+  Comtrade codes, trade is under the one that takes in attached territories: France 251 (not 250), Switzerland 757
+  (not 756), Norway 579 (not 578); India is 699. Taiwan has code 158 in the list, but its trade is recorded under
+  490, "Other Asia, nes": US imports of 847130 in 2023 are $2,092,159,370 under 490 and none under 158.
+- The stored value is the one Comtrade marks as primary. For the 13,206 records of Canada, Mexico and China it equals
+  Comtrade's CIF value. The totals differ from the WITS tables (Canada $429.6 billion), which is why only shares are
+  taken from them.
+- Every other partner's scenario still uses the flat coverage assumption until it is fetched. Taiwan's trade by code
+  is stored, but WITS has no US table for it, so it has no scenario to use it in.
 
 ## Antidumping and countervailing orders
 
