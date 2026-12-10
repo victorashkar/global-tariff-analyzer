@@ -11,7 +11,8 @@
 {% for name, label in amounts.items() %}<label>{{ label }} <input name="{{ name }}" inputmode="decimal" value="{{ fields.get(name, '') }}" placeholder="0"></label>
 {% endfor %}</fieldset>
 <fieldset><legend>The duty</legend>
-<label>Ordinary rate (column 1) <input name="rate" value="{{ fields.rate }}" placeholder="Free, 5% or 2.4¢/kg + 5%" required></label>
+<label>HTS code, chapters 1 to 97 <input name="hts" value="{{ fields.hts }}" placeholder="0805.10.00.20" inputmode="decimal"></label>
+<label>Ordinary rate (column 1), or blank to use the code's <input name="rate" value="{{ fields.rate }}" placeholder="Free, 5% or 2.4¢/kg + 5%"></label>
 <label>Quantity, for a rate per unit <input name="quantity" inputmode="decimal" value="{{ fields.quantity }}"></label>
 <label>Transport <select name="transport">{% for code, text in transport.items() %}<option value="{{ code }}"{% if code == fields.transport|lower %} selected{% endif %}>{{ code }}: {{ text }}</option>{% endfor %}</select></label>
 <label>Kind of entry <select name="entry_type">{% for code, text in entry_types.items() %}<option value="{{ code }}"{% if code == fields.entry_type %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
@@ -34,6 +35,7 @@
 {% if result %}
 <section id="worksheet" aria-live="polite"><h2>Worksheet</h2>
 {% if example %}<p class="note">This is an invented example. Change any field above.</p>{% endif %}
+<p>Ordinary rate used: <strong>{{ 'typed in' if result.entry.rate_from == 'typed' else 'looked up by HTS code' }}</strong>{% set line = result.entry.schedule %}{% if line and result.entry.rate_from == 'schedule' %}: {{ line.text }} for HTS {{ line.code }} ({{ line.citation }}){% elif line %}, instead of {{ line.text }} printed for HTS {{ line.code }}{% endif %}.</p>
 <p>Owed: <strong>{{ result.owed|dollars }}</strong> on an entered value of {{ result.entered_value|dollars }}. Duty alone is {{ (result.effective_rate * 100)|pct }} of the value. Landed cost: <strong>{{ result.landed_cost|dollars }}</strong>.</p>
 {{ chart|safe }}
 <table><thead><tr><th>Step</th><th>Reason</th><th class="num">US dollars</th></tr></thead><tbody>
@@ -44,6 +46,8 @@
 <tr><td>Goods, freight, insurance and additions</td><td>what the buyer pays before the border</td><td class="num">{{ result.goods_cost|dollars }}</td></tr>
 <tr class="total"><td>Landed cost</td><td></td><td class="num">{{ result.landed_cost|dollars }}</td></tr></tbody></table>
 {% for n in result.notes %}<p class="note">{{ n }}</p>{% endfor %}
+{% if nearby %}<details><summary>Other lines under {{ nearby_prefix }}</summary><table><thead><tr><th>HTS</th><th>Description</th><th>Unit</th><th>General rate</th></tr></thead><tbody>
+{% for htsno, description, unit, general in nearby %}<tr><td><a href="/shipment?{{ nearby_query }}&amp;hts={{ htsno }}">{{ htsno }}</a></td><td>{{ description.split(' > ')[-1] }}</td><td>{{ unit }}</td><td>{{ general or 'on the line above' }}</td></tr>{% endfor %}</tbody></table></details>{% endif %}
 {% if refund_problem %}<p class="error" role="alert">Drawback not computed: {{ refund_problem }}</p>{% endif %}
 {% if refunds %}<h3>Drawback on the share exported</h3>
 <table><thead><tr><th>Duty</th><th class="num">Paid</th><th>Refunded because</th><th class="num">Refunded</th></tr></thead><tbody>
@@ -67,5 +71,5 @@
 {% for origin, other, why, even in compared %}<tr{% if origin == result.entry.origin %} class="total"{% endif %}><td>{{ store.name(origin) }}</td>
 {% if other %}<td class="num">{{ other.owed|dollars }}</td><td class="num">{{ (other.effective_rate * 100)|pct }}</td><td class="num">{{ other.landed_cost|dollars }}</td><td class="num">{% if origin == result.entry.origin %}{{ result.entry.sale.price|dollars }}{% else %}{{ even|dollars if even else 'none' }}{% endif %}</td><td>{% for s in other.steps if s.part == 'chapter 99' and s.amount %}{{ s.label }}{{ '; ' if not loop.last }}{% else %}none{% endfor %}</td>{% else %}<td colspan="5">{{ why }}</td>{% endif %}</tr>{% endfor %}</tbody></table></section>
 {% endif %}
-<p class="warn">A learning tool, not a customs ruling. You choose the ordinary rate and the product lists: the program does not classify goods or read exemption annexes. Antidumping and countervailing rates are typed in from the order; the program does not know which orders cover the goods. Fee limits: {{ schedule.year }}, <a href="{{ schedule.source }}" rel="noopener">Federal Register notice</a>.</p>
+<p class="warn">A learning tool, not a customs ruling. You choose the HTS code or the ordinary rate, and the product lists: the program does not classify goods or read exemption annexes. Agreement rates are shown, not applied: they depend on rules of origin. Antidumping and countervailing rates are typed in from the order; the program does not know which orders cover the goods. Fee limits: {{ schedule.year }}, <a href="{{ schedule.source }}" rel="noopener">Federal Register notice</a>.</p>
 {% endblock %}

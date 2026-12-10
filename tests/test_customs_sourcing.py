@@ -71,3 +71,13 @@ def test_a_first_sale_stays_with_the_origin_of_its_producer(store):
     assert rows["CHN"].entered_value == 8000 and rows["JPN"].entered_value == 10000
     assert sourcing.break_even_price(store, entry, "JPN", 11000) == sourcing.break_even_price(
         store, shipment(), "JPN", 11000)
+
+
+def test_a_looked_up_rate_is_looked_up_again_for_a_column_2_origin(store):
+    """Asses from Japan at 6.8%; from Russia the same code pays column 2, 15%."""
+    from tariffatlas.customs.reading import read_entry
+    from tariffatlas.customs.sourcing import from_origin
+    entry = read_entry({"origin": "JPN", "price": "10000", "hts": "0101.30.00.00"}, store.book)
+    russian = from_origin(entry, "RUS", store.book)
+    assert russian.rate.ad_valorem == pytest.approx(0.15) and russian.schedule.column == "column 2"
+    assert from_origin(entry, "VNM", store.book).rate.ad_valorem == pytest.approx(0.068)

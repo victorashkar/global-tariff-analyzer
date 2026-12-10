@@ -5,10 +5,10 @@
 <p class="lead">Upload a CSV or paste a table. A row that cannot be assessed is listed with its reason, and the others still count.</p>
 <form method="post" action="/shipments" enctype="multipart/form-data" class="fields">
 <label>CSV file (up to 1 MB, 2,000 rows) <input type="file" name="file" accept=".csv,text/csv"></label>
-<label class="wide">or paste the table <textarea name="table" rows="4" placeholder="origin,price,rate&#10;CHN,50000,3%">{{ table if problems else '' }}</textarea></label>
+<label class="wide">or paste the table <textarea name="table" rows="4" placeholder="origin,price,hts,quantity&#10;MEX,50000,0805.10.00.20,20000">{{ table if problems else '' }}</textarea></label>
 <button>Assess</button> <a href="/shipments?sample=1">Use the synthetic sample</a> | <a href="/export/shipments-template.csv">Empty template (CSV)</a>
 </form>
-<details><summary>Columns</summary><p>Needed: origin (three letters), price, rate. Optional: {{ columns|reject('in', ['origin', 'price', 'rate'])|join(', ') }}. They mean the same as on the <a href="/shipment">one-shipment page</a>. Several product lists in one cell are separated by a space or a semicolon.</p></details>
+<details><summary>Columns</summary><p>Needed: origin (three letters), price, and hts (an HTS code of chapters 1 to 97) or rate. A rate typed in a row is used instead of the code's. Optional: {{ columns|reject('in', ['origin', 'price', 'hts', 'rate'])|join(', ') }}. They mean the same as on the <a href="/shipment">one-shipment page</a>. Several product lists in one cell are separated by a space or a semicolon.</p></details>
 {% if problems %}<div class="error" role="alert"><p>The table could not be used:</p><ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
 {% if shown and not problems %}
 {% if synthetic %}<p class="note">SYNTHETIC data: random numbers written by scripts/make_synthetic_shipments.py. No real company, product or shipment.</p>{% endif %}

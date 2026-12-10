@@ -51,6 +51,14 @@ def kept_version(store, query, fields, result):
     return versions.changed_inputs(kept_fields, fields), versions.compare(kept, result), None
 
 
+def nearby_lines(store, result):
+    """(prefix, lines) under the same 6-digit subheading as the code given, for the form."""
+    if result is None or result.entry.schedule is None:
+        return "", []
+    prefix = result.entry.schedule.code[:7]
+    return prefix, store.book.starting_with(prefix, limit=20)
+
+
 def cost_chart(result):
     rows = [("Goods, freight, insurance", result.goods_cost), ("Ordinary duty", result.part("duty")),
             ("Chapter 99 duty", result.part("chapter 99")), ("AD/CVD deposits", result.part("deposit")),
@@ -98,6 +106,7 @@ def customs_pages(store):
         current = urlencode([(k, v) for k, v in request.args.items(multi=True) if k != "kept"] if request.args
                             else EXAMPLE)
         changed, changes, kept_problem = kept_version(store, request.args.get("kept"), fields, result)
+        nearby_prefix, nearby = nearby_lines(store, result)
         return render_template(
             "shipment.html", fields=fields, chosen=fields.get("product_lists", "").split(), problems=problems,
             result=result, chart=cost_chart(result) if result else "",
@@ -106,6 +115,8 @@ def customs_pages(store):
             places=sorted((c for c in store.countries.values() if c["iso3"] != "USA"), key=lambda c: c["name"]),
             refunds=refunds, refund_problem=refund_problem, current=current, changed=changed, changes=changes,
             kept_problem=kept_problem, kept=request.args.get("kept", ""), example=not request.args,
+            nearby=nearby, nearby_prefix=nearby_prefix,
+            nearby_query=urlencode([(k, v) for k, v in request.args.items(multi=True) if k not in ("kept", "hts")]),
             **headings_for(fields.get("origin", "").upper()))
 
     @pages.get("/export/shipment.csv")

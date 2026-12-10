@@ -24,7 +24,7 @@ class Rejected:
 
 def assess_text(store, fields):
     """Assessment of one set of text fields; ReadingError carries every message."""
-    entry = read_entry(fields)
+    entry = read_entry(fields, getattr(store, "book", None))
     try:
         return assess(store, entry)
     except USER_ERRORS as exc:

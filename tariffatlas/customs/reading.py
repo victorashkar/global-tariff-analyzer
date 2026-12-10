@@ -8,10 +8,11 @@ from .entry import Entry, EntryError
 
 MONEY = ("price", "freight", "insurance", "inland_freight", *valuation.ADDITIONS, "first_sale")
 COLUMNS = ("origin", "price", "terms", "freight", "insurance", "inland_freight", *valuation.ADDITIONS, "first_sale",
-           "rate", "quantity", "transport", "fee_exempt", "product_lists", "exception", "two_headings",
+           "hts", "rate", "quantity", "transport", "fee_exempt", "product_lists", "exception", "two_headings",
            "antidumping", "countervailing", "entry_type")
 DEPOSITS = ("antidumping", "countervailing")
-REQUIRED = ("origin", "price", "rate")
+REQUIRED = ("origin", "price")
+RATE_COLUMNS = ("hts", "rate")          # a file needs one of them; a row needs a code or a rate
 YES = {"yes", "y", "true", "1", "on"}
 NO = {"", "no", "n", "false", "0"}
 MAX_ROWS = 2000
@@ -37,8 +38,23 @@ def number(text, name):
     return value
 
 
-def read_entry(fields):
-    """fields: {column: text}. Raises ReadingError."""
+def ordinary_rate(text, book):
+    """(DutyRate, ScheduleRate or None, the code's rate when a typed rate overrides it).
+
+    A typed rate wins; a code alone is looked up in the stored schedule. Raises RateError."""
+    if not text["hts"]:
+        return rates.parse(text["rate"]), None, None
+    if book is None:
+        raise rates.RateError("%s: the tariff schedule is not loaded here; type the rate." % rates.CODE_FIELD)
+    found, schedule = rates.lookup(book, text["hts"], text["origin"].upper() or None)
+    if not text["rate"]:
+        return found, schedule, None
+    return rates.parse(text["rate"]), schedule, found
+
+
+def read_entry(fields, book=None):
+    """fields: {column: text}; book: the stored TariffBook, needed when a row gives an HTS code. Raises
+    ReadingError."""
     text = {name: (fields.get(name) or "").strip() for name in COLUMNS}
     problems = []
 
@@ -50,14 +66,14 @@ def read_entry(fields):
             return None
 
     for name in REQUIRED:
-        if not text[name] and name != "rate":            # the rate reader has its own message
+        if not text[name]:
             problems.append("%s is missing." % name.capitalize())
     money = {name: attempt(number, text[name], name.replace("_", " ").capitalize())
              for name in MONEY if text[name]}
     quantity = attempt(number, text["quantity"], "Quantity") if text["quantity"] else None
     deposits = {name: attempt(number, text[name].rstrip("%"), "The %s rate" % name)
                 for name in DEPOSITS if text[name]}
-    rate = attempt(rates.parse, text["rate"])
+    looked = attempt(ordinary_rate, text, book)
     exempt = text["fee_exempt"].lower()
     if exempt not in YES | NO:
         problems.append("Fee exempt must be yes or no, not %r." % text["fee_exempt"])
@@ -66,13 +82,15 @@ def read_entry(fields):
     sale = attempt(lambda: valuation.Sale(terms=text["terms"].upper() or "FOB", **money))
     if sale is None:
         raise ReadingError(problems)
+    rate, schedule, overridden = looked
     entry = attempt(lambda: Entry(
-        origin=text["origin"].upper(), sale=sale, rate=rate, quantity=quantity,
+        origin=text["origin"].upper(), sale=sale, rate=rate, quantity=quantity, schedule=schedule,
+        rate_from="typed" if text["rate"] else "schedule", overridden=overridden,
         transport=text["transport"].lower() or "ocean", fee_exempt=exempt in YES,
         product_lists=tuple(text["product_lists"].replace(";", " ").split()),
         exception=text["exception"] or None, two_headings=text["two_headings"].lower() or "largest",
         entry_type=" ".join(text["entry_type"].lower().split()).replace("cbp", "CBP") or "formal",
-        **{name: rate / 100 for name, rate in deposits.items()}))
+        **{name: share / 100 for name, share in deposits.items()}))
     if entry is None:
         raise ReadingError(problems)
     return entry
@@ -100,6 +118,8 @@ def read_rows(raw):
     reader = csv.DictReader(io.StringIO(raw), restkey="extra")
     header = [(name or "").strip().lower() for name in reader.fieldnames]
     missing = [name for name in REQUIRED if name not in header]
+    if not any(name in header for name in RATE_COLUMNS):
+        missing.append("rate or hts")
     if missing:
         raise ReadingError(["The first line must name the columns. Missing: %s." % ", ".join(missing)])
     repeated = sorted({name for name in header if name and header.count(name) > 1})

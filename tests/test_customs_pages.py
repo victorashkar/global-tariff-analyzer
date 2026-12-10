@@ -157,3 +157,14 @@ def test_the_example_can_be_kept_too(browser):
 def test_a_kept_version_that_no_longer_reads_is_reported(browser):
     html = browser.text("/shipment?" + BASE + "&kept=origin%3DCHN%26price%3Dabc%26rate%3D3%2525")
     assert "kept version cannot be assessed" in html and "<h2>Worksheet" in html
+
+
+def test_the_form_looks_up_a_code_and_lists_the_lines_beside_it(browser):
+    html = browser.text("/shipment?origin=MEX&price=5000&hts=0805.10.00.20&quantity=1000&transport=land")
+    assert "Ordinary rate used: <strong>looked up by HTS code</strong>: 1.9¢/kg for HTS 0805.10.00.20" in html
+    assert "Temple oranges" in html and "Other lines under 0805.10" in html and "$19.00" in html
+
+
+def test_a_code_that_does_not_exist_is_a_message_on_the_page(browser):
+    html = browser.text("/shipment?origin=CHN&price=5000&hts=0101.99.99.99")
+    assert "HTS code: 0101.99.99.99 is not in chapters 1 to 97" in html and "Worksheet" not in html

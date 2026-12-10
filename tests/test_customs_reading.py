@@ -71,3 +71,29 @@ def test_empty_columns_a_spreadsheet_adds_at_the_end_are_ignored():
     assert [(line, row["origin"], row["price"]) for line, row in rows] == [(2, "CHN", "1"), (3, "JPN", "2")]
     with pytest.raises(ReadingError, match="appears twice"):
         read_rows(b"origin,price,rate,price,,\nCHN,1,5%,2,,\n")
+
+
+def test_an_hts_code_fills_the_rate_from_the_stored_schedule(store):
+    """0805.10.00.20, temple oranges: 1.9¢/kg from its 8-digit line 0805.10.00."""
+    entry = read_entry({"origin": "MEX", "price": "5000", "hts": "0805.10.00.20", "quantity": "1000"}, store.book)
+    assert (entry.rate.specific, entry.rate.unit, entry.rate_from) == (pytest.approx(0.019), "kg", "schedule")
+    assert entry.schedule.rate_line.htsno == "0805.10.00" and entry.overridden is None
+
+
+def test_a_typed_rate_is_used_instead_of_the_codes(store):
+    entry = read_entry({"origin": "MEX", "price": "5000", "hts": "0805.10.00.20", "rate": "3%"}, store.book)
+    assert (entry.rate.ad_valorem, entry.rate_from) == (0.03, "typed")
+    assert entry.overridden.specific == pytest.approx(0.019)
+
+
+def test_a_code_that_does_not_exist_is_one_message_naming_the_field(store):
+    with pytest.raises(ReadingError) as caught:
+        read_entry({"origin": "CHN", "price": "5000", "hts": "0101.99.99.99"}, store.book)
+    assert len(caught.value.problems) == 1 and caught.value.problems[0].startswith("HTS code: 0101.99.99.99 is not")
+
+
+def test_a_file_may_give_codes_instead_of_rates():
+    rows = read_rows(b"origin,price,hts\nCHN,1,0101.30.00.00\n")
+    assert rows[0][1]["hts"] == "0101.30.00.00"
+    with pytest.raises(ReadingError, match="Missing: rate or hts"):
+        read_rows(b"origin,price,quantity\nCHN,1,2\n")
