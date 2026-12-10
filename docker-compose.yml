@@ -18,10 +18,15 @@ services:
       TRADE_CACHE_DIR: /app/.cache/comtrade
       # Leave empty for every partner; CAN,MEX for a short try.
       TRADE_PARTNERS: ${TRADE_PARTNERS:-}
+    # `airflow dags test` runs every try of every task in one process, which keeps files open as it goes: with
+    # Docker's default of 1,024 the first run stopped after 344 tries ("unable to open database file").
+    ulimits:
+      nofile: 65536
     volumes:
       - ./data:/app/data
       - ./.cache/comtrade:/app/.cache/comtrade
-      - ./.cache/airflow-docker:/opt/airflow
+      # Airflow's own SQLite database and task logs, in a volume of Docker's own, not in this folder.
+      - airflow-home:/opt/airflow
 
   spark:
     build:
@@ -33,3 +38,6 @@ services:
         condition: service_completed_successfully
     volumes:
       - ./data:/app/data
+
+volumes:
+  airflow-home:

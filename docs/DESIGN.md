@@ -47,6 +47,8 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
 6. `tariffatlas/spark/covered_shares.py`: a PySpark job in local mode that turns every partner's trade by code
    into a covered share per WITS product group (`data/comtrade/covered_shares.csv`), joining the lists of notes 50
    and 52 by code prefix; tests hold it to the SQLite query `exempt_trade.sql` to the dollar. The app reads the CSV.
+   `Dockerfile` and `docker-compose.yml` run 5 and then 6 in two images (Airflow; Java and PySpark), with `data/`
+   and the Comtrade answer cache mounted, so the long run needs only Docker and resumes from the cache.
 7. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports. The map is vendored D3, so
    nothing is loaded from the internet except the News tab.
 

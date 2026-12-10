@@ -75,8 +75,8 @@ def test_data_and_the_answer_cache_are_mounted_where_the_code_looks():
     assert airflow["./.cache/comtrade"] == env("airflow")["TRADE_CACHE_DIR"] == APP + "/.cache/comtrade"
     assert volumes("spark") == {"./data": APP + "/data"}
     assert re.search(r"^WORKDIR %s$" % APP, DOCKERFILE, re.M)
-    # Airflow's own database and task logs are kept too, but outside data/.
-    assert airflow["./.cache/airflow-docker"] == "/opt/airflow"
+    # Airflow's own SQLite database is in a named volume, not a folder shared with the host, where SQLite fails.
+    assert airflow["airflow-home"] == "/opt/airflow" and "airflow-home" in COMPOSE["volumes"]
     assert "AIRFLOW_HOME=/opt/airflow" in DOCKERFILE
 
 
