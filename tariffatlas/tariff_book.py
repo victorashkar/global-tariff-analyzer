@@ -95,6 +95,21 @@ class Line:
     column_2: str
 
 
+@dataclass(frozen=True)
+class Order:
+    """An antidumping or countervailing duty order whose scope names a matching HTS number."""
+    case_number: str
+    kind: str
+    country: str
+    product: str
+    order_date: str
+    document_number: str
+    document_title: str
+    document_date: str
+    url: str
+    listed: str                 # the matching HTS numbers as the notice prints them
+
+
 class TariffBook:
     """Lines of the schedule and their special-program rates, with the release they came from."""
 
@@ -160,6 +175,25 @@ class TariffBook:
         with self.lock, self.connection:
             self.connection.executemany(
                 "INSERT INTO code_trade VALUES (:partner, :year, :hs6, :value_usd)", rows)
+
+    def add_orders(self, orders):
+        """orders from sources.adcvd.parse."""
+        with self.lock, self.connection:
+            self.connection.executemany(
+                "INSERT INTO adcvd_order VALUES (:case_number, :kind, :iso3, :country, :product, :order_date, "
+                ":document_number, :document_title, :document_date, :url)", orders)
+            self.connection.executemany("INSERT OR IGNORE INTO adcvd_code VALUES (?, ?, ?)",
+                                        [(o["case_number"], code, printed) for o in orders for printed, code in o["codes"]])
+
+    def orders_for(self, code, iso3):
+        """[Order] on goods of this origin whose scope names an HTS number matching the code by prefix."""
+        code = digits(code)
+        if len(code) < 4 or not code.isdigit():
+            return []
+        return [Order(*row) for row in self._rows("orders_for_code.sql", code=code, iso3=iso3)]
+
+    def order_counts(self):
+        return dict(zip(("orders", "codes"), self._rows("order_counts.sql")[0]))
 
     def exemptions(self, code, heading):
         """[Exemption] whose list holds this code and whose heading removes `heading`; unconditional first."""

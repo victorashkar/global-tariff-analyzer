@@ -1,5 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Sources and gaps{% endblock %}
+{% block title %}Sources and gaps<h2>Open AD/CVD cases the order lookup cannot find ({{ store.order_gaps|length }})</h2>
+<p>ITA lists these cases as open, but no stored Federal Register notice prints HTS numbers in their scope, so the shipment worksheet cannot match them to a code.</p>
+<details><summary>Show the list</summary><table><thead><tr><th>Case</th><th>Country</th><th>Reason</th></tr></thead><tbody>
+{% for g in store.order_gaps %}<tr><td>{{ g.case_number }}</td><td>{{ g.country }}</td><td>{{ g.reason }}</td></tr>{% endfor %}</tbody></table></details>
+{% endblock %}
 {% block main %}
 <h1>Sources and gaps</h1>
 <table><thead><tr><th>Dataset</th><th>Source</th><th>Retrieved</th><th>Records</th><th>Gaps</th><th>Terms</th></tr></thead><tbody>
@@ -15,4 +19,8 @@
 <h2>Missing WITS tables ({{ missing|length }})</h2>
 <details><summary>Show the list</summary><table><thead><tr><th>Reporter</th><th>Partner</th><th>Reason</th></tr></thead><tbody>
 {% for (r, p), why in missing %}<tr><td>{{ store.name(r) }}</td><td>{{ store.name(p) }}</td><td>{{ why }}</td></tr>{% endfor %}</tbody></table></details>
+<h2>Open AD/CVD cases the order lookup cannot find ({{ store.order_gaps|length }})</h2>
+<p>ITA lists these cases as open, but no stored Federal Register notice prints HTS numbers in their scope, so the shipment worksheet cannot match them to a code.</p>
+<details><summary>Show the list</summary><table><thead><tr><th>Case</th><th>Country</th><th>Reason</th></tr></thead><tbody>
+{% for g in store.order_gaps %}<tr><td>{{ g.case_number }}</td><td>{{ g.country }}</td><td>{{ g.reason }}</td></tr>{% endfor %}</tbody></table></details>
 {% endblock %}

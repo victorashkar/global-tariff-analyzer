@@ -143,3 +143,39 @@ def test_every_gap_has_a_reason_and_no_order_is_also_a_gap(stored):
     assert (manifest["records"], manifest["gaps"]) == (len(orders), len(gaps))
     assert manifest["open_cases"] == len(orders) + len(gaps)
 
+
+# -- the lookup ----------------------------------------------------------------
+def test_a_code_under_no_order(store):
+    """Temple oranges from China: no stored scope names 0805.10."""
+    assert store.orders_for("0805.10.00.20", "CHN") == []
+
+
+def test_a_code_listed_under_two_orders(store):
+    """4011.69.0020 is named by both orders on Chinese truck and bus tires, and by no other scope."""
+    found = store.orders_for("4011.69.0020", "CHN")
+    assert [(o.case_number, o.kind) for o in found] == [("A-570-040", "antidumping"), ("C-570-041", "countervailing")]
+    assert all(o.listed == "4011.69.0020" for o in found)
+
+
+def test_a_tire_code_is_also_named_by_the_steel_wheels_orders(store):
+    """4011.20.1015 (new radial truck tires) is named by the tires orders and, read by hand in document 2024-26768,
+    by the steel wheels orders A-570-082 and C-570-083 ("may also enter under ... 4011.20.1015"), whose scope covers a
+    wheel imported with a tire mounted on it: four orders, of which only the scopes' words say which apply."""
+    found = store.orders_for("4011.20.1015", "CHN")
+    assert [o.case_number for o in found] == ["A-570-040", "A-570-082", "C-570-041", "C-570-083"]
+    assert {o.product for o in found} == {"Truck and Bus Tires", "Steel Wheels"}
+
+
+def test_a_listed_number_covers_the_lines_under_it_and_a_short_code_finds_lines_below(store):
+    """The sawblades scope lists 8202.39.00.00 and 8202.39.0040; 8202.39 (six digits) finds the order too."""
+    assert "A-570-900" in [o.case_number for o in store.orders_for("8202.39.00.40", "CHN")]
+    assert "A-570-900" in [o.case_number for o in store.orders_for("8202.39", "CHN")]
+    assert store.orders_for("82", "CHN") == [] and store.orders_for("abc", "CHN") == []
+
+
+def test_an_order_on_one_origin_is_not_found_for_another(store):
+    """The same codes from Japan or Thailand: the Chinese orders do not apply. (Thailand has its own truck and bus
+    tires order, A-549-848, which the lookup finds instead.)"""
+    assert store.orders_for("4011.20.1015", "JPN") == []
+    assert [o.case_number for o in store.orders_for("4011.20.1015", "THA")] == ["A-549-848"]
+    assert store.orders_for("8202.39.00.40", "THA") == []
