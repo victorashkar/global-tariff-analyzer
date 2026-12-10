@@ -4,6 +4,14 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The US stocks page now runs the event study on placebo dates: 2,000 sets of 17 and 9 random trading days since
+  2016 that share no day with any event window (fixed seed), with the same averages and t tests. It shows where each
+  real average falls among the placebo averages, an empirical p-value of the average and of its t next to the t,
+  rank and sign tests, and how many placebo runs found "significant" averages (61.1% found at least one); a new
+  CSV exports the placebo percentiles. `python scripts/refresh.py events placebo` keeps the raw French returns in
+  the ignored `.cache/french` and stores only the distribution (`data/markets/placebo.json`).
+- The event study was refreshed on the French returns through 2026-10-30, which the library has also revised for
+  earlier days: the largest t is now 1.84 (it was 2.01) and no average passes 5% by any test before correction.
 - The origin content page now applies USMCA's product-specific rule of origin of the good's code. Give the code and
   the non-originating materials, one per line with their code and value: each material is checked for the change of
   chapter, heading or subheading the rule asks for and against its exceptions ("except from heading 38.23"); failing
