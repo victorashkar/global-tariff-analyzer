@@ -32,7 +32,7 @@ def create_app(store=None, news=None):
     for build in (map_pages, country_pages, comparison_pages, customs_pages, diversion_pages, structure_pages,
                   market_pages, recorded_pages, history_pages):
         app.register_blueprint(build(store))
-    app.register_blueprint(origin_pages())
+    app.register_blueprint(origin_pages(store))
     app.register_blueprint(terms_pages())
     app.register_blueprint(reference_pages(store, news or NewsDesk()))
 

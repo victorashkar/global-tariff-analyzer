@@ -24,6 +24,8 @@ CHECKS = [
     ("/shipments", PASTED, "1 assessed, 0 not"),
     ("/export/shipment.csv?" + SHIPMENT, None, "7985.70"),
     ("/origin", None, "meets the value rule"),
+    ("/origin?agreement=USMCA&hts=0405.10&value=10000&materials=0401.40%2C+500%2C+cream", None,
+     "Annex 4-A (a) excludes it"),
     ("/terms-of-trade", None, "The optimal tariff is"),
     ("/terms-of-trade?supply=4&demand=2&partner_demand=2&partner_pass_through=66.6667", None, "at most 82.0%"),
     ("/diversion/every-origin", None, "Largest losses"),
