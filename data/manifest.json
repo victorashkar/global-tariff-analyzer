@@ -38,17 +38,26 @@
  "comtrade": {
   "codes_asked": 5612,
   "files": [
-   "data/comtrade/us_imports_hs6.csv"
+   "data/comtrade/us_imports_hs6.csv",
+   "data/comtrade/gaps.csv"
   ],
+  "gaps": 225,
   "licence": "UN Comtrade terms of use; cite UN Comtrade",
   "page": "https://comtradeplus.un.org/TradeFlow",
   "partners": [
    "CAN",
    "CHN",
-   "MEX"
+   "DEU",
+   "IND",
+   "JPN",
+   "KOR",
+   "MEX",
+   "TWN",
+   "VNM"
   ],
-  "records": 13206,
-  "retrieved": "2026-12-09",
+  "partners_asked": 234,
+  "records": 34502,
+  "retrieved": "2026-12-10",
   "source": "UN Comtrade, US imports by 6-digit HS code (public preview API)",
   "url": "https://comtradeapi.un.org/public/v1/preview/C/A/HS",
   "year": 2023
