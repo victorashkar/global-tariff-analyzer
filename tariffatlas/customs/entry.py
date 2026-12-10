@@ -81,6 +81,7 @@ class Step:
     url: str = ""
     program: str = ""         # the tariff action of a chapter 99 step
     per: str = "entry"        # "entry", or "arrival" for a fee the conveyance owes once
+    layer: object = None      # the stacking.Layer of a chapter 99 step, for the workbook's formula
 
 
 @dataclass(frozen=True)
@@ -131,13 +132,14 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
     ordinary = entry.rate.duty(value, entry.quantity)
     percent = 100 * entry.rate.equivalent(value, entry.quantity)
     steps.append(Step("duty", "Ordinary duty (%s)" % entry.rate.kind, ordinary_rule(entry, value, percent),
-                      round(ordinary, 2), entry.schedule.url if entry.schedule else ""))
+                      fees.cents(ordinary), entry.schedule.url if entry.schedule else ""))
     code = entry.schedule.code if entry.schedule else None
     for layer in stacking.layers(store, entry.origin, percent, entry.product_lists, entry.exception,
                                  entry.two_headings, code):
         heading = layer.heading
         steps.append(Step("chapter 99", "%s, %s" % (heading["htsno"], heading["program"]["name"]), layer.why,
-                          round(value * layer.points / 100, 2), heading["url"], heading["program"]["id"]))
+                          fees.cents(value * layer.points / 100), heading["url"], heading["program"]["id"],
+                          layer=layer))
     for name in ("antidumping", "countervailing"):
         rate = getattr(entry, name)
         if rate:
@@ -145,7 +147,7 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
             steps.append(Step("deposit", "%s duty cash deposit%s" % (name.capitalize(), ", case " + case if case else ""),
                               "%g%% of $%s, the producer's rate in the order; the final duty is set when the "
                               "order is reviewed and may differ" % (round(rate * 100, 4), format(value, ",")),
-                              round(value * rate, 2), DEPOSIT_RULE))
+                              fees.cents(value * rate), DEPOSIT_RULE))
     steps.append(Step("fee", "Merchandise processing fee", processing_rule(entry, schedule),
                       fees.merchandise_processing(value, schedule, entry.fee_exempt, entry.entry_type), fees.MPF_RULE))
     surcharge = fees.manual_surcharge(schedule, entry.fee_exempt, entry.entry_type, entry.filing)

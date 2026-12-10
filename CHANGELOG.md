@@ -4,6 +4,9 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Amounts of exactly half a cent now round up, as Excel's ROUND does. Python's rounding of the binary number
+  used to round some down: the harbor fee on $26,564 (0.125% = $33.205) was $33.20 and is now $33.21. Ten of
+  the 60 synthetic shipments move by one cent, and the sample now owes $433,722.28 in all.
 - The shipment worksheet adds the fees beyond the processing and harbor fees. A formal entry filed on paper pays the
   $4.15 surcharge of fiscal 2027 on top of the capped processing fee. When the entry bears its conveyance's APHIS
   inspection fee, the worksheet charges $3,059.61 a vessel arrival, $14.50 a truck crossing or $7.97 a railroad car

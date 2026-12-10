@@ -19,6 +19,8 @@ the code.
 """
 from dataclasses import dataclass
 
+from .fees import cents
+
 SHARE = 0.99
 KINDS = {"unused": "exported or destroyed unused (19 U.S.C. 1313(j))",
          "manufacturing": "used to make goods that were exported (19 U.S.C. 1313(a), (b))"}
@@ -50,7 +52,7 @@ def refunds(result, programs, exported, kind, orders=()):
         if step.part in ("value", "fee") or not step.amount:
             continue
         allowed, why = _allowed(step, rules.get(step.program), kind, orders)
-        out.append(Refund(step.label, step.amount, round(step.amount * exported * SHARE, 2) if allowed else 0.0, why))
+        out.append(Refund(step.label, step.amount, cents(step.amount * exported * SHARE) if allowed else 0.0, why))
     return out
 
 
