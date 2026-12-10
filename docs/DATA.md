@@ -109,8 +109,14 @@ from, because the code-level figures are used only as shares inside each WITS pr
 - The stored value is the one Comtrade marks as primary. For the 13,206 records of Canada, Mexico and China it equals
   Comtrade's CIF value. The totals differ from the WITS tables (Canada $429.6 billion), which is why only shares are
   taken from them.
-- Every other partner's scenario still uses the flat coverage assumption until it is fetched. Taiwan's trade by code
-  is stored, but WITS has no US table for it, so it has no scenario to use it in.
+- `data/comtrade/covered_shares.csv` is computed, not downloaded: `python -m tariffatlas.spark.covered_shares` (PySpark,
+  local mode) adds each partner's trade by code up to the 16 WITS product groups with the dollars on the lists of US
+  notes 50 and 52 for its country-wide heading and the covered share; 144 rows for the nine partners above, written on
+  2026-12-10. Columns: partner, year, heading, product_group, imports_usd, listed_usd (on a list the code alone
+  decides), conditional_usd (on a list with a condition only), covered_share, covered_share_if_conditions_met.
+- Every other partner's scenario still uses the flat coverage assumption until it is fetched and the job is run again.
+  Taiwan's trade by code is stored, but WITS has no US table for it, so it has no country scenario; its rows of
+  covered_shares.csv put it in the every-origin scenario and give it a diversion page.
 
 ## Antidumping and countervailing orders
 

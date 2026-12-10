@@ -43,7 +43,10 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
 5. `airflow/dags/refresh_trade.py`: an Airflow DAG that fetches US imports by code with one retrying task per
    partner, because the free Comtrade address throttles; the steps are plain Python in `trade_refresh.py`, which
    `scripts/refresh.py` also runs without Airflow.
-6. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports. The map is vendored D3, so
+6. `tariffatlas/spark/covered_shares.py`: a PySpark job in local mode that turns every partner's trade by code
+   into a covered share per WITS product group (`data/comtrade/covered_shares.csv`), joining the lists of notes 50
+   and 52 by code prefix; tests hold it to the SQLite query `exempt_trade.sql` to the dollar. The app reads the CSV.
+7. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports. The map is vendored D3, so
    nothing is loaded from the internet except the News tab.
 
 ## Interface

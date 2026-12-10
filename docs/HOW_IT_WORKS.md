@@ -26,6 +26,7 @@ Written so that a business student can explain every part.
 | Extra US duties | USITC HTS, headings 9903 | Ended duties stay printed |
 | Goods kept out of the country-wide duties | USITC HTS, chapter 99 PDF, US notes 50 and 52 | Some lists hold only under a condition no code shows |
 | US imports by 6-digit code | UN Comtrade, 2023, from nine partners so far (section 13) | 6 digits, while the lists name 8 |
+| Covered share by partner and product group | Computed from the two rows above by a Spark job (section 15) | Only for partners whose trade by code is stored |
 | Is a duty still running? | Federal Register | Each status quotes a document word for word |
 | GDP and goods exports | World Bank | Latest year differs by country |
 | Industry returns | Ken French library | Only computed results are stored |
@@ -61,7 +62,7 @@ sellers give up.
 **Three assumptions** drive the result: the elasticity, the pass-through, and the share of goods the duty really
 reaches (coverage). The first two use published estimates. Coverage comes from the schedule's exemption lists (part 8)
 wherever US imports from the country are stored by code: today for Canada, Mexico, China, Germany, Vietnam, India,
-Japan and Korea. There, one more
+Japan, Korea and Taiwan, through the covered shares of section 15. There, one more
 assumption is left: how much of the trade on a list *with a condition* (civil aircraft, medicines, goods that qualify
 under USMCA) meets it. The notes say what qualifies, not how much does, so it runs from none to all with half in the
 middle. For other countries, and for product groups with no trade by code, coverage is still this project's own guess,
@@ -99,9 +100,12 @@ between the two duties, so the others gain less, or lose too. With the same duty
 product is simply dearer.
 
 **Every origin at once.** CES works with any number of sellers: each one's sales change by its own cost factor against the
-cost of the whole product. One page applies every country's live US duty to its own goods at the same time. China,
-Mexico and Canada lose the most dollars; countries without a country-wide duty gain a little, because their goods
-become cheaper than their rivals'. Splitting a seller in two with the same duty changes nothing, and a test checks that. [Worked by hand](WORKED_EXAMPLE_DIVERSION.md).
+cost of the whole product. One page applies every country's live US duty to its own goods at the same time. For the
+nine origins with covered shares (section 15) the duty reaches each group's covered share, with half the trade on
+lists that have a condition counted as meeting it; for the others it reaches the assumed share (75% unless you
+change it). China, Japan and Mexico lose the most dollars; countries without a country-wide duty gain a little,
+because their goods become cheaper than their rivals'. Taiwan, which has no WITS table, takes part through its
+imports by code (section 15). Splitting a seller in two with the same duty changes nothing, and a test checks that. [Worked by hand](WORKED_EXAMPLE_DIVERSION.md).
 
 ## 6. Can a tariff pay for itself? The optimal tariff
 
@@ -454,8 +458,9 @@ What this page cannot tell you is why. A fall in one country and a rise in anoth
 duty, as section 5 describes, but exchange rates, demand for particular goods, buying ahead of a
 duty, and goods sent through a third country move the same figures. The IMF gives totals only, so a jump like
 Switzerland's (+66.8%) could come from a single good. Mexico is a useful check on the models: the every-origin page
-has it among the largest losers, yet its sales to the US rose 5.7%. The model reads the country-wide duty but not
-the exception for goods that qualify under USMCA, which is exactly the limit the pages already warn about.
+has it among the largest losers, yet its sales to the US rose 5.7%. The model now counts half of the trade on the
+USMCA list as freed, but a duty that exempts most of a country's goods by a condition is still the widest
+uncertainty of its result.
 
 The US counts imports at customs value, without freight and insurance, and so does this page. Puerto Rico and Guam
 have no figure: they are inside the US customs area, so their goods are not imports.
@@ -463,7 +468,7 @@ have no figure: they are inside the US customs area, so their goods are not impo
 ### Checking the model against the record
 
 `scripts/results.py` lines up the every-origin model (section 5) with the recorded change from 2024 to 2025, for the
-57 origins that sold the US at least $5 billion in 2024. Two simple measures:
+58 origins that sold the US at least $5 billion in 2024. Two simple measures:
 
 - **Rank correlation (Spearman).** Sort the origins from the largest predicted fall to the largest predicted rise and
   number them 1, 2, 3 and so on; do the same with the recorded change; then measure how closely the two numberings
@@ -472,8 +477,11 @@ have no figure: they are inside the US customs area, so their goods are not impo
 - **Direction.** An origin "loses ground" when it does worse than all imports together, which is the same as losing
   share. Count the origins where the model and the record agree.
 
-The answer is no relation: a rank correlation of -0.018, and 32 of 57 directions right, fewer than the 36 a plain
-guess that every origin lost share would get. The model is run on the duties in force now, and those are 10% or
+The answer is no clear relation: a rank correlation of +0.147 (p = 0.27, well within what chance gives), and 33 of
+58 directions right, fewer than the 36 a plain guess that every origin lost share would get. (Before the covered
+shares of section 15 reached the every-origin model, and before Taiwan joined it, the figures were -0.018 and 32 of
+57.) Taiwan is now the third-largest miss: the model has it losing 0.8%, because most of its machinery and
+electronics are on the lists, and it rose 73.2%. The model is run on the duties in force now, and those are 10% or
 12.5% for nearly every origin, while the 2025 duties that moved trade (since ended) ranged from 10% to 50% by
 country. A model is only tested fairly on the duties of the same period, and those, by product and month, are not
 stored.
@@ -560,7 +568,49 @@ How it is built: a dbt project (`warehouse/`, run on DuckDB on this computer) re
 and uses dbt's *snapshot* feature, which does exactly the opening and closing of periods described above. The
 result is written back to CSV so that git keeps the history as text, and the web page reads the CSV directly.
 
-## 15. Questions to expect
+## 15. Covered shares for every partner: a Spark job
+
+The **covered share** of a product group is the part of a partner's US imports in that group that its country-wide
+duty still reaches once the goods on the exemption lists of US notes 50 and 52 are taken out:
+
+    covered share = 1 - (imports on a list the code alone decides) / (all imports of the group)
+
+**One worked line.** Taiwan, heading 9903.05.76, machinery and electronics (HS chapters 84 and 85): US imports in 2023
+of $61,521,518,693, of which $46,508,170,189 are on a list the code alone decides (semiconductors and computers,
+mostly). Covered share = 1 - 46,508,170,189 / 61,521,518,693 = 1 - 0.756 = 24.4%. Another $4,992,559,777 is on a
+list with a condition; if every condition were met the share would be 24.4% - 8.1% = 16.3%, and the pages count
+half, 20.3%.
+
+How the dollars on a list are found is the rule of the covered share by hand in section 4: a 6-digit code's trade is
+split evenly over its 8-digit lines, and a line is listed when a list entry for the partner's heading is the start
+of its code ('' for every code, or its first 2, 4, 6 or 8 digits).
+
+**Why Spark.** The rule is a join of every partner's trade by code against 10,877 list entries by the start of the
+code. For the nine partners stored now that is 34,502 rows of trade (2,601 to 4,647 codes a partner); with all
+234 partners it will be many times that.
+SQLite (`tariffatlas/sql/exempt_trade.sql`) does it one partner at a time inside the app. The Spark job
+(`tariffatlas/spark/covered_shares.py`) does all partners at once, as one table operation: it writes out the five
+possible starts of each 8-digit line and joins them to the list entries on equality, which Spark can spread over
+all the processor's cores. It runs in Spark's local mode, inside the Python process on this computer: no cluster
+and no account. The result, about 16 rows per partner, goes to `data/comtrade/covered_shares.csv`, and the app reads
+that file.
+
+Two tests hold it to account: one on a hand-built table of a few codes and two partners whose shares are worked in
+the test's comments, and one that checks the Spark result equals the SQLite query for Canada, Mexico and China to
+the dollar.
+
+**Partners without a WITS table.** WITS has US trade with Taiwan but no tariff average, so the models used to pool
+Taiwan with "the rest" at no extra duty. Its covered-shares rows also hold its imports by product group, so it now
+joins the every-origin scenario and has a diversion page. Its old rate in each group is the US MFN rate weighted by
+imports from all origins (WITS): Taiwan has no US trade agreement, so its goods pay the MFN rate, but its own mix of
+goods inside a group is not known. Its imports by code (2023, $87.6 billion; $80.3 billion without the metals left
+to section 232) are close to the WITS total for Taiwan ($89.9 billion), so in three groups the origins listed now add
+up to a little more than the world total of the group, and the pooled rest is set to zero there.
+
+**A partner with no row** keeps the coverage assumption (75% of goods, 50% to 100% in the range), and its country
+and diversion pages say so.
+
+## 16. Questions to expect
 
 - *Why is each partner its own Airflow task?* Because the free Comtrade address refuses calls for minutes at a time.
   As separate tasks, a refused partner waits and retries on its own, the others go on, and a partner that never
@@ -569,7 +619,8 @@ result is written back to CSV so that git keeps the history as text, and the web
 - *Why does Brazil show two headings?* Two actions name all its goods. The stored text does not say whether they add up, so
   the program uses the larger and shows both.
 - *Why is Taiwan's rate missing?* WITS files Taiwan's trade under "Other Asia, nes" and publishes no tariff average there. Its trade with
-  the US is still shown, from the IMF, on its country page and the "US imports" page.
+  the US is still shown, from the IMF, on its country page and the "US imports" page, and its imports by code put it
+  in the every-origin scenario (section 15).
 - *Why do the ranking in dollars and in share of GDP differ?* A large trader loses more dollars, and a country that depends
   on sales to the US loses more of its income.
 - *Could you import goods with the shipment page?* No. It shows the arithmetic. A broker decides the classification.
