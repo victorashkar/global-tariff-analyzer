@@ -46,13 +46,14 @@ def test_a_country_without_a_table_or_trade_by_code_gives_the_reason(store):
 
 def test_taiwan_has_no_wits_table_but_gets_its_groups_from_trade_by_code(store):
     """WITS has no US tariff averages for Taiwan, so its groups are its US imports by code from covered_shares.csv
-    at the US MFN rate of the group over all origins. Its heading 9903.05.76 is 10% in total; Footwear's MFN
-    rate weighted over all origins is 11.95%, above 10, so 9903.05.76 adds nothing there."""
+    at the ordinary rate weighted by its own trade (ordinary_rates.csv). Its heading 9903.05.76 is 10% in total.
+    Footwear's MFN rate weighted over all origins is 11.95%, above 10, so the duty would add nothing there; over
+    Taiwan's own footwear it is 4.593965%, so 9903.05.76 adds 10 - 4.593965 = 5.406035 points."""
     result = trade_shift.run(store, "TWN")
     assert result["problem"] is None and result["source"] == "trade by code" and result["code_year"] == 2023
     groups = {g["group"]: g for g in result["groups"]}
     assert groups["Mach and Elec"]["imports"] == store.covered_shares("TWN", "9903.05.76")["Mach and Elec"]["imports_usd"]
-    assert groups["Footwear"]["extra"] == 0
+    assert groups["Footwear"]["extra"] == pytest.approx(0.05406035)
     assert "Metals" in dict(result["skipped"])                      # 9903.05.90 keeps metals out
 
 

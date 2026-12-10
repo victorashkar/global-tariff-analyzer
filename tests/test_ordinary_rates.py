@@ -198,3 +198,34 @@ def test_taiwans_own_mix_gives_a_lower_rate_on_electronics_than_all_origins(stor
     assert round(mach["imports_usd"]) == 61521518693 and round(mach["weighted_average"], 2) == 0.29
     assert store.table("USA", "WLD").rows["Mach and Elec"]["mfn_weighted"] == 0.94
     assert round(sum(r["imports_usd"] for r in own.values()) / 1e9, 1) == 87.6
+
+
+def test_taiwans_groups_use_its_own_weighted_rate(store):
+    from tariffatlas import analysis
+    heading = analysis.default_heading(store, "TWN")
+    cover = analysis.code_coverage(store, "TWN", heading)
+    groups, skipped = analysis.groups_from_code_trade(store, "TWN", heading["kind"], heading["points"],
+                                                      analysis.excepted_groups(heading), cover)
+    by_group = {g["group"]: g for g in groups}
+    own = store.ordinary_rates("TWN")
+    assert all(g["old_rate"] == pytest.approx(own[name]["weighted_average"] / 100) for name, g in by_group.items())
+    assert by_group["Footwear"]["measure"] == "own trade by code"
+    assert by_group["Fuels"]["other_share"] == pytest.approx(own["Fuels"]["other_usd"] / own["Fuels"]["imports_usd"])
+    assert "Metals" in dict(skipped)
+
+
+def test_taiwan_now_has_a_country_scenario_from_its_trade_by_code(store):
+    from tariffatlas import analysis
+    result = analysis.analyse(store, "TWN", draws=10)
+    assert result["rates_from"] == "trade by code" and result["imports"]["groups"]
+    assert "Ordinary (column 1 general) rate" in result["imports"]["citation"]["source"]
+
+
+def test_the_taiwan_page_states_the_source_of_its_averages(browser):
+    html = browser.text("/country/TWN")
+    assert "Source of these averages" in html and "tariffatlas/spark/ordinary_rates.py" in html
+    assert "not the US MFN average over all origins" in html
+    assert "0409.00.00" in html or "specific, compound or other rate" in html
+    exported = browser.text("/export/ordinary/TWN.csv")
+    assert exported.splitlines()[0].startswith("product_group,year,imports_usd")
+    assert "Mach and Elec,2023,61521518693.0" in exported

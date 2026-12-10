@@ -116,28 +116,32 @@ def build_groups(table, kind, points, excepted=None, cover=None):
 
 
 def groups_from_code_trade(store, iso3, kind, points, excepted=None, cover=None):
-    """(groups, skipped) for a partner with no usable WITS table, from its covered shares by code.
+    """(groups, skipped) for a partner with no usable WITS table, from its trade by code.
 
-    The imports of each group are its US imports by 6-digit code (UN Comtrade) added up by the Spark job. WITS
-    has no tariff average for the partner, so its old rate is the US MFN rate of the group weighted by imports
-    from all origins (WITS, US imports from the world): right for a partner with no US trade agreement, such as
-    Taiwan, whose goods pay the MFN rate."""
+    The imports of each group are its US imports by 6-digit code (UN Comtrade) added up by the Spark job
+    (covered_shares.csv). WITS has no tariff average for the partner, so its old rate is the ordinary US rate
+    weighted by its own imports over the 8-digit subheadings it sells (ordinary_rates.csv, written by
+    tariffatlas/spark/ordinary_rates.py): right for a partner with no US trade agreement, such as Taiwan, whose
+    goods pay the ordinary (MFN) rate. Trade at specific or compound rates is left out of that average, not
+    guessed; a group with no ad valorem subheading at all is skipped."""
     excepted, cover = excepted or {}, cover or {}
+    own = store.ordinary_rates(iso3)
     groups, skipped = [], []
     for row in store.table(US, WORLD).products():
-        rate = row["mfn_weighted"] if row["mfn_weighted"] is not None else row["mfn_simple"]
-        shares = cover.get(row["group"])
+        shares, rates = cover.get(row["group"]), own.get(row["group"])
+        rate = rates["weighted_average"] if rates else None
         if row["group"] in excepted:
             skipped.append((row["group"], excepted[row["group"]]))
         elif not shares:
             skipped.append((row["group"], "no trade by code"))
         elif rate is None:
-            skipped.append((row["group"], "no US MFN average reported"))
+            skipped.append((row["group"], "no ordinary ad valorem rate on its trade by code"))
         else:
             extra = impact.effective_extra(points, kind, rate)
             groups.append({"group": row["group"], "imports": shares["code_trade"], "old_rate": rate / 100,
-                           "extra_rate": extra / 100, "extra_points": extra, "measure": "US MFN, all origins",
-                           **shares})
+                           "extra_rate": extra / 100, "extra_points": extra, "measure": "own trade by code",
+                           "simple_rate": rates["simple_average"],
+                           "other_share": rates["other_usd"] / rates["imports_usd"], **shares})
     return groups, skipped
 
 
@@ -200,7 +204,7 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000):
            "other_headings": [h for h in store.country_wide(iso3) if h is not heading],
            "retaliation": retaliation, "imports": None, "exports": None, "problems": [],
            "disclaimer": DISCLAIMER, "exposure_share_gdp": None, "lost_share_gdp": None,
-           "code_level": None, "coverage_basis": None}
+           "code_level": None, "coverage_basis": None, "rates_from": None}
     if iso3 == US:
         out["problems"].append("The United States does not charge tariffs on itself.")
         return dict(out, industries=[])
@@ -208,7 +212,7 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000):
     inbound, outbound = store.table(US, iso3), store.table(iso3, US)
     if inbound is not None and inbound.has_rates:
         listed_by = default_heading(store, iso3)
-        out["coverage_basis"] = listed_by
+        out.update(coverage_basis=listed_by, rates_from="WITS")
         cover = code_coverage(store, iso3, listed_by)
         out["code_level"] = next(iter(cover.values()))["code_year"] if cover else None
         groups, skipped = build_groups(inbound, kind, points, excepted_groups(heading), cover)
@@ -217,6 +221,19 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000):
         gdp = store.economy_figure(iso3, "gdp_usd")
         if gdp:
             out["exposure_share_gdp"] = total_sales(inbound) / gdp["value"]
+            out["lost_share_gdp"] = out["imports"]["central"]["lost_sales"] / gdp["value"]
+            out["gdp"] = gdp
+    elif store.ordinary_rates(iso3) and code_coverage(store, iso3, default_heading(store, iso3)):
+        listed_by = default_heading(store, iso3)
+        cover = code_coverage(store, iso3, listed_by)
+        year = next(iter(cover.values()))["code_year"]
+        out.update(coverage_basis=listed_by, code_level=year, rates_from="trade by code")
+        groups, skipped = groups_from_code_trade(store, iso3, kind, points, excepted_groups(heading), cover)
+        out["imports"] = dict(run(groups, impact.US_IMPORTS, draws), skipped=skipped,
+                              citation=store.ordinary_citation(iso3, year))
+        gdp = store.economy_figure(iso3, "gdp_usd")
+        if gdp:
+            out["exposure_share_gdp"] = sum(g["imports"] for g in groups) / gdp["value"]
             out["lost_share_gdp"] = out["imports"]["central"]["lost_sales"] / gdp["value"]
             out["gdp"] = gdp
     else:

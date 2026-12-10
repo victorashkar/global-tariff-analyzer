@@ -35,6 +35,9 @@ class FakeStore:
     def covered_shares(self, iso3, heading):
         return {}                   # no row in covered_shares.csv: the flat coverage assumption applies
 
+    def ordinary_rates(self, iso3):
+        return {}                   # no row in ordinary_rates.csv
+
 
 def table(reporter, partner, *rows):
     return Table(reporter, partner, 2023, {r["group"]: r for r in rows}, "url")
