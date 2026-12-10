@@ -33,11 +33,12 @@ def case(letter):
     entry = Entry("CHN", SALE, rates.parse("2.4¢/kg + 5%"), quantity=8000)
     return {"A": entry, "B": replace(entry, origin="JPN"), "C": replace(entry, product_lists=("9903.82.02",)),
             "D": replace(entry, sale=replace(SALE, first_sale=40000)),
+            "G": replace(entry, filing="manual", conveyance="vessel", food=True),
             "F": Entry("CHN", Sale(price=2200, freight=150), rates.parse("5%"), transport="air",
                        entry_type="informal automated")}[letter]
 
 
-@pytest.mark.parametrize("letter,lines", [("A", 7), ("B", 3), ("C", 4), ("D", 7), ("F", 6)])
+@pytest.mark.parametrize("letter,lines", [("A", 7), ("B", 3), ("C", 4), ("D", 7), ("F", 6), ("G", 6)])
 def test_the_tables_are_what_the_program_computes(store, letter, lines):
     results, printed = computed(assess(store, case(letter))), section(letter)
     assert len(printed) == lines
@@ -67,3 +68,15 @@ def test_the_savings_sentences(store):
     assert "%.2f" % (last.owed - first.owed) == "974.04" and "saves 8,624.18 - 7,650.14 = 974.04" in DOC
     formal = assess(store, replace(case("F"), entry_type="formal"))
     assert "%.2f" % (formal.owed - assess(store, case("F")).owed) == "31.81" and "saves $31.81" in DOC
+
+
+def test_the_fees_paragraph_of_case_g(store):
+    from tariffatlas.customs import batch, fees
+    assert "%.2f" % (fees.merchandise_processing(1000000) + fees.manual_surcharge(filing="manual")) == "675.01"
+    rows = "".join("%s,CHN,48000,CIF,2400,180,1500,2.4¢/kg + 5%%,8000,ocean,manual,vessel,V-1\n" % r for r in "ABC")
+    assessed, _ = batch.assess_file(store, "reference,origin,price,terms,freight,insurance,assists,rate,quantity,"
+                                           "transport,filing,conveyance,arrival\n" + rows)
+    charged = [s.amount for a in assessed for s in a.result.steps if s.per == "arrival"]
+    assert charged == [3059.61, 0, 0] and "%.2f" % (3 * 3059.61) == "9178.83" and "3 x 3,059.61 = 9,178.83" in DOC
+    assert (fees.inspection("truck", 61, True), fees.inspection("truck", 62, True)) == (0.60, 0)
+    assert "61st crossing of the calendar year pays 870.60 - 60 x 14.50 = 0.60" in DOC

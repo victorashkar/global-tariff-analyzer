@@ -86,6 +86,27 @@ Goods of China worth $2,200 FOB at 5%, with $150 of air freight, filed electroni
 
 On a formal entry the processing fee would be the floor, $34.58, so the informal entry saves $31.81.
 
+## G. Case A filed on paper, bearing the vessel's inspection fee
+
+The goods of case A are food. The broker files the formal entry on paper, and the buyer has agreed to bear the
+vessel's APHIS inspection fee for this arrival. The fees are those of fiscal 2027.
+
+| Step | Calculation | US dollars |
+|---|---|---|
+| Merchandise processing fee | 0.3464% x 46,920, between the floor and the cap | 162.53 |
+| Surcharge for manual entry | flat, added after the floor and cap | 4.15 |
+| Harbor maintenance fee | 0.125% x 46,920 | 58.65 |
+| APHIS agricultural inspection fee | one vessel arrival | 3,059.61 |
+| FDA prior notice | no fee; filed at least 8 hours before arrival | 0.00 |
+| Duty and fees owed | 8,624.18 + 4.15 + 3,059.61 | 11,687.94 |
+
+The surcharge sits outside the cap: on a $1,000,000 entry the processing fee is capped at $670.86 and the paper filing
+still adds $4.15. The inspection fee belongs to the vessel, not to the entry. If the buyer brings three entries on the
+same vessel and the shipments file names the same `arrival` on all three rows, the fee is charged once, on the first
+row, not 3 x 3,059.61 = 9,178.83. A truck from Canada with a transponder is charged $14.50 a crossing until the year
+reaches the $870.60 it prepaid: its 61st crossing of the calendar year pays 870.60 - 60 x 14.50 = 0.60, and the 62nd
+nothing.
+
 ## Which value basis is right?
 
 | Basis | Used by | Freight and insurance | When it matters |

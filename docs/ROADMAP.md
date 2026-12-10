@@ -19,7 +19,8 @@ its tests and its part of HOW_IT_WORKS.md.
   that refuses drawback on goods under an order is applied, but no stored proclamation states one yet.
 - Product-specific rules of origin: the change of tariff heading that most rules ask for next to or instead of a value
   test, accumulation and de minimis. They need the agreements' annexes as data.
-- Other agencies' fees (FDA, APHIS) and the formal-entry surcharge for manual filing.
+- The APHIS fees left out: aircraft, cruise passengers and the Great Lakes and Cascadia vessel fee; CBP's own
+  arrival fees on carriers.
 
 ## 3. Models
 - Taiwan and the other countries without a WITS table in the every-origin scenario. Their recorded US imports are
@@ -40,6 +41,10 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Other agencies' fees on the shipment worksheet, fiscal 2027: APHIS's inspection fee per vessel arrival, truck
+crossing or railroad car (a transponder or prepaid car stops paying once the year's fee is reached), shared once by
+the rows of a file on the same arrival; the surcharge on a formal entry filed on paper, added after the processing
+fee's cap; and FDA prior notice for food as a step without a fee.
 The antidumping and countervailing orders in force (ITA's case list, with the HTS numbers of each scope read from
 its Federal Register notice) in SQLite: the shipment worksheet lists the orders on the origin whose scope names a
 matching code, with the case number, the order date and a link to the notice, fills in the case, and says that the
