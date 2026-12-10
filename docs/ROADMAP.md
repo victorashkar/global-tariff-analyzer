@@ -41,6 +41,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+The shipment worksheet and a file of shipments as Excel workbooks with live formulas over named, coloured inputs
+(value, ordinary duty, each chapter 99 layer, deposits, fees with the processing fee's MIN and MAX, landed cost,
+drawback), a Sources sheet, a SUM totals row and the rows not read; half cents now round up as in Excel.
 Other agencies' fees on the shipment worksheet, fiscal 2027: APHIS's inspection fee per vessel arrival, truck
 crossing or railroad car (a transponder or prepaid car stops paying once the year's fee is reached), shared once by
 the rows of a file on the same arrival; the surcharge on a formal entry filed on paper, added after the processing
