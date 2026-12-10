@@ -574,7 +574,37 @@ others on one day are left out, with the reason.
 The benchmark shows this on synthetic events: the t test finds most effects when the spread is normal, and the rank test
 when it is heavy-tailed. With 24 averages, about one passes 5% by luck, so the p-values are also corrected.
 **Benjamini-Hochberg** limits the expected share of false finds. **Holm** limits the chance of even one. After either
-correction nothing is left. A t of 2.01 on 9 events sounds like a find, but with 8 degrees of freedom its p is 0.08.
+correction nothing is left. A t of 1.84 on 9 events sounds like a find, but with 8 degrees of freedom its p is 0.10.
+
+### Placebo dates: what luck looks like here
+
+The tests above lean on theory (a t distribution, or symmetry). A placebo study asks the data instead: run the same
+study on days when nothing was signed, many times, and see how often results like the real ones turn up.
+
+1. Candidate days: every trading day from 2016 on whose two-day window shares no day with the window of any listed
+   or left-out tariff document, and that has its 120 days of fitting history.
+2. One run: draw 17 days for "raise" and 9 for "ease" (as many separate windows as the real study used; two of the
+   27 actions share a window), never overlapping each other, and compute the same 24 averages and t tests.
+3. Repeat 2,000 times with a fixed seed, so a refresh on the same returns stores the same figures.
+4. Empirical p of a real figure: the share of runs at least as far out on the same side, doubled (two-sided).
+
+A tiny example by hand. Four ordinary days have abnormal returns 1, -1, 2 and 0, and each run takes two. The six
+possible pairs average 0, 1.5, 0.5, 0.5, -0.5 and 1. A real average of 1.2 has one pair at or above it (1.5) and five
+at or below, so the empirical p is 2 x 1/6 = 0.33: luck alone gets this far one time in three.
+
+The real example: after actions that raised duties, cars and other durables averaged -1.66 points. In the 2,000
+placebo runs the middle 95% of the same average ran from -1.07 to 1.17, and only 2 runs were at or below -1.66:
+2 / 2,000 = 0.001, doubled 0.002. Even after Holm's correction for 24 averages it is 0.048. Yet its t of -1.49 is
+ordinary among placebo t statistics (empirical p 0.128). The two readings disagree because tariff days were stormy:
+car shares swung by up to 9 points either way, more than on calm days, so the average of 17 such days lands far out.
+The t divides by those events' own spread and finds no steady lean. Read together, the placebo says the tariff days
+were unusual in size, not that an industry reliably went one way.
+
+How often does luck look like a find? In 61.1% of the placebo runs at least one of the 24 averages passed 5% by the
+t test, and 1.06 did on average, close to the one in 20 times 24 = 1.2 that theory predicts. The real study had none.
+
+The figures come from `python scripts/refresh.py events placebo` (which downloads the returns into the ignored
+`.cache/french`) and are printed by `python scripts/results.py`.
 
 The exposure table on each country page is separate. It spreads the scenario's dollars over industries (dearer
 imports, rivals' lost sales, lost exports) and makes no claim about share prices.

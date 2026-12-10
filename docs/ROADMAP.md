@@ -39,8 +39,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - Passenger vehicles and wood products taken out of country-wide scenarios, when finer trade data allow it.
 
 ## 4. Event study
-- Placebo dates: the same study on random days, to see what luck looks like here. It needs the raw returns.
 - Windows before signing, for leaks and announcements, and a test that allows for events that share days.
+- Placebo days matched to the volatility of tariff days (for example, drawn from days whose market move was as large),
+  so that the placebo average is not only a test of size.
 - The 49-industry files.
 
 ## 5. Question box and map
@@ -48,6 +49,10 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Placebo dates for the event study: the refresh keeps the French returns in the ignored cache, draws 2,000 sets of
+17 and 9 trading days outside every event window with a fixed seed, runs the same averages and t tests on each and
+stores only percentiles, empirical p-values of each average and its t, and how many averages passed 5% per run
+(`data/markets/placebo.json`). The US stocks page and the tests CSV show them next to the t, rank and sign tests.
 Product-specific rules of origin under USMCA: Annex 4-B read from USTR's Chapter 4 PDF into SQLite (`origin_rule`,
 `origin_alternative`, `origin_code`; 1,037 rules, 1,239 of 1,417 ways to qualify read into a shift, allowed and
 excepted codes and value-content thresholds, the rest quoted), and Annex 4-A's exclusions typed in as code ranges.

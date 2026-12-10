@@ -145,3 +145,14 @@ def test_method_page_covers_every_calculation(browser):
 def test_sources_page_names_the_synthetic_data_and_the_fee_year(browser):
     html = browser.text("/sources")
     assert "make_synthetic_shipments.py" in html and "fiscal 2027" in html and "$670.86" in html
+
+
+def test_markets_page_shows_the_placebo_reading(browser):
+    html = browser.text("/markets")
+    assert "Placebo dates: what luck looks like here" in html and "p, placebo dates (average)" in html
+    rows = browser.rows("/export/event-tests.csv")
+    assert all(0 <= float(r["placebo"]) <= 1 and float(r["placebo_holm"]) >= float(r["placebo"]) for r in rows)
+    spread = browser.rows("/export/event-placebo.csv")
+    assert len(spread) == 24
+    for r in spread:
+        assert float(r["placebo_p2_5"]) <= float(r["placebo_p50"]) <= float(r["placebo_p97_5"])

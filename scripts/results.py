@@ -60,6 +60,24 @@ def event_section():
     print("   Averages tested: %d; largest |t|: %.2f" % (len(rows), max(abs(r["t"]) for r in rows)))
     print("   Below 5%%: t test %d, sign %d, rank %d; after Holm %d, after Benjamini-Hochberg %d" % (
         below["p"], below["sign"], below["rank"], below["holm"], below["bh"]))
+    largest = max(rows, key=lambda r: abs(r["t"]))
+    print("   Largest |t|: %s after %s, %d events, p %.3f" % (largest["industry"], largest["direction"],
+                                                            largest["events"], largest["p"]))
+    placebo = json.loads((DATA / "markets" / "placebo.json").read_text(encoding="utf-8"))
+    rows = market_tests.tabulate(market, placebo)
+    below = market_tests.count_below(rows)
+    passed = placebo["passed"]
+    print("   Placebo dates: %d runs of %s days from %d candidates (seed %d)" % (
+        placebo["runs"], "+".join(str(n) for n in placebo["draw"].values()), placebo["candidate_days"], placebo["seed"]))
+    print("   Runs with at least one average below 5%% by the t test: %.1f%%; mean per run %.2f; real study %d" % (
+        100 * (1 - passed["runs_by_count"].get("0", 0) / placebo["runs"]), passed["mean"], passed["real"]))
+    print("   Below 5%% against placebo averages: %d (after Holm %d); against placebo t: %d" % (
+        below["placebo"], below["placebo_holm"], below["placebo_t"]))
+    for r in sorted(rows, key=lambda r: r["placebo"])[:3]:
+        spread = placebo["directions"][r["direction"]][r["industry"]]
+        print("     %s after %s: average %.2f, placebo 2.5%%-97.5%% %.2f to %.2f, p average %.3f (Holm %.3f), "
+              "t %.2f, p t %.3f" % (r["industry"], r["direction"], r["mean"], spread["percentiles"][0],
+                                    spread["percentiles"][-1], r["placebo"], r["placebo_holm"], r["t"], r["placebo_t"]))
 
 
 CODE_KEYS = ("cover_high", "cover_low", "code_trade", "code_year")

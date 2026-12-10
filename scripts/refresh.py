@@ -11,6 +11,9 @@
     python scripts/refresh.py rates        each producer's and exporter's deposit rate under those orders, from the
                                            final results of the latest reviews and the order notices (slow)
     python scripts/refresh.py usmca        USMCA Annexes 4-A and 4-B (product-specific rules of origin), from the Chapter 4 PDF
+    python scripts/refresh.py events       the event study of 12 US industries; the raw French returns go to the
+                                           ignored .cache/french only
+    python scripts/refresh.py placebo      the same study on random days outside every event window, from that cache
     python scripts/refresh.py history      only record the stored data in data/history/ (dbt, DuckDB)
 
 Each dataset is written with an entry in data/manifest.json: where it came from,
@@ -34,9 +37,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tariffatlas import countries, events, trade_refresh                 # noqa: E402
+from tariffatlas import countries, events, placebo, trade_refresh        # noqa: E402
 from tariffatlas.customs import rates                                   # noqa: E402
-from tariffatlas.paths import DATA, ROOT                                 # noqa: E402
+from tariffatlas.paths import CACHE, DATA, ROOT                          # noqa: E402
 from tariffatlas.tariff_book import company_key                           # noqa: E402
 from tariffatlas.sources import (adcvd, comtrade, deposit_rates, fedreg, french, hts, http, imf, notes, usmca,  # noqa: E402
                                  wits, worldbank)
@@ -347,12 +350,19 @@ def refresh_imf():
                    "(Source: International Monetary Fund, IMTS)")
 
 
-def refresh_events():
-    """Compute the event study. Raw returns stay in memory; only results are stored."""
-    documents = {d["document_number"]: d for d in map(
+FRENCH_CACHE = CACHE / "french"
+
+
+def stored_documents():
+    return {d["document_number"]: d for d in map(
         json.loads, (DATA / "federal_register" / "documents.jsonl").read_text().splitlines())}
+
+
+def refresh_events():
+    """Compute the event study. The raw returns go to the ignored cache only; results are stored."""
+    documents = stored_documents()
     listed = json.loads((DATA / "events.json").read_text())["events"]
-    dates, industries, market = french.fetch()
+    dates, industries, market = french.fetch(cache=FRENCH_CACHE)
     out = {"data_through": int(dates[-1]), "window": list(events.WINDOW),
            "estimation_days": events.ESTIMATION_DAYS, "gap_days": events.GAP_DAYS,
            "directions": {}, "events": []}
@@ -376,6 +386,30 @@ def refresh_events():
            licence="Returns copyright E. F. Fama and K. R. French; only computed results are stored")
 
 
+def refresh_placebo():
+    """The event study on random days outside every event window. Reads the returns the events step
+    cached (downloading them if the cache is empty) and cuts them at the stored study's last day."""
+    returns = french.cached(FRENCH_CACHE) or french.fetch(cache=FRENCH_CACHE)
+    study = json.loads((DATA / "markets" / "event_study.json").read_text())
+    documents = stored_documents()
+    listed = json.loads((DATA / "events.json").read_text())
+    blocked = [documents[e["document"]]["signing_date"] for e in listed["events"] + listed["left_out"]]
+    by_direction = {d: [documents[e["document"]]["signing_date"] for e in listed["events"] if e["direction"] == d]
+                    for d in study["directions"]}
+    returns = placebo.cut(*returns, study["data_through"])
+    if not placebo.same_returns(*returns, study, by_direction):
+        raise http.FetchError("the cached returns are not the ones the stored study used (the library revises "
+                              "past returns); run: python scripts/refresh.py events placebo")
+    out = placebo.run(*returns, study, blocked)
+    write_json(DATA / "markets" / "placebo.json", out)
+    record("placebo", source="Computed from the Kenneth R. French data library (12 industry portfolios, daily)",
+           url=french.LIBRARY_URL, files=["data/markets/placebo.json"], records=out["runs"],
+           gaps=0, licence="Returns copyright E. F. Fama and K. R. French; only computed results are stored")
+    print("  placebo: %d runs on %d candidate days; %d of %d averages passed in the real study, "
+          "as many or more in %.1f%% of runs" % (out["runs"], out["candidate_days"], out["passed"]["real"],
+                                                 out["passed"]["tested"], 100 * out["passed"]["share_at_least_real"]))
+
+
 def refresh_history():
     """Record the stored data in data/history/ with dbt on DuckDB (scripts/warehouse.py). The CSV files
     are written only after every dbt test passed, so a failure keeps the history as it was."""
@@ -396,7 +430,7 @@ STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "adcvd": refresh_adcvd,
          "rates": refresh_deposit_rates, "usmca": refresh_usmca,
          "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
-         "history": refresh_history}
+         "placebo": refresh_placebo, "history": refresh_history}
 
 
 def main(argv):

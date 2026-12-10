@@ -1,8 +1,9 @@
 """Kenneth French data library: daily returns of 12 US industry portfolios and the market.
 
 The raw returns are the library's copyright and are not stored in this repository.
-The refresh script downloads them to the git-ignored cache, and only the event-study
-results computed from them are kept, with the source named.
+The refresh script downloads them to the git-ignored cache (.cache/french), and only the
+event-study results computed from them are kept, with the source named. The placebo step
+reads the same cached files, so both use one download.
 """
 import io
 import re
@@ -53,6 +54,21 @@ def join(industries, factors):
     return common, {k: v[i] for k, v in columns.items()}, market
 
 
-def fetch(**kwargs):
-    return join(parse_first_table(unzip(http.get(INDUSTRIES_URL, **kwargs))),
-                parse_first_table(unzip(http.get(FACTORS_URL, **kwargs))))
+def fetch(cache=None, **kwargs):
+    """Download both files; with `cache` (a directory), keep the zip files there as well."""
+    bodies = []
+    for url in (INDUSTRIES_URL, FACTORS_URL):
+        body = http.get(url, **kwargs)
+        if cache is not None:
+            cache.mkdir(parents=True, exist_ok=True)
+            (cache / url.rsplit("/", 1)[1]).write_bytes(body)
+        bodies.append(body)
+    return join(parse_first_table(unzip(bodies[0])), parse_first_table(unzip(bodies[1])))
+
+
+def cached(cache):
+    """The returns from the zip files a refresh left in `cache`, or None when either is missing."""
+    paths = [cache / url.rsplit("/", 1)[1] for url in (INDUSTRIES_URL, FACTORS_URL)]
+    if not all(path.exists() for path in paths):
+        return None
+    return join(parse_first_table(unzip(paths[0].read_bytes())), parse_first_table(unzip(paths[1].read_bytes())))

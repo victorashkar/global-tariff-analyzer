@@ -48,3 +48,27 @@ def test_each_mean_is_the_mean_of_its_spaced_events(results):
                 by_day.setdefault(e["trading_day"], e["cars"]["Durbl"]["car"])
         cars = [by_day[d] for d in block["used_days"]]
         assert sum(cars) / len(cars) == pytest.approx(block["industries"]["Durbl"]["mean_car"], abs=2e-3)
+
+
+@pytest.fixture(scope="module")
+def placebo_results():
+    return json.loads((DATA / "markets" / "placebo.json").read_text())
+
+
+def test_placebo_file_holds_a_distribution_and_no_return_series(results, placebo_results):
+    assert set(placebo_results) == {"seed", "runs", "start", "data_through", "window", "candidate_days", "first_day",
+                                    "last_day", "level", "draw", "percentiles", "directions", "passed"}
+    assert placebo_results["data_through"] == results["data_through"] and placebo_results["window"] == results["window"]
+    assert placebo_results["last_day"] <= results["data_through"]
+    assert placebo_results["draw"] == {d: len(b["used_days"]) for d, b in results["directions"].items()}
+    assert sum(placebo_results["passed"]["runs_by_count"].values()) == placebo_results["runs"]
+    for direction, block in placebo_results["directions"].items():
+        assert set(block) == set(results["directions"][direction]["industries"])
+        for name, row in block.items():
+            stored = results["directions"][direction]["industries"][name]
+            assert row["real"] == pytest.approx(stored["mean_car"], abs=1e-4)
+            assert row["percentiles"] == sorted(row["percentiles"]) and len(row["percentiles"]) == 7
+            assert 0 <= row["p"] <= 1 and 0 <= row["p_t"] <= 1
+            # The share below and the p agree: p is twice the smaller tail (ties aside).
+            assert row["p"] >= min(1, 2 * min(row["share_below"], 1 - row["share_below"])) - 1e-9
+
