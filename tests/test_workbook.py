@@ -28,9 +28,10 @@ def formula(book, name):
 
 def test_each_line_is_a_formula_over_named_inputs(store):
     _, book = book_for(store)
-    assert book.sheetnames == ["Worksheet", "Sources"]
+    assert book.sheetnames == ["Worksheet", "Deposit rates", "Sources"]
     inputs = ("Price_paid", "Terms", "Freight", "Insurance", "First_sale", "Ad_valorem_rate", "Specific_rate",
-              "Quantity", "Heading_9903_05_31", "Heading_9903_05_31_counted", "Antidumping_rate", "MPF_rate",
+              "Quantity", "Heading_9903_05_31", "Heading_9903_05_31_counted", "Antidumping_case", "Antidumping_company",
+              "Antidumping_typed_rate", "MPF_rate",
               "MPF_floor", "MPF_cap", "HMF_rate", "Manual_surcharge", "AQI_fee", "Share_exported")
     for name in inputs:
         sheet, ref = next(iter(book.defined_names[name].destinations))

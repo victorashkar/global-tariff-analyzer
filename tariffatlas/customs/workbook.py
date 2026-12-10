@@ -10,6 +10,9 @@ line and the total move:
     ordinary duty       ROUND(ad valorem rate x value + specific rate x quantity, 2)
     chapter 99          ROUND(value x points / 100, 2) for an additive heading; a total heading tops
                         the ordinary duty up: ROUND(MAX(0, points / 100 x value - ordinary duty), 2)
+    deposit rate        the rate typed in, else the chosen company's, looked up on the Deposit rates sheet:
+                        INDEX(rates, MATCH(case & "|" & company, keys, 0)); the company cell is a dropdown
+                        of the case's producers and exporters and "All others"
     deposits            ROUND(value x deposit rate, 2), antidumping and countervailing
     processing fee      ROUND(MIN(MAX(value x 0.3464%, floor), cap), 2) on a formal entry, a flat fee
                         on an informal one, nothing when waived; the manual surcharge after the cap
@@ -27,9 +30,10 @@ from openpyxl import Workbook
 from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import column_index_from_string, get_column_letter
+from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.workbook.defined_name import DefinedName
 
-from . import drawback, fees, rates, valuation
+from . import deposits, drawback, fees, rates, valuation
 from .entry import DEPOSIT_RULE, rate_source
 
 MIMETYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -79,6 +83,78 @@ def _save(book):
 
 
 # -- one shipment ----------------------------------------------------------
+
+DEPOSIT_SHEET = "Deposit rates"
+DEPOSIT_HEADER = ("Key (case|company)", "Case", "Kind", "Exporter and producer (the choice)", "Exporter",
+                  "Producer", "Deposit rate", "Set by", "Published", "Period", "Notice")
+RATE_LOOKUP = ('=IF(ISNUMBER({typed}),{typed},IF({company}="",0,INDEX(\'%s\'!$G:$G,MATCH({case}&"|"&{company},'
+               '\'%s\'!$A:$A,0))))' % (DEPOSIT_SHEET, DEPOSIT_SHEET))
+
+
+def _deposit_sheet(sheet, store, entry):
+    """The rates of the shipment's cases, one row per company with percent rates and one for all others.
+    Returns {case: "'Deposit rates'!$D$first:$D$last"}, the range each case's dropdown offers."""
+    for col, text in enumerate(DEPOSIT_HEADER, 1):
+        sheet.cell(1, col, text).font = BOLD
+    row, ranges = 2, {}
+    for kind in deposits.KINDS:
+        case = getattr(entry, kind + "_case")
+        if not case or case in ranges:
+            continue
+        rates, others = deposits.choices(store.book, case)
+        lines = [(r.label, r.exporter, r.producer, r.rate, "%s %s" % (
+                  "review results" if r.segment == "review" else "order or determination", r.document_number),
+                  r.document_date, " to ".join(p for p in (r.period_start, r.period_end) if p), r.url)
+                 for r in rates if r.unit == "percent"]
+        if others is not None and others.unit == "percent":
+            lines.append((deposits.ALL_OTHERS, "any producer or exporter not listed above", "", others.rate,
+                          "%s, %s %s" % (others.basis, "review results" if others.segment == "review" else
+                                         "order or determination", others.document_number), others.document_date,
+                          " to ".join(p for p in (others.period_start, others.period_end) if p), others.url))
+        if not lines:
+            continue
+        first = row
+        for label, exporter, producer, rate, set_by, published, period, url in lines:
+            sheet.cell(row, 1, '=B%d&"|"&D%d' % (row, row)).font = PLAIN
+            for col, value in enumerate((case, kind, label, exporter, producer), 2):
+                _text(sheet.cell(row, col), value).font = PLAIN
+            cell = sheet.cell(row, 7, rate / 100)
+            cell.number_format, cell.font = PERCENT, PLAIN
+            for col, value in enumerate((set_by, published, period, url), 8):
+                _text(sheet.cell(row, col), value).font = PLAIN
+            row += 1
+        ranges[case] = "'%s'!$D$%d:$D$%d" % (DEPOSIT_SHEET, first, row - 1)
+    note = sheet.cell(row + 1, 1, "Each company's rate is from the newest stored notice that names it; a producer or "
+                                  "exporter not listed pays the rate for all others. Rates per kilogram are left out.")
+    note.font = PLAIN
+    for col, width in enumerate((30, 11, 15, 60, 40, 30, 12, 40, 11, 24, 60)):
+        sheet.column_dimensions[get_column_letter(col + 1)].width = width
+    sheet.freeze_panes = "A2"
+    return ranges
+
+
+def _deposit_inputs(out, entry, kind, choices_range):
+    """The case, the company (a dropdown of the case's rows), the rate typed in, and the deposit rate as a
+    formula: the typed rate, else the chosen company's looked up by INDEX and MATCH."""
+    name = kind.capitalize()
+    pick = getattr(entry, kind + "_pick")
+    from_list = pick is not None and pick.usable and not getattr(entry, kind + "_typed") and choices_range
+    company = (deposits.ALL_OTHERS if pick.fallback else pick.found_as) if from_list else ""
+    case = getattr(entry, kind + "_case")
+    out.put("%s case" % name, case, name + "_case", "Commerce's case number of the order", None, True)
+    ref = out.put("%s exporter and producer" % name, company, name + "_company",
+                  "choose from the list (sheet Deposit rates), or leave blank and type the rate below", None, True)
+    if choices_range:
+        rule = DataValidation(type="list", formula1=choices_range, allow_blank=True)
+        rule.error, rule.errorTitle = "Choose a company of this case from the list, or All others.", "Deposit rates"
+        out.sheet.add_data_validation(rule)
+        rule.add(ref)
+    out.put("%s rate typed in" % name, None if from_list else getattr(entry, kind), name + "_typed_rate",
+            "blank to use the chosen company's rate", PERCENT, True, DEPOSIT_RULE)
+    out.put("%s deposit rate" % name, RATE_LOOKUP.format(typed=name + "_typed_rate", company=name + "_company",
+                                                         case=name + "_case"),
+            name + "_rate", "the typed rate, else the company's from Deposit rates (INDEX/MATCH on case and company)",
+            PERCENT, source=pick.url if from_list else "")
 
 class _Sheet:
     """Rows written top to bottom: a label in A, a value or formula in B, a note in C, a source in D."""
@@ -186,12 +262,9 @@ def shipment_workbook(store, result, refunds_wanted=None, orders=(), schedule=fe
             "per %s" % rate.unit if rate.unit else "none", "0.0000", True)
     out.put("Quantity", entry.quantity or 0, "Quantity", rate.unit or "needed only for a specific rate", "#,##0.###",
             True)
-    out.put("Antidumping deposit rate", entry.antidumping, "Antidumping_rate",
-            ("case " + entry.antidumping_case) if entry.antidumping_case else "the producer's rate in the order",
-            PERCENT, True, DEPOSIT_RULE if entry.antidumping else "")
-    out.put("Countervailing deposit rate", entry.countervailing, "Countervailing_rate",
-            ("case " + entry.countervailing_case) if entry.countervailing_case else "the producer's rate in the order",
-            PERCENT, True, DEPOSIT_RULE if entry.countervailing else "")
+    ranges = _deposit_sheet(book.create_sheet("Deposit rates"), store, entry)
+    for kind in deposits.KINDS:
+        _deposit_inputs(out, entry, kind, ranges.get(getattr(entry, kind + "_case")))
     layers = [s for s in result.steps if s.part == "chapter 99"]
     for step in layers:
         heading = step.layer.heading
@@ -352,8 +425,12 @@ def _sources(sheet, store, result, orders, schedule, aqi):
                 heading["program"]["status"], evidence["document"], document.get("title", "stored document"),
                 evidence["quote"]), document.get("html_url", "")))
     if entry.antidumping or entry.countervailing:
-        rows.append(("Deposits", "Cash deposit at the producer's rate in the order; the final duty is set on review",
-                     DEPOSIT_RULE))
+        rows.append(("Deposits", "Cash deposit at the rate of the exporter and producer under the order; the final "
+                     "duty is set on review", DEPOSIT_RULE))
+    for kind in deposits.KINDS:
+        pick = getattr(entry, kind + "_pick")
+        if pick is not None:
+            rows.append(("%s rate" % kind.capitalize(), pick.why, pick.url))
     for order in orders:
         rows.append(("Order %s" % order.case_number, "%s duty order: %s; scope names HTS %s, the written scope "
                      "decides" % (order.kind, order.product, order.listed), order.url))
