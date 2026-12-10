@@ -59,11 +59,11 @@ def diversion_pages(store):
         except ValueError as exc:
             return Response(str(exc), status=400, mimetype="text/plain")
         rows = [[r["iso3"], store.name(r["iso3"]), r["heading"]["htsno"] if r["heading"] else "", round(r["before"]),
-                 round(r["change"])] for r in result["rows"]]
+                 round(r["change"]), r["source"], r["covered_from"]] for r in result["rows"]]
         rows.append(["", "origins without a usable rate, pooled", "", round(result["rest"]["before"]),
-                     round(result["rest"]["change"])])
+                     round(result["rest"]["change"]), "", ""])
         return csv_response("diversion_every_origin.csv", ["iso3", "origin", "heading", "imports_before_usd",
-                                                           "change_usd"], rows)
+                                                           "change_usd", "imports_from", "covered_share_from"], rows)
 
     def country_or_404(iso3):
         place = store.find_country(iso3)

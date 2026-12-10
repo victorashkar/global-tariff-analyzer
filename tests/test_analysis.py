@@ -32,8 +32,8 @@ class FakeStore:
     def economy_figure(self, iso3, field):
         return {"value": self.gdp} if self.gdp else None
 
-    def code_trade_year(self, iso3):
-        return None                 # no trade by HTS code: the flat coverage assumption applies
+    def covered_shares(self, iso3, heading):
+        return {}                   # no row in covered_shares.csv: the flat coverage assumption applies
 
 
 def table(reporter, partner, *rows):
@@ -128,3 +128,20 @@ def test_exposure_to_gdp_counts_all_sales_even_the_excepted_ones(store):
     china = analysis.analyse(store, "CHN", draws=10)
     sales = sum(r["import_kusd"] for r in store.table("USA", "CHN").products()) * 1000
     assert china["exposure_share_gdp"] == pytest.approx(sales / store.economy_figure("CHN", "gdp_usd")["value"])
+
+
+def test_covered_shares_from_the_file_replace_the_assumption_and_a_partner_without_a_row_keeps_it():
+    """A row of covered_shares.csv as the Spark job writes it: $1,000 of Vegetable trade, $700 on lists the code
+    decides, $100 on a conditional list, so covered 1 - 700/1000 = 0.30, or 0.20 if every condition is met.
+    At the central condition_met of one half: 0.30 - 0.5 x (0.30 - 0.20) = 0.25."""
+    row = {"year": 2023, "imports_usd": 1000.0, "listed_usd": 700.0, "conditional_usd": 100.0,
+           "covered_share": 0.30, "covered_share_if_conditions_met": 0.20}
+
+    class Store(FakeStore):
+        def covered_shares(self, iso3, heading):
+            return {"Vegetable": row} if (iso3, heading) == ("CHN", "9903.05.31") else {}
+    cover = analysis.code_coverage(Store(), "CHN", {"htsno": "9903.05.31"})
+    assert cover == {"Vegetable": {"cover_high": 0.30, "cover_low": 0.20, "code_trade": 1000.0, "code_year": 2023}}
+    assert analysis.covered(cover["Vegetable"], 0.75) == (pytest.approx(0.25), "trade by code")
+    assert analysis.code_coverage(Store(), "BRA", {"htsno": "9903.05.31"}) == {}
+    assert analysis.covered({"group": "Vegetable"}, 0.75) == (0.75, "assumed")

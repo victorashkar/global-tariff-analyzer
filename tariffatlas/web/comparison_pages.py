@@ -37,7 +37,8 @@ def comparison_pages(store):
         have, lack = ranking.rank(store, **chosen)
         return render_template("ranking.html", have=have, lack=lack, error=error, orders=ranking.ORDERS,
                                order=chosen["order"], points=chosen["points"], shown=SHOWN, args=request.args,
-                               chart=ranking_chart(have, chosen["order"]), manifest=store.manifest)
+                               chart=ranking_chart(have, chosen["order"]), manifest=store.manifest,
+                               covered_by_code=sorted(store.name(iso3) for iso3 in store.covered_partners()))
 
     @pages.get("/export/ranking.csv")
     def export_ranking():

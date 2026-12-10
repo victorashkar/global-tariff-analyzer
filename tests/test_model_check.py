@@ -68,17 +68,17 @@ def test_too_few_origins_are_refused():
 
 def test_the_stored_data_gives_the_readme_figures(store):
     check = model_check.run(store)
-    assert check["n"] == 57
-    assert check["hits"] == 32
+    assert check["n"] == 58                         # Taiwan joined the every-origin model through its trade by code
+    assert check["hits"] == 33
     assert sum(p["record_says_lost"] for p in check["pairs"]) == 36
-    assert round(check["spearman"], 3) == -0.018
-    assert round(check["p"], 2) == 0.90
-    assert round(check["model_pct"], 2) == -10.03 and round(check["record_pct"], 2) == 4.54
+    assert round(check["spearman"], 3) == 0.147
+    assert round(check["p"], 2) == 0.27
+    assert round(check["model_pct"], 2) == -8.31 and round(check["record_pct"], 2) == 4.54
 
 
 def test_the_results_script_prints_them():
     out = subprocess.run([sys.executable, str(ROOT / "scripts" / "results.py")], capture_output=True, text=True,
                          check=True).stdout
-    assert "Gained or lost ground as the model said: 32 of 57" in out
-    assert "Spearman rank correlation, predicted vs recorded % change: -0.018 (p = 0.90)" in out
+    assert "Gained or lost ground as the model said: 33 of 58" in out
+    assert "Spearman rank correlation, predicted vs recorded % change: +0.147 (p = 0.27)" in out
     assert "after Holm 0, after Benjamini-Hochberg 0" in out

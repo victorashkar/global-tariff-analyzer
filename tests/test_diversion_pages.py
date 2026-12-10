@@ -32,7 +32,7 @@ def test_wrong_input_is_explained(browser, query):
 def test_unknown_places_and_places_without_a_table(browser):
     for iso3 in ("XXX", "USA"):
         browser.text("/diversion/" + iso3, 404)
-    assert "no tariff averages" in browser.text("/export/diversion/TWN.csv", 404)
+    assert "publishes no table" in browser.text("/export/diversion/GUM.csv", 404)
 
 
 def test_export_adds_up_to_the_page_total(browser, store):
@@ -71,6 +71,17 @@ def test_the_every_origin_page_lists_losers_gainers_and_its_limits(browser):
     html = browser.text("/diversion/every-origin")
     assert "Largest losses" in html and "Largest gains" in html and "China</a>" in html
     assert "Canada" in html and "can be much too large" in html and "pooled" in html
+    assert "Taiwan has no tariff table in WITS" in html and "Other Asia, nes" in html
+
+
+def test_a_partner_without_covered_shares_keeps_the_assumption_and_says_so(browser, store):
+    assert "BRA" not in store.covered_partners()
+    html = browser.text("/diversion/BRA")
+    assert "No covered share is stored for Brazil" in html and "75% of goods in every group, an assumption" in html
+    assert "(assumed)" in html
+    assert "No covered share is stored for Brazil" in browser.text("/country/BRA")
+    china = browser.text("/diversion/CHN")
+    assert "the covered share of each product group" in china and "No covered share" not in china
 
 
 def test_every_origin_inputs_change_the_result_and_bad_ones_are_explained(browser):
@@ -85,3 +96,6 @@ def test_the_every_origin_export_adds_up(browser, store):
     assert sum(float(r["change_usd"]) for r in rows) == pytest.approx(trade_shift.every_origin(store)["change"],
                                                                       abs=len(rows))
     assert next(r for r in rows if r["iso3"] == "CHN")["heading"].startswith("9903.")
+    taiwan = next(r for r in rows if r["iso3"] == "TWN")
+    assert (taiwan["imports_from"], taiwan["covered_share_from"]) == ("trade by code", "trade by code")
+    assert next(r for r in rows if r["iso3"] == "BRA")["covered_share_from"] == "assumed"
