@@ -29,6 +29,7 @@ def market_pages(store):
         tests = market_tests.tabulate(market, placebo)
         runs = placebo["runs"]
         luck = {"at_least_one": 1 - placebo["passed"]["runs_by_count"].get("0", 0) / runs,
+                "matched_at_least_one": 1 - placebo["matched"]["passed"]["runs_by_count"].get("0", 0) / runs,
                 "counts": sorted((int(c), n / runs) for c, n in placebo["passed"]["runs_by_count"].items()),
                 "first": day_text(placebo["first_day"]), "last": day_text(placebo["last_day"])}
         return render_template("markets.html", market=market, chart=chart, left_out=market_events["left_out"],
@@ -49,17 +50,18 @@ def market_pages(store):
     @pages.get("/export/event-tests.csv")
     def export_event_tests():
         header = ["direction", "industry", "events", "mean", "median", "t", "p", "sign", "rank", "bh", "holm",
-                  "placebo", "placebo_t", "placebo_holm"]
+                  "placebo", "placebo_t", "placebo_holm", "matched", "matched_t", "matched_holm"]
         return csv_response("event_tests.csv", header,
                             [[r[name] for name in header] for r in market_tests.tabulate(market, placebo)])
 
     @pages.get("/export/event-placebo.csv")
     def export_event_placebo():
-        header = ["direction", "industry", "real_average"] + ["placebo_p%s" % str(q).replace(".", "_")
-                                                             for q in placebo["percentiles"]]
+        header = ["design", "direction", "industry", "real_average"] + ["placebo_p%s" % str(q).replace(".", "_")
+                                                                       for q in placebo["percentiles"]]
         header += ["share_of_placebo_averages_below_real", "empirical_p_average", "real_t", "empirical_p_t"]
-        rows = [[direction, NAMES[code], r["real"]] + r["percentiles"] + [r["share_below"], r["p"], r["real_t"], r["p_t"]]
-                for direction, block in placebo["directions"].items() for code, r in block.items()]
+        rows = [[design, direction, NAMES[code], r["real"]] + r["percentiles"] + [r["share_below"], r["p"], r["real_t"], r["p_t"]]
+                for design, found in (("any ordinary day", placebo), ("matched to the market move", placebo["matched"]))
+                for direction, block in found["directions"].items() for code, r in block.items()]
         return csv_response("event_placebo.csv", header, rows)
 
     return pages

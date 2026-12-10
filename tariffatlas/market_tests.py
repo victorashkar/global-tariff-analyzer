@@ -17,7 +17,8 @@ def event_values(market, direction, industry):
 def tabulate(market, placebo=None):
     """One row per direction and industry, smallest p first. Corrections span every row.
     With the stored placebo study, each row also gets the empirical p-values of its average and its t
-    (see placebo.py), and Holm's correction of the first over every row."""
+    (see placebo.py), and Holm's correction of the first over every row: "placebo" against any ordinary
+    days, "matched" against days matched to the market move of the event days."""
     rows = []
     for direction, block in market["directions"].items():
         for industry, stored in block["industries"].items():
@@ -37,9 +38,18 @@ def tabulate(market, placebo=None):
             row.update(placebo=found["p"], placebo_t=found["p_t"])
         for row, strict in zip(rows, significance.holm([row["placebo"] for row in rows])):
             row["placebo_holm"] = strict
+        if "matched" in placebo:
+            for row in rows:
+                found = placebo["matched"]["directions"][row["direction"]][row["industry"]]
+                row.update(matched=found["p"], matched_t=found["p_t"])
+            for row, strict in zip(rows, significance.holm([row["matched"] for row in rows])):
+                row["matched_holm"] = strict
     return sorted(rows, key=lambda row: row["p"])
 
 
 def count_below(rows, level=0.05):
-    names = ("p", "sign", "rank", "bh", "holm") + (("placebo", "placebo_t", "placebo_holm") if rows and "placebo" in rows[0] else ())
+    names = ("p", "sign", "rank", "bh", "holm")
+    for design in ("placebo", "matched"):
+        if rows and design in rows[0]:
+            names += (design, design + "_t", design + "_holm")
     return {name: sum(row[name] < level for row in rows) for name in names}
