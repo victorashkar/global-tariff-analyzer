@@ -9,7 +9,7 @@ from . import binding, history, programs
 from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
 from .paths import DATA
-from .sources import adcvd, comtrade, notes, wits
+from .sources import adcvd, comtrade, deposit_rates, notes, wits
 
 US = "USA"
 WORLD = "WLD"
@@ -89,13 +89,21 @@ class Store:
         self.documents = {d["document_number"]: d for d in map(json.loads, lines)}
 
     def _load_orders(self, folder):
-        """Load the AD/CVD orders into the tariff book; return the open cases the lookup cannot find."""
+        """Load the AD/CVD orders and the deposit rates under them into the tariff book; return the open cases
+        the lookup cannot find."""
+        self.deposit_gaps = []
         if not (folder / "cases.json").exists():
             return []
         documents = [json.loads(line) for line in (folder / "notices.jsonl").read_text(encoding="utf-8").splitlines()]
         orders, gaps = adcvd.parse((folder / "cases.json").read_text(encoding="utf-8"), documents,
                                    {r["name"]: r["iso3"] for r in self.countries.values()})
         self.book.add_orders(orders)
+        stored = folder / "rate_notices.jsonl"
+        if stored.exists():
+            notices = [json.loads(line) for line in stored.read_text(encoding="utf-8").splitlines() if line]
+            countries = {o["case_number"]: o["country"] for o in orders}
+            found, rates, self.deposit_gaps = deposit_rates.parse(notices, countries)
+            self.book.add_deposit_rates(found, rates)
         return gaps
 
     def orders_for(self, code, iso3):
@@ -105,6 +113,13 @@ class Store:
     def order_gaps_for(self, iso3):
         """Open cases on this origin whose scope could not be read, so the lookup cannot find them."""
         return [g for g in self.order_gaps if g["iso3"] == iso3]
+
+    def deposits_citation(self):
+        entry = self.manifest.get("deposit_rates")
+        if not entry:
+            return None
+        return {"source": "Final results of reviews and order notices in the Federal Register", "url": adcvd.SEARCH_PAGE,
+                "retrieved": entry["retrieved"], "cases": entry["cases"], "gaps": entry["gaps"]}
 
     def orders_citation(self):
         entry = self.manifest.get("adcvd")
