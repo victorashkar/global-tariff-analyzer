@@ -4,6 +4,13 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Given an HTS code, the shipment worksheet lists the antidumping and countervailing duty orders on the origin whose
+  scope names a matching code (907 orders in force, from ITA's case list and the Federal Register notice
+  of each order), with the case number, the order date and a link to the notice, and fills in the case number next
+  to the deposit rate. The deposit rate is still typed, since it depends on the producer and exporter; the page says
+  so, and that the written scope, not the code, decides. The deposit line of the worksheet names the case, the
+  shipments file takes `antidumping_case` and `countervailing_case` columns, and the drawback table names the orders
+  found. `python scripts/refresh.py adcvd` downloads the orders again.
 - Each refresh is kept as dated history in `data/history/` (CSV written by a dbt project on DuckDB in
   `warehouse/`), so an earlier day's schedule is no longer overwritten. A new page, What changed, takes two dates
   and lists chapter 99 headings added, ended, re-rated, with a new status (linked to the Federal Register document
