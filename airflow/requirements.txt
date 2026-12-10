@@ -1,0 +1,17 @@
+# Only the Airflow DAG in airflow/dags/ and its tests need these; scripts/refresh.py runs the same steps without them.
+# Airflow 3.0 is the last line that still runs on Python 3.9, the oldest version CI tests.
+apache-airflow==3.0.6
+# Airflow's own constraint file for 3.0.6 cannot be used whole: it pins Flask 2.2.5, older than the app's, and a
+# protobuf older than dbt's. So only the packages found to break Airflow 3.0.6 when newer are pinned, at that file's
+# versions: its task API (newer ones answer every task with a validation error on Python 3.12) and PyJWT (newer
+# ones make the login of `airflow standalone` fail with "Issuer (iss) must be a string").
+cadwyn==5.4.4
+fastapi==0.116.1
+starlette==0.47.2
+pydantic==2.11.7
+msgspec==0.19.0
+structlog==25.4.0
+svcs==25.1.0
+uvicorn==0.35.0
+httpx==0.28.1
+PyJWT==2.10.1
