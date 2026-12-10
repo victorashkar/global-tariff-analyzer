@@ -178,6 +178,17 @@
   "source": "USITC Harmonized Tariff Schedule, 2026 HTS Revision 24, chapter 99, US notes 50 and 52",
   "url": "https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099"
  },
+ "partners": {
+  "files": [
+   "data/comtrade/partner_codes.csv"
+  ],
+  "gaps": 1,
+  "licence": "UN Comtrade terms of use; cite UN Comtrade",
+  "records": 234,
+  "retrieved": "2026-12-10",
+  "source": "UN Comtrade reference list of partner areas",
+  "url": "https://comtradeapi.un.org/files/v1/app/reference/partnerAreas.json"
+ },
  "wits": {
   "files": [
    "data/wits/tariffs.csv",

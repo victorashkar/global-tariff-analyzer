@@ -1,0 +1,135 @@
+{
+  "results": [
+    {
+      "id": 472,
+      "text": "Africa CAMEU region, nes",
+      "PartnerCode": 472,
+      "PartnerDesc": "Africa CAMEU region, nes",
+      "partnerNote": "Africa CAMEU region, not elsewhere specified",
+      "PartnerCodeIsoAlpha3": "_AC",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 124,
+      "text": "Canada",
+      "PartnerCode": 124,
+      "PartnerDesc": "Canada",
+      "partnerNote": "Canada",
+      "PartnerCodeIsoAlpha2": "CA",
+      "PartnerCodeIsoAlpha3": "CAN",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 251,
+      "text": "France",
+      "PartnerCode": 251,
+      "PartnerDesc": "France",
+      "partnerNote": "France, Monaco",
+      "PartnerCodeIsoAlpha2": "FR",
+      "PartnerCodeIsoAlpha3": "FRA",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 699,
+      "text": "India",
+      "PartnerCode": 699,
+      "PartnerDesc": "India",
+      "partnerNote": "India",
+      "PartnerCodeIsoAlpha2": "IN",
+      "PartnerCodeIsoAlpha3": "IND",
+      "entryEffectiveDate": "1975-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 356,
+      "text": "India (...1974)",
+      "PartnerCode": 356,
+      "PartnerDesc": "India (...1974)",
+      "partnerNote": "India, excluding Sikkim",
+      "PartnerCodeIsoAlpha2": "IN",
+      "PartnerCodeIsoAlpha3": "IND",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "entryExpiredDate": "1974-12-31T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 250,
+      "text": "Metropolitan France",
+      "PartnerCode": 250,
+      "PartnerDesc": "Metropolitan France",
+      "partnerNote": "Metropolitan France",
+      "PartnerCodeIsoAlpha2": "FR",
+      "PartnerCodeIsoAlpha3": "FRA",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 490,
+      "text": "Other Asia, nes",
+      "PartnerCode": 490,
+      "PartnerDesc": "Other Asia, nes",
+      "partnerNote": "Other Asia, not elsewhere specified",
+      "PartnerCodeIsoAlpha3": "S19",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 158,
+      "text": "Taiwan, Province of China",
+      "PartnerCode": 158,
+      "PartnerDesc": "Taiwan, Province of China",
+      "PartnerCodeIsoAlpha2": "TW",
+      "PartnerCodeIsoAlpha3": "TWN",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 840,
+      "text": "United States of America",
+      "PartnerCode": 840,
+      "PartnerDesc": "United States of America",
+      "PartnerCodeIsoAlpha2": "US",
+      "PartnerCodeIsoAlpha3": "USA",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 850,
+      "text": "US Virgin Isds (...1980)",
+      "PartnerCode": 850,
+      "PartnerDesc": "US Virgin Isds (...1980)",
+      "partnerNote": "US Virgin Islands",
+      "PartnerCodeIsoAlpha2": "VI",
+      "PartnerCodeIsoAlpha3": "VIR",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "entryExpiredDate": "1980-12-31T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 842,
+      "text": "USA",
+      "PartnerCode": 842,
+      "PartnerDesc": "USA",
+      "partnerNote": "USA, Puerto Rico and US Virgin Islands",
+      "PartnerCodeIsoAlpha2": "US",
+      "PartnerCodeIsoAlpha3": "USA",
+      "entryEffectiveDate": "1981-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 841,
+      "text": "USA and Puerto Rico (...1980)",
+      "PartnerCode": 841,
+      "PartnerDesc": "USA and Puerto Rico (...1980)",
+      "partnerNote": "USA and Puerto Rico",
+      "PartnerCodeIsoAlpha2": "US",
+      "PartnerCodeIsoAlpha3": "USA",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "entryExpiredDate": "1980-12-31T00:00:00",
+      "isGroup": false
+    }
+  ]
+}

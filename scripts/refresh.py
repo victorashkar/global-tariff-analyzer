@@ -4,7 +4,8 @@
     python scripts/refresh.py hts fedreg   only those
     python scripts/refresh.py chapters     HTS chapters 1 to 97 (about 5 MB)
     python scripts/refresh.py notes        US notes 50 and 52 to chapter 99 (a 14 MB PDF)
-    python scripts/refresh.py comtrade     US imports by 6-digit code from Canada, Mexico and China
+    python scripts/refresh.py partners     Comtrade's code for each partner (data/comtrade/partner_codes.csv)
+    python scripts/refresh.py comtrade     US imports by 6-digit code from every partner (slow: see below)
     python scripts/refresh.py adcvd        Commerce's AD/CVD orders in force and the HTS codes of their scopes
     python scripts/refresh.py history      only record the stored data in data/history/ (dbt, DuckDB)
 
@@ -15,6 +16,10 @@ previous file alone and is reported; it never produces a made-up figure.
 After the schedule, the Federal Register or WITS is refreshed, the dbt project in warehouse/ records the
 stored data in data/history/ with the refresh dates of the manifest (see scripts/warehouse.py). That step
 needs `pip install -r warehouse/requirements.txt`.
+
+`comtrade` runs the steps of tariffatlas/trade_refresh.py in order: each partner with its own retries, then
+the merge, the manifest entry and the history. airflow/dags/refresh_trade.py runs the same steps as one
+Airflow task per partner; see the README.
 """
 import csv
 import datetime
@@ -25,7 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tariffatlas import countries, events                                # noqa: E402
+from tariffatlas import countries, events, trade_refresh                 # noqa: E402
 from tariffatlas.customs import rates                                   # noqa: E402
 from tariffatlas.paths import DATA, ROOT                                 # noqa: E402
 from tariffatlas.sources import adcvd, comtrade, fedreg, french, hts, http, imf, notes, wits, worldbank  # noqa: E402
@@ -174,25 +179,22 @@ def refresh_notes():
            licence="US government work")
 
 
-def refresh_comtrade(year=2023):
-    """US imports by 6-digit code from the partners in comtrade.PARTNERS, for the year of the WITS tables
-    the scenario scales. The codes asked for are every 6-digit code of the stored chapters 1 to 97."""
-    codes = set()
-    with (DATA / "hts" / "chapters.jsonl").open(encoding="utf-8") as handle:
-        for line in handle:
-            number = json.loads(line)["htsno"].replace(".", "")
-            if len(number) >= 6:
-                codes.add(number[:6])
-    rows = []
-    for iso3 in comtrade.PARTNERS:
-        found = comtrade.fetch(iso3, year, codes, cache=ROOT / ".cache" / "comtrade")
-        rows += [{"partner": iso3, "year": year, "hs6": hs6, "value_usd": "%.0f" % value}
-                 for hs6, value in sorted(found.items())]
-    write_csv(DATA / "comtrade" / "us_imports_hs6.csv", rows, ["partner", "year", "hs6", "value_usd"])
-    record("comtrade", source="UN Comtrade, US imports by 6-digit HS code (public preview API)",
-           url=comtrade.PREVIEW, page=comtrade.PAGE, files=["data/comtrade/us_imports_hs6.csv"], records=len(rows),
-           partners=sorted(comtrade.PARTNERS), year=year, codes_asked=len(codes),
-           licence="UN Comtrade terms of use; cite UN Comtrade")
+def refresh_partners():
+    """Comtrade's partner code for each place of the registry, from its reference list of partner areas."""
+    rows = comtrade.partner_codes(http.get_text(comtrade.REFERENCE), registry())
+    write_csv(DATA / "comtrade" / "partner_codes.csv", rows, ["iso3", "partner_code", "comtrade_name"])
+    record("partners", source="UN Comtrade reference list of partner areas", url=comtrade.REFERENCE,
+           files=["data/comtrade/partner_codes.csv"], records=len(rows),
+           gaps=sum(r["partner_code"] == "" for r in rows), licence="UN Comtrade terms of use; cite UN Comtrade")
+
+
+def refresh_comtrade(only=None):
+    """US imports by 6-digit code from every partner in data/comtrade/partner_codes.csv, for the year of the
+    WITS tables the scenario scales; the codes asked for are every 6-digit code of the stored chapters 1 to 97.
+    The same steps as the Airflow DAG, in order, with the same retries per partner."""
+    entry = trade_refresh.refresh(DATA, cache=ROOT / ".cache" / "comtrade", only=only)
+    print("  comtrade: %d of %d partners, %d records, %d gaps (data/comtrade/gaps.csv)"
+          % (len(entry["partners"]), entry["partners_asked"], entry["records"], entry["gaps"]))
 
 
 def refresh_adcvd(log=print):
@@ -320,11 +322,11 @@ def refresh_history():
     print("  history: %d changes between the first and the last recorded date" % len(changes))
 
 
-# Datasets the history records; refreshing one of them records the history afterwards.
-SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits"}
+# Datasets whose refresh records the history afterwards (comtrade has no snapshot but its manifest date counts).
+SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "comtrade"}
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "hts": refresh_hts, "chapters": refresh_chapters,
-         "notes": refresh_notes, "comtrade": refresh_comtrade, "adcvd": refresh_adcvd,
+         "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "adcvd": refresh_adcvd,
          "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "history": refresh_history}
 

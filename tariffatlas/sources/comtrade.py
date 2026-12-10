@@ -18,6 +18,42 @@ PARTNERS = {"CAN": 124, "MEX": 484, "CHN": 156}
 BATCH = 450
 LIMIT = 500
 PAGE = "https://comtradeplus.un.org/TradeFlow"
+REFERENCE = "https://comtradeapi.un.org/files/v1/app/reference/partnerAreas.json"
+
+
+# Places whose trade Comtrade records under another area than their own code. Taiwan has code 158 in the
+# reference list, but trade with it is recorded as 490, "Other Asia, nes": US imports of laptops (847130) in
+# 2023 are $2,092,159,370 from 490 and nothing from 158.
+RECORDED_AS = {"TWN": 490}
+
+
+def partner_codes(reference, registry):
+    """[{iso3, partner_code, comtrade_name}] for every place of the registry but the US, from Comtrade's
+    reference list of partner areas (REFERENCE). Groups and codes that ended are skipped. Where one ISO code
+    has two current Comtrade codes (France 250 and 251, Switzerland 756 and 757, Norway 578 and 579), trade
+    is recorded under the one that is not the ISO number, the one that takes in the attached territories
+    (Monaco, Liechtenstein, Svalbard). A place with no current code is returned with an empty code."""
+    current = {}
+    for area in json.loads(reference)["results"]:
+        if area.get("isGroup") or area.get("entryExpiredDate"):
+            continue
+        current.setdefault(area.get("PartnerCodeIsoAlpha3"), []).append(area)
+    out, by_code = [], {a["PartnerCode"]: a for areas in current.values() for a in areas}
+    for place in registry:
+        if place["iso3"] == "USA":
+            continue
+        if place["iso3"] in RECORDED_AS:
+            area = by_code[RECORDED_AS[place["iso3"]]]
+            out.append({"iso3": place["iso3"], "partner_code": area["PartnerCode"],
+                        "comtrade_name": area["PartnerDesc"].strip()})
+            continue
+        areas = current.get(place["iso3"], [])
+        if len(areas) > 1:
+            areas = [a for a in areas if "%03d" % a["PartnerCode"] != place["numeric"]] or areas
+        area = areas[0] if len(areas) == 1 else None
+        out.append({"iso3": place["iso3"], "partner_code": area["PartnerCode"] if area else "",
+                    "comtrade_name": area["PartnerDesc"].strip() if area else ""})
+    return out
 
 
 def url(partner, year, codes):
@@ -60,14 +96,15 @@ def _answer(address, cache, pause, waits, log):
     return text
 
 
-def fetch(iso3, year, codes, pause=5.0, log=print, cache=None, waits=(60, 120, 300, 600, 900, 900, 900)):
-    """{hs6: dollars} of US imports from one partner, asking for `codes` in batches.
-    A batch that reaches the preview's 500-record limit is asked again in halves."""
-    found = {}
+def fetch(iso3, year, codes, pause=5.0, log=print, cache=None, waits=(60, 120, 300, 600, 900, 900, 900),
+          partner=None):
+    """{hs6: dollars} of US imports from one partner, asking for `codes` in batches. `partner` is its
+    Comtrade code (default: PARTNERS). A batch that reaches the preview's 500-record limit is asked again in halves."""
+    found, partner = {}, partner or PARTNERS[iso3]
     pending = [sorted(codes)[i:i + BATCH] for i in range(0, len(codes), BATCH)]
     while pending:
         batch = pending.pop(0)
-        rows = parse(_answer(url(PARTNERS[iso3], year, batch), cache, pause, waits, log))
+        rows = parse(_answer(url(partner, year, batch), cache, pause, waits, log))
         if len(rows) >= LIMIT:
             half = len(batch) // 2
             pending[:0] = [batch[:half], batch[half:]]
