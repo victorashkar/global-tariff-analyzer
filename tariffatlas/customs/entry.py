@@ -104,8 +104,9 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
     percent = 100 * entry.rate.equivalent(value, entry.quantity)
     steps.append(Step("duty", "Ordinary duty (%s)" % entry.rate.kind, ordinary_rule(entry, value, percent),
                       round(ordinary, 2), entry.schedule.url if entry.schedule else ""))
+    code = entry.schedule.code if entry.schedule else None
     for layer in stacking.layers(store, entry.origin, percent, entry.product_lists, entry.exception,
-                                 entry.two_headings):
+                                 entry.two_headings, code):
         heading = layer.heading
         steps.append(Step("chapter 99", "%s, %s" % (heading["htsno"], heading["program"]["name"]), layer.why,
                           round(value * layer.points / 100, 2), heading["url"], heading["program"]["id"]))
@@ -121,7 +122,8 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
     steps.append(Step("fee", "Harbor maintenance fee",
                       "0.125% of value" if entry.transport == "ocean" else "ocean cargo only",
                       fees.harbor_maintenance(value, entry.transport), fees.HMF_RULE))
-    notes = rate_notes(entry) + notes_for(entry, value, schedule)
+    notes = rate_notes(entry) + stacking.conditional_notes(store, entry.origin, code, entry.exception) + \
+        notes_for(entry, value, schedule)
     result = Assessment(entry, value, steps, valuation.delivered_cost_before_duty(entry.sale), notes)
     if entry.sale.first_sale is not None:
         notes.insert(0, first_sale_note(result, assess(store, replace(entry, sale=replace(entry.sale, first_sale=None)),

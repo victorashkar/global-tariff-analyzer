@@ -35,3 +35,50 @@ CREATE TABLE program_country (
     iso3     TEXT NOT NULL,
     PRIMARY KEY (program, iso3)
 );
+
+-- Goods lists of US notes 50 and 52 to chapter 99, as read by tariffatlas/sources/notes.py.
+-- One row per list entry. A code is out of reach of a heading when the heading is lifted by the
+-- entry's exception heading (table exemption_lifts) and the code starts with the entry's digits,
+-- so an 8-digit entry covers every 10-digit line under it. An empty prefix is an exception for
+-- every code of the origin (Canada and Mexico under USMCA), which only its condition can decide.
+CREATE TABLE exemption (
+    note           TEXT NOT NULL,           -- 50 or 52
+    subdivision    TEXT NOT NULL,           -- "(b)", "(j)(4)(i)": where in the note the list is
+    heading        TEXT NOT NULL,           -- the exception heading the note names, e.g. 9903.05.86
+    hts_prefix     TEXT NOT NULL,           -- digits of the listed code; '' for any code
+    entry          TEXT NOT NULL,           -- the listed code as printed, e.g. 0201.20.04
+    condition_text TEXT NOT NULL,           -- what the goods must also be; '' when the code alone decides
+    source_quote   TEXT NOT NULL            -- the note's words that make the exception
+);
+CREATE INDEX exemption_prefix ON exemption (hts_prefix);
+
+-- Which country-wide headings each exception heading removes ("the duties imposed by headings
+-- 9903.05.20–9903.05.84 shall not apply"), with ranges written out.
+CREATE TABLE exemption_lifts (
+    heading  TEXT NOT NULL,                 -- the exception heading
+    lifts    TEXT NOT NULL,                 -- a heading whose duty it removes
+    PRIMARY KEY (heading, lifts)
+);
+
+-- US imports by 6-digit HS code from one partner in one year (UN Comtrade, as the US reports them).
+CREATE TABLE code_trade (
+    partner    TEXT NOT NULL,               -- iso3
+    year       INTEGER NOT NULL,
+    hs6        TEXT NOT NULL,
+    value_usd  REAL NOT NULL,
+    PRIMARY KEY (partner, year, hs6)
+);
+
+-- The 16 WITS product groups by HS chapter, so that code-level trade adds up to the groups of
+-- the WITS tables the scenario starts from.
+CREATE TABLE wits_group (
+    first_chapter  TEXT NOT NULL,
+    last_chapter   TEXT NOT NULL,
+    product_group  TEXT NOT NULL
+);
+INSERT INTO wits_group VALUES
+    ('01', '05', 'Animal'), ('06', '15', 'Vegetable'), ('16', '24', 'Food Products'), ('25', '26', 'Minerals'),
+    ('27', '27', 'Fuels'), ('28', '38', 'Chemicals'), ('39', '40', 'Plastic or Rubber'),
+    ('41', '43', 'Hides and Skins'), ('44', '49', 'Wood'), ('50', '63', 'Textiles and Clothing'),
+    ('64', '67', 'Footwear'), ('68', '71', 'Stone and Glass'), ('72', '83', 'Metals'),
+    ('84', '85', 'Mach and Elec'), ('86', '89', 'Transportation'), ('90', '99', 'Miscellaneous');

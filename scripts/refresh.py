@@ -3,6 +3,7 @@
     python scripts/refresh.py              all datasets
     python scripts/refresh.py hts fedreg   only those
     python scripts/refresh.py chapters     HTS chapters 1 to 97 (about 5 MB)
+    python scripts/refresh.py notes        US notes 50 and 52 to chapter 99 (a 14 MB PDF)
 
 Each dataset is written with an entry in data/manifest.json: where it came from,
 when, how many records, and what could not be fetched. A failed fetch leaves the
@@ -19,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tariffatlas import countries, events                                # noqa: E402
 from tariffatlas.customs import rates                                   # noqa: E402
 from tariffatlas.paths import DATA, ROOT                                 # noqa: E402
-from tariffatlas.sources import fedreg, french, hts, http, imf, wits, worldbank  # noqa: E402
+from tariffatlas.sources import fedreg, french, hts, http, imf, notes, wits, worldbank  # noqa: E402
 from tariffatlas.store import US                                         # noqa: E402
 
 ATLAS = ROOT / "tariffatlas" / "web" / "static" / "vendor" / "countries-50m.json"
@@ -151,6 +152,20 @@ def refresh_chapters():
            release=release, licence="US government work")
 
 
+def refresh_notes():
+    """US notes 50 and 52 to chapter 99, cut out of the chapter 99 PDF (about 14 MB) and stored as text."""
+    release = hts.current_release(http.get_text(hts.RELEASE_LIST_URL))
+    text = notes.excerpt(notes.pdf_text(notes.fetch()))
+    chapter = json.loads((DATA / "hts" / "chapter99.json").read_text(encoding="utf-8"))
+    rows = notes.parse(text, {h["htsno"]: h["description"] for h in chapter["headings"]})
+    if len(rows) < 1000:
+        raise SystemExit("only %d list entries; refusing to replace the stored file" % len(rows))
+    (DATA / "hts" / "notes_50_52.txt").write_text(text, encoding="utf-8")
+    record("notes", source="USITC Harmonized Tariff Schedule, %s, chapter 99, US notes 50 and 52" % release["description"],
+           url=notes.PDF_URL, files=["data/hts/notes_50_52.txt"], records=len(rows), release=release,
+           licence="US government work")
+
+
 def refresh_fedreg(log=print):
     documents, failures = fedreg.fetch_collection(log=log, pause=0.05)
     if len(documents) < 50:
@@ -239,6 +254,7 @@ def refresh_events():
 
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "hts": refresh_hts, "chapters": refresh_chapters,
+         "notes": refresh_notes,
          "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events}
 
 

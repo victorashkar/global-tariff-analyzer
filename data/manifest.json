@@ -125,6 +125,22 @@
   ],
   "url": "https://data.imf.org/en/datasets/IMF.STA:IMTS"
  },
+ "notes": {
+  "files": [
+   "data/hts/notes_50_52.txt"
+  ],
+  "licence": "US government work",
+  "records": 10877,
+  "release": {
+   "description": "2026 HTS Revision 24",
+   "name": "2026HTSRev24",
+   "start": "2026-12-07",
+   "title": "Revision 24 (2026)"
+  },
+  "retrieved": "2026-12-09",
+  "source": "USITC Harmonized Tariff Schedule, 2026 HTS Revision 24, chapter 99, US notes 50 and 52",
+  "url": "https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099"
+ },
  "wits": {
   "files": [
    "data/wits/tariffs.csv",

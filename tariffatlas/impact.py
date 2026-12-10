@@ -12,6 +12,16 @@ Method: partial equilibrium with one demand elasticity. For each group
 with M imports before, t0 the old rate, d the extra rate that really applies
 (headline points times coverage), r the share of the duty that reaches the price
 paid, s the elasticity. Nothing here is a forecast of share prices or of policy.
+
+Coverage, the share of a group the duty reaches, comes from the exemption lists of US
+notes 50 and 52 where the group's trade is stored by HTS code (`cover_high` and
+`cover_low` on the group, see analysis.code_coverage):
+
+    coverage = cover_high - condition_met * (cover_high - cover_low)
+
+cover_high counts only the lists the code alone decides; cover_low also takes out the
+lists with a condition (civil aircraft, pharmaceutical use, USMCA). Groups without
+code-level trade fall back on the flat `coverage` assumption.
 """
 from dataclasses import asdict, dataclass
 
@@ -46,8 +56,14 @@ US_IMPORTS = {
         "complete. The low end is this project's assumption.", CAVALLO),
     "coverage": Range(
         0.50, 0.75, 1.00,
-        "Share of each group that is not exempt. The exemption lists are not modelled, so this is an "
-        "assumption with no source."),
+        "Share of a group that is not exempt, used only for groups with no trade stored by HTS code. There "
+        "the exemption lists cannot be matched to trade, so this is an assumption with no source."),
+    "condition_met": Range(
+        0.0, 0.5, 1.0,
+        "Share of the trade on a conditional exemption list (civil aircraft, pharmaceutical use, named "
+        "articles, goods of Canada or Mexico entered free under USMCA) that meets the condition and is "
+        "claimed. The notes say what qualifies, not how much does: the whole range is possible and the "
+        "centre is its midpoint, an assumption with no source."),
 }
 US_EXPORTS = {
     "elasticity": Range(
@@ -92,12 +108,19 @@ def group_effect(imports, old_rate, extra_rate, elasticity, pass_through, covera
             "triangle": 0.5 * rise * (1 - quantity)}
 
 
-def total_effect(groups, elasticity, pass_through, coverage):
-    """Sum over groups: [{"imports", "old_rate", "extra_rate"}]."""
+def group_coverage(group, coverage, condition_met):
+    """Coverage of one group: from its code-level shares when it has them, else the flat assumption."""
+    if "cover_high" not in group:
+        return coverage
+    return group["cover_high"] - condition_met * (group["cover_high"] - group["cover_low"])
+
+
+def total_effect(groups, elasticity, pass_through, coverage, condition_met=0.5):
+    """Sum over groups: [{"imports", "old_rate", "extra_rate"}, optionally "cover_high" and "cover_low"]."""
     total = {name: 0.0 for name in OUTPUTS}
     for g in groups:
         effect = group_effect(g["imports"], g["old_rate"], g["extra_rate"],
-                              elasticity, pass_through, coverage)
+                              elasticity, pass_through, group_coverage(g, coverage, condition_met))
         for name in OUTPUTS:
             total[name] = total[name] + effect[name]
     return total

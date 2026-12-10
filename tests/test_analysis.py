@@ -32,6 +32,9 @@ class FakeStore:
     def economy_figure(self, iso3, field):
         return {"value": self.gdp} if self.gdp else None
 
+    def code_trade_year(self, iso3):
+        return None                 # no trade by HTS code: the flat coverage assumption applies
+
 
 def table(reporter, partner, *rows):
     return Table(reporter, partner, 2023, {r["group"]: r for r in rows}, "url")

@@ -67,9 +67,28 @@ def excepted_groups(heading):
                       "section 232 duties instead" % number}
 
 
-def build_groups(table, kind, points, excepted=None):
-    """(groups for the model, [(group, reason)] left out)."""
-    excepted = excepted or {}
+def code_coverage(store, iso3, heading):
+    """{product group: shares} of the heading's reach, from US imports by HTS code and notes 50 and 52.
+
+    For each WITS group with code-level trade: cover_high, the share left once the lists that the
+    code alone decides are taken out, and cover_low, the share left if every conditional list
+    (civil aircraft, pharmaceutical use, USMCA) were met as well. {} when no trade is stored.
+    """
+    year = store.code_trade_year(iso3)
+    if heading is None or year is None:
+        return {}
+    out = {}
+    for group, trade, listed, conditional in store.book.exempt_trade(iso3, year, heading["htsno"]):
+        if trade > 0:
+            high = 1 - listed / trade
+            out[group] = {"cover_high": high, "cover_low": max(0.0, high - conditional / trade),
+                          "code_trade": trade, "code_year": year}
+    return out
+
+
+def build_groups(table, kind, points, excepted=None, cover=None):
+    """(groups for the model, [(group, reason)] left out). cover: code_coverage, by group."""
+    excepted, cover = excepted or {}, cover or {}
     groups, skipped = [], []
     for row in table.products():
         rate, measure = usable_rate(row)
@@ -83,7 +102,7 @@ def build_groups(table, kind, points, excepted=None):
             extra = impact.effective_extra(points, kind, rate)
             groups.append({"group": row["group"], "imports": row["import_kusd"] * 1000,
                            "old_rate": rate / 100, "extra_rate": extra / 100,
-                           "extra_points": extra, "measure": measure})
+                           "extra_points": extra, "measure": measure, **cover.get(row["group"], {})})
     return groups, skipped
 
 
@@ -132,14 +151,19 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000):
            "exceptions": named_exceptions(store, iso3) if heading else [],
            "other_headings": [h for h in store.country_wide(iso3) if h is not heading],
            "retaliation": retaliation, "imports": None, "exports": None, "problems": [],
-           "disclaimer": DISCLAIMER, "exposure_share_gdp": None, "lost_share_gdp": None}
+           "disclaimer": DISCLAIMER, "exposure_share_gdp": None, "lost_share_gdp": None,
+           "code_level": None, "coverage_basis": None}
     if iso3 == US:
         out["problems"].append("The United States does not charge tariffs on itself.")
         return dict(out, industries=[])
 
     inbound, outbound = store.table(US, iso3), store.table(iso3, US)
     if inbound is not None and inbound.has_rates:
-        groups, skipped = build_groups(inbound, kind, points, excepted_groups(heading))
+        listed_by = default_heading(store, iso3)
+        out["coverage_basis"] = listed_by
+        cover = code_coverage(store, iso3, listed_by)
+        out["code_level"] = next(iter(cover.values()))["code_year"] if cover else None
+        groups, skipped = build_groups(inbound, kind, points, excepted_groups(heading), cover)
         out["imports"] = dict(run(groups, impact.US_IMPORTS, draws), skipped=skipped,
                               citation=store.citation(inbound))
         gdp = store.economy_figure(iso3, "gdp_usd")

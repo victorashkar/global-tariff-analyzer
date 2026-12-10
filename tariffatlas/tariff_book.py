@@ -1,4 +1,5 @@
-"""The US tariff schedule, chapters 1 to 97, in an SQLite database built in memory at start.
+"""The US tariff schedule, chapters 1 to 97, in an SQLite database built in memory at start,
+with the goods lists of US notes 50 and 52 to chapter 99 and US imports by 6-digit code.
 
 The tables and every query are plain SQL files in `tariffatlas/sql/`; this module only
 loads the stored rows and runs those files. Nothing is written to disk.
@@ -66,6 +67,22 @@ def joined_lines(rows):
 
 
 @dataclass(frozen=True)
+class Exemption:
+    """One entry of a goods list in US note 50 or 52."""
+    note: str
+    subdivision: str
+    heading: str
+    hts_prefix: str
+    entry: str
+    condition_text: str
+    source_quote: str
+
+    @property
+    def where(self):
+        return "U.S. note %s%s to chapter 99" % (self.note, self.subdivision)
+
+
+@dataclass(frozen=True)
 class Line:
     code: str
     htsno: str
@@ -128,6 +145,33 @@ class TariffBook:
     def special_for(self, code, iso3):
         """[(program, rate, name)] of the agreements whose partner list holds this origin."""
         return self._rows("special_for_origin.sql", code=digits(code), iso3=iso3)
+
+    def add_exemptions(self, rows):
+        """rows from sources.notes.parse."""
+        with self.lock, self.connection:
+            self.connection.executemany(
+                "INSERT INTO exemption VALUES (:note, :subdivision, :heading, :hts_prefix, :entry, :condition_text, "
+                ":source_quote)", rows)
+            self.connection.executemany("INSERT OR IGNORE INTO exemption_lifts VALUES (?, ?)",
+                                        [(row["heading"], lifted) for row in rows for lifted in row["lifts"]])
+
+    def add_trade(self, rows):
+        """rows: {partner, year, hs6, value_usd}."""
+        with self.lock, self.connection:
+            self.connection.executemany(
+                "INSERT INTO code_trade VALUES (:partner, :year, :hs6, :value_usd)", rows)
+
+    def exemptions(self, code, heading):
+        """[Exemption] whose list holds this code and whose heading removes `heading`; unconditional first."""
+        return [Exemption(*row) for row in self._rows("exemptions_for_code.sql", code=digits(code), heading=heading)]
+
+    def exemptions_of(self, heading, code=""):
+        """[Exemption] of one exception heading: the entry holding the code if there is one, else any entry."""
+        return [Exemption(*row) for row in self._rows("exemptions_of_heading.sql", heading=heading, code=digits(code))]
+
+    def exempt_trade(self, partner, year, heading):
+        """[(product group, trade, listed, conditional)] in dollars; see exempt_trade.sql."""
+        return self._rows("exempt_trade.sql", partner=partner, year=year, heading=heading)
 
     def counts(self):
         names = ("lines", "statistical_lines", "rate_lines", "special_rates")
