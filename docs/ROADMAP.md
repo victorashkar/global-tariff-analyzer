@@ -6,7 +6,6 @@ its tests and its part of HOW_IT_WORKS.md.
 ## 1. Data the results wait for
 - Read the exemption lists in the US notes (notes 50 and 52). They replace the coverage assumption and settle the
   exceptions of single countries (9903.05.93 for Canada and the like), which make some scenarios much too large today.
-- HTS chapters 1 to 97, so that the ordinary rate is looked up by code and not typed in.
 - The annexes of long Federal Register documents, now cut at 24,000 characters.
 - Dated snapshots of each refresh, and what changed between two dates.
 - WITS bound rates and the share of duty-free lines (the distance between bound and applied rates is room to raise them).
@@ -38,7 +37,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
-Recorded US imports by partner, 2022 to 2025, from the IMF. Shipment worksheets, batches, origins, break-even prices, kept versions and worked example. Antidumping and
+HTS chapters 1 to 97 in SQLite: the ordinary rate, its unit and the agreement rates looked up by code on the shipment
+form and in files, with the 8-digit parent's rate for a 10-digit line and column 2 for Cuba, North Korea, Russia and
+Belarus. Recorded US imports by partner, 2022 to 2025, from the IMF. Shipment worksheets, batches, origins, break-even prices, kept versions and worked example. Antidumping and
 countervailing deposits, informal entries with the fiscal 2027 fees, first-sale value, and drawback following each
 proclamation's quoted rule. Regional value content by four methods under USMCA, KORUS and CAFTA-DR, with a worked
 example. Diversion with a duty on the other origins, and every origin under its own duty at once. The optimal tariff,

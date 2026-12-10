@@ -4,6 +4,12 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The shipment form and shipment files take an HTS code (chapters 1 to 97, 2026 HTS Revision 24). The ordinary rate,
+  its unit of quantity and the origin's agreement rates are looked up and cited; a 10-digit line takes the rate of
+  its 8-digit line, and Cuba, North Korea, Russia and Belarus pay column 2. A typed rate still works and the
+  worksheet says which was used. The synthetic sample now gives codes instead of rates.
+  `python scripts/refresh.py chapters` downloads the schedule again.
+
 - The README has two new sections: "What I learned", with the figures from this code behind each lesson, and
   "Next steps", the six most useful items from the roadmap.
 - A shipments file with a NUL byte in its first line (a binary or UTF-16 file) now gets a message on the page; it

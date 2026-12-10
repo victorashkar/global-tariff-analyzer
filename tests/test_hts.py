@@ -64,3 +64,27 @@ def test_only_full_headings_are_kept_and_markup_is_removed():
     rows = hts.parse(json.dumps(items), NAMES)
     assert [(r["htsno"], r["description"], r["countries"]) for r in rows] == [
         ("9903.01.78", "Articles the product of Japan", ["JPN"])]
+
+
+def test_chapter_rows_keep_unnumbered_headings_and_drop_chapters_98_and_99():
+    text = json.dumps([
+        {"htsno": "0101", "indent": "0", "description": "Live horses:", "units": [], "general": "", "special": "",
+         "other": "", "footnotes": []},
+        {"htsno": "", "indent": "1", "description": "Horses:", "units": [], "general": "", "special": "", "other": ""},
+        {"htsno": "0101.30.00.00", "indent": "1", "description": "Asses", "units": ["No."], "general": "6.8% ",
+         "special": "Free (A+,AU)", "other": "15%"},
+        {"htsno": "9802.00.40", "indent": "1", "description": "Repairs", "units": [], "general": "x", "special": "",
+         "other": ""}])
+    rows = hts.parse_chapters(text)
+    assert [r["htsno"] for r in rows] == ["0101", "", "0101.30.00.00"]
+    assert rows[2] == {"htsno": "0101.30.00.00", "indent": 1, "description": "Asses", "units": ["No."],
+                       "general": "6.8%", "special": "Free (A+,AU)", "other": "15%"}
+
+
+def test_the_current_release_and_its_start_date():
+    text = json.dumps([{"name": "2026HTSRev23", "description": "2026 HTS Revision 23", "title": "Revision 23 (2026)",
+                        "status": "archived", "releaseStartDate": "11/20/2026"},
+                       {"name": "2026HTSRev24", "description": "2026 HTS Revision 24", "title": "Revision 24 (2026)",
+                        "status": "current", "releaseStartDate": "12/07/2026"}])
+    assert hts.current_release(text) == {"name": "2026HTSRev24", "description": "2026 HTS Revision 24",
+                                         "title": "Revision 24 (2026)", "start": "2026-12-07"}

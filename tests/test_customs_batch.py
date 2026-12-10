@@ -53,3 +53,13 @@ def test_a_row_with_a_value_under_a_blank_column_name_is_still_reported(store):
     assessed, rejected = batch.assess_file(store, "origin,price,rate,,\nCHN,1000,Free,,\nJPN,1000,Free,x,\n")
     assert [a.line for a in assessed] == [2]
     assert [(r.line, r.problems) for r in rejected] == [(3, ["The row has a value in a column with no name."])]
+
+
+def test_a_file_with_codes_instead_of_rates(store):
+    """Asses 6.8% of 10,000 = 680; clementines 1.9¢/kg x 2,000 kg = 38; a code that does not exist is listed."""
+    raw = ("reference,origin,price,hts,quantity,transport\nA,JPN,10000,0101.30.00.00,,air\n"
+           "B,MEX,4000,0805.22.00.00,2000,land\nC,CHN,100,0101.99.99.99,,air\n")
+    assessed, rejected = batch.assess_file(store, raw)
+    duty = {a.reference: a.result.part("duty") for a in assessed}
+    assert duty == {"A": 680, "B": 38}
+    assert rejected[0].reference == "C" and rejected[0].problems[0].startswith("HTS code:")

@@ -1,4 +1,4 @@
-"""USITC Harmonized Tariff Schedule, subchapter III of chapter 99 (headings 9903).
+"""USITC Harmonized Tariff Schedule: chapter 99 headings 9903, and chapters 1 to 97.
 
 Chapter 99 holds the extra US duties that sit on top of the ordinary rate. The
 schedule is free text, so this module turns each heading into: which countries it
@@ -6,6 +6,9 @@ names, what kind of rate it sets, and how many percentage points.
 
 Being printed in the schedule does not prove a duty is collected: headings of ended
 programmes stay in the book. `programs.py` adds that status, with evidence.
+
+Chapters 1 to 97 are kept close to how the export prints them (one line per row, the
+rate columns as text); `tariff_book.py` loads them into SQLite.
 """
 import html
 import json
@@ -15,6 +18,10 @@ from . import http
 
 EXPORT_URL = "https://hts.usitc.gov/reststop/exportList?from=9903&to=9904&format=JSON&styles=false"
 RELEASE_URL = "https://hts.usitc.gov/reststop/currentRelease"
+RELEASE_LIST_URL = "https://hts.usitc.gov/reststop/releaseList"
+# One request returns every line of chapters 1 to 97 (heading 0101 up to, not including, 9800).
+CHAPTERS_URL = "https://hts.usitc.gov/reststop/exportList?from=0101&to=9800&format=JSON&styles=false"
+CHAPTER_FIELDS = ("htsno", "indent", "description", "units", "general", "special", "other")
 PUBLIC_URL = "https://hts.usitc.gov/search?query="
 
 # Names the schedule uses that differ from the map's country names.
@@ -110,3 +117,40 @@ def parse(text, map_names):
 def fetch(map_names, **kwargs):
     release = json.loads(http.get_text(RELEASE_URL, **kwargs))
     return release, parse(http.get_text(EXPORT_URL, **kwargs), map_names)
+
+
+def parse_chapters(text):
+    """Rows of chapters 1 to 97 with only the fields the book uses, text cleaned, in the export's order.
+
+    Rows without a number are kept: they are the unnumbered headings ("Horses:") that the
+    description of the lines under them needs.
+    """
+    rows = []
+    for item in json.loads(text):
+        number = (item.get("htsno") or "").strip()
+        if number and not re.fullmatch(r"\d{4}(\.\d\d){0,3}", number):
+            continue
+        if number and not "01" <= number[:2] <= "97":
+            continue
+        rows.append({"htsno": number, "indent": int(item.get("indent") or 0),
+                     "description": clean(item.get("description")),
+                     "units": [clean(u) for u in item.get("units") or [] if clean(u)],
+                     "general": clean(item.get("general")), "special": clean(item.get("special")),
+                     "other": clean(item.get("other"))})
+    return rows
+
+
+def current_release(text):
+    """{name, description, title, start} of the release marked current in the release list."""
+    for item in json.loads(text):
+        if item.get("status") == "current":
+            start = item.get("releaseStartDate") or item.get("date") or ""
+            month, day, year = start.split("/")
+            return {"name": item["name"], "description": item["description"], "title": item["title"],
+                    "start": "%s-%s-%s" % (year, month, day)}
+    raise ValueError("the release list marks no release as current")
+
+
+def fetch_chapters(**kwargs):
+    release = current_release(http.get_text(RELEASE_LIST_URL, **kwargs))
+    return release, parse_chapters(http.get_text(CHAPTERS_URL, **kwargs))

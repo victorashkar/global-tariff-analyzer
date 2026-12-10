@@ -7,17 +7,23 @@ producer's middleman, so other origins drop both.
 """
 from dataclasses import replace
 
+from . import rates
 from .entry import assess
 from .stacking import StackingError
 
 TOLERANCE = 0.005
 
 
-def from_origin(entry, origin, **changes):
-    """The same shipment made in `origin`; deposits and the first sale stay only on the entry's own origin."""
+def from_origin(entry, origin, book=None, **changes):
+    """The same shipment made in `origin`; deposits and the first sale stay only on the entry's own origin.
+
+    A rate looked up by code is looked up again, since column 2 origins pay another rate."""
     if origin != entry.origin:
         changes.update(antidumping=0.0, countervailing=0.0,
                        sale=replace(changes.get("sale", entry.sale), first_sale=None))
+        if entry.schedule is not None and book is not None:
+            rate, schedule = rates.lookup(book, entry.schedule.code, origin)
+            changes.update(schedule=schedule, **({"rate": rate} if entry.rate_from == "schedule" else {}))
     return replace(entry, origin=origin, **changes)
 
 
@@ -30,8 +36,8 @@ def compare(store, entry, origins):
     rows = []
     for origin in dict.fromkeys(o for o in origins if o != "USA"):
         try:
-            rows.append((origin, assess(store, from_origin(entry, origin)), ""))
-        except StackingError as exc:
+            rows.append((origin, assess(store, from_origin(entry, origin, getattr(store, "book", None))), ""))
+        except (StackingError, rates.RateError) as exc:
             rows.append((origin, None, str(exc)))
     return sorted(rows, key=lambda row: (row[1] is None, row[1].owed if row[1] else 0, row[0]))
 
@@ -42,7 +48,8 @@ def break_even_price(store, entry, origin, target):
     and the fee's floor and cap rule out one formula. Whole-dollar values leave steps of cents.
     """
     def landed(price):
-        return assess(store, from_origin(entry, origin, sale=replace(entry.sale, price=price))).landed_cost
+        return assess(store, from_origin(entry, origin, getattr(store, "book", None),
+                                         sale=replace(entry.sale, price=price))).landed_cost
 
     inside = entry.sale.freight + entry.sale.insurance if entry.sale.terms in ("CFR", "CIF") else 0.0
     low, high = inside + 1.0, max(target, inside + 1.0)

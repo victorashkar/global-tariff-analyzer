@@ -9,6 +9,7 @@ stored copies are committed, so the tests and the app run offline.
 | World Bank WITS, country profile tables (UNCTAD TRAINS / WTO IDB tariffs): applied and MFN rates and imports by product group | https://wits.worldbank.org | World Bank terms of use; cite WITS | 2026-12-01 | 11,676 | `data/wits/tariffs.csv`, `data/wits/gaps.csv` |
 | World Bank WITS country metadata | https://wits.worldbank.org/API/V1/wits/datasource/tradestats-tariff/country/ALL | World Bank terms of use; cite WITS | 2026-12-01 | 235 | `data/countries.csv` |
 | USITC Harmonized Tariff Schedule, 2026 Revision 23, headings 9903 (chapter 99) | https://hts.usitc.gov/reststop/exportList?from=9903&to=9904&format=JSON&styles=false | US government work | 2026-12-01 | 637 | `data/hts/chapter99.json` |
+| USITC Harmonized Tariff Schedule, 2026 Revision 24 (in effect from 2026-12-07), chapters 1 to 97: every line with its unit of quantity and its general, special and column 2 rates | https://hts.usitc.gov/reststop/exportList?from=0101&to=9800&format=JSON&styles=false | US government work | 2026-12-09 | 26,246 lines | `data/hts/chapters.jsonl` |
 | Federal Register API: presidential documents naming the HTS, section 232 and section 301 notices since 20 January 2025 | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-01 | 125 | `data/federal_register/documents.jsonl` |
 | World Bank World Development Indicators: GDP and goods exports | https://api.worldbank.org/v2/ | CC BY 4.0 | 2026-12-01 | 235 | `data/worldbank/economy.csv` |
 | IMF International Trade in Goods (IMTS): US imports from each partner, yearly, 2022 to 2025 | https://data.imf.org/en/datasets/IMF.STA:IMTS (query: https://api.imf.org/external/sdmx/2.1/data/IMF.STA,IMTS/USA.MG_CIF_USD..A?startPeriod=2022) | IMF terms for statistical data: reuse and redistribution allowed with the citation "Source: International Monetary Fund, International Trade in Goods (IMTS)" ([terms](https://www.imf.org/en/About/copyright-and-terms)); commercial reuse needs the IMF's permission | 2026-12-03 | 819 | `data/imf/us_imports.csv` |
@@ -33,6 +34,24 @@ app computes changes and shares from it and says so on the page.
 - North Korea has no figure for 2023.
 - The world total includes goods not assigned to a country: $181.5 million in 2024 and $90.6 million in 2025.
 
+## The tariff schedule, chapters 1 to 97
+
+`python scripts/refresh.py chapters` sends two requests: the release list (for the name and start date of the
+current release) and one export of every line from heading 0101 up to chapter 98. It stores one JSON line per row
+(4.9 MB), keeping the text of the rate columns as printed and the unnumbered headings ("Horses:") that the lines
+under them need for their description. At start the app loads the file into an SQLite database in memory; the
+tables and queries are the `.sql` files in `tariffatlas/sql/`.
+
+- 26,246 numbered lines, of which 19,831 are 10-digit statistical lines; 11,414 lines print a general rate.
+- 229 of those 11,414 general rates are written in a way the duty reader does not compute (for example "1.4606¢/kg
+  less 0.020668¢/kg for each degree under 100 degrees", "5¢/kg on contents and container", or "the rate applicable
+  to each garment in the ensemble"). A code that leads to one of them gets a message asking for the rate to be typed.
+- The chapter 99 file is from Revision 23 and the chapters from Revision 24: each was current on its retrieval date,
+  and the worksheet cites each one separately.
+- Which countries belong to which free trade agreement (to find, say, Mexico's rate under USMCA) is typed by hand in
+  `tariffatlas/sql/programs.sql`. The long beneficiary lists of GSP, AGOA and the Caribbean Basin programs are not
+  stored, so the worksheet does not say whether an origin qualifies for them.
+
 ## Typed by hand
 
 - `data/programs.json` gives each tariff action (a group of chapter 99 headings) a status: in force, ended or
@@ -56,5 +75,6 @@ publishes single importers' entries, and the benchmark needs returns with a know
 
 - WITS: 49 of 235 countries and territories have no table of rates charged on all partners; each gap and its reason
   is in `data/wits/gaps.csv` and on the "Sources and gaps" page.
+- HTS chapters 1 to 97: 229 of 11,414 general rates are not computed (see above); their lines are still found.
 - HTS: the rate text of 65 of 637 chapter 99 headings could not be read into a number; they are listed, not used.
 - Federal Register: 21 long documents are cut at 24,000 characters, before their annexes.

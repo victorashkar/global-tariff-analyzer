@@ -27,6 +27,9 @@ class Entry:
     antidumping: float = 0.0              # cash deposit rates of the producer, fractions of entered value
     countervailing: float = 0.0
     entry_type: str = "formal"
+    schedule: rates.ScheduleRate = None   # the HTS line the rate was looked up on, when a code was given
+    rate_from: str = "typed"              # "typed" or "schedule": which rate the worksheet uses
+    overridden: rates.DutyRate = None     # the schedule's rate, when a typed rate was used instead
 
     def __post_init__(self):
         if self.origin == "USA":
@@ -100,7 +103,7 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
     ordinary = entry.rate.duty(value, entry.quantity)
     percent = 100 * entry.rate.equivalent(value, entry.quantity)
     steps.append(Step("duty", "Ordinary duty (%s)" % entry.rate.kind, ordinary_rule(entry, value, percent),
-                      round(ordinary, 2)))
+                      round(ordinary, 2), entry.schedule.url if entry.schedule else ""))
     for layer in stacking.layers(store, entry.origin, percent, entry.product_lists, entry.exception,
                                  entry.two_headings):
         heading = layer.heading
@@ -118,7 +121,7 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
     steps.append(Step("fee", "Harbor maintenance fee",
                       "0.125% of value" if entry.transport == "ocean" else "ocean cargo only",
                       fees.harbor_maintenance(value, entry.transport), fees.HMF_RULE))
-    notes = notes_for(entry, value, schedule)
+    notes = rate_notes(entry) + notes_for(entry, value, schedule)
     result = Assessment(entry, value, steps, valuation.delivered_cost_before_duty(entry.sale), notes)
     if entry.sale.first_sale is not None:
         notes.insert(0, first_sale_note(result, assess(store, replace(entry, sale=replace(entry.sale, first_sale=None)),
@@ -133,7 +136,40 @@ def first_sale_note(first, last):
                 format(last.entered_value, ","), format(last.owed, ",.2f"), format(last.owed - first.owed, ",.2f")))
 
 
+def rate_source(entry):
+    """Which rate the worksheet uses, and where it comes from."""
+    line = entry.schedule
+    if line is None:
+        return "rate typed in"
+    if entry.rate_from == "typed":
+        return "rate typed in, used instead of the %s rate of HTS %s" % (line.text, line.code)
+    return line.rule()
+
+
+def rate_notes(entry):
+    line = entry.schedule
+    if line is None:
+        return []
+    notes = ["HTS %s: %s. Unit of quantity: %s." % (
+        line.code, line.line.full_description, line.line.unit or "given on the 10-digit lines")]
+    if line.inherited:
+        notes.append("The rate is printed on the 8-digit line %s; the last two digits of %s are for statistics "
+                     "and do not change the duty." % (line.rate_line.htsno, line.code))
+    if line.column == "column 2":
+        notes.append("Goods of %s pay the column 2 rate, the rate for countries without normal trade relations."
+                     % rates.COLUMN_2[entry.origin])
+    for program, rate, name in line.agreements:
+        notes.append("Under %s (%s) this line prints %s. That rate needs proof that the goods originate under the "
+                     "agreement's rules; the worksheet does not use it unless you type it as the rate." % (
+                         name, program, rate))
+    return notes
+
+
 def ordinary_rule(entry, value, percent):
+    return "%s: %s" % (rate_source(entry), duty_sum(entry, value, percent))
+
+
+def duty_sum(entry, value, percent):
     rate, parts = entry.rate, []
     if rate.specific:
         parts.append("$%.4g x %g %s" % (rate.specific, entry.quantity, rate.unit))

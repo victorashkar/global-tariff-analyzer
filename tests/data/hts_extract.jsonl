@@ -1,0 +1,216 @@
+{"htsno":"0101","indent":0,"description":"Live horses, asses, mules and hinnies:","units":[],"general":"","special":"","other":""}
+{"htsno":"","indent":1,"description":"Horses:","units":[],"general":"","special":"","other":""}
+{"htsno":"0101.21.00","indent":2,"description":"Purebred breeding animals","units":[],"general":"Free","special":"","other":"Free"}
+{"htsno":"0101.21.00.10","indent":3,"description":"Males","units":["No."],"general":"","special":"","other":""}
+{"htsno":"0101.21.00.20","indent":3,"description":"Females","units":["No."],"general":"","special":"","other":""}
+{"htsno":"0101.29.00","indent":2,"description":"Other","units":[],"general":"Free","special":"","other":"20%"}
+{"htsno":"0101.29.00.10","indent":3,"description":"Imported for immediate slaughter","units":["No."],"general":"","special":"","other":""}
+{"htsno":"0101.29.00.90","indent":3,"description":"Other","units":["No."],"general":"","special":"","other":""}
+{"htsno":"0101.30.00.00","indent":1,"description":"Asses","units":["No."],"general":"6.8%","special":"Free (A+,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"15%"}
+{"htsno":"0101.90","indent":1,"description":"Other:","units":[],"general":"","special":"","other":""}
+{"htsno":"0101.90.30.00","indent":2,"description":"Imported for immediate slaughter","units":["No."],"general":"Free","special":"","other":"Free"}
+{"htsno":"0101.90.40.00","indent":2,"description":"Other","units":["No."],"general":"4.5%","special":"Free (A+,AU,BH,CL,CO,D,E, IL,JO,KR,MA,OM,P,PA,PE,S, SG)","other":"20%"}
+{"htsno":"0709","indent":0,"description":"Other vegetables, fresh or chilled:","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.20","indent":1,"description":"Asparagus:","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.20.10","indent":2,"description":"Not reduced in size, entered during the period from September 15 to November 15, inclusive, in any year, and transported to the United States by air","units":[],"general":"5%","special":"Free (A,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"50%"}
+{"htsno":"0709.20.10.10","indent":3,"description":"White","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.20.10.90","indent":3,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.20.90","indent":2,"description":"Other","units":[],"general":"21.3%","special":"Free (A+,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"50%"}
+{"htsno":"0709.20.90.10","indent":3,"description":"White","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"","indent":3,"description":"Other:","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.20.90.40","indent":4,"description":"Certified organic","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.20.90.70","indent":4,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.30","indent":1,"description":"Eggplants (aubergines):","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.30.20","indent":2,"description":"If entered during the period from April 1 to November 30, inclusive, in any year","units":[],"general":"2.6¢/kg","special":"Free (A,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"3.3¢/kg"}
+{"htsno":"0709.30.20.20","indent":3,"description":"Chinese","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.30.20.40","indent":3,"description":"Italian","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.30.20.60","indent":3,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.30.40","indent":2,"description":"Other","units":[],"general":"1.9¢/kg","special":"Free (A,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"3.3¢/kg"}
+{"htsno":"0709.30.40.20","indent":3,"description":"Chinese","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.30.40.40","indent":3,"description":"Italian","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.30.40.60","indent":3,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.40","indent":1,"description":"Celery other than celeriac:","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.40.20.00","indent":2,"description":"Reduced in size","units":["kg"],"general":"14.9%","special":"Free (AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"35%"}
+{"htsno":"","indent":2,"description":"Other:","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.40.40","indent":3,"description":"If imported and entered during the period from April 15 to July 31, inclusive, in any year","units":[],"general":"0.25¢/kg","special":"Free (A,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"4.4¢/kg"}
+{"htsno":"0709.40.40.20","indent":4,"description":"Certified organic","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.40.40.40","indent":4,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.40.60","indent":3,"description":"Other","units":[],"general":"1.9¢/kg","special":"Free (AU,BH, CL,CO,D,E,IL, JO,KR,MA, OM,P,PA,PE,S,SG)","other":"4.4¢/kg"}
+{"htsno":"0709.40.60.20","indent":4,"description":"Certified organic","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.40.60.40","indent":4,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"","indent":1,"description":"Mushrooms and truffles:","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.51.01","indent":2,"description":"Mushrooms of the genus Agaricus","units":[],"general":"8.8¢/kg + 20%","special":"Free (A+,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"22¢/kg + 45%"}
+{"htsno":"0709.51.01.10","indent":3,"description":"Certified organic","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.51.01.50","indent":3,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.52.05.00","indent":2,"description":"Mushrooms of the genus Boletus","units":["kg"],"general":"8.8¢/kg + 20%","special":"Free (A+,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"22¢/kg + 45%"}
+{"htsno":"0709.53.00.00","indent":2,"description":"Mushrooms of the genus Cantharellus","units":["kg"],"general":"8.8¢/kg + 20%","special":"Free (A+,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"22¢/kg + 45%"}
+{"htsno":"0709.54.00.00","indent":2,"description":"Shiitake (Lentinus edodes)","units":["kg"],"general":"8.8¢/kg + 20%","special":"Free (A+,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"22¢/kg + 45%"}
+{"htsno":"0709.55.00.00","indent":2,"description":"Matsutake (Tricholoma matsutake, Tricholoma magnivelare, Tricholoma anatolicum, Tricholoma dulciolens, Tricholoma caligatum)","units":["kg"],"general":"8.8¢/kg + 20%","special":"Free (A+,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"22¢/kg + 45%"}
+{"htsno":"0709.56.00.00","indent":2,"description":"Truffles (Tuber spp.)","units":["kg"],"general":"Free","special":"","other":"Free"}
+{"htsno":"0709.59","indent":2,"description":"Other:","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.59.11.00","indent":3,"description":"Truffles","units":["kg"],"general":"Free","special":"","other":"Free"}
+{"htsno":"0709.59.91.00","indent":3,"description":"Other","units":["kg"],"general":"8.8¢/kg + 20%","special":"Free (A+,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"22¢/kg + 45%"}
+{"htsno":"0709.60","indent":1,"description":"Fruits of the genus Capsicum (peppers) or of the genus Pimenta (e.g., allspice):","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.60.20","indent":2,"description":"Chili peppers","units":[],"general":"4.4¢/kg","special":"Free (A,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"5.5¢/kg"}
+{"htsno":"0709.60.20.10","indent":3,"description":"Greenhouse","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"","indent":3,"description":"Other:","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.60.20.20","indent":4,"description":"Jalapeno","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.20.30","indent":4,"description":"Mini sweet peppers","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.20.40","indent":4,"description":"Anaheim","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.20.50","indent":4,"description":"Poblano","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.20.60","indent":4,"description":"Serrano","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.20.70","indent":4,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40","indent":2,"description":"Other","units":[],"general":"4.7¢/kg","special":"Free (A,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"5.5¢/kg"}
+{"htsno":"","indent":3,"description":"Greenhouse:","units":[],"general":"","special":"","other":""}
+{"htsno":"","indent":4,"description":"Sweet bell-type peppers (Capsicum annum):","units":[],"general":"","special":"","other":""}
+{"htsno":"","indent":5,"description":"Certified organic:","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.05","indent":6,"description":"Green","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.07","indent":6,"description":"Red","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.09","indent":6,"description":"Yellow","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.11","indent":6,"description":"Orange","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.13","indent":6,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"","indent":5,"description":"Other:","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.17","indent":6,"description":"Green","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.22","indent":6,"description":"Red","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.27","indent":6,"description":"Yellow","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.32","indent":6,"description":"Orange","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.37","indent":6,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.55","indent":4,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"","indent":3,"description":"Other:","units":[],"general":"","special":"","other":""}
+{"htsno":"","indent":4,"description":"Sweet bell-type peppers (Capsicum annum):","units":[],"general":"","special":"","other":""}
+{"htsno":"","indent":5,"description":"Certified organic:","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.60","indent":6,"description":"Green","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.63","indent":6,"description":"Red","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.66","indent":6,"description":"Yellow","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.69","indent":6,"description":"Orange","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.72","indent":6,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"","indent":5,"description":"Other:","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.74","indent":6,"description":"Of a kind for processing as described in statistical note 3 to this chapter","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"","indent":6,"description":"Other:","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.78","indent":7,"description":"Green","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.81","indent":7,"description":"Red","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.84","indent":7,"description":"Yellow","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.87","indent":7,"description":"Orange","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.91","indent":7,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.60.40.95","indent":4,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.70.00","indent":1,"description":"Spinach, New Zealand spinach and orache spinach (garden spinach)","units":[],"general":"20%","special":"Free (A+,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"50%"}
+{"htsno":"0709.70.00.10","indent":2,"description":"Certified organic","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.70.00.50","indent":2,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"","indent":1,"description":"Other:","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.91.00.00","indent":2,"description":"Globe artichokes","units":["kg"],"general":"11.3%","special":"Free (A,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"50%"}
+{"htsno":"0709.92.00.00","indent":2,"description":"Olives","units":["kg"],"general":"8.8¢/kg","special":"Free (A+,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"11¢/kg"}
+{"htsno":"0709.93","indent":2,"description":"Pumpkins, squash and gourds (Cucurbita spp.):","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.93.10.00","indent":3,"description":"Pumpkins","units":["kg"],"general":"11.3%","special":"Free (A,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"50%"}
+{"htsno":"0709.93.20","indent":3,"description":"Squash","units":[],"general":"1.5¢/kg","special":"Free (A,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"4.4¢/kg"}
+{"htsno":"","indent":4,"description":"Certified organic:","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.93.20.20","indent":5,"description":"Zucchini","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.93.20.22","indent":5,"description":"Butternut","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.93.20.25","indent":5,"description":"Grey","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.93.20.28","indent":5,"description":"Spaghetti","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.93.20.30","indent":5,"description":"Yellow straightneck","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.93.20.32","indent":5,"description":"Kabocha","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.93.20.35","indent":5,"description":"Acorn","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.93.20.38","indent":5,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"","indent":4,"description":"Other:","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.93.20.55","indent":5,"description":"Zucchini","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.93.20.60","indent":5,"description":"Butternut","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.93.20.65","indent":5,"description":"Grey","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.93.20.70","indent":5,"description":"Spaghetti","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.93.20.75","indent":5,"description":"Yellow straightneck","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.93.20.80","indent":5,"description":"Kabocha","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.93.20.85","indent":5,"description":"Acorn","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.93.20.90","indent":5,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.93.30.00","indent":3,"description":"Gourds (Cucurbita spp.)","units":["kg"],"general":"20%","special":"Free (A+,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"50%"}
+{"htsno":"0709.99","indent":2,"description":"Other:","units":[],"general":"","special":"","other":""}
+{"htsno":"0709.99.05.00","indent":3,"description":"Jicamas, and breadfruit","units":["kg"],"general":"11.3%","special":"Free (A,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"50%"}
+{"htsno":"0709.99.10.00","indent":3,"description":"Chayote (Sechium edule)","units":["kg"],"general":"5.6%","special":"Free (A,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"50%"}
+{"htsno":"0709.99.14.00","indent":3,"description":"Okra","units":["kg"],"general":"20%","special":"Free (A,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"50%"}
+{"htsno":"0709.99.30.00","indent":3,"description":"Fiddlehead greens","units":["kg"],"general":"8%","special":"Free (A+,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"20%"}
+{"htsno":"0709.99.45.00","indent":3,"description":"Sweet corn","units":["kg"],"general":"21.3%","special":"Free (AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"50%"}
+{"htsno":"0709.99.90","indent":3,"description":"Other","units":[],"general":"20%","special":"Free (A+,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"50%"}
+{"htsno":"0709.99.90.05","indent":4,"description":"Bitter melon (Momordica charantia)","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.99.90.10","indent":4,"description":"Cilantro","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.99.90.30","indent":4,"description":"Cactus leaves","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0709.99.90.85","indent":4,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0805","indent":0,"description":"Citrus fruit, fresh or dried:","units":[],"general":"","special":"","other":""}
+{"htsno":"0805.10.00","indent":1,"description":"Oranges","units":[],"general":"1.9¢/kg","special":"Free (AU,BH, CL,CO,D,E,IL, JO,KR,MA, OM,P,PA,PE,S,SG)","other":"2.2¢/kg"}
+{"htsno":"0805.10.00.20","indent":2,"description":"Temple oranges","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"","indent":2,"description":"Other:","units":[],"general":"","special":"","other":""}
+{"htsno":"0805.10.00.50","indent":3,"description":"Certified organic","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0805.10.00.60","indent":3,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"","indent":1,"description":"Mandarins (including tangerines and satsumas); clementines, wilkings and similar citrus hybrids:","units":[],"general":"","special":"","other":""}
+{"htsno":"0805.21.00","indent":2,"description":"Mandarins (including tangerines and satsumas)","units":[],"general":"1.9¢/kg","special":"Free (AU,BH, CL,CO,D,E,IL, JO,KR,MA, OM,P,PA,PE,S,SG)","other":"2.2¢/kg"}
+{"htsno":"0805.21.00.10","indent":3,"description":"Tangerines","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0805.21.00.90","indent":3,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0805.22.00.00","indent":2,"description":"Clementines","units":["kg"],"general":"1.9¢/kg","special":"Free (AU,BH, CL,CO,D,E,IL, JO,KR,MA, OM,P,PA,PE,S,SG)","other":"2.2¢/kg"}
+{"htsno":"0805.29.00.00","indent":2,"description":"Other","units":["kg"],"general":"1.9¢/kg","special":"Free (AU,BH, CL,CO,D,E,IL,JO,KR,MA, OM,P,PA,PE,S,SG)","other":"2.2¢/kg"}
+{"htsno":"0805.40","indent":1,"description":"Grapefruit and pomelos:","units":[],"general":"","special":"","other":""}
+{"htsno":"0805.40.40","indent":2,"description":"If entered during the period from August 1 to September 30, inclusive, in any year","units":[],"general":"1.9¢/kg","special":"Free (AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"3.3¢/kg"}
+{"htsno":"0805.40.40.10","indent":3,"description":"Grapefruit","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0805.40.40.90","indent":3,"description":"Pomelo","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0805.40.60","indent":2,"description":"If entered during the month of October","units":[],"general":"1.5¢/kg","special":"Free (AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"3.3¢/kg"}
+{"htsno":"0805.40.60.10","indent":3,"description":"Grapefruit","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0805.40.60.90","indent":3,"description":"Pomelo","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0805.40.80","indent":2,"description":"If entered at any other time","units":[],"general":"2.5¢/kg","special":"Free (AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"3.3¢/kg"}
+{"htsno":"0805.40.80.10","indent":3,"description":"Grapefruit","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0805.40.80.90","indent":3,"description":"Pomelo","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0805.50","indent":1,"description":"Lemons (Citrus limon, Citrus limonum) and limes (Citrus aurantifolia, Citrus latifolia):","units":[],"general":"","special":"","other":""}
+{"htsno":"0805.50.20","indent":2,"description":"Lemons","units":[],"general":"2.2¢/kg","special":"Free (A+,AU,BH,CL,CO,D,E, IL,JO,KR,MA,OM,P,PA,PE,S, SG)","other":"5.5¢/kg"}
+{"htsno":"0805.50.20.10","indent":3,"description":"Certified organic","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0805.50.20.50","indent":3,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"","indent":2,"description":"Limes:","units":[],"general":"","special":"","other":""}
+{"htsno":"0805.50.30","indent":3,"description":"Tahitian limes, Persian limes and other limes of the Citrus latifolia variety","units":["kg"],"general":"0.8%","special":"Free (A*,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"35%"}
+{"htsno":"0805.50.30.20","indent":4,"description":"Certified organic","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0805.50.30.40","indent":4,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"0805.50.40.00","indent":3,"description":"Other","units":["kg"],"general":"1.8¢/kg","special":"Free (A,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"4.4¢/kg"}
+{"htsno":"0805.90.01.00","indent":1,"description":"Other, including kumquats, citrons and bergamots","units":["kg"],"general":"0.8%","special":"Free (A*,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"35%"}
+{"htsno":"1701","indent":0,"description":"Cane or beet sugar and chemically pure sucrose, in solid form:","units":[],"general":"","special":"","other":""}
+{"htsno":"","indent":1,"description":"Raw sugar not containing added flavoring or coloring matter:","units":[],"general":"","special":"","other":""}
+{"htsno":"1701.12","indent":2,"description":"Beet sugar:","units":[],"general":"","special":"","other":""}
+{"htsno":"1701.12.05.00","indent":3,"description":"Described in general note 15 of the tariff schedule and entered pursuant to its provisions","units":["kg"],"general":"3.6606¢/kg less 0.020668¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 3.143854¢/kg","special":"Free (A*,AU,BH,CL,CO,D,E*,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"6.58170¢/kg less 0.0622005¢ /kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 5.031562¢ /kg"}
+{"htsno":"1701.12.10.00","indent":3,"description":"Described in additional U.S. note 5 to this chapter and entered pursuant to its provisions","units":["kg"],"general":"3.6606¢/kg less 0.020668¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 3.143854¢/kg","special":"Free (A*,BH,CL,CO,D,E*,IL,JO,KR,MA,OM,P,PA,PE,S,SG) See 9822.05.15 (P+)","other":"6.58170¢/kg less 0.0622005¢ /kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 5.031562¢ /kg"}
+{"htsno":"1701.12.50.00","indent":3,"description":"Other","units":["kg"],"general":"35.74¢/kg","special":"Free (BH,CL,JO,KR,OM,SG) See 9822.05.20 (P+) See 9822.06.10 (PE) See 9822.08.01 (CO) See 9822.09.17 (PA) See 9823.09.01-9823.09.09 (S+) See 9822.03.01(MA)","other":"42.05¢/kg"}
+{"htsno":"1701.13","indent":2,"description":"Cane sugar specified in subheading note 2 to this chapter:","units":[],"general":"","special":"","other":""}
+{"htsno":"1701.13.05.00","indent":3,"description":"Described in general note 15 of the tariff schedule and entered pursuant to its provisions","units":["kg"],"general":"1.4606¢/kg less 0.020668¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 0.943854¢/kg","special":"Free (A*,AU,BH,CL,CO,D,E*,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"4.3817¢/kg less 0.0622005¢ /kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 2.831562¢ /kg"}
+{"htsno":"1701.13.10.00","indent":3,"description":"Described in additional U.S. note 5 to this chapter and entered pursuant to its provisions","units":["kg"],"general":"1.4606¢/kg less 0.020668¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 0.943854¢/kg","special":"Free (A*,BH,CL,CO,D,E*,IL,JO,KR,MA,OM,P,PA,PE,S,SG) See 9822.05.15 (P+)","other":"4.3817¢/kg less 0.0622005¢ /kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less 2.831562¢ /kg"}
+{"htsno":"1701.13.20.00","indent":3,"description":"Other sugar to be used for the production (other than by distillation) of polyhydric alcohols, except polyhydric alcohols for use as a substitute for sugar in human food consumption, or to be refined and re-exported in refined form or in sugar-containing products, or to be substituted for domestically produced raw cane sugar that has been or will be exported","units":["kg"],"general":"1.4606¢/kg less 0.020668¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 0.943854¢/kg","special":"Free (A*,AU,BH,CL,CO,D,E*,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"4.3817¢/kg less 0.0622005¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 2.831562¢ /kg"}
+{"htsno":"1701.13.50.00","indent":3,"description":"Other","units":["kg"],"general":"33.87¢/kg","special":"Free (BH,CL,JO,KR,OM,SG) See 9822.05.20 (P+) See 9822.06.10 (PE) See 9822.08.01 (CO) See 9822.09.17 (PA) See 9823.09.01-9823.09.09 (S+) See 9822.03.01(MA)","other":"39.85¢/kg"}
+{"htsno":"1701.14","indent":2,"description":"Other cane sugar:","units":[],"general":"","special":"","other":""}
+{"htsno":"1701.14.05.00","indent":3,"description":"Described in general note 15 of the tariff schedule and entered pursuant to its provisions","units":["kg"],"general":"1.4606¢/kg less 0.020668¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 0.943854¢/kg","special":"Free (A*,AU,BH,CL,CO,D,E*,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"4.3817¢/kg less 0.0622005¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 2.831562¢/kg"}
+{"htsno":"1701.14.10","indent":3,"description":"Described in additional U.S. note 5 to this chapter and entered pursuant to its provisions","units":[],"general":"1.4606¢/kg less 0.020668¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 0.943854¢/kg","special":"Free (A*,BH,CL,CO,D,E*,IL,JO,KR,MA,OM,P,PA,PE,S,SG) See 9822.05.15 (P+)","other":"4.3817¢/kg less 0.0622005¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 2.831562¢/kg"}
+{"htsno":"1701.14.10.20","indent":4,"description":"Certified organic","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"1701.14.10.40","indent":4,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"1701.14.20.00","indent":3,"description":"Other sugar to be used for the production (other than by distillation) of polyhydric alcohols, except polyhydric alcohols for use as a substitute for sugar in human food consumption, or to be refined and re-exported in refined form or in sugar-containing products, or to be substituted for domestically produced raw cane sugar that has been or will be exported","units":["kg"],"general":"1.4606¢/kg less 0.020668¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 0.943854¢/kg","special":"Free (A*,AU,BH,CL,CO,D,E*,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"4.3817¢/kg less 0.0622005¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 2.831562¢ /kg"}
+{"htsno":"1701.14.50.00","indent":3,"description":"Other","units":["kg"],"general":"33.87¢/kg","special":"Free (BH,CL,JO,KR,OM,SG) See 9822.05.20 (P+) See 9822.06.10 (PE) See 9822.08.01 (CO) See 9822.09.17 (PA) See 9823.09.01-9823.09.09 (S+) See 9822.03.01 (MA)","other":"39.85¢/kg"}
+{"htsno":"","indent":1,"description":"Other:","units":[],"general":"","special":"","other":""}
+{"htsno":"1701.91","indent":2,"description":"Containing added flavoring or coloring matter:","units":[],"general":"","special":"","other":""}
+{"htsno":"","indent":3,"description":"Containing added coloring but not containing added flavoring matter:","units":[],"general":"","special":"","other":""}
+{"htsno":"1701.91.05.00","indent":4,"description":"Described in general note 15 of the tariff schedule and entered pursuant to its provisions","units":["kg"],"general":"3.6606¢/kg less 0.020668¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 3.143854¢/kg","special":"Free (A*,AU,BH,CL,CO,D,E*,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"6.58170¢/kg less 0.0622005¢ /kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 5.031562¢ /kg"}
+{"htsno":"1701.91.10.00","indent":4,"description":"Described in additional U.S. note 5 to this chapter and entered pursuant to its provisions","units":["kg"],"general":"3.6606¢/kg less 0.020668¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 3.143854¢/kg","special":"Free (A*,BH,CL,CO,D,E*,IL,JO,KR,MA,OM,P,PA,PE,S,SG) See 9822.05.15 (P+)","other":"6.58170¢/kg less 0.0622005¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 5.031562¢ /kg"}
+{"htsno":"1701.91.30.00","indent":4,"description":"Other","units":["kg"],"general":"35.74¢/kg","special":"Free (BH,CL,JO,KR,OM,SG) See 9822.05.20 (P+) See 9822.06.10 (PE) See 9822.08.01 (CO) See 9822.09.17 (PA) See 9823.09.01-9823.09.09 (S+) See 9822.03.01(MA)","other":"42.05¢/kg"}
+{"htsno":"","indent":3,"description":"Containing added flavoring matter whether or not containing added coloring:","units":[],"general":"","special":"","other":""}
+{"htsno":"","indent":4,"description":"Articles containing over 65 percent by dry weight of sugar described in additional U.S. note 2 to chapter 17:","units":[],"general":"","special":"","other":""}
+{"htsno":"1701.91.42.00","indent":5,"description":"Described in general note 15 of the tariff schedule and entered pursuant to its provisions","units":["kg"],"general":"6%","special":"Free (A*,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"20%"}
+{"htsno":"1701.91.44.00","indent":5,"description":"Described in additional U.S. note 7 to this chapter and entered pursuant to its provisions","units":["kg"],"general":"6%","special":"Free (OM,PE,S)","other":"20%"}
+{"htsno":"1701.91.48.00","indent":5,"description":"Other","units":["kg"],"general":"33.9¢/kg + 5.1%","special":"Free (BH,CL,JO,KR,OM,SG) See 9822.05.20 (P+) See 9822.06.10 (PE) See 9822.08.01 (CO) See 9822.09.17 (PA) See 9823.10.01-9823.10.45 (S+) See 9822.03.01(MA)","other":"39.9¢/kg +6%"}
+{"htsno":"","indent":4,"description":"Articles containing over 10 percent by dry weight of sugar described in additional U.S. note 3 to chapter 17:","units":[],"general":"","special":"","other":""}
+{"htsno":"1701.91.52.00","indent":5,"description":"Described in general note 15 of the tariff schedule and entered pursuant to its provisions","units":["kg"],"general":"6%","special":"Free (A,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"20%"}
+{"htsno":"1701.91.54.00","indent":5,"description":"Described in additional U.S. note 8 to this chapter and entered pursuant to its provisions","units":["kg"],"general":"6%","special":"Free (A,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"20%"}
+{"htsno":"1701.91.58.00","indent":5,"description":"Other","units":["kg"],"general":"33.9¢/kg + 5.1%","special":"Free (BH,CL,JO,KR,OM,SG) See 9822.05.20 (P+) See 9822.06.10 (PE) See 9822.08.01 (CO) See 9822.09.17 (PA) See 9823.10.01-9823.10.45 (S+) See 9822.03.01(MA)","other":"39.9¢/kg +6%"}
+{"htsno":"1701.91.80.00","indent":4,"description":"Other","units":["kg"],"general":"5.1%","special":"Free (A*,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"20%"}
+{"htsno":"1701.99","indent":2,"description":"Other:","units":[],"general":"","special":"","other":""}
+{"htsno":"1701.99.05.00","indent":3,"description":"Described in general note 15 of the tariff schedule and entered pursuant to its provisions","units":["kg"],"general":"3.6606¢/kg less 0.020668¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 3.143854¢/kg","special":"Free (A*,AU,BH,CL,CO,D,E*,IL,JO,KR,MA,OM,P,PA,PE,S,SG)","other":"6.58170¢/kg less 0.0622005¢ /kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 5.031562¢ /kg"}
+{"htsno":"1701.99.10","indent":3,"description":"Described in additional U.S. note 5 to this chapter and entered pursuant to its provisions","units":[],"general":"3.6606¢/kg less 0.020668¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 3.143854¢/kg","special":"Free (A*,BH,CL,CO,D,E*,IL,JO,KR,MA,OM,P,PA,PE,S,SG) See 9822.05.15 (P+)","other":"6.58170¢/kg less 0.0622005¢ /kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 5.031562¢ /kg"}
+{"htsno":"","indent":4,"description":"Specialty sugars:","units":[],"general":"","special":"","other":""}
+{"htsno":"1701.99.10.15","indent":5,"description":"Certified organic","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"1701.99.10.17","indent":5,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"","indent":4,"description":"Other:","units":[],"general":"","special":"","other":""}
+{"htsno":"1701.99.10.25","indent":5,"description":"Sugar not for further processing","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"1701.99.10.50","indent":5,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"1701.99.50","indent":3,"description":"Other","units":[],"general":"35.74¢/kg","special":"Free (BH,CL,JO,KR,OM,SG) See 9822.05.20 (P+) See 9822.06.10 (PE) See 9822.08.01 (CO) See 9822.09.17 (PA) See 9823.09.01-9823.09.09 (S+) See 9822.03.01(MA)","other":"42.05¢/kg"}
+{"htsno":"","indent":4,"description":"Specialty sugars:","units":[],"general":"","special":"","other":""}
+{"htsno":"1701.99.50.15","indent":5,"description":"Certified organic","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"1701.99.50.17","indent":5,"description":"Other","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"","indent":4,"description":"Other:","units":[],"general":"","special":"","other":""}
+{"htsno":"1701.99.50.25","indent":5,"description":"Sugar not for further processing","units":["kg"],"general":"","special":"","other":""}
+{"htsno":"1701.99.50.50","indent":5,"description":"Other","units":["kg"],"general":"","special":"","other":""}

@@ -127,3 +127,22 @@ def test_first_sale_lowers_every_duty_that_follows_value_and_says_by_how_much(st
     assert result.entered_value == 40000 and result.owed == pytest.approx(6388.56)
     assert result.landed_cost == pytest.approx(52200 + 6388.56)
     assert "duty and fees $7,985.70, so the first sale saves $1,597.14" in result.notes[0]
+
+
+def test_a_looked_up_rate_is_cited_with_its_line_and_release(store):
+    """Mexico, 1,000 kg of temple oranges worth $5,000 at 1.9¢/kg: $19.00 of ordinary duty."""
+    from tariffatlas.customs.reading import read_entry
+    result = assess(store, read_entry({"origin": "MEX", "price": "5000", "hts": "0805100020", "quantity": "1000",
+                                       "transport": "land"}, store.book))
+    step = next(s for s in result.steps if s.part == "duty")
+    assert step.amount == 19.00 and step.url.endswith("0805.10.00")
+    assert "rate printed on its 8-digit line 0805.10.00" in step.rule and "2026 HTS Revision 24" in step.rule
+    assert any("(USMCA) (S) this line prints Free" in note for note in result.notes)
+
+
+def test_the_worksheet_says_when_a_typed_rate_replaced_the_codes(store):
+    from tariffatlas.customs.reading import read_entry
+    result = assess(store, read_entry({"origin": "MEX", "price": "5000", "hts": "0805.10.00.20", "rate": "3%"},
+                                      store.book))
+    step = next(s for s in result.steps if s.part == "duty")
+    assert step.amount == 150 and step.rule.startswith("rate typed in, used instead of the 1.9¢/kg rate of HTS")
