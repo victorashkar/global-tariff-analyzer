@@ -4,6 +4,14 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The origin content page now applies USMCA's product-specific rule of origin of the good's code. Give the code and
+  the non-originating materials, one per line with their code and value: each material is checked for the change of
+  chapter, heading or subheading the rule asks for and against its exceptions ("except from heading 38.23"); failing
+  materials worth 10% or less of the transaction value or total cost are ignored (de minimis), unless Annex 4-A
+  excludes them (imported cream in butter, for example); and the rule's own value test is added as one way among
+  others or as a second requirement, as the rule says. Each row quotes the rule's words, and the CSV export adds a
+  row per way. The 1,037 rules of Annex 4-B are read from USTR's Chapter 4 PDF (`python scripts/refresh.py usmca`);
+  178 of their 1,417 ways to qualify are quoted but not applied, and the page says so.
 - The shipment worksheet now offers the cash deposit rate of each producer and exporter under the antidumping and
   countervailing orders it finds, read from the final results of the latest reviews and the order notices in the
   Federal Register (`python scripts/refresh.py rates`): rates for 802 of the 907 orders it can find. Choose the

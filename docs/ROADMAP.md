@@ -20,8 +20,10 @@ its tests and its part of HOW_IT_WORKS.md.
   notices predate the Federal Register's online text.
 - The conditions some proclamations set on drawback when the stored text states one (listed headings only). A rule
   that refuses drawback on goods under an order is applied, but no stored proclamation states one yet.
-- Product-specific rules of origin: the change of tariff heading that most rules ask for next to or instead of a value
-  test, accumulation and de minimis. They need the agreements' annexes as data.
+- USMCA rules of origin, what is left: the table of Section C of Annex 4-B (which US lines each Party-specific tariff
+  item such as 1901.10.aa stands for), the 178 ways to qualify kept as text, accumulation across the three
+  countries, textile de minimis by weight and the automotive Appendix; and the product-specific rules of KORUS and
+  CAFTA-DR by code.
 - The APHIS fees left out: aircraft, cruise passengers and the Great Lakes and Cascadia vessel fee; CBP's own
   arrival fees on carriers.
 
@@ -46,6 +48,11 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Product-specific rules of origin under USMCA: Annex 4-B read from USTR's Chapter 4 PDF into SQLite (`origin_rule`,
+`origin_alternative`, `origin_code`; 1,037 rules, 1,239 of 1,417 ways to qualify read into a shift, allowed and
+excepted codes and value-content thresholds, the rest quoted), and Annex 4-A's exclusions typed in as code ranges.
+The origin content page takes the good's code and its non-originating materials, applies the rule of the code
+with de minimis and the rule's own value test (either, both, or shift only), and quotes the rule on every row.
 The deposit rate of each producer and exporter: the final results of each order's three newest reviews and its
 order notice, read from the Federal Register into SQLite (`deposit_notice`, `deposit_rate`), with the newest rate
 per company by the period it covers (`deposit_rates_for_case.sql`); rates for 802 of 907 orders. The shipment
