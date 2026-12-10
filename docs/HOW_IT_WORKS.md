@@ -161,15 +161,17 @@ same cost: take each group's rate squared, average by imports, take the square r
    or 52 skip the country-wide duty the list names (see below).
 4. **Antidumping and countervailing deposits.** When the US finds goods sold below their home price (dumping) or
    helped by a foreign subsidy, it issues an order with a rate for each producer. The importer pays that rate as a cash
-   deposit at entry; the final duty is set years later when the order is reviewed. The user types the producer's
-   rates. They belong to one origin, so the comparison of origins leaves them out for the others.
+   deposit at entry; the final duty is set years later when the order is reviewed. Given an HTS code, the worksheet
+   lists the orders on that origin whose scope names a matching code (see below) and fills in the case number; the
+   user types the producer's rate. They belong to one origin, so the comparison of origins leaves them out for the others.
 5. **Fees.** 0.3464% of value with a floor and a cap, and 0.125% for ocean cargo. Goods worth $2,500 or less may go on
    an informal entry, which pays a flat processing fee instead ($2.77 when filed electronically in fiscal 2027). For a
    small formal entry the worksheet says how much the informal one would save.
 6. **Drawback.** If the goods, or goods made from them, leave the US again, 99% of the duty on the share exported can
    be refunded. Each section 232 proclamation says whether its duty can be: some allow all drawback, some only when the
    goods were used to make exports, some none. The worksheet quotes that sentence for each line. Antidumping and
-   countervailing duties are never refunded.
+   countervailing duties are never refunded. A proclamation can also refuse drawback on goods under an order; the
+   drawback table uses the same order lookup to apply such a rule (none of the stored proclamations states one yet).
 
 Every step is a line of the worksheet with its reason. A file of shipments gives the same lines for each row, and a bad
 row is reported without stopping the others. [Worked by hand](WORKED_EXAMPLE_SHIPMENT.md). The sample file is synthetic.
@@ -213,6 +215,52 @@ rate). The questions asked of it are plain SQL files in `tariffatlas/sql/`: the 
 8-digit parent of a 10-digit code, the lines that start with some digits (which the form shows under the worksheet),
 and the special rates for an origin. The worksheet cites the line and the release, for example "2026 HTS Revision 24,
 in effect from 2026-12-07".
+
+### Antidumping and countervailing orders: which ones cover the goods
+
+**Two kinds of order.** Both are extra duties on one product from one country, set by the Department of Commerce
+(which measures the unfairness) after the International Trade Commission finds that US producers were hurt.
+- **Antidumping (AD)**, case numbers starting "A-": the foreign producer sells in the US below its "normal value", its
+  home-market price or its cost. The duty is the gap, the dumping margin, as a percentage of the US price.
+- **Countervailing (CVD)**, case numbers starting "C-": a foreign government helps the producer with a subsidy (cheap
+  loans, land, electricity, tax breaks). The duty offsets the subsidy, as a percentage of the price.
+The same goods can be under both: diamond sawblades from China under AD order A-570-900, and many Chinese steel
+products under an A- and a C- order at once. Each order sets a rate per producer and a rate for all others; China and
+Vietnam, treated as non-market economies, get one country-wide AD rate for producers that do not prove their
+independence from the state. That is why the worksheet asks for the rate: it depends on who made and who sold the
+goods, not on the code. The importer pays it as a cash deposit; years later an administrative review sets the final
+duty, and the difference is billed or refunded with interest.
+
+**Where the list comes from.** The International Trade Administration (ITA, part of Commerce) publishes every case it
+has run behind its AD/CVD search page: case number, country, product and status. Of its 1,664 cases, 1,214
+are open (843 antidumping and 371 countervailing). That list has no HTS codes. The codes are in the scope of
+each order: the paragraphs that describe the goods, printed again every time Commerce publishes the order or, every
+five years, continues it after a "sunset" review. `python scripts/refresh.py adcvd` takes the list, finds for each open
+case the newest such Federal Register notice, and keeps the case numbers in its header, its scope and its first
+background paragraph (which says when the order was published), in `data/adcvd/`. 907 open cases get HTS numbers this
+way, 14,051 in all; 291 of those orders are on China.
+
+**Why the HTS codes do not settle it.** A scope ends with a sentence like this one, from the sawblades order: "The
+tariff classification is provided for convenience and customs purposes; however, the written description of the scope
+of this Order is dispositive." Two things follow. Goods can be covered under a code the scope does not list: the
+sawblades order began with 8202.39, and in 2011, at the request of customs (CBP), Commerce added 6804.21 to the codes
+customs checks for the order (its "case reference file"). And goods under a listed code can fall outside: a sawblade thinner
+than 0.025 inches is excluded whatever its code. Only the words decide; when they are unclear, Commerce decides by a scope
+ruling. So the page says "may be under" and links the notice, and an answer of "no order found" means only that no
+stored scope names the code.
+
+**How a code is matched.** By prefix, both ways. A listed number covers every line under it (8202.39 covers
+8202.39.00.40), and a typed code of six digits or more also finds an order that lists a line under it, since part of
+it may be covered. Only orders on the shipment's origin count: the same sawblades from Thailand are under no order
+from that case. One code can meet several orders: new radial truck tires, 4011.20.1015 from China, are named by the
+two tires orders and by the two steel wheels orders, whose scope covers a wheel imported with a tire mounted on it (the
+wheel, not the tire) and so lists tire codes. Only the words of each scope say which apply. In SQL, `adcvd_order` holds one row per order and `adcvd_code` one row per listed number;
+`orders_for_code.sql` joins them on the origin and the prefix.
+
+**What is left out.** 307 open cases have no stored notice that prints HTS numbers in its scope. Most of them, in a
+sample checked by hand, have no order at all: they are still being investigated, or ended without one, though the list
+still calls them open. A few are orders whose scope names no number the reader finds. The worksheet names the origin's
+gaps, so a broker knows what the lookup cannot see. Scope rulings, which settle single products, are not read.
 
 ### Exemption lists: why a duty does not apply
 

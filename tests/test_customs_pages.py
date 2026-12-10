@@ -168,3 +168,47 @@ def test_the_form_looks_up_a_code_and_lists_the_lines_beside_it(browser):
 def test_a_code_that_does_not_exist_is_a_message_on_the_page(browser):
     html = browser.text("/shipment?origin=CHN&price=5000&hts=0101.99.99.99")
     assert "HTS code: 0101.99.99.99 is not in chapters 1 to 97" in html and "Worksheet" not in html
+
+
+TIRES = "origin=CHN&price=50000&transport=ocean&hts=4011.20.1015"
+SAWBLADES = "origin=CHN&price=50000&transport=ocean&hts=8202.39.00.40"
+
+
+def test_the_worksheet_lists_the_orders_on_the_code_with_links(browser):
+    html = browser.text("/shipment?" + TIRES)
+    assert "4 orders on goods of China" in html
+    for case in ("A-570-040", "A-570-082", "C-570-041", "C-570-083"):
+        assert "<td>%s</td>" % case in html
+    assert "https://www.federalregister.gov/" in html and "the written description of the goods decides" in html
+    assert "No deposit is counted yet" in html
+    # two orders of each kind: the broker must choose, so no case is filled in
+    assert 'name="antidumping_case" value=""' in html and 'name="countervailing_case" value=""' in html
+
+
+def test_the_only_order_of_its_kind_is_filled_in(browser):
+    html = browser.text("/shipment?" + SAWBLADES)
+    assert "1 order on goods of China names an HTS number" in html and "2009-11-04" in html
+    assert 'name="antidumping_case" value="A-570-900"' in html and 'name="countervailing_case" value=""' in html
+
+
+def test_a_typed_case_and_rate_name_the_case_on_the_deposit_line(browser):
+    html = browser.text("/shipment?" + SAWBLADES + "&antidumping_case=A-570-900&antidumping=10")
+    assert "Antidumping duty cash deposit, case A-570-900" in html and "No deposit is counted yet" not in html
+    rows = browser.rows("/export/shipment.csv?" + TIRES + "&antidumping_case=A-570-040&antidumping=10")
+    assert any(r["part"] == "order" and r["item"].startswith("C-570-083 countervailing") for r in rows)
+
+
+def test_the_same_code_from_another_origin_finds_neither_order(browser):
+    html = browser.text("/shipment?" + TIRES.replace("CHN", "JPN"))
+    assert "A-570-040" not in html and "C-570-041" not in html
+
+
+def test_a_case_number_of_the_wrong_kind_is_refused(browser):
+    html = browser.text("/shipment?" + TIRES + "&antidumping_case=C-570-041")
+    assert 'role="alert"' in html and "antidumping case number must look like A-570-900" in html
+
+
+def test_drawback_names_the_orders_and_refunds_no_deposit(browser):
+    html = browser.text("/shipment?" + TIRES + "&antidumping_case=A-570-040&antidumping=10&exported=100")
+    assert "The goods may be under 4 antidumping or countervailing orders (A-570-040, A-570-082, C-570-041, C-570-083)" in html
+    assert "not refunded (19 CFR 191.3(c))" in html

@@ -82,3 +82,27 @@ INSERT INTO wits_group VALUES
     ('41', '43', 'Hides and Skins'), ('44', '49', 'Wood'), ('50', '63', 'Textiles and Clothing'),
     ('64', '67', 'Footwear'), ('68', '71', 'Stone and Glass'), ('72', '83', 'Metals'),
     ('84', '85', 'Mach and Elec'), ('86', '89', 'Transportation'), ('90', '99', 'Miscellaneous');
+
+-- Commerce's antidumping (A-) and countervailing (C-) duty orders in force, as read by
+-- tariffatlas/sources/adcvd.py from ITA's case list and the Federal Register notice that prints each scope.
+CREATE TABLE adcvd_order (
+    case_number      TEXT PRIMARY KEY,      -- A-570-900
+    kind             TEXT NOT NULL,         -- antidumping or countervailing
+    iso3             TEXT NOT NULL,         -- the origin the order covers
+    country          TEXT NOT NULL,         -- as ITA names it
+    product          TEXT NOT NULL,         -- as ITA names it
+    order_date       TEXT NOT NULL,         -- YYYY-MM-DD the order was published; '' when no stored notice says
+    document_number  TEXT NOT NULL,         -- the Federal Register notice whose scope gave the codes
+    document_title   TEXT NOT NULL,
+    document_date    TEXT NOT NULL,
+    url              TEXT NOT NULL
+);
+
+-- The HTS numbers each order's scope names. They are a guide; the written scope decides.
+CREATE TABLE adcvd_code (
+    case_number  TEXT NOT NULL REFERENCES adcvd_order (case_number),
+    hts_prefix   TEXT NOT NULL,             -- digits: 8202390000, 82023900 or 820239
+    printed      TEXT NOT NULL,             -- as the notice prints it: 8202.39.00.00
+    PRIMARY KEY (case_number, hts_prefix)
+);
+CREATE INDEX adcvd_code_prefix ON adcvd_code (hts_prefix);

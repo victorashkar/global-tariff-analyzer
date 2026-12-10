@@ -9,7 +9,7 @@ from . import history, programs
 from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
 from .paths import DATA
-from .sources import notes, wits
+from .sources import adcvd, notes, wits
 
 US = "USA"
 WORLD = "WLD"
@@ -62,6 +62,7 @@ class Store:
                                     dict(chapters["release"], retrieved=chapters["retrieved"]))
         self.book.add_exemptions(notes.parse((data / "hts" / "notes_50_52.txt").read_text(encoding="utf-8"),
                                              {h["htsno"]: h["description"] for h in chapter["headings"]}))
+        self.order_gaps = self._load_orders(data / "adcvd")
         trade = data / "comtrade" / "us_imports_hs6.csv"
         rows = [dict(r, year=int(r["year"]), value_usd=float(r["value_usd"])) for r in _csv(trade)] if trade.exists() else []
         self.book.add_trade(rows)
@@ -77,6 +78,31 @@ class Store:
             self.us_imports[row["partner"]][int(row["year"])] = float(row["imports_usd"])
         lines = (data / "federal_register" / "documents.jsonl").read_text(encoding="utf-8").splitlines()
         self.documents = {d["document_number"]: d for d in map(json.loads, lines)}
+
+    def _load_orders(self, folder):
+        """Load the AD/CVD orders into the tariff book; return the open cases the lookup cannot find."""
+        if not (folder / "cases.json").exists():
+            return []
+        documents = [json.loads(line) for line in (folder / "notices.jsonl").read_text(encoding="utf-8").splitlines()]
+        orders, gaps = adcvd.parse((folder / "cases.json").read_text(encoding="utf-8"), documents,
+                                   {r["name"]: r["iso3"] for r in self.countries.values()})
+        self.book.add_orders(orders)
+        return gaps
+
+    def orders_for(self, code, iso3):
+        """[Order] on goods of this origin whose scope names an HTS number matching the code."""
+        return self.book.orders_for(code, iso3) if code else []
+
+    def order_gaps_for(self, iso3):
+        """Open cases on this origin whose scope could not be read, so the lookup cannot find them."""
+        return [g for g in self.order_gaps if g["iso3"] == iso3]
+
+    def orders_citation(self):
+        entry = self.manifest.get("adcvd")
+        if not entry:
+            return None
+        return {"source": "ITA AD/CVD case list and the Federal Register notice of each order", "url": adcvd.SEARCH_PAGE,
+                "retrieved": entry["retrieved"], "orders": entry["records"], "gaps": entry["gaps"]}
 
     def _tables(self, rows):
         grouped = defaultdict(dict)

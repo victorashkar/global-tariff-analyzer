@@ -54,3 +54,21 @@ def test_every_rule_in_the_data_is_one_the_module_reads(store):
 def test_wrong_claims_are_refused(store, share, kind, message):
     with pytest.raises(drawback.DrawbackError, match=message):
         drawback.refunds(assessed(store), store.programs, share, kind)
+
+
+def test_a_proclamation_that_refuses_drawback_on_goods_under_an_order(store):
+    """No stored proclamation states such a rule, so the rule here is written for the test: the metals heading's
+    duty, with goods under the Chinese truck and bus tire and steel wheel orders, comes back only when no order is found."""
+    result = assessed(store, ("9903.82.02",))
+    programs = [dict(p, drawback=dict(p["drawback"], under_order={"document": "test", "quote": "no drawback on goods "
+                                                                   "subject to an antidumping duty order"}))
+                if p.get("drawback") else p for p in store.programs]
+    orders = store.orders_for("4011.20.1015", "CHN")
+    refused = by_label(drawback.refunds(result, programs, 1.0, "manufacturing", orders))["9903.82.02"]
+    allowed = by_label(drawback.refunds(result, programs, 1.0, "manufacturing", []))["9903.82.02"]
+    assert refused.refunded == 0 and refused.why.startswith("the goods may be under order A-570-040, A-570-082, C-570-041, C-570-083")
+    assert allowed.refunded == pytest.approx(0.99 * allowed.paid)
+
+
+def test_no_stored_proclamation_yet_states_a_rule_for_goods_under_an_order(store):
+    assert not any(p.get("drawback", {}).get("under_order") for p in store.programs)

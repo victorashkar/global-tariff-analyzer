@@ -13,8 +13,10 @@ its tests and its part of HOW_IT_WORKS.md.
 - Partner measures against the US from WTO notifications.
 
 ## 2. Shipments
-- Which antidumping and countervailing orders cover a good, from Commerce's published case lists, instead of a typed rate.
-- The conditions some proclamations set on drawback (no goods under an antidumping order, listed headings only).
+- The deposit rate of each producer and exporter from the latest review results, so that the worksheet can offer it
+  next to the case it now finds. The scopes of orders whose notices predate the Federal Register's online text.
+- The conditions some proclamations set on drawback when the stored text states one (listed headings only). A rule
+  that refuses drawback on goods under an order is applied, but no stored proclamation states one yet.
 - Product-specific rules of origin: the change of tariff heading that most rules ask for next to or instead of a value
   test, accumulation and de minimis. They need the agreements' annexes as data.
 - Other agencies' fees (FDA, APHIS) and the formal-entry surcharge for manual filing.
@@ -38,6 +40,11 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+The antidumping and countervailing orders in force (ITA's case list, with the HTS numbers of each scope read from
+its Federal Register notice) in SQLite: the shipment worksheet lists the orders on the origin whose scope names a
+matching code, with the case number, the order date and a link to the notice, fills in the case, and says that the
+written scope decides and that the deposit rate depends on the producer; the drawback table applies a proclamation's
+rule for goods under an order with the same lookup.
 Dated history of each refresh with dbt on DuckDB (`warehouse/`), kept as CSV in `data/history/`, and the What
 changed page between two dates with the Federal Register document behind each new status; a kept shipment version
 lists the changes since it was kept. The goods lists of US notes 50 and 52 in SQLite (10,877 entries): a code on a list loses the country-wide duty on the
