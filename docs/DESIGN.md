@@ -40,7 +40,10 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    (which rule answers).
 4. `warehouse/`: a dbt project on DuckDB, run by `scripts/refresh.py`, that keeps dated snapshots of the
    headings, ordinary rates and WITS averages in `data/history/` as CSV; `history.py` reads them for the app.
-5. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports. The map is vendored D3, so
+5. `airflow/dags/refresh_trade.py`: an Airflow DAG that fetches US imports by code with one retrying task per
+   partner, because the free Comtrade address throttles; the steps are plain Python in `trade_refresh.py`, which
+   `scripts/refresh.py` also runs without Airflow.
+6. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports. The map is vendored D3, so
    nothing is loaded from the internet except the News tab.
 
 ## Interface

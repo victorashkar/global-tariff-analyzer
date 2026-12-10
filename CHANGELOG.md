@@ -4,6 +4,13 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- US imports by 6-digit code are now stored for Germany, Vietnam, India, Japan, Korea and Taiwan as well as Canada,
+  Mexico and China, so the scenarios of the first five use the exemption lists instead of the coverage assumption
+  (Vietnam's lost sales: about $19.0 billion, range $13.9 to $23.0 billion, where the assumption gave $22.3 billion,
+  range $15.3 to $28.6 billion). They are fetched by a new Airflow DAG, `airflow/dags/refresh_trade.py`, with one
+  retrying task per partner because Comtrade's free address throttles; `python scripts/refresh.py comtrade` runs the
+  same steps without Airflow, and `python scripts/refresh.py partners` stores Comtrade's code for each partner.
+  Partners not got are listed in `data/comtrade/gaps.csv` with the reason.
 - The one-shipment and many-shipment pages export an Excel workbook (.xlsx) next to the CSV. Every line is a
   formula over coloured input cells with names (Price_paid, Ad_valorem_rate, MPF_floor, MPF_cap, ...): customs
   value from the sale terms, ordinary duty, each chapter 99 heading as points times value, deposits, the processing

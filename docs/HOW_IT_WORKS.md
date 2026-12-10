@@ -25,7 +25,7 @@ Written so that a business student can explain every part.
 | Ordinary US rate of a good | USITC HTS, chapters 1 to 97 | 229 of 11,414 rates are written as sentences the program does not compute |
 | Extra US duties | USITC HTS, headings 9903 | Ended duties stay printed |
 | Goods kept out of the country-wide duties | USITC HTS, chapter 99 PDF, US notes 50 and 52 | Some lists hold only under a condition no code shows |
-| US imports by 6-digit code | UN Comtrade, 2023, from Canada, Mexico and China only | 6 digits, while the lists name 8 |
+| US imports by 6-digit code | UN Comtrade, 2023, from nine partners so far (section 13) | 6 digits, while the lists name 8 |
 | Is a duty still running? | Federal Register | Each status quotes a document word for word |
 | GDP and goods exports | World Bank | Latest year differs by country |
 | Industry returns | Ken French library | Only computed results are stored |
@@ -60,7 +60,8 @@ sellers give up.
 
 **Three assumptions** drive the result: the elasticity, the pass-through, and the share of goods the duty really
 reaches (coverage). The first two use published estimates. Coverage comes from the schedule's exemption lists (part 8)
-wherever US imports from the country are stored by code: today for Canada, Mexico and China. There, one more
+wherever US imports from the country are stored by code: today for Canada, Mexico, China, Germany, Vietnam, India,
+Japan and Korea. There, one more
 assumption is left: how much of the trade on a list *with a condition* (civil aircraft, medicines, goods that qualify
 under USMCA) meets it. The notes say what qualifies, not how much does, so it runs from none to all with half in the
 middle. For other countries, and for product groups with no trade by code, coverage is still this project's own guess,
@@ -477,7 +478,46 @@ guess that every origin lost share would get. The model is run on the duties in 
 country. A model is only tested fairly on the duties of the same period, and those, by product and month, are not
 stored.
 
-## 13. What changed between two dates: snapshots
+## 13. Fetching trade by code for every partner: one task per partner
+
+The covered share of part 4 needs US imports by 6-digit code from each partner, and UN Comtrade gives them for free
+through a "preview" address with no key. Its catch is a throttle: after a run of calls it answers HTTP 429 ("too
+many requests"), then 403 ("refused") for some minutes. One partner is about 13 calls (5,612 codes, 450 to a call;
+a big partner needs more, since an answer is cut at 500 rows and is then asked again in halves). All 234 partners
+are some 3,000 calls.
+
+- **Why not one loop?** A loop over 234 partners stops at the first long refusal, or sleeps inside the loop while
+  nothing else moves, and a crash halfway leaves no record of who was done.
+- **One task per partner.** The refresh is cut into small jobs, one per partner (`fetch_DEU`, `fetch_VNM`, ...),
+  run by Airflow, a scheduler that runs jobs in a set order and retries the ones that fail. A refused partner fails
+  alone and waits; the others go on. Tasks run one at a time, because the throttle counts calls from one machine.
+- **Retries with a growing wait (exponential backoff).** A refused partner is tried again up to six times, waiting
+  2, 4, 8, 16, 30 and 30 minutes: each wait doubles, up to a cap of 30 minutes. By hand: 120 s, 240, 480, 960, then
+  1,920 would pass the cap of 1,800, so 1,800 twice. A partner refused every time costs 7 tries and
+  120 + 240 + 480 + 960 + 1,800 + 1,800 = 5,400 seconds (90 minutes) of waiting before it is given up.
+- **Not every failure is worth a retry.** A refusal (429, 403, "quota") is; an answer that waiting will not change
+  is not. The US Virgin Islands have no current Comtrade code, so their task fails at once, without retries.
+- **A cache, so nothing is asked twice.** Every answer is saved under `.cache/comtrade`, named after the address
+  asked. A retry, or a second run of the whole thing, finds the answers it already has and asks only for the rest.
+- **A failure is a gap, not a stop.** After all the partner tasks, `merge` runs whatever happened to them (Airflow's
+  trigger rule "all done"). It joins the partner files into one and writes every partner without a file to
+  `data/comtrade/gaps.csv` with the reason of its last try. Then `manifest` records partners asked, partners got
+  and gaps, and `history` runs the dbt step of part 14.
+- **Which code is a partner?** Comtrade's own list of areas, not the ISO numbers: France is 251 (with Monaco), not
+  250; Switzerland 757, not 756; India 699. Taiwan's trade is recorded under 490, "Other Asia, nes": US imports of
+  laptops (847130) in 2023 are $2,092,159,370 under 490 and nothing under Taiwan's own code 158.
+
+The same steps run without Airflow (`python scripts/refresh.py comtrade`), in order and with the same waits.
+
+What it gave here: a run with ten partners took 15 minutes and met no refusal. US imports in 2023 by code are now
+stored for nine: Canada ($409.6 billion), Mexico ($469.1 billion), China ($438.0 billion), Germany ($152.7
+billion), Japan ($147.6 billion), Korea ($117.9 billion), Vietnam ($117.7 billion), Taiwan ($87.6 billion) and
+India ($85.9 billion). The full run of 234 is still to be made. It changes results: Vietnam's scenario on its
+country page used to guess the covered share and now reads it from the lists, and its exporters' lost sales go from
+about $22.3 billion (5% to 95% range $15.3 to $28.6 billion) to about $19.0 billion ($13.9 to $23.0 billion). The
+range is narrower because one guess (coverage from 50% to 100%) is replaced by data.
+
+## 14. What changed between two dates: snapshots
 
 A broker asks "what was the duty on this good on 1 March?" and a student asks "what changed since then?". Each
 refresh downloads the schedule again and writes over the stored copy, so without a record the earlier answer would
@@ -520,8 +560,11 @@ How it is built: a dbt project (`warehouse/`, run on DuckDB on this computer) re
 and uses dbt's *snapshot* feature, which does exactly the opening and closing of periods described above. The
 result is written back to CSV so that git keeps the history as text, and the web page reads the CSV directly.
 
-## 14. Questions to expect
+## 15. Questions to expect
 
+- *Why is each partner its own Airflow task?* Because the free Comtrade address refuses calls for minutes at a time.
+  As separate tasks, a refused partner waits and retries on its own, the others go on, and a partner that never
+  answers ends up in a list of gaps with its reason instead of stopping the refresh.
 - *Why keep WITS and chapter 99 apart?* Different years and different scopes. Adding them would double count or mix dates.
 - *Why does Brazil show two headings?* Two actions name all its goods. The stored text does not say whether they add up, so
   the program uses the larger and shows both.

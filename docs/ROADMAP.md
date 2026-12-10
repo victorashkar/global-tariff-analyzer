@@ -6,8 +6,9 @@ its tests and its part of HOW_IT_WORKS.md.
 ## 1. Data the results wait for
 - The share of Canadian and Mexican imports entered under USMCA. Heading 9903.05.93 (and 9903.05.94 for Mexico) frees
   those goods by a condition, not a list, so it is now the widest range left in their scenarios.
-- US imports by code for more partners than Canada, Mexico and China, so that their scenarios use the exemption lists
-  instead of the coverage assumption, and the diversion pages too.
+- The full run of the trade DAG: US imports by code from the 224 partners not fetched yet, so that their scenarios
+  and diversion pages use the exemption lists instead of the coverage assumption. The DAG is there; the run takes
+  hours because of the throttle.
 - The annexes of long Federal Register documents, now cut at 24,000 characters.
 - WITS bound rates and the share of duty-free lines (the distance between bound and applied rates is room to raise them).
 - Partner measures against the US from WTO notifications.
@@ -41,6 +42,12 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+US imports by 6-digit code for every partner as an Airflow DAG (`airflow/dags/refresh_trade.py`): one task per
+partner with six retries and a doubling wait, the per-call cache so a rerun asks only for what is missing, a merge
+that lists the partners that never came in `data/comtrade/gaps.csv` with their reasons, then the manifest and the
+dbt history; `scripts/refresh.py comtrade` runs the same steps without Airflow. Comtrade's code for each of 234
+partners. Run here for ten partners: Germany, Vietnam, India, Japan, Korea and Taiwan added to Canada, Mexico and
+China.
 The shipment worksheet and a file of shipments as Excel workbooks with live formulas over named, coloured inputs
 (value, ordinary duty, each chapter 99 layer, deposits, fees with the processing fee's MIN and MAX, landed cost,
 drawback), a Sources sheet, a SUM totals row and the rows not read; half cents now round up as in Excel.

@@ -42,8 +42,9 @@ lines are live formulas. The pages:
 - **Map:** five measures: MFN rate, applied rate, rate on US goods, ordinary US rate, and extra US country-wide duty. Countries without
   a figure are hatched.
 - **Country page:** rates for 16 product groups, the chapter 99 headings that name the country with the document that
-  supports each status, a scenario form, uncertainty ranges and CSV exports. For Canada, Mexico and China the share of
-  each group the duty reaches comes from the exemption lists of US notes 50 and 52 matched to their trade by code.
+  supports each status, a scenario form, uncertainty ranges and CSV exports. For Canada, Mexico, China, Germany, Vietnam,
+  India, Japan and Korea the share of each group the duty reaches comes from the exemption lists of US notes 50 and 52
+  matched to their trade by code.
 - **One shipment:** the ordinary rate looked up by HTS code from the stored schedule (or typed), customs value from
   the sale terms or a first sale, ordinary duty (percentage, per unit or both),
   chapter 99 duties with the rule that applied (a code on an exemption list of US note 50 or 52 drops the
@@ -91,7 +92,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Ordinary US rates, chapters 1 to 97 (26,246 lines) | USITC Harmonized Tariff Schedule | `data/hts/chapters.jsonl` |
 | Extra US duties, headings 9903 | USITC Harmonized Tariff Schedule | `data/hts/chapter99.json` |
 | Exemption lists of US notes 50 and 52 (10,877 entries) | USITC HTS, chapter 99 PDF | `data/hts/notes_50_52.txt` |
-| US imports by 6-digit code from Canada, Mexico and China, 2023 | UN Comtrade | `data/comtrade` |
+| US imports by 6-digit code from nine partners, 2023, and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
 | Antidumping and countervailing orders in force and the HTS numbers of their scopes | ITA AD/CVD case list and ITA notices in the Federal Register | `data/adcvd` |
 | US tariff actions and proposals since January 2025 | Federal Register API | `data/federal_register` |
 | GDP, goods exports | World Bank indicators | `data/worldbank` |
@@ -109,7 +110,8 @@ Download everything again (the WITS part takes a while because requests are spac
 .venv/bin/python scripts/refresh.py hts fedreg     # only some
 .venv/bin/python scripts/refresh.py chapters       # HTS chapters 1 to 97, about 5 MB
 .venv/bin/python scripts/refresh.py notes          # US notes 50 and 52, from a 14 MB PDF (needs pypdf)
-.venv/bin/python scripts/refresh.py comtrade       # US imports by code; the keyless API throttles, so it is slow
+.venv/bin/python scripts/refresh.py partners       # Comtrade's code for each partner
+.venv/bin/python scripts/refresh.py comtrade       # US imports by code from every partner; the keyless API throttles, so it is slow
 .venv/bin/python scripts/refresh.py adcvd          # AD/CVD orders: one Federal Register search per open case (about 2 hours)
 .venv/bin/python scripts/refresh.py history        # only record the stored data in data/history (dbt)
 ```
@@ -134,6 +136,46 @@ and print the changes between two dates:
 The DuckDB file is scratch, rebuilt from the CSV files on every run. CI runs the dbt build and fails if it does not
 reproduce the committed history exactly.
 
+**US imports by code for every partner, with Airflow (`airflow/`).** The scenarios and diversion pages of a partner
+use the exemption lists only when US imports from it by 6-digit code are stored, and until now they were stored for
+Canada, Mexico and China only. Asking for all 234 partners means some 3,000 calls to Comtrade's keyless preview, which
+has answered earlier refreshes here with HTTP 429 and then 403 for some minutes. Run as one loop, the first long refusal stops
+every partner after it. So `airflow/dags/refresh_trade.py` makes each partner its own Airflow task
+(`fetch_CAN`, `fetch_FRA`, ...): a refused partner fails alone and is retried six times, waiting 2, 4, 8, 16, 30 and
+30 minutes, while the next partner goes ahead. Each Comtrade answer is kept in `.cache/comtrade`, so a retry, or a
+second run of the whole DAG, asks only for what is still missing. Each partner is written to
+`data/comtrade/partners/<ISO3>.csv`. Then `merge` (which runs even when some partners failed) joins them into
+`data/comtrade/us_imports_hs6.csv` and lists every partner that failed every retry in `data/comtrade/gaps.csv` with
+the reason of its last try; `manifest` records partners asked, partners got and gaps; `history` runs the dbt step.
+Tasks run one at a time, because the throttle counts calls from one machine. The steps are plain Python in
+`tariffatlas/trade_refresh.py`, and `scripts/refresh.py comtrade` runs them in order without Airflow, with the
+same retries. Comtrade's code for each partner comes from its reference list (`data/comtrade/partner_codes.csv`):
+France is 251 and Switzerland 757 (their ISO numbers 250 and 756 gave nothing for US wine imports in 2023, the code tried), India 699, and
+Taiwan's trade is recorded under 490, "Other Asia, nes".
+
+To run the DAG locally (Airflow 3.0 needs no account; it keeps its settings, a SQLite database and a generated
+password in `AIRFLOW_HOME`):
+
+```
+.venv/bin/pip install -r requirements.txt -r warehouse/requirements.txt -r airflow/requirements.txt
+source .venv/bin/activate           # standalone starts its parts as `airflow`, so it must be on the PATH
+export AIRFLOW_HOME=$PWD/.cache/airflow AIRFLOW__CORE__DAGS_FOLDER=$PWD/airflow/dags AIRFLOW__CORE__LOAD_EXAMPLES=False
+airflow standalone                  # http://localhost:8080, user admin, password printed and kept in $AIRFLOW_HOME
+```
+
+Then switch on and trigger `refresh_trade` on that page. `airflow dags test refresh_trade` runs it once in the
+terminal without the scheduler. `TRADE_PARTNERS=FRA,ITA` fetches only those partners (the merge keeps the stored
+files of the others) and `TRADE_DATA_DIR` writes into a copy of `data/`. If port 8080 is taken, set
+`AIRFLOW__API__PORT` and `AIRFLOW__CORE__EXECUTION_API_SERVER_URL=http://localhost:<port>/execution/` together,
+since the tasks report to that address.
+
+What has been run here: `airflow dags test` with ten partners took 15 minutes and 78 new calls, met no refusal, and
+stored 34,502 codes with trade for nine (Canada, Mexico and China from the cache, then Germany, Vietnam, India,
+Japan, Korea and Taiwan); the US Virgin Islands have no current Comtrade code and are in `gaps.csv`. The other 224
+partners are listed there as "not fetched yet": the full run has not been made. A run triggered from
+`airflow standalone` ran the same tasks through the scheduler. On macOS its log servers print `SIGSEGV` lines
+(gunicorn workers after a fork); the tasks were not affected.
+
 Two sets of made-up data are labelled synthetic wherever they appear: the sample of shipments
 (`scripts/make_synthetic_shipments.py`, stored in `data/synthetic`) and the returns that test the event study
 (`scripts/make_synthetic_returns.py`). The fee limits and the manual-entry surcharge are those of fiscal 2027,
@@ -148,7 +190,10 @@ flowchart LR
   subgraph Public sources
     W[WITS tariffs] ; H[USITC HTS ch. 1-97 and 99, notes 50 and 52] ; F[Federal Register] ; B[World Bank] ; I[IMF IMTS] ; K[French returns] ; C[UN Comtrade by code]
   end
-  W & H & F & B & I & K & C --> R["scripts/refresh.py<br>tariffatlas/sources/"]
+  W & H & F & B & I & K --> R["scripts/refresh.py<br>tariffatlas/sources/"]
+  C --> AF["airflow/dags/refresh_trade.py<br>trade_refresh.py<br>one retrying task per partner"]
+  AF --> D
+  R --> AF
   R --> E["events.py<br>event study"]
   R --> WH["scripts/warehouse.py<br>warehouse/<br>dbt snapshots on DuckDB"]
   WH --> D
@@ -320,7 +365,8 @@ Then open http://127.0.0.1:5000. No key and no account are needed. Everything ex
 port 5000 is taken, add `--port 5050`.
 
 Tests: `.venv/bin/python -m pytest`. The dbt tests (`tests/test_warehouse.py`) need
-`.venv/bin/pip install -r warehouse/requirements.txt` and are skipped without it; CI installs it.
+`.venv/bin/pip install -r warehouse/requirements.txt` and the Airflow tests (`tests/test_airflow_dag.py`)
+`-r airflow/requirements.txt`; each is skipped without it, and CI installs both.
 
 Version: `.venv/bin/python -m tariffatlas --version` prints it; changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
@@ -331,9 +377,10 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 
 - WITS averages are from 2023 for most countries and older for some. They leave out chapter 99 duties and later retaliation.
 - Averages hide peaks inside a product group.
-- The exemption lists of US notes 50 and 52 are matched to trade only for Canada, Mexico and China (US imports by code
-  are stored for those three). Elsewhere, and on the diversion and ranking pages for other countries, the share of goods
-  covered is still an assumption (50% to 100%) with no source.
+- The exemption lists of US notes 50 and 52 are matched to trade only for the nine partners whose US imports by code
+  are stored (Canada, Mexico, China, Germany, Vietnam, India, Japan, Korea and Taiwan; Taiwan has no WITS table, so
+  its scenario still cannot use them). Elsewhere, and on the diversion and ranking pages for other countries, the
+  share of goods covered is still an assumption (50% to 100%) with no source, until the trade DAG runs for all 234.
 - Trade is stored by 6 digits and the lists name 8 or 10, so a 6-digit code's trade is split evenly over its 8-digit
   lines; 10-digit entries are applied on the worksheet but left out of the scenario.
 - A list with a condition (civil aircraft, pharmaceutical use, named articles, USMCA) cannot be settled by code. The
@@ -422,7 +469,7 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 1. Find the share of Canadian and Mexican imports entered under USMCA, now the widest range left in their scenarios,
-   and store US imports by code for more partners so that their scenarios use the exemption lists too.
+   and run the trade DAG for all 234 partners so that their scenarios use the exemption lists too.
 2. Store the 2025 duties by product and month and run the every-origin model on them, so it can be judged fairly
    against the recorded 2024 to 2025 imports instead of today's duties.
 3. Store each producer's antidumping and countervailing deposit rate from the latest review results, so that the
