@@ -212,3 +212,23 @@ def test_drawback_names_the_orders_and_refunds_no_deposit(browser):
     html = browser.text("/shipment?" + TIRES + "&antidumping_case=A-570-040&antidumping=10&exported=100")
     assert "The goods may be under 4 antidumping or countervailing orders (A-570-040, A-570-082, C-570-041, C-570-083)" in html
     assert "not refunded (19 CFR 191.3(c))" in html
+
+
+def test_the_form_asks_for_the_conveyance_and_filing_and_charges_them(browser):
+    """7,985.70 + 4.15 surcharge + 3,059.61 vessel fee = 11,049.46."""
+    html = browser.text("/shipment?" + BASE + "&filing=manual&conveyance=vessel&food=yes")
+    assert 'name="conveyance"' in html and 'name="filing"' in html
+    assert "Surcharge for manual entry" in html and "$3,059.61" in html and "$11,049.46" in html
+    assert "FDA prior notice" in html and "8 hours" in html
+
+
+def test_a_vessel_by_land_is_a_message_on_the_page(browser):
+    html = browser.text("/shipment?origin=CAN&price=1000&rate=Free&transport=land&conveyance=vessel")
+    assert "A vessel arrives by ocean transport, not land." in html
+
+
+def test_a_batch_shows_one_arrival_fee_for_three_lines(browser):
+    table = ("reference,origin,price,rate,transport,conveyance,arrival\n"
+             "A,CHN,50000,3%,ocean,vessel,V-1\nB,CHN,20000,Free,ocean,vessel,V-1\nC,VNM,30000,Free,ocean,vessel,V-1\n")
+    html = browser.text("/shipments", data={"table": table})
+    assert "3 assessed" in html and html.count("= $3,059.61") == 1 and html.count("= $0.00") >= 2 and "charged once for arrival V-1" in html
