@@ -9,7 +9,7 @@ from .entry import Entry, EntryError
 MONEY = ("price", "freight", "insurance", "inland_freight", *valuation.ADDITIONS, "first_sale")
 COLUMNS = ("origin", "price", "terms", "freight", "insurance", "inland_freight", *valuation.ADDITIONS, "first_sale",
            "hts", "rate", "quantity", "transport", "fee_exempt", "product_lists", "exception", "two_headings",
-           "antidumping", "countervailing", "entry_type")
+           "antidumping", "countervailing", "antidumping_case", "countervailing_case", "entry_type")
 DEPOSITS = ("antidumping", "countervailing")
 REQUIRED = ("origin", "price")
 RATE_COLUMNS = ("hts", "rate")          # a file needs one of them; a row needs a code or a rate
@@ -89,6 +89,7 @@ def read_entry(fields, book=None):
         transport=text["transport"].lower() or "ocean", fee_exempt=exempt in YES,
         product_lists=tuple(text["product_lists"].replace(";", " ").split()),
         exception=text["exception"] or None, two_headings=text["two_headings"].lower() or "largest",
+        antidumping_case=text["antidumping_case"].upper(), countervailing_case=text["countervailing_case"].upper(),
         entry_type=" ".join(text["entry_type"].lower().split()).replace("cbp", "CBP") or "formal",
         **{name: share / 100 for name, share in deposits.items()}))
     if entry is None:

@@ -1,4 +1,5 @@
 """One shipment assessed from sale to landed cost, as a worksheet a reader can follow."""
+import re
 from dataclasses import dataclass, field, replace
 
 from . import fees, rates, stacking, valuation
@@ -6,6 +7,7 @@ from . import fees, rates, stacking, valuation
 
 MAX_DEPOSIT = 10.0                        # some antidumping rates pass 200%; none passes 1000%
 DEPOSIT_RULE = "https://www.trade.gov/us-antidumping-and-countervailing-duties"
+CASE_LETTER = {"antidumping": "A", "countervailing": "C"}
 
 
 class EntryError(ValueError):
@@ -26,6 +28,8 @@ class Entry:
     two_headings: str = "largest"
     antidumping: float = 0.0              # cash deposit rates of the producer, fractions of entered value
     countervailing: float = 0.0
+    antidumping_case: str = ""            # Commerce's case number of the order, e.g. A-570-900
+    countervailing_case: str = ""
     entry_type: str = "formal"
     schedule: rates.ScheduleRate = None   # the HTS line the rate was looked up on, when a code was given
     rate_from: str = "typed"              # "typed" or "schedule": which rate the worksheet uses
@@ -43,6 +47,9 @@ class Entry:
         for name in ("antidumping", "countervailing"):
             if not 0 <= getattr(self, name) <= MAX_DEPOSIT:
                 raise EntryError("The %s deposit rate must be between 0%% and %d%%." % (name, MAX_DEPOSIT * 100))
+            case = getattr(self, name + "_case")
+            if case and not re.fullmatch(r"%s-\d{3}-\d{3}" % CASE_LETTER[name], case):
+                raise EntryError("The %s case number must look like %s-570-900, not %r." % (name, CASE_LETTER[name], case))
 
 
 @dataclass(frozen=True)
@@ -113,7 +120,8 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
     for name in ("antidumping", "countervailing"):
         rate = getattr(entry, name)
         if rate:
-            steps.append(Step("deposit", "%s duty cash deposit" % name.capitalize(),
+            case = getattr(entry, name + "_case")
+            steps.append(Step("deposit", "%s duty cash deposit%s" % (name.capitalize(), ", case " + case if case else ""),
                               "%g%% of $%s, the producer's rate in the order; the final duty is set when the "
                               "order is reviewed and may differ" % (round(rate * 100, 4), format(value, ",")),
                               round(value * rate, 2), DEPOSIT_RULE))

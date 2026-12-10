@@ -97,3 +97,9 @@ def test_a_file_may_give_codes_instead_of_rates():
     assert rows[0][1]["hts"] == "0101.30.00.00"
     with pytest.raises(ReadingError, match="Missing: rate or hts"):
         read_rows(b"origin,price,quantity\nCHN,1,2\n")
+
+
+def test_case_numbers_are_read_in_upper_case_and_checked_by_kind():
+    entry = read_entry(dict(GOOD, antidumping_case="a-570-040", countervailing_case=" C-570-041 "))
+    assert (entry.antidumping_case, entry.countervailing_case) == ("A-570-040", "C-570-041")
+    assert "countervailing case number must look like C-570-900" in problems(dict(GOOD, countervailing_case="A-570-040"))[0]

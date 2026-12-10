@@ -8,6 +8,7 @@ from .. import charts, history
 from ..customs import batch, drawback, fees, sourcing, stacking, valuation, versions
 from ..customs.reading import COLUMNS, ReadingError
 from ..paths import SYNTHETIC_SHIPMENTS
+from ..sources import adcvd
 from .csvfile import csv_response
 from .formatting import dollars
 from .inputs import read_number
@@ -28,13 +29,31 @@ def form_fields(source):
     return fields
 
 
-def drawback_claim(args, store, result):
+def orders_for(store, fields, result=None):
+    """[Order] on the shipment's goods: by the code looked up when it was assessed, else by the code typed."""
+    if result is not None:
+        code = result.entry.schedule.code if result.entry.schedule else ""
+        return store.orders_for(code, result.entry.origin)
+    return store.orders_for(fields.get("hts", ""), fields.get("origin", "").upper())
+
+
+def prefilled(fields, orders):
+    """The form's case fields: what was typed, else the case of the only order of that kind found."""
+    out = {}
+    for kind in ("antidumping", "countervailing"):
+        cases = [o.case_number for o in orders if o.kind == kind]
+        out[kind] = fields.get(kind + "_case") or (cases[0] if len(cases) == 1 else "")
+    return out
+
+
+def drawback_claim(args, store, result, orders=()):
     """(refunds, problem) for the share exported typed on the form; ([], None) when it is blank."""
     try:
         exported = read_number(args.get("exported"), "share exported, in percent,", 0, 100)
         if exported is None or result is None:
             return [], None
-        return drawback.refunds(result, store.programs, exported / 100, args.get("drawback") or "unused"), None
+        return drawback.refunds(result, store.programs, exported / 100, args.get("drawback") or "unused",
+                                orders), None
     except (ValueError, drawback.DrawbackError) as exc:
         return [], str(exc)
 
@@ -95,7 +114,7 @@ def customs_pages(store):
     @pages.context_processor
     def form_choices():
         return {"terms": valuation.TERMS, "transport": fees.TRANSPORT, "entry_types": fees.ENTRY_TYPES,
-                "kinds": drawback.KINDS, "drawback_law": drawback.LAW, "amounts": AMOUNTS, "schedule": fees.FISCAL_2027,
+                "kinds": drawback.KINDS, "drawback_law": drawback.LAW, "adcvd_search": adcvd.SEARCH_PAGE, "amounts": AMOUNTS, "schedule": fees.FISCAL_2027,
                 "store": store}
 
     def headings_for(origin):
@@ -121,7 +140,8 @@ def customs_pages(store):
             result = batch.assess_text(store, fields)
         except ReadingError as exc:
             problems = exc.problems
-        refunds, refund_problem = drawback_claim(request.args, store, result)
+        orders = orders_for(store, fields, result)
+        refunds, refund_problem = drawback_claim(request.args, store, result, orders)
         current = urlencode([(k, v) for k, v in request.args.items(multi=True) if k not in ("kept", "kept_on")]
                             if request.args else EXAMPLE)
         changed, changes, kept_problem = kept_version(store, request.args.get("kept"), fields, result)
@@ -138,7 +158,8 @@ def customs_pages(store):
             kept_problem=kept_problem, kept=request.args.get("kept", ""), example=not request.args,
             kept_on=kept_on, data_changes=data_changes, data_problem=data_problem,
             latest_record=recorded[-1] if recorded else None,
-            nearby=nearby, nearby_prefix=nearby_prefix,
+            nearby=nearby, nearby_prefix=nearby_prefix, orders=orders, cases=prefilled(fields, orders),
+            order_gaps=store.order_gaps_for(result.entry.origin) if result else [], orders_source=store.orders_citation(),
             nearby_query=urlencode([(k, v) for k, v in request.args.items(multi=True) if k not in ("kept", "kept_on", "hts")]),
             **headings_for(fields.get("origin", "").upper()))
 
@@ -152,10 +173,13 @@ def customs_pages(store):
         rows += [["total", "Entered value", "whole dollars", result.entered_value, ""],
                  ["total", "Duty and fees owed", "", "%.2f" % result.owed, ""],
                  ["total", "Landed cost", "", "%.2f" % result.landed_cost, ""]]
-        refunds, problem = drawback_claim(request.args, store, result)
+        orders = orders_for(store, {}, result)
+        refunds, problem = drawback_claim(request.args, store, result, orders)
         if problem:
             return Response(problem, status=400, mimetype="text/plain")
         rows += [["drawback", r.label, r.why, "%.2f" % r.refunded, drawback.LAW] for r in refunds]
+        rows += [["order", "%s %s duty order: %s" % (o.case_number, o.kind, o.product),
+                  "scope names HTS %s; the written scope decides" % o.listed, "", o.url] for o in orders]
         return csv_response("shipment.csv", ["part", "item", "rule", "usd", "source_url"], rows)
 
     def uploaded():
