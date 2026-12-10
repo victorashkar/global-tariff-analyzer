@@ -22,7 +22,7 @@ It is not a classification tool, a filing tool or a forecast.
 ## Data
 
 Real public data only, listed with links, licences and dates in [DATA.md](DATA.md): World Bank WITS tariff tables,
-the USITC tariff schedule (headings 9903), the Federal Register API, World Bank indicators, IMF trade by partner (US imports for 2022 to 2025),
+the USITC tariff schedule (chapters 1 to 97 and headings 9903), the Federal Register API, World Bank indicators, IMF trade by partner (US imports for 2022 to 2025),
 and the Kenneth R. French industry returns. A small synthetic sample of shipments is made by a script and labelled synthetic wherever it shows.
 
 ## Architecture
@@ -30,7 +30,8 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
 1. `tariffatlas/sources/`: one reader per source; fetching and parsing are separate, so parsing is tested on stored
    copies.
 2. `store.py` and `programs.py`: stored data, a citation for each figure, and the status of each tariff action backed
-   by a quoted document.
+   by a quoted document. `tariff_book.py` loads chapters 1 to 97 into an in-memory SQLite database whose tables and
+   queries are plain SQL files in `tariffatlas/sql/`.
 3. Domain modules, each one idea: `customs/` (value, rates, stacking, deposits, fees, drawback, origin content),
    `impact.py` (first-round price and quantity), `diversion.py` and `trade_shift.py` (where trade moves),
    `terms_of_trade.py`, `structure.py`, `ranking.py`, `events.py` and `significance.py`, `recorded.py` (IMF imports

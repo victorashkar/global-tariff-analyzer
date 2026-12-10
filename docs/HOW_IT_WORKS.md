@@ -10,6 +10,8 @@ Written so that a business student can explain every part.
   preference applies. US rates on Canadian goods are an example.
 - **Simple average** counts every tariff line once. **Weighted average** counts lines by how much is traded.
   A very high tariff stops trade, so it almost disappears from the weighted average.
+- **HTS code:** the number of a good in the US tariff schedule (the Harmonized Tariff Schedule). Chapters 1 to 97
+  list every kind of good; the ordinary rate is printed there. The first 6 digits are the same in every country.
 - **HTS chapter 99:** the part of the US tariff schedule that holds extra duties on top of the ordinary rate.
 - **Section 232** is national security, **301** is unfair practices, **122** is balance of payments (150 days at
   most unless Congress extends it), **338** is discrimination against US commerce, and **IEEPA** is the
@@ -20,6 +22,7 @@ Written so that a business student can explain every part.
 | Figure | Source | Catch |
 |---|---|---|
 | Rates by product group | World Bank WITS | One or more years old; no chapter 99 duties |
+| Ordinary US rate of a good | USITC HTS, chapters 1 to 97 | 229 of 11,414 rates are written as sentences the program does not compute |
 | Extra US duties | USITC HTS, headings 9903 | Ended duties stay printed |
 | Is a duty still running? | Federal Register | Each status quotes a document word for word |
 | GDP and goods exports | World Bank | Latest year differs by country |
@@ -135,6 +138,8 @@ same cost: take each group's rate squared, average by imports, take the square r
    **first sale**) if that sale was at arm's length and the goods were already meant for the US. The middleman's
    margin then pays no duty. The worksheet says how much that saves; the European Union no longer allows it.
 2. **Ordinary duty.** A percentage, an amount per unit, or both. An amount per unit weighs more on cheap goods.
+   Give the HTS code and the rate is looked up (see below), or type the rate; a typed rate wins, and the worksheet
+   says which one it used.
 3. **Chapter 99.** An additive heading adds its points. A total heading only tops the ordinary duty up. Goods on most
    section 232 lists skip the country-wide section 301 duties.
 4. **Antidumping and countervailing deposits.** When the US finds goods sold below their home price (dumping) or
@@ -159,7 +164,38 @@ stored on the server.
 The comparison of origins also shows the **break-even price**: what a seller elsewhere could charge for the same landed
 cost. The program tries prices and halves the gap each time, because the fee's floor and cap rule out one formula.
 
-The user types the ordinary rate and picks the product lists. The program does not classify goods.
+The user gives the HTS code or types the ordinary rate, and picks the product lists. The program does not classify
+goods: choosing the right code is the importer's job, and the most common source of a wrong duty.
+
+### Looking up the ordinary rate by HTS code
+
+**Why the rate sits on the 8-digit line.** An HTS code has up to 10 digits. The first 6 are shared by every country
+(the Harmonized System). Digits 7 and 8 are the US subheading, and that is the level Congress sets the duty at: the
+rate is printed there. Digits 9 and 10 are statistical suffixes, added so the government can count trade in more
+detail (organic or not, men's or boys'), and they never change the duty. So the schedule prints 1.9¢/kg once on
+0805.10.00 (oranges), and the lines below it, such as 0805.10.00.20 (temple oranges), print no rate. The program looks
+for the code as typed; when that 10-digit line has no rate, it takes the rate of its 8-digit parent and says so on the
+worksheet. Some lines are complete at 10 digits with nothing above them, such as 0101.30.00.00 (asses, 6.8%).
+
+**The three rate columns.**
+- **General** (column 1): the normal rate for countries with normal trade relations, which is almost all of them.
+  This is the rate the worksheet uses.
+- **Special**: lower rates for goods that qualify under a trade agreement or a preference program. Each is written
+  as a rate followed by letters in brackets: "Free (A+, AU, KR, S)" means free under GSP for the least-developed
+  beneficiaries (A+), the Australia agreement (AU), the Korea agreement (KR) and USMCA (S). "See 9823.10.01 (S+)"
+  sends the reader to chapter 98, where USMCA quotas for that good are set. A special rate is not automatic: the
+  importer must claim it and show that the goods meet the agreement's rules of origin. So the worksheet lists the
+  special rates of the origin's agreements and does not apply them; to use one, type it as the rate.
+- **Column 2**: a much higher rate for countries without normal trade relations: Cuba and North Korea, and Russia and
+  Belarus since April 2022. For those origins the worksheet uses column 2 (asses: 15% instead of 6.8%).
+
+**How it is stored.** The 26,246 lines are loaded at start into a small SQL database (SQLite, in memory). Two tables
+hold them: `tariff_line` (one row per code, with its description joined to the headings above it, its unit of
+quantity and the three rate columns as printed) and `special_program` (one row per code and program letter, with its
+rate). The questions asked of it are plain SQL files in `tariffatlas/sql/`: the line with this exact code, the
+8-digit parent of a 10-digit code, the lines that start with some digits (which the form shows under the worksheet),
+and the special rates for an origin. The worksheet cites the line and the release, for example "2026 HTS Revision 24,
+in effect from 2026-12-07".
 
 **Does the good qualify for an agreement's rate?** A good with imported parts counts as made inside a trade agreement
 only if enough of its value is regional (the regional value content). There are four formulas:

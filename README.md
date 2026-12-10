@@ -42,12 +42,13 @@ it was reached, line by line, and exports it as CSV. The pages:
   a figure are hatched.
 - **Country page:** rates for 16 product groups, the chapter 99 headings that name the country with the document that
   supports each status, a scenario form, uncertainty ranges and CSV exports.
-- **One shipment:** customs value from the sale terms or a first sale, ordinary duty (percentage, per unit or both),
+- **One shipment:** the ordinary rate looked up by HTS code from the stored schedule (or typed), customs value from
+  the sale terms or a first sale, ordinary duty (percentage, per unit or both),
   chapter 99 duties with the rule that applied, antidumping and countervailing deposits, fees for a formal or informal
   entry, landed cost, drawback on goods exported again, the same goods from other origins, and what changed since a
   version you kept.
-- **Many shipments:** upload or paste a CSV. Rows that cannot be read are listed with their reason. A synthetic sample is
-  included.
+- **Many shipments:** upload or paste a CSV with an HTS code or a rate on each row. Rows that cannot be read are listed
+  with their reason. A synthetic sample, which gives real codes, is included.
 - **Origin content:** whether a good's regional value content meets USMCA, KORUS or CAFTA-DR, by each method the
   agreement allows, with the formula and the dollars of room or shortfall.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
@@ -75,7 +76,8 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Data | Source | Stored in |
 |---|---|---|
 | Applied and MFN rates, imports by product group | World Bank WITS | `data/wits` |
-| Extra US duties, headings 9903 | USITC Harmonized Tariff Schedule | `data/hts` |
+| Ordinary US rates, chapters 1 to 97 (26,246 lines) | USITC Harmonized Tariff Schedule | `data/hts/chapters.jsonl` |
+| Extra US duties, headings 9903 | USITC Harmonized Tariff Schedule | `data/hts/chapter99.json` |
 | US tariff actions and proposals since January 2025 | Federal Register API | `data/federal_register` |
 | GDP, goods exports | World Bank indicators | `data/worldbank` |
 | US imports by partner, 2022 to 2025 | IMF International Trade in Goods (IMTS) | `data/imf` |
@@ -89,6 +91,7 @@ Download everything again (the WITS part takes a while because requests are spac
 ```
 .venv/bin/python scripts/refresh.py
 .venv/bin/python scripts/refresh.py hts fedreg     # only some
+.venv/bin/python scripts/refresh.py chapters       # HTS chapters 1 to 97, about 5 MB
 ```
 
 If a source fails, the stored copy stays and the script says so.
@@ -103,7 +106,7 @@ Two sets of made-up data are labelled synthetic wherever they appear: the sample
 ```mermaid
 flowchart LR
   subgraph Public sources
-    W[WITS tariffs] ; H[USITC HTS ch. 99] ; F[Federal Register] ; B[World Bank] ; I[IMF IMTS] ; K[French returns]
+    W[WITS tariffs] ; H[USITC HTS ch. 1-97 and 99] ; F[Federal Register] ; B[World Bank] ; I[IMF IMTS] ; K[French returns]
   end
   W & H & F & B & I & K --> R["scripts/refresh.py<br>tariffatlas/sources/"]
   R --> E["events.py<br>event study"]
@@ -111,6 +114,8 @@ flowchart LR
   E --> D
   P["programs.py<br>status + quoted notice"] --> S
   D --> S["store.py<br>figure + citation"]
+  D --> T["tariff_book.py<br>SQLite, tariffatlas/sql"]
+  T --> S
   S --> CU["customs/<br>value, duty, fees, drawback"]
   S --> M["impact.py, analysis.py<br>diversion.py, trade_shift.py<br>terms_of_trade.py, structure.py, ranking.py"]
   S --> RC["recorded.py<br>IMF imports by partner"]
@@ -132,6 +137,7 @@ under Results.
 | `sources/` | one reader per source; fetching and parsing are separate |
 | `programs.py` | which tariff action a heading belongs to, and whether it is running |
 | `store.py` | stored data with a citation for each figure |
+| `tariff_book.py`, `sql/` | chapters 1 to 97 in an in-memory SQLite database; schema and every query are plain `.sql` files |
 | `impact.py` | price, quantity, duty and cost formulas; simulation; sensitivity |
 | `analysis.py` | a country's scenario and the US industries it touches |
 | `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, regional value content |
@@ -271,10 +277,14 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - First-round effects only: no exchange rates or supply chains. On a country's diversion page all other origins are
   one, with one rate. The every-origin page separates them, but only with their country-wide duties, and pools the
   countries without a US tariff table (Taiwan among them) with no extra duty.
-- The shipment pages do not classify goods. You type the ordinary rate, choose the product lists and type any
+- The shipment pages do not classify goods. You give the HTS code (or type the ordinary rate), choose the product lists and type any
   antidumping or countervailing deposit rate; the program does not know which orders cover the goods. Other agencies'
   fees are left out. Drawback refunds duty only, since whether fees come back depends on the claim, and the conditions
   some proclamations set on it are not checked. An informal entry is only checked against the $2,500 limit.
+- 229 of the 11,414 ordinary rates in chapters 1 to 97 are sentences the program does not compute (sugar by degree
+  of polarization, "on contents and container", "the rate applicable to each garment in the ensemble"); those codes
+  ask for the rate to be typed. Agreement rates are listed, not applied, and only free trade agreement partners are
+  matched to an origin: the beneficiary lists of GSP, AGOA and the Caribbean Basin programs are not stored.
 - The origin page applies only the value test, with each agreement's usual thresholds. It does not read the rule of
   the good's tariff heading, which may ask for a change of heading instead, nor apply accumulation or de minimis rules.
 - The optimal-tariff page is a one-product textbook model with constant elasticities. The partner answers with its own
@@ -318,7 +328,8 @@ Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
    schedule and not an assumed 50% to 100%, and the exceptions for Canada and Mexico stop inflating their scenarios.
 2. Store the 2025 duties by product and month and run the every-origin model on them, so it can be judged fairly
    against the recorded 2024 to 2025 imports instead of today's duties.
-3. Load HTS chapters 1 to 97, so a shipment's ordinary rate is looked up by code instead of typed in.
+3. Find which antidumping and countervailing orders cover a good from Commerce's case lists, now that each shipment
+   has an HTS code, instead of typing the deposit rate.
 4. Teach the rate parser the 65 headings it reads as `unread`, and read the annexes cut off at 24,000 characters.
 5. Run the event study on placebo dates, which needs the raw French returns stored, to see what luck looks like here.
 6. Write a new question set for the question box before fixing any of its recorded misses.
