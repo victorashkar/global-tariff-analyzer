@@ -16,6 +16,24 @@
   "source": "USITC Harmonized Tariff Schedule, 2026 HTS Revision 24, chapters 1 to 97",
   "url": "https://hts.usitc.gov/reststop/exportList?from=0101&to=9800&format=JSON&styles=false"
  },
+ "comtrade": {
+  "codes_asked": 5612,
+  "files": [
+   "data/comtrade/us_imports_hs6.csv"
+  ],
+  "licence": "UN Comtrade terms of use; cite UN Comtrade",
+  "page": "https://comtradeplus.un.org/TradeFlow",
+  "partners": [
+   "CAN",
+   "CHN",
+   "MEX"
+  ],
+  "records": 13206,
+  "retrieved": "2026-12-09",
+  "source": "UN Comtrade, US imports by 6-digit HS code (public preview API)",
+  "url": "https://comtradeapi.un.org/public/v1/preview/C/A/HS",
+  "year": 2023
+ },
  "countries": {
   "files": [
    "data/countries.csv"
@@ -124,6 +142,22 @@
    "TUV"
   ],
   "url": "https://data.imf.org/en/datasets/IMF.STA:IMTS"
+ },
+ "notes": {
+  "files": [
+   "data/hts/notes_50_52.txt"
+  ],
+  "licence": "US government work",
+  "records": 10877,
+  "release": {
+   "description": "2026 HTS Revision 24",
+   "name": "2026HTSRev24",
+   "start": "2026-12-07",
+   "title": "Revision 24 (2026)"
+  },
+  "retrieved": "2026-12-09",
+  "source": "USITC Harmonized Tariff Schedule, 2026 HTS Revision 24, chapter 99, US notes 50 and 52",
+  "url": "https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099"
  },
  "wits": {
   "files": [

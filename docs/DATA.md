@@ -10,6 +10,8 @@ stored copies are committed, so the tests and the app run offline.
 | World Bank WITS country metadata | https://wits.worldbank.org/API/V1/wits/datasource/tradestats-tariff/country/ALL | World Bank terms of use; cite WITS | 2026-12-01 | 235 | `data/countries.csv` |
 | USITC Harmonized Tariff Schedule, 2026 Revision 23, headings 9903 (chapter 99) | https://hts.usitc.gov/reststop/exportList?from=9903&to=9904&format=JSON&styles=false | US government work | 2026-12-01 | 637 | `data/hts/chapter99.json` |
 | USITC Harmonized Tariff Schedule, 2026 Revision 24 (in effect from 2026-12-07), chapters 1 to 97: every line with its unit of quantity and its general, special and column 2 rates | https://hts.usitc.gov/reststop/exportList?from=0101&to=9800&format=JSON&styles=false | US government work | 2026-12-09 | 26,246 lines | `data/hts/chapters.jsonl` |
+| USITC Harmonized Tariff Schedule, 2026 Revision 24, chapter 99 PDF: the text of US notes 50 and 52 (the goods lists of the exceptions to the country-wide headings 9903.05.01 and 9903.05.20 to 9903.05.84) | https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099 | US government work | 2026-12-09 | 10,877 list entries | `data/hts/notes_50_52.txt` |
+| UN Comtrade, public preview API (no key): US imports in 2023 from Canada, Mexico and China by 6-digit HS code | https://comtradeapi.un.org/public/v1/preview/C/A/HS | UN Comtrade terms of use; cite UN Comtrade | 2026-12-09 | 13,206 | `data/comtrade/us_imports_hs6.csv` |
 | Federal Register API: presidential documents naming the HTS, section 232 and section 301 notices since 20 January 2025 | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-01 | 125 | `data/federal_register/documents.jsonl` |
 | World Bank World Development Indicators: GDP and goods exports | https://api.worldbank.org/v2/ | CC BY 4.0 | 2026-12-01 | 235 | `data/worldbank/economy.csv` |
 | IMF International Trade in Goods (IMTS): US imports from each partner, yearly, 2022 to 2025 | https://data.imf.org/en/datasets/IMF.STA:IMTS (query: https://api.imf.org/external/sdmx/2.1/data/IMF.STA,IMTS/USA.MG_CIF_USD..A?startPeriod=2022) | IMF terms for statistical data: reuse and redistribution allowed with the citation "Source: International Monetary Fund, International Trade in Goods (IMTS)" ([terms](https://www.imf.org/en/About/copyright-and-terms)); commercial reuse needs the IMF's permission | 2026-12-03 | 819 | `data/imf/us_imports.csv` |
@@ -51,6 +53,37 @@ tables and queries are the `.sql` files in `tariffatlas/sql/`.
 - Which countries belong to which free trade agreement (to find, say, Mexico's rate under USMCA) is typed by hand in
   `tariffatlas/sql/programs.sql`. The long beneficiary lists of GSP, AGOA and the Caribbean Basin programs are not
   stored, so the worksheet does not say whether an origin qualifies for them.
+
+## US notes 50 and 52
+
+The exception headings of the country-wide duties say only "as provided for in subdivision (b) of U.S. note 52";
+the goods are listed in the note, and the notes exist only in the chapter 99 PDF (822 pages, 14 MB).
+`python scripts/refresh.py notes` downloads the PDF, reads its text with pypdf, keeps notes 50 and 52 without the
+page headers and footers, and stores that excerpt (136 KB). At start `tariffatlas/sources/notes.py` reads the excerpt
+into the SQLite table `exemption`, one row per list entry.
+
+- 10,877 entries: 10,861 codes of 8 digits, 13 of 10 digits, and 3 exceptions with no list (Canada and Mexico under
+  USMCA, and textiles under CAFTA-DR). No entry has 6 digits.
+- The PDF prints the codes of a list with no space between them ("0201.20.040201.20.02"). The reader splits them by
+  the code's shape; a test checks that the 863 entries of note 52(b) are 172 lines of five and one of three, as printed.
+- Every listed code starts at least one line of chapters 1 to 97, except 6 entries in chapter 98, which is not loaded.
+- Note 52(f) and note 50(a)(vi) name section 232 headings, not codes; they are not read as lists (the section 232 rule
+  in `customs/stacking.py` covers those goods).
+- The excerpt is from Revision 24 and the chapter 99 headings from Revision 23. Every exception heading the notes
+  name is in the Revision 23 file, and its text there points to the same subdivision of the note.
+
+## US imports by code (UN Comtrade)
+
+`python scripts/refresh.py comtrade` asks the preview API for every 6-digit code of the stored chapters 1 to 97 (5,612
+codes, 450 to a call) for each partner, and stores the codes with trade: 4,581 from Canada ($409.6 billion),
+3,978 from Mexico ($469.1 billion) and 4,647 from China ($438.0 billion). The year is 2023, the year of the WITS tables
+the scenario starts from, because the code-level figures are used only as shares inside each WITS product group.
+
+- The preview refuses calls after a few in a row (HTTP 429, then 403 for some minutes). The script waits and tries
+  again, and keeps each answer under `.cache/comtrade` (not committed), so a stopped run starts where it was.
+- The stored value is the one Comtrade marks as primary. For all 13,206 records it equals Comtrade's CIF value. The
+  totals differ from the WITS tables (Canada $429.6 billion), which is why only shares are taken from them.
+- Only three partners are stored, so every other country's scenario still uses the flat coverage assumption.
 
 ## Typed by hand
 

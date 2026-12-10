@@ -4,7 +4,7 @@ from tariffatlas import analysis, ranking
 
 
 def test_a_line_equals_the_country_page(store):
-    for iso3 in ("CHN", "JPN", "BRA"):
+    for iso3 in ("CHN", "CAN", "JPN", "BRA"):
         row, page = ranking.row_for(store, iso3), analysis.analyse(store, iso3, draws=10)
         assert row["lost_sales"] == pytest.approx(page["imports"]["central"]["lost_sales"])
         assert row["lost_share"] == pytest.approx(page["lost_share_gdp"])

@@ -4,8 +4,10 @@ What a trade-compliance analyst or customs broker would still need, most useful 
 its tests and its part of HOW_IT_WORKS.md.
 
 ## 1. Data the results wait for
-- Read the exemption lists in the US notes (notes 50 and 52). They replace the coverage assumption and settle the
-  exceptions of single countries (9903.05.93 for Canada and the like), which make some scenarios much too large today.
+- The share of Canadian and Mexican imports entered under USMCA. Heading 9903.05.93 (and 9903.05.94 for Mexico) frees
+  those goods by a condition, not a list, so it is now the widest range left in their scenarios.
+- US imports by code for more partners than Canada, Mexico and China, so that their scenarios use the exemption lists
+  instead of the coverage assumption, and the diversion pages too.
 - The annexes of long Federal Register documents, now cut at 24,000 characters.
 - Dated snapshots of each refresh, and what changed between two dates.
 - WITS bound rates and the share of duty-free lines (the distance between bound and applied rates is room to raise them).
@@ -37,7 +39,10 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
-HTS chapters 1 to 97 in SQLite: the ordinary rate, its unit and the agreement rates looked up by code on the shipment
+The goods lists of US notes 50 and 52 in SQLite (10,877 entries): a code on a list loses the country-wide duty on the
+shipment worksheet, which quotes the note and the entry; lists with a condition, such as USMCA goods of Canada, are
+claimed by heading. The scenarios for Canada, Mexico and China take the covered share of each product group from US
+imports by code. HTS chapters 1 to 97 in SQLite: the ordinary rate, its unit and the agreement rates looked up by code on the shipment
 form and in files, with the 8-digit parent's rate for a 10-digit line and column 2 for Cuba, North Korea, Russia and
 Belarus. Recorded US imports by partner, 2022 to 2025, from the IMF. Shipment worksheets, batches, origins, break-even prices, kept versions and worked example. Antidumping and
 countervailing deposits, informal entries with the fiscal 2027 fees, first-sale value, and drawback following each

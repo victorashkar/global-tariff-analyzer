@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from tariffatlas import market_tests, model_check, recorded, trade_shift   # noqa: E402
+from tariffatlas import analysis, impact, market_tests, model_check, recorded, trade_shift   # noqa: E402
 from tariffatlas.paths import DATA                                         # noqa: E402
 from tariffatlas.store import default_store                                # noqa: E402
 
@@ -62,11 +62,44 @@ def event_section():
         below["p"], below["sign"], below["rank"], below["holm"], below["bh"]))
 
 
+CODE_KEYS = ("cover_high", "cover_low", "code_trade", "code_year")
+
+
+def scenario_section(store):
+    """Each country's live duty with the exemption lists matched to its trade by code, and with the flat
+    coverage assumption the scenario used before the lists were read."""
+    print("4. Country scenarios with the exemption lists of US notes 50 and 52 (US imports side, 4,000 draws)")
+    for iso3 in ("CAN", "MEX", "CHN"):
+        result = analysis.analyse(store, iso3)
+        run = result["imports"]
+        groups = run["groups"]
+        before = sum(g["imports"] for g in groups)
+        coded = [g for g in groups if "cover_high" in g]
+        high = sum(g["imports"] * g["cover_high"] for g in coded) / sum(g["imports"] for g in coded)
+        low = sum(g["imports"] * g["cover_low"] for g in coded) / sum(g["imports"] for g in coded)
+        flat = [{k: v for k, v in g.items() if k not in CODE_KEYS} for g in groups]
+        flat_lost = impact.central(flat, impact.US_IMPORTS)["lost_sales"]
+        flat_band = impact.simulate(flat, impact.US_IMPORTS)["lost_sales"]
+        band = run["band"]["lost_sales"]
+        print("   %s, heading %s (%g points), trade in the scenario $%.1f bn, WITS %s" % (
+            store.name(iso3), result["heading"]["htsno"], result["points"], before / BILLION,
+            run["citation"]["period"]))
+        print("     groups matched by code: %d of %d; share the duty reaches, trade-weighted: %.1f%% if no "
+              "condition is met, %.1f%% if all are" % (len(coded), len(groups), high * 100, low * 100))
+        print("     lost sales, central (5%%-95%%): $%.2f bn ($%.2f bn to $%.2f bn); with the flat coverage "
+              "assumption: $%.2f bn ($%.2f bn to $%.2f bn)" % (
+                  run["central"]["lost_sales"] / BILLION, band["p5"] / BILLION, band["p95"] / BILLION,
+                  flat_lost / BILLION, flat_band["p5"] / BILLION, flat_band["p95"] / BILLION))
+    print()
+
+
 def main():
     store = default_store()
     recorded_section(store)
     model_section(store)
     event_section()
+    print()
+    scenario_section(store)
 
 
 if __name__ == "__main__":

@@ -81,7 +81,20 @@ def test_simulated_band_matches_triangular_quantiles():
 def test_sensitivity_ranks_the_largest_swing_first():
     rows = impact.sensitivity(ONE, impact.US_IMPORTS)
     swings = [r["swing"] for r in rows]
-    assert swings == sorted(swings, reverse=True) and len(rows) == 3
+    assert swings == sorted(swings, reverse=True) and len(rows) == 4
+    # A group without trade by HTS code has no conditional list, so condition_met moves nothing.
+    assert [r["swing"] for r in rows if r["assumption"] == "condition_met"] == [0.0]
+
+
+def test_code_level_shares_replace_the_flat_coverage():
+    """80% is left after the unconditional lists and 20% if every conditional list is met too.
+    With half the conditional trade qualifying: 0.8 - 0.5 * (0.8 - 0.2) = 0.5, whatever the flat coverage."""
+    group = dict(ONE[0], cover_high=0.8, cover_low=0.2)
+    assert impact.group_coverage(group, coverage=0.75, condition_met=0.5) == pytest.approx(0.5)
+    assert impact.group_coverage(group, coverage=0.75, condition_met=0.0) == pytest.approx(0.8)
+    assert impact.group_coverage(ONE[0], coverage=0.75, condition_met=0.0) == 0.75
+    flat = impact.total_effect([group], elasticity=0, pass_through=1, coverage=1.0, condition_met=0.5)
+    assert flat["extra_duty"] == pytest.approx(100 * 0.10 * 0.5)
 
 
 def test_ranges_must_be_ordered():

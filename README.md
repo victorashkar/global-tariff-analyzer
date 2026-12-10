@@ -41,10 +41,12 @@ it was reached, line by line, and exports it as CSV. The pages:
 - **Map:** five measures: MFN rate, applied rate, rate on US goods, ordinary US rate, and extra US country-wide duty. Countries without
   a figure are hatched.
 - **Country page:** rates for 16 product groups, the chapter 99 headings that name the country with the document that
-  supports each status, a scenario form, uncertainty ranges and CSV exports.
+  supports each status, a scenario form, uncertainty ranges and CSV exports. For Canada, Mexico and China the share of
+  each group the duty reaches comes from the exemption lists of US notes 50 and 52 matched to their trade by code.
 - **One shipment:** the ordinary rate looked up by HTS code from the stored schedule (or typed), customs value from
   the sale terms or a first sale, ordinary duty (percentage, per unit or both),
-  chapter 99 duties with the rule that applied, antidumping and countervailing deposits, fees for a formal or informal
+  chapter 99 duties with the rule that applied (a code on an exemption list of US note 50 or 52 drops the
+  country-wide duty, and the worksheet quotes the note and the list entry), antidumping and countervailing deposits, fees for a formal or informal
   entry, landed cost, drawback on goods exported again, the same goods from other origins, and what changed since a
   version you kept.
 - **Many shipments:** upload or paste a CSV with an HTS code or a rate on each row. Rows that cannot be read are listed
@@ -78,6 +80,8 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Applied and MFN rates, imports by product group | World Bank WITS | `data/wits` |
 | Ordinary US rates, chapters 1 to 97 (26,246 lines) | USITC Harmonized Tariff Schedule | `data/hts/chapters.jsonl` |
 | Extra US duties, headings 9903 | USITC Harmonized Tariff Schedule | `data/hts/chapter99.json` |
+| Exemption lists of US notes 50 and 52 (10,877 entries) | USITC HTS, chapter 99 PDF | `data/hts/notes_50_52.txt` |
+| US imports by 6-digit code from Canada, Mexico and China, 2023 | UN Comtrade | `data/comtrade` |
 | US tariff actions and proposals since January 2025 | Federal Register API | `data/federal_register` |
 | GDP, goods exports | World Bank indicators | `data/worldbank` |
 | US imports by partner, 2022 to 2025 | IMF International Trade in Goods (IMTS) | `data/imf` |
@@ -92,6 +96,8 @@ Download everything again (the WITS part takes a while because requests are spac
 .venv/bin/python scripts/refresh.py
 .venv/bin/python scripts/refresh.py hts fedreg     # only some
 .venv/bin/python scripts/refresh.py chapters       # HTS chapters 1 to 97, about 5 MB
+.venv/bin/python scripts/refresh.py notes          # US notes 50 and 52, from a 14 MB PDF (needs pypdf)
+.venv/bin/python scripts/refresh.py comtrade       # US imports by code; the keyless API throttles, so it is slow
 ```
 
 If a source fails, the stored copy stays and the script says so.
@@ -106,9 +112,9 @@ Two sets of made-up data are labelled synthetic wherever they appear: the sample
 ```mermaid
 flowchart LR
   subgraph Public sources
-    W[WITS tariffs] ; H[USITC HTS ch. 1-97 and 99] ; F[Federal Register] ; B[World Bank] ; I[IMF IMTS] ; K[French returns]
+    W[WITS tariffs] ; H[USITC HTS ch. 1-97 and 99, notes 50 and 52] ; F[Federal Register] ; B[World Bank] ; I[IMF IMTS] ; K[French returns] ; C[UN Comtrade by code]
   end
-  W & H & F & B & I & K --> R["scripts/refresh.py<br>tariffatlas/sources/"]
+  W & H & F & B & I & K & C --> R["scripts/refresh.py<br>tariffatlas/sources/"]
   R --> E["events.py<br>event study"]
   R --> D[("data/<br>manifest.json")]
   E --> D
@@ -137,7 +143,7 @@ under Results.
 | `sources/` | one reader per source; fetching and parsing are separate |
 | `programs.py` | which tariff action a heading belongs to, and whether it is running |
 | `store.py` | stored data with a citation for each figure |
-| `tariff_book.py`, `sql/` | chapters 1 to 97 in an in-memory SQLite database; schema and every query are plain `.sql` files |
+| `tariff_book.py`, `sql/` | chapters 1 to 97, the exemption lists of notes 50 and 52 and US imports by code in an in-memory SQLite database; schema and every query are plain `.sql` files |
 | `impact.py` | price, quantity, duty and cost formulas; simulation; sensitivity |
 | `analysis.py` | a country's scenario and the US industries it touches |
 | `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, regional value content |
@@ -172,7 +178,7 @@ Command: `.venv/bin/python benchmarks/run.py` (run on 2026-12-09, Python 3.9.6, 
 | Chatbot: expected source is the first line | 35 of 39 |
 | Chatbot: questions outside the sources that were refused | 9 of 11 |
 | Chatbot: answer lines without a citation | 0 |
-| Chatbot: time per question, median / 95th percentile | 0.3 ms / 1.1 ms |
+| Chatbot: time per question, median / 95th percentile | 0.3 ms / 1.2 ms |
 | Event study on synthetic data: mean estimate of a planted -1.0 | -0.968 |
 | Event study on synthetic data: planted effect found | 95.0% of 200 trials |
 | Event study on synthetic data: false alarms (5% expected) | 6.5% |
@@ -180,10 +186,10 @@ Command: `.venv/bin/python benchmarks/run.py` (run on 2026-12-09, Python 3.9.6, 
 | ... false alarms (5% expected at most) | 3.9% / 3.3% / 2.6% |
 | Synthetic events, heavy spread, t / rank / sign test: effect of 0.8 found | 35.1% / 42.0% / 40.7% |
 | ... false alarms, heavy spread | 3.9% / 4.9% / 4.3% |
-| Scenario with both sides and 4,000 draws each | 2.5 ms |
-| Map measure for all countries | 2.7 ms |
-| Load all stored data | 344 ms |
-| Build the search index (3504 passages) | 196 ms |
+| Scenario with both sides and 4,000 draws each | 3.9 ms |
+| Map measure for all countries | 3.0 ms |
+| Load all stored data | 495 ms |
+| Build the search index (3504 passages) | 203 ms |
 | Countries and territories with rates charged on all partners | 186 of 235 |
 | ... with rates charged on US goods | 185 of 234 |
 | ... with ordinary US rates on them | 217 of 234 |
@@ -225,9 +231,26 @@ The model's order of origins has no relation to what happened, and it does worse
 origin lost share. The comparison is not a fair test of the model, and why is itself the finding: the duties that shaped 2025
 (the IEEPA duties) have ended. Their headings, still printed in the stored schedule, set rates from 10% to 50% by country;
 today's country-wide headings set 10% or 12.5% for every origin in the comparison except Brazil (25%), so they
-say little about which countries were hit harder in 2025. The model also starts from WITS trade of 2023, does not read the
-exemption lists or USMCA, and has no demand growth. A duty-based model needs the duties of the same period, by
+say little about which countries were hit harder in 2025. The model also starts from WITS trade of 2023, does not apply the
+exemption lists or USMCA (it uses one coverage share for every origin), and has no demand growth. A duty-based model needs the duties of the same period, by
 product, before it can be judged on recorded trade.
+
+**What the exemption lists change (Canada).** Canada's live duty is heading 9903.05.29, 10 points on all its goods
+except those in notes 52(b) to (g). Before the lists were read, the scenario assumed the duty reached 50% to 100% of
+every product group (75% in the middle). Matched to US imports from Canada by 6-digit code (UN Comtrade, 2023), the lists
+that a code settles alone (crude oil, natural gas, potash, many ores and foods) take the share down to 58.8% of the
+trade in the scenario. The rest depends on note 52(g), heading 9903.05.93: Canadian goods entered free under USMCA
+are excepted too, and no code shows how many are, so that share runs from none to all (half in the middle).
+
+| Canada, US imports side, 4,000 draws | Sales Canada loses: central (5% to 95%) |
+|---|---|
+| Flat coverage assumption, as before | $64.27 billion ($43.73 to $83.09 billion) |
+| Exemption lists matched to trade by code | $26.37 billion ($8.84 to $43.04 billion) |
+
+The same run gives Mexico $43.11 billion (it was $75.03 billion) and China $70.14 billion (it was $81.98 billion); for
+China, whose duty has no USMCA-style condition, the lists leave 57.0% to 72.3% of the trade covered. Command:
+`.venv/bin/python scripts/results.py` (section 4). The range for Canada and Mexico is now mostly the USMCA question,
+which the schedule cannot answer; the share of trade really entered under USMCA would.
 
 **US industry stocks.** The event study on real returns found no reliable pattern: of 24 averages, the largest t was
 2.01, and about one in 24 passes 2 by chance. After either correction for 24 tests, none is below 5%.
@@ -264,11 +287,17 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 
 - WITS averages are from 2023 for most countries and older for some. They leave out chapter 99 duties and later retaliation.
 - Averages hide peaks inside a product group.
-- Exemption lists are not read. The share of goods covered is an assumption (50% to 100%) with no source.
+- The exemption lists of US notes 50 and 52 are matched to trade only for Canada, Mexico and China (US imports by code
+  are stored for those three). Elsewhere, and on the diversion and ranking pages for other countries, the share of goods
+  covered is still an assumption (50% to 100%) with no source.
+- Trade is stored by 6 digits and the lists name 8 or 10, so a 6-digit code's trade is split evenly over its 8-digit
+  lines; 10-digit entries are applied on the worksheet but left out of the scenario.
+- A list with a condition (civil aircraft, pharmaceutical use, named articles, USMCA) cannot be settled by code. The
+  worksheet asks the importer to claim it; the scenario lets the share that qualifies run from none to all.
 - The scenario uses country-wide duties only. Duties on product lists (steel, vehicles, wood, chips) are listed, not modelled.
   The group Metals is left out of a scenario that starts from a country-wide heading, because the schedule excepts it.
-- Some countries, such as Canada and Mexico, have exceptions of their own whose goods lists are not read. Their effects can
-  be much too large, and the pages say so.
+- Canada and Mexico's own exceptions (9903.05.93 and 9903.05.94) free goods entered under USMCA. How much of their trade
+  is, is not in the stored data, so their scenarios keep a wide range.
 - Where two country-wide headings name one country (Brazil), the larger is used; whether they add up is not settled.
 - "In force" means a stored document supports it and none ends it. Court rulings appear only if a Federal Register document
   reports them.
@@ -316,6 +345,10 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - **A small search engine can be honest.** BM25 over 3,504 stored passages with a citation on every line answered 37
   of 39 questions from an expected source. Of the four misses, two are wrong refusals ("polysilicon",
   "ship building port fees") and two are off-topic questions answered because they share words with a source. I kept the question set fixed after the first run, so the record stays fair.
+- **An exception can be a list or a condition, and only the list can be read.** Reading notes 50 and 52 cut
+  Canada's central lost sales from $64.27 billion to $26.37 billion, but its largest exception (goods entered under
+  USMCA) names no code, so the range is still $8.84 to $43.04 billion. Keeping the two kinds apart in one SQL column
+  (`condition_text`) let the worksheet drop a duty only when the code alone decides, and ask the importer otherwise.
 - **Customs arithmetic is order and rules, not hard maths.** The $7,985.70 owed on the sample China shipment is four
   lines, but each needs the right base (customs value, not landed cost), the right heading and its stacking rule, and
   the fee's floor and cap for the fiscal year. Writing each worksheet line with its rule made the errors easy to see.
@@ -324,8 +357,8 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 
 Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
-1. Read the exemption lists in the US notes (notes 50 and 52), so that the share of goods a duty covers comes from the
-   schedule and not an assumed 50% to 100%, and the exceptions for Canada and Mexico stop inflating their scenarios.
+1. Find the share of Canadian and Mexican imports entered under USMCA, now the widest range left in their scenarios,
+   and store US imports by code for more partners so that their scenarios use the exemption lists too.
 2. Store the 2025 duties by product and month and run the every-origin model on them, so it can be judged fairly
    against the recorded 2024 to 2025 imports instead of today's duties.
 3. Find which antidumping and countervailing orders cover a good from Commerce's case lists, now that each shipment

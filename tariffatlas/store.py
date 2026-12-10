@@ -9,7 +9,7 @@ from . import programs
 from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
 from .paths import DATA
-from .sources import wits
+from .sources import notes, wits
 
 US = "USA"
 WORLD = "WLD"
@@ -60,6 +60,15 @@ class Store:
         chapters = self.manifest["chapters"]
         self.book = TariffBook.load(data / "hts" / "chapters.jsonl",
                                     dict(chapters["release"], retrieved=chapters["retrieved"]))
+        self.book.add_exemptions(notes.parse((data / "hts" / "notes_50_52.txt").read_text(encoding="utf-8"),
+                                             {h["htsno"]: h["description"] for h in chapter["headings"]}))
+        trade = data / "comtrade" / "us_imports_hs6.csv"
+        rows = [dict(r, year=int(r["year"]), value_usd=float(r["value_usd"])) for r in _csv(trade)] if trade.exists() else []
+        self.book.add_trade(rows)
+        self.trade_years = {}
+        self.coverage_cache = {}
+        for row in rows:
+            self.trade_years[row["partner"]] = max(row["year"], self.trade_years.get(row["partner"], 0))
         self.economy = {r["iso3"]: r for r in _csv(data / "worldbank" / "economy.csv")}
         self.gaps = {(g["reporter"], g["partner"]): g["reason"] for g in _csv(data / "wits" / "gaps.csv")}
         self.tables = self._tables(_csv(data / "wits" / "tariffs.csv"))
@@ -111,6 +120,10 @@ class Store:
                                                                    self.name(table.partner)),
                 "url": table.url, "period": str(table.year),
                 "retrieved": self.manifest["wits"]["retrieved"]}
+
+    def code_trade_year(self, iso3):
+        """The year of the US imports from this partner stored by HTS code, or None."""
+        return self.trade_years.get(iso3)
 
     # -- HTS chapter 99 -----------------------------------------------------
     def applies_to(self, heading, iso3):
