@@ -604,6 +604,45 @@ were unusual in size, not that an industry reliably went one way.
 How often does luck look like a find? In 61.1% of the placebo runs at least one of the 24 averages passed 5% by the
 t test, and 1.06 did on average, close to the one in 20 times 24 = 1.2 that theory predicts. The real study had none.
 
+### Placebo days matched to the market move
+
+Were tariff days simply days when the whole market was stormy? If so, the first placebo compares stormy days with
+mostly calm ones, and a large average says only "it was a stormy day". The second placebo design removes that.
+
+1. A day's market move is the market return (the French market factor) over its two-day window, with the sign
+   dropped: a day when the market fell 2% counts as stormy as one when it rose 2%.
+2. The 2,639 candidate days are sorted by their move and cut into ten groups of about equal size (deciles).
+3. Each real tariff day is put in the decile its own move falls in. In a run, each tariff day gets one placebo day
+   drawn from the candidates of its decile. The windows still never touch an event window or each other, and the
+   seed and the 2,000 runs are the same as before.
+
+A four-day example by hand, with two groups (calm and stormy) instead of ten. Four candidate days:
+
+| Day | Market move | Group | Abnormal return |
+|---|---|---|---|
+| A | 0.2 | calm | 0.2 |
+| B | 0.4 | calm | -0.2 |
+| C | 1.5 | stormy | 2.0 |
+| D | 2.1 | stormy | -1.6 |
+
+The real study has two tariff days, one calm and one stormy, with an average abnormal return of 1.0.
+
+- Any two days (the first design): the six pairs average 0 (A, B), 1.1 (A, C), -0.7 (A, D), 0.9 (B, C), -0.9 (B, D)
+  and 0.2 (C, D). One of six is at or above 1.0, so p = 2 x 1/6 = 0.33.
+- Matched: the calm tariff day takes A or B, the stormy one C or D. Four pairs average 1.1, -0.7, 0.9 and -0.9. One
+  of four is at or above 1.0, so p = 2 x 1/4 = 0.50.
+
+Next to equally stormy days, 1.0 is less unusual: the matched p is larger. `tests/test_placebo.py` checks this
+example, and also checks on a made-up return series that every matched day falls in its event's decile.
+
+What it found here: the tariff days were not stormy for the market as a whole. Of the 26 days, 3 fell in the two
+stormiest deciles, where 5.2 would be expected by chance. So matching changes little. The same three averages are
+below 5% against the matched placebo: telecom after duties were raised (p 0.002, 0.048 after Holm), cars and other
+durables (0.004, 0.092 after Holm) and non-durables (0.016). None is below 5% against the matched t, and 60.9% of
+matched runs found at least one average below 5% by the t test. The large averages therefore came from how those
+industries moved on tariff days, not from a stormy market. Matching on each
+industry's own volatility is the next step (docs/ROADMAP.md).
+
 The figures come from `python scripts/refresh.py events placebo` (which downloads the returns into the ignored
 `.cache/french`) and are printed by `python scripts/results.py`.
 
