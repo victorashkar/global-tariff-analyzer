@@ -12,6 +12,7 @@ stored copies are committed, so the tests and the app run offline.
 | USITC Harmonized Tariff Schedule, 2026 Revision 24 (in effect from 2026-12-07), chapters 1 to 97: every line with its unit of quantity and its general, special and column 2 rates | https://hts.usitc.gov/reststop/exportList?from=0101&to=9800&format=JSON&styles=false | US government work | 2026-12-09 | 26,246 lines | `data/hts/chapters.jsonl` |
 | USITC Harmonized Tariff Schedule, 2026 Revision 24, chapter 99 PDF: the text of US notes 50 and 52 (the goods lists of the exceptions to the country-wide headings 9903.05.01 and 9903.05.20 to 9903.05.84) | https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099 | US government work | 2026-12-09 | 10,877 list entries | `data/hts/notes_50_52.txt` |
 | UN Comtrade, public preview API (no key): US imports in 2023 from Canada, Mexico and China by 6-digit HS code | https://comtradeapi.un.org/public/v1/preview/C/A/HS | UN Comtrade terms of use; cite UN Comtrade | 2026-12-09 | 13,206 | `data/comtrade/us_imports_hs6.csv` |
+| ITA AD/CVD case list (the data behind the AD/CVD search at https://access.trade.gov/adcvd): every case with its number, status, country and product; and, for each open case, the newest ITA notice in the Federal Register that prints the order's scope (case numbers, scope text and background paragraph kept) | https://accessmanagement-apim.azure-api.net/api/public/cases and https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-09 | 907 orders with HTS numbers, from 416 notices | `data/adcvd/cases.json`, `data/adcvd/notices.jsonl`, `data/adcvd/gaps.csv` |
 | Federal Register API: presidential documents naming the HTS, section 232 and section 301 notices since 20 January 2025 | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-01 | 125 | `data/federal_register/documents.jsonl` |
 | World Bank World Development Indicators: GDP and goods exports | https://api.worldbank.org/v2/ | CC BY 4.0 | 2026-12-01 | 235 | `data/worldbank/economy.csv` |
 | IMF International Trade in Goods (IMTS): US imports from each partner, yearly, 2022 to 2025 | https://data.imf.org/en/datasets/IMF.STA:IMTS (query: https://api.imf.org/external/sdmx/2.1/data/IMF.STA,IMTS/USA.MG_CIF_USD..A?startPeriod=2022) | IMF terms for statistical data: reuse and redistribution allowed with the citation "Source: International Monetary Fund, International Trade in Goods (IMTS)" ([terms](https://www.imf.org/en/About/copyright-and-terms)); commercial reuse needs the IMF's permission | 2026-12-03 | 819 | `data/imf/us_imports.csv` |
@@ -85,6 +86,35 @@ the scenario starts from, because the code-level figures are used only as shares
   totals differ from the WITS tables (Canada $429.6 billion), which is why only shares are taken from them.
 - Only three partners are stored, so every other country's scenario still uses the flat coverage assumption.
 
+## Antidumping and countervailing orders
+
+ITA's AD/CVD search page is a web application; the list it shows comes from a public JSON address
+(`api/public/cases`, read from the page's own settings), which needs no key. It gives 1,664 cases, of which 1,214 are
+open: 843 antidumping (A-) and 371 countervailing (C-). It has no HTS codes and no order dates.
+
+`python scripts/refresh.py adcvd` then searches the Federal Register once for each open case number among ITA's
+notices (newest first, up to 500 results), keeps the notices whose title shows they print the scope (an order, an
+amended order or a continuation after a sunset review; not the monthly lists of cases, reviews or rescissions), and
+downloads the newest of them, up to four, until one prints HTS numbers. When that notice does not say when the order
+was published, the order notice itself is downloaded too. A notice that continues several orders at once is used for
+all of them. Of each notice only the bracketed case numbers, the scope section (and the appendices it points to) and
+the first background paragraph are stored, 1,866 KB. The run takes about two hours; downloaded texts are kept in
+`.cache/adcvd` (not committed).
+
+- 907 open cases (644 antidumping, 263 countervailing; 291 on China) have a stored notice whose scope names HTS
+  numbers, 14,051 numbers in all. The order date is known for 849 of them, from the order notice or the sentence "On (date), Commerce published ... the order".
+- 307 open cases are listed in `data/adcvd/gaps.csv` with their reason: 306 have no stored notice that prints HTS
+  numbers in the scope, and 1 is on a country the map does not have (Kosovo). In a sample of 25 of the 306, searched
+  again by hand, 21 had no order or continuation notice at all, only investigation notices: the case is still being
+  investigated, or ended without an order, though ITA's list still calls it open (aluminum extrusions from 2023 are
+  among them). 3 had a scope notice in which the reader finds no HTS number, and 1 had no Federal Register notice.
+  So most gaps are not orders, but some are, which is why the worksheet names the origin's gaps.
+- An HTS number is read when written with dots and at least six digits (8202.39, 8202.39.00, 8202.39.0040 or
+  8202.39.00.40). Four-digit headings ("headings 8202 to 8205") are not read.
+- The scope reader takes the text under "Scope of the Order(s)" up to the next section of the notice, and the
+  appendices when the scope points to one. A notice that sets several orders at once gives all of them the numbers of
+  all its scopes, which for orders on one product from several countries are almost always the same.
+
 ## Typed by hand
 
 - `data/programs.json` gives each tariff action (a group of chapter 99 headings) a status: in force, ended or
@@ -130,3 +160,4 @@ publishes single importers' entries, and the benchmark needs returns with a know
 - HTS chapters 1 to 97: 229 of 11,414 general rates are not computed (see above); their lines are still found.
 - HTS: the rate text of 65 of 637 chapter 99 headings could not be read into a number; they are listed, not used.
 - Federal Register: 21 long documents are cut at 24,000 characters, before their annexes.
+- AD/CVD orders: 307 of 1,214 open cases cannot be found by code (see above and `data/adcvd/gaps.csv`).

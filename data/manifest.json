@@ -1,4 +1,23 @@
 {
+ "adcvd": {
+  "codes": 14051,
+  "failures": 0,
+  "files": [
+   "data/adcvd/cases.json",
+   "data/adcvd/notices.jsonl",
+   "data/adcvd/gaps.csv"
+  ],
+  "gaps": 307,
+  "licence": "US government work",
+  "notices": 416,
+  "notices_url": "https://www.federalregister.gov/api/v1/documents.json",
+  "open_cases": 1214,
+  "page": "https://access.trade.gov/adcvd",
+  "records": 907,
+  "retrieved": "2026-12-09",
+  "source": "ITA AD/CVD case list (the data behind access.trade.gov/adcvd) and ITA notices in the Federal Register",
+  "url": "https://accessmanagement-apim.azure-api.net/api/public/cases"
+ },
  "chapters": {
   "files": [
    "data/hts/chapters.jsonl"

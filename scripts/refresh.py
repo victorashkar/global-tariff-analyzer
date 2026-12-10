@@ -5,6 +5,7 @@
     python scripts/refresh.py chapters     HTS chapters 1 to 97 (about 5 MB)
     python scripts/refresh.py notes        US notes 50 and 52 to chapter 99 (a 14 MB PDF)
     python scripts/refresh.py comtrade     US imports by 6-digit code from Canada, Mexico and China
+    python scripts/refresh.py adcvd        Commerce's AD/CVD orders in force and the HTS codes of their scopes
     python scripts/refresh.py history      only record the stored data in data/history/ (dbt, DuckDB)
 
 Each dataset is written with an entry in data/manifest.json: where it came from,
@@ -27,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tariffatlas import countries, events                                # noqa: E402
 from tariffatlas.customs import rates                                   # noqa: E402
 from tariffatlas.paths import DATA, ROOT                                 # noqa: E402
-from tariffatlas.sources import comtrade, fedreg, french, hts, http, imf, notes, wits, worldbank  # noqa: E402
+from tariffatlas.sources import adcvd, comtrade, fedreg, french, hts, http, imf, notes, wits, worldbank  # noqa: E402
 from tariffatlas.store import US                                         # noqa: E402
 
 ATLAS = ROOT / "tariffatlas" / "web" / "static" / "vendor" / "countries-50m.json"
@@ -194,6 +195,31 @@ def refresh_comtrade(year=2023):
            licence="UN Comtrade terms of use; cite UN Comtrade")
 
 
+def refresh_adcvd(log=print):
+    """ITA's AD/CVD case list and, for each open case, the Federal Register notice that prints its scope.
+    Gaps are the open cases the lookup cannot find, each with its reason, kept in data/adcvd/gaps.csv."""
+    cases_text, documents, failures = adcvd.fetch(log=log, cache=ROOT / ".cache" / "adcvd", pause=0.05)
+    names = {r["name"]: r["iso3"] for r in registry()}
+    orders, gaps = adcvd.parse(cases_text, documents, names)
+    if len(orders) < 500:
+        raise SystemExit("only %d orders with HTS numbers; refusing to replace the stored files" % len(orders))
+    folder = DATA / "adcvd"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "cases.json").write_text(cases_text, encoding="utf-8")
+    (folder / "notices.jsonl").write_text("".join(json.dumps(d, ensure_ascii=False, sort_keys=True) + "\n"
+                                                  for d in documents), encoding="utf-8")
+    failed = {f["case_number"]: f["reason"] for f in failures}
+    gaps = [dict(g, reason="%s (%s)" % (g["reason"], failed[g["case_number"]]) if g["case_number"] in failed
+                 else g["reason"]) for g in gaps]
+    write_csv(folder / "gaps.csv", gaps, ["case_number", "country", "iso3", "reason"])
+    record("adcvd", source="ITA AD/CVD case list (the data behind access.trade.gov/adcvd) and ITA notices in the "
+                           "Federal Register", url=adcvd.CASES_URL, page=adcvd.SEARCH_PAGE, notices_url=adcvd.FR_API,
+           files=["data/adcvd/cases.json", "data/adcvd/notices.jsonl", "data/adcvd/gaps.csv"],
+           open_cases=len(adcvd.open_cases(cases_text)), records=len(orders), notices=len(documents),
+           codes=sum(len(o["codes"]) for o in orders), gaps=len(gaps), failures=len(failures),
+           licence="US government work")
+
+
 def refresh_fedreg(log=print):
     documents, failures = fedreg.fetch_collection(log=log, pause=0.05)
     if len(documents) < 50:
@@ -298,7 +324,7 @@ def refresh_history():
 SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits"}
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "hts": refresh_hts, "chapters": refresh_chapters,
-         "notes": refresh_notes, "comtrade": refresh_comtrade,
+         "notes": refresh_notes, "comtrade": refresh_comtrade, "adcvd": refresh_adcvd,
          "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "history": refresh_history}
 
