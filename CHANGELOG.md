@@ -4,6 +4,14 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The exemption lists of US notes 50 and 52 to chapter 99 are read (10,877 entries). A shipment whose HTS code is on
+  a list no longer pays the country-wide duty the list names, and the worksheet quotes the note and the entry. Lists
+  with a condition (civil aircraft, pharmaceutical use, named articles, USMCA goods of Canada and Mexico) give a note
+  naming the exception heading to claim. `python scripts/refresh.py notes` downloads them again.
+- The scenarios for Canada, Mexico and China take the share of each product group the duty reaches from US imports by
+  6-digit code (UN Comtrade, 2023) matched to those lists, instead of the flat 50% to 100% assumption. A new
+  assumption, the share of conditionally excepted trade that meets its condition, runs from none to all.
+  `python scripts/refresh.py comtrade` downloads the trade again.
 - The shipment form and shipment files take an HTS code (chapters 1 to 97, 2026 HTS Revision 24). The ordinary rate,
   its unit of quantity and the origin's agreement rates are looked up and cited; a 10-digit line takes the rate of
   its 8-digit line, and Cuba, North Korea, Russia and Belarus pay column 2. A typed rate still works and the

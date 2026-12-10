@@ -24,6 +24,8 @@ Written so that a business student can explain every part.
 | Rates by product group | World Bank WITS | One or more years old; no chapter 99 duties |
 | Ordinary US rate of a good | USITC HTS, chapters 1 to 97 | 229 of 11,414 rates are written as sentences the program does not compute |
 | Extra US duties | USITC HTS, headings 9903 | Ended duties stay printed |
+| Goods kept out of the country-wide duties | USITC HTS, chapter 99 PDF, US notes 50 and 52 | Some lists hold only under a condition no code shows |
+| US imports by 6-digit code | UN Comtrade, 2023, from Canada, Mexico and China only | 6 digits, while the lists name 8 |
 | Is a duty still running? | Federal Register | Each status quotes a document word for word |
 | GDP and goods exports | World Bank | Latest year differs by country |
 | Industry returns | Ken French library | Only computed results are stored |
@@ -56,14 +58,28 @@ Take $100 of imports, no old duty, a new 10% duty, full pass-through and an elas
 The tests check this case, one with half pass-through, and that the duty always equals what buyers overpay plus what
 sellers give up.
 
-**Three assumptions** drive the result: the elasticity, the pass-through, and the share of goods not exempt. The
-first two use published estimates. The third is this project's own guess, so it has a wide range (50% to 100%). The
-program draws the three together 4,000 times and shows the 5% to 95% range. It also moves one at a time to show which
-matters most.
+**Three assumptions** drive the result: the elasticity, the pass-through, and the share of goods the duty really
+reaches (coverage). The first two use published estimates. Coverage comes from the schedule's exemption lists (part 8)
+wherever US imports from the country are stored by code: today for Canada, Mexico and China. There, one more
+assumption is left: how much of the trade on a list *with a condition* (civil aircraft, medicines, goods that qualify
+under USMCA) meets it. The notes say what qualifies, not how much does, so it runs from none to all with half in the
+middle. For other countries, and for product groups with no trade by code, coverage is still this project's own guess,
+with a wide range (50% to 100%). The program draws the assumptions together 4,000 times and shows the 5% to 95% range.
+It also moves one at a time to show which matters most.
 
-Two limits come from the schedule itself. Goods on section 232 lists are kept out of the country-wide duties, so the
-group Metals is left out of a scenario that starts from such a heading. And some countries (Canada and Mexico among them)
-have an exception heading of their own. Its goods list is not read, so the page warns that the result can be too large.
+**Covered share, by hand.** Take China's vegetables and three codes with trade typed for the example (the test does
+the same): oranges (0805.10), $600, whose one 8-digit line is on the list of note 52(b); other vegetables (0709.99),
+$300, of whose 6 lines 2 are listed; other citrus (0805.90), $100, on the list of note 52(c) but only for etrogs. Trade
+is known by 6 digits and the lists name 8, so a 6-digit code's trade is split evenly over its 8-digit lines: listed
+trade is 600 + 300 x 2/6 = $700. The etrogs entry is a condition, $100. The duty reaches at most 1 - 700/1,000 = 30%
+of the group, and 20% if every etrog condition were met. With half met: 25%.
+
+For Canada the lists that a code settles alone (crude oil, natural gas, potash, many ores and foods) leave 58.8% of its
+trade under the duty. Everything else could be freed by USMCA, so that range runs down to zero, and the central sales
+Canada loses fall from $64.27 billion with the old guess to $26.37 billion (`scripts/results.py`, section 4).
+
+Section 232 goods are a separate rule: they are kept out of the country-wide duties by headings that name other
+headings, not codes, so the group Metals is left out of a scenario that starts from such a heading.
 
 ## 5. Where the lost trade goes
 
@@ -141,7 +157,8 @@ same cost: take each group's rate squared, average by imports, take the square r
    Give the HTS code and the rate is looked up (see below), or type the rate; a typed rate wins, and the worksheet
    says which one it used.
 3. **Chapter 99.** An additive heading adds its points. A total heading only tops the ordinary duty up. Goods on most
-   section 232 lists skip the country-wide section 301 duties.
+   section 232 lists skip the country-wide section 301 duties. Goods whose code is on an exemption list of US note 50
+   or 52 skip the country-wide duty the list names (see below).
 4. **Antidumping and countervailing deposits.** When the US finds goods sold below their home price (dumping) or
    helped by a foreign subsidy, it issues an order with a rate for each producer. The importer pays that rate as a cash
    deposit at entry; the final duty is set years later when the order is reviewed. The user types the producer's
@@ -196,6 +213,37 @@ rate). The questions asked of it are plain SQL files in `tariffatlas/sql/`: the 
 8-digit parent of a 10-digit code, the lines that start with some digits (which the form shows under the worksheet),
 and the special rates for an origin. The worksheet cites the line and the release, for example "2026 HTS Revision 24,
 in effect from 2026-12-07".
+
+### Exemption lists: why a duty does not apply
+
+**What they are.** A country-wide duty such as 9903.05.31 (China, 12.5 points) says it covers "articles the product of
+China", except for the goods in headings 9903.05.85 to 9903.05.92. Those exception headings say only "as provided for
+in subdivision (b) of U.S. note 52". The note is where the goods are: a list of codes, page after page. Think of the
+duty as a fence around all of a country's goods and the lists as gates in it. Note 52(b) frees 863 codes from every
+country's duty (crude oil, natural gas, many metal ores, coffee, cocoa, oranges); other lists are for one country
+(the United Kingdom, the European Union, Switzerland, Malaysia and others) and note 50 does the same for Brazil's
+extra duty.
+
+**Three kinds of gate.**
+- **By code alone.** "Shall not apply to articles that are classifiable in the following provisions" and a list. If
+  the code is there, the duty is gone, whatever the goods are.
+- **By code and description.** "Etrogs (classifiable in subheading 0805.90.01)": only etrogs, not every fruit in that
+  subheading. Civil aircraft parts and goods for pharmaceutical use work the same way: the code is on the list, but the
+  goods must also be what the list says.
+- **By a condition only.** Note 52(g), heading 9903.05.93: Canada's duty "shall not apply to any products of Canada
+  entered free of duty under the United States-Mexico-Canada Agreement". No list at all: any Canadian good that
+  qualifies under USMCA's rules of origin, and is claimed, is free of it. Mexico has the same (52(h)).
+
+**How a code is checked.** A list entry covers every line that starts with it, the way a folder holds its sub-folders:
+0805.10.00 on the list frees 0805.10.00.20 (temple oranges) and the other 10-digit lines under it, while 0709.99.14
+(okra), next to the listed 0709.99.05 (jicamas), stays covered. A 10-digit entry, such as organic honey 0409.00.0005
+for Brazil, frees only that line. In SQL this is one condition: the code is `LIKE` the entry followed by anything.
+
+**On the worksheet.** With an HTS code, a code on a list of the first kind loses the duty, and the line quotes the
+note, the list entry and the note's words, so a broker can show a client why. A code on a list of the second or third
+kind keeps the duty and gets a note naming the exception heading: only the importer knows whether the goods are etrogs
+or qualify under USMCA, so the importer claims it, and the claimed heading is quoted from its note. Goods of Mexico
+cannot claim Canada's heading; the program refuses it.
 
 **Does the good qualify for an agreement's rate?** A good with imported parts counts as made inside a trade agreement
 only if enough of its value is regional (the regional value content). There are four formulas:
@@ -327,4 +375,8 @@ stored.
   product detail and a comparison with goods that got no duty.
 - *Was the diversion model right about 2025?* Not testably. On today's duties its order of origins has no relation
   to 2025's recorded changes, but the duties of 2025 were different ones.
-- *What would you improve first?* The exemption lists, because coverage is an assumption without a source.
+- *Why is Canada's duty still uncertain after reading the lists?* Its biggest exception is a condition, not a list:
+  goods that qualify under USMCA. The schedule says what qualifies, not how much of the trade does. That share is
+  recorded at the border (the "S" claims), but not in any source this project can read without an account.
+- *What would you improve first?* The share of Canadian and Mexican trade entered under USMCA, which would turn the
+  widest remaining range into a figure.
