@@ -1,6 +1,7 @@
 """Covered share of every partner's US imports by WITS product group, as a PySpark job in local mode.
 
-    python -m tariffatlas.spark.covered_shares          writes data/comtrade/covered_shares.csv
+    python -m tariffatlas.spark.covered_shares          writes data/comtrade/covered_shares.csv, and the
+                                                        ordinary rates of tariffatlas/spark/ordinary_rates.py
 
 Reads the per-partner Comtrade files (data/comtrade/partners/*.csv: US imports by 6-digit HS code), the
 8-digit subheadings of the schedule and the goods lists of US notes 50 and 52, and writes for each partner
@@ -136,14 +137,23 @@ def write(rows, path=OUT):
 
 
 def main():
+    """Both jobs in one Spark session: the covered shares, and the ordinary US rate by group
+    (tariffatlas/spark/ordinary_rates.py) from the same trade."""
     from ..store import Store
-    spark = session()
+    from . import ordinary_rates
+    store, spark = Store(), session()
     try:
-        rows = covered_shares(*inputs(spark, Store())).collect()
+        found = inputs(spark, store)
+        rows = covered_shares(*found).collect()
+        averages, listed = ordinary_rates.ordinary_rates(*ordinary_rates.inputs(spark, store, found[0]))
+        averages, listed = averages.collect(), listed.collect()
     finally:
         spark.stop()
     write(rows)
     print("%d rows for %d partners written to %s" % (len(rows), len({r.partner for r in rows}), OUT))
+    ordinary_rates.write(averages, listed)
+    print("%d rows of ordinary rates written to %s, and %d subheadings without an ad valorem rate to %s" % (
+        len(averages), ordinary_rates.RATES_OUT, len(listed), ordinary_rates.OTHER_OUT))
 
 
 if __name__ == "__main__":

@@ -383,6 +383,15 @@ class TariffBook:
         """[(lifted heading, hts_prefix, condition_text)] of every list entry down to 8 digits; see lifted_lists.sql."""
         return self._rows("lifted_lists.sql")
 
+    def ordinary_rates(self, partner, year):
+        """[(product group, imports, ad valorem, other, unmatched dollars, ad valorem lines, other lines, simple
+        average, weighted average)] of the ordinary US rate on one partner's imports; see ordinary_rates.sql."""
+        return self._rows("ordinary_rates.sql", partner=partner, year=year)
+
+    def rate_lines(self):
+        """[(code, general rate text)] of the line that prints each 8-digit subheading's rate; see rate_lines.sql."""
+        return self._rows("rate_lines.sql")
+
     def subheadings(self):
         """[8-digit code] of every subheading in chapters 1 to 97."""
         return [row[0] for row in self._rows("subheadings.sql")]
