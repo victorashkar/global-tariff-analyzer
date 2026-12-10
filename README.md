@@ -52,12 +52,15 @@ lines are live formulas. The pages:
   chapter 99 duties with the rule that applied (a code on an exemption list of US note 50 or 52 drops the
   country-wide duty, and the worksheet quotes the note and the list entry), the antidumping and countervailing
   orders on the origin whose scope names the code (case number, order date, a link to the notice; the case is
-  filled in and the producer's deposit rate typed), fees for a formal or informal
+  filled in), each producer's and exporter's cash deposit rate under that case from the latest review results or
+  the order, to choose from (a company with none of its own gets the all-others rate, and the worksheet says so),
+  fees for a formal or informal
   entry (with the surcharge on a formal entry filed on paper), the APHIS inspection fee of the vessel, truck or
   railroad car when the entry bears it, the FDA prior notice that food needs, landed cost, drawback on goods exported again, the same goods from other origins, and what changed since a
   version you kept: in your inputs, and in the stored schedule since the date of the data it was worked out on.
   Exports a CSV and an Excel workbook (.xlsx, written with openpyxl) in which each line is a formula over named,
-  coloured inputs, with a Sources sheet.
+  coloured inputs, with a Sources sheet and a Deposit rates sheet: the company cell is a dropdown of the case's
+  producers and exporters, and the deposit rate an INDEX/MATCH lookup on case and company.
 - **Many shipments:** upload or paste a CSV with an HTS code or a rate on each row. Rows that name the same
   `arrival` pay its APHIS fee once, on the first of them. Rows that cannot be read are listed with their reason. A synthetic sample, which gives real codes, is included.
   Exports a CSV, or an Excel workbook with one row of formulas per shipment, a SUM totals row and the rows not read.
@@ -98,6 +101,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Exemption lists of US notes 50 and 52 (10,877 entries) | USITC HTS, chapter 99 PDF | `data/hts/notes_50_52.txt` |
 | US imports by 6-digit code from nine partners, 2023, and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
 | Antidumping and countervailing orders in force and the HTS numbers of their scopes | ITA AD/CVD case list and ITA notices in the Federal Register | `data/adcvd` |
+| Cash deposit rates of each producer and exporter under those orders (6,720 rows, 802 orders) | ITA's review results and order notices in the Federal Register | `data/adcvd/rate_notices.jsonl` |
 | US tariff actions and proposals since January 2025 | Federal Register API | `data/federal_register` |
 | GDP, goods exports | World Bank indicators | `data/worldbank` |
 | US imports by partner, 2022 to 2025 | IMF International Trade in Goods (IMTS) | `data/imf` |
@@ -119,6 +123,7 @@ Download everything again (the WITS part takes a while because requests are spac
 .venv/bin/python scripts/refresh.py partners       # Comtrade's code for each partner
 .venv/bin/python scripts/refresh.py comtrade       # US imports by code from every partner; the keyless API throttles, so it is slow
 .venv/bin/python scripts/refresh.py adcvd          # AD/CVD orders: one Federal Register search per open case (about 2 hours)
+.venv/bin/python scripts/refresh.py rates          # deposit rates of each producer and exporter under those orders (slow)
 .venv/bin/python scripts/refresh.py history        # only record the stored data in data/history (dbt)
 ```
 
@@ -256,11 +261,11 @@ under Results.
 | `sources/` | one reader per source; fetching and parsing are separate |
 | `programs.py` | which tariff action a heading belongs to, and whether it is running |
 | `store.py` | stored data with a citation for each figure |
-| `tariff_book.py`, `sql/` | chapters 1 to 97, the exemption lists of notes 50 and 52, US imports by code and the AD/CVD orders with their scope's HTS numbers in an in-memory SQLite database; schema and every query are plain `.sql` files |
+| `tariff_book.py`, `sql/` | chapters 1 to 97, the exemption lists of notes 50 and 52, US imports by code, the AD/CVD orders with their scope's HTS numbers and the deposit rate of each company and notice (the newest per company by a window query) in an in-memory SQLite database; schema and every query are plain `.sql` files |
 | `impact.py` | price, quantity, duty and cost formulas; simulation; sensitivity |
 | `analysis.py` | a country's scenario and the US industries it touches |
 | `spark/covered_shares.py` | the PySpark job that writes each partner's covered share by product group |
-| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, regional value content |
+| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, regional value content, and which deposit rate a producer and exporter pay |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
 | `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff |
 | `structure.py`, `ranking.py` | what an average hides; all countries under one question |
@@ -299,7 +304,7 @@ Command: `.venv/bin/python benchmarks/run.py` (run on 2026-12-09, Python 3.9.6, 
 | Chatbot: expected source is the first line | 35 of 39 |
 | Chatbot: questions outside the sources that were refused | 9 of 11 |
 | Chatbot: answer lines without a citation | 0 |
-| Chatbot: time per question, median / 95th percentile | 0.3 ms / 1.3 ms |
+| Chatbot: time per question, median / 95th percentile | 0.3 ms / 1.2 ms |
 | Event study on synthetic data: mean estimate of a planted -1.0 | -0.968 |
 | Event study on synthetic data: planted effect found | 95.0% of 200 trials |
 | Event study on synthetic data: false alarms (5% expected) | 6.5% |
@@ -307,10 +312,10 @@ Command: `.venv/bin/python benchmarks/run.py` (run on 2026-12-09, Python 3.9.6, 
 | ... false alarms (5% expected at most) | 3.9% / 3.3% / 2.6% |
 | Synthetic events, heavy spread, t / rank / sign test: effect of 0.8 found | 35.1% / 42.0% / 40.7% |
 | ... false alarms, heavy spread | 3.9% / 4.9% / 4.3% |
-| Scenario with both sides and 4,000 draws each | 3.8 ms |
-| Map measure for all countries | 3.0 ms |
-| Load all stored data | 807 ms |
-| Build the search index (3504 passages) | 216 ms |
+| Scenario with both sides and 4,000 draws each | 2.9 ms |
+| Map measure for all countries | 2.4 ms |
+| Load all stored data | 1569 ms |
+| Build the search index (3504 passages) | 199 ms |
 | Countries and territories with rates charged on all partners | 186 of 235 |
 | ... with rates charged on US goods | 185 of 234 |
 | ... with ordinary US rates on them | 217 of 234 |
@@ -450,10 +455,12 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - First-round effects only: no exchange rates or supply chains. On a country's diversion page all other origins are
   one, with one rate. The every-origin page separates them, but only with their country-wide duties, and pools the
   countries without a US tariff table or trade by code with no extra duty.
-- The shipment pages do not classify goods. You give the HTS code (or type the ordinary rate), choose the product lists and type any
-  antidumping or countervailing deposit rate. Orders are found only by the HTS numbers their scope names, which
+- The shipment pages do not classify goods. You give the HTS code (or type the ordinary rate), choose the product lists and
+  say who exported and made goods under an order. Orders are found only by the HTS numbers their scope names, which
   guide but do not decide; open cases whose scope could not be read (listed on the worksheet for the origin) are not
-  found, and the producer's deposit rate is not stored. Of other agencies' charges only APHIS's
+  found. Deposit rates are read for 802 of the 907 orders found; the names of companies a review did not examine one
+  by one sit in an appendix that is not read (the worksheet warns when such a later rate may apply), and rates per
+  kilogram are shown, not counted. Of other agencies' charges only APHIS's
   inspection fee on vessels, trucks and railroad cars is computed (not aircraft, cruise passengers or the reduced
   Great Lakes vessel fee), and CBP's own arrival fees on carriers are left out. FDA prior notice is shown as a step;
   whether goods are food is yours to say. Drawback refunds duty only, since whether fees come back depends on the claim, and of the
@@ -482,6 +489,10 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   range (9903.01 and 9903.02), whose duties have ended. Taking the schedule at its word would have charged them. The
   fix was `data/programs.json`: 14 tariff actions, each with a status (12 in force, 1 ended, 1 lapsed) that has to
   quote a stored Federal Register document word for word, and a test that fails if the quote is not there.
+- **"Newest" needs a definition.** A company's deposit rate is the one from the most recent review that names it,
+  but a court can order an old review recalculated and the amended results appear years later. Ranking notices by
+  the end of the period they cover, not the day they were printed, keeps such an amendment from replacing a newer
+  review's rate; a test with a made-up order checks it.
 - **Say when a figure is missing, and why.** The rate parser in `sources/hts.py` marks text it does not understand as
   `unread` instead of guessing a number (65 of 637 headings today). The store does the same for countries: 0 missing
   figures are left without a stated reason. Keeping fetching apart from parsing let every parser be tested offline on
@@ -535,8 +546,8 @@ Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
    and run the trade DAG for all 234 partners, then the Spark job, so that their scenarios use the exemption lists too.
 2. Store the 2025 duties by product and month and run the every-origin model on them, so it can be judged fairly
    against the recorded 2024 to 2025 imports instead of today's duties.
-3. Store each producer's antidumping and countervailing deposit rate from the latest review results, so that the
-   worksheet can offer the rate next to the order it now finds.
+3. Read the appendices of review results that list the companies not examined one by one, so that their deposit
+   rate is offered by name, and the 105 orders whose rates are not read yet.
 4. Teach the rate parser the 65 headings it reads as `unread`, and read the annexes cut off at 24,000 characters.
 5. Run the event study on placebo dates, which needs the raw French returns stored, to see what luck looks like here.
 6. Write a new question set for the question box before fixing any of its recorded misses.

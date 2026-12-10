@@ -4,6 +4,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The shipment worksheet now offers the cash deposit rate of each producer and exporter under the antidumping and
+  countervailing orders it finds, read from the final results of the latest reviews and the order notices in the
+  Federal Register (`python scripts/refresh.py rates`): rates for 802 of the 907 orders it can find. Choose the
+  company, the exporter and producer pair (China, Vietnam) or "any other producer or exporter"; each company keeps
+  its rate from the newest review that names it, and one with no rate of its own gets the all-others or country-wide
+  rate, which the worksheet says. On softwood lumber from Canada the antidumping deposit is 17.00% for Canfor, 4.71%
+  for West Fraser and 6.04% for all others. A typed rate still wins. Files of shipments take the columns
+  `antidumping_company` and `countervailing_company`. The Excel workbook has a Deposit rates sheet, a dropdown of
+  the case's companies and a deposit rate that looks the choice up with INDEX and MATCH.
 - Country pages show how far the country could raise its tariffs under its WTO bindings: the bound simple average
   minus the MFN simple average of the same year, for all, manufactured and primary products, with the share of
   lines bound. Mexico has 27.75 points of room across all products (34.99% bound, 7.24% applied, 2022), China 2.52 and
