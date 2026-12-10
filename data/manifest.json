@@ -1,4 +1,21 @@
 {
+ "chapters": {
+  "files": [
+   "data/hts/chapters.jsonl"
+  ],
+  "gaps": 229,
+  "licence": "US government work",
+  "records": 26246,
+  "release": {
+   "description": "2026 HTS Revision 24",
+   "name": "2026HTSRev24",
+   "start": "2026-12-07",
+   "title": "Revision 24 (2026)"
+  },
+  "retrieved": "2026-12-09",
+  "source": "USITC Harmonized Tariff Schedule, 2026 HTS Revision 24, chapters 1 to 97",
+  "url": "https://hts.usitc.gov/reststop/exportList?from=0101&to=9800&format=JSON&styles=false"
+ },
  "countries": {
   "files": [
    "data/countries.csv"

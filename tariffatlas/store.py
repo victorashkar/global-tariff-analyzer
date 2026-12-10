@@ -6,6 +6,7 @@ from collections import defaultdict
 from functools import lru_cache
 
 from . import programs
+from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
 from .paths import DATA
 from .sources import wits
@@ -56,6 +57,9 @@ class Store:
             program = programs.program_for(h["htsno"], self.programs)
             status = programs.heading_status(h["description"], program["status"], as_of)
             self.headings.append(dict(h, program=dict(program, status=status)))
+        chapters = self.manifest["chapters"]
+        self.book = TariffBook.load(data / "hts" / "chapters.jsonl",
+                                    dict(chapters["release"], retrieved=chapters["retrieved"]))
         self.economy = {r["iso3"]: r for r in _csv(data / "worldbank" / "economy.csv")}
         self.gaps = {(g["reporter"], g["partner"]): g["reason"] for g in _csv(data / "wits" / "gaps.csv")}
         self.tables = self._tables(_csv(data / "wits" / "tariffs.csv"))

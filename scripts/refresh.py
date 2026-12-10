@@ -2,6 +2,7 @@
 
     python scripts/refresh.py              all datasets
     python scripts/refresh.py hts fedreg   only those
+    python scripts/refresh.py chapters     HTS chapters 1 to 97 (about 5 MB)
 
 Each dataset is written with an entry in data/manifest.json: where it came from,
 when, how many records, and what could not be fetched. A failed fetch leaves the
@@ -16,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from tariffatlas import countries, events                                # noqa: E402
+from tariffatlas.customs import rates                                   # noqa: E402
 from tariffatlas.paths import DATA, ROOT                                 # noqa: E402
 from tariffatlas.sources import fedreg, french, hts, http, imf, wits, worldbank  # noqa: E402
 from tariffatlas.store import US                                         # noqa: E402
@@ -132,6 +134,23 @@ def refresh_hts():
            gaps=sum(r["kind"] == "unread" for r in rows), licence="US government work")
 
 
+def refresh_chapters():
+    """Chapters 1 to 97 as one JSON line per row. The count of rate texts the duty reader cannot compute is the gap."""
+    release, rows = hts.fetch_chapters()
+    codes = [r["htsno"] for r in rows if r["htsno"]]
+    if len(codes) < 20000:
+        raise SystemExit("only %d numbered lines; refusing to replace the stored file" % len(codes))
+    if len(set(codes)) != len(codes):
+        raise SystemExit("the export repeats a code; refusing to replace the stored file")
+    path = DATA / "hts" / "chapters.jsonl"
+    path.write_text("".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n" for r in rows),
+                    encoding="utf-8")
+    unread = [r["htsno"] for r in rows if r["general"] and not rates.readable(r["general"])]
+    record("chapters", source="USITC Harmonized Tariff Schedule, %s, chapters 1 to 97" % release["description"],
+           url=hts.CHAPTERS_URL, files=["data/hts/chapters.jsonl"], records=len(codes), gaps=len(unread),
+           release=release, licence="US government work")
+
+
 def refresh_fedreg(log=print):
     documents, failures = fedreg.fetch_collection(log=log, pause=0.05)
     if len(documents) < 50:
@@ -219,7 +238,7 @@ def refresh_events():
            licence="Returns copyright E. F. Fama and K. R. French; only computed results are stored")
 
 
-STEPS = {"countries": refresh_countries, "wits": refresh_wits, "hts": refresh_hts,
+STEPS = {"countries": refresh_countries, "wits": refresh_wits, "hts": refresh_hts, "chapters": refresh_chapters,
          "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events}
 
 
