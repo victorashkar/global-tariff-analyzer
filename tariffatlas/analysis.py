@@ -77,12 +77,18 @@ def code_coverage(store, iso3, heading):
     year = store.code_trade_year(iso3)
     if heading is None or year is None:
         return {}
+    cache = getattr(store, "coverage_cache", None)        # the stored data never change while the app runs
+    key = (iso3, year, heading["htsno"])
+    if cache is not None and key in cache:
+        return cache[key]
     out = {}
     for group, trade, listed, conditional in store.book.exempt_trade(iso3, year, heading["htsno"]):
         if trade > 0:
             high = 1 - listed / trade
             out[group] = {"cover_high": high, "cover_low": max(0.0, high - conditional / trade),
                           "code_trade": trade, "code_year": year}
+    if cache is not None:
+        cache[key] = out
     return out
 
 

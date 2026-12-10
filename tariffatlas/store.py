@@ -66,6 +66,7 @@ class Store:
         rows = [dict(r, year=int(r["year"]), value_usd=float(r["value_usd"])) for r in _csv(trade)] if trade.exists() else []
         self.book.add_trade(rows)
         self.trade_years = {}
+        self.coverage_cache = {}
         for row in rows:
             self.trade_years[row["partner"]] = max(row["year"], self.trade_years.get(row["partner"], 0))
         self.economy = {r["iso3"]: r for r in _csv(data / "worldbank" / "economy.csv")}

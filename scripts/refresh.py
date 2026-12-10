@@ -4,6 +4,7 @@
     python scripts/refresh.py hts fedreg   only those
     python scripts/refresh.py chapters     HTS chapters 1 to 97 (about 5 MB)
     python scripts/refresh.py notes        US notes 50 and 52 to chapter 99 (a 14 MB PDF)
+    python scripts/refresh.py comtrade     US imports by 6-digit code from Canada, Mexico and China
 
 Each dataset is written with an entry in data/manifest.json: where it came from,
 when, how many records, and what could not be fetched. A failed fetch leaves the
@@ -20,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tariffatlas import countries, events                                # noqa: E402
 from tariffatlas.customs import rates                                   # noqa: E402
 from tariffatlas.paths import DATA, ROOT                                 # noqa: E402
-from tariffatlas.sources import fedreg, french, hts, http, imf, notes, wits, worldbank  # noqa: E402
+from tariffatlas.sources import comtrade, fedreg, french, hts, http, imf, notes, wits, worldbank  # noqa: E402
 from tariffatlas.store import US                                         # noqa: E402
 
 ATLAS = ROOT / "tariffatlas" / "web" / "static" / "vendor" / "countries-50m.json"
@@ -166,6 +167,27 @@ def refresh_notes():
            licence="US government work")
 
 
+def refresh_comtrade(year=2023):
+    """US imports by 6-digit code from the partners in comtrade.PARTNERS, for the year of the WITS tables
+    the scenario scales. The codes asked for are every 6-digit code of the stored chapters 1 to 97."""
+    codes = set()
+    with (DATA / "hts" / "chapters.jsonl").open(encoding="utf-8") as handle:
+        for line in handle:
+            number = json.loads(line)["htsno"].replace(".", "")
+            if len(number) >= 6:
+                codes.add(number[:6])
+    rows = []
+    for iso3 in comtrade.PARTNERS:
+        found = comtrade.fetch(iso3, year, codes, cache=ROOT / ".cache" / "comtrade")
+        rows += [{"partner": iso3, "year": year, "hs6": hs6, "value_usd": "%.0f" % value}
+                 for hs6, value in sorted(found.items())]
+    write_csv(DATA / "comtrade" / "us_imports_hs6.csv", rows, ["partner", "year", "hs6", "value_usd"])
+    record("comtrade", source="UN Comtrade, US imports by 6-digit HS code (public preview API)",
+           url=comtrade.PREVIEW, page=comtrade.PAGE, files=["data/comtrade/us_imports_hs6.csv"], records=len(rows),
+           partners=sorted(comtrade.PARTNERS), year=year, codes_asked=len(codes),
+           licence="UN Comtrade terms of use; cite UN Comtrade")
+
+
 def refresh_fedreg(log=print):
     documents, failures = fedreg.fetch_collection(log=log, pause=0.05)
     if len(documents) < 50:
@@ -254,7 +276,7 @@ def refresh_events():
 
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "hts": refresh_hts, "chapters": refresh_chapters,
-         "notes": refresh_notes,
+         "notes": refresh_notes, "comtrade": refresh_comtrade,
          "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events}
 
 

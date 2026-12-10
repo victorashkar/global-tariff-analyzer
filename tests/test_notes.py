@@ -64,7 +64,9 @@ def test_each_list_is_read_whole(rows):
 
 def test_every_listed_code_is_a_line_of_the_schedule(store, rows):
     """Apart from chapter 98 (not loaded), each entry starts at least one line of chapters 1 to 97."""
-    missing = {r["entry"] for r in rows if r["hts_prefix"] and not store.book.starting_with(r["hts_prefix"], 1)}
+    codes = [row[0] for row in store.book.connection.execute("SELECT code FROM tariff_line")]
+    starts = {code[:n] for code in codes for n in (8, 10)}
+    missing = {r["entry"] for r in rows if r["hts_prefix"] and r["hts_prefix"] not in starts}
     assert missing == {"9802.00.40", "9802.00.50", "9802.00.60", "9802.00.80", "9818.00.05", "9818.00.07"}
 
 
@@ -214,3 +216,26 @@ def test_the_worksheet_of_a_listed_code_by_hand(store):
     assert layer.amount == 0 and "entry 0709.99.05 in the list of U.S. note 52(b)" in layer.rule
     okra, layer = owed("0709.99.14.00")
     assert okra.owed == pytest.approx(16485.70) and layer.amount == 6250
+
+
+def test_the_canada_figures_in_the_readme(store):
+    """Crude oil (2709.00.10 and .20, the two lines of 270900) is wholly on list 52(b), so its trade counts as
+    listed in full. The README's Canada figures, from scripts/results.py, are pinned here."""
+    from tariffatlas import analysis
+    heading = analysis.default_heading(store, "CAN")
+    assert heading["htsno"] == "9903.05.29"
+    fuels = next(row for row in store.book.exempt_trade("CAN", 2023, "9903.05.29") if row[0] == "Fuels")
+    crude = next(float(r["value_usd"]) for r in store_rows("CAN") if r["hs6"] == "270900")
+    assert fuels[2] >= crude
+    result = analysis.analyse(store, "CAN")
+    groups = result["imports"]["groups"]
+    trade = sum(g["imports"] for g in groups)
+    assert sum(g["imports"] * g["cover_high"] for g in groups) / trade == pytest.approx(0.588, abs=5e-4)
+    assert sum(g["imports"] * g["cover_low"] for g in groups) == pytest.approx(0.0, abs=1.0)
+    assert result["imports"]["central"]["lost_sales"] / 1e9 == pytest.approx(26.37, abs=0.005)
+
+
+def store_rows(partner):
+    import csv
+    with (DATA / "comtrade" / "us_imports_hs6.csv").open(encoding="utf-8") as handle:
+        return [r for r in csv.DictReader(handle) if r["partner"] == partner]
