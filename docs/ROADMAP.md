@@ -40,8 +40,8 @@ its tests and its part of HOW_IT_WORKS.md.
 
 ## 4. Event study
 - Windows before signing, for leaks and announcements, and a test that allows for events that share days.
-- Placebo days matched to the volatility of tariff days (for example, drawn from days whose market move was as large),
-  so that the placebo average is not only a test of size.
+- Placebo days matched on each industry's own volatility before the event (matching on the market move, done below,
+  left the large averages in place).
 - The 49-industry files.
 
 ## 5. Question box and map
@@ -49,6 +49,10 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Placebo days matched to the market move: a second design in `tariffatlas/placebo.py` draws each placebo day from the
+candidate days in the same decile of absolute market return over the window as the event day it stands in for
+(same seed, 2,000 runs, no overlapping windows). Its percentiles and empirical p-values sit under `matched` in
+`data/markets/placebo.json`; the US stocks page and both CSVs show them next to the first design's.
 The ordinary US rate of each partner's own goods by product group, from its trade by code: the Spark job splits
 each 6-digit code over its 8-digit subheadings and writes the simple and trade-weighted average of their ad valorem
 ordinary rates (`data/comtrade/ordinary_rates.csv`), with the trade at specific, compound or other rates counted

@@ -132,3 +132,117 @@ def test_cut_keeps_days_up_to_the_last_one():
     dates, series, market, _ = make(seed=1, days=300, events=1)
     kept, columns, cut_market = placebo.cut(dates, series, market, int(dates[99]))
     assert len(kept) == 100 and len(columns["Hit"]) == 100 and len(cut_market) == 100
+
+
+# The design matched to the market move.
+
+def test_market_move_and_decile_by_hand():
+    """Market returns 0.5, -1.5, 2.0, 0.25: the two-day windows starting on the first three days move
+    |0.5 - 1.5| = 1.0, |-1.5 + 2.0| = 0.5 and |2.0 + 0.25| = 2.25.
+    Ten candidate moves 1 to 10 have cut points 1.9, 2.8, ..., 9.1 (numpy's linear percentiles):
+    a move of 1 is in decile 1, 2 in decile 2, 10 in decile 10, and 9.1 itself in decile 10 (a cut point
+    goes to the decile above)."""
+    market = np.array([0.5, -1.5, 2.0, 0.25])
+    assert placebo.market_moves(market, [0, 1, 2]) == pytest.approx([1.0, 0.5, 2.25])
+    cutoffs = placebo.decile_cutoffs(np.arange(1, 11))
+    assert cutoffs == pytest.approx([1.9, 2.8, 3.7, 4.6, 5.5, 6.4, 7.3, 8.2, 9.1])
+    assert list(placebo.decile(np.arange(1, 11), cutoffs)) == list(range(1, 11))
+    assert list(placebo.decile([0.0, 1.9, 9.1, 50.0], cutoffs)) == [1, 2, 10, 10]
+
+
+def hand_made_market(days=400):
+    """Returns 0.1, -0.3, 0.6, -1.2, 2.0 over and over, so a two-day window starting on day i moves
+    0.2, 0.3, 0.6, 0.8 or 2.1, by i modulo 5: five levels, each a fifth of the days."""
+    return np.tile([0.1, -0.3, 0.6, -1.2, 2.0], days // 5)
+
+
+def test_every_matched_draw_falls_in_its_events_decile_and_clear_of_every_window():
+    dates, _, _, _ = make(seed=1, days=400, events=1)
+    market_returns = hand_made_market()
+    raise_days, ease_days = [200, 232, 261], [304, 214]   # moves 0.2, 0.6, 0.3, 2.1 and 2.1
+    study = {"directions": {"raise": {"used_days": [int(dates[i]) for i in raise_days]},
+                            "ease": {"used_days": [int(dates[i]) for i in ease_days]}}}
+    blocked = raise_days + ease_days
+    pool = placebo.candidates(dates, blocked, start="2019-01-01")
+    found = placebo.matching(dates, market_returns, study, pool)
+    moves = placebo.market_moves(market_returns, pool)
+    assert sorted(set(np.round(moves, 6))) == [0.2, 0.3, 0.6, 0.8, 2.1]
+    event_moves = placebo.market_moves(market_returns, blocked)
+    assert event_moves == pytest.approx([0.2, 0.6, 0.3, 2.1, 2.1])
+    # With five equal levels, each decile holds one level and the event's decile is its level's.
+    for d, positions in found["bins"].items():
+        assert len(set(np.round(moves[positions], 6))) <= 1
+    table = np.random.default_rng(0).normal(size=(1, len(pool)))
+    simulated = placebo.simulate_matched(dates, market_returns, study, table, pool, {"raise": 3, "ease": 2},
+                                         runs=300, seed=2)
+    for picked in simulated["draws"]:
+        days = pool[picked]
+        # Each placebo day sits in the decile of the event it stands in for, so it has the same move.
+        assert list(placebo.decile(moves[picked], found["cutoffs"])) == found["wanted"]
+        assert placebo.market_moves(market_returns, days) == pytest.approx(event_moves)
+        # No window shares a day with an event window or with another placebo window.
+        for i in days:
+            assert all(not placebo.overlaps(i, b) for b in blocked)
+        assert np.all(np.diff(np.sort(days)) >= 2)
+    # Both stormy events (2.1) need two separate days of the same level, and they always get them.
+    assert all(len(set(pool[picked][[3, 4]])) == 2 for picked in simulated["draws"])
+
+
+def test_matched_draw_refuses_a_decile_with_too_few_days():
+    with pytest.raises(ValueError):
+        placebo.draw_matched(np.random.default_rng(1), {1: np.array([0]), 2: np.array([1, 2])}, [1, 1, 2],
+                             np.array([100, 110, 120]))
+
+
+def four_day_example():
+    """The example of docs/HOW_IT_WORKS.md. Candidate days A, B (calm: market moves 0.2 and 0.4) and C, D
+    (stormy: 1.5 and 2.1) have abnormal returns 0.2, -0.2, 2.0 and -1.6. The real study has two tariff
+    days, one calm and one stormy, and their average is 1.0."""
+    return np.array([[0.2, -0.2, 2.0, -1.6]]), np.array([100, 110, 120, 130]), {1: np.array([0, 1]), 2: np.array([2, 3])}
+
+
+def test_four_day_example_by_hand():
+    """Any two days: six pairs average 0, 1.1, -0.7, 0.9, -0.9 and 0.2. One (1.1) is at or above 1.0:
+    p = 2 x 1/6 = 0.33. Matched, one calm and one stormy day: four pairs average 1.1, -0.7, 0.9 and -0.9.
+    One of four is at or above 1.0: p = 2 x 1/4 = 0.5. Next to equally stormy days, 1.0 is less unusual."""
+    table, pool, bins = four_day_example()
+    anywhere = sorted(round(table[0, list(pair)].mean(), 6) for pair in itertools.combinations(range(4), 2))
+    assert anywhere == [-0.9, -0.7, 0, 0.2, 0.9, 1.1]
+    assert placebo.empirical_p(1.0, anywhere) == pytest.approx(1 / 3)
+    matched = sorted(round(table[0, [a, b]].mean(), 6) for a in bins[1] for b in bins[2])
+    assert matched == [-0.9, -0.7, 0.9, 1.1]
+    assert placebo.empirical_p(1.0, matched) == pytest.approx(0.5)
+
+    # Drawn at random, only the four calm-and-stormy pairs turn up, about equally often.
+    simulated = placebo.simulate(table, pool, {"raise": 2}, runs=4000, seed=3,
+                                 picker=lambda rng: placebo.draw_matched(rng, bins, [1, 2], pool))
+    counts = {}
+    for picked in simulated["draws"]:
+        counts[tuple(picked)] = counts.get(tuple(picked), 0) + 1
+    assert set(counts) == {(0, 2), (0, 3), (1, 2), (1, 3)}
+    assert all(abs(n / 4000 - 1 / 4) < 0.03 for n in counts.values())
+
+    # The stored p is the count by hand: a run of each of the four pairs gives one of four at or above 1.0.
+    four_runs = {"means": {"raise": np.array([[1.1], [-0.7], [0.9], [-0.9]])},
+                 "ts": {"raise": np.array([[1.0], [-1.0], [2.0], [-2.0]])}, "passed": np.zeros(4, dtype=int)}
+    market = {"directions": {"raise": {"industries": {"X": {"mean_car": 1.0, "t": 1.5, "events": 2}}}}}
+    row = placebo.compare(market, ["X"], four_runs)["directions"]["raise"]["X"]
+    assert row["p"] == 0.5 and row["share_below"] == 0.75
+    # Its t of 1.5: one run (2.0) at or above, three at or below: 2 x 1/4.
+    assert row["p_t"] == 0.5
+
+
+def test_the_matched_design_with_the_same_seed_gives_the_same_figures():
+    dates, series, market, study, event_dates = synthetic_study()
+    first = placebo.run(dates, series, market, study, event_dates, runs=200, seed=3)
+    again = placebo.run(dates, series, market, study, event_dates, runs=200, seed=3)
+    assert again["matched"] == first["matched"]
+    assert sum(first["matched"]["events_by_decile"]["raise"]) == 12
+    assert sum(first["matched"]["candidates_by_decile"]) == first["candidate_days"]
+    assert placebo.run(dates, series, market, study, event_dates, runs=200, seed=4)["matched"] != first["matched"]
+
+
+def test_a_planted_effect_also_stands_out_from_matched_days():
+    dates, series, market, study, event_dates = synthetic_study()
+    hit = placebo.run(dates, series, market, study, event_dates, runs=500)["matched"]["directions"]["raise"]["Hit"]
+    assert hit["p"] < 0.01 and hit["share_below"] == 0

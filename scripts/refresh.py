@@ -13,7 +13,8 @@
     python scripts/refresh.py usmca        USMCA Annexes 4-A and 4-B (product-specific rules of origin), from the Chapter 4 PDF
     python scripts/refresh.py events       the event study of 12 US industries; the raw French returns go to the
                                            ignored .cache/french only
-    python scripts/refresh.py placebo      the same study on random days outside every event window, from that cache
+    python scripts/refresh.py placebo      the same study on random days outside every event window, any such day
+                                           and days matched to the market move, from that cache
     python scripts/refresh.py history      only record the stored data in data/history/ (dbt, DuckDB)
 
 Each dataset is written with an entry in data/manifest.json: where it came from,
@@ -386,10 +387,9 @@ def refresh_events():
            licence="Returns copyright E. F. Fama and K. R. French; only computed results are stored")
 
 
-def refresh_placebo():
-    """The event study on random days outside every event window. Reads the returns the events step
-    cached (downloading them if the cache is empty) and cuts them at the stored study's last day."""
-    returns = french.cached(FRENCH_CACHE) or french.fetch(cache=FRENCH_CACHE)
+def compute_placebo(returns):
+    """Both placebo designs on these returns (dates, industries, market), cut at the stored study's last day.
+    Refuses returns that do not give the stored study's averages."""
     study = json.loads((DATA / "markets" / "event_study.json").read_text())
     documents = stored_documents()
     listed = json.loads((DATA / "events.json").read_text())
@@ -400,7 +400,13 @@ def refresh_placebo():
     if not placebo.same_returns(*returns, study, by_direction):
         raise http.FetchError("the cached returns are not the ones the stored study used (the library revises "
                               "past returns); run: python scripts/refresh.py events placebo")
-    out = placebo.run(*returns, study, blocked)
+    return placebo.run(*returns, study, blocked)
+
+
+def refresh_placebo():
+    """The event study on random days outside every event window, drawn from any such day and matched to
+    the market move. Reads the returns the events step cached (downloading them if the cache is empty)."""
+    out = compute_placebo(french.cached(FRENCH_CACHE) or french.fetch(cache=FRENCH_CACHE))
     write_json(DATA / "markets" / "placebo.json", out)
     record("placebo", source="Computed from the Kenneth R. French data library (12 industry portfolios, daily)",
            url=french.LIBRARY_URL, files=["data/markets/placebo.json"], records=out["runs"],
@@ -408,6 +414,9 @@ def refresh_placebo():
     print("  placebo: %d runs on %d candidate days; %d of %d averages passed in the real study, "
           "as many or more in %.1f%% of runs" % (out["runs"], out["candidate_days"], out["passed"]["real"],
                                                  out["passed"]["tested"], 100 * out["passed"]["share_at_least_real"]))
+    print("  matched to the market move: event days by decile %s; at least one average below 5%% in %.1f%% of runs"
+          % ({d: n for d, n in out["matched"]["events_by_decile"].items()},
+             100 * (1 - out["matched"]["passed"]["runs_by_count"].get("0", 0) / out["runs"])))
 
 
 def refresh_history():

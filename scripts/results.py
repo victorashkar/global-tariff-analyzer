@@ -78,6 +78,18 @@ def event_section():
         print("     %s after %s: average %.2f, placebo 2.5%%-97.5%% %.2f to %.2f, p average %.3f (Holm %.3f), "
               "t %.2f, p t %.3f" % (r["industry"], r["direction"], r["mean"], spread["percentiles"][0],
                                     spread["percentiles"][-1], r["placebo"], r["placebo_holm"], r["t"], r["placebo_t"]))
+    matched = placebo["matched"]
+    print("   Matched to the market move: event days by tenth of candidates' move %s" % (
+        {d: n for d, n in matched["events_by_decile"].items()},))
+    print("   Runs with at least one average below 5%% by the t test: %.1f%%; mean per run %.2f" % (
+        100 * (1 - matched["passed"]["runs_by_count"].get("0", 0) / placebo["runs"]), matched["passed"]["mean"]))
+    print("   Below 5%% against matched averages: %d (after Holm %d); against matched t: %d" % (
+        below["matched"], below["matched_holm"], below["matched_t"]))
+    for r in sorted(rows, key=lambda r: r["matched"])[:3]:
+        spread = matched["directions"][r["direction"]][r["industry"]]
+        print("     %s after %s: matched 2.5%%-97.5%% %.2f to %.2f, p average %.3f (Holm %.3f), p t %.3f" % (
+            r["industry"], r["direction"], spread["percentiles"][0], spread["percentiles"][-1], r["matched"],
+            r["matched_holm"], r["matched_t"]))
 
 
 CODE_KEYS = ("cover_high", "cover_low", "code_trade", "code_year")

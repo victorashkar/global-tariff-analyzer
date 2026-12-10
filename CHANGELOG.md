@@ -4,6 +4,12 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The US stocks page runs a second placebo design: each placebo day is drawn from the candidate days in the same
+  tenth of absolute market return over the window as the tariff day it stands in for (same seed, 2,000 runs). Its
+  p-values sit next to the first design's in the tests table, the placebo spread and both CSVs (`matched`,
+  `matched_t`, `matched_holm`; a `design` column in the placebo CSV), and the page says which design each column
+  uses. Tariff days were not stormy for the market as a whole (3 of 26 in the two stormiest tenths), so the result
+  barely moves: the same three averages are below 5% and telecom, not durables, is the one left after Holm (0.048).
 - Taiwan's scenarios now start from the ordinary US rate of the goods it really sells, not the US MFN average over all
   origins: its diversion page, its row in the every-origin scenario and a new country scenario use, per product group,
   the trade-weighted ordinary rate of the 8-digit subheadings of its 2023 US imports by code (0.29% on machinery and

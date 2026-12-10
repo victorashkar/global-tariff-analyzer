@@ -150,9 +150,14 @@ def test_sources_page_names_the_synthetic_data_and_the_fee_year(browser):
 def test_markets_page_shows_the_placebo_reading(browser):
     html = browser.text("/markets")
     assert "Placebo dates: what luck looks like here" in html and "p, placebo dates (average)" in html
+    assert "p, matched placebo dates (average)" in html and "placebo days matched to the market move" in html
+    # Which design each column uses is said on the page.
+    assert 'Columns headed "placebo" use any ordinary day; columns headed "matched" use days matched' in html
     rows = browser.rows("/export/event-tests.csv")
     assert all(0 <= float(r["placebo"]) <= 1 and float(r["placebo_holm"]) >= float(r["placebo"]) for r in rows)
+    assert all(0 <= float(r["matched"]) <= 1 and float(r["matched_holm"]) >= float(r["matched"]) for r in rows)
     spread = browser.rows("/export/event-placebo.csv")
-    assert len(spread) == 24
+    assert len(spread) == 48
+    assert {r["design"] for r in spread} == {"any ordinary day", "matched to the market move"}
     for r in spread:
         assert float(r["placebo_p2_5"]) <= float(r["placebo_p50"]) <= float(r["placebo_p97_5"])
