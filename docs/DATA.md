@@ -94,6 +94,25 @@ the scenario starts from, because the code-level figures are used only as shares
   lower), and the actions left out with the reason (for example, a day that paused some duties and raised others).
   These choices, and the mapping from product groups to industries, are the author's.
 
+## Dated history
+
+`data/history/` is not downloaded: it is written from the stored files above by the dbt project in `warehouse/`
+(dbt-duckdb, run on this computer by `scripts/refresh.py`; no account). It keeps every state each record has had,
+one row per period, so a refresh no longer loses the day before.
+
+| File | One row per | Checked columns (a change starts a new period) | Dated by |
+|---|---|---|---|
+| `data/history/headings.csv` | chapter 99 heading and period | rate text, rate kind, points, countries named, status | the later of the `hts` and `fedreg` retrieval dates |
+| `data/history/ordinary_lines.csv` | line of chapters 1 to 97 that prints a rate, and period | general, special and column 2 rate text | the `chapters` retrieval date |
+| `data/history/wits_rates.csv` | WITS reporter, partner and product group, and period | year and the four averages | the `wits` retrieval date |
+
+`valid_from` is the first refresh date of a period and `valid_to` the refresh date that ended it (blank while it
+holds). A heading's status, program and documents come from `data/programs.json` as the app reads it; dbt's copy of
+the status rules gives every one of the 637 stored headings the same status as the app, and a test checks it.
+The history starts with the stored data: headings and WITS on 2026-12-01, ordinary lines on 2026-12-09. A second
+run on the same refresh date replaces that date's record; a refresh date older than the history is refused.
+`data/programs.json` has no date of its own, so a status changed by hand there is dated by the next refresh.
+
 ## Synthetic
 
 Two sets of made-up data exist, and every page that shows them says so. Neither has a public replacement: no source
