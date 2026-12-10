@@ -16,8 +16,15 @@ They are not in one way: days of tariff news can be stormier in both directions.
 empirical p of the t statistic divides each average by its own events' spread, so it asks
 whether the moves leaned one way, not only whether they were large.
 
+A second design answers that. Matched to the market move: each event day's market move is the
+market return over its window with the sign dropped (|signing day + next day|). The candidate
+days' moves are cut into ten deciles, and each event day stands for one placebo day drawn from
+the candidates in its own decile, so a run has as many stormy days as the real study had. Its
+averages then ask whether industries moved more on tariff days than on equally stormy days
+without tariff news. The same seed, number of runs and non-overlap rule apply.
+
 Only the distribution is stored: percentiles, the empirical p-values, and how many of the
-averages passed 5% in each run. The raw returns stay in the ignored cache.
+averages passed 5% in each run, for each design. The raw returns stay in the ignored cache.
 """
 import math
 
@@ -83,6 +90,38 @@ def draw(rng, pool, total, window=events.WINDOW, tries=10000):
     raise ValueError("no set of %d separate windows found in %d tries" % (total, tries))
 
 
+def market_moves(market_returns, pool, window=events.WINDOW):
+    """Absolute market return over the window that starts at each day of the pool, in percentage points."""
+    return np.array([abs(float(market_returns[i + window[0]:i + window[1] + 1].sum())) for i in pool])
+
+
+def decile_cutoffs(moves):
+    """The nine cut points (10th to 90th percentile) of the candidate days' moves."""
+    return np.percentile(np.asarray(moves, dtype=float), np.arange(10, 100, 10))
+
+
+def decile(moves, cutoffs):
+    """Decile 1 (calmest) to 10 (stormiest) of each move. A move equal to a cut point goes to the decile above."""
+    return np.searchsorted(cutoffs, np.asarray(moves, dtype=float), side="right") + 1
+
+
+def draw_matched(rng, bins, wanted, pool, window=events.WINDOW, tries=10000):
+    """Positions in the pool, one per event, each drawn from the candidates in that event's decile
+    (`bins`: decile -> positions; `wanted`: the decile of each event in order). No day twice and no
+    two windows overlapping: a set that breaks either is thrown away whole and drawn again, so every
+    allowed set is equally likely."""
+    for d in set(wanted):
+        if list(wanted).count(d) > len(bins.get(d, ())):
+            raise ValueError("decile %d has %d candidate days, fewer than its %d events"
+                             % (d, len(bins.get(d, ())), list(wanted).count(d)))
+    for _ in range(tries):
+        picked = np.array([rng.choice(bins[d]) for d in wanted], dtype=int)
+        days = np.sort(pool[picked])
+        if np.all(np.diff(days) > window[1] - window[0]):
+            return picked
+    raise ValueError("no set of %d separate matched windows found in %d tries" % (len(wanted), tries))
+
+
 def averages(cars):
     """Mean, t and t-test p of each row of abnormal returns (industries x events), as in events.study."""
     n = cars.shape[1]
@@ -92,16 +131,17 @@ def averages(cars):
     return mean, t, np.array([significance.student_p(float(x), n - 1) for x in t])
 
 
-def simulate(table, pool, sizes, runs=RUNS, seed=SEED, window=events.WINDOW):
+def simulate(table, pool, sizes, runs=RUNS, seed=SEED, window=events.WINDOW, picker=None):
     """{"means" and "ts": {direction: array runs x industries}, "passed": array of how many averages per run
-    had a t-test p below LEVEL, "draws": the positions drawn, "sizes": days per direction}."""
+    had a t-test p below LEVEL, "draws": the positions drawn, "sizes": days per direction}.
+    `picker(rng)` gives one run's positions in direction order; by default any candidate days."""
     rng = np.random.default_rng(seed)
     means = {d: np.empty((runs, table.shape[0])) for d in sizes}
     ts = {d: np.empty((runs, table.shape[0])) for d in sizes}
     passed = np.zeros(runs, dtype=int)
     draws = []
     for run in range(runs):
-        picked = draw(rng, pool, sum(sizes.values()), window)
+        picked = picker(rng) if picker else draw(rng, pool, sum(sizes.values()), window)
         draws.append(picked)
         start = 0
         for direction, size in sizes.items():
@@ -119,14 +159,9 @@ def empirical_p(real, placebo):
     return min(1.0, 2 * min(below, above))
 
 
-def summarize(market, names, simulated, seed, pool_dates):
-    """The stored figures. `market` is the stored real study; its averages are compared with the runs."""
-    runs = len(simulated["passed"])
-    out = {"seed": seed, "runs": runs, "start": PLACEBO_START, "data_through": market["data_through"],
-           "window": market["window"], "candidate_days": len(pool_dates),
-           "first_day": int(pool_dates[0]), "last_day": int(pool_dates[-1]), "level": LEVEL,
-           "draw": dict(simulated["sizes"]),
-           "percentiles": list(PERCENTILES), "directions": {}}
+def compare(market, names, simulated):
+    """Real averages and t statistics against one design's runs: {"directions": ..., "passed": ...}."""
+    out = {"directions": {}}
     for direction, means in simulated["means"].items():
         block = {}
         for k, name in enumerate(names):
@@ -149,6 +184,21 @@ def summarize(market, names, simulated, seed, pool_dates):
     return out
 
 
+def summarize(market, names, simulated, seed, pool_dates, matched=None):
+    """The stored figures. `market` is the stored real study; its averages are compared with the runs.
+    `matched`, when given, is the block of the design matched to the market move (see run)."""
+    runs = len(simulated["passed"])
+    out = {"seed": seed, "runs": runs, "start": PLACEBO_START, "data_through": market["data_through"],
+           "window": market["window"], "candidate_days": len(pool_dates),
+           "first_day": int(pool_dates[0]), "last_day": int(pool_dates[-1]), "level": LEVEL,
+           "draw": dict(simulated["sizes"]),
+           "percentiles": list(PERCENTILES)}
+    out.update(compare(market, names, simulated))
+    if matched is not None:
+        out["matched"] = matched
+    return out
+
+
 def same_returns(dates, industries, market_returns, market, event_dates, tolerance=1e-6):
     """Do these returns give the stored study's averages? The library revises past returns, so a
     cache from another download can differ; the placebo runs must use the returns the study used."""
@@ -168,11 +218,42 @@ def cut(dates, industries, market_returns, last_day):
     return dates[keep], {name: series[keep] for name, series in industries.items()}, market_returns[keep]
 
 
+def matching(dates, market_returns, market, pool, window=events.WINDOW):
+    """The deciles of the matched design: {"cutoffs", "bins": decile -> positions in the pool,
+    "wanted": the decile of each real event day in direction order, "event_moves": their moves}."""
+    cutoffs = decile_cutoffs(market_moves(market_returns, pool, window))
+    pool_deciles = decile(market_moves(market_returns, pool, window), cutoffs)
+    bins = {d: np.flatnonzero(pool_deciles == d) for d in range(1, 11)}
+    used = [int(np.searchsorted(dates, day)) for block in market["directions"].values() for day in block["used_days"]]
+    moves = market_moves(market_returns, used, window)
+    return {"cutoffs": cutoffs, "bins": bins, "wanted": [int(d) for d in decile(moves, cutoffs)], "event_moves": moves}
+
+
+def simulate_matched(dates, market_returns, market, table, pool, sizes, runs=RUNS, seed=SEED, window=events.WINDOW):
+    """The runs of the matched design, with its deciles under "matching"."""
+    found = matching(dates, market_returns, market, pool, window)
+    simulated = simulate(table, pool, sizes, runs, seed, window,
+                         picker=lambda rng: draw_matched(rng, found["bins"], found["wanted"], pool, window))
+    simulated["matching"] = found
+    return simulated
+
+
 def run(dates, industries, market_returns, market, blocked_dates, runs=RUNS, seed=SEED):
-    """The whole placebo study on returns already cut at the stored study's last day."""
+    """The whole placebo study, both designs, on returns already cut at the stored study's last day."""
     window = tuple(market["window"])
     pool = candidates(dates, event_indices(dates, blocked_dates), window=window)
     pool, names, table = car_table(dates, industries, market_returns, pool, window)
     sizes = {d: len(block["used_days"]) for d, block in market["directions"].items()}
     simulated = simulate(table, pool, sizes, runs, seed, window)
-    return summarize(market, names, simulated, seed, dates[pool])
+    matched = simulate_matched(dates, market_returns, market, table, pool, sizes, runs, seed, window)
+    found, start, event_deciles = matched["matching"], 0, {}
+    for direction, size in sizes.items():
+        event_deciles[direction] = [found["wanted"][start:start + size].count(d) for d in range(1, 11)]
+        start += size
+    block = {"design": "each placebo day drawn from candidate days in the same decile of absolute market "
+                       "return over the window as the event day it stands in for",
+             "cutoffs": [round(float(c), 4) for c in found["cutoffs"]],
+             "candidates_by_decile": [len(found["bins"][d]) for d in range(1, 11)],
+             "events_by_decile": event_deciles}
+    block.update(compare(market, names, matched))
+    return summarize(market, names, simulated, seed, dates[pool], block)

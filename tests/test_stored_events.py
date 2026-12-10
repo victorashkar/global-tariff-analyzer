@@ -57,7 +57,7 @@ def placebo_results():
 
 def test_placebo_file_holds_a_distribution_and_no_return_series(results, placebo_results):
     assert set(placebo_results) == {"seed", "runs", "start", "data_through", "window", "candidate_days", "first_day",
-                                    "last_day", "level", "draw", "percentiles", "directions", "passed"}
+                                    "last_day", "level", "draw", "percentiles", "directions", "passed", "matched"}
     assert placebo_results["data_through"] == results["data_through"] and placebo_results["window"] == results["window"]
     assert placebo_results["last_day"] <= results["data_through"]
     assert placebo_results["draw"] == {d: len(b["used_days"]) for d, b in results["directions"].items()}
@@ -72,3 +72,29 @@ def test_placebo_file_holds_a_distribution_and_no_return_series(results, placebo
             # The share below and the p agree: p is twice the smaller tail (ties aside).
             assert row["p"] >= min(1, 2 * min(row["share_below"], 1 - row["share_below"])) - 1e-9
 
+
+def test_matched_design_is_stored_next_to_the_first(results, placebo_results):
+    matched = placebo_results["matched"]
+    assert set(matched) == {"design", "cutoffs", "candidates_by_decile", "events_by_decile", "directions", "passed"}
+    assert matched["cutoffs"] == sorted(matched["cutoffs"]) and len(matched["cutoffs"]) == 9
+    assert sum(matched["candidates_by_decile"]) == placebo_results["candidate_days"]
+    # Each decile holds about a tenth of the candidate days, and the events are spread over them as drawn.
+    assert all(abs(n - placebo_results["candidate_days"] / 10) < 30 for n in matched["candidates_by_decile"])
+    assert {d: sum(n) for d, n in matched["events_by_decile"].items()} == placebo_results["draw"]
+    assert sum(matched["passed"]["runs_by_count"].values()) == placebo_results["runs"]
+    for direction, block in matched["directions"].items():
+        assert set(block) == set(placebo_results["directions"][direction])
+        for name, row in block.items():
+            assert row["real"] == placebo_results["directions"][direction][name]["real"]
+            assert row["percentiles"] == sorted(row["percentiles"]) and 0 <= row["p"] <= 1 and 0 <= row["p_t"] <= 1
+
+
+def test_a_refresh_on_the_cached_returns_gives_the_stored_file(placebo_results):
+    """Runs only where `python scripts/refresh.py events placebo` has left the French returns in the
+    ignored cache (not in CI, which stores no returns)."""
+    import refresh
+    from tariffatlas.sources import french
+    returns = french.cached(refresh.FRENCH_CACHE)
+    if not returns:
+        pytest.skip("no French returns in .cache/french")
+    assert json.loads(json.dumps(refresh.compute_placebo(returns))) == placebo_results
