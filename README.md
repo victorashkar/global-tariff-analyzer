@@ -47,6 +47,9 @@ lines are live formulas. The pages:
   supports each status, a scenario form, uncertainty ranges and CSV exports. For Canada, Mexico, China, Germany, Vietnam,
   India, Japan and Korea the share of each group the duty reaches is its covered share: the exemption lists of US notes
   50 and 52 matched to their trade by code by a PySpark job. Other countries say that they use an assumed share.
+  Taiwan, which has no WITS table, gets its scenario from its trade by code, at the simple and trade-weighted
+  ordinary US rate of the goods it really sells, with the source of these averages and the trade at rates per unit
+  (not averaged) listed by subheading.
 - **One shipment:** the ordinary rate looked up by HTS code from the stored schedule (or typed), customs value from
   the sale terms or a first sale, ordinary duty (percentage, per unit or both),
   chapter 99 duties with the rule that applied (a code on an exemption list of US note 50 or 52 drops the
@@ -73,7 +76,7 @@ lines are live formulas. The pages:
   Each result row quotes the rule's words.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
   its own US duty at once (Taiwan included, from its imports by code), each reaching the covered share of its goods
-  where its trade by code is stored.
+  where its trade by code is stored. Taiwan starts from the ordinary rate of its own goods (below).
 - **Optimal tariff:** the terms-of-trade gain and the deadweight loss of a tariff for a large importer, the tariff
   that maximises their difference, read from the measured pass-through, what happens when the partner answers, and
   how patient both must be for free trade to hold when they meet every year.
@@ -113,6 +116,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | GDP, goods exports | World Bank indicators | `data/worldbank` |
 | US imports by partner, 2022 to 2025 | IMF International Trade in Goods (IMTS) | `data/imf` |
 | Covered share of each partner's US imports by product group | computed from the two rows above by a PySpark job | `data/comtrade/covered_shares.csv` |
+| Ordinary US rate on each partner's own goods by product group, simple and trade-weighted, and the subheadings at rates per unit | computed from the ordinary rates and the trade by code by the same PySpark job | `data/comtrade/ordinary_rates.csv`, `non_ad_valorem.csv` |
 | Event-study and placebo-date results | computed from the Kenneth R. French data library | `data/markets` |
 | Dated history of the headings, ordinary rates, WITS averages, duty-free shares and bound rates | written from the files above by dbt | `data/history` |
 
@@ -214,7 +218,20 @@ local mode inside Python (no cluster, no account) and needs Java 17 or 21:
 JAVA_HOME=/path/to/jdk-17 .venv/bin/python -m tariffatlas.spark.covered_shares
 ```
 
-Here it wrote 144 rows for the nine stored partners in about 11 seconds. A test checks that its dollars equal the
+**The ordinary rate of each partner's own goods (`tariffatlas/spark/ordinary_rates.py`).** In the same Spark
+session, the job joins each partner's trade by code to the line that prints the ordinary rate of each 8-digit
+subheading in chapters 1 to 97, splits each code's trade evenly over its subheadings, and writes per partner and
+group the simple and the trade-weighted average of the ad valorem rates (Free and plain percentages) to
+`data/comtrade/ordinary_rates.csv`. Specific and compound rates (cents per kilogram) are not turned into
+percentages: their trade is counted apart and each such subheading is listed with its rate and trade in
+`data/comtrade/non_ad_valorem.csv`. The same figure is a plain SQL file over SQLite,
+`tariffatlas/sql/ordinary_rates.sql`, and a test holds the Spark output to it within 0.01 points for every group of
+the nine partners (they agree to about 1e-9). Another test works three subheadings and two groups by hand
+([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 17). Taiwan's country scenario, diversion page and
+every-origin row now start from these averages.
+
+Here it wrote 144 rows of covered shares and 144 of ordinary rates (with 6,708 subheadings at rates per unit) for the
+nine stored partners in about 10 seconds. A test checks that its dollars equal the
 SQLite query `tariffatlas/sql/exempt_trade.sql` for Canada, Mexico and China to the dollar (they agree within half a
 cent for all nine), and another works a two-partner table by hand. Rerun it after the trade DAG fetches more partners.
 
@@ -235,7 +252,7 @@ flowchart LR
   W & H & F & B & I & K & U --> R["scripts/refresh.py<br>tariffatlas/sources/"]
   C --> AF["airflow/dags/refresh_trade.py<br>trade_refresh.py<br>one retrying task per partner"]
   AF --> D
-  D --> SP["spark/covered_shares.py<br>PySpark, local mode<br>covered share by group"]
+  D --> SP["spark/covered_shares.py<br>spark/ordinary_rates.py<br>PySpark, local mode<br>covered share and ordinary rate by group"]
   SP --> D
   R --> AF
   R --> E["events.py<br>event study"]
@@ -274,7 +291,7 @@ under Results.
 | `tariff_book.py`, `sql/` | chapters 1 to 97, the exemption lists of notes 50 and 52, US imports by code, the AD/CVD orders with their scope's HTS numbers and the deposit rate of each company and notice (the newest per company by a window query), and the USMCA rules of origin with their ways to qualify, codes and de minimis exceptions, in an in-memory SQLite database; schema and every query are plain `.sql` files |
 | `impact.py` | price, quantity, duty and cost formulas; simulation; sensitivity |
 | `analysis.py` | a country's scenario and the US industries it touches |
-| `spark/covered_shares.py` | the PySpark job that writes each partner's covered share by product group |
+| `spark/covered_shares.py`, `spark/ordinary_rates.py` | the PySpark job that writes each partner's covered share and the simple and trade-weighted ordinary rate of its own goods by product group |
 | `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, regional value content, the USMCA tariff shift with de minimis, and which deposit rate a producer and exporter pay |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
 | `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff |
@@ -357,12 +374,12 @@ that sold the US at least $5 billion in 2024:
 
 | Measure | Result |
 |---|---|
-| Model: all US imports | -8.31% |
+| Model: all US imports | -8.32% |
 | Record: all US imports, 2024 to 2025 | +4.54% |
 | Rank correlation (Spearman) of predicted and recorded % change | +0.147 (p = 0.27) |
 | Origins that gained or lost share as the model said | 33 of 58 |
 | The same, guessing that every origin loses share | 36 of 58 |
-| Largest misses, predicted vs recorded | Australia -14.8% vs +74.5%, Switzerland -10.4% vs +66.8%, Taiwan -0.8% vs +73.2%, Thailand -15.2% vs +44.2% |
+| Largest misses, predicted vs recorded | Australia -14.8% vs +74.5%, Switzerland -10.4% vs +66.8%, Taiwan -1.4% vs +73.2%, Thailand -15.2% vs +44.2% |
 
 Before the covered shares reached this model and Taiwan joined it, the figures were -10.03%, -0.018 (p = 0.90) and
 32 of 57. The order of origins still has no relation to what happened that chance cannot explain, and the model
@@ -390,6 +407,15 @@ The same run gives Mexico $43.11 billion (it was $75.03 billion) and China $70.1
 China, whose duty has no USMCA-style condition, the lists leave 57.0% to 72.3% of the trade covered. Command:
 `.venv/bin/python scripts/results.py` (section 4). The range for Canada and Mexico is now mostly the USMCA question,
 which the schedule cannot answer; the share of trade really entered under USMCA would.
+
+**Taiwan's own ordinary rate.** WITS gives no tariff average for Taiwan, so its scenarios used the US MFN average
+over all origins: 2.59% weighted, across all goods in 2023. Over the goods Taiwan really sold the US (UN Comtrade,
+2023, $87.6 billion by code) the ordinary rate is 0.98% trade-weighted and 3.99% simple: $61.5 billion of it is
+machinery and electronics at 0.29% (0.94% over all origins). Footwear goes the other way round: 11.57% simple, 4.59%
+weighted, against 11.95% from all origins, so the 10% total duty of heading 9903.05.76 now adds 5.41 points there
+instead of none. Taiwan's country scenario, new with this change, puts its lost sales at $5.36 billion ($3.84 to
+$6.65 billion), against $4.94 billion at the all-origin rates. 1.12% of its trade by code is at rates per unit and
+is listed, not averaged. Command: `.venv/bin/python scripts/results.py` (section 6).
 
 **Room to retaliate under WTO bindings.** Of the ten largest US suppliers of 2024, only three have a measurable
 overhang across all products: Mexico 27.75 points (bound 34.99%, MFN 7.24%, 2022), China 2.52 (10.01% and 7.49%,
@@ -419,8 +445,8 @@ not lean one way reliably. Command: `.venv/bin/python scripts/results.py` (secti
   a third country move the same figures.
 - What the 2025 duties did. The stored schedule and notices give today's duties; the 2025 rates by product and month
   are not stored, so the model cannot be run on the duties that were in force.
-- Taiwan's own tariff averages: WITS publishes none, so in the every-origin model it pays the US MFN rate of each
-  group weighted over all origins, not the rate of its own mix of goods.
+- Taiwan's rate on goods sold at rates per unit: its averages come from its own trade by code, but 1.12% of that
+  trade (587 subheadings, 71.2% of its fuels) is at specific or compound rates, which are listed and not averaged.
 - Whether US buyers or foreign sellers paid. Recorded values are before duty and there are no prices.
 
 ## How to run
@@ -435,7 +461,7 @@ port 5000 is taken, add `--port 5050`.
 
 Tests: `.venv/bin/python -m pytest`. The dbt tests (`tests/test_warehouse.py`) need
 `.venv/bin/pip install -r warehouse/requirements.txt`, the Airflow tests (`tests/test_airflow_dag.py`)
-`-r airflow/requirements.txt` and the Spark tests (`tests/test_covered_shares.py`) `-r spark/requirements.txt` and
+`-r airflow/requirements.txt` and the Spark tests (`tests/test_covered_shares.py`, `tests/test_ordinary_rates.py`) `-r spark/requirements.txt` and
 Java 17 or 21 (`JAVA_HOME`); each is skipped without it, and CI installs all three (there, a Spark test without Java
 fails instead of skipping).
 
@@ -455,10 +481,14 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   one country is allowed is a separate WTO question it does not judge.
 - The exemption lists of US notes 50 and 52 are matched to trade only for the nine partners whose US imports by code
   are stored (Canada, Mexico, China, Germany, Vietnam, India, Japan, Korea and Taiwan; Taiwan has no WITS table, so
-  it has no country scenario, only the diversion pages). For every other country the share of goods covered is
+  its scenarios take their trade and ordinary rates from its trade by code, and it has no exports side). For every other country the share of goods covered is
   still an assumption (50% to 100%) with no source, until the trade DAG runs for all 234 and the Spark job is run again.
 - Trade is stored by 6 digits and the lists name 8 or 10, so a 6-digit code's trade is split evenly over its 8-digit
-  lines; 10-digit entries are applied on the worksheet but left out of the scenario.
+  lines; 10-digit entries are applied on the worksheet but left out of the scenario. The ordinary rates from trade by
+  code use the same even split, so a code whose subheadings carry different rates gets their plain average.
+- The ordinary rates from trade by code are the MFN (column 1 general) rates, which is what Taiwan pays. For partners
+  with an agreement (Canada, Mexico, Korea) they are shown for comparison only; their scenarios keep the WITS applied
+  rates.
 - A list with a condition (civil aircraft, pharmaceutical use, named articles, USMCA) cannot be settled by code. The
   worksheet asks the importer to claim it; the scenario lets the share that qualifies run from none to all.
 - The scenario uses country-wide duties only. Duties on product lists (steel, vehicles, wood, chips) are listed, not modelled.

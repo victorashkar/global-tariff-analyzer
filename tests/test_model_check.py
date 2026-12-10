@@ -82,3 +82,4 @@ def test_the_results_script_prints_them():
     assert "Gained or lost ground as the model said: 33 of 58" in out
     assert "Spearman rank correlation, predicted vs recorded % change: +0.147 (p = 0.27)" in out
     assert "after Holm 0, after Benjamini-Hochberg 0" in out
+    assert "simple 3.99%, trade-weighted 0.98%; US MFN over all origins, weighted: 2.59% (WITS 2023)" in out

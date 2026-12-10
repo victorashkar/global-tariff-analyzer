@@ -31,6 +31,7 @@ Written so that a business student can explain every part.
 | Goods kept out of the country-wide duties | USITC HTS, chapter 99 PDF, US notes 50 and 52 | Some lists hold only under a condition no code shows |
 | US imports by 6-digit code | UN Comtrade, 2023, from nine partners so far (section 13) | 6 digits, while the lists name 8 |
 | Covered share by partner and product group | Computed from the two rows above by a Spark job (section 15) | Only for partners whose trade by code is stored |
+| Ordinary US rate on a partner's own goods, by product group | Computed from the ordinary rates and the trade by code by the same Spark job (section 17) | Rates per unit are not averaged, only counted |
 | Is a duty still running? | Federal Register | Each status quotes a document word for word |
 | GDP and goods exports | World Bank | Latest year differs by country |
 | Industry returns | Ken French library | Only computed results are stored |
@@ -109,7 +110,7 @@ nine origins with covered shares (section 15) the duty reaches each group's cove
 lists that have a condition counted as meeting it; for the others it reaches the assumed share (75% unless you
 change it). China, Japan and Mexico lose the most dollars; countries without a country-wide duty gain a little,
 because their goods become cheaper than their rivals'. Taiwan, which has no WITS table, takes part through its
-imports by code (section 15). Splitting a seller in two with the same duty changes nothing, and a test checks that. [Worked by hand](WORKED_EXAMPLE_DIVERSION.md).
+imports by code (section 15), at the ordinary rate of its own goods (section 17). Splitting a seller in two with the same duty changes nothing, and a test checks that. [Worked by hand](WORKED_EXAMPLE_DIVERSION.md).
 
 ## 6. Can a tariff pay for itself? The optimal tariff
 
@@ -673,8 +674,9 @@ have no figure: they are inside the US customs area, so their goods are not impo
 The answer is no clear relation: a rank correlation of +0.147 (p = 0.27, well within what chance gives), and 33 of
 58 directions right, fewer than the 36 a plain guess that every origin lost share would get. (Before the covered
 shares of section 15 reached the every-origin model, and before Taiwan joined it, the figures were -0.018 and 32 of
-57.) Taiwan is now the third-largest miss: the model has it losing 0.8%, because most of its machinery and
-electronics are on the lists, and it rose 73.2%. The model is run on the duties in force now, and those are 10% or
+57.) Taiwan is now the third-largest miss: the model has it losing 1.4%, because most of its machinery and
+electronics are on the lists, and it rose 73.2%. (Before its own ordinary rates of section 17 replaced the
+all-origin averages, the model had it losing 0.8% and all imports falling 8.31% instead of 8.32%.) The model is run on the duties in force now, and those are 10% or
 12.5% for nearly every origin, while the 2025 duties that moved trade (since ended) ranged from 10% to 50% by
 country. A model is only tested fairly on the duties of the same period, and those, by product and month, are not
 stored.
@@ -794,9 +796,8 @@ the dollar.
 
 **Partners without a WITS table.** WITS has US trade with Taiwan but no tariff average, so the models used to pool
 Taiwan with "the rest" at no extra duty. Its covered-shares rows also hold its imports by product group, so it now
-joins the every-origin scenario and has a diversion page. Its old rate in each group is the US MFN rate weighted by
-imports from all origins (WITS): Taiwan has no US trade agreement, so its goods pay the MFN rate, but its own mix of
-goods inside a group is not known. Its imports by code (2023, $87.6 billion; $80.3 billion without the metals left
+joins the every-origin scenario, has a diversion page and a country scenario. Its old rate in each group is the
+ordinary rate of its own goods, worked out from the same trade by code (section 17). Its imports by code (2023, $87.6 billion; $80.3 billion without the metals left
 to section 232) are close to the WITS total for Taiwan ($89.9 billion), so in three groups the origins listed now add
 up to a little more than the world total of the group, and the pooled rest is set to zero there.
 
@@ -861,7 +862,77 @@ shares also join the WITS snapshot (section 14), so a change in a binding or a s
 app applies the same rules in `tariffatlas/binding.py`, and a test checks that it agrees with the dbt mart on every
 stored row. The map's sixth measure colours countries by the all-products overhang.
 
-## 17. Questions to expect
+## 17. Taiwan's own ordinary rate: simple and trade-weighted averages
+
+Taiwan has no US trade agreement, so its goods pay the US **ordinary rate** (column 1 general, the MFN rate), set
+line by line in the schedule. WITS publishes no average of it for Taiwan. Until now the scenarios borrowed the US
+average over goods from all origins, but Taiwan does not sell what the world sells: in 2023, $61.5 billion of its
+$87.6 billion sold to the US by code was machinery and electronics, mostly computers and chips at 0%. So the
+Spark job (`tariffatlas/spark/ordinary_rates.py`) now also works out the ordinary rate of each partner's own goods,
+and a plain SQL query over SQLite (`tariffatlas/sql/ordinary_rates.sql`) works out the same figure; a test checks
+that the two agree to a hundredth of a point in every group of every partner.
+
+**Two kinds of average.**
+
+- The **simple average** counts every 8-digit subheading the partner sells once, whatever it is worth. It describes
+  the schedule the partner meets.
+- The **trade-weighted average** counts each subheading by the dollars sold under it. It is the duty on what is
+  really bought, so it is the one the scenarios start from. Its weakness: a very high rate chokes off trade, so the
+  goods it stops barely count.
+
+**By hand: three subheadings, two groups** (the test `tests/test_ordinary_rates.py` uses these numbers).
+
+| Subheading | Group | Trade | Ordinary rate |
+|---|---|---|---|
+| 0709.99.10 (vegetables) | Vegetable | $1,000 | 11.3% |
+| 0805.10.00 (oranges) | Vegetable | $3,000 | Free = 0% |
+| 8504.40.95 (power converters) | Machinery and electronics | $2,000 | 1.5% |
+
+- Vegetable, simple: (11.3 + 0) / 2 = **5.65%**.
+- Vegetable, trade-weighted: (1,000 x 11.3 + 3,000 x 0) / (1,000 + 3,000) = 11,300 / 4,000 = **2.825%**. The free
+  oranges are three quarters of the trade, so the weighted average is half the simple one.
+- Machinery and electronics: one subheading, so both averages are **1.5%**.
+
+**From 6 digits to 8.** Trade is known by 6-digit code and the rate is set on 8-digit subheadings, so a code's trade
+is split evenly over its subheadings, as for the covered shares. $600 of code 0709.99 with three subheadings is
+$200 under each.
+
+**Rates that are not a percentage.** About one rate in ten in chapters 1 to 97 is per unit (1.9 cents per kilogram
+of honey), compound (30.9 cents per kilogram plus 14.9%) or a sentence. A rate per kilogram becomes a percentage
+only with the price per kilogram, which the stored trade does not give, so it is **not guessed**: its trade is counted
+apart and left out of both averages, and the country page lists each such subheading with its rate, its trade and its
+share of the group. In the example above with those $600 of 0709.99: .05 at 30.9 cents per kilogram plus 14.9% is
+left out ($200, a third of the group), and the average is over .10 (11.3%) and .14 (Free): 5.65% either way. Only
+"Free" and a plain percentage such as "6.8%" count as ad valorem; "2.5% on the value of the lead content" does not,
+since it is not a share of the goods' value.
+
+**What it gives for Taiwan** (2023, `.venv/bin/python scripts/results.py`, section 6):
+
+| Group | Trade by code | Simple | Trade-weighted | US MFN, all origins (WITS 2023) | Trade not averaged |
+|---|---|---|---|---|---|
+| Machinery and electronics | $61.5 billion | 1.43% | 0.29% | 0.94% | 0.0% |
+| Metals | $7.3 billion | 1.87% | 3.20% | 1.79% | 2.4% |
+| Footwear | $0.1 billion | 11.57% | 4.59% | 11.95% | 13.5% |
+| Fuels | $0.6 billion | 2.20% | 4.14% | 1.54% | 71.2% |
+| All groups | $87.6 billion | 3.99% | 0.98% | 2.59% | 1.12% |
+
+Over all groups, the rate on what Taiwan really sells is 0.98%, under half the 2.59% of US imports from everywhere.
+Footwear shows why the weights matter: the 166 footwear subheadings Taiwan sells at a percentage rate average 11.57%, but its sales lean to the
+cheaper-taxed ones, so the duty it pays is 4.59%. Heading 9903.05.76 sets 10% *in total*, absorbing the ordinary
+rate, so at the all-origin 11.95% it added nothing to footwear; at 4.59% it adds 5.41 points. Fuels is the warning:
+71.2% of that trade is at rates per barrel or litre, so its 4.14% describes under a third of the group.
+
+Taiwan's country scenario (heading 9903.05.76, $80.3 billion in the scenario once metals are left to section 232)
+now gives lost sales of $5.36 billion (5% to 95%: $3.84 to $6.65 billion), against $4.94 billion at the all-origin
+rates. Of the $0.42 billion difference, $0.20 billion is machinery and electronics (a total duty of 10% adds 9.71
+points on a 0.29% rate and only 9.06 on a 0.94% one) and $0.18 billion transport equipment (2.28% against 4.51%);
+textiles and footwear, where the all-origin average was above 10% and the duty added nothing, now add $0.04 and
+$0.01 billion.
+
+The same file has the averages for the eight partners that have WITS tables; their scenarios keep WITS, which gives
+applied rates with their agreements, and the page shows the averages from trade by code beside them.
+
+## 18. Questions to expect
 
 - *Why is each partner its own Airflow task?* Because the free Comtrade address refuses calls for minutes at a time.
   As separate tasks, a refused partner waits and retries on its own, the others go on, and a partner that never
@@ -871,7 +942,7 @@ stored row. The map's sixth measure colours countries by the all-products overha
   the program uses the larger and shows both.
 - *Why is Taiwan's rate missing?* WITS files Taiwan's trade under "Other Asia, nes" and publishes no tariff average there. Its trade with
   the US is still shown, from the IMF, on its country page and the "US imports" page, and its imports by code put it
-  in the every-origin scenario (section 15).
+  in the every-origin scenario (section 15) at the ordinary rate of its own goods (section 17).
 - *Why do the ranking in dollars and in share of GDP differ?* A large trader loses more dollars, and a country that depends
   on sales to the US loses more of its income.
 - *Could you import goods with the shipment page?* No. It shows the arithmetic. A broker decides the classification.

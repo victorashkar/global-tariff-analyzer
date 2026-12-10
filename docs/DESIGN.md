@@ -46,7 +46,10 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    `scripts/refresh.py` also runs without Airflow.
 6. `tariffatlas/spark/covered_shares.py`: a PySpark job in local mode that turns every partner's trade by code
    into a covered share per WITS product group (`data/comtrade/covered_shares.csv`), joining the lists of notes 50
-   and 52 by code prefix; tests hold it to the SQLite query `exempt_trade.sql` to the dollar. The app reads the CSV.
+   and 52 by code prefix; tests hold it to the SQLite query `exempt_trade.sql` to the dollar. In the same Spark
+   session, `tariffatlas/spark/ordinary_rates.py` writes the simple and trade-weighted ordinary US rate of each
+   partner's own goods per group (`data/comtrade/ordinary_rates.csv`, rates per unit counted apart and listed in
+   `non_ad_valorem.csv`); tests hold it to `ordinary_rates.sql` within 0.01 points. The app reads the CSVs.
 7. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports. The map is vendored D3, so
    nothing is loaded from the internet except the News tab.
 
