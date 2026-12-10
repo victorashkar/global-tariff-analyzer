@@ -21,7 +21,16 @@ sources:
         meta:
           external_location: "read_json('{{ var('data_dir') }}/hts/chapters.jsonl', format = 'newline_delimited')"
       - name: wits
-        description: data/wits/tariffs.csv, WITS averages by reporter, partner and product group.
+        description: >
+          data/wits/tariffs.csv, WITS averages and shares of duty-free lines by reporter, partner and product group.
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/wits/tariffs.csv', header = true, all_varchar = true)
+      - name: wits_bound
+        description: >
+          data/wits/bound.csv, bound rates computed by WITS (World Development Indicators): per reporter and group
+          (all products, manufactured, primary), the latest year with a bound simple average, with the binding
+          coverage and MFN simple average of that same year.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/wits/bound.csv', header = true, all_varchar = true)

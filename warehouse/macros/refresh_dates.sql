@@ -1,12 +1,13 @@
 {#- The refresh date of each snapshotted dataset, read from data/manifest.json. Used by the model
-    stg_refreshes and by restore_history, which runs before any model is built. -#}
+    stg_refreshes and by restore_history, which runs before any model is built. The WITS snapshot holds the
+    profile tables and the bound rates, so its date is the later of their two retrievals. -#}
 {% macro refresh_dates_sql(manifest) -%}
 select dataset, refreshed_on
 from (
     select
         cast(greatest(cast(hts.retrieved as date), cast(fedreg.retrieved as date)) as timestamp) as headings,
         cast(cast(chapters.retrieved as date) as timestamp) as ordinary_lines,
-        cast(cast(wits.retrieved as date) as timestamp) as wits_rates
+        cast(greatest(cast(wits.retrieved as date), cast(wits_bound.retrieved as date)) as timestamp) as wits_rates
     from {{ manifest }}
 ) unpivot (refreshed_on for dataset in (headings, ordinary_lines, wits_rates))
 {%- endmacro %}

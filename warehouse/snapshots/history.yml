@@ -61,12 +61,16 @@ snapshots:
         data_tests: [not_null]
 
   - name: wits_rates_history
-    description: WITS averages by reporter, partner and product group over time.
+    description: >
+      WITS averages and shares of duty-free lines by reporter, partner and product group over time, with the
+      bound rates on the rows whose partner is the world (WLD). A new period starts when any of them changes,
+      on the later refresh date of the WITS tables and the bound rates.
     relation: ref('stg_wits_rates')
     config:
       unique_key: rate_key
       strategy: check
-      check_cols: [year, ahs_simple, ahs_weighted, mfn_simple, mfn_weighted]
+      check_cols: [year, ahs_simple, ahs_weighted, mfn_simple, mfn_weighted, mfn_duty_free_share,
+                   ahs_duty_free_share, bound_year, bound_simple, bound_lines_share, bound_mfn_simple]
       updated_at: refreshed_on
       hard_deletes: invalidate
       meta: {dataset: wits_rates}

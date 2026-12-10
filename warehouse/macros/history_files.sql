@@ -16,9 +16,14 @@
         'wits_rates_history': {
             'file': 'wits_rates.csv', 'key': 'rate_key', 'dataset': 'wits_rates',
             'columns': ['reporter', 'partner', 'product_group', 'valid_from', 'valid_to', 'year',
-                        'ahs_simple', 'ahs_weighted', 'mfn_simple', 'mfn_weighted'],
+                        'ahs_simple', 'ahs_weighted', 'mfn_simple', 'mfn_weighted',
+                        'mfn_duty_free_share', 'ahs_duty_free_share',
+                        'bound_year', 'bound_simple', 'bound_lines_share', 'bound_mfn_simple'],
             'numbers': {'year': 'integer', 'ahs_simple': 'double', 'ahs_weighted': 'double',
-                        'mfn_simple': 'double', 'mfn_weighted': 'double'}}
+                        'mfn_simple': 'double', 'mfn_weighted': 'double',
+                        'mfn_duty_free_share': 'double', 'ahs_duty_free_share': 'double',
+                        'bound_year': 'integer', 'bound_simple': 'double', 'bound_lines_share': 'double',
+                        'bound_mfn_simple': 'double'}}
     }) }}
 {% endmacro %}
 
