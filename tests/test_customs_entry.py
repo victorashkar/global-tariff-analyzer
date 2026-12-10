@@ -61,7 +61,9 @@ def test_value_is_stated_in_whole_dollars(store):
 
 
 def test_small_values_carry_a_note(store):
-    assert assess(store, entry(price=2500)).notes and not assess(store, entry(price=2501)).notes
+    def informal(price):
+        return [n for n in assess(store, entry(price=price)).notes if "informal entry" in n]
+    assert informal(2500) and not informal(2501)
 
 
 @pytest.mark.parametrize("fields,message", [
@@ -106,8 +108,8 @@ def test_an_informal_entry_pays_the_flat_fee_and_the_harbor_fee(store):
 
 
 def test_a_formal_entry_under_the_limit_says_what_an_informal_one_would_cost(store):
-    (note,) = assess(store, entry(price=2000)).notes
-    assert "$2.77 instead of $34.58" in note
+    informal, carrier = assess(store, entry(price=2000)).notes
+    assert "$2.77 instead of $34.58" in informal and "$3,059.61 a vessel" in carrier
 
 
 def test_an_informal_entry_above_the_limit_is_refused(store):
@@ -146,3 +148,54 @@ def test_the_worksheet_says_when_a_typed_rate_replaced_the_codes(store):
                                       store.book))
     step = next(s for s in result.steps if s.part == "duty")
     assert step.amount == 150 and step.rule.startswith("rate typed in, used instead of the 1.9¢/kg rate of HTS")
+
+
+def test_an_ocean_entry_that_bears_the_vessel_fee(store):
+    """The worksheet of the first test, 7,985.70, plus the vessel's AQI fee of 3,059.61 = 11,045.31."""
+    result = assess(store, entry(conveyance="vessel"))
+    assert amounts(result)["APHIS agricultural inspection fee"] == 3059.61
+    assert [s.per for s in result.steps if s.label.startswith("APHIS")] == ["arrival"]
+    assert result.owed == pytest.approx(11045.31)
+    assert not any("carrier pays it" in n for n in result.notes)
+
+
+def test_a_manual_formal_entry_shows_the_surcharge_as_its_own_line(store):
+    """173.20 + 4.15: owed 7,985.70 + 4.15 = 7,989.85."""
+    result = assess(store, entry(filing="manual"))
+    assert amounts(result)["Surcharge for manual entry"] == 4.15
+    assert result.owed == pytest.approx(7989.85)
+    assert "Surcharge for manual entry" not in amounts(assess(store, entry(filing="manual", fee_exempt=True)))
+
+
+def test_a_capped_manual_entry_pays_the_cap_and_the_surcharge(store):
+    result = assess(store, entry(price=1000000, filing="manual"))
+    fees_paid = {k: v for k, v in amounts(result).items() if "Surcharge" in k or "processing" in k}
+    assert fees_paid == {"Merchandise processing fee": 670.86, "Surcharge for manual entry": 4.15}
+
+
+def test_a_truck_crossing_past_the_transponder_fee_is_charged_nothing(store):
+    def fee(crossing):
+        result = assess(store, entry("CAN", transport="land", conveyance="truck", prepaid=True, crossing=crossing))
+        return amounts(result)["APHIS agricultural inspection fee"]
+    assert (fee(1), fee(61), fee(62)) == (14.50, 0.60, 0.00)
+
+
+def test_food_shows_the_prior_notice_step_and_owes_nothing_more(store):
+    result = assess(store, entry(food=True))
+    (step,) = [s for s in result.steps if s.part == "filing"]
+    assert step.label == "FDA prior notice" and step.amount == 0 and "8 hours" in step.rule
+    assert result.owed == pytest.approx(7985.70)
+    truck = assess(store, entry("CAN", transport="land", conveyance="truck", food=True))
+    assert "2 hours" in [s for s in truck.steps if s.part == "filing"][0].rule
+
+
+@pytest.mark.parametrize("fields,message", [
+    ({"conveyance": "vessel", "transport": "land"}, "vessel arrives by ocean"),
+    ({"conveyance": "truck"}, "truck arrives by land"),
+    ({"conveyance": "vessel", "prepaid": True}, "Only a truck"),
+    ({"filing": "fax"}, "filing method"),
+    ({"filing": "manual", "entry_type": "informal automated"}, "filed electronically"),
+    ({"transport": "land", "conveyance": "truck", "crossing": 0}, "crossing")])
+def test_contradictory_fee_inputs_are_refused(fields, message):
+    with pytest.raises(EntryError, match=message):
+        entry(**fields)

@@ -34,6 +34,12 @@ class Entry:
     schedule: rates.ScheduleRate = None   # the HTS line the rate was looked up on, when a code was given
     rate_from: str = "typed"              # "typed" or "schedule": which rate the worksheet uses
     overridden: rates.DutyRate = None     # the schedule's rate, when a typed rate was used instead
+    filing: str = "electronic"            # how a formal entry is filed: "electronic" or "manual"
+    conveyance: str = "carrier"           # whose APHIS arrival fee this entry bears: "carrier" means none
+    prepaid: bool = False                 # the truck has a transponder, or the railroad car is prepaid
+    crossing: int = 1                     # which arrival of the calendar year this is, for a prepaid conveyance
+    food: bool = False                    # food under FDA's prior notice rule (21 CFR 1.276)
+    arrival: str = ""                     # in a batch, entries naming the same arrival share its fee
 
     def __post_init__(self):
         if self.origin == "USA":
@@ -42,6 +48,20 @@ class Entry:
             raise EntryError("Transport must be one of %s." % ", ".join(fees.TRANSPORT))
         if self.entry_type not in fees.ENTRY_TYPES:
             raise EntryError("The entry type must be one of %s." % ", ".join(fees.ENTRY_TYPES))
+        if self.filing not in fees.FILING:
+            raise EntryError("The filing method must be one of %s." % ", ".join(fees.FILING))
+        if self.filing == "manual" and self.entry_type == "informal automated":
+            raise EntryError("An automated informal entry is filed electronically; choose the manual informal "
+                             "entry or electronic filing.")
+        if self.conveyance not in fees.CONVEYANCES:
+            raise EntryError("The conveyance must be one of %s." % ", ".join(fees.CONVEYANCES))
+        expected = fees.CONVEYANCE_TRANSPORT.get(self.conveyance, self.transport)
+        if expected != self.transport:
+            raise EntryError("A %s arrives by %s transport, not %s." % (self.conveyance, expected, self.transport))
+        if self.prepaid and self.conveyance not in ("truck", "rail"):
+            raise EntryError("Only a truck (by transponder) or a railroad car can prepay the inspection fee.")
+        if not (isinstance(self.crossing, int) and 1 <= self.crossing <= 10000):
+            raise EntryError("The crossing must be a whole number from 1 to 10,000.")
         if self.quantity is not None and not self.quantity > 0:
             raise EntryError("The quantity must be more than zero.")
         for name in ("antidumping", "countervailing"):
@@ -54,12 +74,13 @@ class Entry:
 
 @dataclass(frozen=True)
 class Step:
-    part: str                 # "value", "duty", "chapter 99", "deposit" or "fee"
+    part: str                 # "value", "duty", "chapter 99", "deposit", "fee" or "filing" (a step with no fee)
     label: str
     rule: str
     amount: float
     url: str = ""
     program: str = ""         # the tariff action of a chapter 99 step
+    per: str = "entry"        # "entry", or "arrival" for a fee the conveyance owes once
 
 
 @dataclass(frozen=True)
@@ -127,9 +148,18 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
                               round(value * rate, 2), DEPOSIT_RULE))
     steps.append(Step("fee", "Merchandise processing fee", processing_rule(entry, schedule),
                       fees.merchandise_processing(value, schedule, entry.fee_exempt, entry.entry_type), fees.MPF_RULE))
+    surcharge = fees.manual_surcharge(schedule, entry.fee_exempt, entry.entry_type, entry.filing)
+    if surcharge:
+        steps.append(Step("fee", "Surcharge for manual entry",
+                          "formal entry not filed electronically, %s; added on top of the processing fee after its "
+                          "floor and cap, 19 CFR 24.23(b)(1)(ii)" % schedule.year, surcharge, fees.SURCHARGE_RULE))
     steps.append(Step("fee", "Harbor maintenance fee",
                       "0.125% of value" if entry.transport == "ocean" else "ocean cargo only",
                       fees.harbor_maintenance(value, entry.transport), fees.HMF_RULE))
+    if entry.conveyance != "carrier":
+        steps.append(inspection_step(entry))
+    if entry.food:
+        steps.append(prior_notice_step(entry))
     notes = rate_notes(entry) + stacking.conditional_notes(store, entry.origin, code, entry.exception) + \
         notes_for(entry, value, schedule)
     result = Assessment(entry, value, steps, valuation.delivered_cost_before_duty(entry.sale), notes)
@@ -137,6 +167,30 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
         notes.insert(0, first_sale_note(result, assess(store, replace(entry, sale=replace(entry.sale, first_sale=None)),
                                                        schedule)))
     return result
+
+
+def inspection_step(entry, aqi=fees.AQI_FISCAL_2027):
+    fee = aqi[entry.conveyance]
+    amount = fees.inspection(entry.conveyance, entry.crossing, entry.prepaid, aqi)
+    if not entry.prepaid:
+        rule = "$%s per arrival, %s; %s" % (format(fee.per_arrival, ",.2f"), fee.year, fee.cited)
+    else:
+        rule = ("prepaid at $%s for the calendar year (%s, %s); crossing %d is charged $%.2f a crossing until the "
+                "year's charges reach that amount" % (format(fee.prepaid, ",.2f"), fee.cited, fee.year,
+                                                      entry.crossing, fee.per_arrival))
+    label = "APHIS agricultural inspection fee, %s arrival%s" % (
+        entry.conveyance, ", " + entry.arrival if entry.arrival else "")
+    return Step("fee", label, rule, amount, fees.AQI_RULE, per="arrival")
+
+
+def prior_notice_step(entry):
+    by = entry.conveyance if entry.conveyance in fees.PRIOR_NOTICE_HOURS else entry.transport
+    if by in fees.PRIOR_NOTICE_HOURS:
+        when = "at least %d hours before arrival" % fees.PRIOR_NOTICE_HOURS[by]
+    else:
+        when = "at least 2 hours before arrival by road, 4 by rail"
+    return Step("filing", "FDA prior notice", "required for food, no fee; confirmed by FDA %s and no more than 30 "
+                "days before it through ACE, 21 CFR 1.279" % when, 0.0, fees.PRIOR_NOTICE_RULE)
 
 
 def first_sale_note(first, last):
@@ -200,6 +254,24 @@ def processing_rule(entry, schedule):
 
 
 def notes_for(entry, value, schedule):
+    return entry_type_notes(entry, value, schedule) + arrival_notes(entry)
+
+
+def arrival_notes(entry, aqi=fees.AQI_FISCAL_2027):
+    """The APHIS fee the carrier pays when this entry does not bear it."""
+    if entry.conveyance != "carrier":
+        return []
+    kinds = [k for k, by in fees.CONVEYANCE_TRANSPORT.items() if by == entry.transport]
+    if not kinds:
+        return []
+    amounts = " or ".join("$%s a %s" % (format(aqi[k].per_arrival, ",.2f"), "railroad car" if k == "rail" else k)
+                          for k in kinds)
+    return ["APHIS charges an inspection fee on each arrival of the conveyance (%s, %s), whatever it carries. "
+            "The carrier pays it and usually passes it on in the freight, so it is not on this worksheet; choose "
+            "the conveyance to charge it here." % (amounts, aqi[kinds[0]].year)]
+
+
+def entry_type_notes(entry, value, schedule):
     if entry.entry_type != "formal":
         return ["Some goods must be entered formally whatever their value, for example under a quota; the "
                 "program does not check this."]
