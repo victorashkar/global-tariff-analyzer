@@ -1,0 +1,12 @@
+.git
+.venv
+.cache
+.pytest_cache
+**/__pycache__
+data
+tests
+benchmarks
+docs
+warehouse/target
+warehouse/logs
+warehouse/dbt_packages

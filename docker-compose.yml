@@ -1,0 +1,43 @@
+# The full trade refresh, unattended: `docker compose up` runs the Airflow DAG refresh_trade to the end (every
+# partner's US imports by code from UN Comtrade, merge, manifest, dbt history), then the Spark job that writes
+# data/comtrade/covered_shares.csv. Only data/ and the Comtrade answer cache are shared with this folder, so a
+# stopped run started again asks Comtrade only for the answers it does not have yet.
+name: tariff-trade
+
+services:
+  airflow:
+    build:
+      context: .
+      target: airflow
+    image: tariff-trade-airflow:3.0.6
+    environment:
+      DAG_ID: refresh_trade
+      # 234 fetch tasks (one per row of data/comtrade/partner_codes.csv) + merge + manifest + history.
+      DAG_TASKS: "237"
+      TRADE_DATA_DIR: /app/data
+      TRADE_CACHE_DIR: /app/.cache/comtrade
+      # Leave empty for every partner; CAN,MEX for a short try.
+      TRADE_PARTNERS: ${TRADE_PARTNERS:-}
+    # `airflow dags test` runs every try of every task in one process, which keeps files open as it goes: with
+    # Docker's default of 1,024 the first run stopped after 344 tries ("unable to open database file").
+    ulimits:
+      nofile: 65536
+    volumes:
+      - ./data:/app/data
+      - ./.cache/comtrade:/app/.cache/comtrade
+      # Airflow's own SQLite database and task logs, in a volume of Docker's own, not in this folder.
+      - airflow-home:/opt/airflow
+
+  spark:
+    build:
+      context: .
+      target: spark
+    image: tariff-trade-spark:4.0.1
+    depends_on:
+      airflow:
+        condition: service_completed_successfully
+    volumes:
+      - ./data:/app/data
+
+volumes:
+  airflow-home:
