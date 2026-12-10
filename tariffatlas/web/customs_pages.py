@@ -5,7 +5,7 @@ from flask import Blueprint, Response, render_template, request
 from werkzeug.datastructures import MultiDict
 
 from .. import charts, history
-from ..customs import batch, drawback, fees, sourcing, stacking, valuation, versions, workbook
+from ..customs import batch, deposits, drawback, fees, sourcing, stacking, valuation, versions, workbook
 from ..customs.reading import COLUMNS, ReadingError
 from ..paths import SYNTHETIC_SHIPMENTS
 from ..sources import adcvd
@@ -48,6 +48,31 @@ def prefilled(fields, orders):
     for kind in ("antidumping", "countervailing"):
         cases = [o.case_number for o in orders if o.kind == kind]
         out[kind] = fields.get(kind + "_case") or (cases[0] if len(cases) == 1 else "")
+    return out
+
+
+def with_cases(store, fields):
+    """The fields with each blank case number filled in when the code and origin find exactly one order of
+    that kind, so that its producers and exporters can be offered and their rates used."""
+    filled = dict(fields)
+    for kind, case in prefilled(fields, orders_for(store, fields)).items():
+        filled[kind + "_case"] = case
+    return filled
+
+
+def deposit_choices(store, fields, result=None):
+    """{kind: {case, rates, others, chosen, labels}} for the form and the table of rates. A company typed
+    in another spelling is shown as the row it was found as."""
+    out = {}
+    for kind in deposits.KINDS:
+        case = (fields.get(kind + "_case") or "").upper()
+        rates, others = deposits.choices(store.book, case)
+        chosen = fields.get(kind + "_company", "")
+        pick = getattr(result.entry, kind + "_pick") if result is not None else None
+        if pick is not None and not pick.fallback:
+            chosen = pick.found_as
+        out[kind] = {"case": case, "rates": rates, "others": others, "chosen": chosen,
+                     "labels": [r.label for r in rates]}
     return out
 
 
@@ -140,7 +165,7 @@ def customs_pages(store):
 
     @pages.get("/shipment")
     def shipment():
-        fields = form_fields(request.args) if request.args else dict(EXAMPLE)
+        fields = with_cases(store, form_fields(request.args) if request.args else dict(EXAMPLE))
         result, problems = None, []
         try:
             result = batch.assess_text(store, fields)
@@ -165,6 +190,7 @@ def customs_pages(store):
             kept_on=kept_on, data_changes=data_changes, data_problem=data_problem,
             latest_record=recorded[-1] if recorded else None,
             nearby=nearby, nearby_prefix=nearby_prefix, orders=orders, cases=prefilled(fields, orders),
+            choices=deposit_choices(store, fields, result), deposits_source=store.deposits_citation(),
             order_gaps=store.order_gaps_for(result.entry.origin) if result else [], orders_source=store.orders_citation(),
             nearby_query=urlencode([(k, v) for k, v in request.args.items(multi=True) if k not in ("kept", "kept_on", "hts")]),
             **headings_for(fields.get("origin", "").upper()))
@@ -172,7 +198,7 @@ def customs_pages(store):
     @pages.get("/export/shipment.csv")
     def export_shipment():
         try:
-            result = batch.assess_text(store, form_fields(request.args))
+            result = batch.assess_text(store, with_cases(store, form_fields(request.args)))
         except ReadingError as exc:
             return Response("\n".join(exc.problems), status=400, mimetype="text/plain")
         rows = [[s.part, s.label, s.rule, "%.2f" % s.amount, s.url] for s in result.steps]
@@ -191,7 +217,7 @@ def customs_pages(store):
     @pages.get("/export/shipment.xlsx")
     def export_shipment_workbook():
         try:
-            result = batch.assess_text(store, form_fields(request.args))
+            result = batch.assess_text(store, with_cases(store, form_fields(request.args)))
             exported = read_number(request.args.get("exported"), "share exported, in percent,", 0, 100)
         except ReadingError as exc:
             return Response("\n".join(exc.problems), status=400, mimetype="text/plain")

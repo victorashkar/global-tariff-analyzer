@@ -15,8 +15,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - Partner measures against the US from WTO notifications.
 
 ## 2. Shipments
-- The deposit rate of each producer and exporter from the latest review results, so that the worksheet can offer it
-  next to the case it now finds. The scopes of orders whose notices predate the Federal Register's online text.
+- The names of the companies a review did not examine one by one, from the appendix of its final results, so that
+  their deposit rate is offered by name; and the rates of the 105 orders not read yet. The scopes of orders whose
+  notices predate the Federal Register's online text.
 - The conditions some proclamations set on drawback when the stored text states one (listed headings only). A rule
   that refuses drawback on goods under an order is applied, but no stored proclamation states one yet.
 - Product-specific rules of origin: the change of tariff heading that most rules ask for next to or instead of a value
@@ -45,6 +46,12 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+The deposit rate of each producer and exporter: the final results of each order's three newest reviews and its
+order notice, read from the Federal Register into SQLite (`deposit_notice`, `deposit_rate`), with the newest rate
+per company by the period it covers (`deposit_rates_for_case.sql`); rates for 802 of 907 orders. The shipment
+worksheet lists the case's rates, lets the user choose the company, the exporter and producer pair or All others,
+and says when it falls back to the all-others or country-wide rate; the workbook has a Deposit rates sheet, a
+dropdown and an INDEX/MATCH lookup feeding the deposit line.
 WITS bound rates and the share of duty-free lines: the WITS reader keeps the MFN and applied shares of duty-free
 lines by product group, and the bound simple average, the share of bound lines and the MFN average of the same year
 for all, manufactured and primary products (`data/wits/bound.csv`, World Bank indicators computed with WITS). A dbt

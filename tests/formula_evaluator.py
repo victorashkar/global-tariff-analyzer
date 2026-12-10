@@ -3,8 +3,8 @@ without Excel or LibreOffice.
 
 It reads cells, ranges (A1:B9, whole columns A:A, on another sheet as 'Chapter 99'!A:A), defined names,
 numbers, text, the operators + - * / & = <> < > <= >= and unary minus, and the functions SUM, SUMIF, MIN,
-MAX, ROUND, INT, IF, AND, OR, NOT and ISNUMBER. ROUND rounds halves away from zero, as Excel does. Anything
-else raises, so a formula the evaluator does not know cannot pass by accident.
+MAX, ROUND, INT, IF, AND, OR, NOT, ISNUMBER, and INDEX with an exact MATCH. ROUND rounds halves away from zero,
+as Excel does. Anything else raises, so a formula the evaluator does not know cannot pass by accident.
 """
 import math
 import re
@@ -263,6 +263,20 @@ class Evaluator:
             criterion = scalar(criterion)
             return sum(number(self.value(*cell)) for test, cell in zip(where.cells, totals.cells)
                        if self.value(*test) is not None and compare("=", self.value(*test), criterion))
+        if name == "MATCH":
+            wanted, where, how = scalar(args[0]), args[1], number(scalar(args[2]))
+            if how != 0:
+                raise FormulaError("only exact MATCH (0) is known to the evaluator")
+            for position, cell in enumerate(where.cells, 1):
+                found = self.value(*cell)
+                if found is not None and compare("=", found, wanted):
+                    return float(position)
+            raise FormulaError("MATCH found no %r (Excel shows #N/A)" % wanted)
+        if name == "INDEX":
+            where, position = args[0], int(number(scalar(args[1])))
+            if not 1 <= position <= len(where.cells):
+                raise FormulaError("INDEX out of range (Excel shows #REF!)")
+            return self.value(*where.cells[position - 1])
         raise FormulaError("function %s is not known to the evaluator" % name)
 
     def flatten(self, args):

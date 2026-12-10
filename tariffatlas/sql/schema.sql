@@ -106,3 +106,37 @@ CREATE TABLE adcvd_code (
     PRIMARY KEY (case_number, hts_prefix)
 );
 CREATE INDEX adcvd_code_prefix ON adcvd_code (hts_prefix);
+
+-- The notices that set cash deposit rates under an order, as read by tariffatlas/sources/deposit_rates.py:
+-- the final results of an administrative (or new shipper) review, or the order or final determination that
+-- began it. One row per case and notice; a notice that covers several countries has a row for each case.
+CREATE TABLE deposit_notice (
+    case_number       TEXT NOT NULL,         -- A-570-016
+    document_number   TEXT NOT NULL,         -- the Federal Register document
+    document_title    TEXT NOT NULL,
+    document_date     TEXT NOT NULL,         -- YYYY-MM-DD published
+    url               TEXT NOT NULL,
+    segment           TEXT NOT NULL,         -- review or investigation
+    period_start      TEXT NOT NULL,         -- the period of review (or investigation); '' when not stated
+    period_end        TEXT NOT NULL,
+    all_others_rate   REAL,                  -- the rate for every producer and exporter without one; NULL if not stated
+    all_others_unit   TEXT NOT NULL,         -- percent or USD/kg; '' when no all-others rate is stated
+    all_others_basis  TEXT NOT NULL,         -- 'all-others rate' or, in a non-market economy, 'China-wide entity'
+    PRIMARY KEY (case_number, document_number)
+);
+
+-- One row per company (or exporter and producer pair) and notice. company_key ties the same company
+-- across notices that spell it differently: the first company named, in lower-case letters and digits.
+CREATE TABLE deposit_rate (
+    case_number      TEXT NOT NULL,
+    document_number  TEXT NOT NULL,
+    exporter         TEXT NOT NULL,          -- the company, as printed; in a two-column table, the exporter
+    producer         TEXT NOT NULL,          -- '' when the table has one column of names (exporter or producer)
+    company_key      TEXT NOT NULL,
+    rate             REAL NOT NULL,          -- percent of entered value, or US dollars per kilogram
+    unit             TEXT NOT NULL,          -- percent or USD/kg
+    kind             TEXT NOT NULL,          -- company, or non-selected (the rate of companies listed in an appendix)
+    PRIMARY KEY (case_number, document_number, company_key),
+    FOREIGN KEY (case_number, document_number) REFERENCES deposit_notice (case_number, document_number)
+);
+CREATE INDEX deposit_rate_case ON deposit_rate (case_number);

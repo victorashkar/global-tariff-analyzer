@@ -8,8 +8,8 @@
   "unanswerable": 11,
   "refused_rightly": 9,
   "lines_without_citation": 0,
-  "median_ms": 0.3143330000000555,
-  "p95_ms": 1.2889579999999512,
+  "median_ms": 0.3113335000000106,
+  "p95_ms": 1.1882910000000635,
   "passages": 3504,
   "misses": [
    {
@@ -99,15 +99,15 @@
  "speed": {
   "scenarios": 217,
   "draws_per_side": 4000,
-  "ms_per_scenario": 3.791374612903227,
-  "load_data_ms": 806.9085839999999,
-  "build_search_index_ms": 215.61570800000007,
-  "ms_per_map_measure": 2.994508200000112
+  "ms_per_scenario": 2.9407415483870962,
+  "load_data_ms": 1568.5078339999995,
+  "build_search_index_ms": 199.38074999999955,
+  "ms_per_map_measure": 2.440888999999983
  },
  "machine": {
   "python": "3.9.6",
   "system": "Darwin",
   "processor": "arm64",
-  "date": "2026-12-09"
+  "date": "2026-12-10"
  }
 }

@@ -3,13 +3,15 @@ import csv
 import io
 import math
 
+from . import deposits as deposit_lookup
 from . import rates, valuation
 from .entry import Entry, EntryError
 
 MONEY = ("price", "freight", "insurance", "inland_freight", *valuation.ADDITIONS, "first_sale")
 COLUMNS = ("origin", "price", "terms", "freight", "insurance", "inland_freight", *valuation.ADDITIONS, "first_sale",
            "hts", "rate", "quantity", "transport", "fee_exempt", "product_lists", "exception", "two_headings",
-           "antidumping", "countervailing", "antidumping_case", "countervailing_case", "entry_type",
+           "antidumping", "countervailing", "antidumping_case", "countervailing_case", "antidumping_company",
+           "countervailing_company", "entry_type",
            "filing", "conveyance", "prepaid", "crossing", "food", "arrival")
 DEPOSITS = ("antidumping", "countervailing")
 REQUIRED = ("origin", "price")
@@ -60,6 +62,16 @@ def ordinary_rate(text, book):
     return rates.parse(text["rate"]), schedule, found
 
 
+def company_rate(book, case_number, company, kind):
+    """deposits.Pick for the producer or exporter chosen under an order. Raises EntryError."""
+    if book is None:
+        raise EntryError("The %s deposit rate of a company needs the stored orders; type the rate." % kind)
+    try:
+        return deposit_lookup.find(book, case_number, company)
+    except deposit_lookup.DepositError as exc:
+        raise EntryError("%s: %s" % (kind.capitalize(), exc))
+
+
 def read_entry(fields, book=None):
     """fields: {column: text}; book: the stored TariffBook, needed when a row gives an HTS code. Raises
     ReadingError."""
@@ -81,6 +93,14 @@ def read_entry(fields, book=None):
     quantity = attempt(number, text["quantity"], "Quantity") if text["quantity"] else None
     deposits = {name: attempt(number, text[name].rstrip("%"), "The %s rate" % name)
                 for name in DEPOSITS if text[name]}
+    picks = {}
+    for name in DEPOSITS:
+        if text[name + "_company"]:
+            pick = attempt(company_rate, book, text[name + "_case"].upper(), text[name + "_company"], name)
+            if pick is not None:
+                picks[name] = pick
+                if not text[name] and pick.usable:      # a typed rate wins over the stored one
+                    deposits[name] = pick.rate
     looked = attempt(ordinary_rate, text, book)
     flags = {}
     for name, label in (("fee_exempt", "Fee exempt"), ("prepaid", "Prepaid"), ("food", "Food")):
@@ -103,6 +123,8 @@ def read_entry(fields, book=None):
         product_lists=tuple(text["product_lists"].replace(";", " ").split()),
         exception=text["exception"] or None, two_headings=text["two_headings"].lower() or "largest",
         antidumping_case=text["antidumping_case"].upper(), countervailing_case=text["countervailing_case"].upper(),
+        antidumping_pick=picks.get("antidumping"), countervailing_pick=picks.get("countervailing"),
+        antidumping_typed=bool(text["antidumping"]), countervailing_typed=bool(text["countervailing"]),
         entry_type=" ".join(text["entry_type"].lower().split()).replace("cbp", "CBP") or "formal",
         **{name: share / 100 for name, share in deposits.items()}))
     if entry is None:

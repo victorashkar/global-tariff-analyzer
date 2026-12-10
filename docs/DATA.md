@@ -15,6 +15,7 @@ stored copies are committed, so the tests and the app run offline.
 | UN Comtrade, public preview API (no key): US imports in 2023 by 6-digit HS code from the partners fetched so far (9 of 234), one file per partner and the partners not got with their reasons | https://comtradeapi.un.org/public/v1/preview/C/A/HS | UN Comtrade terms of use; cite UN Comtrade | 2026-12-10 (Canada, Mexico and China first on 2026-12-09) | 34,502 | `data/comtrade/us_imports_hs6.csv`, `data/comtrade/gaps.csv`, `data/comtrade/partners/` |
 | UN Comtrade reference list of partner areas: Comtrade's code for each place of the map but the US | https://comtradeapi.un.org/files/v1/app/reference/partnerAreas.json | UN Comtrade terms of use; cite UN Comtrade | 2026-12-10 | 234 (1 without a current code) | `data/comtrade/partner_codes.csv` |
 | ITA AD/CVD case list (the data behind the AD/CVD search at https://access.trade.gov/adcvd): every case with its number, status, country and product; and, for each open case, the newest ITA notice in the Federal Register that prints the order's scope (case numbers, scope text and background paragraph kept) | https://accessmanagement-apim.azure-api.net/api/public/cases and https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-09 | 907 orders with HTS numbers, from 416 notices | `data/adcvd/cases.json`, `data/adcvd/notices.jsonl`, `data/adcvd/gaps.csv` |
+| ITA notices in the Federal Register that set cash deposit rates under the orders above: for each of the 907 orders with a stored scope, the final results of its three newest administrative (or new shipper) reviews and its order notice (or final determination), cut to their rate tables, the sentence that gives the period, and the cash deposit section | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-10 | 6,720 company rows from 1,480 notices; rates for 802 orders, 105 gaps | `data/adcvd/rate_notices.jsonl`, `data/adcvd/rate_gaps.csv` |
 | Federal Register API: presidential documents naming the HTS, section 232 and section 301 notices since 20 January 2025 | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-01 | 125 | `data/federal_register/documents.jsonl` |
 | World Bank World Development Indicators: GDP and goods exports | https://api.worldbank.org/v2/ | CC BY 4.0 | 2026-12-01 | 235 | `data/worldbank/economy.csv` |
 | IMF International Trade in Goods (IMTS): US imports from each partner, yearly, 2022 to 2025 | https://data.imf.org/en/datasets/IMF.STA:IMTS (query: https://api.imf.org/external/sdmx/2.1/data/IMF.STA,IMTS/USA.MG_CIF_USD..A?startPeriod=2022) | IMF terms for statistical data: reuse and redistribution allowed with the citation "Source: International Monetary Fund, International Trade in Goods (IMTS)" ([terms](https://www.imf.org/en/About/copyright-and-terms)); commercial reuse needs the IMF's permission | 2026-12-03 | 819 | `data/imf/us_imports.csv` |
@@ -148,6 +149,27 @@ the first background paragraph are stored, 1,866 KB. The run takes about two hou
   appendices when the scope points to one. A notice that sets several orders at once gives all of them the numbers of
   all its scopes, which for orders on one product from several countries are almost always the same.
 
+
+### Deposit rates of each producer and exporter
+
+`python scripts/refresh.py rates` searches the Federal Register for each of the 907 orders with a stored scope (the
+same search as above, kept in `.cache/adcvd/search`), and downloads the final results of the three newest reviews
+and the order notice; when there is no order notice in the online text, the final determination. Of each notice
+only the rate tables as printed (fixed-width text, so that columns can be told apart, with the words just above
+each table), the sentence giving the period of review or investigation, and the cash deposit section are kept,
+3.9 MB for 1,480 notices. The run took about 25 minutes with two processes on 2026-12-10; nothing failed.
+
+- 802 orders have a rate read: 373 from at least one review, 429 from the order notice only. 762 have a rate for
+  all others (the all-others rate, or the country-wide rate of China, Vietnam, Russia and the other non-market
+  economies). 247 of the 291 orders on China have rates.
+- 6,720 company rows; 2,638 of them, under 112 orders, are exporter and producer pairs. 16 rows under 5 orders
+  are in dollars per kilogram (frozen fish fillets from Vietnam, garlic from China); they are shown, not counted.
+- 105 orders are listed in `data/adcvd/rate_gaps.csv`: 9 have no review result and no order notice in the online
+  text (the Federal Register's online text starts in 1994), and 96 have notices from which no rate is read. In those
+  checked by hand, the notice set orders on several countries and the reader could not tell which table was the
+  order's, or the notice printed no table (a suspension agreement, such as sugar from Mexico, has no rates).
+- A notice published on 2026-12-10, the CTL plate review from Korea, is the newest stored; the oldest is from 1995.
+
 ## Typed by hand
 
 - `data/programs.json` gives each tariff action (a group of chapter 99 headings) a status: in force, ended or
@@ -199,3 +221,4 @@ publishes single importers' entries, and the benchmark needs returns with a know
 - HTS: the rate text of 65 of 637 chapter 99 headings could not be read into a number; they are listed, not used.
 - Federal Register: 21 long documents are cut at 24,000 characters, before their annexes.
 - AD/CVD orders: 307 of 1,214 open cases cannot be found by code (see above and `data/adcvd/gaps.csv`).
+- AD/CVD deposit rates: 105 of the 907 orders have no rate read (see below and `data/adcvd/rate_gaps.csv`).

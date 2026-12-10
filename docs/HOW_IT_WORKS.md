@@ -171,8 +171,10 @@ same cost: take each group's rate squared, average by imports, take the square r
 4. **Antidumping and countervailing deposits.** When the US finds goods sold below their home price (dumping) or
    helped by a foreign subsidy, it issues an order with a rate for each producer. The importer pays that rate as a cash
    deposit at entry; the final duty is set years later when the order is reviewed. Given an HTS code, the worksheet
-   lists the orders on that origin whose scope names a matching code (see below) and fills in the case number; the
-   user types the producer's rate. They belong to one origin, so the comparison of origins leaves them out for the others.
+   lists the orders on that origin whose scope names a matching code (see below), fills in the case number, and
+   offers the rates of that case's producers and exporters from the latest review results; the user chooses who
+   exported and made the goods, or types the rate. They belong to one origin, so the comparison of origins leaves
+   them out for the others.
 5. **Fees.** 0.3464% of value with a floor and a cap, and 0.125% for ocean cargo. Goods worth $2,500 or less may go on
    an informal entry, which pays a flat processing fee instead ($2.77 when filed electronically in fiscal 2027). For a
    small formal entry the worksheet says how much the informal one would save. A formal entry filed on paper adds a
@@ -201,7 +203,8 @@ number. Open it in Excel or LibreOffice:
 
 1. **Inputs** are the cells filled light yellow with blue type, each with a name you can use in a formula: the sale
    (`Price_paid`, `Terms`, `Freight`, `Insurance`, the additions, `First_sale`), the rates (`Ad_valorem_rate`,
-   `Specific_rate`, `Quantity`, each chapter 99 heading's points and whether it is counted, the deposit rates) and
+   `Specific_rate`, `Quantity`, each chapter 99 heading's points and whether it is counted, the case, company and
+   typed rate of each deposit) and
    the fee rules (`MPF_rate`, `MPF_floor`, `MPF_cap`, the informal fees, `Manual_surcharge`, `HMF_rate`, the APHIS
    fee). Change one and every line below moves.
 2. **The lines** follow the steps above: the customs value is the price less the freight and insurance a CFR or CIF
@@ -209,9 +212,15 @@ number. Open it in Excel or LibreOffice:
    quantity; an additive heading is points x value / 100; a total heading is
    `MAX(0, points x value / 100 - ordinary duty)`, so a higher ordinary rate shrinks it; the processing fee is
    `ROUND(MIN(MAX(value x 0.3464%, minimum), maximum), 2)`, which is the floor and the cap written as a formula;
-   deposits are value x rate. Duty and fees owed, landed cost and the drawback on the share exported come last.
+   each deposit rate is the typed rate if there is one, else the chosen company's, looked up on the Deposit rates
+   sheet, and each deposit is value x rate. Duty and fees owed, landed cost and the drawback on the share exported
+   come last.
    At the bottom are the app's own figures when the file was made, to check against.
-3. **Sources** lists the rule or document behind each line: 19 CFR 152.103 for value, the HTS line, each heading
+3. **Deposit rates** lists the rates of the shipment's cases, one row per company and one for All others, with the
+   notice that set each. The company cell on the Worksheet is a dropdown of that case's rows, and the deposit rate is
+   `INDEX('Deposit rates'!G:G, MATCH(case & "|" & company, 'Deposit rates'!A:A, 0))`: choose another company and the
+   deposit line moves.
+4. **Sources** lists the rule or document behind each line: 19 CFR 152.103 for value, the HTS line, each heading
    with the Federal Register document and the sentence that keeps it in force, the fee notice for fiscal 2027,
    7 CFR 354.3 for APHIS and 19 U.S.C. 1313 for drawback.
 
@@ -348,6 +357,68 @@ wheel, not the tire) and so lists tire codes. Only the words of each scope say w
 sample checked by hand, have no order at all: they are still being investigated, or ended without one, though the list
 still calls them open. A few are orders whose scope names no number the reader finds. The worksheet names the origin's
 gaps, so a broker knows what the lookup cannot see. Scope rulings, which settle single products, are not read.
+
+### Deposit rates: why the rate follows the producer and the exporter
+
+**The rate belongs to a company, not to the goods.** Commerce measures dumping from each company's own prices and
+costs, and a subsidy from what each company received. So an order does not set one rate for "softwood lumber from
+Canada"; it sets one for each company it examined, and one for all the others. The same board under the same HTS
+code, 4407.11.00.42, pays a deposit of 17.00% if Canfor exported it, 4.71% if West Fraser did, and 6.04% if a mill
+that was never examined did (antidumping order A-122-857, final results of the 2024 review, published 19 October
+2026). Most deposit errors start here: a broker who knows the case but not who made and who sold the goods, or who
+uses the factory's rate for goods sold by a trading company, deposits the wrong amount. CBP collects the difference,
+with interest, when the entry is finally liquidated, and a wrong rate claimed on purpose can be
+treated as evasion.
+
+**Who counts: the exporter, then the producer.** The cash deposit section of every review notice repeats the order
+in which CBP applies the rates (here from the 2024-2025 review of steel plate from Korea, 10 December 2026):
+1. a company covered by this review pays the rate the review gave it;
+2. a company not in this review but in an earlier one keeps the rate of "the most recently completed segment of this
+   proceeding in which the producer or exporter participated";
+3. if the exporter has no rate of its own but the producer does, the producer's rate applies;
+4. everyone else pays the all-others rate, 7.10% for that order.
+In China, Vietnam and the other economies Commerce treats as non-market, the rate belongs to an exporter and
+producer pair, and everyone else pays the rate of the "country-wide entity", which is usually far higher. On MDI
+from China (order A-570-200, June 2026), Shandong Mingko pays 87.25% on goods Wanhua Chemical made; if it sells goods
+from another factory, they pay the China-wide 161.61%. That is why the worksheet asks for both names.
+
+**Why the newest review wins, and what "newest" means.** Each year a company may ask for a review of its own sales,
+and the result replaces its deposit rate from then on. A company that stops asking keeps its last rate, so one order
+can hold rates from many years. Canfor's rate under A-122-857 was 7.28% in the order of January 2018 and 17.00% in
+the final results of the 2024 review; the worksheet takes 17.00%. Newest is judged by the period a review covers,
+not by the day a notice was printed: when a court orders an old review recalculated, the amended results are
+published years later but do not replace the rate of a newer review. The query `deposit_rates_for_case.sql`
+numbers each company's rows by the end of their period, then by publication date, and keeps the first.
+
+**Where the rates come from.** `python scripts/refresh.py rates` searches the Federal Register for each of the 907
+orders the worksheet can find, and keeps the final results of its three newest reviews and the order notice: only
+their rate tables, the sentence that gives the period and the cash deposit section. The tables are printed as
+fixed-width text, with names wrapped over several lines and dot leaders; the reader splits columns where the rows
+start their text (the column heads are centred, so they cannot say), reads a cash deposit column instead of the
+margin when an order nets export subsidies off it, and keeps each row under the country it is printed beneath when
+one notice sets orders on several countries. In SQLite, `deposit_notice` has one row per case and notice (segment,
+period, the all-others rate it states) and `deposit_rate` one row per company and notice. 802 orders have rates
+(6,720 company rows from 1,480 notices); 762 have a rate for all others.
+
+**Choosing on the worksheet.** Under the case number there is a list of the case's companies with each rate and the
+date of the notice that set it, and "Any other producer or exporter", the all-others rate. A file of shipments can
+give the same choice in the columns `antidumping_company` and `countervailing_company`, as `Exporter` or
+`Exporter | Producer`. A name not in the list gets the all-others rate, and the worksheet says so: "No
+company-specific rate is stored for ... so the all-others rate applies". A typed rate always wins.
+
+**Worked by hand.** $100,000 of lumber, FOB, sold and made by West Fraser Mills. Antidumping A-122-857: 4.71% from the
+2024 review, $4,710.00. Countervailing C-122-858: 15.31% from the amended final results of the 2024 review (19
+November 2026), $15,310.00. Deposits: $20,020.00. Choose "All others" for the antidumping order instead and it
+becomes 6.04%, $6,040.00. A test checks these figures in the app and in the workbook's formulas.
+
+**What is left out.** A review that examines only a few companies gives the rest a "non-selected" rate and lists
+their names in an appendix, which is not read. So when a company's own rate is older than such a rate, the worksheet
+says that the later one applies if the company is on that list. Canfor's countervailing rate is the case: 12.12%
+from the 2023 review, but the 2024 review set 14.08% for the companies it did not examine. A company that changed its
+name between notices shows twice, each row with its date. Rates in dollars per kilogram (frozen fish fillets from
+Vietnam, garlic from China) are shown but not counted, since the worksheet's deposit is a share of value. 105 orders
+have no rate read (`data/adcvd/rate_gaps.csv`). The rates are deposits: the duty owed is set later, by the review of
+the period the goods entered in.
 
 ### Exemption lists: why a duty does not apply
 
@@ -694,6 +765,10 @@ stored row. The map's sixth measure colours countries by the all-products overha
 - *If a tariff can help the importer, why not always use one?* The help needs sellers who cut their price, and the
   evidence says US buyers paid nearly all of the duty. Even where it helps, a partner can answer with its own tariff,
   and then both can be worse off.
+- *Why does the worksheet ask who made and who sold the goods?* Because Commerce sets antidumping and
+  countervailing rates company by company. On Canadian lumber the same code pays 17.00%, 4.71% or 6.04% depending on
+  the company, and in China a rate belongs to an exporter and producer pair, so the wrong pair means the
+  country-wide rate.
 - *Why are drawback rules quoted?* They differ by proclamation and change, so each rule is a sentence from the stored
   document, and a test checks that the sentence is there word for word.
 - *Does the US imports page prove the duties moved trade?* No. It shows recorded changes. Proving the cause needs

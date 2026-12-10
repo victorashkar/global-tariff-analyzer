@@ -8,6 +8,8 @@
     python scripts/refresh.py partners     Comtrade's code for each partner (data/comtrade/partner_codes.csv)
     python scripts/refresh.py comtrade     US imports by 6-digit code from every partner (slow: see below)
     python scripts/refresh.py adcvd        Commerce's AD/CVD orders in force and the HTS codes of their scopes
+    python scripts/refresh.py rates        each producer's and exporter's deposit rate under those orders, from the
+                                           final results of the latest reviews and the order notices (slow)
     python scripts/refresh.py history      only record the stored data in data/history/ (dbt, DuckDB)
 
 Each dataset is written with an entry in data/manifest.json: where it came from,
@@ -34,7 +36,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tariffatlas import countries, events, trade_refresh                 # noqa: E402
 from tariffatlas.customs import rates                                   # noqa: E402
 from tariffatlas.paths import DATA, ROOT                                 # noqa: E402
-from tariffatlas.sources import adcvd, comtrade, fedreg, french, hts, http, imf, notes, wits, worldbank  # noqa: E402
+from tariffatlas.tariff_book import company_key                           # noqa: E402
+from tariffatlas.sources import adcvd, comtrade, deposit_rates, fedreg, french, hts, http, imf, notes, wits, worldbank  # noqa: E402
 from tariffatlas.store import US                                         # noqa: E402
 
 ATLAS = ROOT / "tariffatlas" / "web" / "static" / "vendor" / "countries-50m.json"
@@ -239,6 +242,36 @@ def refresh_adcvd(log=print):
            licence="US government work")
 
 
+def refresh_deposit_rates(log=print):
+    """For each order with a stored scope, the final results of its three newest reviews and its order
+    notice, cut to their rate tables, period and cash deposit section (data/adcvd/rate_notices.jsonl). Cases
+    with no rate read are kept in data/adcvd/rate_gaps.csv with the reason."""
+    cases_text = (DATA / "adcvd" / "cases.json").read_text(encoding="utf-8")
+    documents = [json.loads(line) for line in (DATA / "adcvd" / "notices.jsonl").read_text(encoding="utf-8").splitlines()]
+    orders, _ = adcvd.parse(cases_text, documents, {r["name"]: r["iso3"] for r in registry()})
+    countries = {o["case_number"]: o["country"] for o in orders}
+    kept, failures = deposit_rates.fetch(sorted(countries), ROOT / ".cache" / "adcvd", log=log, pause=0.05)
+    notices, rates, gaps = deposit_rates.parse(kept, countries)
+    if len({n["case_number"] for n in notices}) < len(countries) // 2:
+        raise SystemExit("rates read for only %d of %d orders; refusing to replace the stored file"
+                         % (len({n["case_number"] for n in notices}), len(countries)))
+    folder = DATA / "adcvd"
+    (folder / "rate_notices.jsonl").write_text("".join(json.dumps(d, ensure_ascii=False, sort_keys=True) + "\n"
+                                                       for d in kept), encoding="utf-8")
+    failed = {f["case_number"]: f["reason"] for f in failures}
+    found = {c for d in kept for c in d["cases"]}
+    gaps = [dict(g, reason=failed.get(g["case_number"]) or (g["reason"] if g["case_number"] in found else
+            "no final results of a review and no order notice in the Federal Register's online text")) for g in gaps]
+    write_csv(folder / "rate_gaps.csv", gaps, ["case_number", "reason"])
+    record("deposit_rates", source="Final results of administrative reviews and order notices of ITA in the Federal "
+                                   "Register", url=adcvd.FR_API, page=adcvd.SEARCH_PAGE,
+           files=["data/adcvd/rate_notices.jsonl", "data/adcvd/rate_gaps.csv"], orders=len(countries),
+           cases=len({n["case_number"] for n in notices}), notices=len(kept),
+           records=len({(r["case_number"], r["document_number"], company_key(r["exporter"]), company_key(r["producer"]))
+                        for r in rates}),
+           gaps=len(gaps), failures=len(failures), licence="US government work")
+
+
 def refresh_fedreg(log=print):
     documents, failures = fedreg.fetch_collection(log=log, pause=0.05)
     if len(documents) < 50:
@@ -344,6 +377,7 @@ SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade"}
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "adcvd": refresh_adcvd,
+         "rates": refresh_deposit_rates,
          "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "history": refresh_history}
 

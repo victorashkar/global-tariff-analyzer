@@ -14,6 +14,24 @@ class EntryError(ValueError):
     """The shipment cannot be assessed as entered; the message is for the user."""
 
 
+def deposit_basis(entry, name):
+    """Whose rate the deposit is: the company chosen (or all others), or the rate typed in."""
+    pick = getattr(entry, name + "_pick")
+    if pick is None or getattr(entry, name + "_typed") or not pick.usable:
+        return "the producer's rate in the order, as typed"
+    if pick.fallback:
+        basis = "%s rate" % pick.found_as if "wide" in pick.found_as else "all-others rate"
+        if pick.company.casefold() == "all others":
+            return "the " + basis
+        return "the %s, because %s has no company-specific rate stored" % (basis, pick.company)
+    return "the rate of %s in Federal Register notice %s" % (pick.found_as, pick.document_number)
+
+
+def deposit_url(entry, name):
+    pick = getattr(entry, name + "_pick")
+    return pick.url if pick is not None and pick.url and not getattr(entry, name + "_typed") else DEPOSIT_RULE
+
+
 @dataclass(frozen=True)
 class Entry:
     """A shipment declared for consumption in the United States."""
@@ -30,6 +48,10 @@ class Entry:
     countervailing: float = 0.0
     antidumping_case: str = ""            # Commerce's case number of the order, e.g. A-570-900
     countervailing_case: str = ""
+    antidumping_pick: object = None       # deposits.Pick: the company chosen and the rate stored for it
+    countervailing_pick: object = None
+    antidumping_typed: bool = False       # the rate was typed, and wins over a chosen company's
+    countervailing_typed: bool = False
     entry_type: str = "formal"
     schedule: rates.ScheduleRate = None   # the HTS line the rate was looked up on, when a code was given
     rate_from: str = "typed"              # "typed" or "schedule": which rate the worksheet uses
@@ -145,9 +167,9 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
         if rate:
             case = getattr(entry, name + "_case")
             steps.append(Step("deposit", "%s duty cash deposit%s" % (name.capitalize(), ", case " + case if case else ""),
-                              "%g%% of $%s, the producer's rate in the order; the final duty is set when the "
-                              "order is reviewed and may differ" % (round(rate * 100, 4), format(value, ",")),
-                              fees.cents(value * rate), DEPOSIT_RULE))
+                              "%g%% of $%s, %s; the final duty is set when the order is reviewed and may differ" % (
+                                  round(rate * 100, 4), format(value, ","), deposit_basis(entry, name)),
+                              fees.cents(value * rate), deposit_url(entry, name)))
     steps.append(Step("fee", "Merchandise processing fee", processing_rule(entry, schedule),
                       fees.merchandise_processing(value, schedule, entry.fee_exempt, entry.entry_type), fees.MPF_RULE))
     surcharge = fees.manual_surcharge(schedule, entry.fee_exempt, entry.entry_type, entry.filing)

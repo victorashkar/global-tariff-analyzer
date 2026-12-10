@@ -110,6 +110,54 @@ class Order:
     listed: str                 # the matching HTS numbers as the notice prints them
 
 
+@dataclass(frozen=True)
+class DepositRate:
+    """A company's cash deposit rate under one order, from the newest notice that names it."""
+    exporter: str
+    producer: str
+    company_key: str
+    rate: float                 # percent, or US dollars per kilogram
+    unit: str
+    kind: str                   # company or non-selected
+    segment: str                # review or investigation
+    period_start: str
+    period_end: str
+    document_number: str
+    document_title: str
+    document_date: str
+    url: str
+    notices: int                # how many stored notices name the company
+
+    @property
+    def label(self):
+        """How the worksheet names the choice: the company, or 'exporter | producer' for a pair."""
+        return "%s | %s" % (self.exporter, self.producer) if self.producer else self.exporter
+
+
+@dataclass(frozen=True)
+class AllOthers:
+    """The rate of producers and exporters with none of their own, from the newest notice that states it."""
+    rate: float
+    unit: str
+    basis: str                  # 'all-others rate' or 'China-wide entity'
+    segment: str
+    period_start: str
+    period_end: str
+    document_number: str
+    document_title: str
+    document_date: str
+    url: str
+
+
+def company_key(name):
+    """The first company a table row names, in lower-case letters and digits: 'Canfor Corporation/Canadian
+    Forest Products Ltd./...', 'Canfor Corporation and its cross-owned affiliates' and 'Canfor Corporation' are
+    all 'canforcorporation'."""
+    name = re.sub(r"(?i),? and its (?:cross-owned )?(?:affiliates|subsidiaries)\b.*$| single entity\b.*$", "", name)
+    first = re.split(r"/|;| and (?=[A-Z])| \(", name, maxsplit=1)[0]
+    return re.sub(r"[^0-9a-z]", "", first.casefold())
+
+
 class TariffBook:
     """Lines of the schedule and their special-program rates, with the release they came from."""
 
@@ -184,6 +232,33 @@ class TariffBook:
                 ":document_number, :document_title, :document_date, :url)", orders)
             self.connection.executemany("INSERT OR IGNORE INTO adcvd_code VALUES (?, ?, ?)",
                                         [(o["case_number"], code, printed) for o in orders for printed, code in o["codes"]])
+
+    def add_deposit_rates(self, notices, rates):
+        """notices and rates from sources.deposit_rates.parse."""
+        rows = []
+        for rate in rates:
+            key = company_key(rate["exporter"]) + ("|" + company_key(rate["producer"]) if rate["producer"] else "")
+            rows.append(dict(rate, company_key=key))
+        with self.lock, self.connection:
+            self.connection.executemany(
+                "INSERT INTO deposit_notice VALUES (:case_number, :document_number, :document_title, :document_date, "
+                ":url, :segment, :period_start, :period_end, :all_others_rate, :all_others_unit, :all_others_basis)",
+                notices)
+            self.connection.executemany(
+                "INSERT OR IGNORE INTO deposit_rate VALUES (:case_number, :document_number, :exporter, :producer, "
+                ":company_key, :rate, :unit, :kind)", rows)
+
+    def deposit_rates(self, case_number):
+        """[DepositRate] of every company named under one order, each from the newest notice naming it."""
+        return [DepositRate(*row) for row in self._rows("deposit_rates_for_case.sql", case_number=case_number)]
+
+    def all_others(self, case_number):
+        """AllOthers of one order, or None when no stored notice states it."""
+        found = self._rows("all_others_for_case.sql", case_number=case_number)
+        return AllOthers(*found[0]) if found else None
+
+    def deposit_counts(self):
+        return dict(zip(("cases", "notices", "rates", "cases_with_all_others"), self._rows("deposit_counts.sql")[0]))
 
     def orders_for(self, code, iso3):
         """[Order] on goods of this origin whose scope names an HTS number matching the code by prefix."""
