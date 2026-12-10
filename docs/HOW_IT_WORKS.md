@@ -351,7 +351,50 @@ guess that every origin lost share would get. The model is run on the duties in 
 country. A model is only tested fairly on the duties of the same period, and those, by product and month, are not
 stored.
 
-## 13. Questions to expect
+## 13. What changed between two dates: snapshots
+
+A broker asks "what was the duty on this good on 1 March?" and a student asks "what changed since then?". Each
+refresh downloads the schedule again and writes over the stored copy, so without a record the earlier answer would
+be gone. The record is kept in `data/history/`.
+
+- **Snapshot.** After each refresh the program compares every chapter 99 heading and every ordinary line with what
+  it had recorded before. Where nothing changed, nothing is written. Where something did, the old record is closed
+  and a new one is opened. For a heading, "something" is its rate text, its rate in points, the countries it names
+  or its status; for an ordinary line, its general, special or column 2 rate text. So each row of the history is one
+  *period*: a heading's state from one date until another.
+- **Effective date.** The date a period starts (`valid_from`) is the day the data behind it was downloaded, as
+  `data/manifest.json` records it; the day it ends (`valid_to`) is the download that first showed something else.
+  A blank `valid_to` means the period still holds. This is the date *the program saw* the change. The date the
+  *law* changed is usually different: a duty can start on a date written in the heading ("on or after July 22,
+  2026") and only be downloaded a week later. The page says "seen on" for that reason.
+- **The state on a date** is, for each heading, the one period that covers it: started on or before the date and
+  not yet ended. Two periods of one heading never overlap, and a test checks it.
+
+A worked example, from the test with two refreshes made by hand. On 5 January heading 9903.05.20 is +10%; the
+refresh of 10 February reads +15%. The history then holds two rows for it:
+
+| htsno | valid_from | valid_to | points |
+|---|---|---|---|
+| 9903.05.20 | 2026-01-05 | 2026-02-10 | 10 |
+| 9903.05.20 | 2026-02-10 | (blank) | 15 |
+
+On 1 February the first row holds, so the duty was 10 points; on 1 March the second, so 15. Comparing 5 January
+with 10 February gives "re-rated, 10 to 15 points, seen on 2026-02-10". A heading present on the first date and
+gone on the second is "ended" (it left the schedule); one that appears is "added". A heading still printed but
+whose tariff action ended has a *new status* instead, and the page links the Federal Register document that status
+quotes.
+
+Two rules keep the comparison honest. A change made and undone between the two dates does not show, because only
+the two dates are compared. And data first recorded after the first date is left out, not listed as all new: the
+ordinary lines here were first recorded on 2026-12-09, so a comparison from 2026-12-01 has nothing to compare them
+with. The history starts with the stored data (headings on 2026-12-01, ordinary lines on 2026-12-09), so today the
+page has no change to show; each refresh adds to it.
+
+How it is built: a dbt project (`warehouse/`, run on DuckDB on this computer) reads the stored files, cleans them,
+and uses dbt's *snapshot* feature, which does exactly the opening and closing of periods described above. The
+result is written back to CSV so that git keeps the history as text, and the web page reads the CSV directly.
+
+## 14. Questions to expect
 
 - *Why keep WITS and chapter 99 apart?* Different years and different scopes. Adding them would double count or mix dates.
 - *Why does Brazil show two headings?* Two actions name all its goods. The stored text does not say whether they add up, so
@@ -378,5 +421,10 @@ stored.
 - *Why is Canada's duty still uncertain after reading the lists?* Its biggest exception is a condition, not a list:
   goods that qualify under USMCA. The schedule says what qualifies, not how much of the trade does. That share is
   recorded at the border (the "S" claims), but not in any source this project can read without an account.
+- *Why keep the history as CSV and not in a database?* So it lives in the repository as text, a change shows in
+  a normal diff, and the app needs no database program to read it. The database (DuckDB) is only scratch space
+  while dbt runs.
+- *Is the date on the What changed page the date a duty started?* No. It is the date the change was downloaded. The
+  legal date is in the heading's text and the notice.
 - *What would you improve first?* The share of Canadian and Mexican trade entered under USMCA, which would turn the
   widest remaining range into a figure.

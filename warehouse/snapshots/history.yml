@@ -1,0 +1,83 @@
+snapshots:
+  - name: headings_history
+    description: >
+      Each chapter 99 heading's rate, countries and status over time. A new period starts when any of the
+      checked columns changes, on the refresh date of the schedule and the Federal Register documents.
+    relation: ref('stg_headings')
+    config:
+      unique_key: htsno
+      strategy: check
+      check_cols: [rate_text, rate_kind, points, countries, status]
+      updated_at: refreshed_on
+      hard_deletes: invalidate
+      meta: {dataset: headings}
+      snapshot_meta_column_names: &names
+        dbt_valid_from: valid_from
+        dbt_valid_to: valid_to
+        dbt_scd_id: scd_id
+        dbt_updated_at: updated_at
+    data_tests:
+      - valid_periods:
+          arguments: {key: htsno}
+    columns:
+      - name: htsno
+        data_tests: [not_null]
+      - name: scd_id
+        description: One per heading and start date.
+        data_tests: [unique, not_null]
+      - name: valid_from
+        data_tests: [not_null]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['in force', 'ended', 'lapsed', 'suspended', 'not started', 'not reviewed']
+      - name: rate_kind
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['additive', 'total', 'partial', 'none', 'unread']
+
+  - name: ordinary_lines_history
+    description: The general, special and column 2 rate text of each line of chapters 1 to 97 over time.
+    relation: ref('stg_ordinary_lines')
+    config:
+      unique_key: htsno
+      strategy: check
+      check_cols: [general, special, column_2]
+      updated_at: refreshed_on
+      hard_deletes: invalidate
+      meta: {dataset: ordinary_lines}
+      snapshot_meta_column_names: *names
+    data_tests:
+      - valid_periods:
+          arguments: {key: htsno}
+    columns:
+      - name: htsno
+        data_tests: [not_null]
+      - name: scd_id
+        data_tests: [unique, not_null]
+      - name: valid_from
+        data_tests: [not_null]
+
+  - name: wits_rates_history
+    description: WITS averages by reporter, partner and product group over time.
+    relation: ref('stg_wits_rates')
+    config:
+      unique_key: rate_key
+      strategy: check
+      check_cols: [year, ahs_simple, ahs_weighted, mfn_simple, mfn_weighted]
+      updated_at: refreshed_on
+      hard_deletes: invalidate
+      meta: {dataset: wits_rates}
+      snapshot_meta_column_names: *names
+    data_tests:
+      - valid_periods:
+          arguments: {key: rate_key}
+    columns:
+      - name: rate_key
+        data_tests: [not_null]
+      - name: scd_id
+        data_tests: [unique, not_null]
+      - name: valid_from
+        data_tests: [not_null]

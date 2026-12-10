@@ -1,0 +1,25 @@
+{#- The refresh date of each snapshotted dataset, read from data/manifest.json. Used by the model
+    stg_refreshes and by restore_history, which runs before any model is built. -#}
+{% macro refresh_dates_sql(manifest) -%}
+select dataset, refreshed_on
+from (
+    select
+        cast(greatest(cast(hts.retrieved as date), cast(fedreg.retrieved as date)) as timestamp) as headings,
+        cast(cast(chapters.retrieved as date) as timestamp) as ordinary_lines,
+        cast(cast(wits.retrieved as date) as timestamp) as wits_rates
+    from {{ manifest }}
+) unpivot (refreshed_on for dataset in (headings, ordinary_lines, wits_rates))
+{%- endmacro %}
+
+
+{#- dbt stamps a row that left the source (hard_deletes: invalidate) with snapshot_get_time(), which is
+    the clock by default. Here it is the refresh date of the snapshot's dataset, so every valid_from and
+    valid_to is a date from the manifest, never the moment dbt happened to run. -#}
+{% macro duckdb__snapshot_get_time() -%}
+    {%- set dataset = (config.get('meta') or {}).get('dataset') -%}
+    {%- if dataset -%}
+        (select refreshed_on from {{ target.schema }}.stg_refreshes where dataset = '{{ dataset }}')
+    {%- else -%}
+        {{ current_timestamp() }}::timestamp
+    {%- endif -%}
+{%- endmacro %}

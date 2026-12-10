@@ -38,7 +38,9 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    by partner) and `model_check.py` (the diversion model against them), `retrieval.py`, and the
    chatbot in three parts: `question.py` (what a question names), `answers.py` (cited lines from the store) and `chat.py`
    (which rule answers).
-4. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports. The map is vendored D3, so
+4. `warehouse/`: a dbt project on DuckDB, run by `scripts/refresh.py`, that keeps dated snapshots of the
+   headings, ordinary rates and WITS averages in `data/history/` as CSV; `history.py` reads them for the app.
+5. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports. The map is vendored D3, so
    nothing is loaded from the internet except the News tab.
 
 ## Interface

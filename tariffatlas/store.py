@@ -3,9 +3,9 @@ import csv
 import datetime
 import json
 from collections import defaultdict
-from functools import lru_cache
+from functools import cached_property, lru_cache
 
-from . import programs
+from . import history, programs
 from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
 from .paths import DATA
@@ -93,6 +93,11 @@ class Store:
         return wits.profile_url(code(reporter), year, code(partner))
 
     # -- places -------------------------------------------------------------
+    @cached_property
+    def history(self):
+        """The dated history of the schedule in data/history/, read on first use."""
+        return history.History.load(self.data / "history")
+
     def name(self, iso3):
         return "World" if iso3 == WORLD else self.countries[iso3]["name"]
 

@@ -1,0 +1,45 @@
+version: 2
+
+models:
+  - name: stg_refreshes
+    columns:
+      - name: dataset
+        data_tests: [unique, not_null]
+      - name: refreshed_on
+        data_tests: [not_null]
+  - name: stg_programs
+    columns:
+      - name: program_id
+        data_tests: [not_null]
+      - name: program_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['in force', 'ended', 'lapsed']
+  - name: stg_headings
+    description: One row per heading; a heading inside two ranges would repeat and fail the unique test.
+    columns:
+      - name: htsno
+        data_tests: [unique, not_null]
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['in force', 'ended', 'lapsed', 'suspended', 'not started', 'not reviewed']
+      - name: rate_kind
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['additive', 'total', 'partial', 'none', 'unread']
+  - name: stg_ordinary_lines
+    columns:
+      - name: htsno
+        data_tests: [unique, not_null]
+  - name: stg_wits_rates
+    columns:
+      - name: rate_key
+        data_tests: [unique, not_null]
+      - name: year
+        data_tests: [not_null]

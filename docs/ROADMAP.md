@@ -9,7 +9,6 @@ its tests and its part of HOW_IT_WORKS.md.
 - US imports by code for more partners than Canada, Mexico and China, so that their scenarios use the exemption lists
   instead of the coverage assumption, and the diversion pages too.
 - The annexes of long Federal Register documents, now cut at 24,000 characters.
-- Dated snapshots of each refresh, and what changed between two dates.
 - WITS bound rates and the share of duty-free lines (the distance between bound and applied rates is room to raise them).
 - Partner measures against the US from WTO notifications.
 
@@ -39,7 +38,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
-The goods lists of US notes 50 and 52 in SQLite (10,877 entries): a code on a list loses the country-wide duty on the
+Dated history of each refresh with dbt on DuckDB (`warehouse/`), kept as CSV in `data/history/`, and the What
+changed page between two dates with the Federal Register document behind each new status; a kept shipment version
+lists the changes since it was kept. The goods lists of US notes 50 and 52 in SQLite (10,877 entries): a code on a list loses the country-wide duty on the
 shipment worksheet, which quotes the note and the entry; lists with a condition, such as USMCA goods of Canada, are
 claimed by heading. The scenarios for Canada, Mexico and China take the covered share of each product group from US
 imports by code. HTS chapters 1 to 97 in SQLite: the ordinary rate, its unit and the agreement rates looked up by code on the shipment

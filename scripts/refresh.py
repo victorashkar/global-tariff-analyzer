@@ -5,13 +5,19 @@
     python scripts/refresh.py chapters     HTS chapters 1 to 97 (about 5 MB)
     python scripts/refresh.py notes        US notes 50 and 52 to chapter 99 (a 14 MB PDF)
     python scripts/refresh.py comtrade     US imports by 6-digit code from Canada, Mexico and China
+    python scripts/refresh.py history      only record the stored data in data/history/ (dbt, DuckDB)
 
 Each dataset is written with an entry in data/manifest.json: where it came from,
 when, how many records, and what could not be fetched. A failed fetch leaves the
 previous file alone and is reported; it never produces a made-up figure.
+
+After the schedule, the Federal Register or WITS is refreshed, the dbt project in warehouse/ records the
+stored data in data/history/ with the refresh dates of the manifest (see scripts/warehouse.py). That step
+needs `pip install -r warehouse/requirements.txt`.
 """
 import csv
 import datetime
+import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -275,17 +281,37 @@ def refresh_events():
            licence="Returns copyright E. F. Fama and K. R. French; only computed results are stored")
 
 
+def refresh_history():
+    """Record the stored data in data/history/ with dbt on DuckDB (scripts/warehouse.py). The CSV files
+    are written only after every dbt test passed, so a failure keeps the history as it was."""
+    if importlib.util.find_spec("dbt") is None:
+        raise http.FetchError("dbt-duckdb is not installed: pip install -r warehouse/requirements.txt")
+    import warehouse
+    try:
+        changes = warehouse.record()
+    except warehouse.WarehouseError as exc:
+        raise http.FetchError(str(exc))
+    print("  history: %d changes between the first and the last recorded date" % len(changes))
+
+
+# Datasets the history records; refreshing one of them records the history afterwards.
+SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits"}
+
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "hts": refresh_hts, "chapters": refresh_chapters,
          "notes": refresh_notes, "comtrade": refresh_comtrade,
-         "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events}
+         "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
+         "history": refresh_history}
 
 
 def main(argv):
     unknown = [a for a in argv if a not in STEPS]
     if unknown:
         raise SystemExit("unknown dataset %s; choose from %s" % (unknown, ", ".join(STEPS)))
+    names = list(argv or STEPS)
+    if SNAPSHOTTED & set(names) and "history" not in names:
+        names.append("history")
     failed = []
-    for name in argv or STEPS:
+    for name in names:
         print("refreshing %s" % name, flush=True)
         try:
             STEPS[name]()

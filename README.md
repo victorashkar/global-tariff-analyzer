@@ -48,7 +48,7 @@ it was reached, line by line, and exports it as CSV. The pages:
   chapter 99 duties with the rule that applied (a code on an exemption list of US note 50 or 52 drops the
   country-wide duty, and the worksheet quotes the note and the list entry), antidumping and countervailing deposits, fees for a formal or informal
   entry, landed cost, drawback on goods exported again, the same goods from other origins, and what changed since a
-  version you kept.
+  version you kept: in your inputs, and in the stored schedule since the date of the data it was worked out on.
 - **Many shipments:** upload or paste a CSV with an HTS code or a rate on each row. Rows that cannot be read are listed
   with their reason. A synthetic sample, which gives real codes, is included.
 - **Origin content:** whether a good's regional value content meets USMCA, KORUS or CAFTA-DR, by each method the
@@ -67,6 +67,9 @@ it was reached, line by line, and exports it as CSV. The pages:
 - **News:** live headlines from the Federal Register, USTR and WTO, with separate live, cached, stale and error states.
 - **US imports:** what the US recorded importing from each partner in two years from 2022 to 2025 (IMF), with the
   change and the share of the total. Recorded trade, not a model; country pages show the same figures.
+- **What changed:** two dates in, and out come the chapter 99 headings added, ended, re-rated, with a new status
+  (linked to the Federal Register document the status quotes) or naming other countries, and the ordinary lines
+  whose rate text changed, from the dated history of each refresh. Exports CSV.
 - **Sources and gaps:** every dataset, its retrieval date, and every missing table with its reason.
 
 Stubs, named as such in the app: newswires, company statements on tariffs, and the WTO API that needs a key. None is connected.
@@ -86,6 +89,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | GDP, goods exports | World Bank indicators | `data/worldbank` |
 | US imports by partner, 2022 to 2025 | IMF International Trade in Goods (IMTS) | `data/imf` |
 | Event-study results | computed from the Kenneth R. French data library | `data/markets` |
+| Dated history of the headings, ordinary rates and WITS averages | written from the files above by dbt | `data/history` |
 
 Links, licences and retrieval dates are in [docs/DATA.md](docs/DATA.md); `data/manifest.json` records the link, date, record count and gaps of each. `data/programs.json` gives each tariff action a
 status; a test checks that its quote is in the stored document word for word. Raw French returns are not stored.
@@ -98,9 +102,28 @@ Download everything again (the WITS part takes a while because requests are spac
 .venv/bin/python scripts/refresh.py chapters       # HTS chapters 1 to 97, about 5 MB
 .venv/bin/python scripts/refresh.py notes          # US notes 50 and 52, from a 14 MB PDF (needs pypdf)
 .venv/bin/python scripts/refresh.py comtrade       # US imports by code; the keyless API throttles, so it is slow
+.venv/bin/python scripts/refresh.py history        # only record the stored data in data/history (dbt)
 ```
 
 If a source fails, the stored copy stays and the script says so.
+
+**Dated history (`warehouse/`, `data/history/`).** After the schedule, the Federal Register or WITS is refreshed,
+`refresh.py` runs a dbt project on DuckDB, locally and with no account (`pip install -r warehouse/requirements.txt`
+first). Staging models read the stored files where they are: chapter 99 headings, `data/programs.json`, chapters
+1 to 97 and the WITS averages. Three dbt snapshots (check strategy) open a new period for a heading whenever its rate
+text, points, countries or status change, and likewise for an ordinary line's rate text and a WITS average; each
+period is dated from `data/manifest.json`, not by the clock. The model `changes_between` lists what changed between
+two dates. dbt tests check unique and not-null keys, the accepted statuses and rate kinds, and (a custom test) that
+every period starts before it ends and the periods of one heading never overlap. The snapshots are written to
+`data/history/*.csv`, so git keeps the history as text and the app reads it without dbt or DuckDB. To run it alone
+and print the changes between two dates:
+
+```
+.venv/bin/python scripts/warehouse.py 2026-12-01 2026-12-09
+```
+
+The DuckDB file is scratch, rebuilt from the CSV files on every run. CI runs the dbt build and fails if it does not
+reproduce the committed history exactly.
 
 Two sets of made-up data are labelled synthetic wherever they appear: the sample of shipments
 (`scripts/make_synthetic_shipments.py`, stored in `data/synthetic`) and the returns that test the event study
@@ -116,6 +139,8 @@ flowchart LR
   end
   W & H & F & B & I & K & C --> R["scripts/refresh.py<br>tariffatlas/sources/"]
   R --> E["events.py<br>event study"]
+  R --> WH["scripts/warehouse.py<br>warehouse/<br>dbt snapshots on DuckDB"]
+  WH --> D
   R --> D[("data/<br>manifest.json")]
   E --> D
   P["programs.py<br>status + quoted notice"] --> S
@@ -128,8 +153,9 @@ flowchart LR
   M & RC --> MC["model_check.py<br>model vs record"]
   D --> MT["significance.py<br>market_tests.py"]
   S --> Q["corpus.py, retrieval.py<br>question.py, answers.py, chat.py"]
+  D --> HI["history.py<br>periods and changes"]
   L[Live feeds] --> N[news.py]
-  CU & M & RC & MT & Q & N --> X["web/<br>Flask pages, map, CSV"]
+  CU & M & RC & MT & Q & N & HI --> X["web/<br>Flask pages, map, CSV"]
   MC & RC & MT --> RS["scripts/results.py<br>README findings"]
   X --> SH["scripts/smoke_test.py<br>scripts/screenshots.py"]
 ```
@@ -152,6 +178,8 @@ under Results.
 | `structure.py`, `ranking.py` | what an average hides; all countries under one question |
 | `recorded.py` | recorded US imports by partner: change and share between two years |
 | `model_check.py` | the every-origin model against recorded imports: rank correlation and direction |
+| `history.py` | the dated history in `data/history/`: the state on a date and the changes between two dates, in plain Python |
+| `../warehouse/` | the dbt project that writes that history: staging models, three snapshots, the `changes_between` model, tests |
 | `events.py` | event study |
 | `significance.py`, `market_tests.py` | p-values, rank tests, corrections; the stored study put through them |
 | `retrieval.py`, `question.py`, `answers.py`, `chat.py` | BM25 search; reading a question; the cited answer lines; the question box, which picks the first rule that answers |
@@ -276,7 +304,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 Then open http://127.0.0.1:5000. No key and no account are needed. Everything except the News tab works offline. If
 port 5000 is taken, add `--port 5050`.
 
-Tests: `.venv/bin/python -m pytest`
+Tests: `.venv/bin/python -m pytest`. The dbt tests (`tests/test_warehouse.py`) need
+`.venv/bin/pip install -r warehouse/requirements.txt` and are skipped without it; CI installs it.
 
 Version: `.venv/bin/python -m tariffatlas --version` prints it; changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
@@ -321,6 +350,10 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   other partners and exchange rates are left out.
 - Signing dates are used as event dates. Some actions were expected or announced earlier, and other news fell on the same days.
 - The mapping from product groups to industries, and the direction of each event, were set by hand.
+- The dated history starts with the stored data: headings and WITS averages on 2026-12-01, ordinary lines on
+  2026-12-09. Until a later refresh is recorded, the What changed page has nothing to list. Its dates are the days the
+  data was downloaded, not the days a duty legally started, and a status changed by hand in `data/programs.json`
+  takes the date of the next refresh.
 - Borders are Natural Earth's de facto borders and imply no position on any territory.
 
 ## What I learned
@@ -349,6 +382,11 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   Canada's central lost sales from $64.27 billion to $26.37 billion, but its largest exception (goods entered under
   USMCA) names no code, so the range is still $8.84 to $43.04 billion. Keeping the two kinds apart in one SQL column
   (`condition_text`) let the worksheet drop a duty only when the code alone decides, and ask the importer otherwise.
+- **A snapshot is only as good as its date.** dbt's snapshot stamps each period with the time dbt ran, and a
+  heading that leaves the schedule is closed with that clock time too. Run a refresh's history a day late and it
+  would say the schedule changed on the day of the run, not the day it was downloaded. Taking every date from the manifest instead (by overriding
+  `snapshot_get_time`), rebuilding the scratch database from the CSV files each time, and replacing a day's record
+  when it is run again on that day made the history reproduce byte for byte, which CI now checks.
 - **Customs arithmetic is order and rules, not hard maths.** The $7,985.70 owed on the sample China shipment is four
   lines, but each needs the right base (customs value, not landed cost), the right heading and its stacking rule, and
   the fee's floor and cap for the fiscal year. Writing each worksheet line with its rule made the errors easy to see.
