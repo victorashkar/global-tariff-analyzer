@@ -215,6 +215,17 @@
   "source": "UN Comtrade reference list of partner areas",
   "url": "https://comtradeapi.un.org/files/v1/app/reference/partnerAreas.json"
  },
+ "usmca": {
+  "files": [
+   "data/usmca/chapter4_annexes.txt"
+  ],
+  "gaps": 178,
+  "licence": "US government work",
+  "records": 1037,
+  "retrieved": "2026-12-10",
+  "source": "USMCA Chapter 4 (Rules of Origin), Annex 4-A and Annex 4-B Sections A and B, USTR",
+  "url": "https://ustr.gov/sites/default/files/files/agreements/FTA/USMCA/Text/04%20Rules%20of%20Origin.pdf"
+ },
  "wits": {
   "files": [
    "data/wits/tariffs.csv",

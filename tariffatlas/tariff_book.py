@@ -158,6 +158,52 @@ def company_key(name):
     return re.sub(r"[^0-9a-z]", "", first.casefold())
 
 
+@dataclass(frozen=True)
+class Alternative:
+    """One way to meet a USMCA product-specific rule; see sources/usmca.py."""
+    position: int
+    text: str
+    shift: str                  # chapter, heading, subheading, tariff item, group, or None
+    within: str                 # subheading, heading, group or None
+    rvc_transaction_value: float
+    rvc_net_cost: float
+    condition: str
+    applies_to: str
+    parsed: bool
+    also_from: tuple = ()       # ((low, high), ...)
+    except_from: tuple = ()
+
+    @property
+    def asks_value_content(self):
+        return self.rvc_transaction_value is not None or self.rvc_net_cost is not None
+
+
+@dataclass(frozen=True)
+class OriginRule:
+    """A USMCA Annex 4-B rule for a code or a range, with its alternatives."""
+    rule_id: int
+    first: str
+    last: str
+    level: str
+    chapter: str
+    chapter_title: str
+    scope: str
+    note: str
+    vehicle_note: bool
+    text: str
+    rvc_role: str
+    alternatives: tuple = ()
+
+    @property
+    def printed(self):
+        """The codes as the annex prints them: 04.01-04.04, 8402.90, 1901.10.aa."""
+        def dotted(code):
+            if len(code) == 4:
+                return code[:2] + "." + code[2:]
+            return code[:4] + "." + code[4:6] + ("." + code[6:] if len(code) > 6 else "")
+        return dotted(self.first) + ("" if self.last == self.first else "-" + dotted(self.last))
+
+
 class TariffBook:
     """Lines of the schedule and their special-program rates, with the release they came from."""
 
@@ -166,7 +212,7 @@ class TariffBook:
         self.release = release
         self.connection = sqlite3.connect(":memory:", check_same_thread=False)
         self.lock = threading.Lock()
-        self.connection.executescript(query("schema.sql") + query("programs.sql"))
+        self.connection.executescript(query("schema.sql") + query("programs.sql") + query("usmca_de_minimis.sql"))
         lines = joined_lines(rows)
         with self.connection:
             self.connection.executemany(
@@ -266,6 +312,57 @@ class TariffBook:
         if len(code) < 4 or not code.isdigit():
             return []
         return [Order(*row) for row in self._rows("orders_for_code.sql", code=code, iso3=iso3)]
+
+    def add_origin_rules(self, rules):
+        """rules from sources.usmca.parse."""
+        with self.lock, self.connection:
+            for rule_id, rule in enumerate(rules, 1):
+                self.connection.execute(
+                    "INSERT INTO origin_rule VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (rule_id, rule["first"], rule["last"], rule["level"], rule["chapter"], rule["chapter_title"],
+                     rule["scope"], rule["note"], int(rule["vehicle_note"]), rule["text"], rule["rvc_role"]))
+                for position, a in enumerate(rule["alternatives"], 1):
+                    self.connection.execute(
+                        "INSERT INTO origin_alternative VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (rule_id, position, a["text"], a["shift"], a["within"], a["rvc_transaction_value"],
+                         a["rvc_net_cost"], a["condition"], a["applies_to"], int(a["parsed"])))
+                    self.connection.executemany(
+                        "INSERT INTO origin_code VALUES (?, ?, ?, ?, ?)",
+                        [(rule_id, position, role, low, high) for role, key in (("also", "also_from"), ("except", "except_from"))
+                         for low, high in a[key]])
+
+    def _origin_rule(self, row):
+        rule = OriginRule(*row[:8], bool(row[8]), *row[9:])
+        codes = self._rows("origin_codes.sql", rule_id=rule.rule_id)
+        alternatives = []
+        for position, text, shift, within, tv, nc, condition, applies_to, parsed in self._rows(
+                "origin_alternatives.sql", rule_id=rule.rule_id):
+            mine = [(role, (low, high)) for p, role, low, high in codes if p == position]
+            alternatives.append(Alternative(position, text, shift, within, tv, nc, condition, applies_to, bool(parsed),
+                                            tuple(r for role, r in mine if role == "also"),
+                                            tuple(r for role, r in mine if role == "except")))
+        return OriginRule(*[getattr(rule, f) for f in OriginRule.__dataclass_fields__ if f != "alternatives"],
+                          alternatives=tuple(alternatives))
+
+    def origin_rules(self, code):
+        """[OriginRule] for a good's code: the narrowest printed code or range holding it, one per scope."""
+        return [self._origin_rule(row) for row in self._rows("origin_rules_for_code.sql", code=digits(code))]
+
+    def origin_item_rules(self, code):
+        """[OriginRule] printed for Party-specific tariff items of the code's subheading."""
+        return [self._origin_rule(row) for row in self._rows("origin_item_rules.sql", code=digits(code))]
+
+    def de_minimis_exceptions(self, material, good):
+        """[(letter, quote)] of Annex 4-A that keep de minimis from saving this material in this good."""
+        return self._rows("de_minimis_exceptions.sql", material=digits(material), good=digits(good))
+
+    def de_minimis_goods(self, good):
+        """[letter] of Annex 4-A that name goods of this code."""
+        return [row[0] for row in self._rows("de_minimis_goods.sql", good=digits(good))]
+
+    def origin_counts(self):
+        names = ("rules", "alternatives", "parsed", "shift_only", "rvc_alternative", "rvc_addition")
+        return dict(zip(names, self._rows("origin_counts.sql")[0]))
 
     def order_counts(self):
         return dict(zip(("orders", "codes"), self._rows("order_counts.sql")[0]))

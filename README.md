@@ -65,7 +65,12 @@ lines are live formulas. The pages:
   `arrival` pay its APHIS fee once, on the first of them. Rows that cannot be read are listed with their reason. A synthetic sample, which gives real codes, is included.
   Exports a CSV, or an Excel workbook with one row of formulas per shipment, a SUM totals row and the rows not read.
 - **Origin content:** whether a good's regional value content meets USMCA, KORUS or CAFTA-DR, by each method the
-  agreement allows, with the formula and the dollars of room or shortfall.
+  agreement allows, with the formula and the dollars of room or shortfall. Under USMCA, give the good's HTS code and
+  its non-originating materials with their codes: the page applies the product-specific rule of that code from
+  Annex 4-B (stored as data: 1,037 rules), checks each material for the change of chapter, heading or subheading
+  and the rule's exceptions, forgives failing materials worth 10% or less (de minimis, with Annex 4-A's
+  exclusions), and adds the rule's own value test where it asks for one, as an alternative or as an addition.
+  Each result row quotes the rule's words.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
   its own US duty at once (Taiwan included, from its imports by code), each reaching the covered share of its goods
   where its trade by code is stored.
@@ -99,6 +104,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Ordinary US rates, chapters 1 to 97 (26,246 lines) | USITC Harmonized Tariff Schedule | `data/hts/chapters.jsonl` |
 | Extra US duties, headings 9903 | USITC Harmonized Tariff Schedule | `data/hts/chapter99.json` |
 | Exemption lists of US notes 50 and 52 (10,877 entries) | USITC HTS, chapter 99 PDF | `data/hts/notes_50_52.txt` |
+| USMCA product-specific rules of origin (Annex 4-B, 1,037 rules) and the exceptions to de minimis (Annex 4-A) | USTR, USMCA Chapter 4 PDF | `data/usmca/chapter4_annexes.txt` |
 | US imports by 6-digit code from nine partners, 2023, and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
 | Antidumping and countervailing orders in force and the HTS numbers of their scopes | ITA AD/CVD case list and ITA notices in the Federal Register | `data/adcvd` |
 | Cash deposit rates of each producer and exporter under those orders (6,720 rows, 802 orders) | ITA's review results and order notices in the Federal Register | `data/adcvd/rate_notices.jsonl` |
@@ -124,6 +130,7 @@ Download everything again (the WITS part takes a while because requests are spac
 .venv/bin/python scripts/refresh.py comtrade       # US imports by code from every partner; the keyless API throttles, so it is slow
 .venv/bin/python scripts/refresh.py adcvd          # AD/CVD orders: one Federal Register search per open case (about 2 hours)
 .venv/bin/python scripts/refresh.py rates          # deposit rates of each producer and exporter under those orders (slow)
+.venv/bin/python scripts/refresh.py usmca          # USMCA Annexes 4-A and 4-B, from the Chapter 4 PDF (needs pypdf)
 .venv/bin/python scripts/refresh.py history        # only record the stored data in data/history (dbt)
 ```
 
@@ -222,9 +229,9 @@ inspection fees of fiscal 2027 are typed in from the tables of
 ```mermaid
 flowchart LR
   subgraph Public sources
-    W[WITS tariffs] ; H[USITC HTS ch. 1-97 and 99, notes 50 and 52] ; F[Federal Register] ; B[World Bank] ; I[IMF IMTS] ; K[French returns] ; C[UN Comtrade by code]
+    W[WITS tariffs] ; H[USITC HTS ch. 1-97 and 99, notes 50 and 52] ; F[Federal Register] ; B[World Bank] ; I[IMF IMTS] ; K[French returns] ; C[UN Comtrade by code] ; U[USMCA Annexes 4-A and 4-B]
   end
-  W & H & F & B & I & K --> R["scripts/refresh.py<br>tariffatlas/sources/"]
+  W & H & F & B & I & K & U --> R["scripts/refresh.py<br>tariffatlas/sources/"]
   C --> AF["airflow/dags/refresh_trade.py<br>trade_refresh.py<br>one retrying task per partner"]
   AF --> D
   D --> SP["spark/covered_shares.py<br>PySpark, local mode<br>covered share by group"]
@@ -239,7 +246,7 @@ flowchart LR
   D --> S["store.py<br>figure + citation"]
   D --> T["tariff_book.py<br>SQLite, tariffatlas/sql"]
   T --> S
-  S --> CU["customs/<br>value, duty, fees, drawback, AD/CVD orders"]
+  S --> CU["customs/<br>value, duty, fees, drawback, AD/CVD orders<br>rules of origin"]
   S --> M["impact.py, analysis.py<br>diversion.py, trade_shift.py<br>terms_of_trade.py, structure.py, ranking.py"]
   S --> RC["recorded.py<br>IMF imports by partner"]
   M & RC --> MC["model_check.py<br>model vs record"]
@@ -261,11 +268,11 @@ under Results.
 | `sources/` | one reader per source; fetching and parsing are separate |
 | `programs.py` | which tariff action a heading belongs to, and whether it is running |
 | `store.py` | stored data with a citation for each figure |
-| `tariff_book.py`, `sql/` | chapters 1 to 97, the exemption lists of notes 50 and 52, US imports by code, the AD/CVD orders with their scope's HTS numbers and the deposit rate of each company and notice (the newest per company by a window query) in an in-memory SQLite database; schema and every query are plain `.sql` files |
+| `tariff_book.py`, `sql/` | chapters 1 to 97, the exemption lists of notes 50 and 52, US imports by code, the AD/CVD orders with their scope's HTS numbers and the deposit rate of each company and notice (the newest per company by a window query), and the USMCA rules of origin with their ways to qualify, codes and de minimis exceptions, in an in-memory SQLite database; schema and every query are plain `.sql` files |
 | `impact.py` | price, quantity, duty and cost formulas; simulation; sensitivity |
 | `analysis.py` | a country's scenario and the US industries it touches |
 | `spark/covered_shares.py` | the PySpark job that writes each partner's covered share by product group |
-| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, regional value content, and which deposit rate a producer and exporter pay |
+| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, regional value content, the USMCA tariff shift with de minimis, and which deposit rate a producer and exporter pay |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
 | `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff |
 | `structure.py`, `ranking.py` | what an average hides; all countries under one question |
@@ -470,8 +477,16 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   of polarization, "on contents and container", "the rate applicable to each garment in the ensemble"); those codes
   ask for the rate to be typed. Agreement rates are listed, not applied, and only free trade agreement partners are
   matched to an origin: the beneficiary lists of GSP, AGOA and the Caribbean Basin programs are not stored.
-- The origin page applies only the value test, with each agreement's usual thresholds. It does not read the rule of
-  the good's tariff heading, which may ask for a change of heading instead, nor apply accumulation or de minimis rules.
+- The origin page reads the product-specific rule of the good's code for USMCA only; for KORUS and CAFTA-DR it
+  applies the value test with each agreement's usual thresholds. Of USMCA's 1,417 ways to qualify, 178 use words the
+  reader does not turn into a test (materials described in words, "more than one of the following", processes);
+  the page quotes them and leaves them to the reader, and it quotes, without checking, conditions such as "at least
+  70 percent by weight". Rules on Party-specific tariff items (1901.10.aa) are quoted next to the subheading's rule,
+  because the annex's table of the US lines they stand for is not read; an exception naming one is applied to its
+  whole subheading. Annex 4-A's exclusions are matched by code, not by their descriptions ("containing over 10
+  percent by dry weight of milk solids"). Accumulation, the automotive Appendix (regional value content of vehicles
+  and parts, steel and aluminum, labour value) and textile de minimis by weight are not applied. The materials'
+  codes and origins are taken as given.
 - The optimal-tariff page is a one-product textbook model with constant elasticities. The partner answers with its own
   optimal tariff; in the yearly game the threat of a war for ever is assumed to be believed, and harsher punishments,
   other partners and exchange rates are left out.
@@ -513,6 +528,11 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   Canada's central lost sales from $64.27 billion to $26.37 billion, but its largest exception (goods entered under
   USMCA) names no code, so the range is still $8.84 to $43.04 billion. Keeping the two kinds apart in one SQL column
   (`condition_text`) let the worksheet drop a duty only when the code alone decides, and ask the importer otherwise.
+- **A legal text is data only where its grammar is regular.** Annex 4-B reads like a table, but 178 of its 1,417
+  ways to qualify describe materials in words or set conditions by weight or process. Reading the regular ones into
+  SQLite and quoting the rest, marked as not applied, kept the page from guessing; the excerpt test made each
+  pattern of the grammar answer to a rule read by hand. Two traps were the PDF's: a footnote number glued to a
+  code ("8407.3415") and a transitional rule printed before the one that replaced it in 2023.
 - **A second engine is a check on the first.** The covered shares were first computed in SQLite, one partner at a
   time. Writing the same rule as a Spark job, with the list prefixes spelled out so the join is on equality, and
   requiring the two to agree to the dollar made each one's reading of the rule testable against the other; they agree

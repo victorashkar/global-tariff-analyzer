@@ -12,6 +12,7 @@ stored copies are committed, so the tests and the app run offline.
 | USITC Harmonized Tariff Schedule, 2026 Revision 23, headings 9903 (chapter 99) | https://hts.usitc.gov/reststop/exportList?from=9903&to=9904&format=JSON&styles=false | US government work | 2026-12-01 | 637 | `data/hts/chapter99.json` |
 | USITC Harmonized Tariff Schedule, 2026 Revision 24 (in effect from 2026-12-07), chapters 1 to 97: every line with its unit of quantity and its general, special and column 2 rates | https://hts.usitc.gov/reststop/exportList?from=0101&to=9800&format=JSON&styles=false | US government work | 2026-12-09 | 26,246 lines | `data/hts/chapters.jsonl` |
 | USITC Harmonized Tariff Schedule, 2026 Revision 24, chapter 99 PDF: the text of US notes 50 and 52 (the goods lists of the exceptions to the country-wide headings 9903.05.01 and 9903.05.20 to 9903.05.84) | https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099 | US government work | 2026-12-09 | 10,877 list entries | `data/hts/notes_50_52.txt` |
+| USMCA Chapter 4 (Rules of Origin) PDF, USTR: the text of Annex 4-A (exceptions to de minimis) and Sections A and B of Annex 4-B (product-specific rules of origin), without page numbers and the vehicle footnote | https://ustr.gov/sites/default/files/files/agreements/FTA/USMCA/Text/04%20Rules%20of%20Origin.pdf | US government work | 2026-12-10 | 1,037 rules with 1,417 ways to qualify; 178 ways kept as text only | `data/usmca/chapter4_annexes.txt` |
 | UN Comtrade, public preview API (no key): US imports in 2023 by 6-digit HS code from the partners fetched so far (9 of 234), one file per partner and the partners not got with their reasons | https://comtradeapi.un.org/public/v1/preview/C/A/HS | UN Comtrade terms of use; cite UN Comtrade | 2026-12-10 (Canada, Mexico and China first on 2026-12-09) | 34,502 | `data/comtrade/us_imports_hs6.csv`, `data/comtrade/gaps.csv`, `data/comtrade/partners/` |
 | UN Comtrade reference list of partner areas: Comtrade's code for each place of the map but the US | https://comtradeapi.un.org/files/v1/app/reference/partnerAreas.json | UN Comtrade terms of use; cite UN Comtrade | 2026-12-10 | 234 (1 without a current code) | `data/comtrade/partner_codes.csv` |
 | ITA AD/CVD case list (the data behind the AD/CVD search at https://access.trade.gov/adcvd): every case with its number, status, country and product; and, for each open case, the newest ITA notice in the Federal Register that prints the order's scope (case numbers, scope text and background paragraph kept) | https://accessmanagement-apim.azure-api.net/api/public/cases and https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-09 | 907 orders with HTS numbers, from 416 notices | `data/adcvd/cases.json`, `data/adcvd/notices.jsonl`, `data/adcvd/gaps.csv` |
@@ -77,6 +78,34 @@ into the SQLite table `exemption`, one row per list entry.
   in `customs/stacking.py` covers those goods).
 - The excerpt is from Revision 24 and the chapter 99 headings from Revision 23. Every exception heading the notes
   name is in the Revision 23 file, and its text there points to the same subdivision of the note.
+
+## USMCA rules of origin
+
+Annex 4-B gives each heading or subheading its own rule of origin; the agreement text exists as a 270-page PDF of
+Chapter 4 on USTR's site. `python scripts/refresh.py usmca` downloads it, reads its text with pypdf, keeps Annex 4-A
+and Sections A and B of Annex 4-B without page numbers and the footnote "If the good is for use in a vehicle of
+Chapter 87, the provisions of the Appendix to this Annex apply" (the rule then records that the footnote was there),
+and stores that excerpt (309 KB). At start `tariffatlas/sources/usmca.py` reads it into the SQLite tables
+`origin_rule`, `origin_alternative` and `origin_code`.
+
+- 1,037 rules: 287 on headings or ranges of headings, 665 on subheadings, 85 on Party-specific tariff items
+  (1901.10.aa); a code whose goods have different rules ("for use in a heavy truck") has one rule per scope.
+- 1,417 ways to qualify (the alternatives a rule joins with "or"). 1,239 are read into a shift, codes allowed,
+  codes excepted and value-content thresholds; 178 are kept as quoted text only, because their words do not fit the
+  pattern: materials described in words ("tanned hides in the wet state of subheading 4106.40"), "except from more
+  than one of the following", processes, and changes "within heading 27.07".
+- 748 rules ask only a change of classification, 269 offer value content as one way among others, and 20 ask for
+  it in every way.
+- The text layer splits six words ("he ading", "tha t"); the excerpt mends exactly those. Footnote numbers are
+  printed glued to codes ("8407.3415" is 8407.34 and footnote 15); the reader takes the digits after a code's
+  shape as the mark.
+- Where a later rule replaced a transitional one ("Beginning on January 1, 2023 ... and thereafter"), only the
+  later rule is kept; the note is kept with it.
+- The table of Section C, which ties each Party-specific tariff item to US 8-digit lines, is not read. A rule on
+  such an item is quoted next to its subheading's rule, and an exception naming one is applied to the whole
+  subheading, which is stricter than the item.
+- Annex 4-A (materials de minimis cannot save) is typed in by hand as code ranges in
+  `tariffatlas/sql/usmca_de_minimis.sql`; a test checks that each quote is in the stored excerpt word for word.
 
 ## US imports by code (UN Comtrade)
 

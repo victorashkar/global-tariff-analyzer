@@ -2,12 +2,17 @@
 {% block title %}Regional value content - Global Tariff Analyzer{% endblock %}
 {% block main %}
 <h1>Is enough of the good made inside the agreement?</h1>
-<p class="lead">A good with imported parts gets an agreement's rate only if enough of its value is regional. Enter its costs to score it by each method the agreement allows.</p>
+<p class="lead">A good with imported parts gets an agreement's rate only if it meets the rule of origin of its tariff code. Most USMCA rules ask that every imported material change tariff classification; some ask for regional value content instead or as well. Enter the good's costs to score its value content by each method the agreement allows, and, under USMCA, its code and its imported materials to test the rule of its code. <a href="/origin?{{ shift_example|urlencode }}">A worked USMCA example with a tariff shift</a>.</p>
 <form method="get" class="fields">
 <fieldset><legend>The good</legend>
 <label>Agreement <select name="agreement">{% for code, a in agreements.items() %}<option value="{{ code }}"{% if code == args.get('agreement') %} selected{% endif %}>{{ code }}: {{ a.name }}</option>{% endfor %}</select></label>
 {% for name, label in figures.items() %}<label>{{ label }}, US dollars <input name="{{ name }}" inputmode="decimal" value="{{ args.get(name, '') }}"></label>
 {% endfor %}</fieldset>
+<fieldset><legend>Product-specific rule (USMCA)</legend>
+<label>The good's HTS code <input name="hts" value="{{ args.get('hts', '') }}" placeholder="8402.90"></label>
+<label>Non-originating materials, one per line: code, US dollars, name (optional). Blank VNM above: their sum.
+<textarea name="materials" rows="4" cols="50" placeholder="7308.90, 3000, steel structure">{{ args.get('materials', '') }}</textarea></label>
+</fieldset>
 <fieldset><legend>Thresholds of the product-specific rule, % (blank: the agreement's usual one)</legend>
 {% set chosen = agreements.get(args.get('agreement')) or agreements['KORUS'] %}
 {% for method, usual in chosen.thresholds.items() %}<label>{{ method }} <input name="{{ field_name(method) }}" inputmode="decimal" value="{{ args.get(field_name(method), '') }}" placeholder="{{ '%g'|format(usual) }}"></label>
@@ -17,6 +22,25 @@
 {% if result.problem %}<div class="error" role="alert"><p>The good could not be scored: {{ result.problem }}</p></div>{% else %}
 <section aria-live="polite"><h2>Result</h2>
 {% if example %}<p class="note">This is an invented example. Change any field above.</p>{% endif %}
+{% if result.shift_note %}<p class="note">{{ result.shift_note }}</p>{% endif %}
+{% set shift = result.shift %}{% if shift %}
+<h3>Rule of origin of {{ dotted(shift.good) }} (USMCA Annex 4-B)</h3>
+{% if not shift.rules %}<p><strong>No rule of Annex 4-B was found for {{ dotted(shift.good) }}.</strong> The value content below is all this page can test.</p>{% else %}
+<p><strong>The good {{ verdicts[shift.verdict] }} the product-specific rule</strong> of {{ dotted(shift.good) }}{% if shift.verdict == 'meets' %}, so it originates under USMCA if it meets the chapter's other requirements (transport, records){% elif shift.verdict == 'fails' %}, so it does not originate under USMCA, whatever its value content by the usual thresholds below{% endif %}.</p>
+{% for rr in shift.rules %}{% set rule = rr.rule %}
+<h4>{{ rule.printed }}{% if rule.scope %}: {{ rule.scope }}{% endif %}</h4>
+<p class="note">{% if rule.rvc_role == 'none' %}A change of tariff classification only; no value content.{% elif rule.rvc_role == 'addition' %}Every way needs regional value content as well as what it names.{% else %}Regional value content is one way among others: any one way is enough.{% endif %} Chapter {{ rule.chapter|int }}: {{ rule.chapter_title }}.</p>
+<table><thead><tr><th>Way</th><th>The rule's words</th><th>What was found</th><th>Result</th></tr></thead><tbody>
+{% for r in rr.results %}<tr><td>{{ r.alternative.position }} of {{ rr.results|length }}</td><td><q>{{ r.alternative.text }}</q></td><td><ul>{% for line in r.lines %}<li>{{ line }}</li>{% endfor %}{% for line in r.caveats %}<li>{{ line }}</li>{% endfor %}</ul></td><td>{{ {'meets': 'met', 'fails': 'not met', 'unchecked': 'met, if the condition holds', 'unread': 'read by hand'}[r.status] }}</td></tr>
+{% endfor %}</tbody></table>
+{% if rule.note %}<p class="note">Note in the annex: <q>{{ rule.note }}</q></p>{% endif %}
+{% if rule.vehicle_note %}<p class="note">The annex adds: <q>If the good is for use in a vehicle of Chapter 87, the provisions of the Appendix to this Annex apply.</q> The Appendix is not applied here.</p>{% endif %}
+{% endfor %}
+{% if shift.item_rules %}<p class="note">The annex also prints rules for Party-specific tariff items of {{ dotted(shift.good[:6]) }}; which US lines they stand for is in a table of the annex this page does not read. If the good is one of them, that rule applies instead:</p>
+<ul>{% for rule in shift.item_rules %}<li>{{ rule.printed }}: <q>{{ rule.text }}</q></li>{% endfor %}</ul>{% endif %}
+{% endif %}
+<h3>Regional value content at the agreement's usual thresholds</h3>
+{% endif %}
 <p>{% if result.passing %}<strong>The good meets the value rule</strong> of {{ result.code }} by the {{ result.passing|join(' and the ') }} method{{ 's' if result.passing|length > 1 }}. The producer may use whichever allowed method passes.{% else %}<strong>The good does not meet the value rule</strong> of {{ result.code }} by any method scored here.{% endif %}</p>
 {{ chart|safe }}
 <table><thead><tr><th>Method</th><th>Formula with your figures</th><th class="num">Content</th><th class="num">Threshold</th><th>Passes</th><th>Room before the threshold</th></tr></thead><tbody>
@@ -30,5 +54,5 @@
 </ul>
 <p><a href="/export/origin.csv?{{ args|urlencode }}">Export the scores (CSV)</a></p></section>
 {% endif %}
-<p class="warn">A learning tool. The thresholds shown are the usual pair of each agreement; the product-specific rule of the good's tariff heading can set others, or ask for a change of tariff heading instead of a value test, or both. Rules on accumulation, de minimis non-originating content and automotive parts are not applied. Sources: {% for code, a in agreements.items() %}<a href="{{ a.source }}" rel="noopener">{{ code }} rules of origin</a>{{ ', ' if not loop.last }}{% endfor %}.</p>
+<p class="warn">A learning tool. The thresholds in the table are the usual pair of each agreement; the product-specific rule of the good's code can set others, or ask for a change of tariff classification instead of a value test, or both. Under USMCA, give the good's code and its materials to apply the rule of Annex 4-B with de minimis (Article 4.12, with the exclusions of Annex 4-A, matched by code only).{% if rules_source %} {{ rules_source.rules }} rules stored from <a href="{{ rules_source.url }}" rel="noopener">USMCA Chapter 4</a>, retrieved {{ rules_source.retrieved }}; {{ rules_source.alternatives - rules_source.parsed }} of their {{ rules_source.alternatives }} ways to qualify are quoted but not applied, because their words do not fit the pattern the program reads.{% endif %} Accumulation, the automotive Appendix, textile rules by weight, and the rules of KORUS and CAFTA-DR by code are not applied. Sources: {% for code, a in agreements.items() %}<a href="{{ a.source }}" rel="noopener">{{ code }} rules of origin</a>{{ ', ' if not loop.last }}{% endfor %}.</p>
 {% endblock %}

@@ -43,3 +43,47 @@ def test_the_export_matches_the_page(browser):
     assert [(r["method"], r["content_percent"], r["passes"]) for r in rows] == [
         ("transaction value", "55.0", "no"), ("net cost", "43.75", "no")]
     assert (rows[0]["material_counted"], float(rows[0]["margin_usd"])) == ("non-originating", -500.0)
+
+
+SHIFT = ("/origin?agreement=USMCA&hts=8402.90&value=10000&total_cost=9000&excluded_costs=1000"
+         "&materials=7308.90%2C+3000%2C+steel+structure%0A8402.90%2C+900%2C+boiler+part")
+
+
+def test_the_worked_shift_example_quotes_each_way_of_the_rule(browser):
+    html = browser.text(SHIFT)
+    assert "invented example" in html
+    assert "The good meets the product-specific rule</strong> of 8402.90" in html
+    assert "<q>A change to subheading 8402.90 from any other heading</q>" in html
+    assert "<q>No required change in tariff classification to subheading 8402.90, provided there is a regional" in html
+    # VNM is the sum of the materials, 3,900: the boiler part ($900, 9%) is saved by de minimis
+    assert "worth $900, 9.00% of the transaction value $10,000, no more than 10%" in html
+    assert "(TV - VNM) / TV = (10,000 - 3,900) / 10,000 = 61.00%, the rule asks 60%: met." in html
+
+
+def test_a_good_that_passes_on_value_but_fails_the_shift(browser):
+    html = browser.text("/origin?agreement=USMCA&hts=0405.10&value=10000&materials=0401.40%2C+500%2C+cream")
+    assert "The good does not meet the product-specific rule</strong> of 0405.10, so it does not originate" in html
+    assert "<q>A change to heading 04.05 from any other chapter, except from tariff item 1901.90.aa or 2106.90.dd.</q>" in html
+    assert "Annex 4-A (a) excludes it" in html
+    # the value table still shows 95% by transaction value, against the usual 60%
+    assert "95.00%" in html
+
+
+def test_the_export_adds_one_row_per_way_of_the_rule(browser):
+    rows = browser.rows("/export/origin.csv?" + SHIFT.split("?")[1])
+    shift = [r for r in rows if r["method"].startswith("rule 8402.90")]
+    assert [(r["method"], r["passes"]) for r in shift] == [
+        ("rule 8402.90, way 1 of 2", "meets"), ("rule 8402.90, way 2 of 2", "meets")]
+    assert shift[0]["formula"] == "A change to subheading 8402.90 from any other heading"
+    assert "De minimis" in shift[0]["findings"]
+
+
+def test_more_listed_materials_than_vnm_is_refused(browser):
+    html = browser.text("/origin?agreement=USMCA&hts=8402.90&value=10000&non_originating=100"
+                        "&materials=7308.90%2C+3000")
+    assert 'role="alert"' in html and "add up to 3,000, more than the non-originating materials (VNM) of 100" in html
+
+
+def test_a_code_under_another_agreement_is_not_used(browser):
+    html = browser.text("/origin?agreement=KORUS&hts=8402.90&value=100&non_originating=10")
+    assert "stored for USMCA only" in html and "Rule of origin of" not in html

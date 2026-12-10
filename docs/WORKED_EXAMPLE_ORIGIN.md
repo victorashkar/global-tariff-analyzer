@@ -1,7 +1,9 @@
 # Worked example: is the good made inside the agreement?
 
 The producer and its figures are invented. The thresholds are the usual pair of each agreement; the rule of a real
-good's tariff heading may set others. A test recomputes every percentage below with the program.
+good's tariff heading may set others. A test recomputes every percentage below with the program. Under USMCA the
+rule of the good's code may also ask for a change of tariff classification; that is worked by hand in
+[How it works, section 8](HOW_IT_WORKS.md).
 
 ## The good
 

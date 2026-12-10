@@ -464,6 +464,94 @@ only if enough of its value is regional (the regional value content). There are 
 Passing one allowed method is enough. The page also says how many more dollars of imported parts would still pass, or how many more regional ones build-up needs. A
 part of unknown origin counts as imported. [Worked by hand](WORKED_EXAMPLE_ORIGIN.md).
 
+### Rules of origin by change of tariff classification (USMCA)
+
+**The idea.** A good made in Mexico from Chinese steel is Mexican only if Mexico did enough to it. Most USMCA rules
+measure "enough" by the tariff code, not by dollars: every imported material must end up in a different part of
+the schedule than the good. The codes have levels, like an address:
+
+| Level | Digits | Example |
+|---|---|---|
+| chapter | 2 | 84, machinery |
+| heading | 4 | 84.02, steam boilers |
+| subheading | 6 | 8402.90, parts of steam boilers |
+
+"A change to subheading 8402.90 from any other heading" means each non-originating material must be classified in
+a heading other than 84.02. Steel of 7308.90 (heading 73.08) passes; a finished boiler part of 8402.90 bought in and
+fitted does not, because buying a part and selling it on is not making something new. "From any other chapter" is
+stricter (a different first two digits), "from any other subheading" looser. A rule can name codes a material may
+not come from ("except from heading 38.23"), or extra codes it may come from. Where a rule adds "provided there is a
+regional value content of not less than 60 percent", the good needs both. Where it says "or No required change in
+tariff classification ..., provided there is a regional value content", the value test is a second way in: either is
+enough. The page reads every rule of Annex 4-B as data (1,037 rules, `data/usmca/chapter4_annexes.txt`), picks the
+rule of the good's code (a subheading's own rule wins over the heading range around it), and tests each way the rule
+offers.
+
+**De minimis.** A small slip is forgiven: materials that fail the change are ignored if together they are worth no
+more than 10% of the good's transaction value (without international shipping) or of its total cost (Article
+4.12.1). Annex 4-A lists the exceptions, mostly farm goods: imported cream in butter, sugar in sugar, coffee in
+instant coffee, and for any good of chapters 1 to 27 a material of the good's own subheading. If every
+non-originating material together is 10% or less, the value test is not needed either (Article 4.12.3).
+
+**Worked by hand: boiler parts of 8402.90, made in Mexico.** The figures are invented; this is the example the
+page opens with its link "A worked USMCA example with a tariff shift". The good sells for $10,000; the producer's
+total cost is $9,000, of which $1,000 is promotion and royalties, so the net cost is $8,000. The non-originating
+materials are steel structure of 7308.90 ($3,000) and a boiler part of 8402.90 ($900): $3,900 in all.
+
+The rule, quoted on the page: "A change to subheading 8402.90 from any other heading; or No required change in
+tariff classification to subheading 8402.90, provided there is a regional value content of not less than: (a) 60
+percent where the transaction value method is used; or (b) 50 percent where the net cost method is used."
+
+| Way | Step | Working | Result |
+|---|---|---|---|
+| 1. change of heading | steel, 7308.90 | heading 73.08 is not 84.02 | makes the change |
+| | boiler part, 8402.90 | heading 84.02 is the good's own | fails |
+| | de minimis | $900 / $10,000 = 9.00%, at most 10%; Annex 4-A names no good of chapter 84 | ignored: way 1 met |
+| 2. value content | transaction value | (10,000 - 3,900) / 10,000 = 61.00% against 60% | met |
+| | net cost | (8,000 - 3,900) / 8,000 = 51.25% against 50% | met |
+
+Both ways pass; one is enough, so the part originates. Now change one figure at a time:
+
+- **The boiler part costs $1,100.** Way 1: $1,100 is 11% of $10,000, over the $1,000 de minimis allows, so it
+  fails. Way 2: (10,000 - 4,100) / 10,000 = 59%, short of 60%. The good does not originate.
+- **The steel costs $1,000 and the part $2,000.** Way 1 fails (20%). Way 2: (10,000 - 3,000) / 10,000 = 70%. The
+  good originates by value although it fails the shift.
+
+**Three more rules, by hand.**
+
+- *Passes on value, still does not originate.* Butter of 0405.10 made with $500 of imported cream (0401.40) and sold
+  for $10,000. The rule is "A change to heading 04.05 from any other chapter, except from tariff item 1901.90.aa or
+  2106.90.dd." Cream is chapter 4, like butter, so it fails. $500 is only 5%, but Annex 4-A (a) says de minimis does
+  not apply to "a non-originating material of heading 04.01 through 04.06 ... used in the production of a good of
+  heading 04.01 through 04.06". The rule offers no value test, so the butter does not originate, although its
+  content by transaction value is (10,000 - 500) / 10,000 = 95%.
+- *Blocked by an exception.* Margarine of 1517.10 with $1,500 of industrial fatty acids of 3823.19, sold for $10,000.
+  The rule of 15.01-15.18 is "from any other chapter, except from heading 38.23". The acids change chapter (38, not
+  15) but the exception catches them, and $1,500 is 15%, too much for de minimis. At $800 (8%) de minimis would save
+  them: Annex 4-A names margarine nowhere, and (k) reaches only materials of the good's own subheading.
+- *Shift and value both.* A motorboat of 8903.92, sold for $10,000 with a net cost of $8,000, from an imported engine
+  of 8407.21 ($3,000) and fittings of 7326.90 ($1,500). The rule is "A change to heading 89.03 from any other
+  heading, provided there is a regional value content of not less than 60% (transaction value) or 50% (net cost)".
+  Both materials change heading, but (10,000 - 4,500) / 10,000 = 55% and (8,000 - 4,500) / 8,000 = 43.75%: it fails.
+  With fittings of $500 it scores 65% and 56.25% and originates.
+
+`tests/test_tariff_shift.py` runs each of these cases through the program and checks the figures above.
+
+**How the rules became data.** `tariffatlas/sources/usmca.py` reads the annex text paragraph by paragraph. A
+paragraph that starts with a code or a range ("8402.90", "15.01-15.18") starts a rule; the sentences after it are
+split at "; or" into ways to qualify; each way is matched against a small grammar: "A change to ... from any other
+heading", "except from ...", "whether or not there is also a change from ...", "provided there is a regional value
+content of not less than ...". What it finds goes into three SQLite tables (`origin_rule`, `origin_alternative`,
+`origin_code`), and `origin_rules_for_code.sql` picks the narrowest rule holding a code. 178 of the 1,417 ways use
+words the grammar does not cover, such as materials described in words or "more than one of the following"; the
+page quotes them and says they must be read by hand, instead of guessing.
+
+**What the page does not do.** It trusts the code and the origin you give for each material. It does not apply
+accumulation (materials from Canada, Mexico or the US count as originating, so list only materials from outside),
+the automotive Appendix (the page says when a rule's footnote sends a vehicle part there), textile de minimis by
+weight (Chapter 6), conditions in words such as "at least 70 percent by weight" (quoted as conditions), or the rules
+of KORUS and CAFTA-DR by code.
+
 ## 9. US stocks: an event study
 
 Question: did an industry move differently from its usual link to the market when a tariff action was signed?
@@ -760,6 +848,9 @@ stored row. The map's sixth measure colours countries by the all-products overha
 - *Is first-sale valuation a loophole?* It is a rule from a 1992 court case, and the US still accepts it. The importer
   must prove the factory sale was at arm's length and the goods were meant for the US; many cannot, because the
   middleman will not show its purchase price.
+- *Can a good pass the value test and still not originate?* Yes. Most USMCA rules ask for a change of tariff
+  classification and no value test at all, like butter (04.05) from imported cream: 95% regional content, and still
+  not originating, because cream is in the same chapter and Annex 4-A keeps de minimis from forgiving it.
 - *Why does the origin page pass a good by one method and fail it by another?* The methods count different things as
   regional. The agreement lets the producer choose, so one pass is enough.
 - *If a tariff can help the importer, why not always use one?* The help needs sellers who cut their price, and the

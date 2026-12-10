@@ -140,3 +140,60 @@ CREATE TABLE deposit_rate (
     FOREIGN KEY (case_number, document_number) REFERENCES deposit_notice (case_number, document_number)
 );
 CREATE INDEX deposit_rate_case ON deposit_rate (case_number);
+
+-- USMCA product-specific rules of origin (Annex 4-B, Section B), as read by tariffatlas/sources/usmca.py.
+-- One row per printed rule: a code or a range of codes, and, where the annex splits a code's goods
+-- ("For a good of subheading 8408.20 for use in a heavy truck:"), one row per scope.
+CREATE TABLE origin_rule (
+    rule_id        INTEGER PRIMARY KEY,
+    first          TEXT NOT NULL,           -- digits of the first code: 0405, 840290, 190110aa
+    last           TEXT NOT NULL,           -- digits of the last code of the range (= first for one code)
+    level          TEXT NOT NULL,           -- heading, subheading or tariff item (Party-specific, letters)
+    chapter        TEXT NOT NULL,           -- 04
+    chapter_title  TEXT NOT NULL,
+    scope          TEXT NOT NULL,           -- '' or the words that limit the rule to some goods of the code
+    note           TEXT NOT NULL,           -- the annex's note on the rule, if any
+    vehicle_note   INTEGER NOT NULL,        -- 1 when a footnote sends goods for vehicles of chapter 87 to the Appendix
+    rule_text      TEXT NOT NULL,           -- the rule as printed
+    rvc_role       TEXT NOT NULL            -- none, addition (every way needs RVC) or alternative (some ways do)
+);
+
+-- The alternatives of a rule, joined by "or" in the annex. A good meets the rule when it meets any one.
+CREATE TABLE origin_alternative (
+    rule_id                INTEGER NOT NULL REFERENCES origin_rule (rule_id),
+    position               INTEGER NOT NULL,
+    alternative_text       TEXT NOT NULL,   -- quoted on the page
+    shift                  TEXT,            -- chapter, heading, subheading, tariff item, group; NULL: no change asked
+    within                 TEXT,            -- subheading, heading or group: materials may also come from within it
+    rvc_transaction_value  REAL,            -- percent; NULL when the alternative asks no value content
+    rvc_net_cost           REAL,
+    condition_text         TEXT NOT NULL,   -- a further condition this program does not check ('' if none)
+    applies_to             TEXT NOT NULL,   -- the target's words when they narrow the good ('' if none)
+    parsed                 INTEGER NOT NULL,-- 0: the words did not fit the grammar; quoted, not applied
+    PRIMARY KEY (rule_id, position)
+);
+
+-- Codes an alternative lets a material come from anyway (also) or forbids (except), as digit ranges.
+CREATE TABLE origin_code (
+    rule_id   INTEGER NOT NULL,
+    position  INTEGER NOT NULL,
+    role      TEXT NOT NULL,                -- also or except
+    low       TEXT NOT NULL,                -- 3823, 190190aa, 54 (a chapter)
+    high      TEXT NOT NULL,
+    FOREIGN KEY (rule_id, position) REFERENCES origin_alternative (rule_id, position)
+);
+CREATE INDEX origin_code_rule ON origin_code (rule_id, position);
+
+-- Annex 4-A: the non-originating materials de minimis (Article 4.12) cannot save, by the good they go into.
+-- Typed in from the annex (usmca_de_minimis.sql); each row quotes the subparagraph it comes from.
+-- An empty material range means any material; same_subheading = 1 limits the row to a material classified
+-- in the good's own subheading (subparagraph (k)).
+CREATE TABLE de_minimis_exception (
+    letter           TEXT NOT NULL,          -- (a) to (k)
+    material_low     TEXT NOT NULL,
+    material_high    TEXT NOT NULL,
+    good_low         TEXT NOT NULL,
+    good_high        TEXT NOT NULL,
+    same_subheading  INTEGER NOT NULL,
+    quote            TEXT NOT NULL
+);
