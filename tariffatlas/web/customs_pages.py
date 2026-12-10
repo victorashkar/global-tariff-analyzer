@@ -4,7 +4,7 @@ from urllib.parse import parse_qsl, urlencode
 from flask import Blueprint, Response, render_template, request
 from werkzeug.datastructures import MultiDict
 
-from .. import charts
+from .. import charts, history
 from ..customs import batch, drawback, fees, sourcing, stacking, valuation, versions
 from ..customs.reading import COLUMNS, ReadingError
 from ..paths import SYNTHETIC_SHIPMENTS
@@ -49,6 +49,25 @@ def kept_version(store, query, fields, result):
     except ReadingError as exc:
         return [], [], "The kept version cannot be assessed any more: %s" % " ".join(exc.problems)
     return versions.changed_inputs(kept_fields, fields), versions.compare(kept, result), None
+
+
+def schedule_changes(store, kept_on, result):
+    """(date kept, [history.Change], problem): changes recorded in the stored schedule since the version was
+    kept that can move this shipment's duty. Both versions are assessed on today's data, so a change in the
+    data shows only here, not in the line-by-line comparison."""
+    if not kept_on or result is None:
+        return None, [], None
+    try:
+        since = history.read_date(kept_on, "date the version was kept")
+    except history.DateError as exc:
+        return None, [], str(exc)
+    dates = store.history.dates()
+    if not dates or since >= dates[-1]:
+        return since, [], None
+    codes = {step.label.split(",")[0] for step in result.steps if step.part == "chapter 99"}
+    if result.entry.schedule is not None:
+        codes |= {result.entry.schedule.line.htsno, result.entry.schedule.rate_line.htsno}
+    return since, history.touching(store.history.changes_between(since, dates[-1]), codes, result.entry.origin), None
 
 
 def nearby_lines(store, result):
@@ -103,9 +122,11 @@ def customs_pages(store):
         except ReadingError as exc:
             problems = exc.problems
         refunds, refund_problem = drawback_claim(request.args, store, result)
-        current = urlencode([(k, v) for k, v in request.args.items(multi=True) if k != "kept"] if request.args
-                            else EXAMPLE)
+        current = urlencode([(k, v) for k, v in request.args.items(multi=True) if k not in ("kept", "kept_on")]
+                            if request.args else EXAMPLE)
         changed, changes, kept_problem = kept_version(store, request.args.get("kept"), fields, result)
+        kept_on, data_changes, data_problem = schedule_changes(store, request.args.get("kept_on"), result)
+        recorded = store.history.dates()
         nearby_prefix, nearby = nearby_lines(store, result)
         return render_template(
             "shipment.html", fields=fields, chosen=fields.get("product_lists", "").split(), problems=problems,
@@ -115,8 +136,10 @@ def customs_pages(store):
             places=sorted((c for c in store.countries.values() if c["iso3"] != "USA"), key=lambda c: c["name"]),
             refunds=refunds, refund_problem=refund_problem, current=current, changed=changed, changes=changes,
             kept_problem=kept_problem, kept=request.args.get("kept", ""), example=not request.args,
+            kept_on=kept_on, data_changes=data_changes, data_problem=data_problem,
+            latest_record=recorded[-1] if recorded else None,
             nearby=nearby, nearby_prefix=nearby_prefix,
-            nearby_query=urlencode([(k, v) for k, v in request.args.items(multi=True) if k not in ("kept", "hts")]),
+            nearby_query=urlencode([(k, v) for k, v in request.args.items(multi=True) if k not in ("kept", "kept_on", "hts")]),
             **headings_for(fields.get("origin", "").upper()))
 
     @pages.get("/export/shipment.csv")

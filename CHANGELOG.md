@@ -4,6 +4,13 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Each refresh is kept as dated history in `data/history/` (CSV written by a dbt project on DuckDB in
+  `warehouse/`), so an earlier day's schedule is no longer overwritten. A new page, What changed, takes two dates
+  and lists chapter 99 headings added, ended, re-rated, with a new status (linked to the Federal Register document
+  the status quotes) or naming other countries, and ordinary lines whose rate text changed, with a CSV export. A
+  kept shipment version now carries the date of its data and lists the recorded changes since then that can move
+  its duty. `python scripts/refresh.py history` records the history again; it needs
+  `pip install -r warehouse/requirements.txt`.
 - The exemption lists of US notes 50 and 52 to chapter 99 are read (10,877 entries). A shipment whose HTS code is on
   a list no longer pays the country-wide duty the list names, and the worksheet quotes the note and the entry. Lists
   with a condition (civil aircraft, pharmaceutical use, named articles, USMCA goods of Canada and Mexico) give a note
