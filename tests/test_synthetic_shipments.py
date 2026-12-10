@@ -29,3 +29,13 @@ def test_the_sample_tries_deposits_first_sales_and_informal_entries(store):
     assert any(r.part("deposit") for r in results)
     assert any(r.entry.sale.first_sale for r in results)
     assert any(r.entry.entry_type != "formal" for r in results)
+
+
+def test_the_sample_gives_codes_and_every_rate_comes_from_the_schedule(store):
+    header = stored().decode("utf-8").splitlines()[0].split(",")
+    assert "hts" in header and "rate" not in header
+    assessed, _ = batch.assess_file(store, stored())
+    assert all(a.result.entry.rate_from == "schedule" for a in assessed)
+    kinds = {a.result.entry.rate.kind for a in assessed}
+    assert kinds == {"free", "ad valorem", "specific", "compound"}
+    assert any(a.result.entry.schedule.inherited for a in assessed)
