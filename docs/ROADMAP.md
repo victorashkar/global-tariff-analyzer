@@ -10,7 +10,8 @@ its tests and its part of HOW_IT_WORKS.md.
   that their scenarios and diversion pages use the exemption lists instead of the coverage assumption. The DAG and
   the job are there; the run takes hours because of the throttle.
 - The annexes of long Federal Register documents, now cut at 24,000 characters.
-- WITS bound rates and the share of duty-free lines (the distance between bound and applied rates is room to raise them).
+- Bound rates by the 16 WITS product groups and a trade-weighted bound average. The public source gives simple
+  averages for three groups only; finer bindings need the WTO's tariff data by line.
 - Partner measures against the US from WTO notifications.
 
 ## 2. Shipments
@@ -44,6 +45,13 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+WITS bound rates and the share of duty-free lines: the WITS reader keeps the MFN and applied shares of duty-free
+lines by product group, and the bound simple average, the share of bound lines and the MFN average of the same year
+for all, manufactured and primary products (`data/wits/bound.csv`, World Bank indicators computed with WITS). A dbt
+staging model and the mart `binding_overhang` give bound minus applied per country and group, with a flag where
+lines are unbound or the averages are not comparable, and tests that no such group has an overhang; the bound
+columns and duty-free shares are in the WITS snapshot. The country page shows the overhang and the map has it as a
+sixth measure.
 Covered shares for every partner with trade by code, as a PySpark job in local mode
 (`tariffatlas/spark/covered_shares.py`): 6-digit trade split over 8-digit subheadings, the lists of notes 50 and 52
 joined by prefix, imports, listed and conditional dollars and the covered share per partner and WITS group in

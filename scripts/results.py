@@ -93,6 +93,30 @@ def scenario_section(store):
     print()
 
 
+def binding_section(store):
+    """Room under WTO bindings, all products, for the ten largest US suppliers of 2024 (IMF)."""
+    print("5. Binding overhang, all products: bound minus MFN simple average (WITS via World Bank WDI)")
+    suppliers = sorted((iso for iso in store.us_imports if iso not in ("WLD", "USA") and 2024 in store.us_imports[iso]),
+                       key=lambda iso: -store.us_imports[iso][2024])[:10]
+    for iso3 in suppliers:
+        rows = {r["product_group"]: r for r in store.bindings(iso3)}
+        row = rows.get("All Products")
+        if row is None:
+            print("   %s: no bound rate in the source" % store.name(iso3))
+        elif row["overhang"] is not None:
+            print("   %s, %d: bound %.2f%%, MFN %.2f%%, %.2f%% of lines bound -> overhang %.2f points" % (
+                store.name(iso3), row["year"], row["bound_simple"], row["mfn_simple"], row["bound_lines_share"],
+                row["overhang"]))
+        else:
+            print("   %s, %d: bound %.2f%%, MFN %.2f%%, %.2f%% of lines bound -> %s, no overhang" % (
+                store.name(iso3), row["year"], row["bound_simple"], row["mfn_simple"], row["bound_lines_share"],
+                row["binding"]))
+    judged = [r for iso in store.bound for r in store.bindings(iso) if r["product_group"] == "All Products"]
+    print("   All %d reporters with bound rates: %s" % (len(judged), ", ".join(
+        "%s %d" % (b, sum(r["binding"] == b for r in judged)) for b in ("fully bound", "partly bound", "not comparable"))))
+    print()
+
+
 def main():
     store = default_store()
     recorded_section(store)
@@ -100,6 +124,7 @@ def main():
     event_section()
     print()
     scenario_section(store)
+    binding_section(store)
 
 
 if __name__ == "__main__":

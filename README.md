@@ -39,9 +39,11 @@ chapter 99 duty, deposits, fees, drawback, regional value content) and the trade
 it was reached, line by line, and exports it as CSV; the shipment pages also export an Excel workbook whose
 lines are live formulas. The pages:
 
-- **Map:** five measures: MFN rate, applied rate, rate on US goods, ordinary US rate, and extra US country-wide duty. Countries without
-  a figure are hatched.
-- **Country page:** rates for 16 product groups, the chapter 99 headings that name the country with the document that
+- **Map:** six measures: MFN rate, applied rate, rate on US goods, ordinary US rate, extra US country-wide duty, and
+  the room a country has under its WTO bindings (bound minus applied MFN average). Countries without a figure are
+  hatched, with the reason on hover.
+- **Country page:** rates and the share of duty-free tariff lines for 16 product groups, the bound rates with the
+  binding overhang (or the reason there is none, such as unbound lines), the chapter 99 headings that name the country with the document that
   supports each status, a scenario form, uncertainty ranges and CSV exports. For Canada, Mexico, China, Germany, Vietnam,
   India, Japan and Korea the share of each group the duty reaches is its covered share: the exemption lists of US notes
   50 and 52 matched to their trade by code by a PySpark job. Other countries say that they use an assumed share.
@@ -89,7 +91,8 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 
 | Data | Source | Stored in |
 |---|---|---|
-| Applied and MFN rates, imports by product group | World Bank WITS | `data/wits` |
+| Applied and MFN rates, shares of duty-free lines, imports by product group | World Bank WITS | `data/wits/tariffs.csv` |
+| Bound rates (simple mean), share of lines bound, MFN simple mean of the same year | World Bank indicators computed with WITS from the WTO's IDB and CTS | `data/wits/bound.csv` |
 | Ordinary US rates, chapters 1 to 97 (26,246 lines) | USITC Harmonized Tariff Schedule | `data/hts/chapters.jsonl` |
 | Extra US duties, headings 9903 | USITC Harmonized Tariff Schedule | `data/hts/chapter99.json` |
 | Exemption lists of US notes 50 and 52 (10,877 entries) | USITC HTS, chapter 99 PDF | `data/hts/notes_50_52.txt` |
@@ -100,7 +103,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | US imports by partner, 2022 to 2025 | IMF International Trade in Goods (IMTS) | `data/imf` |
 | Covered share of each partner's US imports by product group | computed from the two rows above by a PySpark job | `data/comtrade/covered_shares.csv` |
 | Event-study results | computed from the Kenneth R. French data library | `data/markets` |
-| Dated history of the headings, ordinary rates and WITS averages | written from the files above by dbt | `data/history` |
+| Dated history of the headings, ordinary rates, WITS averages, duty-free shares and bound rates | written from the files above by dbt | `data/history` |
 
 Links, licences and retrieval dates are in [docs/DATA.md](docs/DATA.md); `data/manifest.json` records the link, date, record count and gaps of each. `data/programs.json` gives each tariff action a
 status; a test checks that its quote is in the stored document word for word. Raw French returns are not stored.
@@ -110,6 +113,7 @@ Download everything again (the WITS part takes a while because requests are spac
 ```
 .venv/bin/python scripts/refresh.py
 .venv/bin/python scripts/refresh.py hts fedreg     # only some
+.venv/bin/python scripts/refresh.py bound          # bound rates and binding coverage (9 World Bank series)
 .venv/bin/python scripts/refresh.py chapters       # HTS chapters 1 to 97, about 5 MB
 .venv/bin/python scripts/refresh.py notes          # US notes 50 and 52, from a 14 MB PDF (needs pypdf)
 .venv/bin/python scripts/refresh.py partners       # Comtrade's code for each partner
@@ -123,11 +127,14 @@ If a source fails, the stored copy stays and the script says so.
 **Dated history (`warehouse/`, `data/history/`).** After the schedule, the Federal Register or WITS is refreshed,
 `refresh.py` runs a dbt project on DuckDB, locally and with no account (`pip install -r warehouse/requirements.txt`
 first). Staging models read the stored files where they are: chapter 99 headings, `data/programs.json`, chapters
-1 to 97 and the WITS averages. Three dbt snapshots (check strategy) open a new period for a heading whenever its rate
-text, points, countries or status change, and likewise for an ordinary line's rate text and a WITS average; each
-period is dated from `data/manifest.json`, not by the clock. The model `changes_between` lists what changed between
-two dates. dbt tests check unique and not-null keys, the accepted statuses and rate kinds, and (a custom test) that
-every period starts before it ends and the periods of one heading never overlap. The snapshots are written to
+1 to 97, the WITS averages and duty-free shares, and the bound rates. Three dbt snapshots (check strategy) open a new
+period for a heading whenever its rate text, points, countries or status change, and likewise for an ordinary line's
+rate text and a WITS average, duty-free share or bound rate; each period is dated from `data/manifest.json`, not by
+the clock. The model `changes_between` lists what changed between two dates, and the mart `binding_overhang` gives
+each country's bound minus applied average by group, with a flag where lines are unbound. dbt tests check unique and
+not-null keys, the accepted statuses, rate kinds and binding flags, that shares lie between 0 and 100 and overhangs
+are 0 or more (a generic `within_range` test), that no partly bound group has an overhang (a singular test), and (a
+custom test) that every period starts before it ends and the periods of one heading never overlap. The snapshots are written to
 `data/history/*.csv`, so git keeps the history as text and the app reads it without dbt or DuckDB. To run it alone
 and print the changes between two dates:
 
@@ -260,7 +267,8 @@ under Results.
 | `recorded.py` | recorded US imports by partner: change and share between two years |
 | `model_check.py` | the every-origin model against recorded imports: rank correlation and direction |
 | `history.py` | the dated history in `data/history/`: the state on a date and the changes between two dates, in plain Python |
-| `../warehouse/` | the dbt project that writes that history: staging models, three snapshots, the `changes_between` model, tests |
+| `../warehouse/` | the dbt project that writes that history: staging models, three snapshots, the `changes_between` and `binding_overhang` models, tests |
+| `binding.py` | the binding overhang and its flags, the same rules as the dbt mart |
 | `events.py` | event study |
 | `significance.py`, `market_tests.py` | p-values, rank tests, corrections; the stored study put through them |
 | `retrieval.py`, `question.py`, `answers.py`, `chat.py` | BM25 search; reading a question; the cited answer lines; the question box, which picks the first rule that answers |
@@ -367,6 +375,17 @@ China, whose duty has no USMCA-style condition, the lists leave 57.0% to 72.3% o
 `.venv/bin/python scripts/results.py` (section 4). The range for Canada and Mexico is now mostly the USMCA question,
 which the schedule cannot answer; the share of trade really entered under USMCA would.
 
+**Room to retaliate under WTO bindings.** Of the ten largest US suppliers of 2024, only three have a measurable
+overhang across all products: Mexico 27.75 points (bound 34.99%, MFN 7.24%, 2022), China 2.52 (10.01% and 7.49%,
+2021) and Canada 1.77 (4.93% and 3.16%, 2021). Mexico is the one that could raise its tariffs a long way without
+breaking a WTO commitment. India (74.39% of lines bound), Vietnam (93.82%) and Korea (94.52%) have unbound lines, so
+no single figure is given; Germany and Ireland (the EU's schedule) and Japan have bound averages below their applied
+ones, which bindings forbid line by line, so the averages are not measured alike (most likely per-unit duties)
+and the room is not negative; Taiwan has no
+bound rate in the source. Over all 160 reporters with bound rates: 64 fully bound with an overhang, 65 partly bound,
+31 not comparable. Command: `.venv/bin/python scripts/results.py` (section 5); `tests/test_warehouse.py` and
+`tests/test_binding.py` check Mexico, Brazil and China by hand.
+
 **US industry stocks.** The event study on real returns found no reliable pattern: of 24 averages, the largest t was
 2.01, and about one in 24 passes 2 by chance. After either correction for 24 tests, none is below 5%.
 
@@ -406,6 +425,11 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 
 - WITS averages are from 2023 for most countries and older for some. They leave out chapter 99 duties and later retaliation.
 - Averages hide peaks inside a product group.
+- Bound rates are simple averages for three groups only (all, manufactured, primary products): no public source
+  without an account gives a trade-weighted bound average or bound rates by the 16 WITS groups. The overhang is given
+  only where at least 99 lines in 100 are bound and the bound average is not below the applied one; it is an
+  average, so single lines can have much more or no room. It is about the MFN ceiling; whether retaliation aimed at
+  one country is allowed is a separate WTO question it does not judge.
 - The exemption lists of US notes 50 and 52 are matched to trade only for the nine partners whose US imports by code
   are stored (Canada, Mexico, China, Germany, Vietnam, India, Japan, Korea and Taiwan; Taiwan has no WITS table, so
   it has no country scenario, only the diversion pages). For every other country the share of goods covered is
@@ -487,6 +511,12 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   would say the schedule changed on the day of the run, not the day it was downloaded. Taking every date from the manifest instead (by overriding
   `snapshot_get_time`), rebuilding the scratch database from the CSV files each time, and replacing a day's record
   when it is run again on that day made the history reproduce byte for byte, which CI now checks.
+- **Two averages of the same schedule need not be comparable.** My first rule for the binding overhang was
+  "bound average minus applied average, never below zero". The data said otherwise: on fully bound schedules the
+  bound average was below the applied one for 31 of the 160 reporters, the EU's and Japan's included, and
+  Switzerland's bound average is 0.0%. Applied rates above bindings would break WTO rules, so the gap was telling me
+  that the averages are not measured alike (most likely per-unit duties), not how much room there is. Flagging those rows instead of clipping them to
+  zero, and refusing a single figure where lines are unbound, kept the measure to what it can say.
 - **A list's own word for "open" is not a fact about the goods.** ITA's case list calls 1,214 cases open, but 307 of
   them have no notice whose scope names a code, and in a hand-checked sample most of those had no order at all, only an
   investigation. Reading the scopes also showed why the codes cannot settle coverage: 4011.20.1015 from China meets
