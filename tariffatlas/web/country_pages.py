@@ -72,6 +72,7 @@ def country_pages(store):
                                gdp=store.economy_figure(iso3, "gdp_usd"), release=store.release,
                                exports=store.economy_figure(iso3, "exports_usd"), manifest=store.manifest,
                                recorded=store.recorded_imports(iso3),
+                               bindings=store.bindings(iso3), bound_citation=store.bound_citation(),
                                documents=store.documents, is_us=iso3 == US, args=request.args)
 
     @pages.get("/api/country/<iso3>")
@@ -83,6 +84,7 @@ def country_pages(store):
             tables[view["key"]] = {"title": view["title"], "gap": view["gap"], "citation": view["citation"],
                                    "total": view["table"].total if view["table"] else None}
         return jsonify(iso3=iso3, name=place["name"], notes=store.notes(iso3), tables=tables,
+                       bindings=store.bindings(iso3),
                        country_wide=[{"htsno": h["htsno"], "kind": h["kind"], "points": h["points"],
                                       "program": h["program"]["name"], "citation": store.heading_citation(h)}
                                      for h in store.country_wide(iso3)])
@@ -94,11 +96,24 @@ def country_pages(store):
         for view in tables_for(iso3):
             for r in view["rows"]:
                 rows.append([view["title"], r["group"], r["import_kusd"], r["ahs_weighted"], r["ahs_simple"],
-                             r["mfn_weighted"], r["mfn_simple"], view["citation"]["period"],
+                             r["mfn_weighted"], r["mfn_simple"], r["mfn_duty_free_share"],
+                             r["ahs_duty_free_share"], view["citation"]["period"],
                              view["citation"]["url"], view["citation"]["retrieved"]])
         return csv_response("tariffs_%s.csv" % iso3, [
             "table", "product_group", "imports_thousand_usd", "applied_weighted_pct", "applied_simple_pct",
-            "mfn_weighted_pct", "mfn_simple_pct", "year", "source_url", "retrieved"], rows)
+            "mfn_weighted_pct", "mfn_simple_pct", "mfn_duty_free_lines_pct", "applied_duty_free_lines_pct", "year",
+            "source_url", "retrieved"], rows)
+
+    @pages.get("/export/bindings/<iso3>.csv")
+    def export_bindings(iso3):
+        iso3 = country_or_404(iso3)["iso3"]
+        citation = store.bound_citation()
+        rows = [[r["product_group"], r["year"], r["bound_simple"], r["mfn_simple"], r["bound_lines_share"],
+                 r["binding"], r["overhang"], r["why"] or "", citation["url"], citation["retrieved"]]
+                for r in store.bindings(iso3)]
+        return csv_response("bindings_%s.csv" % iso3, [
+            "product_group", "year", "bound_simple_pct", "mfn_simple_pct", "bound_lines_pct", "binding",
+            "overhang_points", "why_no_overhang", "source_url", "retrieved"], rows)
 
     @pages.get("/export/analysis/<iso3>.csv")
     def export_analysis(iso3):

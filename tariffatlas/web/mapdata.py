@@ -8,6 +8,8 @@ METRICS = {
     "on_us": {"label": "Applied tariff it charges on US goods (trade-weighted, %)", "unit": "%"},
     "us_on": {"label": "Ordinary US tariff on it, before chapter 99 (trade-weighted, %)", "unit": "%"},
     "us_extra": {"label": "US country-wide chapter 99 duty on it (headline points)", "unit": " pts"},
+    "overhang": {"label": "Room to raise tariffs under its WTO bindings: bound minus MFN simple average, all "
+                          "products (points)", "unit": " pts"},
 }
 
 
@@ -19,7 +21,21 @@ def _table_value(store, reporter, partner, field):
     return {"value": value, "period": str(table.year)}
 
 
+def _overhang(store, iso3):
+    rows = {r["product_group"]: r for r in store.bindings(iso3)}
+    row = rows.get("All Products")
+    if row is None:
+        return {"value": None, "why": "no bound rate in the World Bank's WITS series (not a WTO member, or no "
+                                      "schedule in the WTO's databases)"}
+    if row["overhang"] is None:
+        return {"value": None, "why": row["why"]}
+    return {"value": row["overhang"], "period": str(row["year"]),
+            "note": "bound %.2f%%, MFN %.2f%%" % (row["bound_simple"], row["mfn_simple"])}
+
+
 def value(store, metric, iso3):
+    if metric == "overhang":
+        return _overhang(store, iso3)
     if metric == "mfn":
         return _table_value(store, iso3, WORLD, "mfn_weighted")
     if metric == "applied":

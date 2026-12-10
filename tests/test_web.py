@@ -50,7 +50,7 @@ def test_two_country_wide_headings_are_both_disclosed(browser):
 
 
 def test_map_data_has_a_value_or_a_reason_for_every_country(client, store):
-    for metric in ("mfn", "applied", "on_us", "us_on", "us_extra"):
+    for metric in ("mfn", "applied", "on_us", "us_on", "us_extra", "overhang"):
         data = client.get("/api/map?metric=%s" % metric).get_json()
         assert len(data["countries"]) == len(store.countries)
         for c in data["countries"].values():
