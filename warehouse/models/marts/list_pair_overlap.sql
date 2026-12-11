@@ -11,22 +11,26 @@
 -- Shares are of the group's imports. A pair appears for a partner only when both headings reach it (the
 -- section 301 lists name China) and only for the groups where either list names some trade.
 --
--- What a good on both lists pays: the mart reads it from the headings' own text. A heading that begins
--- "Except as provided (for) in headings ..." or "Except for products described in headings ..." does not apply
--- to goods of the headings it names. So:
+-- What a good on both lists pays: the mart reads it from the headings' own text and from the notes. A heading
+-- that begins "Except as provided (for) in headings ..." or "Except for products described in headings ..."
+-- does not apply to goods of the headings it names; and a note that ends "... except that entries of <these
+-- goods> shall not be subject to:" lists the headings whose duties the goods of its list do not pay
+-- (stg_lists.not_subject_to; notes 33(a) and (f), 38(a) and (h), 39(a)). So:
 --
---   A names B among its exceptions        on_both = 'B only'    B's duty replaces A's on the overlap
---   B names A                             on_both = 'A only'
---   neither names the other               on_both = 'both add'  both are additive headings ("the duty provided
+--   B names A among its exceptions, or A's note says its goods are not subject to B
+--                                         on_both = 'A only'    only A's duty is charged on the overlap
+--   A names B among its exceptions, or B's note says its goods are not subject to A
+--                                         on_both = 'B only'
+--   neither                               on_both = 'both add'  both are additive headings ("the duty provided
 --                                                               in the applicable subheading + X%"), so the
 --                                                               overlap pays A's points plus B's
---   each names the other                  on_both = 'not settled'
+--   both directions, or a heading that is not additive          on_both = 'not settled'
 --
--- Nothing else is read: a rule set outside the heading text (in a proclamation, say) is not seen here.
+-- Nothing else is read: a rule set outside the schedule's text (in a proclamation, say) is not seen here.
 with live as (
     select
         l.heading, l.list_key, l.note, l.subdivision, l.what,
-        h.rate_kind, h.points, h.countries, h.program_id, h.status, h.description,
+        h.rate_kind, h.points, h.countries, h.program_id, h.status, h.description, l.not_subject_to,
         {{ regex_group('h.description',
                        '^Except[a-z ]* headings? ([0-9][0-9., ]*((and|or) [0-9][0-9., ]*)*)', 1) }} as excepted
     from {{ ref('stg_lists') }} as l
@@ -42,8 +46,10 @@ pairs as (
         a.rate_kind as rate_kind_a, b.rate_kind as rate_kind_b,
         a.points as points_a, b.points as points_b,
         a.countries as countries_a, b.countries as countries_b,
-        a.excepted like '%' || b.heading || '%' as a_excepts_b,
-        b.excepted like '%' || a.heading || '%' as b_excepts_a
+        coalesce(a.excepted like '%' || b.heading || '%', false) as a_excepts_b,
+        coalesce(b.excepted like '%' || a.heading || '%', false) as b_excepts_a,
+        {{ has_word('a.not_subject_to', 'b.heading') }} as a_not_subject_to_b,
+        {{ has_word('b.not_subject_to', 'a.heading') }} as b_not_subject_to_a
     from live as a
     join live as b on a.heading < b.heading
 ),
@@ -90,32 +96,52 @@ as_of as (
     from {{ source('stored', 'manifest') }}
 ),
 
+-- A group's imports from a partner do not depend on the pair, so they are summed once here instead of once per
+-- pair; the pair sums below then only walk the codes either list names (a code on neither adds 0 to every one of
+-- them). Joining every pair to every traded code ran DuckDB out of memory once the lists grew to 24.
+group_imports as (
+    select
+        t.partner, t.year, g.product_group, g.first_chapter,
+        {{ ordered_sum('t.value_usd', 't.hs6') }} as imports_usd
+    from {{ ref('stg_code_trade') }} as t
+    join {{ ref('wits_groups') }} as g on substr(t.hs6, 1, 2) between g.first_chapter and g.last_chapter
+    group by t.partner, t.year, g.product_group, g.first_chapter
+),
+
+pair_sums as (
+    select
+        r.heading_a, r.heading_b, r.partner, r.year, g.product_group,
+        {{ ordered_sum('t.value_usd * s.share_a', 't.hs6') }} as list_a_usd,
+        {{ ordered_sum('t.value_usd * s.share_b', 't.hs6') }} as list_b_usd,
+        {{ ordered_sum('t.value_usd * s.share_both', 't.hs6') }} as both_usd,
+        {{ ordered_sum('t.value_usd * s.share_union', 't.hs6') }} as union_usd,
+        count(distinct case when s.share_both > 0 then t.hs6 end) as codes_on_both
+    from reach as r
+    join code_shares as s on s.heading_a = r.heading_a and s.heading_b = r.heading_b
+    join {{ ref('stg_code_trade') }} as t on t.partner = r.partner and t.year = r.year and t.hs6 = s.hs6
+    join {{ ref('wits_groups') }} as g on substr(t.hs6, 1, 2) between g.first_chapter and g.last_chapter
+    group by r.heading_a, r.heading_b, r.partner, r.year, g.product_group
+),
+
 grouped as (
     select
         r.heading_a, r.heading_b, r.what_a, r.what_b, r.program_a, r.program_b, r.rate_kind_a, r.rate_kind_b,
-        r.points_a, r.points_b, r.a_excepts_b, r.b_excepts_a, r.partner, r.year, g.product_group, g.first_chapter,
-        {{ ordered_sum('t.value_usd', 't.hs6') }} as imports_usd,
-        {{ ordered_sum('t.value_usd * coalesce(s.share_a, 0)', 't.hs6') }} as list_a_usd,
-        {{ ordered_sum('t.value_usd * coalesce(s.share_b, 0)', 't.hs6') }} as list_b_usd,
-        {{ ordered_sum('t.value_usd * coalesce(s.share_both, 0)', 't.hs6') }} as both_usd,
-        {{ ordered_sum('t.value_usd * coalesce(s.share_union, 0)', 't.hs6') }} as union_usd,
-        count(distinct case when s.share_both > 0 then t.hs6 end) as codes_on_both
+        r.points_a, r.points_b, r.a_excepts_b, r.b_excepts_a, r.a_not_subject_to_b, r.b_not_subject_to_a,
+        r.partner, r.year, i.product_group, i.first_chapter, i.imports_usd,
+        p.list_a_usd, p.list_b_usd, p.both_usd, p.union_usd, p.codes_on_both
     from reach as r
-    join {{ ref('stg_code_trade') }} as t on t.partner = r.partner and t.year = r.year
-    join {{ ref('wits_groups') }} as g on substr(t.hs6, 1, 2) between g.first_chapter and g.last_chapter
-    left join code_shares as s on s.heading_a = r.heading_a and s.heading_b = r.heading_b and s.hs6 = t.hs6
-    group by r.heading_a, r.heading_b, r.what_a, r.what_b, r.program_a, r.program_b, r.rate_kind_a, r.rate_kind_b,
-             r.points_a, r.points_b, r.a_excepts_b, r.b_excepts_a, r.partner, r.year, g.product_group,
-             g.first_chapter
+    join pair_sums as p on p.heading_a = r.heading_a and p.heading_b = r.heading_b
+                       and p.partner = r.partner and p.year = r.year
+    join group_imports as i on i.partner = p.partner and i.year = p.year and i.product_group = p.product_group
 ),
 
 ruled as (
     select
         *,
         case
-            when a_excepts_b and b_excepts_a then 'not settled'
-            when a_excepts_b then 'B only'
-            when b_excepts_a then 'A only'
+            when (b_excepts_a or a_not_subject_to_b) and (a_excepts_b or b_not_subject_to_a) then 'not settled'
+            when b_excepts_a or a_not_subject_to_b then 'A only'
+            when a_excepts_b or b_not_subject_to_a then 'B only'
             when rate_kind_a = 'additive' and rate_kind_b = 'additive' then 'both add'
             else 'not settled'
         end as on_both
@@ -144,9 +170,15 @@ select
         when 'B only' then points_b
     end as on_both_points,
     case on_both
-        when 'both add' then 'neither heading''s text excepts the other; both add their points to the subheading''s duty'
-        when 'A only' then 'heading ' || heading_b || ' excepts heading ' || heading_a || ' in its own text'
-        when 'B only' then 'heading ' || heading_a || ' excepts heading ' || heading_b || ' in its own text'
+        when 'both add' then 'neither heading''s text or note excepts the other; both add their points to the subheading''s duty'
+        when 'A only' then case when b_excepts_a
+                                then 'heading ' || heading_b || ' excepts heading ' || heading_a || ' in its own text'
+                                else 'the note of heading ' || heading_a || ' says its goods are not subject to heading '
+                                     || heading_b end
+        when 'B only' then case when a_excepts_b
+                                then 'heading ' || heading_a || ' excepts heading ' || heading_b || ' in its own text'
+                                else 'the note of heading ' || heading_b || ' says its goods are not subject to heading '
+                                     || heading_a end
         else 'the two headings'' texts do not settle it'
     end as on_both_basis
 from ruled

@@ -5,7 +5,7 @@
     python scripts/refresh.py bound        WTO bound rates and binding coverage computed by WITS (data/wits/bound.csv)
     python scripts/refresh.py chapters     HTS chapters 1 to 97 (about 5 MB)
     python scripts/refresh.py notes        US notes 50 and 52 to chapter 99 (a 14 MB PDF), and from the same PDF the
-                                           code lists of the product-list duties (notes 16, 20 and 33)
+                                           code lists of the product-list duties (notes 16, 20, 31, 33, 37 to 40)
     python scripts/refresh.py partners     Comtrade's code for each partner (data/comtrade/partner_codes.csv)
     python scripts/refresh.py comtrade     US imports by 6-digit code from every partner (slow: see below)
     python scripts/refresh.py census       US imports from Canada and Mexico by 6-digit code, program claimed and
@@ -200,7 +200,7 @@ def refresh_chapters():
            release=release, licence="US government work")
 
 
-LIST_FIELDS = ["list_key", "heading", "note", "subdivision", "what", "quote"]
+LIST_FIELDS = ["list_key", "heading", "note", "subdivision", "what", "quote", "condition", "not_subject_to"]
 LIST_CODE_FIELDS = ["list_key", "heading", "title", "entry", "hts_prefix"]
 
 
@@ -222,25 +222,31 @@ def refresh_notes():
 
 
 def refresh_lists(full, release):
-    """The seven code lists behind the product-list headings (notes 16, 20 and 33; sources/list_notes.py): the
-    excerpt as text, and one row per code as CSV for the dbt project (the model stg_list_codes)."""
+    """The code lists behind the product-list headings (notes 16, 20, 31, 33 and 37 to 40; sources/list_notes.py):
+    the excerpt as text, one row per list (with the sentence that narrows it and the headings its goods are not
+    subject to) and one row per code as CSV for the dbt project (the models stg_lists and stg_list_codes)."""
     try:
         text = list_notes.excerpt(full)
         rows = list_notes.parse(text)
+        narrowed = list_notes.conditions(text)
+        apart = list_notes.not_subject_to(text)
     except list_notes.ListError as exc:
         raise http.FetchError("the product lists could not be read: %s" % exc)
     found = {r["list_key"] for r in rows}
-    if found != {key for key, *_ in list_notes.LISTS} or len(rows) < 5000:
+    if found != {key for key, *_ in list_notes.LISTS} or len(rows) < 10000:
         raise SystemExit("%d codes in %d lists; refusing to replace the stored files" % (len(rows), len(found)))
     what = {key: title for key, _, _, _, title, _, _ in list_notes.LISTS}
     lists = {r["list_key"]: dict(list_key=r["list_key"], heading=r["heading"], note=r["note"],
-                                 subdivision=r["subdivision"], what=what[r["list_key"]], quote=r["quote"])
+                                 subdivision=r["subdivision"], what=what[r["list_key"]], quote=r["quote"],
+                                 condition=narrowed.get(r["list_key"], ""),
+                                 not_subject_to=" ".join(apart.get(r["list_key"], [])))
              for r in rows}
     (DATA / "hts" / "notes_lists.txt").write_text(text, encoding="utf-8")
     write_csv(DATA / "hts" / "lists.csv", list(lists.values()), LIST_FIELDS)
     write_csv(DATA / "hts" / "list_codes.csv", [{k: r[k] for k in LIST_CODE_FIELDS} for r in rows], LIST_CODE_FIELDS)
     record("lists", source="USITC Harmonized Tariff Schedule, %s, chapter 99, code lists of US notes 16(c), 20(b), "
-                           "(d), (f) and (s) and 33(b) and (g)" % release["description"],
+                           "(d), (f) and (s), 31(b) to (j), 33(b) and (g), 37(b), (d) and (f), 38(b), (c) and (i), "
+                           "39(b) and 40(c)" % release["description"],
            url=notes.PDF_URL, files=["data/hts/notes_lists.txt", "data/hts/lists.csv", "data/hts/list_codes.csv"], records=len(rows),
            release=release, licence="US government work")
 

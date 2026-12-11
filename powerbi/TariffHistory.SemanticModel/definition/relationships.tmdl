@@ -28,6 +28,12 @@ relationship coverage_partner
 	fromColumn: scenario_list_coverage.partner
 	toColumn: tableau_countries.country_iso3
 
+/// The list slicer picks the heading of the coverage mart. The overlap mart has no relationship to the list
+/// dimension: its measures read the two headings picked and filter heading_a and heading_b themselves.
+relationship coverage_list
+	fromColumn: scenario_list_coverage.heading
+	toColumn: tableau_lists.heading
+
 relationship coverage_group
 	fromColumn: scenario_list_coverage.product_group
 	toColumn: tableau_product_groups.product_group

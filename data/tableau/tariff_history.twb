@@ -4,7 +4,9 @@
      this repository and checked by tests/test_tableau.py against the tables of the extract; it has not been
      opened in Tableau Desktop. The fact table "rates" is joined to its three dimensions, so a value of a
      dimension (a refresh's count of headings added, say) repeats on every fact row of its key: the third
-     sheet takes the MIN of those counts, which is the count itself, never their SUM. -->
+     sheet takes the MIN of those counts, which is the count itself, never their SUM. The second data source
+     joins the second fact, "list_coverage", to the list dimension "lists" and to the same countries and
+     product groups; its sheet divides summed dollars, never averages shares. -->
 <workbook original-version='18.1' source-build='2023.3.0' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
   <preferences>
     <preference name='ui.encoding.shelf.height' value='24' />
@@ -94,6 +96,79 @@
       <column caption='Headings ended' datatype='integer' name='[headings_ended]' role='measure' type='quantitative' />
       <column caption='Latest refresh' datatype='boolean' name='[Calculation_latest_refresh]' role='dimension' type='nominal'>
         <calculation class='tableau' formula='[refresh_date] = {FIXED : MAX([refresh_date])}' />
+      </column>
+    </datasource>
+    <datasource caption='List coverage' inline='true' name='federated.list_coverage' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='tariff_history.hyper' name='hyper.tariff_history'>
+            <connection authentication='auth-none' author-locale='en_US' class='hyper' dbname='tariff_history.hyper' default-settings='hyper' schema='Extract' sslmode='' username='tableau_internal_user' />
+          </named-connection>
+        </named-connections>
+        <relation join='inner' type='join'>
+          <clause type='join'>
+            <expression op='='>
+              <expression op='[list_coverage].[product_group]' />
+              <expression op='[product_groups].[product_group]' />
+            </expression>
+          </clause>
+          <relation join='inner' type='join'>
+            <clause type='join'>
+              <expression op='='>
+                <expression op='[list_coverage].[partner_iso3]' />
+                <expression op='[countries].[country_iso3]' />
+              </expression>
+            </clause>
+            <relation join='inner' type='join'>
+              <clause type='join'>
+                <expression op='='>
+                  <expression op='[list_coverage].[heading]' />
+                  <expression op='[lists].[heading]' />
+                </expression>
+              </clause>
+              <relation connection='hyper.tariff_history' name='list_coverage' table='[Extract].[list_coverage]' type='table' />
+              <relation connection='hyper.tariff_history' name='lists' table='[Extract].[lists]' type='table' />
+            </relation>
+            <relation connection='hyper.tariff_history' name='countries' table='[Extract].[countries]' type='table' />
+          </relation>
+          <relation connection='hyper.tariff_history' name='product_groups' table='[Extract].[product_groups]' type='table' />
+        </relation>
+        <cols>
+          <map key='[heading]' value='[list_coverage].[heading]' />
+          <map key='[partner_iso3]' value='[list_coverage].[partner_iso3]' />
+          <map key='[product_group]' value='[list_coverage].[product_group]' />
+          <map key='[as_of]' value='[list_coverage].[as_of]' />
+          <map key='[imports_usd]' value='[list_coverage].[imports_usd]' />
+          <map key='[covered_usd]' value='[list_coverage].[covered_usd]' />
+          <map key='[codes_named]' value='[list_coverage].[codes_named]' />
+          <map key='[what]' value='[lists].[what]' />
+          <map key='[note]' value='[lists].[note]' />
+          <map key='[legal_basis]' value='[lists].[legal_basis]' />
+          <map key='[status]' value='[lists].[status]' />
+          <map key='[points]' value='[lists].[points]' />
+          <map key='[has_condition]' value='[lists].[has_condition]' />
+          <map key='[country_name]' value='[countries].[country_name]' />
+          <map key='[group_kind]' value='[product_groups].[group_kind]' />
+        </cols>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='List heading' datatype='string' name='[heading]' role='dimension' type='nominal' />
+      <column caption='Partner' datatype='string' name='[partner_iso3]' role='dimension' type='nominal' />
+      <column caption='Product group' datatype='string' name='[product_group]' role='dimension' type='nominal' />
+      <column caption='Date of the inputs' datatype='date' name='[as_of]' role='dimension' type='ordinal' />
+      <column caption='US imports (USD)' datatype='real' name='[imports_usd]' role='measure' type='quantitative' />
+      <column caption='On the list (USD)' datatype='real' name='[covered_usd]' role='measure' type='quantitative' />
+      <column caption='Codes on the list' datatype='integer' name='[codes_named]' role='measure' type='quantitative' />
+      <column caption='Product list' datatype='string' name='[what]' role='dimension' type='nominal' />
+      <column caption='US note' datatype='string' name='[note]' role='dimension' type='nominal' />
+      <column caption='Legal basis' datatype='string' name='[legal_basis]' role='dimension' type='nominal' />
+      <column caption='Status' datatype='string' name='[status]' role='dimension' type='nominal' />
+      <column caption='Rate (points)' datatype='real' name='[points]' role='dimension' type='ordinal' />
+      <column caption='Narrowed by a condition' datatype='boolean' name='[has_condition]' role='dimension' type='nominal' />
+      <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
+      <column caption='Kind of group' datatype='string' name='[group_kind]' role='dimension' type='nominal' />
+      <column caption='Share on the list' datatype='real' name='[Calculation_listed_share]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([covered_usd]) / SUM([imports_usd])' />
       </column>
     </datasource>
   </datasources>
@@ -254,6 +329,56 @@
         <cols>[federated.tariff_history].[none:refreshed_on:ok]</cols>
       </table>
     </worksheet>
+    <worksheet name='Share of trade on each product list'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run>Share of each partner's US imports on each product list in force: dollars on the list over dollars imported</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='List coverage' name='federated.list_coverage' />
+          </datasources>
+          <datasource-dependencies datasource='federated.list_coverage'>
+            <column caption='Share on the list' datatype='real' name='[Calculation_listed_share]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='SUM([covered_usd]) / SUM([imports_usd])' />
+            </column>
+            <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
+            <column caption='Product list' datatype='string' name='[what]' role='dimension' type='nominal' />
+            <column caption='Status' datatype='string' name='[status]' role='dimension' type='nominal' />
+            <column-instance column='[Calculation_listed_share]' derivation='User' name='[usr:Calculation_listed_share:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[country_name]' derivation='None' name='[none:country_name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[what]' derivation='None' name='[none:what:nk]' pivot='key' type='nominal' />
+            <column-instance column='[status]' derivation='None' name='[none:status:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.list_coverage].[none:status:nk]'>
+            <groupfilter function='member' level='[none:status:nk]' member='&quot;in force&quot;' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <slices>
+            <column>[federated.list_coverage].[none:status:nk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Square' />
+            <encodings>
+              <color column='[federated.list_coverage].[usr:Calculation_listed_share:qk]' />
+              <text column='[federated.list_coverage].[usr:Calculation_listed_share:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.list_coverage].[none:what:nk]</rows>
+        <cols>[federated.list_coverage].[none:country_name:nk]</cols>
+      </table>
+    </worksheet>
   </worksheets>
   <windows source-height='30'>
     <window class='worksheet' maximized='true' name='Overhang by country and group'>
@@ -307,6 +432,28 @@
       </cards>
     </window>
     <window class='worksheet' name='Headings added or ended per refresh'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+    </window>
+    <window class='worksheet' name='Share of trade on each product list'>
       <cards>
         <edge name='left'>
           <strip size='160'>

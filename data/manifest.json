@@ -245,15 +245,15 @@
    "data/hts/list_codes.csv"
   ],
   "licence": "US government work",
-  "records": 10430,
+  "records": 11214,
   "release": {
    "description": "2026 HTS Revision 24",
    "name": "2026HTSRev24",
    "start": "2026-12-07",
    "title": "Revision 24 (2026)"
   },
-  "retrieved": "2026-12-10",
-  "source": "USITC Harmonized Tariff Schedule, 2026 HTS Revision 24, chapter 99, code lists of US notes 16(c), 20(b), (d), (f) and (s) and 33(b) and (g)",
+  "retrieved": "2026-12-11",
+  "source": "USITC Harmonized Tariff Schedule, 2026 HTS Revision 24, chapter 99, code lists of US notes 16(c), 20(b), (d), (f) and (s), 31(b) to (j), 33(b) and (g), 37(b), (d) and (f), 38(b), (c) and (i), 39(b) and 40(c)",
   "url": "https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099"
  },
  "notes": {

@@ -145,8 +145,9 @@ def list_part(store, iso3, heading, heading_points=None, country_wide=None):
 def list_pair(store, iso3, first, second):
     """Two product-list parts at once: the second part, chosen with list_part, beside the first, and their
     overlap (store.list_overlap, from the dbt mart list_pair_overlap). The pair carries what a good on both
-    lists pays: both rates added, or the rate of the heading whose text the other excepts; where the two texts
-    do not settle it, the larger rate, said so on the page."""
+    lists pays: both rates added, or the rate of one heading alone when the other's text excepts it or its own
+    note says its goods are not subject to the other; where the texts and notes do not settle it, the larger
+    rate, said so on the page."""
     if second["heading"] == first["heading"]:
         raise ValueError("Choose two different product lists.")
     overlap = store.list_overlap(iso3, first["heading"], second["heading"])
@@ -312,7 +313,7 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=
     """Scenario for one country. points=None uses the live country-wide heading. list_heading adds a
     product-list part: that heading's duty (list_points, or the heading's own rate) on the listed share of
     each group only. second_list adds a second list at its heading's own rate: the trade on both lists pays the
-    two duties as the headings' texts combine them (list_pair)."""
+    two duties as the headings' texts and notes combine them (list_pair)."""
     heading, kind, points, basis = starting_duty(store, iso3, points)
     wide = default_heading(store, iso3)
     part = list_part(store, iso3, list_heading, list_points, wide) if list_heading and iso3 != US else None

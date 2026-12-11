@@ -22,11 +22,13 @@ with traded_codes as (
     select hs6 from {{ ref('stg_census_imports') }}
 ),
 
+-- A subheading is any 8-digit prefix of a line of 8 or 10 digits: the schedule prints a subheading with a single
+-- statistical line as that line alone ("8101.94.00.00", no row "8101.94.00"), as tariffatlas/sql/exempt_trade.sql
+-- also reads it. (Until December 2026 only rows of 8 digits counted, which left 8,052 such subheadings out.)
 subheadings as (
-    select t.code as sub8, substr(t.code, 1, 6) as hs6
+    select distinct substr(t.code, 1, 8) as sub8, substr(t.code, 1, 6) as hs6
     from {{ ref('stg_tariff_lines') }} as t
     join traded_codes as c on c.hs6 = substr(t.code, 1, 6)
-    where t.digits = 8
 ),
 
 subheading_counts as (

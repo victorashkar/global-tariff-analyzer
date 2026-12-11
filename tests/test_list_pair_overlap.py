@@ -23,7 +23,9 @@ the line 7326.90.86.88 weighs 1/2 * 1/4 = 1/8, and it is on both lists (A names 
     Plastic or Rubber (401110 $600)                             imports 600
         on A    0        on B 300      on both 0        A only 0    B only 300      union 300
 
-Neither heading's text excepts the other, so on the overlap both add: 50 + 25 = 75 points.
+In this made-up schedule neither heading's text excepts the other and lists.csv gives neither list a heading its
+goods are not subject to, so on the overlap both add: 50 + 25 = 75 points. (The real note 33(f) says auto parts
+"shall not be subject to" heading 9903.82.02; the test with parts_apart reads it like that.)
 """
 import csv
 import json
@@ -68,7 +70,7 @@ CODES = [("16c", "9903.82.02", "(iii) Articles of steel", "7208"),
          ("33g", "9903.94.05", "(g) Parts", "4011.10.10")]
 
 
-def write_refresh(folder, metals=METALS, parts=PARTS):
+def write_refresh(folder, metals=METALS, parts=PARTS, parts_apart=""):
     (folder / "hts").mkdir(parents=True)
     (folder / "wits").mkdir()
     (folder / "comtrade").mkdir()
@@ -87,9 +89,9 @@ def write_refresh(folder, metals=METALS, parts=PARTS):
                     "general": "Free" if len(code) == 10 else "", "special": "", "other": ""}) + "\n"
         for code in LINES))
     (folder / "hts" / "lists.csv").write_text(
-        "list_key,heading,note,subdivision,what,quote\n"
-        "16c,9903.82.02,16,(c)(i)-(v),Articles of steel,Headings 9903.82.02 apply to the following lists.\n"
-        "33g,9903.94.05,33,(g),Parts of passenger vehicles,Heading 9903.94.05 applies to parts.\n")
+        "list_key,heading,note,subdivision,what,quote,condition,not_subject_to\n"
+        "16c,9903.82.02,16,(c)(i)-(v),Articles of steel,Headings 9903.82.02 apply to the following lists.,,\n"
+        "33g,9903.94.05,33,(g),Parts of passenger vehicles,Heading 9903.94.05 applies to parts.,,%s\n" % parts_apart)
     (folder / "hts" / "list_codes.csv").write_text("list_key,heading,title,entry,hts_prefix\n" + "".join(
         "%s,%s,%s,%s,%s\n" % (key, heading, title, entry, entry.replace(".", ""))
         for key, heading, title, entry in CODES))
@@ -153,7 +155,7 @@ def test_two_additive_headings_that_do_not_except_each_other_add_on_the_overlap(
     assert (row["heading_a"], row["heading_b"], row["points_a"], row["points_b"]) == (
         "9903.82.02", "9903.94.05", "50.0", "25.0")
     assert (row["on_both"], row["on_both_points"]) == ("both add", "75.0")
-    assert "neither heading's text excepts the other" in row["on_both_basis"]
+    assert "neither heading's text or note excepts the other" in row["on_both_basis"]
 
 
 def test_a_heading_whose_text_excepts_the_other_list_gives_way_to_it(tmp_path):
@@ -163,6 +165,14 @@ def test_a_heading_whose_text_excepts_the_other_list_gives_way_to_it(tmp_path):
     assert (row["on_both"], row["on_both_points"]) == ("A only", "50.0")
     assert row["on_both_basis"] == "heading 9903.94.05 excepts heading 9903.82.02 in its own text"
     assert row["both_usd"] == "100.0"                       # the dollars do not depend on the rule
+
+
+def test_a_list_whose_note_says_its_goods_are_not_subject_to_the_other_pays_only_its_own_duty(tmp_path):
+    # Note 33(f): auto parts "shall not be subject to" the metals duty of heading 9903.82.02 (stg_lists.not_subject_to).
+    row = build(tmp_path, parts_apart="9903.01.01 9903.82.02 9903.82.04")["Metals"]
+    assert (row["on_both"], row["on_both_points"]) == ("B only", "25.0")
+    assert row["on_both_basis"] == "the note of heading 9903.94.05 says its goods are not subject to heading 9903.82.02"
+    assert row["both_usd"] == "100.0"
 
 
 def test_two_headings_that_except_each_other_are_not_settled(tmp_path):
@@ -208,9 +218,9 @@ def test_three_listed_slices_by_hand():
 
 def test_the_store_turns_the_marts_a_and_b_into_the_order_the_lists_were_chosen_in(store):
     with (DATA / "history" / "list_pair_overlap.csv").open() as handle:
-        row = next(r for r in csv.DictReader(handle) if (r["partner"], r["heading_a"], r["heading_b"],
-                                                         r["product_group"]) == ("MEX", "9903.82.02", "9903.94.05",
-                                                                                 "Metals"))
+        row = next(r for r in csv.DictReader(handle) if (r["as_of"], r["partner"], r["heading_a"], r["heading_b"],
+                                                         r["product_group"]) == ("2026-12-11", "MEX", "9903.82.02",
+                                                                                 "9903.94.05", "Metals"))
     ab = store.list_overlap("MEX", "9903.82.02", "9903.94.05")["groups"]["Metals"]
     ba = store.list_overlap("MEX", "9903.94.05", "9903.82.02")["groups"]["Metals"]
     assert ab["first_only_usd"] == ba["second_only_usd"] == float(row["a_only_usd"])
@@ -219,23 +229,29 @@ def test_the_store_turns_the_marts_a_and_b_into_the_order_the_lists_were_chosen_
     assert store.list_overlap("DEU", "9903.82.02", "9903.88.01") is None    # list 1 names China only
 
 
-def test_a_country_scenario_with_two_lists_charges_the_stacked_rate_on_the_overlap(store):
+def test_a_country_scenario_with_two_lists_charges_the_rule_of_the_notes_on_the_overlap(store):
     from tariffatlas import analysis
     result = analysis.analyse(store, "MEX", list_heading="9903.82.02", second_list="9903.94.05", draws=100)
     pair = result["list_pair"]
-    assert (pair["on_both"], result["second_part"]["heading"]) == ("both add", "9903.94.05")
+    # Note 33(f): auto parts "shall not be subject to" the metals duty, so a steel auto part pays 25 points only.
+    assert (pair["on_both"], result["second_part"]["heading"]) == ("second only", "9903.94.05")
     metals = next(g for g in result["imports"]["groups"] if g["group"] == "Metals")
     shares = store.list_overlap("MEX", "9903.82.02", "9903.94.05")["groups"]["Metals"]
     assert (metals["first_only_share"], metals["second_only_share"], metals["both_share"]) == (
         shares["first_only_share"], shares["second_only_share"], shares["both_share"])
-    assert (metals["list_points"], metals["second_points"], metals["both_points"]) == (50.0, 25.0, 75.0)
-    assert metals["list_slices"][2] == (shares["both_share"], 0.75, pair["stacks"])
+    assert (metals["list_points"], metals["second_points"], metals["both_points"]) == (50.0, 25.0, 25.0)
+    assert metals["list_slices"][2] == (shares["both_share"], 0.25, pair["stacks"])
     # The trade on either list is the union, not the sum of the two lists.
     one = analysis.analyse(store, "MEX", list_heading="9903.82.02", draws=100)
     alone = next(g for g in one["imports"]["groups"] if g["group"] == "Metals")["list_share"]
     assert metals["list_share"] == pytest.approx(alone + shares["second_only_share"])
     summary = result["list_summary"]
     assert summary["counted_twice"] - summary["listed_trade"] == pytest.approx(summary["both_trade"])
+    # Steel and the section 301 list 3 on China: no text or note excepts either, so both add, 50 + 25 points.
+    china = analysis.analyse(store, "CHN", list_heading="9903.82.02", second_list="9903.88.03", draws=100)
+    assert china["list_pair"]["on_both"] == "both add"
+    metals = next(g for g in china["imports"]["groups"] if g["group"] == "Metals")
+    assert (metals["list_points"], metals["second_points"], metals["both_points"]) == (50.0, 25.0, 75.0)
 
 
 def test_the_country_page_cites_both_headings_and_the_rule_on_the_overlap(browser):
@@ -243,10 +259,30 @@ def test_the_country_page_cites_both_headings_and_the_rule_on_the_overlap(browse
     pair = page[page.index('id="list-pair"'):]
     assert 'href="https://hts.usitc.gov/search?query=9903.82.02"' in pair
     assert 'href="https://hts.usitc.gov/search?query=9903.94.05"' in pair
-    assert "50 + 25 = 75 points" in pair and "list_pair_overlap.csv" in pair
+    assert "heading 9903.94.05's 25 points only: the note of heading 9903.94.05 says its goods are not subject to " \
+        "heading 9903.82.02" in pair and "list_pair_overlap.csv" in pair
     assert '<option value="9903.94.05" selected>' in page
     same = browser.text("/country/MEX?list=9903.82.02&list2=9903.82.02")
     assert "Choose two different product lists." in same
     rows = browser.rows("/export/analysis/MEX.csv?list=9903.82.02&list2=9903.94.05")
     metals = next(r for r in rows if r["side"] == "imports" and r["product_group"] == "Metals")
-    assert (metals["second_list_heading"], metals["both_points"]) == ("9903.94.05", "75.0")
+    assert (metals["second_list_heading"], metals["both_points"]) == ("9903.94.05", "25.0")
+    china = browser.text("/country/CHN?list=9903.82.02&list2=9903.88.03")
+    assert "50 + 25 = 75 points" in china[china.index('id="list-pair"'):]
+
+
+def test_mexicos_steel_springs_on_the_metals_and_car_parts_lists_pay_the_car_parts_duty_only():
+    """The worked example of HOW_IT_WORKS.md, section 18: 7320.10 (leaf springs, $463,641,396) is on both lists
+    whole; of 7320.20 (coil springs, $201,124,464) the car parts list names one of two subheadings. Note 33(f) says car
+    parts "shall not be subject to" heading 9903.82.02, so the $564,203,628 on both pays 25 points, not 75."""
+    with (DATA / "comtrade" / "us_imports_hs6.csv").open() as handle:
+        trade = {r["hs6"]: int(r["value_usd"]) for r in csv.DictReader(handle) if r["partner"] == "MEX"}
+    assert (trade["732010"], trade["732020"]) == (463641396, 201124464)
+    with (DATA / "history" / "list_pair_overlap.csv").open() as handle:
+        row = next(r for r in csv.DictReader(handle) if (r["as_of"], r["partner"], r["heading_a"], r["heading_b"],
+                                                         r["product_group"]) == ("2026-12-11", "MEX", "9903.82.02",
+                                                                                 "9903.94.05", "Metals"))
+    assert float(row["both_usd"]) == 463641396 + 201124464 / 2 == 564203628
+    assert (row["codes_on_both"], row["on_both"], row["on_both_points"]) == ("2", "B only", "25.0")
+    assert row["on_both_basis"] == "the note of heading 9903.94.05 says its goods are not subject to heading 9903.82.02"
+    assert (round(564203628 * 0.75), round(564203628 * 0.25)) == (423152721, 141050907)

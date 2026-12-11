@@ -13,7 +13,8 @@ scripts/refresh.py calls `record` after every refresh. The steps:
 3. `dbt run-operation export_history` writes the snapshots back to data/history/*.csv, with the marts
    scenario_list_coverage and list_pair_overlap kept by the date of their inputs.
 4. The command line (and scripts/refresh.py) also writes the tables of the Power BI model in powerbi/ that are
-   not in data/history/ to data/powerbi/*.csv: the Tableau star schema and the date table powerbi_dates.
+   not in data/history/ to data/powerbi/*.csv: the Tableau star schema, its list dimension tableau_lists and
+   the date table powerbi_dates.
 
 The web app reads those CSV files with tariffatlas/history.py and needs neither dbt nor DuckDB.
 """
@@ -36,6 +37,7 @@ POWERBI_TABLES = {
     "tableau_countries": ["country_iso3"],
     "tableau_product_groups": ["product_group"],
     "tableau_refreshes": ["refreshed_on"],
+    "tableau_lists": ["heading"],
     "powerbi_dates": ["calendar_date"],
 }
 

@@ -8,6 +8,7 @@ ref table tableau_rates
 ref table tableau_countries
 ref table tableau_product_groups
 ref table tableau_refreshes
+ref table tableau_lists
 ref table powerbi_dates
 ref table scenario_list_coverage
 ref table list_pair_overlap

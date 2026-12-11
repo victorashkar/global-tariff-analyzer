@@ -84,7 +84,7 @@ def test_the_model_lists_every_table_and_parameter_it_defines(model):
     assert sorted(name for kind, name in model.refs if kind == "table") == sorted(model.tables)
     assert sorted(name for kind, name in model.refs if kind == "expression") == sorted(model.expressions)
     assert set(model.tables) == {"tableau_rates", "tableau_countries", "tableau_product_groups", "tableau_refreshes",
-                                 "powerbi_dates", "scenario_list_coverage", "list_pair_overlap", "Scenario duty",
+                                 "tableau_lists", "powerbi_dates", "scenario_list_coverage", "list_pair_overlap", "Scenario duty",
                                  "Compare from"}
     assert model.properties["model"].get("discourageImplicitMeasures") is True
 
@@ -114,7 +114,7 @@ def test_a_measure_name_is_not_also_a_column_name(model):
 
 def test_each_imported_table_reads_a_csv_whose_header_is_its_columns_in_order(model):
     imported = [t for t in model.tables.values() if next(iter(t.partitions.values()))["kind"] == "m"]
-    assert len(imported) == 7
+    assert len(imported) == 8
     for table in imported:
         path = csv_file(table)
         assert path is not None and path.exists(), table.name
@@ -155,7 +155,7 @@ def test_every_relationship_is_many_to_one_on_a_key_dbt_tests_unique(model):
     models = dbt_models()
     files = {name: read_csv(csv_file(table)) for name, table in model.tables.items() if csv_file(table)}
     active = {}
-    assert len(model.relationships) == 9
+    assert len(model.relationships) == 10
     for name, relationship in model.relationships.items():
         many_table, many_column = relationship["fromColumn"].split(".")
         one_table, one_column = relationship["toColumn"].split(".")
@@ -175,6 +175,23 @@ def test_every_relationship_is_many_to_one_on_a_key_dbt_tests_unique(model):
             active[pair] = name
     # The country dimension filters the fact by its reporter; the partner relationship stays off.
     assert model.relationships["rates_partner"]["isActive"] == "false"
+
+
+def test_the_list_dimension_is_keyed_on_heading_and_filters_the_coverage_mart_only(model):
+    lists = model.tables["tableau_lists"]
+    assert lists.columns["heading"].get("isKey") is True
+    assert ("tableau_lists", "heading") in dbt_unique_keys()
+    assert {name: r for name, r in model.relationships.items() if "tableau_lists" in r["toColumn"]} == {
+        "coverage_list": {"fromColumn": "scenario_list_coverage.heading", "toColumn": "tableau_lists.heading"}}
+    rows = read_csv(csv_file(lists))
+    assert len(rows) == 24 and len({r["heading"] for r in rows}) == 24
+    chips = next(r for r in rows if r["heading"] == "9903.79.01")
+    assert (chips["note"], chips["codes"], chips["has_condition"], chips["points"]) == ("39", "3", "true", "25.0")
+    # No measure is written for one list: the overlap measures read the two headings picked on the dimension.
+    measures = {name: m["expression"] for table in model.tables.values() for name, m in table.measures.items()}
+    assert not [name for name in measures if re.search(r"9903\.\d\d\.\d\d", name + measures[name])]
+    for name in ("Overlap share of imports (%)", "Overlap share of list A (%)"):
+        assert "COUNTROWS ( Picked ) = 2" in measures[name] and "MIN ( tableau_lists[heading] )" in measures[name]
 
 
 def test_the_date_table_has_every_day_from_the_first_to_the_last_refresh(model):
@@ -234,6 +251,7 @@ def test_each_page_shows_what_the_issue_asks_for():
     assert ("duty_slicer", "Scenario duty", "Scenario duty") in by_page["coverage"] and kinds["duty_slicer"] == "slicer"
     assert ("coverage_matrix", "scenario_list_coverage", "Covered share (%)") in by_page["coverage"]
     assert ("overlap_matrix", "list_pair_overlap", "Overlap share of imports (%)") in by_page["coverage"]
+    assert ("list_slicer", "tableau_lists", "what") in by_page["coverage"] and kinds["list_slicer"] == "slicer"
     assert ("refresh_slicer", "tableau_refreshes", "refreshed_on") in by_page["what_changed"]
     assert ("compare_slicer", "Compare from", "Compare from") in by_page["what_changed"]
     assert ("cause_table", "scenario_list_coverage", "Heading behind the change") in by_page["what_changed"]
@@ -347,9 +365,14 @@ class Rules:
     def overlap_date(self, end=None):
         return max((r["as_of"] for r in self.overlap if end is None or r["as_of"] <= end), default=None)
 
-    def overlap_share(self, view, of="imports_usd", end=None):
-        """'Overlap share of imports (%)' (of imports_usd) and 'Overlap share of list A (%)' (of list_a_usd)."""
-        if not (self.one(view, "heading_a") and self.one(view, "heading_b")):
+    def overlap_share(self, view, of="imports_usd", end=None, picked=None):
+        """'Overlap share of imports (%)' (of imports_usd) and 'Overlap share of list A (%)' (of list_a_usd).
+        picked: the headings picked on the list slicer (tableau_lists). With exactly two, the pair is theirs, the
+        lower as A; otherwise the one heading_a and heading_b in view, or None (BLANK)."""
+        if picked is not None and len(set(picked)) == 2:
+            a, b = sorted(set(picked))
+            view = [r for r in view if (r["heading_a"], r["heading_b"]) == (a, b)]
+        elif not (self.one(view, "heading_a") and self.one(view, "heading_b")):
             return None
         both, base = self.summed(view, "both_usd", self.overlap_date(end)), self.summed(view, of, self.overlap_date(end))
         return both / base * 100 if both is not None and base else None
@@ -418,7 +441,7 @@ def test_covered_share_matches_the_app_for_canada_mexico_and_china_by_group(rule
             app = sum(g["covered_usd"] for g in part["groups"].values()) / \
                 sum(g["imports_usd"] for g in part["groups"].values()) * 100
             assert rules.covered_share(whole) == pytest.approx(app, abs=CLOSE)
-    assert compared == 13 * 16          # 13 headings reach the three partners, each over 16 groups
+    assert compared == 45 * 16          # 11 live headings reach Canada, 11 Mexico, 23 China; each over 16 groups
 
 
 def test_listed_duty_and_the_scenario_duty_match_the_apps_scenario_by_group(rules, store):
@@ -440,7 +463,7 @@ def test_listed_duty_and_the_scenario_duty_match_the_apps_scenario_by_group(rule
                 assert rules.scenario_trade_weighted(view, 40) == pytest.approx(app, abs=CLOSE)
                 assert rules.scenario_usd(view, 40) == pytest.approx(own["groups"][group]["covered_usd"] * 0.40, abs=0.01)
                 compared += 1
-    assert compared == 13 * 16
+    assert compared == 45 * 16
 
 
 def test_overlap_shares_match_the_app_for_canada_mexico_and_china_by_group(rules, store):
@@ -457,7 +480,7 @@ def test_overlap_shares_match_the_app_for_canada_mexico_and_china_by_group(rules
                     assert rules.overlap_share(view, "list_a_usd") == pytest.approx(row["both_usd"] / on_a * 100,
                                                                                     abs=CLOSE)
                 compared += 1
-    assert compared == 12 + 12 + 217    # the mart's rows for Canada, Mexico and China
+    assert compared == 186 + 186 + 1505    # the mart's rows of 2026-12-11 for Canada, Mexico and China
 
 
 def test_overhang_matches_the_app_for_canada_mexico_and_china_by_group(rules, store):
@@ -510,14 +533,20 @@ def test_with_one_coverage_date_recorded_there_is_no_change_to_show(rules, store
     # Compared with itself, the latest refresh shows a change of 0 and so no heading behind it.
     latest = datetime.date(2026, 12, 10)
     view = rules.view(rules.coverage, partner={"CHN"}, product_group={"Metals"}, heading={"9903.88.03"})
-    assert rules.listed_duty_change(view, since=latest) == 0
+    assert rules.listed_duty_change(view, end=latest, since=latest) == 0
+    # With no refresh chosen the measures read the newest coverage date, 2026-12-11. Its rows were built after
+    # the fix of December 2026 (int_list_units counts a subheading printed only as its 10-digit line), so against
+    # 2026-12-10 China's metals carry 3.15 points more of list 3's 25 points (54.06% of the group on the list
+    # instead of 41.47%: 0.12590 x 25 = 3.15).
+    assert round(rules.listed_duty_change(view, since=latest), 2) == 3.15
 
 
 def test_the_change_and_the_heading_behind_it_on_a_hand_made_earlier_date(rules):
     """A made-up earlier record (as_of 2026-12-09, not data): China's coverage as committed, except heading
     9903.88.15 at 15 points instead of 7.5. Between 2026-12-09 and 2026-12-10 that heading's duty on China's
     Hides and Skins falls by its covered share times 7.5 points, and it is the heading named for the group."""
-    china = [r for r in read_csv(DATA / "history" / "scenario_list_coverage.csv") if r["partner"] == "CHN"]
+    china = [r for r in read_csv(DATA / "history" / "scenario_list_coverage.csv")
+             if r["partner"] == "CHN" and r["as_of"] == "2026-12-10"]
     earlier = [dict(r, as_of="2026-12-09", points="15.0" if r["heading"] == "9903.88.15" else r["points"])
                for r in china]
     made = Rules(china + earlier, [], [], read_csv(EXPORTS / "tableau_refreshes.csv"))
@@ -535,24 +564,48 @@ def test_the_change_and_the_heading_behind_it_on_a_hand_made_earlier_date(rules)
 
 def test_one_group_worked_by_hand(rules):
     """Mexico, Metals, heading 9903.82.02 (articles of aluminum, steel and copper, 50 points). From the committed
-    row: $10,509,925,456.07 of $18,698,720,738.00 imported is on the list.
+    row of 2026-12-11: $10,843,900,974.04 of $18,698,720,738.00 imported is on the list.
 
-        covered share  = 10,509,925,456.07 / 18,698,720,738.00 = 0.56206655 -> 56.21 %
-        listed duty    = 0.56206655 * 50 points                             = 28.10 points
-        scenario 25    = 0.56206655 * 25 points                             = 14.05 points
+        covered share  = 10,843,900,974.04 / 18,698,720,738.00 = 0.579927425 -> 57.99 %
+        listed duty    = 0.579927425 * 50 points                             = 29.00 points
+        scenario 25    = 0.579927425 * 25 points                             = 14.50 points
     """
     view = rules.view(rules.coverage, partner={"MEX"}, product_group={"Metals"}, heading={"9903.82.02"})
-    assert rules.imports(view) == 18698720738.00 and rules.covered(view) == 10509925456.07
-    assert round(rules.covered_share(view), 2) == 56.21
-    assert round(rules.listed_duty(view), 2) == 28.10
-    assert round(rules.scenario_trade_weighted(view), 2) == 14.05
+    assert rules.imports(view) == 18698720738.00 and rules.covered(view) == 10843900974.04
+    assert round(rules.covered_share(view), 2) == 57.99
+    assert round(rules.listed_duty(view), 2) == 29.00
+    assert round(rules.scenario_trade_weighted(view), 2) == 14.50
     assert rules.scenario_duty() == 25
     # Mexico's other 15 groups have nothing on this list, so over all 16 the share is the same dollars over
-    # Mexico's whole imports, not the average of 56.21 and fifteen zeros.
+    # Mexico's whole imports, not the average of 57.99 and fifteen zeros.
     whole = rules.view(rules.coverage, partner={"MEX"}, heading={"9903.82.02"})
     assert round(rules.imports(whole) / 1e9, 2) == 469.14
-    assert round(rules.covered_share(whole), 2) == round(10509925456.07 / 469138086335.00 * 100, 2) == 2.24
-    assert round(56.206655 / 16, 2) == 3.51
+    assert round(rules.covered_share(whole), 2) == round(10843900974.04 / 469138086335.00 * 100, 2) == 2.31
+    assert round(57.9927425 / 16, 2) == 3.62
+
+
+def test_two_lists_picked_on_the_list_slicer_give_the_apps_overlap_for_a_new_pair(rules, store):
+    """China, truck parts (9903.74.08, note 38(i)) and steel, aluminum and copper (9903.82.02, note 16): the slicer
+    picks the two lists, in either order, and the measure reads the pair from them with no measure of its own."""
+    app = store.list_overlap("CHN", "9903.82.02", "9903.74.08")
+    assert app["on_both"] == "second only"      # note 38(h)(1): truck parts are not subject to heading 9903.82.02
+    compared = 0
+    for group, row in app["groups"].items():
+        view = rules.view(rules.overlap, partner={"CHN"}, product_group={group})
+        for picked in (["9903.82.02", "9903.74.08"], ["9903.74.08", "9903.82.02"]):
+            assert rules.overlap_share(view, picked=picked) == pytest.approx(row["both_share"] * 100, abs=CLOSE)
+        on_a = row["second_only_usd"] + row["both_usd"]                   # A is 9903.74.08, the lower number
+        if on_a:
+            assert rules.overlap_share(view, "list_a_usd", picked=["9903.82.02", "9903.74.08"]) == \
+                pytest.approx(row["both_usd"] / on_a * 100, abs=CLOSE)
+        compared += 1
+    assert compared == len(app["groups"]) >= 2
+    whole = rules.view(rules.overlap, partner={"CHN"})
+    assert rules.overlap_share(whole, picked=["9903.74.08"]) is None            # one list picked, many pairs
+    metals = next(r for r in rules.view(whole, product_group={"Metals"})
+                  if (r["heading_a"], r["heading_b"]) == ("9903.74.08", "9903.82.02") and r["as_of"] == rules.overlap_date())
+    assert rules.overlap_share(rules.view(whole, product_group={"Metals"}), picked=["9903.74.08", "9903.82.02"]) == \
+        pytest.approx(metals["both_usd"] / metals["imports_usd"] * 100)
 
 
 def test_an_average_of_shares_would_be_a_different_and_wrong_figure(rules):
@@ -561,13 +614,13 @@ def test_an_average_of_shares_would_be_a_different_and_wrong_figure(rules):
     view = rules.view(rules.coverage, partner={"CHN"}, heading={"9903.88.03"})
     weighted = rules.covered_share(view)
     average = sum(float(r["covered_share"]) for r in view) / len(view) * 100
-    assert (round(weighted, 2), round(average, 2)) == (20.46, 31.29)
+    assert (round(weighted, 2), round(average, 2)) == (24.17, 36.48)
 
 
 def test_measures_with_more_than_one_heading_or_pair_in_view_are_blank(rules):
     """Each heading's rows repeat its group's imports, so adding two headings would count the imports twice."""
     view = rules.view(rules.coverage, partner={"CAN"}, product_group={"Metals"})
-    assert len({r["heading"] for r in view}) == 3
+    assert len({r["heading"] for r in view}) == 11
     assert rules.covered_share(view) is None and rules.listed_duty(view) is None and rules.imports(view) is None
     assert rules.overlap_share(rules.view(rules.overlap, partner={"CAN"})) is None
 

@@ -43,9 +43,12 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
 4. `warehouse/`: a dbt project on DuckDB, run by `scripts/refresh.py`, that keeps dated snapshots of the
    headings, ordinary rates and WITS averages in `data/history/` as CSV; `history.py` reads them for the app. Its
    mart `scenario_list_coverage` gives the share of each partner's trade by group on each product list (US notes
-   16, 20 and 33), which the country scenario applies to a list duty; the mart `list_pair_overlap` splits each pair
+   16, 20, 31, 33 and 37 to 40; 24 lists, each with its note's narrowing condition and the headings its goods are
+   "not subject to"), which the country scenario applies to a list duty; the mart `list_pair_overlap` splits each pair
    of lists into the trade on A only, B only and both, unit by unit on the same split (`int_list_units`), for a
-   scenario with two lists. The mart `usmca_claimed_share` gives, per WITS group, the share of Canada's and
+   scenario with two lists, and settles what a good on both pays from the headings' "Except as provided in" clauses
+   and the notes' "not subject to" lists (`A only`, `B only`, `both add` or `not settled`). The Tableau star and the
+   Power BI model take the lists as a dimension keyed on the heading, so one overlap measure serves any pair. The mart `usmca_claimed_share` gives, per WITS group, the share of Canada's and
    Mexico's US imports entered free with a USMCA claim (Census, by code, program indicator and rate provision,
    read by `sources/census.py` from the monthly import files), on all trade and off each list on the same split;
    their country scenarios use it in place of the assumed share that meets the USMCA condition. The macros of

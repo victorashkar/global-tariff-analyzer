@@ -2710,3 +2710,464 @@ table read from left to right]
 9705.10.009704.00.009703.90.009703.10.00
 9705.31.009705.29.009705.22.009705.21.00
 9706.90.009706.10.009705.39.00
+== 37b 9903.76.01 note 37(b) ==
+(b) The rates of duty set forth in heading 9903.76.01 apply to all imported softwood timber and lumber products, as specified
+in subdivision (a) to this note, that are classified under the provisions of the HTSUS listed in this subdivision:
+4403.22.014403.21.014403.11.00
+4403.25.014403.24.014403.23.01
+4406.11.004403.99.014403.26.01
+4407.12.004407.11.004406.91.00
+4407.19.004407.14.004407.13.00
+== 37d 9903.76.02 note 37(d) ==
+(d) The rates of duty set forth in headings 9903.76.02, 9903.76.20, 9903.76.21, 9903.76.22, 9903.76.23, and 9903.76.24
+apply to all imported upholstered wooden furniture products, such as couches, sofas and chairs, as specified in subdivisions
+(c), (h), (i), (j), (l), and (m) to this note, that are classified under the following provisions of the HTSUS:
+9401.61.4011
+9401.61.4031
+9401.61.6011
+9401.61.6031
+== 37f 9903.76.03 note 37(f) ==
+(f) Except for as provided by heading 9903.76.04, the rates of duty set forth in headings 9903.76.03, 9903.76.20, 9903.76.21,
+9903.76.22, 9903.76.23, and 9903.76.24 apply to all imported completed kitchen cabinets and vanities and parts of kitchen
+cabinets and vanities, as specified in subdivisions (e), (h), (i), (j), (l), and (m) to this note, and that are classified under the
+provisions of the HTSUS listed in this subdivision:
+9403.40.9060
+9403.60.8093
+9403.91.0080
+== 38b 9903.74.01 note 38(b) ==
+(b) The rate of duty set forth in heading 9903.74.01 applies to imported products classifiable in the provisions of the HTSUS
+enumerated in this subdivision:
+8701.24.008701.23.008701.22.008701.21.00
+8704.22.118704.10.508704.10.108701.29.00
+8704.42.008704.32.018704.23.018704.22.51
+8704.90.018704.60.008704.52.008704.43.00
+8706.00.05208706.00.038705.90.00808705.40.00
+8709.11.008706.00.508706.00.258706.00.0575
+8709.19.00
+== 38c 9903.74.02 note 38(c) ==
+(c) Heading 9903.74.02 applies to buses and other vehicles that are classifiable in the provisions of the HTSUS enumerated
+in this subdivision:
+8702.20.618702.20.318702.10.618702.10.31
+8702.40.618702.40.318702.30.618702.30.31
+8702.90.618702.90.31
+== 38i 9903.74.08 note 38(i) ==
+(i) Subject to a manufacturer’s import adjustment offset amount that may be determined by the Secretary of Commerce under
+Proclamation 10984 of October 17, 2025 (90 FR 48451), the rates of duty set forth in heading 9903.74.08 applies to parts
+of medium- and heavy-duty vehicles classifiable in the provisions of the HTSUS enumerated in this subdivision:
+4009.42.00204009.32.00204009.22.00204009.12.0020
+4011.20.10354011.20.10254011.20.10154011.10.50
+4013.10.004012.20.604012.19.804012.19.40
+7009.10.007007.21.517007.21.11104016.99.6010
+7320.20.107320.10.907320.10.607320.10.30
+8302.30.608302.30.308302.10.308301.20.00
+8407.34.448407.34.258407.34.188407.34.14
+8409.91.10408408.20.208407.34.558407.34.48
+8413.91.108413.30.908413.30.108409.99.1040
+8414.59.65408414.59.308414.30.80308413.91.9010
+8421.32.008421.23.008415.20.008414.80.05
+8482.10.108431.10.00908426.91.008425.49.00
+8482.20.00308482.20.00208482.10.50488482.10.5044
+8482.20.00818482.20.00708482.20.00618482.20.0040
+8501.32.208483.10.108482.50.008482.40.00
+8501.33.308501.33.20808501.32.618501.32.5540
+8501.34.618501.34.308501.33.618501.33.40
+8501.40.608501.40.508501.40.408501.40.20
+8501.51.608501.51.508501.51.408501.51.20
+8507.90.408507.10.008501.52.80408501.52.40
+8511.40.008511.30.008511.20.008511.10.00
+8511.90.608511.80.608511.80.208511.50.00
+8512.40.208512.30.008512.20.408512.20.20
+8512.90.708512.90.608512.90.208512.40.40
+8527.21.258527.21.158525.60.10108519.81.20
+8536.41.00058527.29.808527.29.408527.21.40
+8706.00.038544.30.008539.10.00508539.10.0010
+8707.90.50208706.00.258706.00.158706.00.05
+8708.10.308707.90.50908707.90.50808707.90.5060
+8708.29.158708.22.008708.21.008708.10.60
+8708.30.508708.30.10108708.29.518708.29.25
+8708.40.608708.40.508708.40.308708.40.11
+8708.50.318708.40.758708.40.708708.40.65
+8708.50.818708.50.758708.50.658708.50.61
+8708.50.938708.50.918708.50.898708.50.85
+8708.70.258708.70.058708.50.998708.50.95
+8708.80.138708.70.608708.70.458708.70.35
+8708.80.658708.80.608708.80.558708.80.16
+8708.91.758708.91.708708.91.658708.91.50
+8708.94.108708.93.758708.93.608708.92.65
+8708.94.758708.94.708708.94.658708.94.50
+8708.99.038708.95.208708.95.158708.95.05
+8708.99.318708.99.278708.99.238708.99.06
+8708.99.558708.99.538708.99.48508708.99.41
+9029.10.808709.90.008708.99.688708.99.58
+9401.20.009029.20.4080
+== 39b 9903.79.01 note 39(b) ==
+(b) For the purposes of this note, “semiconductor articles” refers to imported products meeting certain technical parameters
+and that are classifiable in the provisions of the HTSUS enumerated in this subdivision:
+8471.50
+8471.80
+8473.30
+== 40c 9903.04.60 note 40(c) ==
+(c) The headings provided in subdivision (a) of this note and the defined terms of this subdivision apply to articles that are
+classifiable in the following provisions of the HTSUS:
+2922.19.09102921.49.43002921.49.38002918.99.3000
+2922.50.14002922.49.26002922.29.27002922.19.0990
+2928.00.30002925.29.20002924.29.62502922.50.2500
+2933.19.35002932.20.20002931.90.22002930.90.9235
+2933.39.41002933.29.45002933.29.20002933.19.4500
+2933.59.46002933.59.36002933.59.21002933.49.2600
+2933.79.85002933.79.08002933.59.59002933.59.5300
+2933.99.61002933.99.55902933.99.53002933.99.4600
+2933.99.90002933.99.75002933.99.70002933.99.6500
+2934.99.47202934.99.30002934.30.27002934.30.2300
+2935.90.48002934.99.47902934.99.47402934.99.4730
+2937.19.00002937.12.00002937.11.00002935.90.6000
+2937.23.10502937.23.10102937.22.00902937.22.0010
+2937.29.90402937.23.50502937.23.50202937.23.5010
+2937.90.45002937.50.00002937.29.90952937.29.9050
+2939.19.20002939.11.00002938.90.00002937.90.9000
+2941.90.30302941.90.10502941.10.50002939.19.5000
+2942.00.05002941.90.50902941.90.50302941.90.3090
+3002.14.00103002.13.00903002.13.00103002.12.0040
+3002.41.00003002.15.00913002.15.00113002.14.0090
+3002.59.00003002.51.00003002.49.00503002.42.0000
+3003.20.00003002.90.52503002.90.52203002.90.1000
+3003.49.00003003.39.50003003.39.10003003.31.0000
+3003.90.01903003.90.01803003.90.01403003.90.0120
+3004.20.00423004.20.00103004.10.50103004.10.1010
+3004.20.00783004.20.00743004.20.00733004.20.0058
+3004.32.00203004.31.00903004.31.00103004.20.0085
+3004.39.00803004.39.00153004.39.00103004.32.0080
+3004.49.00203004.49.00103004.49.00053004.41.0000
+3004.49.00603004.49.00503004.49.00403004.49.0030
+3004.90.92013004.90.10003004.50.50053004.49.0070
+3004.90.92113004.90.92103004.90.92083004.90.9206
+3004.90.92173004.90.92163004.90.92153004.90.9212
+3004.90.92433004.90.92363004.90.92263004.90.9218
+3004.90.92523004.90.92513004.90.92493004.90.9246
+3004.90.92673004.90.92633004.90.92603004.90.9253
+3004.90.92733004.90.92713004.90.92703004.90.9268
+3004.90.9276
+== 31b 9903.91.01 note 31(b) ==
+(b) Heading 9903.91.01 applies to products of China that are classified in the 8-digit subheadings, or described in the 10-digit
+statistical reporting numbers, enumerated in this subdivision, effective with respect to goods entered for consumption, or
+withdrawn from warehouse for consumption, on or after 12:01 a.m. eastern daylight time on September 27, 2024:
+[Compiler's note: Numbers (1) through (4) have been deleted. See 89 Fed. Reg. 76581. HTS subheadings were
+numbered in the implementing notice as numbers (5) through (352), inclusive, but are not numbered herein for
+technical reasons. Numbers are listed from left to right rather than vertically.]
+2608.00.002606.00.002605.00.002602.00.00
+2841.80.002825.90.302611.00.602610.00.00
+2844.44.002844.43.002844.42.002844.41.00
+7202.93.807202.93.407202.60.002849.90.30
+7207.12.007207.11.007206.90.007206.10.00
+7208.10.307208.10.157207.20.007207.19.00
+7208.26.007208.25.607208.25.307208.10.60
+7208.38.007208.37.007208.36.007208.27.00
+7208.51.007208.40.607208.40.307208.39.00
+7208.90.007208.54.007208.53.007208.52.00
+7209.18.157209.17.007209.16.007209.15.00
+7209.26.007209.25.007209.18.607209.18.25
+7210.11.007209.90.007209.28.007209.27.00
+7210.41.007210.30.007210.20.007210.12.00
+7210.69.007210.61.007210.50.007210.49.00
+7210.90.607210.90.107210.70.607210.70.30
+7211.19.157211.14.007211.13.007210.90.90
+7211.19.607211.19.457211.19.307211.19.20
+7211.23.307211.23.207211.23.157211.19.75
+7211.29.457211.29.207211.23.607211.23.45
+7212.20.007212.10.007211.90.007211.29.60
+7212.40.107212.30.507212.30.307212.30.10
+7213.10.007212.60.007212.50.007212.40.50
+7213.91.607213.91.457213.91.307213.20.00
+7214.91.007214.30.007214.20.007213.99.00
+7215.90.107215.50.007215.10.007214.99.00
+7216.21.007216.10.007215.90.507215.90.30
+7216.33.007216.32.007216.31.007216.22.00
+7217.10.107216.99.007216.50.007216.40.00
+7217.10.607217.10.507217.10.307217.10.20
+7217.20.157217.10.907217.10.807217.10.70
+7217.20.757217.20.607217.20.457217.20.30
+7217.30.757217.30.607217.30.307217.30.15
+7218.91.007218.10.007217.90.507217.90.10
+7219.13.007219.12.007219.11.007218.99.00
+7219.23.007219.22.007219.21.007219.14.00
+7219.33.007219.32.007219.31.007219.24.00
+7220.12.107219.90.007219.35.007219.34.00
+7220.20.707220.20.607220.20.107220.12.50
+7222.11.007221.00.007220.90.007220.20.80
+7222.40.307222.30.007222.20.007222.19.00
+7223.00.907223.00.507223.00.107222.40.60
+7225.19.007225.11.007224.90.007224.10.00
+7225.30.707225.30.517225.30.307225.30.11
+7225.40.707225.40.517225.40.307225.40.11
+7225.50.807225.50.707225.50.607225.50.11
+7226.11.107225.99.007225.92.007225.91.00
+7226.20.007226.19.907226.19.107226.11.90
+7226.91.507226.91.257226.91.157226.91.05
+7226.92.307226.92.107226.91.807226.91.70
+7226.99.017226.92.807226.92.707226.92.50
+7227.90.207227.90.107227.20.007227.10.00
+7228.30.407228.20.507228.20.107227.90.60
+7228.50.107228.40.007228.30.807228.30.60
+7228.60.807228.60.607228.60.107228.50.50
+7229.90.107229.20.007228.70.607228.70.30
+7302.10.107301.10.007229.90.907229.90.50
+7302.90.907302.90.107302.40.007302.10.50
+7304.22.007304.19.507304.19.107304.11.00
+7304.24.407304.24.307304.23.607304.23.30
+7304.29.317304.29.207304.29.107304.24.60
+7304.31.307304.29.617304.29.507304.29.41
+7304.51.107304.49.007304.39.007304.31.60
+7304.59.607304.59.207304.59.107304.51.50
+7305.11.107304.90.707304.90.107304.59.80
+7305.19.107305.12.507305.12.107305.11.50
+7305.20.607305.20.407305.20.207305.19.50
+7305.31.607305.31.407305.31.207305.20.80
+7305.90.507305.90.107305.39.507305.39.10
+7306.21.307306.19.517306.19.107306.11.00
+7306.29.207306.29.107306.21.807306.21.40
+7306.29.817306.29.607306.29.417306.29.31
+7306.40.107306.30.507306.30.307306.30.10
+7306.50.507306.50.307306.50.107306.40.50
+7306.61.707306.61.507306.61.307306.61.10
+7306.90.107306.69.707306.69.307306.69.10
+7601.20.307601.10.607601.10.307306.90.50
+7604.10.307604.10.107601.20.907601.20.60
+7604.29.307604.29.107604.21.007604.10.50
+7605.21.007605.19.007605.11.007604.29.50
+7606.12.307606.11.607606.11.307605.29.00
+7606.92.307606.91.607606.91.307606.12.60
+7607.11.907607.11.607607.11.307606.92.60
+7608.20.007608.10.007607.20.107607.19.60
+7901.12.507901.12.107901.11.007609.00.00
+8101.10.008001.20.008001.10.007901.20.00
+8507.90.408112.92.308112.21.008103.20.00
+== 31c 9903.91.02 note 31(c) ==
+(c) Heading 9903.91.02 applies to products of China that are classified in the following 8-digit subheadings, effective with
+respect to goods entered for consumption, or withdrawn from warehouse for consumption, on or after 12:01 a.m. eastern
+daylight time on September 27, 2024:
+(1) 8541.42.00
+(2) 8541.43.00
+== 31d 9903.91.03 note 31(d) ==
+(d) Heading 9903.91.03 applies to products of China that are classified in the following 8-digit subheadings, effective with
+respect to goods entered for consumption, or withdrawn from warehouse for consumption, on or after 12:01 a.m. eastern
+daylight time on September 27, 2024:
+(1) 8702.40.31
+(2) 8702.40.61
+(3) 8702.90.31
+(4) 8702.90.61
+(5) 8703.60.00
+(6) 8703.70.00
+(7) 8703.80.00
+(8) 8703.90.01
+(9) 9018.31.00
+(10) 9018.32.00
+== 31e 9903.91.04 note 31(e) ==
+(e) Heading 9903.91.04 applies to facemasks of textiles, disposable, of China, described in statistical reporting number
+6307.90.9870, effective with respect to goods entered for consumption, or withdrawn from warehouse for consumption,
+on or after 12:01 a.m. eastern standard time on January 1, 2025, and before January 1, 2026.
+== 31f 9903.91.05 note 31(f)(i) ==
+(i) Heading 9903.91.05 applies to products of China that are classified in the following 8-digit subheadings, effective with
+respect to goods entered for consumption, or withdrawn from warehouse for consumption, on or after 12:01 a.m.
+eastern standard time on January 1, 2025:
+(1) 2804.61.00
+(2) 3818.00.00
+(3) [Compiler’s note: Deleted. See 89 Fed. Reg. 101682]
+(4) 8541.10.00
+(5) 8541.21.00
+(6) 8541.29.00
+(7) 8541.30.00
+(8) 8541.49.10
+(9) 8541.49.70
+(10) 8541.49.80
+(11) 8541.49.95
+(12) 8541.51.00
+(13) 8541.59.00
+(14) 8541.90.00
+(15) 8542.31.00
+(16) 8542.32.00
+(17) 8542.33.00
+(18) 8542.39.00
+(19) 8542.90.00
+== 31g 9903.91.06 note 31(g) ==
+(g) Heading 9903.91.06 applies to products of China that are classified in the following 8-digit subheadings, effective with
+respect to goods entered for consumption, or withdrawn from warehouse for consumption, on or after 12:01 a.m. eastern
+standard time on January 1, 2026:
+(1) 2504.10.10
+(2) 2504.10.50
+(3) 2504.90.00
+(4) 8505.11.00
+(5) 8507.60.00
+== 31h 9903.91.07 note 31(h) ==
+(h) Heading 9903.91.07 applies to products of China that are described in the following 10-digit statistical reporting numbers,
+effective with respect to goods entered for consumption, or withdrawn from warehouse for consumption, on or after 12:01
+a.m. eastern standard time on January 1, 2026:
+(1) N95 respirators of textiles, described in statistical reporting numbers 6307.90.9842 or 6307.90.9844
+(2) Respirators of textiles, other than N95 respirators, described in statistical reporting number 6307.90.9850
+(3) Face masks of textiles, described in statistical reporting numbers 6307.90.9870 or 6307.90.9875
+== 31i 9903.91.08 note 31(i) ==
+(i) Heading 9903.91.08 applies to products of China classified in 8-digit subheading 4015.12.10, effective with respect to
+goods entered for consumption, or withdrawn from warehouse for consumption, on or after 12:01 a.m. eastern standard
+time on January 1, 2026.
+== 31j 9903.91.11 note 31(j) ==
+(j) Heading 9903.91.11 applies to products of China that are classified in the following 8-digit subheadings, effective with
+respect to goods entered for consumption, or withdrawn from warehouse for consumption, on or after 12:01 a.m. eastern
+daylight time on January 1, 2025:
+(1) 8101.94.00
+(2) 8101.99.10
+(3) 8101.99.80
+== condition 33b note 33(c) ==
+(c) Heading 9903.94.02 applies to:
+(i) all entries of articles classifiable under provisions of the HTSUS enumerated in subdivision (b) of this note, but that
+are not passenger vehicles (sedans, sport utility vehicles, crossover utility vehicles, minivans, and cargo vans) and
+light trucks; as well as
+(ii) the U.S. content of passenger vehicles and light trucks described in subdivision (d) of this note, upon approval from
+the Secretary of Commerce.
+== condition 37f note 37(g) ==
+(g) Heading 9903.76.04 applies to products classified under any of the listed provisions in subdivision (f) of this note that are
+other than completed wooden kitchen cabinets or vanities or parts of wooden kitchen cabinets or vanities.
+== condition 38b note 38(e) ==
+(e) Heading 9903.74.05 applies to entries of articles that are classifiable under provisions of the HTSUS enumerated in
+subdivision (b) of this note but that are not medium- and heavy-duty vehicles.
+== condition 38i note 38(l) ==
+(l) Heading 9903.74.11 applies to all entries of articles classifiable under provisions of the HTSUS enumerated in subdivision
+(i) of this note that are not parts of medium- and heavy-duty vehicles.
+== condition 39b note 39(b) ==
+To be included within the definition of semiconductor articles, the imported products must be a logic integrated circuit, or an
+article that contains a logic integrated circuit, that meets the technical parameters of having:
+(1) a total processing performance greater than 14,000 and less than 17,500, and a total DRAM bandwidth greater
+than 4,500 GB/s and less than 5,000 GB/s; or
+(2) a total processing performance greater than 20,800 and less than 21,100, and total DRAM bandwidth greater
+than 5,800 GB/s and less than 6,200 GB/s.
+== condition 40c note 40(d) ==
+(d) Heading 9903.04.60 applies to patented pharmaceutical articles provided for in subdivision (c) of this note. For articles
+for which the applicable column 1 tariff rate is less than the additional duties provided by heading 9903.04.60, the sum of
+the column 1 duty rate and the additional ad valorem rate of duty shall be the rate of duty provided by heading 9903.04.60.
+For articles for which the applicable column 1 tariff rate is greater than the additional duties provided by heading 9903.04.60,
+then no additional duty is due pursuant to heading 9903.04.60.
+== stacking 33b note 33(a) ==
+33. (a) Except as provided for in headings 9903.94.02, 9903.94.03, 9903.94.04, 9903.94.31, 9903.94.40, 9903.94.41, 9903.94.50,
+9903.94.51, 9903.94.60, and 9903.94.61, heading 9903.94.01 provides the ordinary customs duty treatment applicable
+to all entries of passenger vehicles (sedans, sport utility vehicles, crossover utility vehicles, minivans, and cargo vans)
+and light trucks (hereinafter, automobiles) from all countries classifiable in the headings or subheadings enumerated in
+subdivision (b) of this note.
+Except as provided for in subdivision (d) to this note, for any such products that are eligible for special tariff treatment under
+any of the free trade agreements or preference programs listed in general note 3(c)(i) to the tariff schedule, the duty provided
+in heading 9903.94.01 shall be collected in addition to any special rate of duty otherwise applicable under the appropriate
+tariff subheading. Goods for which entry is claimed under a provision of chapter 98 and which are subject to the additional
+duties prescribed herein shall be eligible for and subject to the terms of such provision and applicable U.S. Customs and
+Border Protection (“CBP”) regulations, except that duties under subheading 9802.00.60 shall be assessed based upon the
+full value of the imported article. Except as provided in headings 9903.94.31, 9903.94.40, 9903.94.41, 9903.94.50, 9903.94.51,
+9903.94.60, and 9903.94.61, no claim for entry or for any duty exemption or reduction shall be allowed for the passenger
+vehicles and light trucks enumerated in subdivision (b) of this note under a provision of chapter 99 that may set forth a lower
+rate of duty or provide duty-free treatment, taking into account information supplied by CBP, but any additional duty prescribed
+in any provision of this subchapter or subchapter IV of chapter 99 shall be imposed in addition to the duty in heading 9903.94.01.
+All antidumping, countervailing, or other duties and charges applicable to such goods shall continue to be imposed in addition
+to the duty in heading 9903.94.01, except that entries of passenger vehicles (sedans, sport utility vehicles, crossover utility
+vehicles, minivans, and cargo vans) and entries of light trucks shall not be subject to:
+(1) the additional duties imposed on entries of articles of aluminum, of steel, or of copper or derivative aluminum or
+steel articles provided for in headings 9903.82.02 and 9903.82.04–9903.82.26;
+(2) the additional duties imposed on entries of articles the product of Canada under heading 9903.01.10; and
+(3) the additional duties imposed on entries of articles the product of Mexico under heading 9903.01.01.
+== stacking 33g note 33(f) ==
+(f) Except as provided for in heading 9903.94.06, 9903.94.32, 9903.94.42, 9903.94.43, 9903.94.52, 9903.94.53, 9903.94.62,
+9903.94.63, 9903.94.66 and 9903.94.67, headings 9903.94.05 and 9903.94.07 provides the ordinary customs duty
+treatment applicable to all entries of automobile parts from all countries classifiable in the headings or subheadings
+enumerated in subdivision (g) of this note or meeting the requirements of subdivision (p) of this note. Automobile parts,
+for this purpose, include engines and engine parts, transmissions and powertrain parts, electrical components, and parts
+of passenger vehicles (sedans, sport utility vehicles, crossover utility vehicles, minivans and cargo vans) and light trucks
+classified under the HTSUS provisions enumerated in subdivision (g) of this note or meeting the requirements of subdivision
+(p) of this note.
+Except as provided for in subdivision (h) to this note, for any such products that are eligible for special tariff treatment under
+any of the free trade agreements or preference programs listed in general note 3(c)(i) to the tariff schedule, the duty provided
+in headings 9903.94.05 and 9903.94.07 shall be collected in addition to any special rate of duty otherwise applicable under
+the appropriate tariff subheading. Goods for which entry is claimed under a provision of chapter 98 and which are subject to
+the additional duties prescribed herein shall be eligible for and subject to the terms of such provision and applicable U.S.
+Customs and Border Protection (“CBP”) regulations, except that duties under subheading 9802.00.60 shall be assessed
+based upon the full value of the imported article. Except as provided in headings 9903.94.32, 9903.94.42, 9903.94.43,
+9903.94.52, 9903.94.53, 9903.94.62, 9903.94.63, 9903.94.66 and 9903.94.67, no claim for entry or for any duty exemption
+or reduction shall be allowed for the automobile parts in subdivisions (g) or (p) of this note under a provision of chapter 99
+that may set forth a lower rate of duty or provide duty-free treatment, taking into account information supplied by CBP, but
+any additional duty prescribed in any provision of this subchapter or subchapter IV of chapter 99 shall be imposed in addition
+to the duty in headings 9903.94.05 and 9903.94.07. All antidumping, countervailing, or other duties and charges applicable
+to such goods shall continue to be imposed in addition to the duty in headings 9903.94.05 and 9903.94.07, except that entries
+of parts of passenger vehicles (sedans, sport utility vehicles, crossover utility vehicles, minivans, and cargo vans) and entries
+parts of light trucks shall not be subject to:
+(1) the additional duties imposed on entries of articles of aluminum, of steel, or of copper or derivative aluminum or
+steel articles provided for in headings 9903.82.02 and 9903.82.04–9903.82.26;
+(2) the additional duties imposed on entries of articles the product of Canada under heading 9903.01.10;
+(3) the additional duties imposed on entries of articles the product of Mexico under heading 9903.01.01; and
+(4) the additional duties imposed on entries of wood products under headings 9903.76.01, 9903.76.02 and 9903.76.03.
+== stacking 38b 38c note 38(a) ==
+(a) Except as provided for in headings 9903.74.03, 9903.74.05, 9903.74.06, and 9903.74.07, headings 9903.74.01 and
+9903.74.02 provide the ordinary customs duty treatment of medium- and heavy- duty vehicles of all countries.
+Except as provided for in subdivision (d) to this note, for any such products that are eligible for special tariff treatment under
+any of the free trade agreements or preference programs listed in general note 3(c)(i) to the tariff schedule, the duties provided
+in headings 9903.74.01 and 9903.74.02 shall be collected in addition to any special rate of duty otherwise applicable under
+the appropriate tariff subheading. Goods for which entry is claimed under a provision of chapter 98 and that are subject to
+the additional duties prescribed herein shall be eligible for and subject to the terms of such provision and applicable U.S.
+Customs and Border Protection (CBP) regulations, except that duties under subheading 9802.00.60 shall be assessed based
+upon the full value of the imported article. No claim for entry or for any duty exemption or reduction shall be allowed for the
+medium- and heavy-duty vehicles or buses and other vehicles enumerated in subdivisions (b) and (c) of this note under a
+provision of chapter 99 that may set forth a lower rate of duty or provide duty-free treatment, taking into account information
+supplied by CBP, but any additional duty prescribed in any provision of this subchapter or subchapter IV of chapter 99 shall
+be imposed in addition to the duties in headings 9903.74.01 and 9903.74.02.
+All antidumping, countervailing, or other duties and charges applicable to such goods shall continue to be imposed in addition
+to the duties in headings 9903.74.01 and 9903.74.02, except that entries of medium- and heavy-duty vehicles shall not be
+subject to:
+(1) the additional duties imposed on entries of articles of aluminum, of steel, or of copper or derivative aluminum or
+steel articles provided for in headings 9903.82.02 and 9903.82.04–9903.82.26;
+(2) the additional duties imposed on entries of articles the product of Canada under heading 9903.01.10; and
+(3) the additional duties imposed on entries of articles the product of Mexico under heading 9903.01.01.
+== stacking 38i note 38(h) ==
+(h) Except as provided for in headings 9903.74.10 and 9903.74.11, headings 9903.74.08 and 9903.74.09 provide the ordinary
+customs duty treatment applicable to all entries of medium- and heavy- duty vehicle parts from all countries classifiable
+in the provisions enumerated in subdivision (i) or that meet the requirements of subdivision (j) of this note.
+Except as provided for in subdivision (k) to this note, for any such products that are eligible for special tariff treatment under
+any of the free trade agreements or preference programs listed in general note 3(c)(i) to the tariff schedule, the duties provided
+in headings 9903.74.08 and 9903.74.09 shall be collected in addition to any special rate of duty otherwise applicable under
+the appropriate tariff subheading. Goods for which entry is claimed under a provision of chapter 98 and that are subject to
+the additional duties prescribed herein shall be eligible for and subject to the terms of such provision and applicable CBP
+regulations, except that duties under subheading 9802.00.60 shall be assessed based upon the full value of the imported
+article. No claim for entry or for any duty exemption or reduction shall be allowed for the medium- and heavy-duty vehicle
+parts in subdivisions (i) or (j) of this note under a provision of chapter 99 that may set forth a lower rate of duty or provide
+duty-free treatment, taking into account information supplied by CBP, but any additional duty prescribed in any provision of
+this subchapter or subchapter IV of chapter 99 shall be imposed in addition to the duty in headings 9903.74.08 and 9903.74.09.
+All antidumping, countervailing, or other duties and charges applicable to such goods shall continue to be imposed in addition
+to the duty in headings 9903.74.08 and 9903.74.09, except that entries of medium- and heavy-duty vehicle parts shall not
+be subject to:
+(1) the additional duties imposed on entries of articles of aluminum, of steel, or of copper or derivative aluminum or
+steel articles provided for in headings 9903.82.02 and 9903.82.04–9903.82.26;
+(2) the additional duties imposed on entries of articles the product of Canada under heading 9903.01.10;
+(3) the additional duties imposed on entries of articles the product of Mexico under heading 9903.01.01; and
+(4) the additional duties imposed on entries of wood products under headings 9903.76.01, 9903.76.02 and 9903.76.03.
+== stacking 39b note 39(a) ==
+(a) Except as provided for in headings 9903.79.02–9903.79.09, heading 9903.79.01 provides the ordinary customs duty
+treatment of semiconductor articles of all countries as described in subdivision (b) of the note.
+For any such products that are eligible for special tariff treatment under any of the free trade agreements or preference
+programs listed in general note 3(c)(i) to the tariff schedule, the duties provided in heading 9903.79.01 shall be collected in
+addition to any special rate of duty otherwise applicable under the appropriate tariff subheading. Goods for which entry is
+claimed under a provision of chapter 98 and that are subject to the additional duties prescribed herein shall be eligible for
+and subject to the terms of such provision and applicable U.S. Customs and Border Protection (CBP) regulations, except
+that duties under subheading 9802.00.60 shall be assessed based upon the full value of the imported article. No claim for
+entry or for any duty exemption or reduction shall be allowed for semiconductor articles enumerated in subdivision (b) of this
+note under a provision of chapter 99 that may set forth a lower rate of duty or provide duty-free treatment, taking into account
+information supplied by CBP, but any additional duty prescribed in any provision of this subchapter or subchapter IV of chapter
+99 shall be imposed in addition to the duties in heading 9903.79.01.
+All antidumping, countervailing, or other duties and charges applicable to such goods shall continue to be imposed in addition
+to the duties in heading 9903.79.01, except that such articles shall not be subject to:
+(1) the additional duties imposed on entries of passenger vehicles and light trucks under headings 9903.94.01,
+9903.94.03, 9903.94.31, 9903.94.40, 9903.94.41, 9903.94.50, 9903.94.51, 9903.94.60 and 9903.94.61;
+(2) the additional duties imposed on entries of parts for passenger vehicles and light trucks under headings 9903.94.05,
+9903.94.07, 9903.94.32, 9903.94.33, 9903.94.42, 9903.94.43, 9903.94.44, 9903.94.45, 9903.94.52, 9903.94.53,
+9903.94.54, 9903.94.55, 9903.94.62, 9903.94.63, 9903.94.64, 9903.94.65, 9903.94.66, 9903.94.67, 9903.94.68,
+and 9903.94.69;
+(3) the additional duties imposed on entries of medium- and heavy-duty vehicles under headings 9903.74.01,
+9903.74.02 and 9903.74.03;
+(4) the additional duties imposed on entries of parts of medium- and heavy-duty vehicles under headings 9903.74.08
+and 9903.74.09;
+(5) the additional duties imposed on entries of articles of aluminum, of steel, or of copper or derivative aluminum or
+steel articles provided for in headings 9903.82.02 and 9903.82.04–9903.82.26;
+(6) the additional duties imposed on entries of articles the product of Canada under heading 9903.01.10;
+(7) the additional duties imposed on entries of articles the product of Mexico under heading 9903.01.01; and
+(8) the additional duties imposed on entries of articles under headings 9903.01.24–9903.01.76 and
+9903.02.01–9903.02.71.

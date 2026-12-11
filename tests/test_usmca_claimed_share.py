@@ -62,8 +62,8 @@ def write_refresh(folder, census_rows=CENSUS):
         json.dumps({"htsno": code, "indent": 1, "description": "Line " + code, "units": [], "general": "Free",
                     "special": "", "other": ""}) + "\n" for code in LINES))
     (folder / "hts" / "lists.csv").write_text(
-        "list_key,heading,note,subdivision,what,quote\n"
-        "16c,9903.82.02,16,(c)(i)-(v),Articles of steel,Headings 9903.82.02 apply to the following lists.\n")
+        "list_key,heading,note,subdivision,what,quote,condition,not_subject_to\n"
+        "16c,9903.82.02,16,(c)(i)-(v),Articles of steel,Headings 9903.82.02 apply to the following lists.,,\n")
     (folder / "hts" / "list_codes.csv").write_text(
         "list_key,heading,title,entry,hts_prefix\n16c,9903.82.02,(iv) Derivative steel articles,7306.30.10,73063010\n")
     (folder / "comtrade" / "us_imports_hs6.csv").write_text("partner,year,hs6,value_usd\n")

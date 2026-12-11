@@ -79,7 +79,7 @@ models:
     description: >
       Per pair of live product-list headings (A before B), partner and WITS product group: the dollars on list A
       only, on list B only and on both, worked out unit by unit on the split of int_list_units, with what a good
-      on both pays (on_both) as the two headings' texts settle it. Kept as data/history/list_pair_overlap.csv with
+      on both pays (on_both) as the two headings' texts and notes settle it. Kept as data/history/list_pair_overlap.csv with
       the date of its inputs (as_of).
     data_tests:
       - unique_together: {arguments: {columns: [as_of, heading_a, heading_b, partner, product_group]}}

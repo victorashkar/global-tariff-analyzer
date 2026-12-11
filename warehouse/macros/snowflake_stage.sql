@@ -41,7 +41,7 @@
         {'table': 'wits_bound', 'path': 'wits/bound.csv', 'format': 'csv',
          'columns': ['reporter', 'product_group', 'year', 'bound_simple', 'bound_lines_share', 'mfn_simple']},
         {'table': 'lists', 'path': 'hts/lists.csv', 'format': 'csv',
-         'columns': ['list_key', 'heading', 'note', 'subdivision', 'what', 'quote']},
+         'columns': ['list_key', 'heading', 'note', 'subdivision', 'what', 'quote', 'condition', 'not_subject_to']},
         {'table': 'list_codes', 'path': 'hts/list_codes.csv', 'format': 'csv',
          'columns': ['list_key', 'heading', 'title', 'entry', 'hts_prefix']},
         {'table': 'code_trade', 'path': 'comtrade/us_imports_hs6.csv', 'format': 'csv',
