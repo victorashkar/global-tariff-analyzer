@@ -90,6 +90,21 @@ def event_section():
         print("     %s after %s: matched 2.5%%-97.5%% %.2f to %.2f, p average %.3f (Holm %.3f), p t %.3f" % (
             r["industry"], r["direction"], spread["percentiles"][0], spread["percentiles"][-1], r["matched"],
             r["matched_holm"], r["matched_t"]))
+    stormy = placebo["volatility_matched"]
+    print("   Matched to each industry's own volatility over the %d days ending %d before the window:" % (
+        stormy["volatility_days"], stormy["gap_days"] + 1))
+    print("   Industry-event pairs by tenth of the industry's own volatility: %s" % (
+        [sum(found["events_by_decile"][d][k] for found in stormy["industries"].values() for d in found["events_by_decile"])
+         for k in range(10)],))
+    print("   Runs with at least one average below 5%% by the t test: %.1f%%; mean per run %.2f" % (
+        100 * (1 - stormy["passed"]["runs_by_count"].get("0", 0) / placebo["runs"]), stormy["passed"]["mean"]))
+    print("   Below 5%% against volatility-matched averages: %d (after Holm %d); against their t: %d" % (
+        below["volatility"], below["volatility_holm"], below["volatility_t"]))
+    for r in sorted(rows, key=lambda r: r["volatility"])[:3]:
+        spread = stormy["directions"][r["direction"]][r["industry"]]
+        print("     %s after %s: volatility-matched 2.5%%-97.5%% %.2f to %.2f, p average %.3f (Holm %.3f), p t %.3f" % (
+            r["industry"], r["direction"], spread["percentiles"][0], spread["percentiles"][-1], r["volatility"],
+            r["volatility_holm"], r["volatility_t"]))
 
 
 CODE_KEYS = ("cover_high", "cover_low", "code_trade", "code_year")
