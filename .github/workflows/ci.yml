@@ -19,7 +19,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - run: uv pip install -r requirements.txt -r warehouse/requirements.txt -r airflow/requirements.txt -r spark/requirements.txt
+      - run: uv pip install -r requirements.txt -r warehouse/requirements.txt -r warehouse/requirements-snowflake.txt -r airflow/requirements.txt -r spark/requirements.txt
       - run: python --version
       - run: python -m pytest -q
       - name: JavaScript syntax
@@ -32,6 +32,18 @@ jobs:
         run: |
           python scripts/warehouse.py
           git diff --exit-code data/history
+      # The second dbt target. Dummy credentials and no connection: --no-populate-cache and --no-introspect let dbt
+      # render every model in Snowflake's SQL without logging in. No Snowflake account is used anywhere.
+      - name: dbt compile --target snowflake
+        working-directory: warehouse
+        env:
+          SNOWFLAKE_ACCOUNT: dummy
+          SNOWFLAKE_USER: dummy
+          SNOWFLAKE_PASSWORD: dummy
+          SNOWFLAKE_ROLE: dummy
+          SNOWFLAKE_WAREHOUSE: dummy
+          SNOWFLAKE_DATABASE: dummy
+        run: dbt compile --target snowflake --profiles-dir . --target-path target-snowflake --no-populate-cache --no-introspect
       - name: The trade DAG parses in Airflow with no import errors
         env:
           AIRFLOW_HOME: ${{ runner.temp }}/airflow

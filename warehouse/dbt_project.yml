@@ -19,6 +19,8 @@ vars:
   # changes_between: blank means the first and the last date in the history.
   start_date: ""
   end_date: ""
+  # The Snowflake target only: the internal stage holding a copy of data/ (macros/snowflake_stage.sql).
+  snowflake_stage: "stored.tariff_files"
 
 models:
   tariff_history:
