@@ -243,8 +243,9 @@ def test_each_arrival_fee_line_is_the_hand_figure(store, changes, aphis, cbp):
 def test_the_vessel_fee_formula_takes_the_min_of_what_is_left_of_the_year(store):
     _, book = book_for(store, conveyance="vessel", carrier_fees="both")
     assert formula(book, "Carrier_fee") == (
-        '=IF(OR(Conveyance="carrier",Carrier_fees="aphis"),0,IF(OR(Prepaid=1,Conveyance="vessel",'
-        'Conveyance="lakes vessel"),ROUND(MIN(CBP_fee,MAX(CBP_limit-(Crossing-1)*CBP_fee,0)),2),CBP_fee))')
+        '=IF(OR(Conveyance="carrier",Carrier_fees="aphis",CBP_exempt=1),0,IF(OR(Prepaid=1,Conveyance="vessel",'
+        'Conveyance="lakes vessel",Conveyance="barge",Conveyance="lakes barge",Conveyance="private vessel",'
+        'Conveyance="private aircraft"),ROUND(MIN(CBP_fee,MAX(CBP_limit-(Crossing-1)*CBP_fee,0)),2),CBP_fee))')
     sheet = Evaluator(book)
     for arrival, fee in ((1, 604.47), (13, 604.47), (14, 378.95), (15, 0)):
         sheet.set_name("Crossing", arrival)
@@ -279,7 +280,13 @@ def test_the_fees_sheet_lists_each_amount_with_its_source(store):
                                                                                       fees.CBP_SOURCE_URL),
                 "CBP user fee, railroad car": (11.41, "19 CFR 24.22(d)(1)", fees.CBP_SOURCE_URL),
                 "CBP user fee, railroad car, most charged in a calendar year once prepaid": (138.32, "24.22(d)",
-                                                                                             fees.CBP_SOURCE_URL)}
+                                                                                             fees.CBP_SOURCE_URL),
+                "CBP user fee, barge or bulk carrier from Canada or Mexico": (152.15, "19 CFR 24.22(b)(2)(i)",
+                                                                              fees.CBP_SOURCE_URL),
+                "CBP user fee, barge or bulk carrier from Canada or Mexico, most charged in a calendar year": (
+                    2074.83, "(b)(2)(i) and (ii)", fees.CBP_SOURCE_URL),
+                "CBP user fee, private vessel or private aircraft, first arrival of the calendar year (decal)": (
+                    38.04, "19 CFR 24.22(e)(1) and (2)", fees.CBP_SOURCE_URL)}
     for label, (amount, cited, link) in expected.items():
         row = rows[label]
         assert row[1].value == amount and row[1].fill.fgColor.rgb.endswith("FFF2CC"), label
@@ -307,3 +314,110 @@ def test_the_batch_charges_one_aircraft_and_one_vessels_cbp_fee_once(store):
     assert sheet.name("Total_Duty_and_fees_owed") == pytest.approx(sum(a.result.owed for a in assessed), abs=1e-6)
     sheet.set_name("CBP_vessel_fee", 700)               # the Fees sheet's input feeds every row
     assert sheet.name("Total_CBP_fee") == pytest.approx(700, abs=1e-9)
+
+
+# -- barges, private craft and exemptions (19 CFR 24.22(b)(2), (e); the exemptions of 24.22 and 7 CFR 354.3) ------
+
+@pytest.mark.parametrize("changes,aphis,cbp", [
+    ({"origin": "CAN", "conveyance": "lakes barge", "carrier_fees": "both"}, 862.54, 152.15),
+    ({"origin": "MEX", "conveyance": "barge", "carrier_fees": "cbp", "crossing": "14"}, 0, 96.88),
+    ({"origin": "MEX", "conveyance": "barge", "carrier_fees": "cbp", "crossing": "15"}, 0, 0),
+    ({"origin": "CAN", "conveyance": "private vessel"}, 0, 38.04),
+    ({"origin": "CAN", "conveyance": "private vessel", "crossing": "2"}, 0, 0),
+    ({"origin": "CAN", "transport": "air", "conveyance": "private aircraft"}, 0, 38.04),
+    ({"origin": "CAN", "conveyance": "vessel", "carrier_fees": "both", "exempt": "ferry"}, 0, 0),
+    ({"origin": "CAN", "transport": "air", "conveyance": "aircraft", "exempt": "small passenger aircraft"}, 0, 0),
+    ({"origin": "CAN", "transport": "land", "conveyance": "rail", "carrier_fees": "both",
+      "exempt": "empty railroad car"}, 7.97, 0),
+    ({"origin": "CAN", "conveyance": "vessel", "carrier_fees": "both", "exempt": "distress or fuel"}, 0, 604.47)])
+def test_the_new_arrival_fee_lines_recompute_to_the_app(store, changes, aphis, cbp):
+    """CBP Dec. 26-14 table 1: a barge 152.15 an arrival up to 2,074.83 a year (the 14th arrival takes
+    2,074.83 - 13 x 152.15 = 96.88, the 15th nothing); a private vessel or aircraft 38.04 on its first arrival of the
+    year. A ferry owes neither fee, a small passenger aircraft no APHIS fee, an empty railroad car no CBP fee (APHIS
+    still charges 7.97), a vessel in for fuel no APHIS fee (CBP still charges 604.47)."""
+    result, book = book_for(store, **changes)
+    sheet = Evaluator(book)
+    assert sheet.name("Inspection_fee") == pytest.approx(aphis, abs=1e-9)
+    assert sheet.name("Carrier_fee") == pytest.approx(cbp, abs=1e-9)
+    assert sum(s.amount for s in result.steps if s.per == "arrival") == pytest.approx(aphis + cbp, abs=1e-9)
+    assert sheet.name("Owed") == pytest.approx(result.owed, abs=1e-9)
+
+
+def test_the_barge_line_is_the_min_of_the_limit_left_and_moves_with_the_fees_sheet(store):
+    _, book = book_for(store, origin="MEX", conveyance="barge", carrier_fees="cbp")
+    sheet = Evaluator(book)
+    assert book["Worksheet"][_ref(book, "CBP_fee")].value == _pick_formula("CBP_fee")
+    for arrival, fee in ((1, 152.15), (13, 152.15), (14, 96.88), (15, 0)):
+        sheet.set_name("Crossing", arrival)
+        assert sheet.name("Carrier_fee") == pytest.approx(fee, abs=1e-9), arrival
+    sheet.set_name("CBP_barge_limit", 2200)               # 2,200 - 13 x 152.15 = 222.05 left: a whole fee
+    sheet.set_name("Crossing", 14)
+    assert sheet.name("Carrier_fee") == pytest.approx(152.15, abs=1e-9)
+
+
+def test_an_exemption_flag_zeroes_its_fee_and_the_rule_is_quoted(store):
+    from tariffatlas.customs import fees
+    result, book = book_for(store, origin="CAN", conveyance="vessel", carrier_fees="both", exempt="ferry")
+    sheet = Evaluator(book)
+    rows = {row[0].value: row for row in book["Worksheet"].iter_rows() if row[0].value}
+    assert rows["Exempt because"][1].value == "ferry"
+    assert "19 CFR 24.22(b)(4)(iv)" in rows["CBP fee waived for this arrival (1 yes, 0 no)"][2].value
+    assert (sheet.name("AQI_exempt"), sheet.name("CBP_exempt")) == (1, 1)
+    sheet.set_name("AQI_exempt", 0)                       # a broker who finds the boat is no ferry
+    sheet.set_name("CBP_exempt", 0)
+    assert sheet.name("Inspection_fee") == pytest.approx(3059.61, abs=1e-9)
+    assert sheet.name("Carrier_fee") == pytest.approx(604.47, abs=1e-9)
+    quoted = {(r[0].value, r[1].value): r[2].value for r in book["Fees"].iter_rows() if r[1].value in ("APHIS", "CBP")}
+    assert quoted[("ferry (vessel, lakes vessel)", "CBP")] == fees.EXEMPTIONS["ferry"].waives["cbp"][1]
+    assert quoted[("small passenger aircraft (aircraft)", "APHIS")].startswith("Any passenger aircraft with 64 or fewer")
+    sources = {r[0].value: r[1].value for r in book["Sources"].iter_rows(min_row=2)}
+    assert "A ferry except for a ferry that began operations" in sources["CBP fee not owed"]
+
+
+THREE_BARGE_ARRIVALS = ("reference,origin,price,rate,transport,conveyance,carrier_fees,crossing,arrival\n"
+                        "G-13,CAN,40000,Free,ocean,lakes barge,cbp,13,B-13\n"
+                        "G-14,CAN,40000,Free,ocean,lakes barge,cbp,14,B-14\n"
+                        "G-15,CAN,40000,Free,ocean,lakes barge,cbp,15,B-15\n")
+
+
+def test_the_batch_workbook_stops_the_barge_at_its_limit_on_the_same_row_as_the_app(store):
+    """test_customs_batch works the three barge arrivals out by hand: 152.15, 96.88, 0."""
+    assessed, rejected, book = batch_book(store, THREE_BARGE_ARRIVALS)
+    sheet = Evaluator(book)
+    assert not rejected
+    header = [c.value for c in book["Shipments"][2]]
+    column = header.index("CBP fee") + 1
+    assert [sheet.value("Shipments", "%s%d" % (_letter(column), r)) for r in (3, 4, 5)] == pytest.approx(
+        [152.15, 96.88, 0], abs=1e-9)
+    assert sheet.name("Total_CBP_fee") == pytest.approx(249.03, abs=1e-9)
+    assert sheet.name("Total_Duty_and_fees_owed") == pytest.approx(sum(a.result.owed for a in assessed), abs=1e-6)
+
+
+def test_the_batch_workbook_carries_each_rows_exemption_flags(store):
+    raw = ("reference,origin,price,rate,transport,conveyance,carrier_fees,exempt\n"
+           "A,CAN,1000,Free,land,rail,both,empty railroad car\nB,CAN,1000,Free,ocean,vessel,both,ferry\n")
+    assessed, rejected, book = batch_book(store, raw)
+    sheet = Evaluator(book)
+    assert not rejected
+    assert sheet.name("Total_APHIS_fee") == pytest.approx(7.97, abs=1e-9)
+    assert sheet.name("Total_CBP_fee") == 0
+    header = [c.value for c in book["Shipments"][2]]
+    flags = [(book["Shipments"].cell(r, header.index("APHIS exempt") + 1).value,
+              book["Shipments"].cell(r, header.index("CBP exempt") + 1).value) for r in (3, 4)]
+    assert flags == [(0, 1), (1, 1)]
+    sheet.set("Shipments", "%s3" % _letter(header.index("CBP exempt") + 1), 0)   # the car was loaded after all
+    assert sheet.name("Total_CBP_fee") == pytest.approx(11.41, abs=1e-9)
+
+
+def _letter(column):
+    from openpyxl.utils import get_column_letter
+    return get_column_letter(column)
+
+
+def _ref(book, name):
+    _, ref = next(iter(book.defined_names[name].destinations))
+    return ref.replace("$", "")
+
+
+def _pick_formula(name):
+    return {"CBP_fee": workbook._pick("Conveyance", workbook.CBP_PICK)}[name]

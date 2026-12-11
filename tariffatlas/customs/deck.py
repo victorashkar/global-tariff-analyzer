@@ -8,7 +8,7 @@ with them. It has four kinds of slide:
     duty stack          a native bar chart (ordinary duty, each chapter 99 heading, AD/CVD deposits, each fee,
                         APHIS's and CBP's arrival fees when the carrier passes them on) that PowerPoint can
                         edit, and a table of the same amounts with the totals; its notes say who normally
-                        pays each arrival fee
+                        pays each arrival fee, and quote the rule behind an exempt arrival's line of zero
     sources             each rule and Federal Register document behind a line, with its link
     orders and deposits the antidumping and countervailing orders found, the deposit rate chosen and why, and
                         in a file the rows that could not be read
@@ -25,7 +25,7 @@ from pptx.enum.chart import XL_CHART_TYPE
 from pptx.util import Inches, Pt
 
 from . import deposits, fees, rates
-from .entry import deposit_basis
+from .entry import CBP_FEE_NAMES, deposit_basis
 from .workbook import VALUATION_RULE, source_rows
 from ..sources import adcvd
 
@@ -271,18 +271,32 @@ def arrival_fee_notes(entry):
            "carries."]
     for step in fees_of_arrival(entry):
         out.append("%s: paid by %s (%s)." % step)
+    if entry.conveyance in ("barge", "lakes barge"):
+        out.append("A barge or bulk carrier from Canada or Mexico pays CBP a lower fee than a ship, up to a lower "
+                   "yearly limit, because 19 U.S.C. 58c sets a separate fee for it; the arrival number decides "
+                   "when the limit is reached.")
+    if entry.conveyance in fees.PRIVATE:
+        out.append("A private vessel or aircraft pays CBP once a calendar year, on its first arrival (or ahead, for "
+                   "a decal); later arrivals that year owe nothing, and APHIS charges private craft no fee.")
     return out
 
 
 def fees_of_arrival(entry):
-    """[(fee, who pays, rule)] of the arrival fees an entry bears."""
+    """[(fee, who pays, rule)] of the arrival fees an entry bears; a fee the arrival is exempt from says why it is
+    zero, quoting the rule, in place of who pays it."""
     out = []
     if entry.carrier_fees in ("aphis", "both"):
         fee = fees.AQI_FISCAL_2027[entry.conveyance]
         out.append(("APHIS agricultural inspection fee", fee.payer, fee.cited))
     if entry.carrier_fees in ("cbp", "both"):
         fee = fees.CBP_FISCAL_2027[entry.conveyance]
-        out.append(("CBP user fee", fee.payer, fee.cited))
+        out.append((CBP_FEE_NAMES.get(entry.conveyance, "CBP user fee"), fee.payer, fee.cited))
+    exemption = fees.EXEMPTIONS.get(entry.exempt)
+    for i, (name, payer, cited) in enumerate(out):
+        waived = fees.waived(exemption, "aphis" if name.startswith("APHIS") else "cbp")
+        if waived:
+            out[i] = (name, "nobody: it is zero because the arrival is %s, and %s says \u201c%s\u201d" % (
+                exemption.label, waived[0], waived[1]), waived[0])
     return out
 
 
@@ -389,7 +403,8 @@ def batch_arrival_notes(assessed):
         entry = item.result.entry
         if entry.conveyance != "carrier":
             for name, payer, cited in fees_of_arrival(entry):
-                seen.setdefault("%s on %s arrivals: paid by %s (%s)." % (name, entry.conveyance, payer, cited), None)
+                seen.setdefault("%s on %s arrivals%s: paid by %s (%s)." % (
+                    name, entry.conveyance, " (%s)" % entry.exempt if entry.exempt else "", payer, cited), None)
     if not seen:
         return ["No arrival fee is charged in this file: the carrier owes APHIS's and CBP's fees on each arrival."]
     return ["Arrival fees: the carrier normally pays these and passes them on in the freight invoice; each arrival "
