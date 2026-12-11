@@ -28,8 +28,6 @@ its tests and its part of HOW_IT_WORKS.md.
   item such as 1901.10.aa stands for), the 178 ways to qualify kept as text, accumulation across the three
   countries, textile de minimis by weight and the automotive Appendix; and the product-specific rules of KORUS and
   CAFTA-DR by code.
-- CBP's fees on barges and bulk carriers from Canada or Mexico and on private vessels and aircraft, and the
-  exemptions of each arrival fee (ferries, passenger aircraft of 64 seats or fewer, empty railroad cars).
 
 ## 3. Models
 - The other countries without a WITS table in the every-origin scenario (Taiwan has joined). None of the 40 largest
@@ -58,6 +56,17 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+CBP's fees on barges, bulk carriers and private craft, and the exemptions of each arrival fee: the barge or bulk
+carrier from Canada or Mexico ($152.15 an arrival up to $2,074.83 a year) and the private vessel or aircraft
+($38.04 once a calendar year), with every fee of 19 CFR 24.22 now read from Table 1 of CBP Dec. 26-14 stored in
+`data/fees/` and tested to the cent. Eighteen exemptions of 19 CFR 24.22 and 7 CFR 354.3 (ferries, passenger aircraft
+of 64 seats or fewer, empty railroad cars, tugboats, government craft and the rest), each quoted with its paragraph
+and checked word for word against the stored rule texts; an exempt arrival is a line of zero quoting it, and two whose
+condition an entry of goods breaks are refused with the rule's words. The form and files take `barge`, `lakes barge`,
+`private vessel`, `private aircraft` and `exempt`; a file of three barge arrivals stops at the limit on its 14th
+arrival. The workbooks' Fees sheet has the new named inputs and the exemptions, each arrival a 1/0 flag per agency,
+and the CBP line the MIN of the limit left for barges and private craft; the brief charts the new lines and its notes
+say who pays each and why an exempt line is zero.
 Kept shipment versions in a SharePoint document library: `customs/sharepoint.py` publishes a kept version's workbook
 and brief through Microsoft Graph (an upload session above 4 MB) with ten library columns, and reads the library back
 to mark the versions today's stored schedule changes, by their total and by the recorded changes since their schedule
