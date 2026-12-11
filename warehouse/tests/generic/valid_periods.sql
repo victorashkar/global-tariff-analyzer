@@ -13,7 +13,7 @@ from {{ model }} as a
 join {{ model }} as b
   on a.{{ key }} = b.{{ key }}
  and a.scd_id <> b.scd_id
- and a.valid_from < coalesce(b.valid_to, 'infinity'::timestamp)
- and b.valid_from < coalesce(a.valid_to, 'infinity'::timestamp)
+ and a.valid_from < coalesce(b.valid_to, {{ far_future() }})
+ and b.valid_from < coalesce(a.valid_to, {{ far_future() }})
 
 {% endtest %}

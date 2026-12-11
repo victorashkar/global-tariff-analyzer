@@ -75,3 +75,55 @@ models:
         data_tests:
           - not_null
           - within_range: {arguments: {low: 0, high: 1}}
+  - name: list_pair_overlap
+    description: >
+      Per pair of live product-list headings (A before B), partner and WITS product group: the dollars on list A
+      only, on list B only and on both, worked out unit by unit on the split of int_list_units, with what a good
+      on both pays (on_both) as the two headings' texts settle it. Kept as data/history/list_pair_overlap.csv with
+      the date of its inputs (as_of).
+    data_tests:
+      - unique_together: {arguments: {columns: [as_of, heading_a, heading_b, partner, product_group]}}
+    columns:
+      - name: heading_a
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_lists'), field: heading}}
+      - name: heading_b
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_lists'), field: heading}}
+      - name: imports_usd
+        data_tests: [not_null]
+      - name: both_usd
+        description: Dollars on both lists; never above either list's dollars.
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1.0e13}}
+          - not_above: {arguments: {ceiling: list_a_usd}}
+          - not_above: {arguments: {ceiling: list_b_usd}}
+      - name: a_only_usd
+        data_tests:
+          - within_range: {arguments: {low: -0.01, high: 1.0e13}}
+      - name: b_only_usd
+        data_tests:
+          - within_range: {arguments: {low: -0.01, high: 1.0e13}}
+      - name: union_usd
+        data_tests:
+          - not_above: {arguments: {ceiling: imports_usd}}
+      - name: a_only_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
+      - name: b_only_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
+      - name: both_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
+      - name: on_both
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['both add', 'A only', 'B only', 'not settled']

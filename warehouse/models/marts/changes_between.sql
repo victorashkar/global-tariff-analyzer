@@ -73,13 +73,14 @@ heading_changes as (
 ),
 
 line_fields as (
-    select s.htsno, f.field, f.before_value, f.after_value, e.valid_from as effective_on, e.description
+    {% for field, column in [('general', 'general'), ('special', 'special'), ('column 2', 'column_2')] %}
+    select s.htsno, '{{ field }}' as field, s.{{ column }} as before_value, e.{{ column }} as after_value,
+           e.valid_from as effective_on, e.description
     from o_start as s
-    join o_end as e using (htsno),
-    lateral (values ('general', s.general, e.general),
-                    ('special', s.special, e.special),
-                    ('column 2', s.column_2, e.column_2)) as f(field, before_value, after_value)
-    where f.before_value is distinct from f.after_value
+    join o_end as e using (htsno)
+    where s.{{ column }} is distinct from e.{{ column }}
+    {% if not loop.last %}union all{% endif %}
+    {% endfor %}
 ),
 
 line_changes as (
