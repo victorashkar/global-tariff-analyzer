@@ -1,0 +1,13 @@
+/// The earlier of the two refresh dates on the What changed page, a slicer with no relationship: the change
+/// measure reads it when one date is chosen. With none chosen it compares with the refresh before the one in view.
+table 'Compare from'
+
+	column 'Compare from'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: [Compare from]
+
+	partition 'Compare from' = calculated
+		mode: import
+		source = SELECTCOLUMNS ( tableau_refreshes, "Compare from", tableau_refreshes[refreshed_on] )

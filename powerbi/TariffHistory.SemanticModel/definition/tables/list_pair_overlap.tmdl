@@ -1,0 +1,191 @@
+/// Per pair of live list headings, partner and group: the dollars on list A only, B only and both, kept by as_of in data/history/ (dbt mart list_pair_overlap).
+table list_pair_overlap
+
+	/// The as_of date of list_pair_overlap the overlap measures read, chosen like 'Coverage date'.
+	measure 'Overlap date' =
+			VAR EndRefresh =
+				IF (
+					ISFILTERED ( tableau_refreshes[refreshed_on] ),
+					MAX ( tableau_refreshes[refreshed_on] ),
+					DATE ( 9999, 12, 31 )
+				)
+			RETURN
+				CALCULATE (
+					MAX ( list_pair_overlap[as_of] ),
+					REMOVEFILTERS ( list_pair_overlap ),
+					list_pair_overlap[as_of] <= EndRefresh
+				)
+		formatString: yyyy-mm-dd
+		displayFolder: Two lists
+
+	/// Dollars on both lists of one pair over the imports in view, in percent, summed before dividing. The mart has
+	/// rows only for the groups where either list names trade, so over several groups this is a share of those
+	/// groups' imports.
+	measure 'Overlap share of imports (%)' =
+			VAR AsOf = [Overlap date]
+			RETURN
+				IF (
+					HASONEVALUE ( list_pair_overlap[heading_a] ) && HASONEVALUE ( list_pair_overlap[heading_b] ),
+					DIVIDE (
+						CALCULATE ( SUM ( list_pair_overlap[both_usd] ), list_pair_overlap[as_of] = AsOf ),
+						CALCULATE ( SUM ( list_pair_overlap[imports_usd] ), list_pair_overlap[as_of] = AsOf )
+					) * 100
+				)
+		formatString: 0.00
+		displayFolder: Two lists
+
+	/// Of the dollars on list A (the lower heading number), the share also on list B, in percent.
+	measure 'Overlap share of list A (%)' =
+			VAR AsOf = [Overlap date]
+			RETURN
+				IF (
+					HASONEVALUE ( list_pair_overlap[heading_a] ) && HASONEVALUE ( list_pair_overlap[heading_b] ),
+					DIVIDE (
+						CALCULATE ( SUM ( list_pair_overlap[both_usd] ), list_pair_overlap[as_of] = AsOf ),
+						CALCULATE ( SUM ( list_pair_overlap[list_a_usd] ), list_pair_overlap[as_of] = AsOf )
+					) * 100
+				)
+		formatString: 0.00
+		displayFolder: Two lists
+
+	column as_of
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: as_of
+
+	column heading_a
+		dataType: string
+		summarizeBy: none
+		sourceColumn: heading_a
+
+	column heading_b
+		dataType: string
+		summarizeBy: none
+		sourceColumn: heading_b
+
+	column what_a
+		dataType: string
+		summarizeBy: none
+		sourceColumn: what_a
+
+	column what_b
+		dataType: string
+		summarizeBy: none
+		sourceColumn: what_b
+
+	column program_a
+		dataType: string
+		summarizeBy: none
+		sourceColumn: program_a
+
+	column program_b
+		dataType: string
+		summarizeBy: none
+		sourceColumn: program_b
+
+	column points_a
+		dataType: double
+		summarizeBy: none
+		sourceColumn: points_a
+
+	column points_b
+		dataType: double
+		summarizeBy: none
+		sourceColumn: points_b
+
+	column partner
+		dataType: string
+		summarizeBy: none
+		sourceColumn: partner
+
+	column year
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: year
+
+	column product_group
+		dataType: string
+		summarizeBy: none
+		sourceColumn: product_group
+
+	column imports_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: imports_usd
+
+	column list_a_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: list_a_usd
+
+	column list_b_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: list_b_usd
+
+	column a_only_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: a_only_usd
+
+	column b_only_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: b_only_usd
+
+	column both_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: both_usd
+
+	column union_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: union_usd
+
+	column a_only_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: a_only_share
+
+	column b_only_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: b_only_share
+
+	column both_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: both_share
+
+	column codes_on_both
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: codes_on_both
+
+	column on_both
+		dataType: string
+		summarizeBy: none
+		sourceColumn: on_both
+
+	column on_both_points
+		dataType: double
+		summarizeBy: none
+		sourceColumn: on_both_points
+
+	column on_both_basis
+		dataType: string
+		summarizeBy: none
+		sourceColumn: on_both_basis
+
+	partition list_pair_overlap = m
+		mode: import
+		source =
+				let
+				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "history\list_pair_overlap.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
+				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "LIST_PAIR_OVERLAP", Kind = "Table"]}[Data], Text.Lower),
+				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
+				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"heading_a", type text}, {"heading_b", type text}, {"what_a", type text}, {"what_b", type text}, {"program_a", type text}, {"program_b", type text}, {"points_a", type number}, {"points_b", type number}, {"partner", type text}, {"year", Int64.Type}, {"product_group", type text}, {"imports_usd", type number}, {"list_a_usd", type number}, {"list_b_usd", type number}, {"a_only_usd", type number}, {"b_only_usd", type number}, {"both_usd", type number}, {"union_usd", type number}, {"a_only_share", type number}, {"b_only_share", type number}, {"both_share", type number}, {"codes_on_both", Int64.Type}, {"on_both", type text}, {"on_both_points", type number}, {"on_both_basis", type text}}, "en-US")
+				in
+				    Typed

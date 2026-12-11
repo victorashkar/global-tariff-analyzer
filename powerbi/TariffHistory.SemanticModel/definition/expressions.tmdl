@@ -1,0 +1,18 @@
+/// Where every table is read from: "CSV" for the files scripts/warehouse.py writes (data/powerbi/ and
+/// data/history/), "Snowflake" for the MARTS schema the dbt project builds with its snowflake target.
+expression DataSource = "CSV" meta [IsParameterQuery = true, List = {"CSV", "Snowflake"}, DefaultValue = "CSV", Type = "Text", IsParameterQueryRequired = true]
+
+/// The repository's data folder, ending in a backslash: the CSV files are read from its powerbi\ and history\
+/// folders. Change it to where the repository (or the download from the What changed page) is unpacked.
+expression DataFolder = "C:\tariff-atlas\data\" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+
+/// Snowflake only: the account's host name, for example xy12345.eu-west-1.snowflakecomputing.com.
+expression SnowflakeAccount = "your-account.snowflakecomputing.com" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+
+/// Snowflake only: the warehouse, database and role infra/snowflake.tf creates. READER may select on MARTS and
+/// nothing else.
+expression SnowflakeWarehouse = "TARIFF_WH" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+
+expression SnowflakeDatabase = "TARIFF_HISTORY" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+
+expression SnowflakeRole = "READER" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]

@@ -1,0 +1,14 @@
+version: 2
+
+# The date table of the Power BI project (powerbi/). Its other tables are the Tableau star schema
+# (models/marts/tableau/) and the marts scenario_list_coverage and list_pair_overlap.
+models:
+  - name: powerbi_dates
+    description: >
+      One row per day from the first to the last refresh date, with whether a refresh fell on it; the date table
+      the Power BI model marks as such and joins to tableau_rates on refresh_date (calendar_date).
+    columns:
+      - name: calendar_date
+        data_tests: [unique, not_null]
+      - name: is_refresh_date
+        data_tests: [not_null]

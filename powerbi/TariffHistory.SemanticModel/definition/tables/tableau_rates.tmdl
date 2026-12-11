@@ -1,0 +1,125 @@
+/// The fact: WITS averages and bound rates by refresh date, reporter, partner and product group, with the binding flag and overhang of the dbt mart binding_overhang (dbt model tableau_rates).
+table tableau_rates
+
+	/// Bound simple average minus applied (MFN) simple average of the bound year, in points, for one reporter and
+	/// group against the world on the latest refresh date in view. BLANK unless the dbt mart's binding flag is
+	/// "fully bound": a partly bound or not comparable group has no single room under its bindings.
+	measure 'Overhang (points)' =
+			VAR LastRefresh = MAX ( tableau_rates[refresh_date] )
+			VAR BoundRows =
+				CALCULATETABLE (
+					tableau_rates,
+					tableau_rates[refresh_date] = LastRefresh,
+					tableau_rates[partner_iso3] = "WLD",
+					NOT ISBLANK ( tableau_rates[bound_year] )
+				)
+			RETURN
+				IF (
+					COUNTROWS ( BoundRows ) = 1
+						&& MAXX ( BoundRows, tableau_rates[binding] ) = "fully bound",
+					MAXX ( BoundRows, ROUND ( tableau_rates[bound_simple] - tableau_rates[bound_mfn_simple], 2 ) )
+				)
+		formatString: 0.00
+		displayFolder: Binding
+
+	column refresh_date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: refresh_date
+
+	column reporter_iso3
+		dataType: string
+		summarizeBy: none
+		sourceColumn: reporter_iso3
+
+	column partner_iso3
+		dataType: string
+		summarizeBy: none
+		sourceColumn: partner_iso3
+
+	column product_group
+		dataType: string
+		summarizeBy: none
+		sourceColumn: product_group
+
+	column wits_year
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: wits_year
+
+	column ahs_simple
+		dataType: double
+		summarizeBy: none
+		sourceColumn: ahs_simple
+
+	column ahs_weighted
+		dataType: double
+		summarizeBy: none
+		sourceColumn: ahs_weighted
+
+	column mfn_simple
+		dataType: double
+		summarizeBy: none
+		sourceColumn: mfn_simple
+
+	column mfn_weighted
+		dataType: double
+		summarizeBy: none
+		sourceColumn: mfn_weighted
+
+	column mfn_duty_free_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: mfn_duty_free_share
+
+	column ahs_duty_free_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: ahs_duty_free_share
+
+	column bound_year
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: bound_year
+
+	column bound_simple
+		dataType: double
+		summarizeBy: none
+		sourceColumn: bound_simple
+
+	column bound_mfn_simple
+		dataType: double
+		summarizeBy: none
+		sourceColumn: bound_mfn_simple
+
+	column bound_lines_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: bound_lines_share
+
+	column unbound_lines_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: unbound_lines_share
+
+	column binding
+		dataType: string
+		summarizeBy: none
+		sourceColumn: binding
+
+	column overhang
+		dataType: double
+		summarizeBy: none
+		sourceColumn: overhang
+
+	partition tableau_rates = m
+		mode: import
+		source =
+				let
+				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "powerbi\tableau_rates.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
+				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "TABLEAU_RATES", Kind = "Table"]}[Data], Text.Lower),
+				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
+				    Typed = Table.TransformColumnTypes(Raw, {{"refresh_date", type date}, {"reporter_iso3", type text}, {"partner_iso3", type text}, {"product_group", type text}, {"wits_year", Int64.Type}, {"ahs_simple", type number}, {"ahs_weighted", type number}, {"mfn_simple", type number}, {"mfn_weighted", type number}, {"mfn_duty_free_share", type number}, {"ahs_duty_free_share", type number}, {"bound_year", Int64.Type}, {"bound_simple", type number}, {"bound_mfn_simple", type number}, {"bound_lines_share", type number}, {"unbound_lines_share", type number}, {"binding", type text}, {"overhang", type number}}, "en-US")
+				in
+				    Typed

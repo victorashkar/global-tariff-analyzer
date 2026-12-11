@@ -1,0 +1,34 @@
+/// Dimension: every country code the fact uses as reporter or partner, with its name; the partner of the two list marts (dbt model tableau_countries).
+table tableau_countries
+
+	column country_iso3
+		dataType: string
+		summarizeBy: none
+		sourceColumn: country_iso3
+
+	column country_name
+		dataType: string
+		dataCategory: Country
+		summarizeBy: none
+		sourceColumn: country_name
+
+	column is_world
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_world
+
+	column in_registry
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: in_registry
+
+	partition tableau_countries = m
+		mode: import
+		source =
+				let
+				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "powerbi\tableau_countries.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
+				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "TABLEAU_COUNTRIES", Kind = "Table"]}[Data], Text.Lower),
+				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
+				    Typed = Table.TransformColumnTypes(Raw, {{"country_iso3", type text}, {"country_name", type text}, {"is_world", type logical}, {"in_registry", type logical}}, "en-US")
+				in
+				    Typed

@@ -118,3 +118,20 @@
 {%- endmacro %}
 {% macro duckdb__far_future() -%}'infinity'::timestamp{%- endmacro %}
 {% macro snowflake__far_future() -%}to_timestamp_ntz('9999-12-31'){%- endmacro %}
+
+
+{#- One row per day from first_day to last_day (both dates, both kept), the day in a column named `alias`. -#}
+{% macro day_series(first_day, last_day, alias) -%}
+    {{ return(adapter.dispatch('day_series', 'tariff_history')(first_day, last_day, alias)) }}
+{%- endmacro %}
+{% macro duckdb__day_series(first_day, last_day, alias) -%}
+    select cast(d as date) as {{ alias }}
+    from generate_series(cast({{ first_day }} as timestamp), cast({{ last_day }} as timestamp), interval 1 day) as _days(d)
+{%- endmacro %}
+{#- GENERATOR needs a constant row count; ten thousand days is 27 years. ROW_NUMBER, not SEQ4 alone, because SEQ4
+    may leave gaps. -#}
+{% macro snowflake__day_series(first_day, last_day, alias) -%}
+    select dateadd(day, row_number() over (order by seq4()) - 1, {{ first_day }}) as {{ alias }}
+    from table(generator(rowcount => 10000))
+    qualify {{ alias }} <= {{ last_day }}
+{%- endmacro %}

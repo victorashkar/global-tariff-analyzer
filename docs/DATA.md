@@ -267,6 +267,15 @@ The refresh dates are those of the history (2026-12-01, 2026-12-09 and 2026-12-1
 stored on 2026-12-10, so earlier dates have no bound rate and no overhang. No heading has been added or ended since
 the first record, so the third sheet shows zeros until a refresh brings one.
 
+## Power BI files
+
+`data/powerbi/` is not downloaded either: `scripts/warehouse.py` (and the history step of `scripts/refresh.py`)
+writes it on every build from the dbt models the Power BI project in `powerbi/` reads, each file sorted by its key
+so that a rebuild gives the same bytes. `tableau_rates.csv`, `tableau_countries.csv`, `tableau_product_groups.csv`
+and `tableau_refreshes.csv` hold the four tables of the Tableau extract above, row for row; `powerbi_dates.csv`
+has one row per day from the first to the last refresh date, with whether a refresh fell on it. The model reads the
+two list marts from `data/history/` above.
+
 ## Synthetic
 
 Two sets of made-up data exist, and every page that shows them says so. Neither has a public replacement: no source

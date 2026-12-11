@@ -4,6 +4,11 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The What changed page offers the history as a Power BI project too (`powerbi/`, a PBIP saved as text, with the CSV
+  files it reads, as one zip): the Tableau star schema, a date table and the product-list marts, with measures for
+  the dollar-weighted share of a group on a list, the binding overhang, the change in listed duty between two
+  refresh dates with the heading behind it, the overlap of two lists and a What-if scenario duty, and a report of
+  three pages. `scripts/warehouse.py` now also writes `data/powerbi/*.csv`. It has not been opened in Power BI.
 - `infra/` holds Terraform that creates the Snowflake database, schemas, warehouse, credit monitor, stage and roles
   the dbt snowflake target uses, and the Databricks job of the three Spark tasks. The dbt snowflake target now builds
   staging and marts models in schemas of those names, loads the stored files into `raw`, and defaults its role,

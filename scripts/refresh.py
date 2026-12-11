@@ -458,7 +458,8 @@ def refresh_placebo():
 
 def refresh_history():
     """Record the stored data in data/history/ with dbt on DuckDB (scripts/warehouse.py), then write the Tableau
-    extract from the tables dbt built (scripts/tableau_extract.py). The CSV files are written only after every
+    extract from the tables dbt built (scripts/tableau_extract.py) and the CSV files of the Power BI model
+    (data/powerbi/). The CSV files are written only after every
     dbt test passed, so a failure keeps the history and the extract as they were."""
     for module, package in (("dbt", "dbt-duckdb"), ("tableauhyperapi", "tableauhyperapi")):
         if importlib.util.find_spec(module) is None:
@@ -466,7 +467,7 @@ def refresh_history():
     import tableau_extract
     import warehouse
     try:
-        changes, counts = tableau_extract.build()
+        changes, counts = tableau_extract.build(powerbi_dir=warehouse.POWERBI)
     except (warehouse.WarehouseError, tableau_extract.ExtractError) as exc:
         raise http.FetchError(str(exc))
     print("  history: %d changes between the first and the last recorded date" % len(changes))

@@ -1,0 +1,89 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "headings_chart",
+  "position": {
+    "x": 16,
+    "y": 112,
+    "z": 0,
+    "width": 616,
+    "height": 280,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "clusteredColumnChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "tableau_refreshes"
+                    }
+                  },
+                  "Property": "refreshed_on"
+                }
+              },
+              "queryRef": "tableau_refreshes.refreshed_on"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "tableau_refreshes"
+                    }
+                  },
+                  "Property": "Headings added"
+                }
+              },
+              "queryRef": "tableau_refreshes.Headings added"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "tableau_refreshes"
+                    }
+                  },
+                  "Property": "Headings ended"
+                }
+              },
+              "queryRef": "tableau_refreshes.Headings ended"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Chapter 99 headings added and ended on each refresh'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

@@ -53,6 +53,14 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+A Power BI project over the history star (`powerbi/`): a PBIP whose model is TMDL text over the four Tableau tables,
+a dbt date table and the marts `scenario_list_coverage` and `list_pair_overlap`, read from CSV files that
+`scripts/warehouse.py` writes (rebuilt exactly in CI) or from Snowflake's MARTS schema by a parameter. Nine many-to-one
+relationships onto dbt-tested unique keys; DAX measures for the dollar-weighted covered share, the overhang (blank
+unless fully bound), the change in listed duty between two refreshes with the heading behind it, the overlap of two
+lists and a What-if scenario duty; a report of three pages; offered as a zip on the What changed page. Tests parse
+the TMDL and follow each measure's rule in Python to the app's figures for Canada, Mexico and China by group
+within 0.01 points. Never opened in Power BI or connected to Snowflake.
 Terraform for the warehouse and the Spark job (`infra/`): the Snowflake database `TARIFF_HISTORY` with schemas
 `RAW`, `STAGING` and `MARTS` (the dbt layers, which the snowflake target now builds into), an XSMALL warehouse that
 suspends after 60 seconds under a monthly credit monitor, the stage and file formats of `data/`, the roles LOADER,

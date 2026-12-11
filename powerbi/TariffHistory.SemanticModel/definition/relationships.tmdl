@@ -1,0 +1,41 @@
+/// Every relationship is many to one, from a fact or a mart to a dimension whose key dbt tests unique, and
+/// filters one way, from the dimension to the many side. The country slicer picks the reporter of the WITS
+/// fact (its own tariffs and bindings) ...
+relationship rates_reporter
+	fromColumn: tableau_rates.reporter_iso3
+	toColumn: tableau_countries.country_iso3
+
+/// ... not its partner: kept inactive, and no measure turns it on.
+relationship rates_partner
+	isActive: false
+	fromColumn: tableau_rates.partner_iso3
+	toColumn: tableau_countries.country_iso3
+
+relationship rates_group
+	fromColumn: tableau_rates.product_group
+	toColumn: tableau_product_groups.product_group
+
+relationship rates_refresh
+	fromColumn: tableau_rates.refresh_date
+	toColumn: tableau_refreshes.refreshed_on
+
+relationship rates_date
+	fromColumn: tableau_rates.refresh_date
+	toColumn: powerbi_dates.calendar_date
+
+/// ... and the partner of the US imports in the two list marts.
+relationship coverage_partner
+	fromColumn: scenario_list_coverage.partner
+	toColumn: tableau_countries.country_iso3
+
+relationship coverage_group
+	fromColumn: scenario_list_coverage.product_group
+	toColumn: tableau_product_groups.product_group
+
+relationship overlap_partner
+	fromColumn: list_pair_overlap.partner
+	toColumn: tableau_countries.country_iso3
+
+relationship overlap_group
+	fromColumn: list_pair_overlap.product_group
+	toColumn: tableau_product_groups.product_group

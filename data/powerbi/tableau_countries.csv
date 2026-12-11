@@ -1,0 +1,221 @@
+country_iso3,country_name,is_world,in_registry
+ABW,Aruba,false,true
+AFG,Afghanistan,false,true
+AGO,Angola,false,true
+AIA,Anguilla,false,true
+ALB,Albania,false,true
+AND,Andorra,false,true
+ARE,United Arab Emirates,false,true
+ARG,Argentina,false,true
+ARM,Armenia,false,true
+ATF,Fr. S. Antarctic Lands,false,true
+ATG,Antigua and Barb.,false,true
+AUS,Australia,false,true
+AUT,Austria,false,true
+AZE,Azerbaijan,false,true
+BDI,Burundi,false,true
+BEL,Belgium,false,true
+BEN,Benin,false,true
+BFA,Burkina Faso,false,true
+BGD,Bangladesh,false,true
+BGR,Bulgaria,false,true
+BHR,Bahrain,false,true
+BHS,Bahamas,false,true
+BIH,Bosnia and Herz.,false,true
+BLR,Belarus,false,true
+BLZ,Belize,false,true
+BMU,Bermuda,false,true
+BOL,Bolivia,false,true
+BRA,Brazil,false,true
+BRB,Barbados,false,true
+BRN,Brunei,false,true
+BTN,Bhutan,false,true
+BWA,Botswana,false,true
+CAF,Central African Rep.,false,true
+CAN,Canada,false,true
+CHE,Switzerland,false,true
+CHL,Chile,false,true
+CHN,China,false,true
+CIV,Côte d'Ivoire,false,true
+CMR,Cameroon,false,true
+COD,Dem. Rep. Congo,false,true
+COG,Congo,false,true
+COK,Cook Is.,false,true
+COL,Colombia,false,true
+COM,Comoros,false,true
+CPV,Cabo Verde,false,true
+CRI,Costa Rica,false,true
+CUB,Cuba,false,true
+CUW,Curaçao,false,true
+CYM,Cayman Is.,false,true
+CYP,Cyprus,false,true
+CZE,Czechia,false,true
+DEU,Germany,false,true
+DJI,Djibouti,false,true
+DMA,Dominica,false,true
+DNK,Denmark,false,true
+DOM,Dominican Rep.,false,true
+DZA,Algeria,false,true
+ECU,Ecuador,false,true
+EGY,Egypt,false,true
+ERI,Eritrea,false,true
+ESP,Spain,false,true
+EST,Estonia,false,true
+ETH,Ethiopia,false,true
+FIN,Finland,false,true
+FJI,Fiji,false,true
+FLK,Falkland Is.,false,true
+FRA,France,false,true
+FRO,Faeroe Is.,false,true
+FSM,Micronesia,false,true
+GAB,Gabon,false,true
+GBR,United Kingdom,false,true
+GEO,Georgia,false,true
+GHA,Ghana,false,true
+GIN,Guinea,false,true
+GMB,Gambia,false,true
+GNB,Guinea-Bissau,false,true
+GNQ,Eq. Guinea,false,true
+GRC,Greece,false,true
+GRD,Grenada,false,true
+GRL,Greenland,false,true
+GTM,Guatemala,false,true
+GUY,Guyana,false,true
+HKG,Hong Kong,false,true
+HMD,Heard I. and McDonald Is.,false,true
+HND,Honduras,false,true
+HRV,Croatia,false,true
+HTI,Haiti,false,true
+HUN,Hungary,false,true
+IDN,Indonesia,false,true
+IND,India,false,true
+IOT,Br. Indian Ocean Ter.,false,true
+IRL,Ireland,false,true
+IRN,Iran,false,true
+IRQ,Iraq,false,true
+ISL,Iceland,false,true
+ISR,Israel,false,true
+ITA,Italy,false,true
+JAM,Jamaica,false,true
+JOR,Jordan,false,true
+JPN,Japan,false,true
+KAZ,Kazakhstan,false,true
+KEN,Kenya,false,true
+KGZ,Kyrgyzstan,false,true
+KHM,Cambodia,false,true
+KIR,Kiribati,false,true
+KNA,St. Kitts and Nevis,false,true
+KOR,South Korea,false,true
+KWT,Kuwait,false,true
+LAO,Laos,false,true
+LBN,Lebanon,false,true
+LBR,Liberia,false,true
+LBY,Libya,false,true
+LCA,Saint Lucia,false,true
+LKA,Sri Lanka,false,true
+LSO,Lesotho,false,true
+LTU,Lithuania,false,true
+LUX,Luxembourg,false,true
+LVA,Latvia,false,true
+MAC,Macao,false,true
+MAR,Morocco,false,true
+MDA,Moldova,false,true
+MDG,Madagascar,false,true
+MDV,Maldives,false,true
+MEX,Mexico,false,true
+MHL,Marshall Is.,false,true
+MKD,Macedonia,false,true
+MLI,Mali,false,true
+MLT,Malta,false,true
+MMR,Myanmar,false,true
+MNE,Montenegro,false,true
+MNG,Mongolia,false,true
+MOZ,Mozambique,false,true
+MRT,Mauritania,false,true
+MSR,Montserrat,false,true
+MUS,Mauritius,false,true
+MWI,Malawi,false,true
+MYS,Malaysia,false,true
+NAM,Namibia,false,true
+NCL,New Caledonia,false,true
+NER,Niger,false,true
+NFK,Norfolk Island,false,true
+NGA,Nigeria,false,true
+NIC,Nicaragua,false,true
+NIU,Niue,false,true
+NLD,Netherlands,false,true
+NOR,Norway,false,true
+NPL,Nepal,false,true
+NRU,Nauru,false,true
+NZL,New Zealand,false,true
+OMN,Oman,false,true
+PAK,Pakistan,false,true
+PAN,Panama,false,true
+PCN,Pitcairn Is.,false,true
+PER,Peru,false,true
+PHL,Philippines,false,true
+PLW,Palau,false,true
+PNG,Papua New Guinea,false,true
+POL,Poland,false,true
+PRK,North Korea,false,true
+PRT,Portugal,false,true
+PRY,Paraguay,false,true
+PSE,Palestine,false,true
+PYF,Fr. Polynesia,false,true
+QAT,Qatar,false,true
+ROU,Romania,false,true
+RUS,Russia,false,true
+RWA,Rwanda,false,true
+SAU,Saudi Arabia,false,true
+SDN,Sudan,false,true
+SEN,Senegal,false,true
+SGP,Singapore,false,true
+SHN,Saint Helena,false,true
+SLB,Solomon Is.,false,true
+SLE,Sierra Leone,false,true
+SLV,El Salvador,false,true
+SMR,San Marino,false,true
+SOM,Somalia,false,true
+SPM,St. Pierre and Miquelon,false,true
+SRB,Serbia,false,true
+SSD,S. Sudan,false,true
+STP,São Tomé and Principe,false,true
+SUR,Suriname,false,true
+SVK,Slovakia,false,true
+SVN,Slovenia,false,true
+SWE,Sweden,false,true
+SWZ,eSwatini,false,true
+SXM,Sint Maarten,false,true
+SYC,Seychelles,false,true
+SYR,Syria,false,true
+TCA,Turks and Caicos Is.,false,true
+TCD,Chad,false,true
+TGO,Togo,false,true
+THA,Thailand,false,true
+TJK,Tajikistan,false,true
+TKM,Turkmenistan,false,true
+TLS,Timor-Leste,false,true
+TON,Tonga,false,true
+TTO,Trinidad and Tobago,false,true
+TUN,Tunisia,false,true
+TUR,Turkey,false,true
+TWN,Taiwan,false,true
+TZA,Tanzania,false,true
+UGA,Uganda,false,true
+UKR,Ukraine,false,true
+URY,Uruguay,false,true
+USA,United States of America,false,true
+UZB,Uzbekistan,false,true
+VAT,Vatican,false,true
+VCT,St. Vin. and Gren.,false,true
+VEN,Venezuela,false,true
+VGB,British Virgin Is.,false,true
+VNM,Vietnam,false,true
+VUT,Vanuatu,false,true
+WLD,World,true,false
+WLF,Wallis and Futuna Is.,false,true
+WSM,Samoa,false,true
+YEM,Yemen,false,true
+ZAF,South Africa,false,true
+ZMB,Zambia,false,true
+ZWE,Zimbabwe,false,true

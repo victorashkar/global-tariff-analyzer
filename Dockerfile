@@ -15,6 +15,8 @@ RUN pip install -r requirements.txt
 
 COPY tariffatlas/ tariffatlas/
 COPY data/ data/
+# The Power BI project the What changed page offers for download with its CSV files.
+COPY powerbi/ powerbi/
 # Root owns the code and data; the app runs as a user that can only read them.
 RUN chmod -R a-w /app \
     && useradd --create-home --uid 10001 atlas

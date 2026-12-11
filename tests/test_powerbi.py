@@ -1,0 +1,621 @@
+"""The Power BI project in powerbi/: its model read from TMDL, its measures worked out again in Python.
+
+Power BI Desktop does not run here (it is a Windows program with a licence), so nothing evaluates the DAX. The
+tests do the next best things:
+
+1. Read the TMDL (tests/tmdl.py) and check its structure: every column a measure names is a column of its table,
+   every measure it names exists, every table reads a CSV file whose header is exactly its columns, and every
+   relationship runs many to one onto a key that dbt tests unique, which the exported files bear out.
+2. Work out each measure's rule in Python on the exported CSV files (the rule as the DAX states it: what is
+   summed, what is divided, when it is BLANK) and hold the results to the app's own figures for Canada, Mexico
+   and China by product group, within 0.01 points; one group is worked by hand.
+3. Rebuild the exported files with dbt and compare them byte for byte with the committed ones.
+"""
+import csv
+import datetime
+import io
+import json
+import re
+import shutil
+import zipfile
+from pathlib import Path
+
+import pytest
+
+import tmdl
+from tariffatlas import analysis, binding, history
+from tariffatlas.paths import DATA, ROOT
+
+POWERBI = ROOT / "powerbi"
+DEFINITION = POWERBI / "TariffHistory.SemanticModel" / "definition"
+REPORT = POWERBI / "TariffHistory.Report" / "definition"
+EXPORTS = DATA / "powerbi"
+MODELS = ROOT / "warehouse" / "models"
+PARTNERS = ("CAN", "MEX", "CHN")
+CLOSE = 0.01                              # points (percent): the issue's tolerance
+
+
+@pytest.fixture(scope="module")
+def model():
+    return tmdl.read(DEFINITION)
+
+
+def read_csv(path):
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+def header(path):
+    with path.open(newline="", encoding="utf-8") as handle:
+        return next(csv.reader(handle))
+
+
+def csv_file(table):
+    """The file a table's M partition reads in CSV mode (DataFolder & "folder\\file.csv"), or None."""
+    partition = next(iter(table.partitions.values()))
+    match = re.search(r'DataFolder & "([^"]+\.csv)"', partition.get("source", ""))
+    return DATA.joinpath(*match.group(1).split("\\")) if match else None
+
+
+def dbt_unique_keys():
+    """{(model, column)} that a dbt test holds unique: a column's `unique` test, or unique_together of one."""
+    yaml = pytest.importorskip("yaml")                 # PyYAML comes with dbt (warehouse/requirements.txt)
+    keys = set()
+    for path in MODELS.rglob("*.yml"):
+        for node in (yaml.safe_load(path.read_text()) or {}).get("models", []):
+            for column in node.get("columns", []):
+                if "unique" in (column.get("data_tests") or []):
+                    keys.add((node["name"], column["name"]))
+            for test in node.get("data_tests") or []:
+                if isinstance(test, dict) and "unique_together" in test:
+                    columns = test["unique_together"]["arguments"]["columns"]
+                    if len(columns) == 1:
+                        keys.add((node["name"], columns[0]))
+    return keys
+
+
+def dbt_models():
+    return {path.stem for path in MODELS.rglob("*.sql")}
+
+
+# 1. The model's structure.
+
+def test_the_model_lists_every_table_and_parameter_it_defines(model):
+    assert sorted(name for kind, name in model.refs if kind == "table") == sorted(model.tables)
+    assert sorted(name for kind, name in model.refs if kind == "expression") == sorted(model.expressions)
+    assert set(model.tables) == {"tableau_rates", "tableau_countries", "tableau_product_groups", "tableau_refreshes",
+                                 "powerbi_dates", "scenario_list_coverage", "list_pair_overlap", "Scenario duty",
+                                 "Compare from"}
+    assert model.properties["model"].get("discourageImplicitMeasures") is True
+
+
+def test_every_column_a_measure_names_is_in_its_table_and_every_measure_it_names_exists(model):
+    measures = {name for table in model.tables.values() for name in table.measures}
+    checked = 0
+    for table in model.tables.values():
+        expressions = [m["expression"] for m in table.measures.values()]
+        expressions += [p["source"] for p in table.partitions.values() if p["kind"] == "calculated"]
+        for dax in expressions:
+            columns, named = tmdl.references(dax)
+            for owner, column in columns:
+                assert owner in model.tables, (table.name, owner)
+                assert column in model.tables[owner].columns, (owner, column)
+                checked += 1
+            assert named <= measures, named - measures
+    assert checked > 40              # distinct (table, column) pairs per expression
+
+
+def test_a_measure_name_is_not_also_a_column_name(model):
+    """DAX reads [name] as a measure; a column of the same name would make the measures above ambiguous."""
+    measures = {name for table in model.tables.values() for name in table.measures}
+    columns = {name for table in model.tables.values() for name in table.columns}
+    assert not measures & columns
+
+
+def test_each_imported_table_reads_a_csv_whose_header_is_its_columns_in_order(model):
+    imported = [t for t in model.tables.values() if next(iter(t.partitions.values()))["kind"] == "m"]
+    assert len(imported) == 7
+    for table in imported:
+        path = csv_file(table)
+        assert path is not None and path.exists(), table.name
+        assert header(path) == list(table.columns), table.name
+        # The type step names the same columns, in the same order, with a type that fits the column's dataType.
+        source = next(iter(table.partitions.values()))["source"]
+        typed = re.findall(r'\{"([^"]+)", ([\w.]+(?: [\w.]+)?)\}', source)
+        assert [name for name, _ in typed] == list(table.columns), table.name
+        fits = {"type text": "string", "type date": "dateTime", "type number": "double", "Int64.Type": "int64",
+                "type logical": "boolean"}
+        assert all(fits[kind] == table.columns[name]["dataType"] for name, kind in typed), table.name
+        assert all(column["sourceColumn"] == name for name, column in table.columns.items()), table.name
+
+
+def test_the_snowflake_switch_reads_the_same_model_from_the_marts_schema(model):
+    """With DataSource = "Snowflake" each table is read from MARTS by its dbt model's name, as the READER role of
+    infra/snowflake.tf, which may select there and nowhere else."""
+    terraform = (ROOT / "infra" / "snowflake.tf").read_text()
+    local = dict(re.findall(r'^\s+(\w+)\s+=\s+"([A-Z_]+)"', terraform, re.M))
+    defaults = {name: re.match(r'"([^"]*)"', text).group(1) for name, text in model.expressions.items()}
+    assert defaults["DataSource"] == "CSV" and 'List = {"CSV", "Snowflake"}' in model.expressions["DataSource"]
+    assert defaults["SnowflakeDatabase"] == local["database"] == "TARIFF_HISTORY"
+    assert defaults["SnowflakeWarehouse"] == local["warehouse"]
+    assert defaults["SnowflakeRole"] == local["reader_role"] == "READER"
+    marts = {path.stem for path in (MODELS / "marts").rglob("*.sql")}
+    for table in model.tables.values():
+        partition = next(iter(table.partitions.values()))
+        if partition["kind"] != "m":
+            continue
+        assert re.search(r'\{\[Name = "MARTS", Kind = "Schema"\]\}\[Data\]\{\[Name = "%s", Kind = "Table"\]\}'
+                         % table.name.upper(), partition["source"]), table.name
+        assert table.name in marts
+        assert 'if DataSource = "Snowflake" then FromSnowflake() else FromCsv()' in partition["source"]
+
+
+def test_every_relationship_is_many_to_one_on_a_key_dbt_tests_unique(model):
+    unique = dbt_unique_keys()
+    models = dbt_models()
+    files = {name: read_csv(csv_file(table)) for name, table in model.tables.items() if csv_file(table)}
+    active = {}
+    assert len(model.relationships) == 9
+    for name, relationship in model.relationships.items():
+        many_table, many_column = relationship["fromColumn"].split(".")
+        one_table, one_column = relationship["toColumn"].split(".")
+        assert many_column in model.tables[many_table].columns and one_column in model.tables[one_table].columns
+        # Many to one and filtering one way are TMDL's defaults; nothing may override them.
+        assert relationship.get("fromCardinality", "many") == "many", name
+        assert relationship.get("toCardinality", "one") == "one", name
+        assert relationship.get("crossFilteringBehavior", "oneDirection") == "oneDirection", name
+        assert one_table in models and (one_table, one_column) in unique, name
+        # The files bear it out: the key is unique, and every value on the many side is one of the keys.
+        keys = [row[one_column] for row in files[one_table]]
+        assert len(keys) == len(set(keys)), name
+        assert {row[many_column] for row in files[many_table]} <= set(keys), name
+        if relationship.get("isActive", "true") != "false":
+            pair = frozenset((many_table, one_table))
+            assert pair not in active, "two active relationships between %s" % sorted(pair)
+            active[pair] = name
+    # The country dimension filters the fact by its reporter; the partner relationship stays off.
+    assert model.relationships["rates_partner"]["isActive"] == "false"
+
+
+def test_the_date_table_has_every_day_from_the_first_to_the_last_refresh(model):
+    assert model.tables["powerbi_dates"].properties.get("dataCategory") == "Time"
+    assert model.tables["powerbi_dates"].columns["calendar_date"].get("isKey") is True
+    days = [datetime.date.fromisoformat(r["calendar_date"]) for r in read_csv(EXPORTS / "powerbi_dates.csv")]
+    refreshes = [datetime.date.fromisoformat(r["refreshed_on"]) for r in read_csv(EXPORTS / "tableau_refreshes.csv")]
+    assert days == [days[0] + datetime.timedelta(n) for n in range((days[-1] - days[0]).days + 1)]
+    assert (days[0], days[-1]) == (min(refreshes), max(refreshes))
+    flagged = [d for d, r in zip(days, read_csv(EXPORTS / "powerbi_dates.csv")) if r["is_refresh_date"] == "true"]
+    assert flagged == sorted(refreshes)
+
+
+def test_the_what_if_parameter_runs_from_0_to_100_points_in_steps_of_5(model):
+    table = model.tables["Scenario duty"]
+    assert table.partitions["Scenario duty"]["source"] == "GENERATESERIES ( 0, 100, 5 )"
+    assert "extendedProperty ParameterMetadata" in table.columns["Scenario duty"]
+    assert "SELECTEDVALUE ( 'Scenario duty'[Scenario duty], 25 )" in table.measures["Scenario duty (points)"]["expression"]
+
+
+# The report.
+
+def report_fields():
+    """[(page, visual, entity, property, kind)] of every field a visual of the report puts in a role or a filter."""
+    out = []
+    for path in sorted(REPORT.glob("pages/*/visuals/*/visual.json")):
+        text = path.read_text()
+        for kind, entity, prop in re.findall(
+                r'"(Column|Measure)": \{\s*"Expression": \{\s*"SourceRef": \{\s*"Entity": "([^"]+)"\s*\}\s*\},'
+                r'\s*"Property": "([^"]+)"', text):
+            out.append((path.parts[-4], path.parts[-2], entity, prop, kind))
+    return out
+
+
+def test_the_report_has_three_pages_over_the_model(model):
+    pages = json.loads((REPORT / "pages" / "pages.json").read_text())
+    assert pages["pageOrder"] == ["overhang_map", "coverage", "what_changed"]
+    names = [json.loads((REPORT / "pages" / p / "page.json").read_text())["displayName"] for p in pages["pageOrder"]]
+    assert names == ["Map of overhang", "Coverage by group and list", "What changed"]
+    report = json.loads((POWERBI / "TariffHistory.Report" / "definition.pbir").read_text())
+    assert report["datasetReference"]["byPath"]["path"] == "../TariffHistory.SemanticModel"
+    fields = report_fields()
+    assert len(fields) > 25
+    for page, visual, entity, prop, kind in fields:
+        table = model.tables[entity]
+        assert prop in (table.columns if kind == "Column" else table.measures), (page, visual, entity, prop)
+
+
+def test_each_page_shows_what_the_issue_asks_for():
+    by_page = {}
+    for page, visual, entity, prop, _ in report_fields():
+        by_page.setdefault(page, set()).add((visual, entity, prop))
+    assert ("overhang_map", "tableau_rates", "Overhang (points)") in by_page["overhang_map"]
+    kinds = {path.parts[-2]: json.loads(path.read_text())["visual"]["visualType"]
+             for path in REPORT.glob("pages/*/visuals/*/visual.json")}
+    assert kinds["overhang_map"] == "filledMap"
+    assert ("duty_slicer", "Scenario duty", "Scenario duty") in by_page["coverage"] and kinds["duty_slicer"] == "slicer"
+    assert ("coverage_matrix", "scenario_list_coverage", "Covered share (%)") in by_page["coverage"]
+    assert ("overlap_matrix", "list_pair_overlap", "Overlap share of imports (%)") in by_page["coverage"]
+    assert ("refresh_slicer", "tableau_refreshes", "refreshed_on") in by_page["what_changed"]
+    assert ("compare_slicer", "Compare from", "Compare from") in by_page["what_changed"]
+    assert ("cause_table", "scenario_list_coverage", "Heading behind the change") in by_page["what_changed"]
+
+
+# 2. Each measure's rule in Python, on the exported files.
+
+def number(text):
+    return float(text) if text not in ("", None) else None
+
+
+def day(text):
+    return datetime.date.fromisoformat(text) if text else None
+
+
+class Rules:
+    """The measures of the model as Python. A view is the rows of a table left by the filters of a visual
+    (partner, group, heading, chosen on slicers or as the visual's rows); `end` is the refresh date chosen in
+    tableau_refreshes (None: none chosen) and `since` the one chosen in 'Compare from'."""
+
+    def __init__(self, coverage, overlap, rates, refreshes):
+        self.coverage = [dict(r, as_of=day(r["as_of"]), points=float(r["points"]), imports_usd=float(r["imports_usd"]),
+                              covered_usd=float(r["covered_usd"])) for r in coverage]
+        self.overlap = [dict(r, as_of=day(r["as_of"]), **{k: float(r[k]) for k in
+                                                          ("imports_usd", "list_a_usd", "both_usd")}) for r in overlap]
+        self.rates = [dict(r, refresh_date=day(r["refresh_date"]), bound_simple=number(r["bound_simple"]),
+                           bound_mfn_simple=number(r["bound_mfn_simple"])) for r in rates]
+        self.refreshes = [dict(r, refreshed_on=day(r["refreshed_on"]), headings_added=number(r["headings_added"]),
+                               headings_ended=number(r["headings_ended"])) for r in refreshes]
+
+    @staticmethod
+    def view(rows, **filters):
+        """The rows whose columns hold one of the values given: view(rows, partner={"CAN"}, heading={"9903.82.02"})."""
+        return [r for r in rows if all(r[k] in v for k, v in filters.items())]
+
+    # scenario_list_coverage
+
+    def coverage_date(self, end=None):
+        """'Coverage date': the latest as_of on or before the chosen refresh, over every row (REMOVEFILTERS)."""
+        return max((r["as_of"] for r in self.coverage if end is None or r["as_of"] <= end), default=None)
+
+    @staticmethod
+    def one(view, column):
+        """HASONEVALUE."""
+        return len({r[column] for r in view}) == 1
+
+    def summed(self, view, column, as_of):
+        rows = [r for r in view if r["as_of"] == as_of]
+        return sum(r[column] for r in rows) if rows else None        # SUM of no rows is BLANK
+
+    def imports(self, view, end=None):
+        return self.summed(view, "imports_usd", self.coverage_date(end)) if self.one(view, "heading") else None
+
+    def covered(self, view, end=None):
+        return self.summed(view, "covered_usd", self.coverage_date(end)) if self.one(view, "heading") else None
+
+    def covered_share(self, view, end=None):
+        """'Covered share (%)' = DIVIDE ( [Covered (USD)], [Imports (USD)] ) * 100: dollars over dollars."""
+        covered, imports = self.covered(view, end), self.imports(view, end)
+        return covered / imports * 100 if covered is not None and imports else None
+
+    def duty_on(self, view, as_of):
+        """Sum of covered dollars times points over the rows in force, over the imports, on one as_of."""
+        rows = [r for r in view if r["as_of"] == as_of]
+        imports = sum(r["imports_usd"] for r in rows)
+        listed = sum(r["covered_usd"] * r["points"] for r in rows if r["status"] == "in force")
+        return listed / imports if rows and imports else None
+
+    def listed_duty(self, view, end=None):
+        return self.duty_on(view, self.coverage_date(end)) if self.one(view, "heading") else None
+
+    def refresh_dates(self):
+        return sorted(r["refreshed_on"] for r in self.refreshes)
+
+    def listed_duty_change(self, view, end=None, since=None):
+        """'Listed duty change (points)': on the coverage date of the refresh in view minus on the coverage date
+        of the earlier refresh (the one chosen, or the one before); a date with no row counts 0."""
+        end_refresh = end or max(self.refresh_dates())
+        start_refresh = since or max((d for d in self.refresh_dates() if d < end_refresh), default=None)
+        start_as_of = self.coverage_date(start_refresh) if start_refresh else None
+        if not self.one(view, "heading") or start_refresh is None or start_as_of is None:
+            return None
+        return (self.duty_on(view, self.coverage_date(end)) or 0) - (self.duty_on(view, start_as_of) or 0)
+
+    def heading_behind_the_change(self, view, end=None, since=None):
+        """'Heading behind the change': the heading whose change is largest in size, ties to the lower number."""
+        moves = [(h, self.listed_duty_change([r for r in view if r["heading"] == h], end, since))
+                 for h in sorted({r["heading"] for r in view})]
+        moves = [(h, m) for h, m in moves if m]
+        if not moves:
+            return None
+        heading, move = min(moves, key=lambda hm: (-abs(hm[1]), hm[0]))
+        return "%s (%+.2f points)" % (heading, move)
+
+    # 'Scenario duty'
+
+    @staticmethod
+    def scenario_duty(chosen=None):
+        return 25 if chosen is None else chosen
+
+    def scenario_trade_weighted(self, view, chosen=None, end=None):
+        share = self.covered_share(view, end)
+        return share * self.scenario_duty(chosen) / 100 if share is not None else None
+
+    def scenario_usd(self, view, chosen=None, end=None):
+        covered = self.covered(view, end)
+        return covered * self.scenario_duty(chosen) / 100 if covered is not None else None
+
+    # list_pair_overlap
+
+    def overlap_date(self, end=None):
+        return max((r["as_of"] for r in self.overlap if end is None or r["as_of"] <= end), default=None)
+
+    def overlap_share(self, view, of="imports_usd", end=None):
+        """'Overlap share of imports (%)' (of imports_usd) and 'Overlap share of list A (%)' (of list_a_usd)."""
+        if not (self.one(view, "heading_a") and self.one(view, "heading_b")):
+            return None
+        both, base = self.summed(view, "both_usd", self.overlap_date(end)), self.summed(view, of, self.overlap_date(end))
+        return both / base * 100 if both is not None and base else None
+
+    # tableau_rates and tableau_refreshes
+
+    def overhang(self, view):
+        """'Overhang (points)': on the latest refresh in view, the one bound row against the world; bound minus
+        applied simple average when the binding flag is 'fully bound', else None (BLANK)."""
+        last = max((r["refresh_date"] for r in view), default=None)
+        rows = [r for r in view if r["refresh_date"] == last and r["partner_iso3"] == "WLD" and r["bound_year"]]
+        if len(rows) != 1 or rows[0]["binding"] != "fully bound":
+            return None
+        return round(rows[0]["bound_simple"] - rows[0]["bound_mfn_simple"], 2)
+
+    def headings(self, column, refreshed_on):
+        values = [r[column] for r in self.refreshes if r["refreshed_on"] == refreshed_on and r[column] is not None]
+        return sum(values) if values else None
+
+
+MEASURES = {
+    "Coverage date": Rules.coverage_date, "Imports (USD)": Rules.imports, "Covered (USD)": Rules.covered,
+    "Covered share (%)": Rules.covered_share, "Listed duty (points)": Rules.listed_duty,
+    "Listed duty change (points)": Rules.listed_duty_change, "Heading behind the change": Rules.heading_behind_the_change,
+    "Scenario duty (points)": Rules.scenario_duty, "Scenario duty, trade-weighted (points)": Rules.scenario_trade_weighted,
+    "Scenario duty on listed trade (USD)": Rules.scenario_usd, "Overlap date": Rules.overlap_date,
+    "Overlap share of imports (%)": Rules.overlap_share, "Overlap share of list A (%)": Rules.overlap_share,
+    "Overhang (points)": Rules.overhang, "Headings added": Rules.headings, "Headings ended": Rules.headings,
+}
+
+
+@pytest.fixture(scope="module")
+def rules():
+    return Rules(read_csv(DATA / "history" / "scenario_list_coverage.csv"),
+                 read_csv(DATA / "history" / "list_pair_overlap.csv"),
+                 read_csv(EXPORTS / "tableau_rates.csv"), read_csv(EXPORTS / "tableau_refreshes.csv"))
+
+
+def test_every_measure_of_the_model_has_its_rule_here(model):
+    assert sorted(name for table in model.tables.values() for name in table.measures) == sorted(MEASURES)
+
+
+def test_the_measures_divide_sums_and_never_average_shares(model):
+    measures = {name: m["expression"] for table in model.tables.values() for name, m in table.measures.items()}
+    assert measures["Covered share (%)"] == "DIVIDE ( [Covered (USD)], [Imports (USD)] ) * 100"
+    assert "SUM ( scenario_list_coverage[covered_usd] )" in measures["Covered (USD)"]
+    assert "SUM ( scenario_list_coverage[imports_usd] )" in measures["Imports (USD)"]
+    assert "SUM ( list_pair_overlap[both_usd] )" in measures["Overlap share of imports (%)"]
+    assert not [name for name, dax in measures.items() if re.search(r"AVERAGE\w*\s*\(.*share", dax, re.S)]
+    # Overhang: bound minus applied, and only where the mart's binding flag says the two are comparable.
+    assert '= "fully bound"' in measures["Overhang (points)"]
+    assert "tableau_rates[bound_simple] - tableau_rates[bound_mfn_simple]" in measures["Overhang (points)"]
+
+
+def test_covered_share_matches_the_app_for_canada_mexico_and_china_by_group(rules, store):
+    compared = 0
+    for iso3 in PARTNERS:
+        for part in store.list_parts(iso3):
+            for group, row in part["groups"].items():
+                view = rules.view(rules.coverage, partner={iso3}, product_group={group}, heading={part["heading"]})
+                assert rules.covered_share(view) == pytest.approx(row["covered_share"] * 100, abs=CLOSE)
+                assert rules.covered(view) == pytest.approx(row["covered_usd"], abs=0.01)
+                compared += 1
+            # Over all groups of one heading: dollars over dollars of the app's own groups.
+            whole = rules.view(rules.coverage, partner={iso3}, heading={part["heading"]})
+            app = sum(g["covered_usd"] for g in part["groups"].values()) / \
+                sum(g["imports_usd"] for g in part["groups"].values()) * 100
+            assert rules.covered_share(whole) == pytest.approx(app, abs=CLOSE)
+    assert compared == 13 * 16          # 13 headings reach the three partners, each over 16 groups
+
+
+def test_listed_duty_and_the_scenario_duty_match_the_apps_scenario_by_group(rules, store):
+    """The country scenario charges a list's points on each group's listed share (analysis.list_fields); spread
+    over the group, that is share times points: 'Listed duty (points)' at the heading's own rate, and the What-if
+    measure at a duty typed in, here 40 points."""
+    compared = 0
+    for iso3 in PARTNERS:
+        for heading in [p["heading"] for p in store.list_parts(iso3)]:
+            own = analysis.list_part(store, iso3, heading)
+            typed = analysis.list_part(store, iso3, heading, heading_points=40)
+            for group in own["groups"]:
+                view = rules.view(rules.coverage, partner={iso3}, product_group={group}, heading={heading})
+                fields = analysis.list_fields(own, group, None)
+                app = fields["list_share"] * fields["list_points"] if fields else 0.0
+                assert rules.listed_duty(view) == pytest.approx(app, abs=CLOSE)
+                fields = analysis.list_fields(typed, group, None)
+                app = fields["list_share"] * fields["list_points"] if fields else 0.0
+                assert rules.scenario_trade_weighted(view, 40) == pytest.approx(app, abs=CLOSE)
+                assert rules.scenario_usd(view, 40) == pytest.approx(own["groups"][group]["covered_usd"] * 0.40, abs=0.01)
+                compared += 1
+    assert compared == 13 * 16
+
+
+def test_overlap_shares_match_the_app_for_canada_mexico_and_china_by_group(rules, store):
+    compared = 0
+    for iso3 in PARTNERS:
+        pairs = sorted({(r["heading_a"], r["heading_b"]) for r in rules.view(rules.overlap, partner={iso3})})
+        for a, b in pairs:
+            app = store.list_overlap(iso3, a, b)
+            for group, row in app["groups"].items():
+                view = rules.view(rules.overlap, partner={iso3}, product_group={group}, heading_a={a}, heading_b={b})
+                assert rules.overlap_share(view) == pytest.approx(row["both_share"] * 100, abs=CLOSE)
+                on_a = row["first_only_usd"] + row["both_usd"]
+                if on_a:
+                    assert rules.overlap_share(view, "list_a_usd") == pytest.approx(row["both_usd"] / on_a * 100,
+                                                                                    abs=CLOSE)
+                compared += 1
+    assert compared == 12 + 12 + 217    # the mart's rows for Canada, Mexico and China
+
+
+def test_overhang_matches_the_app_for_canada_mexico_and_china_by_group(rules, store):
+    compared = 0
+    for iso3 in PARTNERS:
+        for row in store.bindings(iso3):
+            view = rules.view(rules.rates, reporter_iso3={iso3}, product_group={row["product_group"]})
+            if row["overhang"] is None:
+                assert rules.overhang(view) is None
+            else:
+                assert rules.overhang(view) == pytest.approx(row["overhang"], abs=CLOSE)
+            compared += 1
+    assert compared == 3 * len(binding.GROUPS)
+
+
+def test_overhang_is_blank_where_the_group_is_not_comparable(rules, store):
+    """Canada's primary products are fully bound but bound below the applied average (2.73 against 5.17):
+    the app gives no overhang, and neither does the measure."""
+    view = rules.view(rules.rates, reporter_iso3={"CAN"}, product_group={"Primary products"})
+    assert {r["binding"] for r in view if r["partner_iso3"] == "WLD" and r["bound_year"]} == {"not comparable"}
+    assert rules.overhang(view) is None
+    assert [r["overhang"] for r in store.bindings("CAN") if r["product_group"] == "Primary products"] == [None]
+    # Over several reporters or groups there is no one bound row, so the measure is BLANK too.
+    assert rules.overhang(rules.view(rules.rates, reporter_iso3={"CAN", "MEX"}, product_group={"All Products"})) is None
+
+
+def test_headings_added_and_ended_match_the_apps_what_changed_list(rules, store):
+    dates = rules.refresh_dates()
+    assert rules.headings("headings_added", dates[0]) is None          # the first record adds nothing
+    for before, after in zip(dates, dates[1:]):
+        changes = [c for c in store.history.changes_between(before, after) if c.part == "chapter 99"]
+        if store.history.compared("chapter 99", before):
+            assert rules.headings("headings_added", after) == sum(c.change == "added" for c in changes)
+            assert rules.headings("headings_ended", after) == sum(c.change == "ended" for c in changes)
+
+
+def test_with_one_coverage_date_recorded_there_is_no_change_to_show(rules, store):
+    """The committed mart has one date (2026-12-10). The refresh before it (2026-12-09) has no coverage recorded,
+    so the change is BLANK for every heading and group of Canada, Mexico and China, and no heading is named."""
+    assert {r["as_of"] for r in rules.coverage} == {datetime.date(2026, 12, 10)}
+    assert rules.refresh_dates()[-2:] == [datetime.date(2026, 12, 9), datetime.date(2026, 12, 10)]
+    for iso3 in PARTNERS:
+        view = rules.view(rules.coverage, partner={iso3})
+        for heading in {r["heading"] for r in view}:
+            assert rules.listed_duty_change(rules.view(view, heading={heading})) is None
+        assert rules.heading_behind_the_change(view) is None
+    # Compared with itself, the latest refresh shows a change of 0 and so no heading behind it.
+    latest = datetime.date(2026, 12, 10)
+    view = rules.view(rules.coverage, partner={"CHN"}, product_group={"Metals"}, heading={"9903.88.03"})
+    assert rules.listed_duty_change(view, since=latest) == 0
+
+
+def test_the_change_and_the_heading_behind_it_on_a_hand_made_earlier_date(rules):
+    """A made-up earlier record (as_of 2026-12-09, not data): China's coverage as committed, except heading
+    9903.88.15 at 15 points instead of 7.5. Between 2026-12-09 and 2026-12-10 that heading's duty on China's
+    Hides and Skins falls by its covered share times 7.5 points, and it is the heading named for the group."""
+    china = [r for r in read_csv(DATA / "history" / "scenario_list_coverage.csv") if r["partner"] == "CHN"]
+    earlier = [dict(r, as_of="2026-12-09", points="15.0" if r["heading"] == "9903.88.15" else r["points"])
+               for r in china]
+    made = Rules(china + earlier, [], [], read_csv(EXPORTS / "tableau_refreshes.csv"))
+    group = made.view(made.coverage, product_group={"Hides and Skins"})
+    row = next(r for r in group if r["heading"] == "9903.88.15" and r["as_of"] == datetime.date(2026, 12, 10))
+    share = row["covered_usd"] / row["imports_usd"]
+    move = made.listed_duty_change(made.view(group, heading={"9903.88.15"}))
+    assert move == pytest.approx(-7.5 * share)
+    assert made.heading_behind_the_change(group) == "9903.88.15 (%+.2f points)" % (-7.5 * share)
+    for heading in {r["heading"] for r in group} - {"9903.88.15"}:
+        assert made.listed_duty_change(made.view(group, heading={heading})) == 0
+    # Viewing the earlier refresh, nothing came before the record of 2026-12-09 at 2026-12-01: BLANK.
+    assert made.listed_duty_change(made.view(group, heading={"9903.88.15"}), end=datetime.date(2026, 12, 9)) is None
+
+
+def test_one_group_worked_by_hand(rules):
+    """Mexico, Metals, heading 9903.82.02 (articles of aluminum, steel and copper, 50 points). From the committed
+    row: $10,509,925,456.07 of $18,698,720,738.00 imported is on the list.
+
+        covered share  = 10,509,925,456.07 / 18,698,720,738.00 = 0.56206655 -> 56.21 %
+        listed duty    = 0.56206655 * 50 points                             = 28.10 points
+        scenario 25    = 0.56206655 * 25 points                             = 14.05 points
+    """
+    view = rules.view(rules.coverage, partner={"MEX"}, product_group={"Metals"}, heading={"9903.82.02"})
+    assert rules.imports(view) == 18698720738.00 and rules.covered(view) == 10509925456.07
+    assert round(rules.covered_share(view), 2) == 56.21
+    assert round(rules.listed_duty(view), 2) == 28.10
+    assert round(rules.scenario_trade_weighted(view), 2) == 14.05
+    assert rules.scenario_duty() == 25
+    # Mexico's other 15 groups have nothing on this list, so over all 16 the share is the same dollars over
+    # Mexico's whole imports, not the average of 56.21 and fifteen zeros.
+    whole = rules.view(rules.coverage, partner={"MEX"}, heading={"9903.82.02"})
+    assert round(rules.imports(whole) / 1e9, 2) == 469.14
+    assert round(rules.covered_share(whole), 2) == round(10509925456.07 / 469138086335.00 * 100, 2) == 2.24
+    assert round(56.206655 / 16, 2) == 3.51
+
+
+def test_an_average_of_shares_would_be_a_different_and_wrong_figure(rules):
+    """China under heading 9903.88.03 (list 3 of section 301): the dollar-weighted share of all its groups and the
+    plain average of the 16 group shares, as HOW_IT_WORKS.md quotes them."""
+    view = rules.view(rules.coverage, partner={"CHN"}, heading={"9903.88.03"})
+    weighted = rules.covered_share(view)
+    average = sum(float(r["covered_share"]) for r in view) / len(view) * 100
+    assert (round(weighted, 2), round(average, 2)) == (20.46, 31.29)
+
+
+def test_measures_with_more_than_one_heading_or_pair_in_view_are_blank(rules):
+    """Each heading's rows repeat its group's imports, so adding two headings would count the imports twice."""
+    view = rules.view(rules.coverage, partner={"CAN"}, product_group={"Metals"})
+    assert len({r["heading"] for r in view}) == 3
+    assert rules.covered_share(view) is None and rules.listed_duty(view) is None and rules.imports(view) is None
+    assert rules.overlap_share(rules.view(rules.overlap, partner={"CAN"})) is None
+
+
+# 3. The exported files.
+
+@pytest.fixture(scope="module")
+def rebuilt(tmp_path_factory):
+    pytest.importorskip("dbt.cli.main")
+    import warehouse
+    folder = tmp_path_factory.mktemp("powerbi")
+    shutil.copytree(DATA / "history", folder / "history")
+    warehouse.record(history_dir=folder / "history", powerbi_dir=folder / "powerbi")
+    return folder
+
+
+def test_the_exported_files_are_the_ones_dbt_rebuilds(rebuilt):
+    import warehouse
+    assert sorted(p.name for p in EXPORTS.glob("*.csv")) == sorted("%s.csv" % m for m in warehouse.POWERBI_TABLES)
+    for path in EXPORTS.glob("*.csv"):
+        assert (rebuilt / "powerbi" / path.name).read_bytes() == path.read_bytes(), path.name
+    for name in ("scenario_list_coverage.csv", "list_pair_overlap.csv"):
+        assert (rebuilt / "history" / name).read_bytes() == (DATA / "history" / name).read_bytes(), name
+
+
+def test_each_exported_file_is_sorted_by_a_key_dbt_tests_unique():
+    import warehouse
+    unique = dbt_unique_keys()
+    for model_name, keys in warehouse.POWERBI_TABLES.items():
+        rows = read_csv(EXPORTS / ("%s.csv" % model_name))
+        assert [tuple(r[k] for k in keys) for r in rows] == sorted(tuple(r[k] for k in keys) for r in rows)
+        assert len({tuple(r[k] for k in keys) for r in rows}) == len(rows)
+        assert len(keys) > 1 or (model_name, keys[0]) in unique
+
+
+# The app.
+
+def test_the_what_changed_page_offers_the_project_with_its_files(browser, client):
+    page = browser.text("/changes")
+    assert '<a href="/download/tariff_history_powerbi.zip">' in page
+    response = client.get("/download/tariff_history_powerbi.zip")
+    assert response.status_code == 200 and "attachment" in response.headers["Content-Disposition"]
+    archive = zipfile.ZipFile(io.BytesIO(response.get_data()))
+    names = set(archive.namelist())
+    project = {p.relative_to(ROOT).as_posix() for p in POWERBI.rglob("*") if p.is_file()}
+    assert project <= names and "powerbi/TariffHistory.pbip" in names
+    assert {"data/powerbi/tableau_rates.csv", "data/powerbi/powerbi_dates.csv",
+            "data/history/scenario_list_coverage.csv", "data/history/list_pair_overlap.csv"} <= names
+    assert archive.read("data/powerbi/tableau_rates.csv") == (EXPORTS / "tableau_rates.csv").read_bytes()
+    # Every file the model reads in CSV mode is in the download, where DataFolder will find it.
+    for table in tmdl.read(DEFINITION).tables.values():
+        if csv_file(table):
+            assert csv_file(table).relative_to(ROOT).as_posix() in names, table.name
+    assert client.get("/download/tariff_history_powerbi.zip").get_data() == response.get_data()
