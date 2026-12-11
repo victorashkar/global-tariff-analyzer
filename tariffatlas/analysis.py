@@ -156,27 +156,31 @@ def groups_from_code_trade(store, iso3, kind, points, excepted=None, cover=None,
     (covered_shares.csv). WITS has no tariff average for the partner, so its old rate is the ordinary US rate
     weighted by its own imports over the 8-digit subheadings it sells (ordinary_rates.csv, written by
     tariffatlas/spark/ordinary_rates.py): right for a partner with no US trade agreement, such as Taiwan, whose
-    goods pay the ordinary (MFN) rate. Trade at specific or compound rates is left out of that average, not
-    guessed; a group with no ad valorem subheading at all is skipped."""
+    goods pay the ordinary (MFN) rate. Rates per unit join that average as ad valorem equivalents from Comtrade's
+    net weight or quantity (unit_values.py); those it cannot convert are left out, not guessed. Before the AVE
+    columns exist the ad-valorem-only average is used. A group with neither is skipped."""
     excepted, cover = excepted or {}, cover or {}
     own = store.ordinary_rates(iso3)
     groups, skipped = [], []
     for row in store.table(US, WORLD).products():
         shares, rates = cover.get(row["group"]), own.get(row["group"])
-        rate = rates["weighted_average"] if rates else None
+        with_ave = bool(rates) and rates.get("weighted_average_with_ave") is not None
+        rate = (rates["weighted_average_with_ave"] if with_ave else rates["weighted_average"]) if rates else None
         listed = list_fields(part, row["group"], rate) if rate is not None else {}
         if row["group"] in excepted and not listed:
             skipped.append((row["group"], excepted[row["group"]]))
         elif not shares:
             skipped.append((row["group"], "no trade by code"))
         elif rate is None:
-            skipped.append((row["group"], "no ordinary ad valorem rate on its trade by code"))
+            skipped.append((row["group"], "no ordinary ad valorem rate or AVE on its trade by code"))
         else:
             extra = 0.0 if row["group"] in excepted else impact.effective_extra(points, kind, rate)
             groups.append({"group": row["group"], "imports": shares["code_trade"], "old_rate": rate / 100,
                            "extra_rate": extra / 100, "extra_points": extra, "measure": "own trade by code",
-                           "simple_rate": rates["simple_average"],
-                           "other_share": rates["other_usd"] / rates["imports_usd"], **shares, **listed})
+                           "simple_rate": rates["simple_average_with_ave" if with_ave else "simple_average"],
+                           "with_ave": with_ave,
+                           "other_share": (rates["other_usd"] - (rates.get("ave_usd") or 0.0) if with_ave
+                                           else rates["other_usd"]) / rates["imports_usd"], **shares, **listed})
     return groups, skipped
 
 

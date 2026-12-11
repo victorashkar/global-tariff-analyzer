@@ -163,6 +163,23 @@ def taiwan_section(store):
     print("   Trade at specific, compound or other rates, not averaged: $%.2f bn (%.2f%%) on %d subheadings" % (
         sum(r["other_usd"] for r in own.values()) / BILLION,
         100 * sum(r["other_usd"] for r in own.values()) / imports, sum(r["other_lines"] for r in own.values())))
+    with_lines = lines + sum(r["ave_lines"] for r in own.values())
+    with_usd = ad_valorem + sum(r["ave_usd"] or 0.0 for r in own.values())
+    simple_ave = sum(r["simple_average_with_ave"] * (r["ad_valorem_lines"] + r["ave_lines"])
+                     for r in own.values() if r["simple_average_with_ave"] is not None) / with_lines
+    weighted_ave = sum(r["weighted_average_with_ave"] * (r["ad_valorem_usd"] + (r["ave_usd"] or 0.0))
+                       for r in own.values() if r["weighted_average_with_ave"] is not None) / with_usd
+    print("   With ad valorem equivalents of the rates per unit: %d more subheadings ($%.2f bn), simple %.2f%%, "
+          "trade-weighted %.2f%%; still left out: $%.2f bn on %d subheadings" % (
+              with_lines - lines, (with_usd - ad_valorem) / BILLION, simple_ave, weighted_ave,
+              (imports - with_usd - sum(r["unmatched_usd"] for r in own.values())) / BILLION,
+              sum(r["other_lines"] - r["ave_lines"] for r in own.values())))
+    for group in ("Food Products", "Vegetable", "Textiles and Clothing", "Footwear"):
+        r = own[group]
+        print("   %-21s ad valorem only: simple %.2f%%, weighted %.2f%%; with AVE: simple %.2f%%, weighted %.2f%% "
+              "(%d of %d subheadings at rates per unit converted)" % (
+                  group, r["simple_average"], r["weighted_average"], r["simple_average_with_ave"],
+                  r["weighted_average_with_ave"], r["ave_lines"], r["other_lines"]))
     for group in ("Mach and Elec", "Metals", "Plastic or Rubber", "Footwear", "Fuels"):
         r = own[group]
         print("   %-17s $%5.1f bn: simple %.2f%%, weighted %.2f%%, all origins %.2f%%; not ad valorem %.1f%% of trade" % (

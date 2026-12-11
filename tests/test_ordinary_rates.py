@@ -171,14 +171,17 @@ def test_the_listed_subheadings_add_up_to_the_trade_not_averaged(stored):
 
 
 def test_the_committed_files_are_what_the_job_writes(stored, tmp_path):
+    """The columns this job writes; the four AVE columns, blank here, are unit_values.py's (tests/test_unit_values.py)."""
     from tariffatlas.spark import ordinary_rates as job
     rates, other = tmp_path / "rates.csv", tmp_path / "other.csv"
     job.write(*stored, rates, other)
+    own = job.FIELDS[:11]
 
-    def read(path):
+    def read(path, keep=None):
         with path.open(newline="", encoding="utf-8") as handle:
-            return list(csv.DictReader(handle))
-    for fresh, committed, numbers in ((read(rates), read(job.RATES_OUT), job.FIELDS[3:]),
+            return [{k: v for k, v in r.items() if keep is None or k in keep} for r in csv.DictReader(handle)]
+    assert all(r[k] == "" for r in read(rates) for k in job.FIELDS[11:])
+    for fresh, committed, numbers in ((read(rates, own), read(job.RATES_OUT, own), own[3:]),
                                       (read(other), read(job.OTHER_OUT), ("trade_usd",))):
         assert len(fresh) == len(committed)
         for a, b in zip(fresh, committed):
@@ -208,9 +211,11 @@ def test_taiwans_groups_use_its_own_weighted_rate(store):
                                                       analysis.excepted_groups(heading), cover)
     by_group = {g["group"]: g for g in groups}
     own = store.ordinary_rates("TWN")
-    assert all(g["old_rate"] == pytest.approx(own[name]["weighted_average"] / 100) for name, g in by_group.items())
+    assert all(g["with_ave"] and g["old_rate"] == pytest.approx(own[name]["weighted_average_with_ave"] / 100)
+               for name, g in by_group.items())
     assert by_group["Footwear"]["measure"] == "own trade by code"
-    assert by_group["Fuels"]["other_share"] == pytest.approx(own["Fuels"]["other_usd"] / own["Fuels"]["imports_usd"])
+    fuels = own["Fuels"]
+    assert by_group["Fuels"]["other_share"] == pytest.approx((fuels["other_usd"] - fuels["ave_usd"]) / fuels["imports_usd"])
     assert "Metals" in dict(skipped)
 
 

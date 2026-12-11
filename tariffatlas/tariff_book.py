@@ -15,6 +15,8 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import unit_rates
+
 SQL = Path(__file__).resolve().parent / "sql"
 PROGRAM = re.compile(r"[A-Z]{1,2}[+*]?")
 PARENS = re.compile(r"\(([^()]*)\)")
@@ -220,6 +222,16 @@ class TariffBook:
             self.connection.executemany(
                 "INSERT OR IGNORE INTO special_program VALUES (?, ?, ?)",
                 [(line["code"], program, rate) for line in lines for program, rate in special_rates(line["special"])])
+            # The parts of each ordinary rate written per unit, read by tariffatlas/unit_rates.py, and the
+            # Comtrade units each part's unit accepts, for unit_values.sql.
+            texts = {line["general"].strip() for line in lines if line["general"].strip()}
+            self.connection.executemany(
+                "INSERT INTO rate_part VALUES (?, ?, ?, ?, ?)",
+                [(text, p["unit"], p["specific_usd"], p["ad_valorem"], p["reason"])
+                 for text, p in ((t, unit_rates.rate_parts(t)) for t in sorted(texts))])
+            self.connection.executemany(
+                "INSERT INTO unit_quantity VALUES (?, ?, ?)",
+                [(unit, code, per) for unit, codes in unit_rates.UNITS.items() for code, per in codes.items()])
 
     @classmethod
     def load(cls, path, release):
@@ -393,6 +405,12 @@ class TariffBook:
         """[(product group, imports, ad valorem, other, unmatched dollars, ad valorem lines, other lines, simple
         average, weighted average)] of the ordinary US rate on one partner's imports; see ordinary_rates.sql."""
         return self._rows("ordinary_rates.sql", partner=partner, year=year)
+
+    def unit_values(self, partner, year):
+        """[(product group, subheading, rate text, trade, unit, quantity of the 6-digit code in that unit, unit
+        value, AVE, subheadings of the code)] of each subheading at a rate that is not ad valorem; see
+        unit_values.sql. Quantity, unit value and AVE are None where the rate or Comtrade's unit does not allow one."""
+        return self._rows("unit_values.sql", partner=partner, year=year)
 
     def rate_lines(self):
         """[(code, general rate text)] of the line that prints each 8-digit subheading's rate; see rate_lines.sql."""
