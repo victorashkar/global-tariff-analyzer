@@ -28,11 +28,12 @@ def formula(book, name):
 
 def test_each_line_is_a_formula_over_named_inputs(store):
     _, book = book_for(store)
-    assert book.sheetnames == ["Worksheet", "Deposit rates", "Sources"]
+    assert book.sheetnames == ["Worksheet", "Fees", "Deposit rates", "Sources"]
     inputs = ("Price_paid", "Terms", "Freight", "Insurance", "First_sale", "Ad_valorem_rate", "Specific_rate",
               "Quantity", "Heading_9903_05_31", "Heading_9903_05_31_counted", "Antidumping_case", "Antidumping_company",
               "Antidumping_typed_rate", "MPF_rate",
-              "MPF_floor", "MPF_cap", "HMF_rate", "Manual_surcharge", "AQI_fee", "Share_exported")
+              "MPF_floor", "MPF_cap", "HMF_rate", "Manual_surcharge", "AQI_vessel_fee", "CBP_vessel_limit", "Conveyance",
+              "Carrier_fees", "Share_exported")
     for name in inputs:
         sheet, ref = next(iter(book.defined_names[name].destinations))
         cell = book[sheet][ref.replace("$", "")]
@@ -106,6 +107,13 @@ def test_changing_a_rate_moves_the_total(store):
     {"price": "2000", "entry_type": "informal automated", "transport": "air"},
     {"filing": "manual", "conveyance": "vessel", "food": "yes"},
     {"origin": "CAN", "transport": "land", "conveyance": "truck", "prepaid": "yes", "crossing": "61"},
+    {"transport": "air", "conveyance": "aircraft"},
+    {"conveyance": "lakes vessel", "carrier_fees": "both"},
+    {"conveyance": "vessel", "carrier_fees": "cbp", "crossing": "14"},
+    {"origin": "CAN", "transport": "land", "conveyance": "truck", "carrier_fees": "both", "prepaid": "yes",
+     "crossing": "19"},
+    {"origin": "MEX", "transport": "land", "conveyance": "rail", "carrier_fees": "both", "prepaid": "yes",
+     "crossing": "13"},
     {"product_lists": "9903.82.02"},
     {"antidumping": "25.5", "countervailing": "10", "fee_exempt": "yes"},
     {"origin": "BRA", "price": "13388"},
@@ -141,6 +149,7 @@ def test_the_synthetic_batch_totals_to_the_page(store, browser):
     """The page prints the sum owed of the 60 synthetic shipments; the workbook's SUM must give it too."""
     assessed, rejected, book = batch_book(store, SYNTHETIC_SHIPMENTS.read_bytes(), synthetic=True)
     assert book.sheetnames == ["Fees", "Shipments", "Chapter 99", "Not read", "Sources"]
+    assert "AQI_aircraft_fee" in book.defined_names and "CBP_truck_limit" in book.defined_names
     assert len(assessed) == 60 and not rejected
     total = formula(book, "Total_Duty_and_fees_owed")
     assert re.fullmatch(r"=SUM\(([A-Z]+)3:\1(62)\)", total), total     # rows 3 to 62, one per shipment
@@ -210,3 +219,91 @@ def test_the_evaluator_refuses_what_it_does_not_know(store):
     with pytest.raises(FormulaError):
         sheet.value("Worksheet", "Z1")
     assert (excel_round(33.205, 2), excel_round(-0.125, 2), excel_round(2.675, 2)) == (33.21, -0.13, 2.68)
+
+
+@pytest.mark.parametrize("changes,aphis,cbp", [
+    ({"transport": "air", "conveyance": "aircraft"}, 320.61, 0),
+    ({"conveyance": "lakes vessel", "carrier_fees": "both"}, 862.54, 604.47),
+    ({"conveyance": "vessel", "carrier_fees": "cbp", "crossing": "14"}, 0, 378.95),
+    ({"origin": "CAN", "transport": "land", "conveyance": "truck", "carrier_fees": "both", "prepaid": "yes",
+      "crossing": "19"}, 14.50, 1.52),
+    ({"origin": "MEX", "transport": "land", "conveyance": "rail", "carrier_fees": "both", "prepaid": "yes",
+      "crossing": "13"}, 7.97, 1.40)])
+def test_each_arrival_fee_line_is_the_hand_figure(store, changes, aphis, cbp):
+    """7 CFR 354.3 and CBP Dec. 26-14 table 1: an aircraft 320.61 (no CBP fee); a Great Lakes vessel 862.54 and
+    CBP's vessel fee 604.47; the 14th vessel arrival of the year 8,237.06 - 13 x 604.47 = 378.95; a transponder
+    truck's 19th crossing 138.32 - 18 x 7.60 = 1.52; a prepaid car's 13th arrival 138.32 - 12 x 11.41 = 1.40."""
+    result, book = book_for(store, **changes)
+    sheet = Evaluator(book)
+    assert sheet.name("Inspection_fee") == pytest.approx(aphis, abs=1e-9)
+    assert sheet.name("Carrier_fee") == pytest.approx(cbp, abs=1e-9)
+    assert sum(s.amount for s in result.steps if s.per == "arrival") == pytest.approx(aphis + cbp, abs=1e-9)
+
+
+def test_the_vessel_fee_formula_takes_the_min_of_what_is_left_of_the_year(store):
+    _, book = book_for(store, conveyance="vessel", carrier_fees="both")
+    assert formula(book, "Carrier_fee") == (
+        '=IF(OR(Conveyance="carrier",Carrier_fees="aphis"),0,IF(OR(Prepaid=1,Conveyance="vessel",'
+        'Conveyance="lakes vessel"),ROUND(MIN(CBP_fee,MAX(CBP_limit-(Crossing-1)*CBP_fee,0)),2),CBP_fee))')
+    sheet = Evaluator(book)
+    for arrival, fee in ((1, 604.47), (13, 604.47), (14, 378.95), (15, 0)):
+        sheet.set_name("Crossing", arrival)
+        assert sheet.name("Carrier_fee") == pytest.approx(fee, abs=1e-9), arrival
+    sheet.set_name("CBP_vessel_limit", 10000)           # a new limit typed on the Fees sheet moves the line
+    sheet.set_name("Crossing", 17)
+    assert sheet.name("Carrier_fee") == pytest.approx(10000 - 16 * 604.47, abs=1e-9)
+    sheet.set_name("Conveyance", "aircraft")
+    sheet.set_name("Carrier_fees", "aphis")
+    assert sheet.name("Inspection_fee") == 320.61 and sheet.name("Carrier_fee") == 0
+
+
+def test_the_fees_sheet_lists_each_amount_with_its_source(store):
+    from tariffatlas.customs import fees
+    _, book = book_for(store)
+    rows = {row[0].value: row for row in book["Fees"].iter_rows(min_row=3) if row[0].value}
+    expected = {"APHIS inspection fee, vessel": (3059.61, "7 CFR 354.3(b)(1), table 1", fees.AQI_RULE),
+                "APHIS inspection fee, Great Lakes or Cascadia vessel": (862.54, "7 CFR 354.3(b)(3), table 2",
+                                                                         fees.AQI_RULE),
+                "APHIS inspection fee, commercial aircraft": (320.61, "7 CFR 354.3(e)(1), table 5", fees.AQI_RULE),
+                "APHIS inspection fee, truck": (14.50, "7 CFR 354.3(c)(1), table 3", fees.AQI_RULE),
+                "APHIS inspection fee, truck, prepaid for the calendar year": (870.60, "table 3", fees.AQI_RULE),
+                "APHIS inspection fee, railroad car": (7.97, "7 CFR 354.3(d)(1), table 4", fees.AQI_RULE),
+                "APHIS inspection fee, railroad car, prepaid for the calendar year": (382.56, "table 4",
+                                                                                      fees.AQI_RULE),
+                "APHIS inspection fee, international air passenger": (3.98, "table 6", fees.AQI_RULE),
+                "APHIS inspection fee, international cruise passenger": (1.34, "table 7", fees.AQI_RULE),
+                "CBP user fee, vessel": (604.47, "19 CFR 24.22(b)(1)(i)", fees.CBP_SOURCE_URL),
+                "CBP user fee, vessel, most charged in a calendar year": (8237.06, "(ii)", fees.CBP_SOURCE_URL),
+                "CBP user fee, truck": (7.60, "19 CFR 24.22(c)(1)", fees.CBP_SOURCE_URL),
+                "CBP user fee, truck, most charged in a calendar year once prepaid": (138.32, "24.22(c)",
+                                                                                      fees.CBP_SOURCE_URL),
+                "CBP user fee, railroad car": (11.41, "19 CFR 24.22(d)(1)", fees.CBP_SOURCE_URL),
+                "CBP user fee, railroad car, most charged in a calendar year once prepaid": (138.32, "24.22(d)",
+                                                                                             fees.CBP_SOURCE_URL)}
+    for label, (amount, cited, link) in expected.items():
+        row = rows[label]
+        assert row[1].value == amount and row[1].fill.fgColor.rgb.endswith("FFF2CC"), label
+        assert cited in row[2].value and row[3].value == link, label
+    assert len([r for r in rows if r.startswith(("APHIS", "CBP"))]) == len(expected)
+    assert "91 FR 48398" in rows["CBP user fee, truck"][2].value
+
+
+def test_the_batch_charges_one_aircraft_and_one_vessels_cbp_fee_once(store):
+    """Three rows on aircraft AF-62: 320.61 once (test_customs_batch works the rows out by hand: 14,667.01).
+    Three on vessel V-118 with both fees: 3,059.61 and 604.47 once."""
+    from test_customs_batch import THREE_ON_ONE_AIRCRAFT
+    assessed, _, book = batch_book(store, THREE_ON_ONE_AIRCRAFT)
+    sheet = Evaluator(book)
+    assert sheet.name("Total_APHIS_fee") == pytest.approx(320.61, abs=1e-9)
+    assert sheet.name("Total_CBP_fee") == 0
+    assert sheet.name("Total_Duty_and_fees_owed") == pytest.approx(14667.01, abs=1e-9)
+    raw = ("reference,origin,price,rate,transport,conveyance,carrier_fees,arrival\n"
+           "A,CHN,50000,3%,ocean,vessel,both,V-118\nB,CHN,20000,Free,ocean,vessel,both,V-118\n"
+           "C,VNM,30000,Free,ocean,vessel,both,V-118\n")
+    assessed, _, book = batch_book(store, raw)
+    sheet = Evaluator(book)
+    assert sheet.name("Total_APHIS_fee") == pytest.approx(3059.61, abs=1e-9)
+    assert sheet.name("Total_CBP_fee") == pytest.approx(604.47, abs=1e-9)
+    assert sheet.name("Total_Duty_and_fees_owed") == pytest.approx(sum(a.result.owed for a in assessed), abs=1e-6)
+    sheet.set_name("CBP_vessel_fee", 700)               # the Fees sheet's input feeds every row
+    assert sheet.name("Total_CBP_fee") == pytest.approx(700, abs=1e-9)

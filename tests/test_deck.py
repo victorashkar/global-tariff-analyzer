@@ -7,7 +7,7 @@ import pytest
 from pptx import Presentation
 
 from test_worked_example import case, section
-from tariffatlas.customs import batch, deck
+from tariffatlas.customs import batch, deck, fees
 from tariffatlas.customs.entry import assess
 from tariffatlas.paths import SYNTHETIC_SHIPMENTS
 
@@ -215,3 +215,68 @@ def test_the_file_brief_cites_each_heading_and_its_documents_once(store):
                      == heading for e in s.layer.heading["program"].get("evidence", [])}
         for document in documents:
             assert any(document in row[1] and heading[len("Heading "):] in row[0] for row in rows), (heading, document)
+
+
+def links_by_label(slides):
+    """{first cell: (text of the row, link of its last cell)} of the sources tables."""
+    out = {}
+    for slide in slides:
+        for shape in slide.shapes:
+            if shape.has_table:
+                for row in list(shape.table.rows)[1:]:
+                    cells = list(row.cells)
+                    runs = [run for p in cells[-1].text_frame.paragraphs for run in p.runs]
+                    out[cells[0].text] = (" ".join(c.text for c in cells), runs[0].hyperlink.address if runs else "")
+    return out
+
+
+def test_the_brief_charts_both_arrival_fees_with_their_sources_and_who_pays(client):
+    """A Great Lakes vessel's arrival passed on in full: APHIS 862.54 (7 CFR 354.3(b)(3), table 2) and CBP 604.47
+    (19 CFR 24.22(b)(1)(i), CBP Dec. 26-14) on top of the README shipment's 7,985.70: 9,452.71."""
+    query = ("origin=CHN&price=50000&freight=2000&insurance=200&rate=3%25&transport=ocean&conveyance=lakes+vessel"
+             "&carrier_fees=both")
+    presentation = opened(client.get("/export/shipment.pptx?" + query).data)
+    bars, table = stack(presentation)
+    assert bars["APHIS agricultural inspection fee"] == table["APHIS agricultural inspection fee"] == 862.54
+    assert bars["CBP user fee"] == table["CBP user fee"] == 604.47
+    assert table["Duty and fees owed"] == 9452.71
+    sources = links_by_label(titled(presentation.slides, "The rule and document"))
+    aphis, cbp = sources["APHIS inspection fee"], sources["CBP user fee on carriers"]
+    assert "Great Lakes or Cascadia vessel $862.54" in aphis[0] and aphis[1] == fees.AQI_RULE
+    assert "vessel $604.47 up to $8,237.06" in cbp[0] and "91 FR 48398" in cbp[0] and cbp[1] == fees.CBP_SOURCE_URL
+    notes = titled(presentation.slides, "Duty and fees")[0].notes_slide.notes_text_frame.text
+    assert "the carrier normally pays these, not the importer" in notes
+    assert "APHIS agricultural inspection fee: paid by the vessel's master, owner, operator or agent " \
+           "(7 CFR 354.3(b)(3), table 2" in notes
+    assert "CBP user fee: paid by the vessel's master, a licensed deck officer or the purser (19 CFR 24.22(b)(1)(i)" \
+           in notes
+
+
+def test_a_capped_cbp_fee_is_the_bar_of_the_brief(store):
+    """The 14th vessel arrival of the calendar year pays CBP the rest of its 8,237.06 limit: 378.95."""
+    result = batch.assess_text(store, {"origin": "CHN", "price": "50000", "rate": "3%", "transport": "ocean",
+                                       "conveyance": "vessel", "carrier_fees": "cbp", "crossing": "14"})
+    bars, table = stack(opened(deck.shipment_deck(store, result)))
+    assert bars["CBP user fee"] == table["CBP user fee"] == 378.95
+    assert "APHIS agricultural inspection fee" not in bars
+
+
+def test_a_brief_without_arrival_fees_says_the_carrier_owes_them(store):
+    presentation = opened(deck.shipment_deck(store, assess(store, case("A"))))
+    notes = titled(presentation.slides, "Duty and fees")[0].notes_slide.notes_text_frame.text
+    assert "Arrival fees: none is charged on this shipment" in notes and "owed by the carrier" in notes
+    assert "CBP charges its own user fee too ($604.47 a vessel, up to a yearly limit)" in notes
+
+
+def test_the_file_brief_charges_one_aircraft_arrival_once(store):
+    """Three rows on aircraft AF-62 (test_customs_batch): 320.61 once, 14,667.01 owed."""
+    from test_customs_batch import THREE_ON_ONE_AIRCRAFT
+    assessed, rejected = batch.assess_file(store, THREE_ON_ONE_AIRCRAFT)
+    presentation = opened(deck.batch_deck(store, assessed, rejected))
+    bars, totals = stack(presentation)
+    assert bars["APHIS agricultural inspection fee"] == 320.61 and totals["Duty and fees owed"] == 14667.01
+    notes = titled(presentation.slides, "Duty and fees")[0].notes_slide.notes_text_frame.text
+    assert "APHIS agricultural inspection fee on aircraft arrivals: paid by the airline or its agent" in notes
+    sources = links_by_label(titled(presentation.slides, "The rules and documents"))
+    assert sources["APHIS inspection fee"][1] == fees.AQI_RULE
+    assert sources["CBP user fee on carriers"][1] == fees.CBP_SOURCE_URL

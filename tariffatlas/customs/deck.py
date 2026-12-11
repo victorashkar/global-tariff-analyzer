@@ -5,8 +5,10 @@ The deck is drawn from the same Assessment as the page and the Excel workbook, s
 with them. It has four kinds of slide:
 
     title               the shipment (or the file), its origin, and the dates of the schedule the figures use
-    duty stack          a native bar chart (ordinary duty, each chapter 99 heading, AD/CVD deposits, each fee)
-                        that PowerPoint can edit, and a table of the same amounts with the totals
+    duty stack          a native bar chart (ordinary duty, each chapter 99 heading, AD/CVD deposits, each fee,
+                        APHIS's and CBP's arrival fees when the carrier passes them on) that PowerPoint can
+                        edit, and a table of the same amounts with the totals; its notes say who normally
+                        pays each arrival fee
     sources             each rule and Federal Register document behind a line, with its link
     orders and deposits the antidumping and countervailing orders found, the deposit rate chosen and why, and
                         in a file the rows that could not be read
@@ -258,6 +260,32 @@ def deposit_lines(entry):
     return out
 
 
+def arrival_fee_notes(entry):
+    """Who normally pays each arrival fee on the brief, for the speaker notes."""
+    if entry.conveyance == "carrier":
+        return ["Arrival fees: none is charged on this shipment. APHIS's inspection fee and CBP's user fee on the "
+                "arrival of the vessel, aircraft, truck or railroad car are owed by the carrier; check the freight "
+                "invoice for them."]
+    out = ["Arrival fees: the carrier normally pays these, not the importer. They are on this brief because the "
+           "carrier passes them on in the freight invoice; one arrival owes each once, however many entries it "
+           "carries."]
+    for step in fees_of_arrival(entry):
+        out.append("%s: paid by %s (%s)." % step)
+    return out
+
+
+def fees_of_arrival(entry):
+    """[(fee, who pays, rule)] of the arrival fees an entry bears."""
+    out = []
+    if entry.carrier_fees in ("aphis", "both"):
+        fee = fees.AQI_FISCAL_2027[entry.conveyance]
+        out.append(("APHIS agricultural inspection fee", fee.payer, fee.cited))
+    if entry.carrier_fees in ("cbp", "both"):
+        fee = fees.CBP_FISCAL_2027[entry.conveyance]
+        out.append(("CBP user fee", fee.payer, fee.cited))
+    return out
+
+
 def assumptions(store, schedule=fees.FISCAL_2027):
     return [
         "Customs value is the US transaction value (19 CFR 152.103): freight and insurance from the export port are "
@@ -287,7 +315,7 @@ def shipment_deck(store, result, orders=(), schedule=fees.FISCAL_2027):
               ("Goods, freight, insurance and additions", result.goods_cost), ("Landed cost", result.landed_cost)]
     notes = ["How each line is worked out:"] + ["%s: %s" % (line_label(s), s.rule) for s in result.steps
                                                 if s.part != "value"]
-    notes += [""] + result.notes
+    notes += [""] + arrival_fee_notes(entry) + [""] + result.notes
     slide = _duty_slide(deck, "Duty and fees on this shipment", bars, totals, "\n".join(notes), listed)
     slide.notes_slide.notes_text_frame.text += "\nDuty alone is %.2f%% of the entered value." % (
         100 * result.effective_rate)
@@ -354,6 +382,20 @@ def batch_stack(assessed):
     return out
 
 
+def batch_arrival_notes(assessed):
+    """Who normally pays the arrival fees charged in a file, each fee once."""
+    seen = OrderedDict()
+    for item in assessed:
+        entry = item.result.entry
+        if entry.conveyance != "carrier":
+            for name, payer, cited in fees_of_arrival(entry):
+                seen.setdefault("%s on %s arrivals: paid by %s (%s)." % (name, entry.conveyance, payer, cited), None)
+    if not seen:
+        return ["No arrival fee is charged in this file: the carrier owes APHIS's and CBP's fees on each arrival."]
+    return ["Arrival fees: the carrier normally pays these and passes them on in the freight invoice; each arrival "
+            "named in the file is charged once."] + list(seen)
+
+
 # Rows of one shipment's sources that say something about that shipment alone; the file's brief states the rule
 # once instead, and lists each shipment's orders and deposit on their own slides.
 OWN_ROWS = ("Customs value", "First sale", "Ordinary duty", "Antidumping rate", "Countervailing rate", "Order ",
@@ -412,13 +454,14 @@ def batch_deck(store, assessed, rejected, synthetic=False, schedule=fees.FISCAL_
               schedule_dates(store, schedule)]
     _title_slide(deck, "Duty brief: %d shipment%s" % (len(assessed), "s" if len(assessed) != 1 else ""), lines,
                  "What the figures assume:\n" + "\n".join(assumptions(store, schedule) + [
-                     "One vessel, truck or railroad car arrival named on several rows pays its APHIS fee once, on the "
-                     "first of them."]))
+                     "One vessel, aircraft, truck or railroad car arrival named on several rows pays its APHIS and "
+                     "CBP fees once, on the first of them."]))
 
     totals = [("Entered value", value), ("Duty and fees owed", owed), ("Landed cost", landed)]
     _duty_slide(deck, "Duty and fees on the file, summed over the shipments", batch_stack(assessed), totals,
-                "Each bar is the sum of that line over every shipment assessed; the rows not read count nothing. "
-                "Each shipment is worked out as on the one-shipment page.")
+                "\n".join(["Each bar is the sum of that line over every shipment assessed; the rows not read count "
+                           "nothing. Each shipment is worked out as on the one-shipment page."] + batch_arrival_notes(
+                               assessed)))
 
     rows = [(label, text, (link, link) if link else "") for label, text, link in batch_sources(store, assessed)]
     _table_slides(deck, "The rules and documents behind the lines", ("Line", "Rule or document", "Link"), rows,
