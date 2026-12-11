@@ -1,7 +1,8 @@
 version: 2
 
-# The star schema that scripts/tableau_extract.py writes into data/tableau/tariff_history.hyper: one fact
-# (tableau_rates) and three dimensions (tableau_countries, tableau_product_groups, tableau_refreshes).
+# The star schema that scripts/tableau_extract.py writes into data/tableau/tariff_history.hyper: two facts
+# (tableau_rates and tableau_list_coverage) and four dimensions (tableau_countries, tableau_product_groups,
+# tableau_refreshes, and tableau_lists, which the Power BI model also reads).
 models:
   - name: tableau_rates
     description: >
@@ -53,3 +54,36 @@ models:
     columns:
       - name: refreshed_on
         data_tests: [unique, not_null]
+  - name: tableau_lists
+    columns:
+      - name: heading
+        data_tests:
+          - unique
+          - not_null
+          - relationships: {arguments: {to: ref('stg_headings'), field: htsno}}
+      - name: legal_basis
+        data_tests:
+          - accepted_values: {arguments: {values: ['Section 232', 'Section 301']}}
+      - name: codes
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 1, high: 100000}}
+  - name: tableau_list_coverage
+    data_tests:
+      - unique_together: {arguments: {columns: [heading, partner_iso3, product_group]}}
+    columns:
+      - name: heading
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_lists'), field: heading}}
+      - name: partner_iso3
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_countries'), field: country_iso3}}
+      - name: product_group
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_product_groups'), field: product_group}}
+      - name: covered_share
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 1}}

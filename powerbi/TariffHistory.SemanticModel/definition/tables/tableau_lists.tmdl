@@ -1,0 +1,98 @@
+/// Dimension: one row per product-list heading, with its note, legal basis, rate, status, number of codes, the note's
+/// sentence that narrows the list and the headings its goods are not subject to (dbt model tableau_lists, key heading).
+/// A slicer on it picks one list for the coverage measures (through the relationship coverage_list) or two lists for
+/// the overlap measures, which read the two headings picked.
+table tableau_lists
+
+	column heading
+		dataType: string
+		isKey
+		summarizeBy: none
+		sourceColumn: heading
+
+	column list_key
+		dataType: string
+		summarizeBy: none
+		sourceColumn: list_key
+
+	column note
+		dataType: string
+		summarizeBy: none
+		sourceColumn: note
+
+	column subdivision
+		dataType: string
+		summarizeBy: none
+		sourceColumn: subdivision
+
+	column what
+		dataType: string
+		summarizeBy: none
+		sourceColumn: what
+
+	column legal_basis
+		dataType: string
+		summarizeBy: none
+		sourceColumn: legal_basis
+
+	column program_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: program_id
+
+	column program_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: program_name
+
+	column status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: status
+
+	column rate_kind
+		dataType: string
+		summarizeBy: none
+		sourceColumn: rate_kind
+
+	column points
+		dataType: double
+		formatString: 0.##
+		summarizeBy: none
+		sourceColumn: points
+
+	column countries
+		dataType: string
+		summarizeBy: none
+		sourceColumn: countries
+
+	column codes
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: codes
+
+	column has_condition
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: has_condition
+
+	column condition
+		dataType: string
+		summarizeBy: none
+		sourceColumn: condition
+
+	column not_subject_to
+		dataType: string
+		summarizeBy: none
+		sourceColumn: not_subject_to
+
+	partition tableau_lists = m
+		mode: import
+		source =
+				let
+				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "powerbi\tableau_lists.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
+				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "TABLEAU_LISTS", Kind = "Table"]}[Data], Text.Lower),
+				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
+				    Typed = Table.TransformColumnTypes(Raw, {{"heading", type text}, {"list_key", type text}, {"note", type text}, {"subdivision", type text}, {"what", type text}, {"legal_basis", type text}, {"program_id", type text}, {"program_name", type text}, {"status", type text}, {"rate_kind", type text}, {"points", type number}, {"countries", type text}, {"codes", Int64.Type}, {"has_condition", type logical}, {"condition", type text}, {"not_subject_to", type text}}, "en-US")
+				in
+				    Typed

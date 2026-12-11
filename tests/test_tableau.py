@@ -35,7 +35,7 @@ def plain(value):
 
 
 def read_extract(path):
-    """{table: [dict per row]} of the four tables in the schema Extract, read with the Hyper API."""
+    """{table: [dict per row]} of the six tables in the schema Extract, read with the Hyper API."""
     from tableauhyperapi import Connection, TableName
     import tableau_extract
     out = {}
@@ -59,10 +59,10 @@ def unmatched(path):
     out = {}
     with tableau_extract.hyper_process() as hyper:
         with Connection(hyper.endpoint, str(path)) as connection:
-            for fact_column, dimension, key in tableau_extract.JOINS:
-                out[fact_column] = connection.execute_scalar_query(
-                    'select count(*) from "Extract"."rates" as f left join "Extract"."%s" as d '
-                    'on f."%s" = d."%s" where d."%s" is null' % (dimension, fact_column, key, key))
+            for fact, fact_column, dimension, key in tableau_extract.JOINS:
+                out[fact, fact_column] = connection.execute_scalar_query(
+                    'select count(*) from "Extract"."%s" as f left join "Extract"."%s" as d '
+                    'on f."%s" = d."%s" where d."%s" is null' % (fact, dimension, fact_column, key, key))
     return out
 
 
@@ -131,7 +131,9 @@ def test_the_dimensions_hold_each_key_of_the_fact_once(built):
     wits = read_csv(HISTORY / "wits_rates.csv")
     countries = [r["country_iso3"] for r in tables["countries"]]
     groups = [r["product_group"] for r in tables["product_groups"]]
-    assert len(countries) == len(set(countries)) == len({r["reporter"] for r in wits} | {r["partner"] for r in wits})
+    coverage = [r for r in read_csv(HISTORY / "scenario_list_coverage.csv") if r["as_of"] == "2026-12-11"]
+    assert len(countries) == len(set(countries)) == len({r["reporter"] for r in wits} | {r["partner"] for r in wits}
+                                                        | {r["partner"] for r in coverage})
     assert len(groups) == len(set(groups)) == len({r["product_group"] for r in wits}) == 23
     assert [r["refreshed_on"] for r in tables["refreshes"]] == refresh_dates()
     names = {r["country_iso3"]: r["country_name"] for r in tables["countries"]}
@@ -142,7 +144,36 @@ def test_the_dimensions_hold_each_key_of_the_fact_once(built):
 
 
 def test_every_fact_row_joins_to_its_dimensions(built):
-    assert unmatched(built["path"]) == {"reporter_iso3": 0, "partner_iso3": 0, "product_group": 0, "refresh_date": 0}
+    assert unmatched(built["path"]) == {
+        ("rates", "reporter_iso3"): 0, ("rates", "partner_iso3"): 0, ("rates", "product_group"): 0,
+        ("rates", "refresh_date"): 0, ("list_coverage", "heading"): 0, ("list_coverage", "partner_iso3"): 0,
+        ("list_coverage", "product_group"): 0}
+
+
+def test_the_list_dimension_reads_back_from_the_extract_with_each_new_list(built):
+    """The 24 product lists of data/hts/lists.csv, one row each, with the codes counted in list_codes.csv and the
+    rate of the heading; the second fact holds the mart scenario_list_coverage of the build, row for row."""
+    lists = {r["heading"]: r for r in built["tables"]["lists"]}
+    stored = read_csv(DATA / "hts" / "lists.csv")
+    codes = read_csv(DATA / "hts" / "list_codes.csv")
+    assert sorted(lists) == sorted(r["heading"] for r in stored) and len(lists) == 24
+    for row in stored:
+        got = lists[row["heading"]]
+        assert (got["list_key"], got["note"], got["what"]) == (row["list_key"], row["note"], row["what"])
+        assert got["codes"] == len({c["hts_prefix"] for c in codes if c["heading"] == row["heading"]})
+        assert got["has_condition"] == bool(row["condition"]) and got["condition"] == row["condition"]
+    assert (lists["9903.76.01"]["what"], lists["9903.76.01"]["points"], lists["9903.76.01"]["codes"]) == \
+        ("Softwood timber and lumber", 10.0, 15)
+    assert (lists["9903.91.03"]["legal_basis"], lists["9903.91.03"]["points"], lists["9903.91.03"]["countries"]) == \
+        ("Section 301", 100.0, "CHN")
+    assert (lists["9903.91.04"]["status"], lists["9903.79.01"]["has_condition"]) == ("ended", True)
+    assert "9903.82.02" in lists["9903.74.08"]["not_subject_to"].split()
+    coverage = [r for r in read_csv(HISTORY / "scenario_list_coverage.csv") if r["as_of"] == "2026-12-11"]
+    facts = {(r["heading"], r["partner_iso3"], r["product_group"]): r for r in built["tables"]["list_coverage"]}
+    assert len(facts) == len(coverage) == built["counts"]["list_coverage"]
+    for row in coverage:
+        fact = facts[row["heading"], row["partner"], row["product_group"]]
+        assert (fact["covered_usd"], fact["imports_usd"]) == (float(row["covered_usd"]), float(row["imports_usd"]))
 
 
 def test_each_refresh_counts_the_headings_in_the_schedule_added_and_ended(built):
@@ -216,31 +247,38 @@ def bracketed(text):
 def test_the_workbook_names_only_tables_and_columns_of_the_extract():
     columns = extract_columns()
     root = ElementTree.parse(str(WORKBOOK)).getroot()
-    datasource = root.find("datasources/datasource")
-    connection = datasource.find("connection/named-connections/named-connection/connection")
-    assert (connection.get("class"), connection.get("dbname"), connection.get("schema")) == \
-        ("hyper", COMMITTED.name, "Extract")
-    tables = datasource.findall(".//relation[@type='table']")
-    assert sorted(t.get("name") for t in tables) == sorted(columns)
-    for table in tables:
-        assert bracketed(table.get("table")) == ["Extract", table.get("name")]
-    # Every join clause and every mapped field names a column of its table.
-    pairs = [bracketed(e.get("op")) for e in datasource.iter("expression") if e.get("op") != "="]
-    pairs += [bracketed(m.get("value")) for m in datasource.findall("connection/cols/map")]
-    assert pairs and all(column in columns[table] for table, column in pairs), pairs
-    # The fields of the data source are the mapped ones and the calculations; calculations use mapped fields.
-    mapped = {bracketed(m.get("key"))[0] for m in datasource.findall("connection/cols/map")}
-    calculated = {bracketed(c.get("name"))[0] for c in datasource.findall("column") if c.find("calculation") is not None}
-    for column in datasource.iter("column"):
-        name = bracketed(column.get("name"))[0]
-        assert name in mapped | calculated, name
-        if column.find("calculation") is not None:
-            assert set(bracketed(column.find("calculation").get("formula"))) <= mapped, name
-    fields = mapped | calculated
+    sources = root.findall("datasources/datasource")
+    assert [d.get("name") for d in sources] == ["federated.tariff_history", "federated.list_coverage"]
+    fields, used_tables = {}, set()
+    for datasource in sources:
+        connection = datasource.find("connection/named-connections/named-connection/connection")
+        assert (connection.get("class"), connection.get("dbname"), connection.get("schema")) == \
+            ("hyper", COMMITTED.name, "Extract")
+        tables = datasource.findall(".//relation[@type='table']")
+        used_tables |= {t.get("name") for t in tables}
+        for table in tables:
+            assert bracketed(table.get("table")) == ["Extract", table.get("name")]
+        # Every join clause and every mapped field names a column of its table.
+        pairs = [bracketed(e.get("op")) for e in datasource.iter("expression") if e.get("op") != "="]
+        pairs += [bracketed(m.get("value")) for m in datasource.findall("connection/cols/map")]
+        assert pairs and all(column in columns[table] for table, column in pairs), pairs
+        # The fields of a data source are the mapped ones and the calculations; calculations use mapped fields.
+        mapped = {bracketed(m.get("key"))[0] for m in datasource.findall("connection/cols/map")}
+        calculated = {bracketed(c.get("name"))[0] for c in datasource.findall("column")
+                      if c.find("calculation") is not None}
+        for column in datasource.iter("column"):
+            name = bracketed(column.get("name"))[0]
+            assert name in mapped | calculated, name
+            if column.find("calculation") is not None:
+                assert set(bracketed(column.find("calculation").get("formula"))) <= mapped, name
+        fields[datasource.get("name")] = mapped | calculated
+    # Between them the two data sources read every table of the extract.
+    assert sorted(used_tables) == sorted(columns)
     # The sheets: every field on a shelf, in a filter, an encoding or a column instance is one of those.
     sheets = root.findall("worksheets/worksheet")
     assert [s.get("name") for s in sheets] == ["Overhang by country and group", "Applied against bound over time",
-                                               "Headings added or ended per refresh"]
+                                               "Headings added or ended per refresh",
+                                               "Share of trade on each product list"]
     for sheet in sheets:
         used = [i.get("column") for i in sheet.iter("column-instance")]
         used += [c.get("name") for c in sheet.iter("column") if c.get("name")]
@@ -249,7 +287,8 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
             text = element.text if element.tag in ("rows", "cols", "column") else element.get("column")
             used += ["[%s]" % part.split(":")[1] for part in bracketed(text or "") if ":" in part]
         assert used, sheet.get("name")
-        assert all(bracketed(u)[0] in fields for u in used), (sheet.get("name"), used)
+        source = sheet.find("table/view/datasources/datasource").get("name")
+        assert all(bracketed(u)[0] in fields[source] for u in used), (sheet.get("name"), used)
 
 
 def test_the_overhang_sheet_shows_only_fully_bound_groups_against_the_world():

@@ -18,31 +18,61 @@ table list_pair_overlap
 		formatString: yyyy-mm-dd
 		displayFolder: Two lists
 
-	/// Dollars on both lists of one pair over the imports in view, in percent, summed before dividing. The mart has
-	/// rows only for the groups where either list names trade, so over several groups this is a share of those
-	/// groups' imports.
+	/// Dollars on both lists of one pair over the imports in view, in percent, summed before dividing. The pair is the
+	/// two lists picked on the list slicer (tableau_lists, lower heading number as A), or, with not exactly two picked,
+	/// the one heading_a and heading_b in view (a matrix by pair); otherwise BLANK. The mart has rows only for the
+	/// groups where either list names trade, so over several groups this is a share of those groups' imports.
 	measure 'Overlap share of imports (%)' =
 			VAR AsOf = [Overlap date]
+			VAR Picked = VALUES ( tableau_lists[heading] )
+			VAR ByList = COUNTROWS ( Picked ) = 2
+			VAR HeadingA = IF ( ByList, MIN ( tableau_lists[heading] ), SELECTEDVALUE ( list_pair_overlap[heading_a] ) )
+			VAR HeadingB = IF ( ByList, MAX ( tableau_lists[heading] ), SELECTEDVALUE ( list_pair_overlap[heading_b] ) )
 			RETURN
 				IF (
-					HASONEVALUE ( list_pair_overlap[heading_a] ) && HASONEVALUE ( list_pair_overlap[heading_b] ),
+					NOT ISBLANK ( HeadingA ) && NOT ISBLANK ( HeadingB ),
 					DIVIDE (
-						CALCULATE ( SUM ( list_pair_overlap[both_usd] ), list_pair_overlap[as_of] = AsOf ),
-						CALCULATE ( SUM ( list_pair_overlap[imports_usd] ), list_pair_overlap[as_of] = AsOf )
+						CALCULATE (
+							SUM ( list_pair_overlap[both_usd] ),
+							list_pair_overlap[as_of] = AsOf,
+							list_pair_overlap[heading_a] = HeadingA,
+							list_pair_overlap[heading_b] = HeadingB
+						),
+						CALCULATE (
+							SUM ( list_pair_overlap[imports_usd] ),
+							list_pair_overlap[as_of] = AsOf,
+							list_pair_overlap[heading_a] = HeadingA,
+							list_pair_overlap[heading_b] = HeadingB
+						)
 					) * 100
 				)
 		formatString: 0.00
 		displayFolder: Two lists
 
-	/// Of the dollars on list A (the lower heading number), the share also on list B, in percent.
+	/// Of the dollars on list A (the lower heading number), the share also on list B, in percent; the pair is chosen
+	/// as for 'Overlap share of imports (%)'.
 	measure 'Overlap share of list A (%)' =
 			VAR AsOf = [Overlap date]
+			VAR Picked = VALUES ( tableau_lists[heading] )
+			VAR ByList = COUNTROWS ( Picked ) = 2
+			VAR HeadingA = IF ( ByList, MIN ( tableau_lists[heading] ), SELECTEDVALUE ( list_pair_overlap[heading_a] ) )
+			VAR HeadingB = IF ( ByList, MAX ( tableau_lists[heading] ), SELECTEDVALUE ( list_pair_overlap[heading_b] ) )
 			RETURN
 				IF (
-					HASONEVALUE ( list_pair_overlap[heading_a] ) && HASONEVALUE ( list_pair_overlap[heading_b] ),
+					NOT ISBLANK ( HeadingA ) && NOT ISBLANK ( HeadingB ),
 					DIVIDE (
-						CALCULATE ( SUM ( list_pair_overlap[both_usd] ), list_pair_overlap[as_of] = AsOf ),
-						CALCULATE ( SUM ( list_pair_overlap[list_a_usd] ), list_pair_overlap[as_of] = AsOf )
+						CALCULATE (
+							SUM ( list_pair_overlap[both_usd] ),
+							list_pair_overlap[as_of] = AsOf,
+							list_pair_overlap[heading_a] = HeadingA,
+							list_pair_overlap[heading_b] = HeadingB
+						),
+						CALCULATE (
+							SUM ( list_pair_overlap[list_a_usd] ),
+							list_pair_overlap[as_of] = AsOf,
+							list_pair_overlap[heading_a] = HeadingA,
+							list_pair_overlap[heading_b] = HeadingB
+						)
 					) * 100
 				)
 		formatString: 0.00

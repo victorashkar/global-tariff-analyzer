@@ -84,7 +84,7 @@ def test_the_model_lists_every_table_and_parameter_it_defines(model):
     assert sorted(name for kind, name in model.refs if kind == "table") == sorted(model.tables)
     assert sorted(name for kind, name in model.refs if kind == "expression") == sorted(model.expressions)
     assert set(model.tables) == {"tableau_rates", "tableau_countries", "tableau_product_groups", "tableau_refreshes",
-                                 "powerbi_dates", "scenario_list_coverage", "list_pair_overlap", "Scenario duty",
+                                 "tableau_lists", "powerbi_dates", "scenario_list_coverage", "list_pair_overlap", "Scenario duty",
                                  "Compare from"}
     assert model.properties["model"].get("discourageImplicitMeasures") is True
 
@@ -114,7 +114,7 @@ def test_a_measure_name_is_not_also_a_column_name(model):
 
 def test_each_imported_table_reads_a_csv_whose_header_is_its_columns_in_order(model):
     imported = [t for t in model.tables.values() if next(iter(t.partitions.values()))["kind"] == "m"]
-    assert len(imported) == 7
+    assert len(imported) == 8
     for table in imported:
         path = csv_file(table)
         assert path is not None and path.exists(), table.name
@@ -155,7 +155,7 @@ def test_every_relationship_is_many_to_one_on_a_key_dbt_tests_unique(model):
     models = dbt_models()
     files = {name: read_csv(csv_file(table)) for name, table in model.tables.items() if csv_file(table)}
     active = {}
-    assert len(model.relationships) == 9
+    assert len(model.relationships) == 10
     for name, relationship in model.relationships.items():
         many_table, many_column = relationship["fromColumn"].split(".")
         one_table, one_column = relationship["toColumn"].split(".")
@@ -175,6 +175,23 @@ def test_every_relationship_is_many_to_one_on_a_key_dbt_tests_unique(model):
             active[pair] = name
     # The country dimension filters the fact by its reporter; the partner relationship stays off.
     assert model.relationships["rates_partner"]["isActive"] == "false"
+
+
+def test_the_list_dimension_is_keyed_on_heading_and_filters_the_coverage_mart_only(model):
+    lists = model.tables["tableau_lists"]
+    assert lists.columns["heading"].get("isKey") is True
+    assert ("tableau_lists", "heading") in dbt_unique_keys()
+    assert {name: r for name, r in model.relationships.items() if "tableau_lists" in r["toColumn"]} == {
+        "coverage_list": {"fromColumn": "scenario_list_coverage.heading", "toColumn": "tableau_lists.heading"}}
+    rows = read_csv(csv_file(lists))
+    assert len(rows) == 24 and len({r["heading"] for r in rows}) == 24
+    chips = next(r for r in rows if r["heading"] == "9903.79.01")
+    assert (chips["note"], chips["codes"], chips["has_condition"], chips["points"]) == ("39", "3", "true", "25.0")
+    # No measure is written for one list: the overlap measures read the two headings picked on the dimension.
+    measures = {name: m["expression"] for table in model.tables.values() for name, m in table.measures.items()}
+    assert not [name for name in measures if re.search(r"9903\.\d\d\.\d\d", name + measures[name])]
+    for name in ("Overlap share of imports (%)", "Overlap share of list A (%)"):
+        assert "COUNTROWS ( Picked ) = 2" in measures[name] and "MIN ( tableau_lists[heading] )" in measures[name]
 
 
 def test_the_date_table_has_every_day_from_the_first_to_the_last_refresh(model):
@@ -234,6 +251,7 @@ def test_each_page_shows_what_the_issue_asks_for():
     assert ("duty_slicer", "Scenario duty", "Scenario duty") in by_page["coverage"] and kinds["duty_slicer"] == "slicer"
     assert ("coverage_matrix", "scenario_list_coverage", "Covered share (%)") in by_page["coverage"]
     assert ("overlap_matrix", "list_pair_overlap", "Overlap share of imports (%)") in by_page["coverage"]
+    assert ("list_slicer", "tableau_lists", "what") in by_page["coverage"] and kinds["list_slicer"] == "slicer"
     assert ("refresh_slicer", "tableau_refreshes", "refreshed_on") in by_page["what_changed"]
     assert ("compare_slicer", "Compare from", "Compare from") in by_page["what_changed"]
     assert ("cause_table", "scenario_list_coverage", "Heading behind the change") in by_page["what_changed"]
@@ -564,6 +582,30 @@ def test_one_group_worked_by_hand(rules):
     assert round(rules.imports(whole) / 1e9, 2) == 469.14
     assert round(rules.covered_share(whole), 2) == round(10843900974.04 / 469138086335.00 * 100, 2) == 2.31
     assert round(57.9927425 / 16, 2) == 3.62
+
+
+def test_two_lists_picked_on_the_list_slicer_give_the_apps_overlap_for_a_new_pair(rules, store):
+    """China, truck parts (9903.74.08, note 38(i)) and steel, aluminum and copper (9903.82.02, note 16): the slicer
+    picks the two lists, in either order, and the measure reads the pair from them with no measure of its own."""
+    app = store.list_overlap("CHN", "9903.82.02", "9903.74.08")
+    assert app["on_both"] == "second only"      # note 38(h)(1): truck parts are not subject to heading 9903.82.02
+    compared = 0
+    for group, row in app["groups"].items():
+        view = rules.view(rules.overlap, partner={"CHN"}, product_group={group})
+        for picked in (["9903.82.02", "9903.74.08"], ["9903.74.08", "9903.82.02"]):
+            assert rules.overlap_share(view, picked=picked) == pytest.approx(row["both_share"] * 100, abs=CLOSE)
+        on_a = row["second_only_usd"] + row["both_usd"]                   # A is 9903.74.08, the lower number
+        if on_a:
+            assert rules.overlap_share(view, "list_a_usd", picked=["9903.82.02", "9903.74.08"]) == \
+                pytest.approx(row["both_usd"] / on_a * 100, abs=CLOSE)
+        compared += 1
+    assert compared == len(app["groups"]) >= 2
+    whole = rules.view(rules.overlap, partner={"CHN"})
+    assert rules.overlap_share(whole, picked=["9903.74.08"]) is None            # one list picked, many pairs
+    metals = next(r for r in rules.view(whole, product_group={"Metals"})
+                  if (r["heading_a"], r["heading_b"]) == ("9903.74.08", "9903.82.02") and r["as_of"] == rules.overlap_date())
+    assert rules.overlap_share(rules.view(whole, product_group={"Metals"}), picked=["9903.74.08", "9903.82.02"]) == \
+        pytest.approx(metals["both_usd"] / metals["imports_usd"] * 100)
 
 
 def test_an_average_of_shares_would_be_a_different_and_wrong_figure(rules):
