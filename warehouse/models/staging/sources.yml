@@ -38,7 +38,7 @@ sources:
           external_location: >-
             read_csv('{{ var('data_dir') }}/wits/bound.csv', header = true, all_varchar = true)
       - name: lists
-        description: data/hts/lists.csv, the seven product lists of US notes 16, 20 and 33 and the heading of each.
+        description: data/hts/lists.csv, the 24 product lists of US notes 16, 20, 31, 33 and 37 to 40 and the heading of each.
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/hts/lists.csv', header = true, all_varchar = true)

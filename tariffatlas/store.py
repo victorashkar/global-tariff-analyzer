@@ -319,7 +319,8 @@ class Store:
                 "retrieved": self.manifest.get("comtrade", {}).get("retrieved", "")}
 
     def list_parts(self, iso3):
-        """[{heading, what, note, subdivision, points, rate_kind, program_name, status, url, quote, groups}] of the
+        """[{heading, what, note, subdivision, points, rate_kind, program_name, status, url, quote, condition,
+        groups}] of the
         product-list headings in force whose list reaches this partner, from the dbt mart scenario_list_coverage:
         groups is {product group: {imports_usd, covered_usd, covered_share, codes_named, year}}. A heading appears
         only when some of the partner's trade is on its list."""
@@ -334,7 +335,8 @@ class Store:
                         "rate_kind": first["rate_kind"], "program_id": first["program_id"],
                         "program_name": first["program_name"], "status": first["status"],
                         "url": "https://hts.usitc.gov/search?query=" + heading,
-                        "quote": lists.get(heading, {}).get("quote", ""), "groups": groups,
+                        "quote": lists.get(heading, {}).get("quote", ""),
+                        "condition": lists.get(heading, {}).get("condition", ""), "groups": groups,
                         "year": first["year"], "as_of": self.list_coverage_date})
         return out
 
@@ -344,13 +346,14 @@ class Store:
 
     @cached_property
     def stored_lists(self):
-        """{heading: row of data/hts/lists.csv}: the note, subdivision and introducing sentence of each list."""
+        """{heading: row of data/hts/lists.csv}: the note, subdivision and introducing sentence of each list, the
+        note's sentence that narrows it (condition) and the headings its goods are not subject to."""
         path = self.data / "hts" / "lists.csv"
         return {r["heading"]: r for r in _csv(path)} if path.exists() else {}
 
     def list_citation(self):
         entry = self.manifest.get("lists", {})
-        return {"source": "Code lists of US notes 16, 20 and 33 to chapter 99 (%s), matched to US imports by 6-digit "
+        return {"source": "Code lists of US notes 16, 20, 31, 33 and 37 to 40 to chapter 99 (%s), matched to US imports by 6-digit "
                           "HS code (UN Comtrade) by the dbt mart scenario_list_coverage"
                           % entry.get("release", {}).get("description", "HTS"),
                 "url": entry.get("url", ""), "period": self.list_coverage_date or "",

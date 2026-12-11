@@ -50,7 +50,7 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     (folder / "hts" / "chapters.jsonl").write_text("".join(json.dumps(r) + "\n" for r in lines))
     # No product lists and no trade by code: the mart scenario_list_coverage is built empty (tests/test_list_coverage.py
     # builds it on a list of its own).
-    (folder / "hts" / "lists.csv").write_text("list_key,heading,note,subdivision,what,quote\n")
+    (folder / "hts" / "lists.csv").write_text("list_key,heading,note,subdivision,what,quote,condition,not_subject_to\n")
     (folder / "hts" / "list_codes.csv").write_text("list_key,heading,title,entry,hts_prefix\n")
     (folder / "comtrade").mkdir()
     (folder / "comtrade" / "us_imports_hs6.csv").write_text("partner,year,hs6,value_usd\n")

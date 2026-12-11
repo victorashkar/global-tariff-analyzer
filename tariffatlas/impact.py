@@ -47,7 +47,7 @@ list_pair_overlap: the goods on the first list only, on the second only, and on 
 
     on the first list only    d = first list's rate  (+ the country-wide d when it stacks)
     on the second list only   d = second list's rate (+ the country-wide d when it stacks)
-    on both                   d = both rates added, or the one whose heading's text excepts the other
+    on both                   d = both rates added, or the one whose heading's text or note excepts the other
                                   (+ the country-wide d only when it stacks on both lists)
     the rest                  imports * (1 - the three shares)    d = the country-wide d
 

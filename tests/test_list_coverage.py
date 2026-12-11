@@ -38,6 +38,7 @@ import json
 import pytest
 
 from tariffatlas import analysis, impact
+from tariffatlas.paths import DATA
 
 pytest.importorskip("dbt.cli.main")
 import warehouse                                               # noqa: E402  (scripts/warehouse.py)
@@ -76,8 +77,8 @@ def write_refresh(folder):
                     "general": "Free" if len(code) == 10 else "", "special": "", "other": ""}) + "\n"
         for code in LINES))
     (folder / "hts" / "lists.csv").write_text(
-        "list_key,heading,note,subdivision,what,quote\n"
-        "16c,9903.82.02,16,(c)(i)-(v),Articles of steel,Headings 9903.82.02 apply to the following lists.\n")
+        "list_key,heading,note,subdivision,what,quote,condition,not_subject_to\n"
+        "16c,9903.82.02,16,(c)(i)-(v),Articles of steel,Headings 9903.82.02 apply to the following lists.,,\n")
     (folder / "hts" / "list_codes.csv").write_text("list_key,heading,title,entry,hts_prefix\n" + "".join(
         "16c,9903.82.02,%s,%s,%s\n" % (title, entry, entry.replace(".", "")) for title, entry in CODES))
     (folder / "comtrade" / "us_imports_hs6.csv").write_text(
@@ -184,10 +185,16 @@ def test_without_a_list_part_the_effects_are_those_of_before():
 
 
 def test_the_stored_mart_offers_the_live_lists_that_reach_each_partner(store):
+    # Twenty-three of the 24 lists reach China; 9903.91.04 (disposable face masks) ended on January 1, 2026.
     assert [p["heading"] for p in store.list_parts("CHN")] == [
-        "9903.82.02", "9903.88.01", "9903.88.02", "9903.88.03", "9903.88.15", "9903.94.01", "9903.94.05"]
+        "9903.04.60", "9903.74.01", "9903.74.02", "9903.74.08", "9903.76.01", "9903.76.02", "9903.76.03",
+        "9903.79.01", "9903.82.02", "9903.88.01", "9903.88.02", "9903.88.03", "9903.88.15", "9903.91.01",
+        "9903.91.02", "9903.91.03", "9903.91.05", "9903.91.06", "9903.91.07", "9903.91.08", "9903.91.11",
+        "9903.94.01", "9903.94.05"]
     # The section 301 lists name China only.
-    assert [p["heading"] for p in store.list_parts("DEU")] == ["9903.82.02", "9903.94.01", "9903.94.05"]
+    assert [p["heading"] for p in store.list_parts("DEU")] == [
+        "9903.04.60", "9903.74.01", "9903.74.02", "9903.74.08", "9903.76.01", "9903.76.02", "9903.76.03",
+        "9903.79.01", "9903.82.02", "9903.94.01", "9903.94.05"]
     assert store.list_parts("ARG") == []                      # no trade by code stored (41st partner)
 
 
@@ -249,3 +256,29 @@ def test_the_export_has_the_list_columns(browser, store):
     assert {r["list_points"] for r in imports if float(r["list_share"]) > 0} == {"7.5"}
     plain = browser.rows("/export/analysis/CHN.csv")
     assert {r["list_heading"] for r in plain} == {""}
+
+
+def test_a_new_list_on_china_checked_by_hand_over_its_five_codes():
+    """Heading 9903.91.06 (U.S. note 31(g), +25% from January 1, 2026): five 8-digit subheadings, 2504.10.10,
+    2504.10.50 and 2504.90.00 (natural graphite), 8505.11.00 (permanent magnets of metal) and 8507.60.00
+    (lithium-ion batteries). Each is the only subheading of its 6-digit code but 2504.10.10 and 2504.10.50, which
+    are both of 2504.10's, so each code's whole trade is on the list. China's 2023 imports by code (UN Comtrade):
+
+        Minerals       250410   111,664,882 + 250490 1,605,273                     = 113,270,155
+        Mach and Elec  850511   445,485,216 + 850760 13,217,304,176                = 13,662,789,392
+    """
+    with (DATA / "comtrade" / "us_imports_hs6.csv").open() as handle:
+        trade = {r["hs6"]: int(r["value_usd"]) for r in csv.DictReader(handle) if r["partner"] == "CHN"}
+    assert (trade["250410"], trade["250490"], trade["850511"], trade["850760"]) == (
+        111664882, 1605273, 445485216, 13217304176)
+    with (DATA / "hts" / "list_codes.csv").open() as handle:
+        assert [r["entry"] for r in csv.DictReader(handle) if r["heading"] == "9903.91.06"] == [
+            "2504.10.10", "2504.10.50", "2504.90.00", "8505.11.00", "8507.60.00"]
+    with (DATA / "history" / "scenario_list_coverage.csv").open() as handle:
+        rows = {r["product_group"]: r for r in csv.DictReader(handle)
+                if (r["as_of"], r["heading"], r["partner"]) == ("2026-12-11", "9903.91.06", "CHN")}
+    assert float(rows["Minerals"]["covered_usd"]) == 111664882 + 1605273 == 113270155
+    assert float(rows["Mach and Elec"]["covered_usd"]) == 445485216 + 13217304176 == 13662789392
+    assert (rows["Minerals"]["codes_named"], rows["Mach and Elec"]["codes_named"]) == ("2", "2")
+    assert sum(float(r["covered_usd"]) for r in rows.values()) == 13776059547
+    assert (rows["Minerals"]["points"], rows["Minerals"]["rate_kind"]) == ("25.0", "additive")
