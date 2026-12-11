@@ -23,7 +23,7 @@ It is not a classification tool, a filing tool or a forecast.
 
 Real public data only, listed with links, licences and dates in [DATA.md](DATA.md): World Bank WITS tariff tables
 and the bound rates WITS computes (published as World Bank indicators),
-the USITC tariff schedule (chapters 1 to 97 and headings 9903), the Federal Register API, World Bank indicators, IMF trade by partner (US imports for 2022 to 2025),
+the USITC tariff schedule (chapters 1 to 97 and headings 9903), the Federal Register API, World Bank indicators, IMF trade by partner (US imports for 2022 to 2025), US Census Bureau imports from Canada and Mexico by code and special program claimed,
 and the Kenneth R. French industry returns. A small synthetic sample of shipments is made by a script and labelled synthetic wherever it shows.
 
 ## Architecture
@@ -45,7 +45,11 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    mart `scenario_list_coverage` gives the share of each partner's trade by group on each product list (US notes
    16, 20 and 33), which the country scenario applies to a list duty; the mart `list_pair_overlap` splits each pair
    of lists into the trade on A only, B only and both, unit by unit on the same split (`int_list_units`), for a
-   scenario with two lists. The macros of `macros/portable.sql` write the SQL that differs for DuckDB and for
+   scenario with two lists. The mart `usmca_claimed_share` gives, per WITS group, the share of Canada's and
+   Mexico's US imports entered free with a USMCA claim (Census, by code, program indicator and rate provision,
+   read by `sources/census.py` from the monthly import files), on all trade and off each list on the same split;
+   their country scenarios use it in place of the assumed share that meets the USMCA condition. The macros of
+   `macros/portable.sql` write the SQL that differs for DuckDB and for
    Snowflake, the project's second target, which CI compiles but which has never run against Snowflake. Four more models shape the history as a
    star schema (a fact of rates by country, group and refresh date; dimensions of country, product group and
    refresh), which `scripts/tableau_extract.py` writes into a Tableau extract with the Hyper API, beside a

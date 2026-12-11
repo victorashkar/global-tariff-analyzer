@@ -57,3 +57,10 @@ sources:
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/countries.csv', header = true, all_varchar = true)
+      - name: census
+        description: >
+          data/census/usmca_imports_hs6.csv, US imports for consumption from Canada and Mexico by 6-digit code,
+          program indicator and rate provision, April to December 2025 (US Census Bureau, monthly IMDB files).
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/census/usmca_imports_hs6.csv', header = true, all_varchar = true)

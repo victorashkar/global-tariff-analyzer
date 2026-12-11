@@ -8,6 +8,9 @@
                                            code lists of the product-list duties (notes 16, 20 and 33)
     python scripts/refresh.py partners     Comtrade's code for each partner (data/comtrade/partner_codes.csv)
     python scripts/refresh.py comtrade     US imports by 6-digit code from every partner (slow: see below)
+    python scripts/refresh.py census       US imports from Canada and Mexico by 6-digit code, program claimed and
+                                           rate provision, April to December 2025, from two monthly Census files
+                                           of about 300 MB each (kept in the ignored .cache/census)
     python scripts/refresh.py adcvd        Commerce's AD/CVD orders in force and the HTS codes of their scopes
     python scripts/refresh.py rates        each producer's and exporter's deposit rate under those orders, from the
                                            final results of the latest reviews and the order notices (slow)
@@ -48,7 +51,7 @@ from tariffatlas import countries, events, placebo, trade_refresh        # noqa:
 from tariffatlas.customs import rates                                   # noqa: E402
 from tariffatlas.paths import CACHE, DATA, ROOT                          # noqa: E402
 from tariffatlas.tariff_book import company_key                           # noqa: E402
-from tariffatlas.sources import (adcvd, comtrade, deposit_rates, fedreg, french, hts, http, imf, list_notes,  # noqa: E402
+from tariffatlas.sources import (adcvd, census, comtrade, deposit_rates, fedreg, french, hts, http, imf, list_notes,  # noqa: E402
                                  notes, usmca, wits, worldbank)
 from tariffatlas.store import US                                         # noqa: E402
 
@@ -276,6 +279,35 @@ def refresh_comtrade(only=None):
           % (len(entry["partners"]), entry["partners_asked"], entry["records"], entry["gaps"]))
 
 
+def refresh_census():
+    """US imports for consumption from Canada and Mexico by 6-digit code, special program claimed and rate
+    provision, April to December 2025 (the December file's year to date less the March file's), from Census's
+    monthly U.S. Imports of Merchandise files. The zips stay in .cache/census; data/census/ keeps the sums."""
+    cache = CACHE / "census"
+    totals = {}
+    for month in (census.EARLIER, census.LATER):
+        totals[month] = census.by_code(census.detail(census.detail_lines(census.fetch(census.YEAR, month, cache))))
+    rows = census.period(totals[census.LATER], totals[census.EARLIER])
+    if {r["partner"] for r in rows} != set(census.PARTNERS):
+        raise http.FetchError("the Census files hold no line for %s" % sorted(set(census.PARTNERS) -
+                                                                              {r["partner"] for r in rows}))
+    path = DATA / "census" / "usmca_imports_hs6.csv"
+    write_csv(path, rows, census.FIELDNAMES)
+    first = census.EARLIER + 1
+    record("census", source="US Census Bureau, U.S. Imports of Merchandise (IMDB), imports for consumption from "
+                            "Canada and Mexico by HTS code, program indicator and rate provision",
+           url=census.PAGE, files=["data/census/usmca_imports_hs6.csv"], records=len(rows), year=census.YEAR,
+           months="%d-%02d to %d-%02d" % (census.YEAR, first, census.YEAR, census.LATER),
+           monthly_files=[census.monthly_url(census.YEAR, m) for m in (census.EARLIER, census.LATER)],
+           rate_provisions=census.CODES_PAGE, programs=census.PROGRAMS_PAGE, layout=census.LAYOUT,
+           licence="US government work")
+    for partner in census.PARTNERS:
+        mine = [r for r in rows if r["partner"] == partner]
+        claimed = sum(r["value_usd"] for r in mine if r["program"] in census.USMCA and r["kind"] != "dutiable")
+        total = sum(r["value_usd"] for r in mine)
+        print("  census: %s $%.1fB, entered free under USMCA %.1f%%" % (partner, total / 1e9, 100 * claimed / total))
+
+
 def refresh_adcvd(log=print):
     """ITA's AD/CVD case list and, for each open case, the Federal Register notice that prints its scope.
     Gaps are the open cases the lookup cannot find, each with its reason, kept in data/adcvd/gaps.csv."""
@@ -478,12 +510,12 @@ def refresh_history():
                                  ", ".join("%s %d rows" % kv for kv in counts.items())))
 
 
-# Datasets whose refresh records the history afterwards. comtrade and notes have no snapshot, but the mart
-# scenario_list_coverage is built from them and kept with their date.
-SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes"}
+# Datasets whose refresh records the history afterwards. comtrade, notes and census have no snapshot, but the marts
+# scenario_list_coverage and usmca_claimed_share are built from them and kept with their date.
+SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes", "census"}
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
-         "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "adcvd": refresh_adcvd,
+         "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "adcvd": refresh_adcvd,
          "rates": refresh_deposit_rates, "usmca": refresh_usmca,
          "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "placebo": refresh_placebo, "history": refresh_history, "tableau": refresh_history}

@@ -4,8 +4,10 @@ What a trade-compliance analyst or customs broker would still need, most useful 
 its tests and its part of HOW_IT_WORKS.md.
 
 ## 1. Data the results wait for
-- The share of Canadian and Mexican imports entered under USMCA. Heading 9903.05.93 (and 9903.05.94 for Mexico) frees
-  those goods by a condition, not a list, so it is now the widest range left in their scenarios.
+- The USMCA claimed shares on the diversion and every-origin pages, which still count half of Canada's and Mexico's
+  conditional trade as meeting the condition, and the claims of 2026 once Census publishes them as monthly files.
+  The share of a group's trade off the unconditional lists of note 52, rather than of the whole group, needs those
+  lists in dbt.
 - The full run of the trade DAG: US imports by code from the 224 partners not fetched yet, then the Spark job, so
   that their scenarios and diversion pages use the exemption lists instead of the coverage assumption. The DAG,
   the job and the Docker setup that runs them unattended and resumes from the cache are there (see Done); the run
@@ -51,6 +53,15 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+The share of Canadian and Mexican imports entered free under USMCA (`usmca_claimed_share`): Census's monthly import
+files (the API now wants a key) read by `sources/census.py` into US imports by 6-digit code, program indicator and
+rate provision, April to December 2025; a dbt staging model, a seed of Census's rate provision codes and a mart of
+the dollars entered free with a USMCA claim per partner and WITS group, on all trade and off each product list on the
+split of `int_list_units`, with the share free under rate provision 18 or 19 beside it. dbt tests hold the shares
+between 0 and 1 and the claimed dollars below imports; three codes are checked by hand to the dollar; compiled for
+Snowflake, kept dated in `data/history/`. The Canada and Mexico scenarios use one share per group in place of the
+condition_met range, which was the widest left: Canada's lost sales $11.25 billion ($8.16 to $13.74 billion) instead
+of $26.37 billion ($8.84 to $43.04 billion).
 A Power BI project over the history star (`powerbi/`): a PBIP whose model is TMDL text over the four Tableau tables,
 a dbt date table and the marts `scenario_list_coverage` and `list_pair_overlap`, read from CSV files that
 `scripts/warehouse.py` writes (rebuilt exactly in CI) or from Snowflake's MARTS schema by a parameter. Nine many-to-one

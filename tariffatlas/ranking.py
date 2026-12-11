@@ -18,6 +18,9 @@ def row_for(store, iso3, points=None):
     if table is None or not table.has_rates:
         return dict(row, missing=store.gap(US, iso3))
     cover = analysis.code_coverage(store, iso3, analysis.default_heading(store, iso3))
+    claims = store.usmca_claimed(iso3)
+    if cover and claims:                         # Canada and Mexico: as on the country page
+        cover = analysis.with_claims(cover, claims, "all")
     groups, _ = analysis.build_groups(table, kind, duty, analysis.excepted_groups(heading), cover)
     row["before"] = analysis.total_sales(table)
     row["lost_sales"] = impact.central(groups, impact.US_IMPORTS)["lost_sales"]

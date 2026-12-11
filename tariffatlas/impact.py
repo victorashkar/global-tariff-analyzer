@@ -21,7 +21,10 @@ notes 50 and 52 where the group's trade is stored by HTS code (`cover_high` and
 
 cover_high counts only the lists the code alone decides; cover_low also takes out the
 lists with a condition (civil aircraft, pharmaceutical use, USMCA). Groups without
-code-level trade fall back on the flat `coverage` assumption.
+code-level trade fall back on the flat `coverage` assumption. For Canada and Mexico, whose
+conditional list is the goods entered free under USMCA, the share that meets the condition is
+known: a group carries `claimed_share`, the share of its imports entered free under USMCA (the
+dbt mart usmca_claimed_share, from Census), which replaces the condition_met assumption.
 
 A product-list duty (section 232 metals or vehicles, the section 301 lists on China) reaches only the
 codes its list names. A group with such a part carries `list_share`, the share of its trade on the list
@@ -175,10 +178,12 @@ def averaged_extra(group, coverage):
 
 
 def group_coverage(group, coverage, condition_met):
-    """Coverage of one group: from its code-level shares when it has them, else the flat assumption."""
+    """Coverage of one group: from its code-level shares when it has them, else the flat assumption. The share
+    meeting the condition is the group's own claimed_share when it has one, else condition_met."""
     if "cover_high" not in group:
         return coverage
-    return group["cover_high"] - condition_met * (group["cover_high"] - group["cover_low"])
+    met = group.get("claimed_share", condition_met)
+    return group["cover_high"] - met * (group["cover_high"] - group["cover_low"])
 
 
 def total_effect(groups, elasticity, pass_through, coverage, condition_met=0.5):

@@ -35,6 +35,9 @@ class FakeStore:
     def covered_shares(self, iso3, heading):
         return {}                   # no row in covered_shares.csv: the flat coverage assumption applies
 
+    def usmca_claimed(self, iso3, scope="all"):
+        return {}
+
     def ordinary_rates(self, iso3):
         return {}                   # no row in ordinary_rates.csv
 

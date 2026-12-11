@@ -10,3 +10,20 @@ seeds:
     columns:
       - name: product_group
         data_tests: [unique, not_null]
+  - name: rate_provisions
+    description: >
+      Census's rate provision codes of imports, each with its definition quoted from
+      https://www.census.gov/foreign-trade/reference/rpcodes.html and its kind: free, program (18 and 19, free under
+      a special program or a free rate of chapter 99) or dutiable. The same rows as RATE_PROVISIONS in
+      tariffatlas/sources/census.py (a test holds the two together).
+    config:
+      column_types: {rate_provision: varchar, kind: varchar, definition: varchar}
+    columns:
+      - name: rate_provision
+        data_tests: [unique, not_null]
+      - name: kind
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['free', 'program', 'dutiable']

@@ -130,6 +130,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | US tariff actions and proposals since January 2025 | Federal Register API | `data/federal_register` |
 | GDP, goods exports | World Bank indicators | `data/worldbank` |
 | US imports by partner, 2022 to 2025 | IMF International Trade in Goods (IMTS) | `data/imf` |
+| US imports from Canada and Mexico by 6-digit code, USMCA program indicator and rate provision, April to December 2025 (28,829 rows) | US Census Bureau, monthly U.S. Imports of Merchandise files | `data/census/usmca_imports_hs6.csv` |
 | Covered share of each partner's US imports by product group | computed from the two rows above by a PySpark job | `data/comtrade/covered_shares.csv` |
 | Ordinary US rate on each partner's own goods by product group, simple and trade-weighted, without and with the ad valorem equivalents of rates per unit, and the subheadings at rates per unit | computed from the ordinary rates and the trade by code (with its net weights and quantities) by two more PySpark jobs | `data/comtrade/ordinary_rates.csv`, `non_ad_valorem.csv` |
 | Unit value and ad valorem equivalent (AVE) of each subheading at a rate per unit, or the reason there is none | computed by the PySpark job `unit_values.py` | `data/comtrade/unit_values.csv` |
@@ -138,6 +139,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Dated history of the headings, ordinary rates, WITS averages, duty-free shares and bound rates | written from the files above by dbt | `data/history` |
 | Share of each partner's US imports by group on each product list, dated | the dbt mart `scenario_list_coverage` | `data/history/scenario_list_coverage.csv` |
 | Dollars on list A only, on list B only and on both, per pair of live lists, partner and group, dated | the dbt mart `list_pair_overlap` | `data/history/list_pair_overlap.csv` |
+| Share of Canada's and Mexico's imports by group entered free under USMCA, on all trade and off each list, dated | the dbt mart `usmca_claimed_share` | `data/history/usmca_claimed_share.csv` |
 | The dated WITS averages, bound rates and overhang as a Tableau extract (a star schema), and a workbook | written from the history by dbt and the Tableau Hyper API | `data/tableau/tariff_history.hyper`, `tariff_history.twb` |
 | The same star schema and a date table as CSV, for the Power BI model in `powerbi/` | written from the history by dbt (`scripts/warehouse.py`) | `data/powerbi` |
 
@@ -154,6 +156,7 @@ Download everything again (the WITS part takes a while because requests are spac
 .venv/bin/python scripts/refresh.py notes          # US notes 50 and 52, from a 14 MB PDF (needs pypdf)
 .venv/bin/python scripts/refresh.py partners       # Comtrade's code for each partner
 .venv/bin/python scripts/refresh.py comtrade       # US imports by code from every partner; the keyless API throttles, so it is slow
+.venv/bin/python scripts/refresh.py census         # US imports from Canada and Mexico by code, program and rate provision (two ~300 MB files)
 .venv/bin/python scripts/refresh.py adcvd          # AD/CVD orders: one Federal Register search per open case (about 2 hours)
 .venv/bin/python scripts/refresh.py rates          # deposit rates of each producer and exporter under those orders (slow)
 .venv/bin/python scripts/refresh.py usmca          # USMCA Annexes 4-A and 4-B, from the Chapter 4 PDF (needs pypdf)
@@ -198,6 +201,28 @@ never exceed either list's, that A only + B only + both equals the dollars on ei
 cent), that every share lies between 0 and 1, and that each list's dollars in a pair equal its row in
 `scenario_list_coverage`; `tests/test_list_pair_overlap.py` builds a five-code refresh by hand and checks each of
 the three amounts to the dollar ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 18).
+
+**How much of Canada's and Mexico's trade entered free under USMCA (`usmca_claimed_share`).** Their country-wide
+duties (9903.05.29 and 9903.05.55) do not apply to goods "entered free of duty under" USMCA (US note 52(g) and (h)),
+a condition no HTS code settles. The US Census Bureau records, for each import line, the special program the
+importer claimed (S or S+ for USMCA) and the rate provision it entered under (free, free under a special program,
+dutiable, ...). Census's API now answers every call without a key with a "missing key" page, so
+`tariffatlas/sources/census.py` reads the same figures from its monthly U.S. Imports of Merchandise files (free, no
+key; two zips of about 300 MB, kept in the ignored `.cache/census`): the Canadian and Mexican lines of
+`IMP_DETL.TXT`, added up by 6-digit code, program and rate provision, December's year to date less March's, so
+April to December 2025, whole months under the 2025 duty whose exemption first used this condition. The staging model
+`stg_census_imports` gives each rate provision its kind from a seed of Census's own list (`rate_provisions`, its
+definitions quoted in [docs/DATA.md](docs/DATA.md)); the mart `usmca_claimed_share` gives, per partner and WITS
+group, the dollars entered free with a USMCA claim, the dollars claimed but dutiable all the same (section 232
+goods), the dollars free under rate provision 18 or 19 whatever the program, the dutiable dollars and the claimed
+share, on the whole group and on the trade off each product list (each code counted for the part of it the list does
+not name, on the split of `int_list_units`). dbt tests hold the shares between 0 and 1 and the claimed dollars, and
+claimed plus dutiable, at or below imports, and check that the groups keep every dollar of chapters 1 to 97. It is
+kept as `data/history/usmca_claimed_share.csv` (128 rows), compiles for Snowflake through the same macros, and the
+Canada and Mexico scenarios read it in place of the `condition_met` range. `tests/test_census.py` reads the real
+lines of three codes, stored in `tests/data/census/`, and checks them by hand to the dollar against the stored CSV;
+`tests/test_usmca_claimed_share.py` builds a five-code refresh with dbt and checks the mart by hand
+([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 19).
 
 **The same dbt project on Snowflake (written and compiled, never run against Snowflake).** `warehouse/profiles.yml`
 has a second output, `snowflake`, whose account, user, password, role, warehouse and database are read from the
@@ -514,7 +539,7 @@ under Results.
 | `recorded.py` | recorded US imports by partner: change and share between two years |
 | `model_check.py` | the every-origin model against recorded imports: rank correlation and direction |
 | `history.py` | the dated history in `data/history/`: the state on a date and the changes between two dates, in plain Python |
-| `../warehouse/` | the dbt project that writes that history: staging models, a seed, three snapshots, the `changes_between`, `binding_overhang`, `scenario_list_coverage` and `list_pair_overlap` models, the four Tableau models, macros with a DuckDB and a Snowflake version, tests |
+| `../warehouse/` | the dbt project that writes that history: staging models, two seeds, three snapshots, the `changes_between`, `binding_overhang`, `scenario_list_coverage`, `list_pair_overlap` and `usmca_claimed_share` models, the four Tableau models, macros with a DuckDB and a Snowflake version, tests |
 | `../scripts/tableau_extract.py` | writes the Tableau models into `data/tableau/tariff_history.hyper` with the Hyper API |
 | `../powerbi/` | the Power BI project: the model in TMDL with its DAX measures and M queries (CSV or Snowflake), and a report of three pages (never opened in Power BI) |
 | `binding.py` | the binding overhang and its flags, the same rules as the dbt mart |
@@ -627,8 +652,28 @@ are excepted too, and no code shows how many are, so that share runs from none t
 
 The same run gives Mexico $43.11 billion (it was $75.03 billion) and China $70.14 billion (it was $81.98 billion); for
 China, whose duty has no USMCA-style condition, the lists leave 57.0% to 72.3% of the trade covered. Command:
-`.venv/bin/python scripts/results.py` (section 4). The range for Canada and Mexico is now mostly the USMCA question,
-which the schedule cannot answer; the share of trade really entered under USMCA would.
+`.venv/bin/python scripts/results.py` (section 4). The range for Canada and Mexico was then mostly the USMCA
+question, which the schedule cannot answer.
+
+**What the USMCA claims change (Canada and Mexico).** From April to December 2025, 84.6% of Canada's US imports in
+the 15 groups of its scenario ($202.2 billion of $239.0 billion) entered free with a USMCA claim, and 79.7% of
+Mexico's ($302.9 billion of $380.1 billion) (Census, dbt mart `usmca_claimed_share`). Over Canada's groups the
+share runs from 52.7% (transport equipment, much of it vehicles that pay the section 232 duty even when claimed) to
+99.2% (animals and animal products); over Mexico's from 53.7% (transport equipment) to 99.5% (vegetables). Taking each group's own share in place of the assumption that half the
+conditional trade is claimed:
+
+| US imports side, 4,000 draws | Lost sales: central (5% to 95%) |
+|---|---|
+| Canada, half of the USMCA condition met, as before | $26.37 billion ($8.84 to $43.04 billion) |
+| Canada, each group's share entered free under USMCA | $11.25 billion ($8.16 to $13.74 billion) |
+| Mexico, half of the USMCA condition met, as before | $43.11 billion ($14.43 to $70.47 billion) |
+| Mexico, each group's share entered free under USMCA | $21.14 billion ($15.33 to $25.80 billion) |
+
+The band is less than a fifth as wide as before for Mexico and less than a sixth for Canada; what is left is the elasticity and
+pass-through. Taking a free entry under a special program (rate provision 18 or 19) as a claim instead would give
+nearly the same overall share (82.63% against 82.24% of Canada's chapters 1 to 97), but not in every group
+(vegetables 95.8% against 90.6%), because those codes also hold civil aircraft and free chapter 99 entries with no
+claim. Command: `.venv/bin/python scripts/results.py` (section 4).
 
 **Taiwan's own ordinary rate.** WITS gives no tariff average for Taiwan, so its scenarios used the US MFN average
 over all origins: 2.59% weighted, across all goods in 2023. Over the goods Taiwan really sold the US (UN Comtrade,
@@ -745,7 +790,8 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   with an agreement (Canada, Mexico, Korea) they are shown for comparison only; their scenarios keep the WITS applied
   rates.
 - A list with a condition (civil aircraft, pharmaceutical use, named articles, USMCA) cannot be settled by code. The
-  worksheet asks the importer to claim it; the scenario lets the share that qualifies run from none to all.
+  worksheet asks the importer to claim it; the scenario lets the share that qualifies run from none to all, except
+  for Canada and Mexico (next point).
 - Seven product lists are read (section 232 metals, passenger vehicles and their parts; section 301 lists 1, 2, 3 and
   4A on China), one or two at a time as parts of a scenario, and only on the country page. Wood, chips, trucks, medicines,
   drones and the 2024 section 301 increases are listed, not modelled. Two lists can be taken at once, with their
@@ -756,8 +802,12 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   own heading for a list (Japan, the EU, Korea, the UK) need its rate typed in.
   Without a list part, the group Metals is left out of a scenario that starts from a country-wide heading, because the
   schedule excepts it.
-- Canada and Mexico's own exceptions (9903.05.93 and 9903.05.94) free goods entered under USMCA. How much of their trade
-  is, is not in the stored data, so their scenarios keep a wide range.
+- Canada and Mexico's own exceptions (9903.05.93 and 9903.05.94) free goods entered free under USMCA. Their scenarios
+  take the share of each group that was, April to December 2025, from Census's monthly files: claims made under the
+  2025 duty, whose condition was worded nearly the same, applied to 2023 trade and to the part of each group that no
+  unconditional list takes out (the share is of the whole group). Claims Customs later denies are still counted.
+  With two product lists at once the share is that of the whole group, not of the trade off both lists. The
+  diversion and every-origin pages still count half of their conditional trade as meeting the condition.
 - Where two country-wide headings name one country (Brazil), the larger is used; whether they add up is not settled.
 - "In force" means a stored document supports it and none ends it. Court rulings appear only if a Federal Register document
   reports them.
@@ -880,9 +930,9 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 
 Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
-1. Find the share of Canadian and Mexican imports entered under USMCA, now the widest range left in their scenarios,
-   and make the full run of the trade DAG for the 224 partners left, then the Spark job (both now run unattended in
-   Docker and resume from the cache), so that their scenarios use the exemption lists too.
+1. Use the share of Canadian and Mexican imports entered free under USMCA on the diversion and every-origin pages
+   too, which still count half, and make the full run of the trade DAG for the 224 partners left, then the Spark job
+   (both now run unattended in Docker and resume from the cache), so that their scenarios use the exemption lists.
 2. Store the 2025 duties by product and month and run the every-origin model on them, so it can be judged fairly
    against the recorded 2024 to 2025 imports instead of today's duties.
 3. Read the appendices of review results that list the companies not examined one by one, so that their deposit

@@ -88,6 +88,34 @@ def code_coverage(store, iso3, heading):
             for group, row in store.covered_shares(iso3, heading["htsno"]).items()}
 
 
+def usmca_scope(part, second):
+    """Which trade of the mart usmca_claimed_share the scenario's USMCA condition is read on: the trade off the
+    list when one product list is chosen (the country-wide duty reaches only the rest), else 'all'. With two lists
+    the rest is the trade off both, which the mart does not give; the whole group is used and the page says so."""
+    return part["heading"] if part and not second else "all"
+
+
+def with_claims(cover, claims, scope):
+    """cover (code_coverage) with each group's USMCA claims added where the mart has the group: claimed_share
+    replaces the condition_met assumption for that group (impact.group_coverage)."""
+    out = {}
+    for group, shares in cover.items():
+        row = claims.get(group)
+        out[group] = shares if row is None else dict(
+            shares, claimed_share=row["claimed_share"], claimed_usd=row["claimed_usd"],
+            claimed_base_usd=row["imports_usd"], claimed_scope=scope)
+    return out
+
+
+def import_ranges(groups):
+    """The assumptions of the import side: impact.US_IMPORTS, less condition_met when every group with code-level
+    shares has its own claimed share (Canada and Mexico), so that no range is drawn or shown for it."""
+    coded = [g for g in groups if "cover_high" in g]
+    if coded and all("claimed_share" in g for g in coded):
+        return {k: r for k, r in impact.US_IMPORTS.items() if k != "condition_met"}
+    return impact.US_IMPORTS
+
+
 def covered(group, coverage):
     """(share of the group the duty reaches, where it comes from) at the central condition_met."""
     if "cover_high" in group:
@@ -296,7 +324,7 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=
            "other_headings": [h for h in store.country_wide(iso3) if h is not heading],
            "retaliation": retaliation, "imports": None, "exports": None, "problems": [],
            "disclaimer": DISCLAIMER, "exposure_share_gdp": None, "lost_share_gdp": None,
-           "code_level": None, "coverage_basis": None, "rates_from": None}
+           "code_level": None, "coverage_basis": None, "rates_from": None, "usmca": None, "usmca_scope": None}
     if iso3 == US:
         out["problems"].append("The United States does not charge tariffs on itself.")
         return dict(out, industries=[])
@@ -307,8 +335,12 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=
         out.update(coverage_basis=listed_by, rates_from="WITS")
         cover = code_coverage(store, iso3, listed_by)
         out["code_level"] = next(iter(cover.values()))["code_year"] if cover else None
+        claims = store.usmca_claimed(iso3, usmca_scope(part, second))
+        if cover and claims:
+            cover = with_claims(cover, claims, usmca_scope(part, second))
+            out.update(usmca=store.usmca_citation(), usmca_scope=usmca_scope(part, second))
         groups, skipped = build_groups(inbound, kind, points, excepted_groups(heading), cover, part, second, pair)
-        out["imports"] = dict(run(groups, impact.US_IMPORTS, draws), skipped=skipped,
+        out["imports"] = dict(run(groups, import_ranges(groups), draws), skipped=skipped,
                               citation=store.citation(inbound))
         gdp = store.economy_figure(iso3, "gdp_usd")
         if gdp:

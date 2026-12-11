@@ -36,7 +36,7 @@ DUCKDB_ONLY = {
     "lateral values": r"\blateral\s*\(\s*values\b",
     "list comprehension": r"\[[^\]]*\bfor\s+\w+\s+in\b",
     "ordered sum": r"\bsum\s*\([^()]*\border\s+by\b",
-    "struct field of a JSON column": r"\b(hts|fedreg|chapters|wits|wits_bound|lists|comtrade)\.retrieved\b",
+    "struct field of a JSON column": r"\b(hts|fedreg|chapters|wits|wits_bound|lists|comtrade|census)\.(retrieved|months)\b",
 }
 
 
@@ -146,7 +146,7 @@ def test_copy_into_loads_each_stored_csv_by_the_position_of_its_header(capsys, t
     statements = show_load(capsys, tmp_path, monkeypatch)
     files = {"wits": "wits/tariffs.csv", "wits_bound": "wits/bound.csv", "lists": "hts/lists.csv",
              "list_codes": "hts/list_codes.csv", "code_trade": "comtrade/us_imports_hs6.csv",
-             "countries": "countries.csv"}
+             "countries": "countries.csv", "census": "census/usmca_imports_hs6.csv"}
     for table, path in files.items():
         with (DATA / path).open() as handle:
             header = next(csv.reader(handle))

@@ -18,6 +18,25 @@
   "source": "ITA AD/CVD case list (the data behind access.trade.gov/adcvd) and ITA notices in the Federal Register",
   "url": "https://accessmanagement-apim.azure-api.net/api/public/cases"
  },
+ "census": {
+  "files": [
+   "data/census/usmca_imports_hs6.csv"
+  ],
+  "layout": "https://www.census.gov/foreign-trade/reference/products/layouts/imdb.html",
+  "licence": "US government work",
+  "monthly_files": [
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2503.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2512.ZIP"
+  ],
+  "months": "2025-04 to 2025-12",
+  "programs": "https://www.census.gov/foreign-trade/reference/codes/csc.html",
+  "rate_provisions": "https://www.census.gov/foreign-trade/reference/rpcodes.html",
+  "records": 28829,
+  "retrieved": "2026-12-11",
+  "source": "US Census Bureau, U.S. Imports of Merchandise (IMDB), imports for consumption from Canada and Mexico by HTS code, program indicator and rate provision",
+  "url": "https://www.census.gov/foreign-trade/data/IMDB.html",
+  "year": 2025
+ },
  "chapters": {
   "files": [
    "data/hts/chapters.jsonl"

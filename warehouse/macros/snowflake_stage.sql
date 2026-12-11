@@ -26,7 +26,7 @@
     {{ return([
         {'table': 'manifest', 'path': 'manifest.json', 'format': 'json',
          'columns': {'hts': 'variant', 'fedreg': 'variant', 'chapters': 'variant', 'wits': 'variant',
-                     'wits_bound': 'variant', 'lists': 'variant', 'comtrade': 'variant'}},
+                     'wits_bound': 'variant', 'lists': 'variant', 'comtrade': 'variant', 'census': 'variant'}},
         {'table': 'chapter99', 'path': 'hts/chapter99.json', 'format': 'json',
          'columns': {'release': 'variant', 'headings': 'variant'}},
         {'table': 'programs', 'path': 'programs.json', 'format': 'json',
@@ -47,7 +47,10 @@
         {'table': 'code_trade', 'path': 'comtrade/us_imports_hs6.csv', 'format': 'csv',
          'columns': ['partner', 'year', 'hs6', 'value_usd', 'net_wgt_kg', 'qty', 'qty_unit_code']},
         {'table': 'countries', 'path': 'countries.csv', 'format': 'csv',
-         'columns': ['iso3', 'numeric', 'name', 'wits_code', 'wits_year']}
+         'columns': ['iso3', 'numeric', 'name', 'wits_code', 'wits_year']},
+        {'table': 'census', 'path': 'census/usmca_imports_hs6.csv', 'format': 'csv',
+         'columns': ['partner', 'hs6', 'program', 'rate_provision', 'kind', 'value_usd', 'dutiable_usd',
+                     'duty_usd']}
     ]) }}
 {% endmacro %}
 
