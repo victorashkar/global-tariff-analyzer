@@ -1,0 +1,63 @@
+# The Databricks job of resources/trade_by_code_job.yml, for a team that keeps its jobs in Terraform rather than
+# deploying the asset bundle: the same three tasks in the same order on one job cluster, each a file of
+# spark/jobs/ with --base on a Unity Catalog volume. Use one of the two, not both, or the workspace has two jobs.
+#
+# The bundle uploads the repository; here the job checks out git_url at git_branch instead, so the tasks import
+# the tariffatlas package and read data/hts from that checkout (spark/jobs/task.py finds it two folders up).
+resource "databricks_job" "trade_by_code" {
+  name                = "tariffatlas trade by code"
+  max_concurrent_runs = 1
+
+  git_source {
+    url      = var.git_url
+    provider = "gitHub"
+    branch   = var.git_branch
+  }
+
+  job_cluster {
+    job_cluster_key = "spark"
+    new_cluster {
+      spark_version = var.databricks_spark_version
+      node_type_id  = var.databricks_node_type_id
+      num_workers   = var.databricks_num_workers
+      # A Unity Catalog access mode, so that the tasks can read and write the volume.
+      data_security_mode = "SINGLE_USER"
+    }
+  }
+
+  task {
+    task_key        = "covered_shares"
+    job_cluster_key = "spark"
+    spark_python_task {
+      source      = "GIT"
+      python_file = "spark/jobs/covered_shares.py"
+      parameters  = ["--base", var.databricks_base_path]
+    }
+  }
+
+  task {
+    task_key        = "ordinary_rates"
+    job_cluster_key = "spark"
+    depends_on {
+      task_key = "covered_shares"
+    }
+    spark_python_task {
+      source      = "GIT"
+      python_file = "spark/jobs/ordinary_rates.py"
+      parameters  = ["--base", var.databricks_base_path]
+    }
+  }
+
+  task {
+    task_key        = "unit_values"
+    job_cluster_key = "spark"
+    depends_on {
+      task_key = "ordinary_rates"
+    }
+    spark_python_task {
+      source      = "GIT"
+      python_file = "spark/jobs/unit_values.py"
+      parameters  = ["--base", var.databricks_base_path]
+    }
+  }
+}

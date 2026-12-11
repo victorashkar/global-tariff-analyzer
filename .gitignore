@@ -4,3 +4,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .DS_Store
+# Terraform working files and state (infra/); the provider lock file is kept
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
