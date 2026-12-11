@@ -22,6 +22,21 @@ notes 50 and 52 where the group's trade is stored by HTS code (`cover_high` and
 cover_high counts only the lists the code alone decides; cover_low also takes out the
 lists with a condition (civil aircraft, pharmaceutical use, USMCA). Groups without
 code-level trade fall back on the flat `coverage` assumption.
+
+A product-list duty (section 232 metals or vehicles, the section 301 lists on China) reaches only the
+codes its list names. A group with such a part carries `list_share`, the share of its trade on the list
+(the dbt mart scenario_list_coverage), `list_rate`, the list's extra rate, and `list_stacks`, whether the
+country-wide duty is charged on the listed goods as well. The group is then two slices, each run through
+the formulas above on its own:
+
+    listed slice    imports * list_share        d = list_rate (+ the country-wide d when it stacks)
+    the rest        imports * (1 - list_share)  d = the country-wide d
+
+and their effects are added. This is not the same as charging list_share * list_rate on the whole group.
+The listed goods' price rises by the whole list rate and the rest's not at all; and quantity, the price
+raised to the power -s, is curved (each further point of price loses fewer sales than the one before), so a
+large rise on a fifth of the trade loses fewer sales, and collects less duty, than a fifth of that rise on all
+of it (see `averaged_extra`).
 """
 from dataclasses import asdict, dataclass
 
@@ -78,7 +93,7 @@ US_EXPORTS = {
         0.50, 0.75, 1.00,
         "Share of US exports a partner would cover. Assumption with no source."),
 }
-OUTPUTS = ("new_imports", "lost_sales", "extra_duty", "buyer_cost", "triangle")
+OUTPUTS = ("new_imports", "lost_sales", "extra_duty", "buyer_cost", "triangle", "list_duty")
 
 
 def effective_extra(points, kind, ordinary_percent):
@@ -93,9 +108,9 @@ def effective_extra(points, kind, ordinary_percent):
     raise ValueError("no general rule for a %r heading" % kind)
 
 
-def group_effect(imports, old_rate, extra_rate, elasticity, pass_through, coverage):
-    """Effects for one group. Rates are fractions; works on numbers or numpy arrays."""
-    d = extra_rate * coverage
+def slice_effect(imports, old_rate, d, elasticity, pass_through):
+    """Effects of an extra rate d that reaches all of this trade. Rates are fractions; works on numbers or numpy
+    arrays."""
     price = 1 + pass_through * d / (1 + old_rate)
     quantity = price ** -elasticity
     seller_price = price * (1 + old_rate) / (1 + old_rate + d)
@@ -106,6 +121,31 @@ def group_effect(imports, old_rate, extra_rate, elasticity, pass_through, covera
             "extra_duty": (old_rate + d) * new_imports - old_rate * imports,
             "buyer_cost": rise * quantity,
             "triangle": 0.5 * rise * (1 - quantity)}
+
+
+def group_effect(imports, old_rate, extra_rate, elasticity, pass_through, coverage,
+                 list_share=0.0, list_rate=0.0, list_stacks=True):
+    """Effects for one group: the country-wide extra rate times its coverage on the whole group, and, when the
+    group has a product-list part, the list rate on its listed slice only (see the module text). list_duty is the
+    duty the list part collects."""
+    d = extra_rate * coverage
+    if not list_share:
+        return dict(slice_effect(imports, old_rate, d, elasticity, pass_through), list_duty=0.0)
+    rest = slice_effect(imports * (1 - list_share), old_rate, d, elasticity, pass_through)
+    on_list = slice_effect(imports * list_share, old_rate, (d if list_stacks else 0.0) + list_rate,
+                           elasticity, pass_through)
+    out = {name: rest[name] + on_list[name] for name in rest}
+    out["list_duty"] = list_rate * on_list["new_imports"]
+    return out
+
+
+def averaged_extra(group, coverage):
+    """The extra rate the group would get if its list duty were spread over all its trade: the country-wide rate
+    times coverage, plus list_share * list_rate (less the country-wide rate on the listed share when it does
+    not stack). The page sets the effects of this rate beside the two-slice effects."""
+    d = group["extra_rate"] * coverage
+    share, rate = group.get("list_share", 0.0), group.get("list_rate", 0.0)
+    return d + share * rate - (0.0 if group.get("list_stacks", True) else share * d)
 
 
 def group_coverage(group, coverage, condition_met):
@@ -120,7 +160,8 @@ def total_effect(groups, elasticity, pass_through, coverage, condition_met=0.5):
     total = {name: 0.0 for name in OUTPUTS}
     for g in groups:
         effect = group_effect(g["imports"], g["old_rate"], g["extra_rate"],
-                              elasticity, pass_through, group_coverage(g, coverage, condition_met))
+                              elasticity, pass_through, group_coverage(g, coverage, condition_met),
+                              g.get("list_share", 0.0), g.get("list_rate", 0.0), g.get("list_stacks", True))
         for name in OUTPUTS:
             total[name] = total[name] + effect[name]
     return total

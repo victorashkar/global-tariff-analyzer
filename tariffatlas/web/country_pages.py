@@ -50,7 +50,9 @@ def country_pages(store):
     def scenario(iso3):
         points = read_points(request.args.get("points"))
         retaliation = read_points(request.args.get("retaliation"), 0.0)
-        return analysis.analyse(store, iso3, points, retaliation)
+        heading = (request.args.get("list") or "").strip() or None
+        list_points = read_points(request.args.get("list_points")) if heading else None
+        return analysis.analyse(store, iso3, points, retaliation, list_heading=heading, list_points=list_points)
 
     @pages.get("/country/<iso3>")
     def country(iso3):
@@ -75,7 +77,7 @@ def country_pages(store):
                                recorded=store.recorded_imports(iso3),
                                bindings=store.bindings(iso3), bound_citation=store.bound_citation(),
                                own_rates=own, other_lines=store.non_ad_valorem_lines(iso3),
-                               world_table=store.table(US, WORLD),
+                               world_table=store.table(US, WORLD), list_citation=store.list_citation(),
                                own_citation=store.ordinary_citation(iso3, next(iter(own.values()))["year"]) if own else None,
                                documents=store.documents, is_us=iso3 == US, args=request.args)
 
@@ -143,11 +145,16 @@ def country_pages(store):
         rows = []
         for side in ("imports", "exports"):
             for g in (result[side] or {}).get("groups", []):
+                part = result["list_part"] if side == "imports" else None
                 rows.append([side, g["group"], g["imports"], g["old_rate"] * 100, g["extra_points"],
+                             part["heading"] if part else "", g.get("list_share", 0.0) if part else "",
+                             g.get("list_points", 0.0) if part else "",
+                             round(g.get("list_duty", 0.0)) if part else "",
                              round(g["lost_sales"]), round(g["extra_duty"]), round(g["buyer_cost"]),
                              round(g["triangle"]), result["basis"], analysis.DISCLAIMER])
         return csv_response("analysis_%s.csv" % iso3, [
-            "side", "product_group", "trade_before_usd", "old_rate_pct", "extra_points", "lost_sales_usd",
+            "side", "product_group", "trade_before_usd", "old_rate_pct", "extra_points", "list_heading",
+            "list_share", "list_points", "list_duty_usd", "lost_sales_usd",
             "extra_duty_usd", "buyer_cost_usd", "triangle_usd", "scenario", "note"], rows)
 
     @pages.get("/export/headings/<iso3>.csv")

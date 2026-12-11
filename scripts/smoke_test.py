@@ -18,6 +18,7 @@ CHECKS = [
     ("/", None, "Tariffs by country"),
     ("/api/map?metric=mfn", None, '"countries"'),
     ("/country/CHN?points=25", None, "Scenario: 25 points"),
+    ("/country/CHN?list=9903.88.03", None, "Product-list part: heading"),
     ("/shipment?" + SHIPMENT, None, "$7,985.70"),
     ("/shipment?origin=CHN&price=50000&hts=8202.39.00.40", None, 'name="antidumping_case" value="A-570-900"'),
     ("/shipments?sample=1", None, "60 assessed, 0 not"),

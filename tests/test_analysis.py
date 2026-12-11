@@ -38,6 +38,9 @@ class FakeStore:
     def ordinary_rates(self, iso3):
         return {}                   # no row in ordinary_rates.csv
 
+    def list_parts(self, iso3):
+        return []                   # no row in the mart scenario_list_coverage
+
 
 def table(reporter, partner, *rows):
     return Table(reporter, partner, 2023, {r["group"]: r for r in rows}, "url")
