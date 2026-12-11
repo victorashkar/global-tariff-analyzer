@@ -1,0 +1,155 @@
+-- Two product lists at once. For each partner, WITS product group and pair of live list headings (A before B
+-- in number), the dollars of the partner's US imports on list A only, on list B only and on both, worked out
+-- code by code on the split of int_list_units, the same split scenario_list_coverage uses:
+--
+--   both_usd     = sum over the group's codes of value_usd * (weights of the units both lists name)
+--   a_only_usd   = list_a_usd - both_usd        list_a_usd = scenario_list_coverage.covered_usd of A
+--   b_only_usd   = list_b_usd - both_usd
+--   union_usd    = sum of value_usd * (weights of the units either list names), summed on its own, so that the
+--                  test a_only + b_only + both = union checks the arithmetic instead of restating it.
+--
+-- Shares are of the group's imports. A pair appears for a partner only when both headings reach it (the
+-- section 301 lists name China) and only for the groups where either list names some trade.
+--
+-- What a good on both lists pays: the mart reads it from the headings' own text. A heading that begins
+-- "Except as provided (for) in headings ..." or "Except for products described in headings ..." does not apply
+-- to goods of the headings it names. So:
+--
+--   A names B among its exceptions        on_both = 'B only'    B's duty replaces A's on the overlap
+--   B names A                             on_both = 'A only'
+--   neither names the other               on_both = 'both add'  both are additive headings ("the duty provided
+--                                                               in the applicable subheading + X%"), so the
+--                                                               overlap pays A's points plus B's
+--   each names the other                  on_both = 'not settled'
+--
+-- Nothing else is read: a rule set outside the heading text (in a proclamation, say) is not seen here.
+with live as (
+    select
+        l.heading, l.list_key, l.note, l.subdivision, l.what,
+        h.rate_kind, h.points, h.countries, h.program_id, h.status, h.description,
+        {{ regex_group('h.description',
+                       '^Except[a-z ]* headings? ([0-9][0-9., ]*((and|or) [0-9][0-9., ]*)*)', 1) }} as excepted
+    from {{ ref('stg_lists') }} as l
+    join {{ ref('stg_headings') }} as h on h.htsno = l.heading
+    where h.status = 'in force'
+),
+
+pairs as (
+    select
+        a.heading as heading_a, b.heading as heading_b,
+        a.what as what_a, b.what as what_b,
+        a.program_id as program_a, b.program_id as program_b,
+        a.rate_kind as rate_kind_a, b.rate_kind as rate_kind_b,
+        a.points as points_a, b.points as points_b,
+        a.countries as countries_a, b.countries as countries_b,
+        a.excepted like '%' || b.heading || '%' as a_excepts_b,
+        b.excepted like '%' || a.heading || '%' as b_excepts_a
+    from live as a
+    join live as b on a.heading < b.heading
+),
+
+partners as (
+    select distinct partner, year from {{ ref('stg_code_trade') }}
+),
+
+reach as (
+    select p.*, t.partner, t.year
+    from pairs as p
+    cross join partners as t
+    where (coalesce(p.countries_a, '') = '' or {{ has_word('p.countries_a', 't.partner') }})
+      and (coalesce(p.countries_b, '') = '' or {{ has_word('p.countries_b', 't.partner') }})
+),
+
+-- One row per pair and unit either list names, with whether each names it. A unit's weight does not depend on
+-- the list, so the two rows of a unit both lists name carry the same weight.
+pair_units as (
+    select
+        p.heading_a, p.heading_b, u.hs6, u.unit,
+        max(u.weight) as weight,
+        max(case when u.heading = p.heading_a then 1 else 0 end) = 1 as on_a,
+        max(case when u.heading = p.heading_b then 1 else 0 end) = 1 as on_b
+    from pairs as p
+    join {{ ref('int_list_units') }} as u on u.heading in (p.heading_a, p.heading_b)
+    group by p.heading_a, p.heading_b, u.hs6, u.unit
+),
+
+code_shares as (
+    select
+        heading_a, heading_b, hs6,
+        {{ ordered_sum('case when on_a then weight else 0.0 end', 'unit') }} as share_a,
+        {{ ordered_sum('case when on_b then weight else 0.0 end', 'unit') }} as share_b,
+        {{ ordered_sum('case when on_a and on_b then weight else 0.0 end', 'unit') }} as share_both,
+        {{ ordered_sum('weight', 'unit') }} as share_union
+    from pair_units
+    group by heading_a, heading_b, hs6
+),
+
+as_of as (
+    select cast(greatest(cast({{ json_field('lists', 'retrieved') }} as date),
+                         cast({{ json_field('comtrade', 'retrieved') }} as date)) as date) as as_of
+    from {{ source('stored', 'manifest') }}
+),
+
+grouped as (
+    select
+        r.heading_a, r.heading_b, r.what_a, r.what_b, r.program_a, r.program_b, r.rate_kind_a, r.rate_kind_b,
+        r.points_a, r.points_b, r.a_excepts_b, r.b_excepts_a, r.partner, r.year, g.product_group, g.first_chapter,
+        {{ ordered_sum('t.value_usd', 't.hs6') }} as imports_usd,
+        {{ ordered_sum('t.value_usd * coalesce(s.share_a, 0)', 't.hs6') }} as list_a_usd,
+        {{ ordered_sum('t.value_usd * coalesce(s.share_b, 0)', 't.hs6') }} as list_b_usd,
+        {{ ordered_sum('t.value_usd * coalesce(s.share_both, 0)', 't.hs6') }} as both_usd,
+        {{ ordered_sum('t.value_usd * coalesce(s.share_union, 0)', 't.hs6') }} as union_usd,
+        count(distinct case when s.share_both > 0 then t.hs6 end) as codes_on_both
+    from reach as r
+    join {{ ref('stg_code_trade') }} as t on t.partner = r.partner and t.year = r.year
+    join {{ ref('wits_groups') }} as g on substr(t.hs6, 1, 2) between g.first_chapter and g.last_chapter
+    left join code_shares as s on s.heading_a = r.heading_a and s.heading_b = r.heading_b and s.hs6 = t.hs6
+    group by r.heading_a, r.heading_b, r.what_a, r.what_b, r.program_a, r.program_b, r.rate_kind_a, r.rate_kind_b,
+             r.points_a, r.points_b, r.a_excepts_b, r.b_excepts_a, r.partner, r.year, g.product_group,
+             g.first_chapter
+),
+
+ruled as (
+    select
+        *,
+        case
+            when a_excepts_b and b_excepts_a then 'not settled'
+            when a_excepts_b then 'B only'
+            when b_excepts_a then 'A only'
+            when rate_kind_a = 'additive' and rate_kind_b = 'additive' then 'both add'
+            else 'not settled'
+        end as on_both
+    from grouped
+)
+
+select
+    a.as_of,
+    heading_a, heading_b, what_a, what_b, program_a, program_b, points_a, points_b,
+    partner, year, product_group,
+    round(imports_usd, 2) as imports_usd,
+    round(list_a_usd, 2) as list_a_usd,
+    round(list_b_usd, 2) as list_b_usd,
+    round(list_a_usd - both_usd, 2) as a_only_usd,
+    round(list_b_usd - both_usd, 2) as b_only_usd,
+    round(both_usd, 2) as both_usd,
+    round(union_usd, 2) as union_usd,
+    round((list_a_usd - both_usd) / imports_usd, 9) as a_only_share,
+    round((list_b_usd - both_usd) / imports_usd, 9) as b_only_share,
+    round(both_usd / imports_usd, 9) as both_share,
+    codes_on_both,
+    on_both,
+    case on_both
+        when 'both add' then points_a + points_b
+        when 'A only' then points_a
+        when 'B only' then points_b
+    end as on_both_points,
+    case on_both
+        when 'both add' then 'neither heading''s text excepts the other; both add their points to the subheading''s duty'
+        when 'A only' then 'heading ' || heading_b || ' excepts heading ' || heading_a || ' in its own text'
+        when 'B only' then 'heading ' || heading_a || ' excepts heading ' || heading_b || ' in its own text'
+        else 'the two headings'' texts do not settle it'
+    end as on_both_basis
+from ruled
+cross join as_of as a
+where imports_usd > 0 and union_usd > 0
+order by heading_a, heading_b, partner, first_chapter

@@ -42,7 +42,10 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
 4. `warehouse/`: a dbt project on DuckDB, run by `scripts/refresh.py`, that keeps dated snapshots of the
    headings, ordinary rates and WITS averages in `data/history/` as CSV; `history.py` reads them for the app. Its
    mart `scenario_list_coverage` gives the share of each partner's trade by group on each product list (US notes
-   16, 20 and 33), which the country scenario applies to a list duty. Four more models shape the history as a
+   16, 20 and 33), which the country scenario applies to a list duty; the mart `list_pair_overlap` splits each pair
+   of lists into the trade on A only, B only and both, unit by unit on the same split (`int_list_units`), for a
+   scenario with two lists. The macros of `macros/portable.sql` write the SQL that differs for DuckDB and for
+   Snowflake, the project's second target, which CI compiles but which has never run against Snowflake. Four more models shape the history as a
    star schema (a fact of rates by country, group and refresh date; dimensions of country, product group and
    refresh), which `scripts/tableau_extract.py` writes into a Tableau extract with the Hyper API, beside a
    hand-written workbook (`data/tableau/`).

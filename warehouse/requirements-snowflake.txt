@@ -1,0 +1,3 @@
+# Only the compile check of the Snowflake target needs this (tests/test_snowflake_target.py, CI). It renders
+# the SQL for Snowflake without connecting; no Snowflake account is used.
+dbt-snowflake==1.10.2

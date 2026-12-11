@@ -1,6 +1,11 @@
 {#- The history lives in data/history/ as CSV, one file per snapshot, so that git keeps it as text.
     The DuckDB file is scratch: restore_history loads the CSV files into it before `dbt build`, and
-    export_history writes the snapshots back afterwards. -#}
+    export_history writes the snapshots back afterwards.
+
+    restore_history dispatches on the adapter. duckdb__restore_history reads the files where they are
+    (read_csv); snowflake__restore_history (macros/snowflake_stage.sql) copies them from a Snowflake stage with
+    COPY INTO first. Both then build the snapshot tables with history_select below, so the two give the same
+    columns and types. -#}
 
 {% macro history_tables() %}
     {{ return({
@@ -28,51 +33,48 @@
 {% endmacro %}
 
 
-{% macro restore_history() %}
-    {%- set dates = {} -%}
-    {%- set manifest = "read_json('" ~ var('data_dir') ~ "/manifest.json')" -%}
-    {%- for row in run_query(refresh_dates_sql(manifest)) -%}
-        {%- do dates.update({row[0]: row[1].strftime('%Y-%m-%d')}) -%}
+{#- The select that turns the text columns of one history file (read from `relation`) into its snapshot table:
+    numbers cast, blanks kept as '', and the columns dbt's snapshots add (scd_id, updated_at, refreshed_on). -#}
+{% macro history_select(spec, relation) -%}
+    {%- set columns = [] -%}
+    {%- for name in spec.columns if name not in ('valid_from', 'valid_to') -%}
+        {%- if name in spec.numbers -%}
+            {%- do columns.append('cast(nullif(' ~ name ~ ", '') as " ~ spec.numbers[name] ~ ') as ' ~ name) -%}
+        {%- else -%}
+            {%- do columns.append('coalesce(' ~ name ~ ", '') as " ~ name) -%}
+        {%- endif -%}
     {%- endfor -%}
+    {%- set key = "reporter || '/' || partner || '/' || product_group" if spec.key == 'rate_key' else spec.key -%}
+    select
+        {% if spec.key == 'rate_key' %}{{ key }} as rate_key,{% endif %}
+        {{ columns | join(', ') }},
+        cast(valid_from as timestamp) as refreshed_on,
+        md5(({{ key }}) || '|' || cast(cast(valid_from as timestamp) as varchar)) as scd_id,
+        cast(valid_from as timestamp) as updated_at,
+        cast(valid_from as timestamp) as valid_from,
+        cast(nullif(valid_to, '') as timestamp) as valid_to
+    from {{ relation }}
+{%- endmacro %}
+
+
+{% macro restore_history() %}
+    {{ return(adapter.dispatch('restore_history', 'tariff_history')()) }}
+{% endmacro %}
+
+
+{% macro duckdb__restore_history() %}
+    {%- set dates = refresh_dates("read_json('" ~ var('data_dir') ~ "/manifest.json')") -%}
     {%- for table, spec in history_tables().items() -%}
         {%- set path = var('history_dir') ~ '/' ~ spec.file -%}
         {%- set present = run_query("select count(*) from glob('" ~ path ~ "')").columns[0].values()[0] -%}
         {%- if present == 0 -%}
             {{ log('no ' ~ path ~ ' yet: ' ~ table ~ ' starts on ' ~ dates[spec.dataset], info=true) }}
         {%- else -%}
-            {%- set columns = [] -%}
-            {%- for name in spec.columns if name not in ('valid_from', 'valid_to') -%}
-                {%- if name in spec.numbers -%}
-                    {%- do columns.append('cast(nullif(' ~ name ~ ", '') as " ~ spec.numbers[name] ~ ') as ' ~ name) -%}
-                {%- else -%}
-                    {%- do columns.append('coalesce(' ~ name ~ ", '') as " ~ name) -%}
-                {%- endif -%}
-            {%- endfor -%}
-            {%- set key = "reporter || '/' || partner || '/' || product_group" if spec.key == 'rate_key' else spec.key -%}
             {% call statement('restore_' ~ table) %}
                 create or replace table {{ target.schema }}.{{ table }} as
-                select
-                    {% if spec.key == 'rate_key' %}{{ key }} as rate_key,{% endif %}
-                    {{ columns | join(', ') }},
-                    cast(valid_from as timestamp) as refreshed_on,
-                    md5(({{ key }}) || '|' || cast(cast(valid_from as timestamp) as varchar)) as scd_id,
-                    cast(valid_from as timestamp) as updated_at,
-                    cast(valid_from as timestamp) as valid_from,
-                    cast(nullif(valid_to, '') as timestamp) as valid_to
-                from read_csv('{{ path }}', header = true, all_varchar = true)
+                {{ history_select(spec, "read_csv('" ~ path ~ "', header = true, all_varchar = true)") }}
             {% endcall %}
-            {#- A second run on the same refresh date replaces that date's record instead of adding a period
-                that starts and ends on one day. A refresh date older than the history is refused. -#}
-            {%- set latest = run_query('select max(valid_from) from ' ~ target.schema ~ '.' ~ table).columns[0].values()[0] -%}
-            {%- set day = dates[spec.dataset] -%}
-            {%- if latest is not none and latest.strftime('%Y-%m-%d') > day -%}
-                {{ exceptions.raise_compiler_error(table ~ ' already records ' ~ latest.strftime('%Y-%m-%d')
-                   ~ ', later than the refresh date ' ~ day ~ ' in the manifest') }}
-            {%- endif -%}
-            {% call statement('rewind_' ~ table) %}
-                delete from {{ target.schema }}.{{ table }} where valid_from = timestamp '{{ day }}';
-                update {{ target.schema }}.{{ table }} set valid_to = null where valid_to = timestamp '{{ day }}';
-            {% endcall %}
+            {{ rewind_history(table, dates[spec.dataset]) }}
             {{ log('restored ' ~ table ~ ' from ' ~ path, info=true) }}
         {%- endif -%}
     {%- endfor -%}
@@ -81,7 +83,47 @@
 {% endmacro %}
 
 
+{#- {dataset: 'YYYY-MM-DD'} of the refresh dates in the manifest (a relation or a table function). -#}
+{% macro refresh_dates(manifest) %}
+    {%- set dates = {} -%}
+    {%- for row in run_query(refresh_dates_sql(manifest)) -%}
+        {%- do dates.update({row[0] | lower: row[1].strftime('%Y-%m-%d')}) -%}
+    {%- endfor -%}
+    {{ return(dates) }}
+{% endmacro %}
+
+
+{#- A second run on the same refresh date replaces that date's record instead of adding a period that starts
+    and ends on one day. A refresh date older than the history is refused. -#}
+{% macro rewind_history(table, day) %}
+    {%- set latest = run_query('select max(valid_from) from ' ~ target.schema ~ '.' ~ table).columns[0].values()[0] -%}
+    {%- if latest is not none and latest.strftime('%Y-%m-%d') > day -%}
+        {{ exceptions.raise_compiler_error(table ~ ' already records ' ~ latest.strftime('%Y-%m-%d')
+           ~ ', later than the refresh date ' ~ day ~ ' in the manifest') }}
+    {%- endif -%}
+    {% call statement('rewind_' ~ table) %}
+        delete from {{ target.schema }}.{{ table }} where valid_from = {{ timestamp_of(day) }}
+    {% endcall %}
+    {% call statement('reopen_' ~ table) %}
+        update {{ target.schema }}.{{ table }} set valid_to = null where valid_to = {{ timestamp_of(day) }}
+    {% endcall %}
+{% endmacro %}
+
+
 {% macro export_history() %}
+    {{ return(adapter.dispatch('export_history', 'tariff_history')()) }}
+{% endmacro %}
+
+
+{#- On Snowflake the tables stay in the warehouse: the CSV files of data/history/ are what git keeps, and only the
+    local DuckDB build writes them. -#}
+{% macro snowflake__export_history() %}
+    {{ log('export_history writes data/history/ from the local DuckDB build only; on Snowflake the snapshot '
+           ~ 'and mart tables stay in ' ~ target.database ~ '.' ~ target.schema, info=true) }}
+{% endmacro %}
+
+
+{% macro duckdb__export_history() %}
     {%- for table, spec in history_tables().items() -%}
         {%- set path = var('history_dir') ~ '/' ~ spec.file -%}
         {%- set columns = [] -%}
@@ -101,31 +143,40 @@
         {% endcall %}
         {{ log('wrote ' ~ path, info=true) }}
     {%- endfor -%}
-    {{ export_list_coverage() }}
+    {{ export_dated_mart('scenario_list_coverage', 'heading, partner, product_group',
+                         {'as_of': 'date', 'points': 'double', 'year': 'integer', 'imports_usd': 'double',
+                          'covered_usd': 'double', 'covered_share': 'double', 'codes_named': 'bigint'}) }}
+    {{ export_dated_mart('list_pair_overlap', 'heading_a, heading_b, partner, product_group',
+                         {'as_of': 'date', 'points_a': 'double', 'points_b': 'double', 'year': 'integer',
+                          'imports_usd': 'double', 'list_a_usd': 'double', 'list_b_usd': 'double',
+                          'a_only_usd': 'double', 'b_only_usd': 'double', 'both_usd': 'double',
+                          'union_usd': 'double', 'a_only_share': 'double', 'b_only_share': 'double',
+                          'both_share': 'double', 'codes_on_both': 'bigint', 'on_both_points': 'double'}) }}
 {% endmacro %}
 
 
-{#- The mart scenario_list_coverage is kept in data/history/ with the date of its inputs (as_of): the rows of
-    earlier dates stay, the rows of the same date are replaced. -#}
-{% macro export_list_coverage() %}
-    {%- set path = var('history_dir') ~ '/scenario_list_coverage.csv' -%}
+{#- The marts scenario_list_coverage and list_pair_overlap are kept in data/history/ with the date of their inputs
+    (as_of): the rows of earlier dates stay, the rows of the same date are replaced. types: the columns that are
+    not text, as the CSV file is read back. -#}
+{% macro export_dated_mart(model, order_by, types) %}
+    {%- set path = var('history_dir') ~ '/' ~ model ~ '.csv' -%}
     {%- set present = run_query("select count(*) from glob('" ~ path ~ "')").columns[0].values()[0] -%}
-    {% call statement('keep_list_coverage') %}
-        create or replace temporary table kept_list_coverage as
-        select * from {{ target.schema }}.scenario_list_coverage
+    {%- set typed = [] -%}
+    {%- for name, type in types.items() -%}{%- do typed.append("'" ~ name ~ "': '" ~ type ~ "'") -%}{%- endfor -%}
+    {% call statement('keep_' ~ model) %}
+        create or replace temporary table kept_{{ model }} as
+        select * from {{ target.schema }}.{{ model }}
         {%- if present %}
         union all by name
-        select * from read_csv('{{ path }}', header = true, types = {'as_of': 'date', 'points': 'double',
-                    'year': 'integer', 'imports_usd': 'double', 'covered_usd': 'double', 'covered_share': 'double',
-                    'codes_named': 'bigint'}, all_varchar = false)
-        where as_of not in (select as_of from {{ target.schema }}.scenario_list_coverage)
+        select * from read_csv('{{ path }}', header = true, types = { {{- typed | join(', ') -}} }, all_varchar = false)
+        where as_of not in (select as_of from {{ target.schema }}.{{ model }})
         {%- endif %}
     {% endcall %}
-    {% call statement('export_list_coverage') %}
+    {% call statement('export_' ~ model) %}
         copy (
             select * replace (strftime(as_of, '%Y-%m-%d') as as_of)
-            from kept_list_coverage
-            order by as_of, heading, partner, product_group
+            from kept_{{ model }}
+            order by as_of, {{ order_by }}
         ) to '{{ path }}' (format csv, header true)
     {% endcall %}
     {{ log('wrote ' ~ path, info=true) }}

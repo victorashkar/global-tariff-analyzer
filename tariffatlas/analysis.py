@@ -114,17 +114,50 @@ def list_part(store, iso3, heading, heading_points=None, country_wide=None):
     return dict(part, points=points, stacks=stacks, typed=heading_points is not None)
 
 
-def list_fields(part, group, old_percent):
-    """The list fields of one group, {} when the part names none of its trade."""
-    row = (part or {}).get("groups", {}).get(group)
-    if not row or row["covered_share"] <= 0:
+def list_pair(store, iso3, first, second):
+    """Two product-list parts at once: the second part, chosen with list_part, beside the first, and their
+    overlap (store.list_overlap, from the dbt mart list_pair_overlap). The pair carries what a good on both
+    lists pays: both rates added, or the rate of the heading whose text the other excepts; where the two texts
+    do not settle it, the larger rate, said so on the page."""
+    if second["heading"] == first["heading"]:
+        raise ValueError("Choose two different product lists.")
+    overlap = store.list_overlap(iso3, first["heading"], second["heading"])
+    if overlap is None:
+        raise ValueError("The stored data has no trade of %s on either list of headings %s and %s."
+                         % (store.name(iso3), first["heading"], second["heading"]))
+    return dict(overlap, stacks=first["stacks"] and second["stacks"])
+
+
+def both_points(pair, first_points, second_points):
+    """Points a good on both lists pays, by the pair's rule."""
+    return {"both add": first_points + second_points, "first only": first_points, "second only": second_points,
+            "not settled": max(first_points, second_points)}[pair["on_both"]]
+
+
+def list_fields(part, group, old_percent, second=None, pair=None):
+    """The list fields of one group, {} when the part names none of its trade. With a second part and the pair,
+    the group's trade on either list is cut into three slices (list_slices): first only, second only, both."""
+    if second is None:
+        row = (part or {}).get("groups", {}).get(group)
+        if not row or row["covered_share"] <= 0:
+            return {}
+        points = impact.effective_extra(part["points"], part["rate_kind"], old_percent)
+        return {"list_share": row["covered_share"], "list_rate": points / 100, "list_points": points,
+                "list_stacks": part["stacks"], "list_codes": row["codes_named"]}
+    row = pair["groups"].get(group)
+    if not row:
         return {}
-    points = impact.effective_extra(part["points"], part["rate_kind"], old_percent)
-    return {"list_share": row["covered_share"], "list_rate": points / 100, "list_points": points,
-            "list_stacks": part["stacks"], "list_codes": row["codes_named"]}
+    first = impact.effective_extra(part["points"], part["rate_kind"], old_percent)
+    other = impact.effective_extra(second["points"], second["rate_kind"], old_percent)
+    both = both_points(pair, first, other)
+    shares = (row["first_only_share"], row["second_only_share"], row["both_share"])
+    return {"list_share": sum(shares), "list_points": first, "second_points": other, "both_points": both,
+            "first_only_share": shares[0], "second_only_share": shares[1], "both_share": shares[2],
+            "list_slices": [(shares[0], first / 100, part["stacks"]), (shares[1], other / 100, second["stacks"]),
+                            (shares[2], both / 100, pair["stacks"])]}
 
 
-def build_groups(table, kind, points, excepted=None, cover=None, part=None):
+def build_groups(table, kind, points, excepted=None, cover=None, part=None, second=None, pair=None):
     """(groups for the model, [(group, reason)] left out). cover: code_coverage, by group. part: list_part.
 
     A group the country-wide action excepts (Metals, under the section 232 exception) stays out, unless the
@@ -134,7 +167,7 @@ def build_groups(table, kind, points, excepted=None, cover=None, part=None):
     groups, skipped = [], []
     for row in table.products():
         rate, measure = usable_rate(row)
-        listed = list_fields(part, row["group"], rate) if rate is not None else {}
+        listed = list_fields(part, row["group"], rate, second, pair) if rate is not None else {}
         if row["group"] in excepted and not listed:
             skipped.append((row["group"], excepted[row["group"]]))
         elif not row["import_kusd"]:
@@ -149,7 +182,8 @@ def build_groups(table, kind, points, excepted=None, cover=None, part=None):
     return groups, skipped
 
 
-def groups_from_code_trade(store, iso3, kind, points, excepted=None, cover=None, part=None):
+def groups_from_code_trade(store, iso3, kind, points, excepted=None, cover=None, part=None, second=None,
+                           pair=None):
     """(groups, skipped) for a partner with no usable WITS table, from its trade by code.
 
     The imports of each group are its US imports by 6-digit code (UN Comtrade) added up by the Spark job
@@ -166,7 +200,7 @@ def groups_from_code_trade(store, iso3, kind, points, excepted=None, cover=None,
         shares, rates = cover.get(row["group"]), own.get(row["group"])
         with_ave = bool(rates) and rates.get("weighted_average_with_ave") is not None
         rate = (rates["weighted_average_with_ave"] if with_ave else rates["weighted_average"]) if rates else None
-        listed = list_fields(part, row["group"], rate) if rate is not None else {}
+        listed = list_fields(part, row["group"], rate, second, pair) if rate is not None else {}
         if row["group"] in excepted and not listed:
             skipped.append((row["group"], excepted[row["group"]]))
         elif not shares:
@@ -245,15 +279,19 @@ def exposure_by_industry(import_run, export_run):
     return sorted(rows, key=lambda r: -(r["buyer_cost"] + r["protected_sales"] + r["lost_exports"]))
 
 
-def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=None, list_points=None):
+def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=None, list_points=None,
+            second_list=None):
     """Scenario for one country. points=None uses the live country-wide heading. list_heading adds a
     product-list part: that heading's duty (list_points, or the heading's own rate) on the listed share of
-    each group only."""
+    each group only. second_list adds a second list at its heading's own rate: the trade on both lists pays the
+    two duties as the headings' texts combine them (list_pair)."""
     heading, kind, points, basis = starting_duty(store, iso3, points)
-    part = (list_part(store, iso3, list_heading, list_points, default_heading(store, iso3))
-            if list_heading and iso3 != US else None)
+    wide = default_heading(store, iso3)
+    part = list_part(store, iso3, list_heading, list_points, wide) if list_heading and iso3 != US else None
+    second = list_part(store, iso3, second_list, None, wide) if part and second_list else None
+    pair = list_pair(store, iso3, part, second) if second else None
     out = {"iso3": iso3, "kind": kind, "points": points, "basis": basis, "heading": heading,
-           "list_part": part, "list_parts": store.list_parts(iso3),
+           "list_part": part, "second_part": second, "list_pair": pair, "list_parts": store.list_parts(iso3),
            "exceptions": named_exceptions(store, iso3) if heading else [],
            "other_headings": [h for h in store.country_wide(iso3) if h is not heading],
            "retaliation": retaliation, "imports": None, "exports": None, "problems": [],
@@ -269,7 +307,7 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=
         out.update(coverage_basis=listed_by, rates_from="WITS")
         cover = code_coverage(store, iso3, listed_by)
         out["code_level"] = next(iter(cover.values()))["code_year"] if cover else None
-        groups, skipped = build_groups(inbound, kind, points, excepted_groups(heading), cover, part)
+        groups, skipped = build_groups(inbound, kind, points, excepted_groups(heading), cover, part, second, pair)
         out["imports"] = dict(run(groups, impact.US_IMPORTS, draws), skipped=skipped,
                               citation=store.citation(inbound))
         gdp = store.economy_figure(iso3, "gdp_usd")
@@ -282,7 +320,8 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=
         cover = code_coverage(store, iso3, listed_by)
         year = next(iter(cover.values()))["code_year"]
         out.update(coverage_basis=listed_by, code_level=year, rates_from="trade by code")
-        groups, skipped = groups_from_code_trade(store, iso3, kind, points, excepted_groups(heading), cover, part)
+        groups, skipped = groups_from_code_trade(store, iso3, kind, points, excepted_groups(heading), cover, part,
+                                                 second, pair)
         out["imports"] = dict(run(groups, impact.US_IMPORTS, draws), skipped=skipped,
                               citation=store.ordinary_citation(iso3, year))
         gdp = store.economy_figure(iso3, "gdp_usd")
@@ -306,5 +345,10 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=
             "list_duty": sum(g["list_duty"] for g in listed),
             "lost_sales": sum(g["lost_sales"] for g in listed),
             "averaged_lost_sales": sum(g["averaged_lost_sales"] for g in listed)}
+        if pair:
+            out["list_summary"].update(
+                both_trade=sum(g["imports"] * g["both_share"] for g in listed),
+                counted_twice=sum(g["imports"] * (g["first_only_share"] + g["second_only_share"]
+                                                  + 2 * g["both_share"]) for g in listed))
     out["industries"] = exposure_by_industry(out["imports"], out["exports"])
     return out

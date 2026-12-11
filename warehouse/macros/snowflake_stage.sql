@@ -1,0 +1,154 @@
+{#- Building the warehouse on Snowflake (target `snowflake` in profiles.yml). Written from Snowflake's
+    documentation and compiled in CI with dummy credentials; never run against a Snowflake account.
+
+    DuckDB reads the stored files where they lie (the external_location of models/staging/sources.yml). Snowflake
+    cannot read a laptop's disk, so the files go to an internal stage first, in the same folders as under data/:
+
+        create stage <database>.stored.tariff_files;
+        put file://data/manifest.json @stored.tariff_files/ auto_compress = false;
+        put file://data/hts/*.json* @stored.tariff_files/hts/ auto_compress = false;
+        ... (each file of snowflake_stored_files below, and data/history/*.csv to history/)
+
+    Then, in order:
+
+        dbt run-operation load_stored_files --target snowflake   tables of schema `stored` from the stage
+        dbt run-operation restore_history --target snowflake     the snapshot tables from history/*.csv
+        dbt build --target snowflake
+
+    The stage is the var snowflake_stage (dbt_project.yml). -#}
+
+
+{#- Each stored file the sources read: its table in schema `stored`, its path in the stage, and its columns.
+    JSON files are copied by column name (MATCH_BY_COLUMN_NAME), CSV files by position, so a CSV's columns are
+    listed in the order of its header (tests/test_snowflake_target.py checks them against the files). -#}
+{% macro snowflake_stored_files() %}
+    {{ return([
+        {'table': 'manifest', 'path': 'manifest.json', 'format': 'json',
+         'columns': {'hts': 'variant', 'fedreg': 'variant', 'chapters': 'variant', 'wits': 'variant',
+                     'wits_bound': 'variant', 'lists': 'variant', 'comtrade': 'variant'}},
+        {'table': 'chapter99', 'path': 'hts/chapter99.json', 'format': 'json',
+         'columns': {'release': 'variant', 'headings': 'variant'}},
+        {'table': 'programs', 'path': 'programs.json', 'format': 'json',
+         'columns': {'id': 'varchar', 'name': 'varchar', 'status': 'varchar', 'ranges': 'variant',
+                     'evidence': 'variant'}},
+        {'table': 'chapters', 'path': 'hts/chapters.jsonl', 'format': 'json',
+         'columns': {'htsno': 'varchar', 'indent': 'integer', 'description': 'varchar', 'units': 'variant',
+                     'general': 'varchar', 'special': 'varchar', 'other': 'varchar'}},
+        {'table': 'wits', 'path': 'wits/tariffs.csv', 'format': 'csv',
+         'columns': ['reporter', 'partner', 'year', 'group', 'import_kusd', 'ahs_simple', 'ahs_weighted',
+                     'mfn_simple', 'mfn_weighted', 'mfn_duty_free_share', 'ahs_duty_free_share']},
+        {'table': 'wits_bound', 'path': 'wits/bound.csv', 'format': 'csv',
+         'columns': ['reporter', 'product_group', 'year', 'bound_simple', 'bound_lines_share', 'mfn_simple']},
+        {'table': 'lists', 'path': 'hts/lists.csv', 'format': 'csv',
+         'columns': ['list_key', 'heading', 'note', 'subdivision', 'what', 'quote']},
+        {'table': 'list_codes', 'path': 'hts/list_codes.csv', 'format': 'csv',
+         'columns': ['list_key', 'heading', 'title', 'entry', 'hts_prefix']},
+        {'table': 'code_trade', 'path': 'comtrade/us_imports_hs6.csv', 'format': 'csv',
+         'columns': ['partner', 'year', 'hs6', 'value_usd', 'net_wgt_kg', 'qty', 'qty_unit_code']},
+        {'table': 'countries', 'path': 'countries.csv', 'format': 'csv',
+         'columns': ['iso3', 'numeric', 'name', 'wits_code', 'wits_year']}
+    ]) }}
+{% endmacro %}
+
+
+{% macro snowflake_stage_path(path) -%}@{{ var('snowflake_stage') }}/{{ path }}{%- endmacro %}
+
+
+{#- A column name as Snowflake should keep it: lower case and quoted where it is a reserved word ("group"), as the
+    staging models quote it. -#}
+{% macro snowflake_column(name) -%}{{ '"' ~ name ~ '"' if name == 'group' else name }}{%- endmacro %}
+
+
+{#- The file formats, shared by the stored files and the history. Empty CSV fields stay '' (as DuckDB's
+    all_varchar reads them, the models test for ''), and only a quoted field may hold a comma. -#}
+{% macro snowflake_file_formats() %}
+    {{ return([
+        'create schema if not exists ' ~ target.database ~ '.stored',
+        "create or replace file format " ~ target.database ~ ".stored.tariff_csv type = csv skip_header = 1 "
+            ~ "field_optionally_enclosed_by = '\"' empty_field_as_null = false null_if = () encoding = 'UTF8'",
+        "create or replace file format " ~ target.database ~ ".stored.tariff_json type = json "
+            ~ "strip_outer_array = true"
+    ]) }}
+{% endmacro %}
+
+
+{#- The COPY INTO of one file into a new table. columns: a list (CSV, by position, all text) or a mapping of
+    name to type (JSON, by name). -#}
+{% macro snowflake_copy_into(table, path, format, columns) %}
+    {%- set defined = [] -%}
+    {%- if columns is mapping -%}
+        {%- for name, type in columns.items() -%}{%- do defined.append(snowflake_column(name) ~ ' ' ~ type) -%}{%- endfor -%}
+    {%- else -%}
+        {%- for name in columns -%}{%- do defined.append(snowflake_column(name) ~ ' varchar') -%}{%- endfor -%}
+    {%- endif -%}
+    {%- set by_name = " match_by_column_name = case_insensitive" if format == 'json' else "" -%}
+    {{ return([
+        'create or replace table ' ~ table ~ ' (' ~ defined | join(', ') ~ ')',
+        'copy into ' ~ table ~ ' from ' ~ snowflake_stage_path(path)
+            ~ " file_format = (format_name = '" ~ target.database ~ ".stored.tariff_" ~ format ~ "')"
+            ~ by_name ~ ' on_error = abort_statement'
+    ]) }}
+{% endmacro %}
+
+
+{#- Every statement load_stored_files runs, in order. -#}
+{% macro snowflake_load_statements() %}
+    {%- set statements = snowflake_file_formats() -%}
+    {%- for file in snowflake_stored_files() -%}
+        {%- for sql in snowflake_copy_into(target.database ~ '.stored.' ~ file.table, file.path, file.format,
+                                           file.columns) -%}
+            {%- do statements.append(sql) -%}
+        {%- endfor -%}
+    {%- endfor -%}
+    {{ return(statements) }}
+{% endmacro %}
+
+
+{% macro load_stored_files() %}
+    {%- if target.type != 'snowflake' -%}
+        {{ exceptions.raise_compiler_error('load_stored_files is for the snowflake target; DuckDB reads data/ in place') }}
+    {%- endif -%}
+    {%- for sql in snowflake_load_statements() -%}
+        {% do run_query(sql) %}
+    {%- endfor -%}
+    {{ log('loaded ' ~ snowflake_stored_files() | length ~ ' stored files from ' ~ snowflake_stage_path(''), info=true) }}
+{% endmacro %}
+
+
+{#- Prints the statements of load_stored_files and of the history's COPY INTO without running them, on any
+    target: `dbt run-operation show_snowflake_load`. -#}
+{% macro show_snowflake_load() %}
+    {%- for sql in snowflake_load_statements() -%}{{ print(sql ~ ';') }}{%- endfor -%}
+    {%- for table, spec in history_tables().items() -%}
+        {%- for sql in snowflake_copy_into(target.schema ~ '.' ~ table ~ '_csv', 'history/' ~ spec.file, 'csv',
+                                           spec.columns) -%}
+            {{ print(sql ~ ';') }}
+        {%- endfor -%}
+    {%- endfor -%}
+{% endmacro %}
+
+
+{#- The Snowflake twin of duckdb__restore_history (macros/history_files.sql): each data/history/ CSV in the stage
+    is copied with COPY INTO into a text table, and the snapshot table is built from it by the same history_select. -#}
+{% macro snowflake__restore_history() %}
+    {%- set dates = refresh_dates(target.database ~ '.stored.manifest') -%}
+    {%- for sql in snowflake_file_formats() -%}{% do run_query(sql) %}{%- endfor -%}
+    {%- for table, spec in history_tables().items() -%}
+        {%- set path = 'history/' ~ spec.file -%}
+        {%- if run_query('list ' ~ snowflake_stage_path(path)).rows | length == 0 -%}
+            {{ log('no ' ~ path ~ ' in the stage yet: ' ~ table ~ ' starts on ' ~ dates[spec.dataset], info=true) }}
+        {%- else -%}
+            {%- set text_table = target.schema ~ '.' ~ table ~ '_csv' -%}
+            {%- for sql in snowflake_copy_into(text_table, path, 'csv', spec.columns) -%}
+                {% do run_query(sql) %}
+            {%- endfor -%}
+            {% call statement('restore_' ~ table) %}
+                create or replace table {{ target.schema }}.{{ table }} as
+                {{ history_select(spec, text_table) }}
+            {% endcall %}
+            {{ rewind_history(table, dates[spec.dataset]) }}
+            {{ log('restored ' ~ table ~ ' from ' ~ snowflake_stage_path(path), info=true) }}
+        {%- endif -%}
+    {%- endfor -%}
+    {% do adapter.commit() %}
+{% endmacro %}

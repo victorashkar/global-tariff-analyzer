@@ -7,7 +7,7 @@ select
     c.hts_prefix,
     min(c.entry) as entry,
     min(c.list_key) as list_key,
-    string_agg(distinct c.title, '; ' order by c.title) as titles,
+    {{ sorted_distinct_agg('c.title', '; ') }} as titles,
     length(c.hts_prefix) as digits
 from {{ source('stored', 'list_codes') }} as c
 group by c.heading, c.hts_prefix

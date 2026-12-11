@@ -38,8 +38,8 @@ its tests and its part of HOW_IT_WORKS.md.
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
 - The product lists not read yet as scenario parts (wood, trucks, chips, medicines, drones, the 2024 section 301
-  increases of note 31), two lists at once with their overlap computed code by code, the same parts on the
-  diversion pages, and the partners' own headings for a list (Japan, the EU, Korea, the UK) at their own rate.
+  increases of note 31), three lists at once, the stacking rules a proclamation sets beyond the headings' text,
+  the same parts on the diversion pages, and the partners' own headings for a list (Japan, the EU, Korea, the UK) at their own rate.
 - Passenger vehicles and wood products taken out of country-wide scenarios, when finer trade data allow it.
 
 ## 4. Event study
@@ -53,6 +53,14 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Two lists at once: the dbt mart `list_pair_overlap` gives, per partner, WITS group and pair of live lists, the
+dollars on list A only, on B only and on both, compared unit by unit on the split of `int_list_units`, which
+`scenario_list_coverage` now reads too (its committed CSV rebuilt unchanged), with what a good on both pays read from
+the two headings' "Except ..." clauses. dbt tests hold the overlap under either list, the three parts to the union and
+the shares between 0 and 1; a five-code refresh is checked by hand to the dollar. The country page adds a second list
+and charges the stacked rate on the overlap, citing both headings. The dbt project has a Snowflake target: DuckDB-only
+SQL behind `adapter.dispatch` macros, the history loaded from a stage with COPY INTO, compiled in CI with dummy
+credentials and checked for DuckDB-only functions; never run against Snowflake.
 Ad valorem equivalents of the ordinary rates per unit: the Comtrade reader keeps each code's net weight and quantity
 with its unit code; `tariffatlas/spark/unit_values.py` gives each subheading of `non_ad_valorem.csv` its unit value
 and AVE (per kg from the net weight, per item, dozen or liter only from a quantity in that unit), or the reason there

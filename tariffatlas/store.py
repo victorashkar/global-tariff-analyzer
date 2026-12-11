@@ -80,6 +80,7 @@ class Store:
             self.covered[row["partner"], row["heading"]][row["product_group"]] = {
                 "year": int(row["year"]), **{f: float(row[f]) for f in COVERED_FIELDS}}
         self.list_coverage, self.list_coverage_date = self._load_list_coverage(data)
+        self.list_overlaps = self._load_list_overlaps(data)
         self.ordinary = defaultdict(dict)
         rates = data / "comtrade" / "ordinary_rates.csv"
         for row in _csv(rates) if rates.exists() else []:
@@ -129,6 +130,49 @@ class Store:
                     covered_usd=float(r["covered_usd"]), covered_share=float(r["covered_share"]),
                     codes_named=int(r["codes_named"]))
         return out, newest
+
+    @staticmethod
+    def _load_list_overlaps(data):
+        """{(partner, heading A, heading B): {product group: row}} of the newest date in
+        data/history/list_pair_overlap.csv, the dbt mart of two lists at once; {} without it."""
+        path = data / "history" / "list_pair_overlap.csv"
+        rows = _csv(path) if path.exists() else []
+        if not rows:
+            return {}
+        newest = max(r["as_of"] for r in rows)
+        out = defaultdict(dict)
+        money = ("imports_usd", "list_a_usd", "list_b_usd", "a_only_usd", "b_only_usd", "both_usd", "union_usd",
+                 "a_only_share", "b_only_share", "both_share", "points_a", "points_b")
+        for r in rows:
+            if r["as_of"] == newest:
+                out[r["partner"], r["heading_a"], r["heading_b"]][r["product_group"]] = dict(
+                    r, year=int(r["year"]), codes_on_both=int(r["codes_on_both"]),
+                    on_both_points=_number(r["on_both_points"]), **{f: float(r[f]) for f in money})
+        return out
+
+    def list_overlap(self, iso3, first, second):
+        """Two lists at once for one partner, from the dbt mart list_pair_overlap, with the mart's A and B turned
+        into the order the lists were chosen in: {first, second, as_of, on_both ('both add', 'first only',
+        'second only' or 'not settled'), on_both_basis, groups: {product group: {imports_usd, first_only_usd,
+        second_only_usd, both_usd, first_only_share, second_only_share, both_share, codes_on_both}}}. None when
+        the mart has no row for the pair (one list does not reach the partner, or neither names its trade)."""
+        a, b = sorted((first, second))
+        groups = self.list_overlaps.get((iso3, a, b))
+        if not groups:
+            return None
+        swap = first != a
+        side = {"a": "second" if swap else "first", "b": "first" if swap else "second"}
+        row = next(iter(groups.values()))
+        rule = {"both add": "both add", "not settled": "not settled",
+                "A only": side["a"] + " only", "B only": side["b"] + " only"}[row["on_both"]]
+        return {"first": first, "second": second, "as_of": row["as_of"], "on_both": rule,
+                "on_both_basis": row["on_both_basis"], "year": row["year"],
+                "groups": {group: {"imports_usd": r["imports_usd"], "both_usd": r["both_usd"],
+                                   "both_share": r["both_share"], "codes_on_both": r["codes_on_both"],
+                                   side["a"] + "_only_usd": r["a_only_usd"], side["b"] + "_only_usd": r["b_only_usd"],
+                                   side["a"] + "_only_share": r["a_only_share"],
+                                   side["b"] + "_only_share": r["b_only_share"]}
+                           for group, r in groups.items()}}
 
     def _load_orders(self, folder):
         """Load the AD/CVD orders and the deposit rates under them into the tariff book; return the open cases

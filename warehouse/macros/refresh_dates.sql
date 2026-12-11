@@ -5,9 +5,11 @@
 select dataset, refreshed_on
 from (
     select
-        cast(greatest(cast(hts.retrieved as date), cast(fedreg.retrieved as date)) as timestamp) as headings,
-        cast(cast(chapters.retrieved as date) as timestamp) as ordinary_lines,
-        cast(greatest(cast(wits.retrieved as date), cast(wits_bound.retrieved as date)) as timestamp) as wits_rates
+        cast(greatest(cast({{ json_field('hts', 'retrieved') }} as date),
+                      cast({{ json_field('fedreg', 'retrieved') }} as date)) as timestamp) as headings,
+        cast(cast({{ json_field('chapters', 'retrieved') }} as date) as timestamp) as ordinary_lines,
+        cast(greatest(cast({{ json_field('wits', 'retrieved') }} as date),
+                      cast({{ json_field('wits_bound', 'retrieved') }} as date)) as timestamp) as wits_rates
     from {{ manifest }}
 ) unpivot (refreshed_on for dataset in (headings, ordinary_lines, wits_rates))
 {%- endmacro %}
@@ -17,6 +19,12 @@ from (
     the clock by default. Here it is the refresh date of the snapshot's dataset, so every valid_from and
     valid_to is a date from the manifest, never the moment dbt happened to run. -#}
 {% macro duckdb__snapshot_get_time() -%}
+    {{ refresh_date_of_snapshot() }}
+{%- endmacro %}
+{% macro snowflake__snapshot_get_time() -%}
+    {{ refresh_date_of_snapshot() }}
+{%- endmacro %}
+{% macro refresh_date_of_snapshot() -%}
     {%- set dataset = (config.get('meta') or {}).get('dataset') -%}
     {%- if dataset -%}
         (select refreshed_on from {{ target.schema }}.stg_refreshes where dataset = '{{ dataset }}')
