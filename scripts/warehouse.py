@@ -1,6 +1,6 @@
 """Record the stored data in the dated history with dbt (DuckDB, local; no account).
 
-    python scripts/warehouse.py                 record data/ in data/history/
+    python scripts/warehouse.py                 record data/ in data/history/ and write data/powerbi/
     python scripts/warehouse.py 2026-12-01 2026-12-09   and print what changed between two dates
 
 scripts/refresh.py calls `record` after every refresh. The steps:
@@ -10,7 +10,10 @@ scripts/refresh.py calls `record` after every refresh. The steps:
    day replaces the day instead of adding a period that starts and ends on it.
 2. `dbt build` cleans the stored files (staging models), adds a period wherever a checked column changed
    (snapshots), lists the changes between two dates (the changes_between model) and runs every test.
-3. `dbt run-operation export_history` writes the snapshots back to data/history/*.csv.
+3. `dbt run-operation export_history` writes the snapshots back to data/history/*.csv, with the marts
+   scenario_list_coverage and list_pair_overlap kept by the date of their inputs.
+4. The command line (and scripts/refresh.py) also writes the tables of the Power BI model in powerbi/ that are
+   not in data/history/ to data/powerbi/*.csv: the Tableau star schema and the date table powerbi_dates.
 
 The web app reads those CSV files with tariffatlas/history.py and needs neither dbt nor DuckDB.
 """
@@ -23,6 +26,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 WAREHOUSE = ROOT / "warehouse"
 DATA = ROOT / "data"
+POWERBI = DATA / "powerbi"
+
+# The dbt models written to data/powerbi/ for the Power BI model, each with the columns it is sorted by (a key that
+# dbt tests unique), so that a rebuild gives the same file byte for byte. scenario_list_coverage and
+# list_pair_overlap are read from data/history/, where every date of their inputs is kept.
+POWERBI_TABLES = {
+    "tableau_rates": ["refresh_date", "reporter_iso3", "partner_iso3", "product_group"],
+    "tableau_countries": ["country_iso3"],
+    "tableau_product_groups": ["product_group"],
+    "tableau_refreshes": ["refreshed_on"],
+    "powerbi_dates": ["calendar_date"],
+}
 
 
 class WarehouseError(RuntimeError):
@@ -48,9 +63,10 @@ def dbt(*args, data_dir, history_dir, database, **variables):
     return result.result
 
 
-def record(data_dir=DATA, history_dir=None, start_date="", end_date="", database=None):
+def record(data_dir=DATA, history_dir=None, start_date="", end_date="", database=None, powerbi_dir=None):
     """Add the stored data in data_dir to the history in history_dir; return the changes between two dates
-    as a list of dicts (blank dates mean the first and the last date in the history)."""
+    as a list of dicts (blank dates mean the first and the last date in the history). With powerbi_dir, also
+    write the tables of POWERBI_TABLES there as CSV."""
     history_dir = Path(history_dir or Path(data_dir) / "history")
     history_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as scratch:
@@ -61,7 +77,25 @@ def record(data_dir=DATA, history_dir=None, start_date="", end_date="", database
         dbt("run-operation", "restore_history", **paths)
         dbt("build", **paths, start_date=start_date, end_date=end_date)
         dbt("run-operation", "export_history", **paths)
+        if powerbi_dir is not None:
+            export_powerbi(database, powerbi_dir)
         return read_changes(database)
+
+
+def export_powerbi(database, folder):
+    """Write each model of POWERBI_TABLES from the DuckDB file dbt built to folder/<model>.csv, sorted by its key;
+    return {model: row count}."""
+    import duckdb
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    counts = {}
+    with duckdb.connect(str(database)) as connection:
+        for model, keys in POWERBI_TABLES.items():
+            path = folder / ("%s.csv" % model)
+            connection.execute("copy (select * from main.%s order by %s) to '%s' (format csv, header true)"
+                               % (model, ", ".join(keys), str(path).replace("'", "''")))
+            counts[model] = connection.execute("select count(*) from main.%s" % model).fetchone()[0]
+    return counts
 
 
 def read_changes(database):
@@ -73,7 +107,8 @@ def read_changes(database):
 
 
 def main(argv):
-    changes = record(start_date=argv[0] if argv else "", end_date=argv[1] if len(argv) > 1 else "")
+    changes = record(start_date=argv[0] if argv else "", end_date=argv[1] if len(argv) > 1 else "",
+                     powerbi_dir=POWERBI)
     for change in changes:
         print("%(part)s %(htsno)s %(change)s %(field)s: %(before_value)r -> %(after_value)r" % change)
     print("%d changes" % len(changes))

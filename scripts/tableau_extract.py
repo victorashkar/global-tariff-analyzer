@@ -106,18 +106,21 @@ def write(database, path=EXTRACT):
     return counts
 
 
-def build(path=EXTRACT, data_dir=DATA, history_dir=None):
+def build(path=EXTRACT, data_dir=DATA, history_dir=None, powerbi_dir=None):
     """Record the stored data in the history with dbt (scripts/warehouse.py), then write the extract from the
-    tables dbt built. Returns (changes, {table: row count})."""
+    tables dbt built. With powerbi_dir, the same build also writes the CSV files of the Power BI model there.
+    Returns (changes, {table: row count})."""
     import warehouse
     with tempfile.TemporaryDirectory() as scratch:
         database = Path(scratch) / "history.duckdb"
-        changes = warehouse.record(data_dir=data_dir, history_dir=history_dir, database=database)
+        changes = warehouse.record(data_dir=data_dir, history_dir=history_dir, database=database,
+                                   powerbi_dir=powerbi_dir)
         return changes, write(database, path)
 
 
 def main():
-    _, counts = build()
+    import warehouse
+    _, counts = build(powerbi_dir=warehouse.POWERBI)
     print("wrote %s: %s" % (EXTRACT.relative_to(ROOT), ", ".join("%s %d rows" % kv for kv in counts.items())))
 
 
