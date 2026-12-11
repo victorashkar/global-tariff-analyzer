@@ -54,7 +54,13 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    and 52 by code prefix; tests hold it to the SQLite query `exempt_trade.sql` to the dollar. In the same Spark
    session, `tariffatlas/spark/ordinary_rates.py` writes the simple and trade-weighted ordinary US rate of each
    partner's own goods per group (`data/comtrade/ordinary_rates.csv`, rates per unit counted apart and listed in
-   `non_ad_valorem.csv`); tests hold it to `ordinary_rates.sql` within 0.01 points. The app reads the CSVs.
+   `non_ad_valorem.csv`); tests hold it to `ordinary_rates.sql` within 0.01 points. A third job,
+   `tariffatlas/spark/unit_values.py`, turns the rates per kg, item, dozen or liter into ad valorem equivalents from
+   the net weight and quantity Comtrade gives with each code (only in the rate's own unit; any other line keeps its
+   reason in `unit_values.csv`) and adds averages with them to `ordinary_rates.csv`; `unit_values.sql` gives the same
+   AVEs. Each job reads and writes under `--base` (`data/` locally); `databricks.yml` and `resources/` run the three as
+   one Databricks job of three tasks on a job cluster over a Unity Catalog volume (written, never deployed). The app
+   reads the CSVs.
 7. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports; the shipment pages also
    export an Excel workbook (`customs/workbook.py`) and a PowerPoint brief (`customs/deck.py`) from the same
    computed entry. The map is vendored D3, so

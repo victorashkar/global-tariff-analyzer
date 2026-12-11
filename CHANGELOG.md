@@ -4,6 +4,16 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Ordinary rates per unit now have ad valorem equivalents. The country page shows, beside the averages over ad
+  valorem lines, simple and trade-weighted averages that include the AVE of each rate per kilogram, item, dozen or
+  liter (amount per unit / unit value x 100, plus the percentage of a compound rate), with the source of each pair;
+  the list of subheadings at rates per unit gives each its unit value and AVE, marks those whose unit value is
+  shared by several subheadings, and says why the others have none. Taiwan's scenarios use the averages with AVE
+  (lost sales $5.33 billion instead of $5.36 billion). The partner files of `data/comtrade/partners/` gain each
+  code's net weight, quantity and quantity unit, and the ordinary rates CSV export four columns.
+- `python -m tariffatlas.spark` runs the covered shares, ordinary rates and unit values jobs in order; each job also
+  runs alone with `--base DIR`. `databricks.yml` defines the same three as a Databricks job (not deployed).
+
 - The app and the trade refresh run in Docker. `docker compose up -d --build` starts the app on port 5000 and
   Airflow on port 8080; triggering `refresh_trade` there fetches every partner, merges, records the history and
   then runs the Spark job of covered shares and ordinary rates (a new last task, `shares`). Comtrade answers are

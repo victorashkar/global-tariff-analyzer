@@ -31,8 +31,9 @@ its tests and its part of HOW_IT_WORKS.md.
 ## 3. Models
 - The other countries without a WITS table in the every-origin scenario (Taiwan has joined). They need their US
   imports by code from the trade DAG; the Spark job then gives them product groups.
-- Ad valorem equivalents of the ordinary rates per unit (cents per kilogram), from the quantities Comtrade reports
-  with each code, so that they can join Taiwan's averages instead of being listed apart.
+- Ad valorem equivalents for the rates per unit still listed apart: per barrel and per proof liter (which need a
+  density or an alcohol strength from a source), per kilogram of a part of the goods, and unit values by 8-digit
+  subheading (from the Census Bureau's 10-digit trade) instead of one per 6-digit code.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
@@ -52,6 +53,14 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Ad valorem equivalents of the ordinary rates per unit: the Comtrade reader keeps each code's net weight and quantity
+with its unit code; `tariffatlas/spark/unit_values.py` gives each subheading of `non_ad_valorem.csv` its unit value
+and AVE (per kg from the net weight, per item, dozen or liter only from a quantity in that unit), or the reason there
+is none, flags unit values spread over several subheadings, and adds AVE-inclusive simple and weighted averages to
+`ordinary_rates.csv`, which Taiwan's scenarios now use. `unit_values.sql` agrees within 0.01 points on all 6,708
+lines. The three Spark jobs take `--base` and form a Databricks asset bundle (`databricks.yml`, `resources/`): one job
+of three tasks on a job cluster over a Unity Catalog volume, tested by parsing and by running an entry point in local
+mode, never deployed.
 The trade DAG unattended in Docker: an app image (non-root, pinned requirements, read-only `data/`, a healthcheck
 on the home page) and an Airflow image (Airflow, dbt, PySpark, Java 17) whose DAG now ends with the Spark job
 (`shares`), started by `docker-compose.yml` with a named volume for the per-call Comtrade cache. The pause and
