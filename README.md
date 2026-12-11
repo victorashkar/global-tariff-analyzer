@@ -52,10 +52,13 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   ordinary US rate of the goods it really sells, shown twice: over the ad valorem lines only, and with the rates per
   unit turned into ad valorem equivalents from Comtrade's weights and quantities (the scenario uses the second), each
   with its source, and the subheadings at rates per unit listed with their AVE or the reason there is none. For those 40 partners the scenario can also add a live product-list duty
-  (section 232 metals, vehicles or parts; section 301 lists 1 to 4A on China) as a part of the scenario: its rate
+  (section 232 metals, passenger vehicles or their parts, softwood timber, upholstered furniture, kitchen cabinets,
+  trucks, truck parts, buses, advanced chips or patented medicines; section 301 lists 1 to 4A on China and the eight
+  2024 increases of US note 31) as a part of the scenario: its rate
   falls only on the share of each group whose codes are on the list, from a dbt mart, and the page cites the heading
-  and its note. A second list can be added: the goods on both lists, found code by code by a second dbt mart, are
-  counted once and pay the two duties as the two headings combine them, citing both.
+  and its note, and quotes the note's condition where it narrows the list. A second list can be added: the goods on
+  both lists, found code by code by a second dbt mart, are counted once and pay the two duties as the headings and
+  their notes combine them, citing both (a steel car part pays the car-parts duty only, because note 33(f) says so).
 - **One shipment:** the ordinary rate looked up by HTS code from the stored schedule (or typed), customs value from
   the sale terms or a first sale, ordinary duty (percentage, per unit or both),
   chapter 99 duties with the rule that applied (a code on an exemption list of US note 50 or 52 drops the
@@ -137,13 +140,13 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Ordinary US rate on each partner's own goods by product group, simple and trade-weighted, without and with the ad valorem equivalents of rates per unit, and the subheadings at rates per unit | computed from the ordinary rates and the trade by code (with its net weights and quantities) by two more PySpark jobs | `data/comtrade/ordinary_rates.csv`, `non_ad_valorem.csv` |
 | Unit value and ad valorem equivalent (AVE) of each subheading at a rate per unit, or the reason there is none | computed by the PySpark job `unit_values.py` | `data/comtrade/unit_values.csv` |
 | Event-study and placebo-date results | computed from the Kenneth R. French data library | `data/markets` |
-| Code lists of seven product-list headings (US notes 16, 20 and 33 to chapter 99, 10,430 codes) | USITC chapter 99 PDF | `data/hts/lists.csv`, `list_codes.csv` |
+| Code lists of 24 product-list headings (US notes 16, 20, 31, 33 and 37 to 40 to chapter 99, 11,214 codes), each note's narrowing sentence and the headings its goods are not subject to | USITC chapter 99 PDF | `data/hts/lists.csv`, `list_codes.csv` |
 | Dated history of the headings, ordinary rates, WITS averages, duty-free shares and bound rates | written from the files above by dbt | `data/history` |
 | Share of each partner's US imports by group on each product list, dated | the dbt mart `scenario_list_coverage` | `data/history/scenario_list_coverage.csv` |
 | Dollars on list A only, on list B only and on both, per pair of live lists, partner and group, dated | the dbt mart `list_pair_overlap` | `data/history/list_pair_overlap.csv` |
 | Share of Canada's and Mexico's imports by group entered free under USMCA, on all trade and off each list, dated | the dbt mart `usmca_claimed_share` | `data/history/usmca_claimed_share.csv` |
 | The dated WITS averages, bound rates and overhang as a Tableau extract (a star schema), and a workbook | written from the history by dbt and the Tableau Hyper API | `data/tableau/tariff_history.hyper`, `tariff_history.twb` |
-| The same star schema and a date table as CSV, for the Power BI model in `powerbi/` | written from the history by dbt (`scripts/warehouse.py`) | `data/powerbi` |
+| The same star schema, its list dimension and a date table as CSV, for the Power BI model in `powerbi/` | written from the history by dbt (`scripts/warehouse.py`) | `data/powerbi` |
 
 Links, licences and retrieval dates are in [docs/DATA.md](docs/DATA.md); `data/manifest.json` records the link, date, record count and gaps of each. `data/programs.json` gives each tariff action a
 status; a test checks that its quote is in the stored document word for word. Raw French returns are not stored: a refresh keeps them in the git-ignored `.cache/french`, where the placebo step reads them.
@@ -181,11 +184,15 @@ each country's bound minus applied average by group, with a flag where lines are
 schedule (`stg_tariff_lines`), with the 16 WITS groups as a dbt seed: the dollars and the share of each group the list
 really names, per partner. It is kept as `data/history/scenario_list_coverage.csv` with the date of its inputs, a new
 date added beside the old ones. The split of a 6-digit code's trade over its subheadings and statistical lines is one
-model, `int_list_units`, which the mart `list_pair_overlap` reads as well: for each pair of live lists (21 pairs of
-the seven), partner and group, the dollars on list A only, on B only and on both, compared unit by unit, and what a
-good on both pays as the two headings' texts settle it (both rates added, unless one heading's "Except as provided
-in headings ..." names the other). It is kept as `data/history/list_pair_overlap.csv` (313 rows; 22 with trade on
-both lists, the largest China's $4.17 billion of metals on both the metals list and section 301 list 3). dbt tests check unique and
+model, `int_list_units`, which the mart `list_pair_overlap` reads as well: for each pair of live lists (253 pairs of
+the 23 in force), partner and group, the dollars on list A only, on B only and on both, compared unit by unit, and what a
+good on both pays as the headings and their notes settle it (both rates added, unless one heading's "Except as
+provided in headings ..." names the other or one list's note says its goods "shall not be subject to" the other's
+heading). Its 2026-12-11 rows number 8,282, 428 of them with trade on both lists; China has $4.97 billion of metals
+on both the metals list and section 301 list 3 (both add), Mexico $564,203,628 of steel springs on both the metals
+and car-parts lists (car-parts duty only, note 33(f)). `int_list_units` takes a subheading from every 8- or 10-digit
+line of the schedule; until December 2026 it took only 8-digit rows and missed the 8,052 subheadings printed as their
+single statistical line, which raised China's dollars on list 3 from $89.59 billion to $105.88 billion when fixed. dbt tests check unique and
 not-null keys, codes unique per heading and partners unique per code (a generic `unique_together` test), covered
 dollars never above the group's imports (a generic `not_above` test), the accepted statuses, rate kinds and binding flags, that shares lie between 0 and 100 and overhangs
 are 0 or more (a generic `within_range` test), that no partly bound group has an overhang (a singular test), and (a
@@ -247,16 +254,20 @@ export of the history (`export_history`) stays a DuckDB step.
 
 **The history in Tableau (`data/tableau/`).** The same step writes the history into a Tableau extract,
 `data/tableau/tariff_history.hyper`, with Tableau's Hyper API (`scripts/tableau_extract.py`; the `tableauhyperapi`
-package is free, Apache 2.0, and runs the Hyper engine on this computer with no Tableau licence or account). Four
+package is free, Apache 2.0, and runs the Hyper engine on this computer with no Tableau licence or account). Six
 dbt models in `warehouse/models/marts/tableau/` shape it as a small star schema: a fact table `rates` with the WITS
 averages, bound rates, binding flag and overhang of each reporter, partner and product group on each refresh date
-(35,349 rows), and dimension tables `countries` (220), `product_groups` (23) and `refreshes` (3, with the headings
-and ordinary lines in the schedule, added and ended on each). The overhang uses the same dbt macro as the mart
+(35,349 rows), a second fact `list_coverage` with the dollars on each product list by partner and group (7,215),
+and dimension tables `countries` (220), `product_groups` (23), `refreshes` (3, with the headings
+and ordinary lines in the schedule, added and ended on each) and `lists` (24: note, legal basis, rate, status, number
+of codes, the note's condition and the headings its goods are not subject to). The overhang uses the same dbt macro as the mart
 `binding_overhang`, and a dbt test holds the fact's latest date to that mart. `data/tableau/tariff_history.twb`,
-kept in the repository, joins the fact to its dimensions and has three sheets: overhang by country and group,
-applied against bound over time, and headings added or ended per refresh. The What changed page links to both files.
+kept in the repository, joins each fact to its dimensions (two data sources) and has four sheets: overhang by
+country and group, applied against bound over time, headings added or ended per refresh, and the share of each
+partner's imports on each product list in force. The What changed page links to both files.
 `tests/test_tableau.py` reads the extract back with the Hyper API and checks its row counts against
-`data/history/*.csv`, that every fact row joins to its dimensions, two overhangs worked by hand (Mexico's
+`data/history/*.csv`, that every row of both facts joins to its dimensions, that the `lists` dimension read back
+holds each of the 24 lists with its code count and condition as stored, two overhangs worked by hand (Mexico's
 manufactured products 34.97 - 6.12 = 28.85 points; Brazil's all products 31.47 - 13.50 = 17.97) and that the
 committed extract is the one the committed history gives; it checks that the workbook names only tables and
 columns the extract has. Tableau Desktop was not available here: the workbook was written by hand as XML and has
@@ -265,17 +276,20 @@ never been opened in Tableau, and the extract has been read only through the Hyp
 **The history in Power BI (`powerbi/`).** The same star schema serves Power BI, so the two programs show one set of
 figures. `powerbi/TariffHistory.pbip` is a Power BI Project saved as text: the semantic model in TMDL
 (`TariffHistory.SemanticModel/definition/`, one file per table) and a report of three pages in the PBIR JSON format
-(`TariffHistory.Report/`). The model has the four Tableau tables, a date table (the dbt model `powerbi_dates`, every
+(`TariffHistory.Report/`). The model has the four Tableau tables, the list dimension `tableau_lists`, a date table (the dbt model `powerbi_dates`, every
 day from the first to the last refresh), the marts `scenario_list_coverage` and `list_pair_overlap`, a What-if table
-for a scenario duty (0 to 100 points) and a table to pick the earlier of two refresh dates. Nine relationships, each
+for a scenario duty (0 to 100 points) and a table to pick the earlier of two refresh dates. Ten relationships, each
 many to one onto a key dbt tests unique: country (by reporter; the partner link is inactive), product group, refresh
-and date to the fact, and country and group to the two list marts. Sixteen DAX measures, among them: `Covered share
+and date to the fact, country and group to the two list marts, and the list dimension (key `heading`) to
+`scenario_list_coverage`. Sixteen DAX measures, among them: `Covered share
 (%)`, dollars on the list over dollars imported (never an average of shares); `Overhang (points)`, bound minus
 applied, blank where the mart's binding flag is not "fully bound"; `Listed duty change (points)` and `Heading behind
-the change`, between two refresh dates; `Overlap share of imports (%)` for two lists at once; and the What-if
-measures. The pages: a map of the overhang, coverage by group and list with the What-if slicer and the overlap of
-two lists, and what changed between two refresh dates. The model reads `data/powerbi/*.csv` (written by
-`scripts/warehouse.py` on every history build: 35,349 fact rows, 220 countries, 23 groups, 3 refreshes, 10 days)
+the change`, between two refresh dates; `Overlap share of imports (%)` for two lists at once, which reads the pair
+from the two lists ticked on a list slicer (so any of the 253 pairs works with no measure per list); and the What-if
+measures. The pages: a map of the overhang, coverage by group and list with the What-if and list slicers and the
+overlap of two lists, and what changed between two refresh dates. The model reads `data/powerbi/*.csv` (written by
+`scripts/warehouse.py` on every history build: 35,349 fact rows, 220 countries, 23 groups, 3 refreshes, 24 lists,
+10 days)
 and the two marts in `data/history/` from the folder in its `DataFolder` parameter; with `DataSource` set to
 `Snowflake` it reads the same tables from the `MARTS` schema with the `READER` role of `infra/`, where the two list
 marts hold only their latest date. The What changed page offers the project and its CSV files as one zip.
@@ -283,8 +297,10 @@ What was run here: `tests/test_powerbi.py` reads the TMDL with a small parser an
 names is a column of its table, every table's columns are its CSV file's header in order, and every relationship is
 many to one on a dbt-tested unique key that the files bear out; it then works each measure's rule out in Python on
 the CSV files and holds it to the app's figures for Canada, Mexico and China by product group within 0.01 points
-(208 heading-and-group pairs for the covered share, the listed duty and the What-if duty at 40 points, 241 overlap
-rows, 9 overhangs; Mexico's metals under 9903.82.02 worked by hand: 56.21%, 28.10 points), and rebuilds the CSV
+(720 heading-and-group pairs for the covered share, the listed duty and the What-if duty at 40 points, 1,877 overlap
+rows, 9 overhangs; Mexico's metals under 9903.82.02 worked by hand: 57.99%, 29.00 points; China's truck parts and
+metals picked on the list slicer in either order), checks that the list dimension and its relationship sit on a
+dbt-tested unique key, and rebuilds the CSV
 files with dbt byte for byte, as CI does. Power BI Desktop was not available here (it runs on Windows only): the
 TMDL, the M queries and the report JSON were written by hand and have never been opened in Power BI, the DAX has
 never been evaluated by Power BI's engine, and the Snowflake connection has never been made.
@@ -849,13 +865,18 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - A list with a condition (civil aircraft, pharmaceutical use, named articles, USMCA) cannot be settled by code. The
   worksheet asks the importer to claim it; the scenario lets the share that qualifies run from none to all, except
   for Canada and Mexico (next point).
-- Seven product lists are read (section 232 metals, passenger vehicles and their parts; section 301 lists 1, 2, 3 and
-  4A on China), one or two at a time as parts of a scenario, and only on the country page. Wood, chips, trucks, medicines,
-  drones and the 2024 section 301 increases are listed, not modelled. Two lists can be taken at once, with their
-  overlap computed code by code, but not three, and what a good on both pays comes from the two headings' texts only:
-  a stacking rule written elsewhere (in a proclamation) is not read. The share on a list is an
+- 24 product lists are read (section 232 metals, passenger vehicles and their parts, wood, trucks, truck parts, buses,
+  chips and patented medicines; section 301 lists 1, 2, 3 and 4A and the 2024 increases on China), one or two at a
+  time as parts of a scenario, and only on the country page. Drones (note 43) are not read; truck parts certified for
+  US production (9903.74.09), intermodal chassis and ship-to-shore cranes (both from 10 January 2027) are listed, not
+  modelled, because their notes name goods by a condition. Two lists can be taken at once, with their
+  overlap computed code by code, but not three, and what a good on both pays comes from the two headings' texts and
+  the notes' "shall not be subject to" lists only: a stacking rule written elsewhere (in a proclamation) is not read,
+  and where the schedule is silent both duties add (Mexico's $52.21 billion on both the truck-parts and car-parts
+  lists is counted at 50 points, probably too high). The share on a list is an
   upper bound: USTR's product exclusions, non-passenger vehicles under a listed code, parts not for passenger
-  vehicles, goods under 15% metal by weight and the US content of USMCA vehicles are not taken off. Partners with their
+  vehicles, goods under 15% metal by weight, the US content of USMCA vehicles, chips outside the technical bands of
+  note 39, generic medicines and cabinets that are not wooden are not taken off (the page quotes each condition). Partners with their
   own heading for a list (Japan, the EU, Korea, the UK) need its rate typed in.
   Without a list part, the group Metals is left out of a scenario that starts from a country-wide heading, because the
   schedule excepts it.

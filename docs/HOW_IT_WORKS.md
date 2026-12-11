@@ -1038,9 +1038,11 @@ same rows have no bound rate at all, because bound rates were first stored on 10
 blank rather than carry today's figure back in time. The overhang follows exactly the rules of section 16: the
 same piece of dbt code decides it for the mart and for the extract, and a test checks the two agree.
 
-A **workbook** (`data/tableau/tariff_history.twb`) sits beside the extract with three sheets: the overhang of each
-country by group, applied against bound averages over time for one country, and headings added or ended per
-refresh. Because the dimension rows repeat on every fact row they join, the third sheet takes the smallest value of
+A **workbook** (`data/tableau/tariff_history.twb`) sits beside the extract with four sheets: the overhang of each
+country by group, applied against bound averages over time for one country, headings added or ended per
+refresh, and the share of each partner's imports on each product list in force. That last sheet reads a second
+fact table in the extract, `list_coverage` (dollars on each list by partner and group), joined to a dimension of the
+24 lists, `lists` (note, legal basis, rate, status, number of codes, and the note's condition if it has one). Because the dimension rows repeat on every fact row they join, the third sheet takes the smallest value of
 each refresh's count (which is the count itself) rather than adding them up. Tableau Desktop was not available
 here: the workbook is written by hand and a test checks that every field it names is in the extract, but it has
 never been opened in Tableau.
@@ -1048,8 +1050,9 @@ never been opened in Tableau.
 ### The same star in Power BI, and why a share of a group is weighted by dollars
 
 Many compliance and finance teams use Power BI rather than Tableau. `powerbi/` is a Power BI project saved as text
-(a PBIP folder; the model is in TMDL, one file per table), over the same four tables plus two more: the share of
-each partner's trade on each product list (section 18) and the trade on two lists at once. Power BI reads them from
+(a PBIP folder; the model is in TMDL, one file per table), over the same four tables plus three more: the share of
+each partner's trade on each product list (section 18), the trade on two lists at once, and a table of the 24
+product lists themselves (`tableau_lists`, one row per heading), which the Tableau extract holds too. Power BI reads them from
 CSV files that `scripts/warehouse.py` writes on every refresh (`data/powerbi/` and `data/history/`), or from
 Snowflake when its `DataSource` setting says so. It is the same star: one set of figures for both programs.
 
@@ -1063,20 +1066,20 @@ per product group, each with its imports, its dollars on the list and its share.
 
 | | How | China, heading 9903.88.03 |
 |---|---|---|
-| Dollars over dollars | add the dollars on the list ($89.59 billion), add the imports ($437.96 billion), divide | **20.46%** |
-| Average of the 16 shares | add the 16 shares, divide by 16 | 31.29% |
+| Dollars over dollars | add the dollars on the list ($105.88 billion), add the imports ($437.96 billion), divide | **24.17%** |
+| Average of the 16 shares | add the 16 shares, divide by 16 | 36.48% |
 
 Only the first is the share of China's trade on the list. The average counts every group alike: Fuels, where
-$0.24 billion is imported and 58% of it is listed, weighs as much as Machinery and electrical, where $212.57 billion
+$0.24 billion is imported and 69% of it is listed, weighs as much as Machinery and electrical, where $212.57 billion
 is imported and 16% is listed. Small groups with high shares pull the average up to a figure no dollar of trade
 has. The measure `Covered share (%)` is therefore `DIVIDE ( [Covered (USD)], [Imports (USD)] ) * 100`, two sums
 divided, for one group or for all of them; a test reads the model and checks no measure averages a share.
 
 **One group by hand.** Mexico, Metals, heading 9903.82.02 (articles of aluminum, steel and copper, 50 points):
-$10,509,925,456.07 of $18,698,720,738.00 is on the list, so the covered share is 56.21%, and the duty spread
-over the whole group (`Listed duty (points)`) is 0.5621 x 50 = **28.10 points**. Mexico's other 15 groups have no
-dollar on this list. Over all 16 groups the share is the same $10.51 billion over all $469.14 billion of Mexico's
-imports in the 16 groups, **2.24%**, not the average of 56.21% and fifteen zeros, 3.51%, which would overstate it by
+$10,843,900,974.04 of $18,698,720,738.00 is on the list, so the covered share is 57.99%, and the duty spread
+over the whole group (`Listed duty (points)`) is 0.5799 x 50 = **29.00 points**. Mexico's other 15 groups have no
+dollar on this list. Over all 16 groups the share is the same $10.84 billion over all $469.14 billion of Mexico's
+imports in the 16 groups, **2.31%**, not the average of 57.99% and fifteen zeros, 3.62%, which would overstate it by
 more than half.
 
 The other measures follow the same habits:
@@ -1091,6 +1094,11 @@ The other measures follow the same habits:
   a test makes up an earlier record (heading 9903.88.15 at 15 points instead of 7.5) to check that the rule finds
   the heading and the size of the fall.
 - **`Overlap share of imports (%)`**: dollars on both of two lists over the imports, again summed before dividing.
+  Which two lists? The user picks them on a slicer of the list table: tick one list and the coverage measures show
+  it; tick two and the overlap measures read the two headings ticked (the lower number is list A) and look up that
+  pair in the mart. So the same two measures serve any of the 253 pairs, and there is no measure per list. A test
+  follows this rule in Python for China's truck parts and metals, ticked in either order, and gets the app's
+  figures to 0.01 points.
 - A **What-if slicer**, `Scenario duty`, from 0 to 100 points: the duty the listed dollars would pay at that rate,
   and that duty spread over the group. It is before any change in what is bought; the app's scenario pages add that.
 
@@ -1098,7 +1106,7 @@ Power BI Desktop runs only on Windows with Microsoft's licence terms, and it was
 what can be done without it: read the TMDL and check that every column a measure names exists in its table and
 that every link between tables runs many to one onto a key dbt tests unique; work each measure's rule out again in
 Python on the same CSV files; and hold the results to the app's own figures for Canada, Mexico and China, group by
-group, to 0.01 points (208 list-and-group pairs, 241 overlap rows and 9 overhangs). The project has never been
+group, to 0.01 points (720 list-and-group pairs, 1,877 overlap rows and 9 overhangs). The project has never been
 opened in Power BI, nor read from Snowflake.
 
 ## 15. Covered shares for every partner: a Spark job
@@ -1363,11 +1371,16 @@ to a Databricks workspace.
 ## 18. Product-list duties: a duty on part of a group
 
 Most US duties in force today are not on a country's goods in general but on **lists of products**: section 232
-puts 50 points on steel, aluminium and copper articles from every origin (heading 9903.82.02) and 25 on passenger
-vehicles and their parts (9903.94.01 and 9903.94.05); section 301 puts 25 or 7.5 points on four lists of Chinese
-goods (9903.88.01, .02, .03 and .15). The heading says only "as provided for in U.S. note 16"; the codes are in the
-note. The refresh reads seven such lists from the chapter 99 PDF, 10,430 codes in all
-(`tariffatlas/sources/list_notes.py`), and a dbt model on DuckDB matches them to each partner's US imports by code
+puts 50 points on steel, aluminium and copper articles from every origin (heading 9903.82.02), 25 on passenger
+vehicles and their parts (9903.94.01 and 9903.94.05), 10 on softwood timber and lumber and 25 on upholstered
+wooden furniture and kitchen cabinets (9903.76.01 to .03), 25 on medium- and heavy-duty trucks and their parts and
+10 on buses (9903.74.01, .08 and .02), 25 on certain advanced chips (9903.79.01) and a total of 100% on patented
+medicines (9903.04.60); section 301 puts 25 or 7.5 points on four lists of Chinese goods (9903.88.01, .02, .03 and
+.15) and, since the 2024 review, 25, 50 or 100 points on eight more (9903.91.01 to .08 and .11: steel, aluminium and
+critical minerals, solar cells, electric vehicles and syringes, semiconductors, graphite, magnets and batteries,
+respirators and masks, medical gloves, tungsten). The heading says only "as provided for in U.S. note 16"; the
+codes are in the note. The refresh reads 24 such lists from the chapter 99 PDF, 11,214 codes in all
+(`tariffatlas/sources/list_notes.py`; one more, 9903.91.04 on disposable face masks, ended on 1 January 2026), and a dbt model on DuckDB matches them to each partner's US imports by code
 (`warehouse/models/marts/scenario_list_coverage.sql`). The result, kept with its date in
 `data/history/scenario_list_coverage.csv`, says for each heading, partner and product group how many dollars the list
 really names.
@@ -1392,8 +1405,16 @@ of its lines named:
 
 dbt tests check that each code appears once under its heading (7614.10.10 is printed both as a derivative aluminium
 and as a derivative steel article and counts once), that every share lies between 0 and 1, and that the dollars on a
-list never exceed the group's imports. With the stored data, 56.1% of Germany's US imports of metals are on the
-metals list, and 60.9% of China's transport equipment is on section 301 list 3.
+list never exceed the group's imports. With the stored data, 65.6% of Germany's US imports of metals are on the
+metals list, and 65.1% of China's transport equipment is on section 301 list 3.
+
+**A subheading printed as its only line.** The schedule prints many subheadings with a single statistical line as
+that line alone: there is a row "8101.94.00.00" (unwrought tungsten) and no row "8101.94.00". Until December 2026 the
+split above took subheadings only from rows of 8 digits, so it missed 8,052 of them, and a list that names
+8101.94.00 found no trade under it. The split now takes the first 8 digits of every 8- or 10-digit row, as the
+covered shares of notes 50 and 52 always did (section 15). That fix raised China's dollars on list 3 from $89.59
+billion to $105.88 billion. The rows dated 2026-12-10 in `data/history/` were built before it and are kept as they
+were.
 
 **Why a list duty on 20% of a group is not a 20% duty on the group, nor a 5-point duty on it.** Take $100 of a
 group, 20% of it on a list that pays 25 points, nothing else, full pass-through and an elasticity of 1.
@@ -1410,21 +1431,32 @@ buyers do not cut back in a straight line: the quantity is the price raised to t
 each further point of price loses fewer sales than the one before. A large rise on a small slice loses fewer sales,
 and collects less duty, than a small rise on everything. The test works this case out by hand.
 
-With the stored data, for Germany's metals (50 points on 56.1% of $7.78 billion, old rate 1.89%, central
+With the stored data, for Germany's metals (50 points on 65.6% of $7.78 billion, old rate 1.89%, central
 elasticity 2.53 and pass-through 0.95): the listed goods cost 46.6% more and buyers take 38% as much of them; the
-scenario loses **$2.73 billion** of sales and the list collects **$0.82 billion**. Spread over the group as 28.1
-points, it would lose $3.50 billion and collect $1.13 billion. For China with list 3 (25 points), the 16 groups lose
-$100.7 billion kept apart and $109.0 billion spread.
+scenario loses **$3.19 billion** of sales and the list collects **$0.95 billion**. Spread over the group as 32.8
+points, it would lose $3.86 billion. For China with list 3 (25 points), the 16 groups lose $106.2 billion kept apart
+and $115.1 billion spread.
 
-**Which duties add up.** The section 232 goods do not also pay the country-wide duty (heading 9903.05.90, 9903.05.07 for
+**Which duties add up.** The section 232 goods (metals, vehicles, wood, trucks, chips, medicines) do not also pay the country-wide duty (heading 9903.05.90, 9903.05.07 for
 Brazil, keeps them out of it), so on the listed slice only the list duty counts, and the group Metals, otherwise left out, comes back with
 the list duty on its listed share. The section 301 lists on China add to China's country-wide duty.
+
+**A rate that is a total, not an addition.** Heading 9903.04.60 does not add points: note 40(d) says the duty
+on a patented medicine is the larger of its own column 1 rate and 100%. Most medicines are free under column 1, so
+the scenario charges them 100 points; a good whose ordinary rate were above 100% would pay nothing more.
 
 **What is not taken off, so the share on a list is an upper bound.** Exclusions USTR grants product by product; the
 vehicles of a listed code that are not passenger vehicles or light trucks (heading 9903.94.02) and the US content of
 USMCA vehicles (9903.94.03); parts on the parts list that are not for passenger vehicles (the list names all of
 heading 8471, computers); goods under 15% metal by weight outside chapters 72 to 76; list 3's products described in
-words. Several partners (Japan, the EU, Korea, the UK) have their own heading for the same list at another rate:
+words. The new lists add their own conditions, each quoted from its note on the country page and kept in the
+`condition` column of `data/hts/lists.csv`: a chip pays 9903.79.01 only if it is a logic chip within two narrow bands
+of processing performance and memory bandwidth (note 39(b)), so the share of 8471.50, 8471.80 and 8473.30 on that
+list counts every computer of those codes; a medicine pays 9903.04.60 only if it is patented (note 40(c) and (d));
+a cabinet only if it is wooden (note 37(g)); a truck code only if the good is a medium- or heavy-duty vehicle (38(e)),
+a part only if it is a truck part (38(l)). Three headings are not read at all, because their note names goods by a
+condition or they had not started on the schedule's date: truck parts certified for US production (9903.74.09, note
+38(j)), intermodal chassis (9903.91.12) and ship-to-shore cranes (9903.91.14), both from 10 January 2027. Several partners (Japan, the EU, Korea, the UK) have their own heading for the same list at another rate:
 the page lets you type it in. On the country page choose the list under "Add a product-list duty"; the table by
 product group then shows the share on the list, the list's points and the duty it collects in each group.
 
@@ -1468,19 +1500,40 @@ A only + B only + both equals it to the cent. Other dbt tests check that the dol
 list's, that every share lies between 0 and 1, and that each list's dollars in a pair are the dollars the one-list
 mart `scenario_list_coverage` gives it.
 
-**What a good on both pays.** The mart reads it from the two headings' own words. A heading that begins "Except as
-provided for in headings ..." does not apply to the goods of the headings it names. So if heading A named heading B
-there, B's duty would replace A's on the overlap; if neither names the other, both add their points to the good's
-own duty, since both say "The duty provided in the applicable subheading + ...". In the stored schedule no list
-heading names another, so for every pair the goods on both pay the two rates added: 50 + 25 = 75 points for metals
-and auto parts. This is the rule the headings print; a rule set elsewhere (a proclamation that one section 232 duty
-does not stack on another, say) is not read, and the page says so.
+**What a good on both pays, and why it is not always both.** The mart reads two kinds of words in the schedule.
+First, the headings: a heading that begins "Except as provided for in headings ..." does not apply to the goods of
+the headings it names, so the other heading's duty is the only one. Second, the notes: several notes end a
+paragraph with "... except that entries of [these goods] shall not be subject to:" and a numbered list of other
+headings. The reader keeps those headings for each list (`not_subject_to` in `data/hts/lists.csv`): note 33(a) for
+cars, 33(f) for car parts, 38(a) for trucks and buses, 38(h) for truck parts, 39(a) for chips. If either kind of
+words takes one duty off, the good on both lists pays only the other; if neither does, both add their points to
+the good's own duty, since both headings say "The duty provided in the applicable subheading + ...".
 
-**On the stored data.** Of the 21 pairs of live lists, 9 share trade with at least one partner, in 17 cases of a
-pair and a partner. The four section 301 lists share none: no traded unit is on two of them. The largest overlap is China's: $4.17
-billion of its metals, 17.0% of $24.5 billion, is on both the metals list and list 3, and $14.95 billion of its goods
-is on both list 3 and the auto parts list. With both lists in China's scenario, $94.36 billion of trade is on either
-list; counting each list alone would have counted $98.52 billion.
+*An example a test checks.* Mexico sells the US steel springs for vehicles: $463,641,396 of leaf springs (7320.10)
+and $201,124,464 of coil springs (7320.20). The metals list (9903.82.02, 50 points) names all three subheadings of
+7320.10 and both of 7320.20; the car parts list (9903.94.05, 25 points) names all of 7320.10 but only 7320.20.10, one
+of 7320.20's two subheadings. So the springs on both lists are $463,641,396 + $201,124,464 / 2 = **$564,203,628**.
+Read the headings alone and nothing stops the duties adding up: 50 + 25 = 75 points, $423,152,721 of duty on those
+springs. But note 33(f) says car parts "shall not be subject to: (1) the additional duties imposed on entries of
+articles of aluminum, of steel, or of copper ... provided for in headings 9903.82.02 and 9903.82.04–9903.82.26". So
+a spring that is both a steel article and a car part pays the car-parts duty only: 25 points, **$141,050,907**. The
+mart says `B only`, with the reason "the note of heading 9903.94.05 says its goods are not subject to heading
+9903.82.02". Trucks are treated the same way (note 38(h): truck parts pay neither the metals duty nor the wood
+duties), and chips pay none of the car, car-parts, truck or truck-parts duties (note 39(a)).
+
+Two limits. A rule set outside the schedule's text (in a proclamation or a CBP message) is not read, and the page
+says so. And where the schedule says nothing, the mart adds both: the largest overlap of all, $52.21 billion of
+Mexico's trade on both the truck-parts list (9903.74.08) and the car-parts list (9903.94.05), is counted at 25 + 25
+points because neither note names the other heading; the true charge may well be one 25, so read that pair's
+overlap as a ceiling. Patented medicines (a total rate, not an addition) are "not settled" with every other list;
+the scenario then uses the larger rate.
+
+**On the stored data.** Of the 253 pairs of the 23 live lists, 35 share trade with at least one partner, in 221 cases
+of a pair and a partner. The four 2018 and 2019 section 301 lists share no traded unit with each other, and none with
+the 2024 increases of note 31. China's metals: $4.97 billion, 20.3% of $24.5 billion, is on both the metals list and
+list 3 (both add, 75 points), and $14.54 billion of its goods is on both list 3 and the auto parts list. With the
+metals list and list 3 in China's scenario, $110.87 billion of trade is on either list; counting each list alone
+would have counted $115.83 billion.
 
 On the country page choose a first list, then a second under "And a second list"; a table gives each group's
 dollars on the first only, the second only and both, citing both headings, and the scenario runs each group as four

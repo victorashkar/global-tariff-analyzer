@@ -4,6 +4,18 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Seventeen more product lists can be added to a country scenario: section 232 softwood timber, upholstered
+  furniture, kitchen cabinets, medium and heavy trucks, buses, truck parts, semiconductors and patented medicines
+  (US notes 37 to 40), and the 2024 section 301 increases on China of US note 31 (solar, electric vehicles and
+  syringes, polysilicon and chips, graphite, magnets and batteries, masks, gloves, tungsten). 24 lists, 11,214 codes.
+  Where a note narrows its list by a condition (chips' technical bands, branded medicines, wooden cabinets), the page
+  quotes it and calls the share an upper bound; three headings whose notes give only a condition are listed, not read.
+- What a good on two lists pays now also follows the notes' "shall not be subject to" lists: Mexico's $564,203,628 of
+  steel springs on both the metals and car-parts lists pay the car-parts duty only (note 33(f)), no longer both.
+- A product list's dollars now count codes whose subheading is printed only as a 10-digit line: China's trade on
+  section 301 list 3 goes from $89.59 billion to $105.88 billion, Mexico's metals share from 56.21% to 57.99%.
+- The Tableau extract gains a `list_coverage` fact and a `lists` dimension with a fourth sheet; the Power BI model
+  gains the `tableau_lists` dimension and a list slicer, and its overlap measure works for any two lists picked.
 - The 40 partners the US imported most from in 2025 (94.4% of US imports) now have US imports by 6-digit code, up
   from nine: the United Kingdom, France, Italy, Ireland, Thailand, Switzerland, Malaysia, Brazil and 23 others leave
   the coverage assumption. Their country pages, diversion pages and every-origin rows use the share of each product

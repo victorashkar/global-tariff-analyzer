@@ -269,3 +269,20 @@ def test_the_country_page_cites_both_headings_and_the_rule_on_the_overlap(browse
     assert (metals["second_list_heading"], metals["both_points"]) == ("9903.94.05", "25.0")
     china = browser.text("/country/CHN?list=9903.82.02&list2=9903.88.03")
     assert "50 + 25 = 75 points" in china[china.index('id="list-pair"'):]
+
+
+def test_mexicos_steel_springs_on_the_metals_and_car_parts_lists_pay_the_car_parts_duty_only():
+    """The worked example of HOW_IT_WORKS.md, section 18: 7320.10 (leaf springs, $463,641,396) is on both lists
+    whole; of 7320.20 (coil springs, $201,124,464) the car parts list names one of two subheadings. Note 33(f) says car
+    parts "shall not be subject to" heading 9903.82.02, so the $564,203,628 on both pays 25 points, not 75."""
+    with (DATA / "comtrade" / "us_imports_hs6.csv").open() as handle:
+        trade = {r["hs6"]: int(r["value_usd"]) for r in csv.DictReader(handle) if r["partner"] == "MEX"}
+    assert (trade["732010"], trade["732020"]) == (463641396, 201124464)
+    with (DATA / "history" / "list_pair_overlap.csv").open() as handle:
+        row = next(r for r in csv.DictReader(handle) if (r["as_of"], r["partner"], r["heading_a"], r["heading_b"],
+                                                         r["product_group"]) == ("2026-12-11", "MEX", "9903.82.02",
+                                                                                 "9903.94.05", "Metals"))
+    assert float(row["both_usd"]) == 463641396 + 201124464 / 2 == 564203628
+    assert (row["codes_on_both"], row["on_both"], row["on_both_points"]) == ("2", "B only", "25.0")
+    assert row["on_both_basis"] == "the note of heading 9903.94.05 says its goods are not subject to heading 9903.82.02"
+    assert (round(564203628 * 0.75), round(564203628 * 0.25)) == (423152721, 141050907)

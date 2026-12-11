@@ -12,7 +12,7 @@ stored copies are committed, so the tests and the app run offline.
 | USITC Harmonized Tariff Schedule, 2026 Revision 23, headings 9903 (chapter 99) | https://hts.usitc.gov/reststop/exportList?from=9903&to=9904&format=JSON&styles=false | US government work | 2026-12-01 | 637 | `data/hts/chapter99.json` |
 | USITC Harmonized Tariff Schedule, 2026 Revision 24 (in effect from 2026-12-07), chapters 1 to 97: every line with its unit of quantity and its general, special and column 2 rates | https://hts.usitc.gov/reststop/exportList?from=0101&to=9800&format=JSON&styles=false | US government work | 2026-12-09 | 26,246 lines | `data/hts/chapters.jsonl` |
 | USITC Harmonized Tariff Schedule, 2026 Revision 24, chapter 99 PDF: the text of US notes 50 and 52 (the goods lists of the exceptions to the country-wide headings 9903.05.01 and 9903.05.20 to 9903.05.84) | https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099 | US government work | 2026-12-10 | 10,877 list entries | `data/hts/notes_50_52.txt` |
-| The same chapter 99 PDF, same download: the code lists behind seven product-list headings, US note 16(c)(i) to (v) (heading 9903.82.02, section 232 metals), note 33(b) and (g) (9903.94.01 and 9903.94.05, section 232 vehicles and parts) and note 20(b), (d), (f) and (s)(i) (9903.88.01, .02, .03 and .15, section 301 lists 1 to 4A on China), each with the sentence that introduces it | https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099 | US government work | 2026-12-10 | 10,430 codes as printed (9903.82.02 280, 9903.88.01 856, 9903.88.02 283, 9903.88.03 5906, 9903.88.15 2958, 9903.94.01 17, 9903.94.05 130) | `data/hts/notes_lists.txt` (the excerpt), `data/hts/lists.csv` (one row per list), `data/hts/list_codes.csv` (one row per code) |
+| The same chapter 99 PDF (Revision 24), downloaded again: the code lists behind 24 product-list headings, US note 16(c)(i) to (v) (heading 9903.82.02, section 232 metals), note 33(b) and (g) (9903.94.01 and 9903.94.05, section 232 vehicles and parts), note 20(b), (d), (f) and (s)(i) (9903.88.01, .02, .03 and .15, section 301 lists 1 to 4A on China), notes 37 to 40 (section 232 wood, trucks, chips, patented medicines) and note 31(b) to (j) (the 2024 section 301 increases on China), each with the sentence that introduces it, the sentence that narrows it where the note has one, and the headings its goods are not subject to (see "Product lists" below) | https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099 | US government work | 2026-12-11 | 11,214 codes as printed (9903.04.60 149, 9903.74.01 25, 9903.74.02 10, 9903.74.08 182, 9903.76.01 15, 9903.76.02 4, 9903.76.03 3, 9903.79.01 3, 9903.82.02 280, 9903.88.01 856, 9903.88.02 283, 9903.88.03 5906, 9903.88.15 2958, 9903.91.01 348, .02 2, .03 10, .04 1, .05 18, .06 5, .07 5, .08 1, .11 3, 9903.94.01 17, 9903.94.05 130) | `data/hts/notes_lists.txt` (the excerpt), `data/hts/lists.csv` (one row per list), `data/hts/list_codes.csv` (one row per code) |
 | USMCA Chapter 4 (Rules of Origin) PDF, USTR: the text of Annex 4-A (exceptions to de minimis) and Sections A and B of Annex 4-B (product-specific rules of origin), without page numbers and the vehicle footnote | https://ustr.gov/sites/default/files/files/agreements/FTA/USMCA/Text/04%20Rules%20of%20Origin.pdf | US government work | 2026-12-10 | 1,037 rules with 1,417 ways to qualify; 178 ways kept as text only | `data/usmca/chapter4_annexes.txt` |
 | UN Comtrade, public preview API (no key): US imports in 2023 by 6-digit HS code from the partners fetched so far (the 40 largest of 234), one file per partner and the partners not got with their reasons | https://comtradeapi.un.org/public/v1/preview/C/A/HS | UN Comtrade terms of use; cite UN Comtrade | 2026-12-11 (Canada, Mexico and China first on 2026-12-09, six more on 2026-12-10) | 100,922 | `data/comtrade/us_imports_hs6.csv`, `data/comtrade/gaps.csv`, `data/comtrade/partners/`, `data/comtrade/coverage_report.csv` |
 | UN Comtrade reference list of partner areas: Comtrade's code for each place of the map but the US | https://comtradeapi.un.org/files/v1/app/reference/partnerAreas.json | UN Comtrade terms of use; cite UN Comtrade | 2026-12-10 | 234 (1 without a current code) | `data/comtrade/partner_codes.csv` |
@@ -317,8 +317,8 @@ one row per period, so a refresh no longer loses the day before.
 | `data/history/ordinary_lines.csv` | line of chapters 1 to 97 that prints a rate, and period | general, special and column 2 rate text | the `chapters` retrieval date |
 | `data/history/wits_rates.csv` | WITS reporter, partner and product group, and period; the bound rates sit on the rows whose partner is WLD, and the groups "Manufactured products" and "Primary products" have rows with only bound columns | year, the four averages, the two duty-free shares, and the bound year, bound average, share of lines bound and MFN average of the bound year | the later of the `wits` and `wits_bound` retrieval dates |
 | `data/history/scenario_list_coverage.csv` | date, product-list heading, partner and WITS product group (the dbt mart, not a snapshot: each build adds its date and replaces the rows of the same date) | partner's US imports by code, the dollars and share on the heading's list, codes named, the heading's rate and status | `as_of`, the later of the `lists` and `comtrade` retrieval dates |
-| `data/history/usmca_claimed_share.csv` | date, partner (Canada, Mexico), scope (`all`, or a list heading for the trade off that list) and WITS product group (the dbt mart, kept like the one above; 128 rows) | US imports for consumption April to December 2025, dollars entered free under USMCA, claimed but dutiable, free under rate provision 18 or 19, dutiable, the claimed share and the 18-or-19 share, codes | `as_of`, the later of the `census` and `lists` retrieval dates |
-| `data/history/list_pair_overlap.csv` | date, pair of live product-list headings (A before B), partner and WITS product group, where either list names some trade (the dbt mart, kept like the one above) | partner's US imports by code, the dollars on each list, on A only, on B only, on both and on either, the three shares, codes on both, and what a good on both pays (`on_both`: both add, A only, B only or not settled, with its points and the reason from the headings' texts) | `as_of`, as above |
+| `data/history/usmca_claimed_share.csv` | date, partner (Canada, Mexico), scope (`all`, or a list heading for the trade off that list) and WITS product group (the dbt mart, kept like the one above; 384 rows, 256 of them the scopes of the eight section 232 lists read on 2026-12-11) | US imports for consumption April to December 2025, dollars entered free under USMCA, claimed but dutiable, free under rate provision 18 or 19, dutiable, the claimed share and the 18-or-19 share, codes | `as_of`, the later of the `census` and `lists` retrieval dates |
+| `data/history/list_pair_overlap.csv` | date, pair of live product-list headings (A before B), partner and WITS product group, where either list names some trade (the dbt mart, kept like the one above) | partner's US imports by code, the dollars on each list, on A only, on B only, on both and on either, the three shares, codes on both, and what a good on both pays (`on_both`: both add, A only, B only or not settled, with its points and the reason from the headings' texts and the notes' "shall not be subject to" lists) | `as_of`, as above |
 
 `valid_from` is the first refresh date of a period and `valid_to` the refresh date that ended it (blank while it
 holds). A heading's status, program and documents come from `data/programs.json` as the app reads it; dbt's copy of
@@ -329,6 +329,48 @@ recorded then), and every WITS row has a new period from 2026-12-10, with the sa
 run on the same refresh date replaces that date's record; a refresh date older than the history is refused.
 `data/programs.json` has no date of its own, so a status changed by hand there is dated by the next refresh.
 
+## Product lists (US notes 16, 20, 31, 33 and 37 to 40)
+
+A product-list heading names its goods only through its note. `tariffatlas/sources/list_notes.py` cuts each list
+out of the chapter 99 PDF's text and `scripts/refresh.py notes` stores the excerpt (`data/hts/notes_lists.txt`,
+144 KB), one row per list (`data/hts/lists.csv`) and one row per code (`data/hts/list_codes.csv`). The lists read
+in this round, each with the heading's own words, its note and the Federal Register document that keeps its action
+in force (`data/programs.json`):
+
+| Heading | Rate the heading prints | Heading text (start) | Note | Codes | Federal Register |
+|---|---|---|---|---|---|
+| 9903.76.01 | + 10% | "Softwood timber and lumber products provided for in subdivision (b) of U.S. note 37" | 37(b) | 15 | 2025-19482, 90 FR 48127, 6 October 2025, "Adjusting Imports of Timber, Lumber, and Their Derivative Products Into the United States" |
+| 9903.76.02 | + 25% | "Upholstered wooden furniture products provided for in subdivision (d) of U.S. note 37" | 37(d) | 4 | the same |
+| 9903.76.03 | + 25% | "Completed kitchen cabinets and vanities and parts of kitchen cabinets and vanities provided for in subdivision (f) of U.S. note 37" | 37(f) | 3 | the same |
+| 9903.74.01 | + 25% | "Medium- and heavy-duty vehicles as provided for in subdivision (b) of U.S. note 38" | 38(b) | 25 | 2025-19639, 90 FR 48451, 22 October 2025, "Adjusting Imports of Medium- and Heavy-Duty Vehicles, Medium- and Heavy-Duty Vehicle Parts, and Buses Into the United States" |
+| 9903.74.02 | + 10% | "Buses and other vehicles classified in HTSUS heading 8702 as provided for in subdivision (c) of U.S. note 38" | 38(c) | 10 | the same |
+| 9903.74.08 | + 25% | "Medium- and heavy-duty vehicle parts, as provided for in subdivision (i) of U.S. note 38" | 38(i) | 182 | the same |
+| 9903.79.01 | + 25% | "Semiconductor articles as provided for in subdivisions (a) and (b) of U.S. note 39" | 39(b) | 3 | 2026-01052, 91 FR 2443, 20 January 2026, "Adjusting Imports of Semiconductors, Semiconductor Manufacturing Equipment, and Their Derivative Products Into the United States" |
+| 9903.04.60 | 100% in all (a total, not an addition) | "Except as provided in heading 9903.04.61, patented pharmaceutical articles as provided for in subdivisions (c) and (d) of U.S. note 40" | 40(c) | 149 | 2026-06956, 91 FR 18183, 9 April 2026, "Adjusting Imports of Pharmaceuticals and Pharmaceutical Ingredients Into the United States" |
+| 9903.91.01, .02, .03, .05, .06, .07, .08, .11 | + 25%, + 50%, + 100%, + 50%, + 25%, + 50%, + 100%, + 25% | "... articles the product of China, as provided for in subdivision (b) [to (j)] of U.S. note 31" | 31(b), (c), (d), (f)(i), (g), (h), (i), (j) | 348, 2, 10, 18, 5, 5, 1, 3 | 2026-20510, 91 FR 64212, 7 October 2026, "Continuation of Actions: China's Acts, Policies, and Practices Related to Technology Transfer, Intellectual Property, and Innovation" |
+| 9903.91.04 | + 25% | "... on or after January 1, 2025, and before January 1, 2026, articles the product of China, as provided for in subdivision (e) of U.S. note 31" | 31(e) | 1 | the same; ended on the heading's own closing date, so in no scenario |
+
+- How the counts were checked: by the PDF's own numbering where it has one (note 31(b): "numbered in the
+  implementing notice as numbers (5) through (352)", so 348; 31(f)(i): (1) to (19) with (3) "Deleted", so 18) and
+  otherwise by the printed rows (note 38(i): 45 rows of four and two codes alone, 182). `tests/test_list_notes.py`
+  holds each count on the stored excerpt.
+- Lists printed in words: 31(e), (h) and (i) name their codes inside a sentence ("described in statistical
+  reporting number 6307.90.9870"); the reader takes every code of the sentence except the chapter 99 heading.
+- Conditions, quoted into the `condition` column, not applied: 39(b) (a logic chip within two bands of total
+  processing performance and DRAM bandwidth), 40(c) with 40(d) (patented medicines only; generics go to 9903.04.67
+  at no extra duty), 37(g) (cabinets that are not wooden go to 9903.76.04), 38(e) and 38(l) (goods of the listed codes
+  that are not medium- or heavy-duty vehicles or their parts), and 33(c) for the older vehicle list.
+- Headings whose goods are named by a condition instead of codes, or that had not started on 2026-12-11, are listed
+  and not read: 9903.74.09 (note 38(j): parts of any code the importer certifies for US truck production or repair),
+  9903.91.12 (31(k): intermodal chassis, from 10 January 2027) and 9903.91.14 (31(l): ship-to-shore gantry cranes,
+  also of other countries with Chinese parts or owners, from 10 January 2027).
+- Stacking: the paragraphs of notes 33(a), 33(f), 38(a), 38(h) and 39(a) that end "shall not be subject to:" are
+  stored too, and the headings they name (ranges such as "9903.82.04–9903.82.26" written out) are the
+  `not_subject_to` column. The mart `list_pair_overlap` reads them beside the headings' "Except ..." clauses.
+- Partners' own headings for the same goods (wood of the UK, Japan, the EU, Korea and Taiwan, 9903.76.20 to .24;
+  patented medicines of Japan, the EU, Korea, Switzerland and Liechtenstein, 9903.04.62) are not separate lists:
+  their codes are the same notes' (d), (f) and (c); type their rate in on the country page.
+
 ## Tableau extract
 
 `data/tableau/` is not downloaded either: the history step of `scripts/refresh.py` writes it from the dbt models of
@@ -336,8 +378,8 @@ run on the same refresh date replaces that date's record; a refresh date older t
 
 | File | What it holds |
 |---|---|
-| `data/tableau/tariff_history.hyper` | Tableau extract, schema `Extract`, four tables. `rates` (fact): one row per refresh date, reporter, partner and WITS product group, with the WITS averages, duty-free shares, bound year, bound average, MFN average of the bound year, share of lines bound, binding flag and overhang of the `data/history/wits_rates.csv` period that held that day (35,349 rows). `countries`: each code the fact uses, with its name from `data/countries.csv` and WLD as World (220). `product_groups`: each group with its kind and HS chapters (23). `refreshes`: each date the history starts or ends a period, with the headings and ordinary lines in the schedule, added and ended (3) |
-| `data/tableau/tariff_history.twb` | Tableau workbook written by hand, reading the extract beside it: overhang by country and group, applied against bound over time, headings added or ended per refresh. Never opened in Tableau Desktop |
+| `data/tableau/tariff_history.hyper` | Tableau extract, schema `Extract`, six tables. `rates` (fact): one row per refresh date, reporter, partner and WITS product group, with the WITS averages, duty-free shares, bound year, bound average, MFN average of the bound year, share of lines bound, binding flag and overhang of the `data/history/wits_rates.csv` period that held that day (35,349 rows). `countries`: each code the fact uses, with its name from `data/countries.csv` and WLD as World (220). `product_groups`: each group with its kind and HS chapters (23). `refreshes`: each date the history starts or ends a period, with the headings and ordinary lines in the schedule, added and ended (3). `list_coverage` (second fact): the dbt mart `scenario_list_coverage` of the build, one row per list heading, partner and group (7,215). `lists`: one row per product-list heading, with its note, legal basis, program, status, rate kind and points, countries named, number of codes, condition and the headings its goods are not subject to (24) |
+| `data/tableau/tariff_history.twb` | Tableau workbook written by hand, reading the extract beside it: overhang by country and group, applied against bound over time, headings added or ended per refresh, and (from a second data source) the share of each partner's imports on each product list in force. Never opened in Tableau Desktop |
 
 The refresh dates are those of the history (2026-12-01, 2026-12-09 and 2026-12-10 today). Bound rates were first
 stored on 2026-12-10, so earlier dates have no bound rate and no overhang. No heading has been added or ended since
@@ -348,7 +390,8 @@ the first record, so the third sheet shows zeros until a refresh brings one.
 `data/powerbi/` is not downloaded either: `scripts/warehouse.py` (and the history step of `scripts/refresh.py`)
 writes it on every build from the dbt models the Power BI project in `powerbi/` reads, each file sorted by its key
 so that a rebuild gives the same bytes. `tableau_rates.csv`, `tableau_countries.csv`, `tableau_product_groups.csv`
-and `tableau_refreshes.csv` hold the four tables of the Tableau extract above, row for row; `powerbi_dates.csv`
+and `tableau_refreshes.csv` hold four tables of the Tableau extract above, row for row, and `tableau_lists.csv` its
+list dimension (24 rows); `powerbi_dates.csv`
 has one row per day from the first to the last refresh date, with whether a refresh fell on it. The model reads the
 two list marts from `data/history/` above.
 

@@ -41,8 +41,10 @@ its tests and its part of HOW_IT_WORKS.md.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
-- The product lists not read yet as scenario parts (wood, trucks, chips, medicines, drones, the 2024 section 301
-  increases of note 31), three lists at once, the stacking rules a proclamation sets beyond the headings' text,
+- The product lists not read yet as scenario parts (drones of note 43; the truck parts certified for US production
+  under 9903.74.09, and the intermodal chassis and cranes of note 31 from January 2027, whose notes give a condition
+  instead of codes), three lists at once, the stacking rules a proclamation sets beyond the headings' text and notes
+  (truck parts against car parts first),
   the same parts on the diversion pages, and the partners' own headings for a list (Japan, the EU, Korea, the UK) at their own rate.
 - Passenger vehicles and wood products taken out of country-wide scenarios, when finer trade data allow it.
 
@@ -55,6 +57,13 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+The remaining section 232 and 301 product lists: the code lists of US notes 31(b) to (j), 37, 38, 39 and 40 (wood,
+trucks, truck parts, buses, chips, patented medicines and the 2024 section 301 increases on China) read from the
+chapter 99 PDF with each note's narrowing condition and the headings its goods are not subject to (24 lists, 11,214
+codes, counts tested against the stored text). Both list marts take them as new heading rows; a pair's stacking
+comes from the headings' exceptions and the notes. `int_list_units` takes subheadings from 10-digit lines too. The
+Tableau extract gains the facts' list coverage and a `lists` dimension, the Power BI model the `tableau_lists`
+dimension, a list slicer and an overlap measure for any picked pair.
 The trade DAG run in Docker for the 40 largest partners by 2025 US imports (`TRADE_TOP_N=40`): fetch tasks ordered
 by the IMF's figures with `priority_weight`, chosen with `TRADE_PARTNERS` and `TRADE_TOP_N`, run in a one-slot
 Airflow pool `comtrade` the image creates, and a `report` task after `shares` that writes `coverage_report.csv`
