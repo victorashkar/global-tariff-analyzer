@@ -4,6 +4,13 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The US stocks page adds a third placebo design: each industry's placebo days come from the same decile of that
+  industry's own volatility (standard deviation of daily returns over the 60 trading days ending 11 days before the
+  window) as the event day they stand in for, drawn per industry. Its p-values sit beside the first two designs' in
+  the tests table, the placebo spread and both CSVs (`volatility`, `volatility_t`, `volatility_holm`; design
+  "matched to each industry's own volatility"), stored under `volatility_matched` in `data/markets/placebo.json`,
+  and the page says which question each design answers. The measure is also computed by
+  `tariffatlas/sql/pre_event_volatility.sql`; the refresh stops if the two differ by more than 1e-9.
 - The What changed page offers the history as a Power BI project too (`powerbi/`, a PBIP saved as text, with the CSV
   files it reads, as one zip): the Tableau star schema, a date table and the product-list marts, with measures for
   the dollar-weighted share of a group on a list, the binding overhang, the change in listed duty between two

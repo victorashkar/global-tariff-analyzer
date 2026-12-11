@@ -96,7 +96,8 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
 - **Ranking and two countries:** every country under its own duty or a shared one, and any two side by side.
 - **US stocks:** an event study of 12 US industry portfolios around 27 signed tariff actions, with three tests,
   two corrections for testing 24 averages at once, and the same study on 2,000 sets of random placebo dates to show
-  what luck looks like, once on any ordinary days and once on days matched to the market move of the tariff days.
+  what luck looks like, once on any ordinary days, once on days matched to the market move of the tariff days and
+  once, for each industry, on days after weeks as stormy for that industry as those before the tariff days.
 - **Ask:** a question box that answers only from the stored sources and cites each line. It uses lookups and BM25 search.
   There is no language model. An optional one is planned, would be off by default, and is not built.
 - **News:** live headlines from the Federal Register, USTR and WTO, with separate live, cached, stale and error states.
@@ -518,7 +519,7 @@ under Results.
 | `../powerbi/` | the Power BI project: the model in TMDL with its DAX measures and M queries (CSV or Snowflake), and a report of three pages (never opened in Power BI) |
 | `binding.py` | the binding overhang and its flags, the same rules as the dbt mart |
 | `events.py` | event study |
-| `placebo.py` | the same study on random days outside every event window, any such day and days matched to the decile of the market move: percentiles and empirical p-values |
+| `placebo.py` | the same study on random days outside every event window, any such day, days matched to the decile of the market move, and per industry days matched to the decile of its own volatility over the 60 days ending 11 before the window (numpy, checked against `sql/pre_event_volatility.sql` in SQLite to 1e-9): percentiles and empirical p-values |
 | `significance.py`, `market_tests.py` | p-values, rank tests, corrections; the stored study put through them |
 | `retrieval.py`, `question.py`, `answers.py`, `chat.py` | BM25 search; reading a question; the cited answer lines; the question box, which picks the first rule that answers |
 | `news.py` | live feeds and their states |
@@ -674,6 +675,12 @@ market return over the window was in the same tenth as the tariff day's. The tar
 market as a whole (3 of 26 fell in the two stormiest tenths, where 5.2 would be expected), so matching changes
 little: the same three averages are below 5% (telecom p 0.002, the one left after Holm at 0.048; durables 0.004;
 non-durables 0.016), none against the matched t, and 60.9% of matched runs found at least one average below 5%.
+A third placebo draws each industry's days from those in the same tenth of that industry's own volatility (standard
+deviation of daily returns over the 60 trading days ending 11 days before the window). Tariff days often followed
+stormy weeks for the industry: of 312 industry-event pairs, 70 fell in the industry's two stormiest tenths and 16 in
+its two calmest, about 62 each being what ordinary days would give. Against these days cars and other durables have
+p 0.023 (Holm 0.506), telecom 0.008 and non-durables 0.014, so three averages are still below 5% but none survives
+Holm, and none is below 5% against the volatility-matched t; 67.3% of these runs found at least one average below 5%.
 Command: `.venv/bin/python scripts/results.py` (section 3).
 
 ### What the data cannot show
@@ -823,7 +830,8 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   of runs found at least one average below 5%. Placebo days also showed that comparing averages alone calls tariff
   days unusual because they were volatile, not because industries moved one way; the placebo t, which allows for
   each event's spread, does not. I expected the volatility to be the whole market's, but placebo days matched to the
-  market move gave nearly the same p-values: the storm was in the industries, not the market. The synthetic runs in `benchmarks/run.py` showed
+  market move gave nearly the same p-values: the storm was in the industries, not the market. Matching each
+  industry to its own volatility in the weeks before took away the last average left after Holm's correction. The synthetic runs in `benchmarks/run.py` showed
   why the choice of test matters too: with heavy-tailed returns the rank test found a planted effect 42.0% of the time
   and the t test 35.1%.
 - **A small search engine can be honest.** BM25 over 3,504 stored passages with a citation on every line answered 37
@@ -880,8 +888,7 @@ Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
 3. Read the appendices of review results that list the companies not examined one by one, so that their deposit
    rate is offered by name, and the 105 orders whose rates are not read yet.
 4. Teach the rate parser the 65 headings it reads as `unread`, and read the annexes cut off at 24,000 characters.
-5. Add event windows before signing, for leaks and announcements, and a placebo matched on each industry's own
-   volatility before the event, since matching on the market move did not account for the large averages.
+5. Add event windows before signing, for leaks and announcements.
 6. Write a new question set for the question box before fixing any of its recorded misses.
 
 ## Licences

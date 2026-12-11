@@ -681,8 +681,67 @@ stormiest deciles, where 5.2 would be expected by chance. So matching changes li
 below 5% against the matched placebo: telecom after duties were raised (p 0.002, 0.048 after Holm), cars and other
 durables (0.004, 0.092 after Holm) and non-durables (0.016). None is below 5% against the matched t, and 60.9% of
 matched runs found at least one average below 5% by the t test. The large averages therefore came from how those
-industries moved on tariff days, not from a stormy market. Matching on each
-industry's own volatility is the next step (docs/ROADMAP.md).
+industries moved on tariff days, not from a stormy market.
+
+### Placebo days matched to each industry's own volatility
+
+The three designs ask three questions about the same real averages:
+
+| Design | Placebo days drawn from | Question it answers |
+|---|---|---|
+| Any ordinary day | every candidate day | Were tariff-day moves larger than on a random day without tariff news? |
+| Matched to the market move | days whose market move was in the same tenth | Were they larger than on days when the whole market moved as much? |
+| Matched to each industry's own volatility | for each industry, days after weeks as stormy for that industry | Were tariff days unusual for that industry? |
+
+The third is the one the event study really claims. Some industries are stormier than others, and an industry has
+calm months and wild months. If car shares had been swinging hard for weeks before a tariff action, a big move on the
+day says little: it may be the same storm going on.
+
+1. For each day and each industry, the measure is the standard deviation of the industry's daily returns over the 60
+   trading days ending 11 days before the window. It stops where the event study's fitting period stops, so the
+   event itself never feeds it.
+2. Each industry's 2,639 candidate days are cut into ten deciles by that industry's own measure. Cars and
+   utilities get different cut points (cars' are higher).
+3. Each tariff day goes into the decile its measure falls in, for that industry. In a run, each industry draws its own
+   placebo days, one from each tariff day's decile. Cars and utilities draw different days in the same run. The
+   seed, the 2,000 runs and the rule that windows never touch an event window or each other are unchanged.
+4. Because each industry has its own draws, the stored figures (percentiles, the empirical p of the average and
+   of its t, and how many averages passed 5% in each run) sit per industry under `volatility_matched`.
+
+The measure is computed twice, by numpy and by the SQL query `tariffatlas/sql/pre_event_volatility.sql` (a window
+function over a table of daily returns, run in SQLite). The refresh stops if the two differ by more than 1e-9 on
+any day.
+
+An example by hand, for one industry and two groups instead of ten. Car shares, four candidate days:
+
+| Day | Cars' volatility in the 60 days before | Group | Cars' abnormal return |
+|---|---|---|---|
+| A | 0.8 | calm | 0.3 |
+| B | 1.0 | calm | -0.5 |
+| C | 2.1 | stormy | 2.4 |
+| D | 2.6 | stormy | -2.2 |
+
+The tariff day came after stormy weeks for cars (volatility 2.3), and cars' abnormal return was 2.0.
+
+- Any day: the four placebo returns are 0.3, -0.5, 2.4 and -2.2. One of four is at or above 2.0, so p = 2 x 1/4 =
+  0.50.
+- Matched to cars' own volatility: only C and D are allowed, with 2.4 and -2.2. One of two is at or above 2.0, so
+  p = 2 x 1/2 = 1.0. After weeks that stormy, a 2-point move is what cars do anyway.
+
+For utilities the same day might fall in their calm group, and a 2-point move would then be compared only with
+utilities' calm days, where it would stand out. `tests/test_placebo.py` checks this example, and on 300 made-up
+days with two industries, one twice as volatile as the other, checks the deciles and that every drawn day lies in
+its event's decile for that industry.
+
+What it found here: tariff days often came after stormy weeks for the industry. Of the 312 pairs of an industry and
+a tariff day, 70 fell in the industry's two stormiest deciles and 16 in its two calmest (about 62 each if tariff
+days were ordinary); none fell in a calmest decile. Cars and other durables are the clearest case: 7 of the 17
+"raise" days fell in its two stormiest deciles. Against days that stormy for cars, the middle 95% of placebo
+averages widens from -1.07 to 1.17 (any day) to -1.43 to 1.49, and cars' -1.66 has p 0.023 instead of 0.002 (Holm
+0.506 instead of 0.048). Telecom (0.008) and non-durables (0.014) stay below 5%, but after Holm's correction no
+average is left, where each earlier design left one. None is below 5% against the volatility-matched t, and 67.3%
+of these runs found at least one average below 5% by the t test. So part of the large averages was the industries'
+own stormy weeks before tariff days.
 
 The figures come from `python scripts/refresh.py events placebo` (which downloads the returns into the ignored
 `.cache/french`) and are printed by `python scripts/results.py`.

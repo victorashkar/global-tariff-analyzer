@@ -379,3 +379,19 @@ def test_a_planted_effect_also_stands_out_from_volatility_matched_days():
     dates, series, market, study, event_dates = synthetic_study()
     hit = placebo.run(dates, series, market, study, event_dates, runs=500)["volatility_matched"]["directions"]["raise"]["Hit"]
     assert hit["p"] < 0.01 and hit["share_below"] == 0
+
+
+def test_how_it_works_volatility_example_by_hand():
+    """docs/HOW_IT_WORKS.md: cars on four candidate days with prior volatility 0.8, 1.0, 2.1 and 2.6 and abnormal
+    returns 0.3, -0.5, 2.4 and -2.2; one cut point (1.5) makes two groups. The tariff day's volatility is 2.3 and its
+    abnormal return 2.0. Any day: one of four at or above 2.0, p = 0.5. Same group: one of two, p = 1."""
+    volatility, cars = np.array([0.8, 1.0, 2.1, 2.6]), np.array([0.3, -0.5, 2.4, -2.2])
+    groups = placebo.decile(volatility, [1.5])
+    assert list(groups) == [1, 1, 2, 2] and placebo.decile([2.3], [1.5])[0] == 2
+    assert placebo.empirical_p(2.0, cars) == pytest.approx(0.5)
+    assert placebo.empirical_p(2.0, cars[groups == 2]) == pytest.approx(1.0)
+    pool = np.array([100, 110, 120, 130])
+    bins = {1: np.flatnonzero(groups == 1), 2: np.flatnonzero(groups == 2)}
+    rng = np.random.default_rng(1)
+    drawn = {int(placebo.draw_matched(rng, bins, [2], pool)[0]) for _ in range(400)}
+    assert drawn == {2, 3} and set(cars[sorted(drawn)]) == {2.4, -2.2}       # only days C and D
