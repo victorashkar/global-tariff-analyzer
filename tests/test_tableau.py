@@ -258,3 +258,16 @@ def test_the_overhang_sheet_shows_only_fully_bound_groups_against_the_world():
     members = {f.get("column").split(":")[1]: f.find("groupfilter").get("member") for f in sheet.iter("filter")}
     assert members == {"Calculation_latest_refresh": "true", "partner_iso3": '"WLD"', "binding": '"fully bound"'}
 
+
+# The app.
+
+def test_the_what_changed_page_links_to_the_extract_and_the_workbook(browser, client):
+    page = browser.text("/changes")
+    assert '<a href="/download/tariff_history.hyper">' in page and '<a href="/download/tariff_history.twb">' in page
+    response = client.get("/download/tariff_history.hyper")
+    assert response.status_code == 200 and "attachment" in response.headers["Content-Disposition"]
+    assert response.get_data() == COMMITTED.read_bytes()
+    response = client.get("/download/tariff_history.twb")
+    assert response.status_code == 200 and response.get_data() == WORKBOOK.read_bytes()
+    assert client.get("/download/manifest.json").status_code == 404
+    assert client.get("/download/..%2Fmanifest.json").status_code == 404

@@ -21,5 +21,9 @@
 {% else %}<p>No recorded change between {{ start }} and {{ end }}.</p>{% endif %}
 <p><a href="/export/changes.csv?start={{ start }}&amp;end={{ end }}">Export (CSV)</a></p>
 {% endif %}
+<h2>The history in Tableau</h2>
+{% if tableau %}<p>The whole history is also kept as a Tableau extract, a small star schema: one table of WITS averages, bound rates and binding overhang by refresh date, reporter, partner and product group, joined to tables of countries, product groups and refreshes (with the headings added and ended on each). The workbook opens the extract when both files are in one folder and has three sheets: the overhang by country and group, applied against bound over time, and headings added or ended per refresh. Both are written by the code here with Tableau's free Hyper API; the workbook has not been opened in Tableau Desktop.</p>
+<p><a href="/download/tariff_history.hyper">Tableau extract (.hyper)</a> · <a href="/download/tariff_history.twb">Tableau workbook (.twb)</a></p>
+{% else %}<p>No Tableau extract is stored yet. Run python scripts/refresh.py tableau to write one.</p>{% endif %}
 <p class="cite">Source: the history in data/history/, written by the dbt project in warehouse/ from the stored USITC schedule, data/programs.json and the stored Federal Register documents. The links go to the Federal Register document each status quotes.</p>
 {% endblock %}
