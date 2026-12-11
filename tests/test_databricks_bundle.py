@@ -52,12 +52,29 @@ def test_each_entry_point_exists_and_runs_its_job_with_the_base_path():
         python = task["spark_python_task"]
         path = (folder / python["python_file"]).resolve()
         assert path.is_file() and path.parent == ROOT / "spark" / "jobs", path
-        assert python["parameters"] == ["--base", "${var.base_path}"]
+        assert python["parameters"] == ["--base", "${var.base_path}", "--partners", "{{job.parameters.partners}}"]
         calls = [n for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))) if isinstance(n, ast.Call)
                  and getattr(n.func, "id", None) == "run_task"]
         assert [c.args[0].value for c in calls] == [task["task_key"]], path
         assert callable(import_module("tariffatlas.spark." + task["task_key"]).run)
     assert (ROOT / "spark" / "jobs" / "task.py").is_file()
+
+
+def test_the_job_takes_the_partner_list_as_a_parameter_and_the_jobs_read_only_those_files(tmp_path):
+    """The job parameter `partners` (empty: every file) reaches each task as --partners; the jobs then read only
+    the named partner files. Here two files, CAN and MEX, of which --partners can keeps Canada alone."""
+    from tariffatlas.spark import arguments, partner_files
+    _, jobs = bundle()
+    job, _ = jobs["trade_by_code"]
+    assert job["parameters"] == [{"name": "partners", "default": ""}]
+    # Databricks puts the parameter's value in place of {{job.parameters.partners}}: empty, or a list.
+    assert arguments(["--base", str(tmp_path), "--partners", ""]) == (tmp_path, None)
+    assert arguments(["--base", str(tmp_path), "--partners", "gbr, FRA"]) == (tmp_path, ["FRA", "GBR"])
+    for iso3 in ("CAN", "MEX"):
+        (tmp_path / ("%s.csv" % iso3)).write_text("partner\n")
+    (tmp_path / "VIR.failed.txt").write_text("no code\n")
+    assert [p.name for p in partner_files(tmp_path)] == ["CAN.csv", "MEX.csv"]
+    assert [p.name for p in partner_files(tmp_path, arguments(["--partners", "can"])[1])] == ["CAN.csv"]
 
 
 def test_every_variable_used_is_declared():
@@ -94,5 +111,5 @@ def test_an_entry_point_runs_as_a_plain_script_in_local_mode(tmp_path):
     done = subprocess.run([sys.executable, str(ROOT / "spark" / "jobs" / "unit_values.py"), "--base", str(tmp_path)],
                           cwd=tmp_path, env=env, capture_output=True, text=True, timeout=600)
     assert done.returncode == 0, done.stderr[-2000:]
-    assert "4446 with an AVE" in done.stdout
+    assert "14567 with an AVE" in done.stdout
     assert filecmp.cmp(tmp_path / "comtrade" / "unit_values.csv", DATA / "comtrade" / "unit_values.csv", shallow=False)

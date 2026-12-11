@@ -26,7 +26,7 @@ import csv
 import sys
 
 from ..paths import DATA
-from . import base_path, comtrade_folder
+from . import arguments, comtrade_folder
 
 RATES_OUT = DATA / "comtrade" / "ordinary_rates.csv"
 OTHER_OUT = DATA / "comtrade" / "non_ad_valorem.csv"
@@ -139,11 +139,12 @@ def write(averages, listed, rates_path=RATES_OUT, other_path=OTHER_OUT):
                           r.rate, "%.2f" % r.trade_usd])
 
 
-def run(spark, store, base):
-    """The job over the partner files under `base`, writing ordinary_rates.csv and non_ad_valorem.csv there."""
+def run(spark, store, base, partners=None):
+    """The job over the partner files under `base` (or those of `partners`), writing ordinary_rates.csv and
+    non_ad_valorem.csv there."""
     from .covered_shares import read_trade
     folder = comtrade_folder(base)
-    trade = read_trade(spark, folder / "partners").select("partner", "year", "hs6", "value_usd")
+    trade = read_trade(spark, folder / "partners", partners).select("partner", "year", "hs6", "value_usd")
     averages, listed = ordinary_rates(*inputs(spark, store, trade))
     averages, listed = averages.collect(), listed.collect()
     write(averages, listed, folder / "ordinary_rates.csv", folder / "non_ad_valorem.csv")
@@ -154,9 +155,9 @@ def run(spark, store, base):
 def main(argv=()):
     from ..store import Store
     from .covered_shares import session
-    base, store, spark = base_path(argv), Store(), session("ordinary_rates")
+    (base, partners), store, spark = arguments(argv), Store(), session("ordinary_rates")
     try:
-        print(run(spark, store, base))
+        print(run(spark, store, base, partners))
     finally:
         spark.stop()
 

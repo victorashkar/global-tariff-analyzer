@@ -14,7 +14,7 @@ stored copies are committed, so the tests and the app run offline.
 | USITC Harmonized Tariff Schedule, 2026 Revision 24, chapter 99 PDF: the text of US notes 50 and 52 (the goods lists of the exceptions to the country-wide headings 9903.05.01 and 9903.05.20 to 9903.05.84) | https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099 | US government work | 2026-12-10 | 10,877 list entries | `data/hts/notes_50_52.txt` |
 | The same chapter 99 PDF, same download: the code lists behind seven product-list headings, US note 16(c)(i) to (v) (heading 9903.82.02, section 232 metals), note 33(b) and (g) (9903.94.01 and 9903.94.05, section 232 vehicles and parts) and note 20(b), (d), (f) and (s)(i) (9903.88.01, .02, .03 and .15, section 301 lists 1 to 4A on China), each with the sentence that introduces it | https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099 | US government work | 2026-12-10 | 10,430 codes as printed (9903.82.02 280, 9903.88.01 856, 9903.88.02 283, 9903.88.03 5906, 9903.88.15 2958, 9903.94.01 17, 9903.94.05 130) | `data/hts/notes_lists.txt` (the excerpt), `data/hts/lists.csv` (one row per list), `data/hts/list_codes.csv` (one row per code) |
 | USMCA Chapter 4 (Rules of Origin) PDF, USTR: the text of Annex 4-A (exceptions to de minimis) and Sections A and B of Annex 4-B (product-specific rules of origin), without page numbers and the vehicle footnote | https://ustr.gov/sites/default/files/files/agreements/FTA/USMCA/Text/04%20Rules%20of%20Origin.pdf | US government work | 2026-12-10 | 1,037 rules with 1,417 ways to qualify; 178 ways kept as text only | `data/usmca/chapter4_annexes.txt` |
-| UN Comtrade, public preview API (no key): US imports in 2023 by 6-digit HS code from the partners fetched so far (9 of 234), one file per partner and the partners not got with their reasons | https://comtradeapi.un.org/public/v1/preview/C/A/HS | UN Comtrade terms of use; cite UN Comtrade | 2026-12-10 (Canada, Mexico and China first on 2026-12-09) | 34,502 | `data/comtrade/us_imports_hs6.csv`, `data/comtrade/gaps.csv`, `data/comtrade/partners/` |
+| UN Comtrade, public preview API (no key): US imports in 2023 by 6-digit HS code from the partners fetched so far (the 40 largest of 234), one file per partner and the partners not got with their reasons | https://comtradeapi.un.org/public/v1/preview/C/A/HS | UN Comtrade terms of use; cite UN Comtrade | 2026-12-11 (Canada, Mexico and China first on 2026-12-09, six more on 2026-12-10) | 100,922 | `data/comtrade/us_imports_hs6.csv`, `data/comtrade/gaps.csv`, `data/comtrade/partners/`, `data/comtrade/coverage_report.csv` |
 | UN Comtrade reference list of partner areas: Comtrade's code for each place of the map but the US | https://comtradeapi.un.org/files/v1/app/reference/partnerAreas.json | UN Comtrade terms of use; cite UN Comtrade | 2026-12-10 | 234 (1 without a current code) | `data/comtrade/partner_codes.csv` |
 | ITA AD/CVD case list (the data behind the AD/CVD search at https://access.trade.gov/adcvd): every case with its number, status, country and product; and, for each open case, the newest ITA notice in the Federal Register that prints the order's scope (case numbers, scope text and background paragraph kept) | https://accessmanagement-apim.azure-api.net/api/public/cases and https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-09 | 907 orders with HTS numbers, from 416 notices | `data/adcvd/cases.json`, `data/adcvd/notices.jsonl`, `data/adcvd/gaps.csv` |
 | ITA notices in the Federal Register that set cash deposit rates under the orders above: for each of the 907 orders with a stored scope, the final results of its three newest administrative (or new shipper) reviews and its order notice (or final determination), cut to their rate tables, the sentence that gives the period, and the cash deposit section | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-10 | 6,720 company rows from 1,480 notices; rates for 802 orders, 105 gaps | `data/adcvd/rate_notices.jsonl`, `data/adcvd/rate_gaps.csv` |
@@ -116,7 +116,10 @@ and stores that excerpt (309 KB). At start `tariffatlas/sources/usmca.py` reads 
 preview API for every 6-digit code of the stored chapters 1 to 97 (5,612 codes, 450 to a call) for each partner in
 `data/comtrade/partner_codes.csv`, writes the codes with trade of each to `data/comtrade/partners/<ISO3>.csv`, and
 joins them in `data/comtrade/us_imports_hs6.csv`. The year is 2023, the year of the WITS tables the scenario starts
-from, because the code-level figures are used only as shares inside each WITS product group. Stored so far:
+from, because the code-level figures are used only as shares inside each WITS product group. Stored: the 40
+partners the US imported most from in 2025 by the IMF's count, from Mexico to Ecuador, 100,922 codes in all. The
+codes and dollars of each, set against the IMF's total for 2023, are in `data/comtrade/coverage_report.csv` (below).
+The nine fetched first:
 
 | Partner | Codes with trade | US imports, 2023 |
 |---|---|---|
@@ -131,11 +134,20 @@ from, because the code-level figures are used only as shares inside each WITS pr
 | India | 3,933 | $85.9 billion |
 
 - Canada, Mexico and China were fetched on 2026-12-09 and merged again on 2026-12-10 from the cached answers, which
-  give the same 13,206 records. The six others were fetched on 2026-12-10 by the DAG (78 calls, no refusal).
+  give the same 13,206 records. The six others were fetched on 2026-12-10 by the DAG (78 calls, no refusal). The
+  other 31 of the 40 were fetched on 2026-12-11 by the DAG in Docker with `TRADE_TOP_N=40` (405 calls, 48 of them
+  refused and retried; README, "The full run, unattended, in Docker").
 - The preview refuses calls after a few in a row (HTTP 429, then 403 for some minutes). Each partner is retried with a
   doubling wait, and each answer is kept under `.cache/comtrade` (not committed), so a stopped run starts where it was.
-- `data/comtrade/gaps.csv` lists the 225 partners without a file and why: the US Virgin Islands have no current
-  Comtrade code (their only one, 850, ended in 1980), and 224 are "not fetched yet".
+- `data/comtrade/gaps.csv` lists the 194 partners without a file and why: the US Virgin Islands have no current
+  Comtrade code (their only one, 850, ended in 1980), and 193 are "not fetched yet".
+- `data/comtrade/coverage_report.csv` is computed by the DAG's `report` task: per partner, its rank by 2025 US
+  imports (IMF), the codes with trade, their dollars, the IMF's figure for 2023, the share (dollars by code over
+  the IMF figure) and `flagged` = yes when it is more than 5% from 1. Seven are flagged: Singapore 84.3%, the
+  Netherlands 85.1%, Australia 88.1%, Switzerland 91.3%, the United Kingdom and Ireland 91.8%, Costa Rica 93.6%.
+  The gap is Comtrade's chapter 99 ("commodities not specified"), where the US reports its own chapters 98 and 99,
+  such as US goods returned; for Singapore $6.70 billion, and the codes plus that make Comtrade's total of $40.71
+  billion (two calls made by hand on 2026-12-11 for `cmdCode=TOTAL,99`, not stored).
 - Partner codes come from Comtrade's reference list, not from ISO numbers. Where an ISO code has two current
   Comtrade codes, trade is under the one that takes in attached territories: France 251 (not 250), Switzerland 757
   (not 756), Norway 579 (not 578); India is 699. Taiwan has code 158 in the list, but its trade is recorded under
@@ -150,24 +162,24 @@ from, because the code-level figures are used only as shares inside each WITS pr
   taken from them.
 - `data/comtrade/covered_shares.csv` is computed, not downloaded: `python -m tariffatlas.spark` (PySpark, local mode;
   three jobs in order) adds each partner's trade by code up to the 16 WITS product groups with the dollars on the lists of US
-  notes 50 and 52 for its country-wide heading and the covered share; 144 rows for the nine partners above, written on
-  2026-12-10. Columns: partner, year, heading, product_group, imports_usd, listed_usd (on a list the code alone
+  notes 50 and 52 for its country-wide heading and the covered share; 637 rows for the 40 partners, written on
+  2026-12-11 by the DAG's `shares` task in Docker. Columns: partner, year, heading, product_group, imports_usd, listed_usd (on a list the code alone
   decides), conditional_usd (on a list with a condition only), covered_share, covered_share_if_conditions_met.
 - `data/comtrade/ordinary_rates.csv` and `data/comtrade/non_ad_valorem.csv` are computed by the second job, from
-  the trade by code and the ordinary (column 1 general) rates of HTS chapters 1 to 97, written on 2026-12-10. One row
-  per partner and product group (144 rows): imports_usd, ad_valorem_usd (on subheadings whose rate is Free or a plain
+  the trade by code and the ordinary (column 1 general) rates of HTS chapters 1 to 97, written on 2026-12-11. One row
+  per partner and product group (637 rows): imports_usd, ad_valorem_usd (on subheadings whose rate is Free or a plain
   percentage), other_usd (specific, compound or other rates, not averaged), unmatched_usd (codes with no line),
   ad_valorem_lines, other_lines, simple_average and weighted_average (percent; blank in a group with no ad valorem
   subheading), then ave_usd, ave_lines, simple_average_with_ave and weighted_average_with_ave, filled in by the third
   job (the trade and lines at rates per unit with an ad valorem equivalent, and both averages over the ad valorem and
-  AVE lines). `non_ad_valorem.csv` lists the 6,708 partner subheadings behind other_usd with their rate text and
+  AVE lines). `non_ad_valorem.csv` lists the 21,692 partner subheadings behind other_usd with their rate text and
   trade. Each code's trade is split evenly over its 8-digit subheadings.
 - `data/comtrade/unit_values.csv` is computed by the third job (`tariffatlas/spark/unit_values.py`), written on
-  2026-12-10: one row per line of `non_ad_valorem.csv` (6,708), with hs6_trade_usd, the rate's unit (kg, each, doz.,
+  2026-12-11: one row per line of `non_ad_valorem.csv` (21,692), with hs6_trade_usd, the rate's unit (kg, each, doz.,
   liter), hs6_quantity (the code's net weight, or its quantity in that unit), unit_value_usd, specific_usd (dollars
   per unit), ad_valorem_part, ave (percent), subheadings (of the 6-digit code), spread (yes when the code has more
-  than one) and reason (why there is no AVE; blank when there is one). 4,446 rows have an AVE.
-- Every other partner's scenario still uses the flat coverage assumption until it is fetched and the job is run again.
+  than one) and reason (why there is no AVE; blank when there is one). 14,567 rows have an AVE.
+- The other 194 partners' scenarios still use the flat coverage assumption until they are fetched and the job is run again.
   Taiwan's trade by code is stored, but WITS has no US table for it; its rows of covered_shares.csv and
   ordinary_rates.csv give it a country scenario, a diversion page and a row in the every-origin scenario, at the
   ordinary rate of its own goods.

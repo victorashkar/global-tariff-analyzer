@@ -4,8 +4,11 @@ Each reads and writes the CSVs under one base folder, the same layout as data/ (
 comtrade/*.csv out). Locally the base is data/; the Databricks bundle (databricks.yml) passes a Unity Catalog
 volume with --base. The tariff schedule itself is always read from the repository's data/hts.
 
-    python -m tariffatlas.spark [--base DIR]                    the three jobs in one Spark session
-    python -m tariffatlas.spark.<job> [--base DIR]              one job, as a Databricks task runs it
+    python -m tariffatlas.spark [--base DIR] [--partners GBR,FRA]   the three jobs in one Spark session
+    python -m tariffatlas.spark.<job> [--base DIR] [--partners ...]  one job, as a Databricks task runs it
+
+--partners limits the jobs to those partner files (the Databricks job passes its `partners` parameter, the
+same list as the Airflow DAG's TRADE_PARTNERS); empty or absent reads every file.
 """
 import argparse
 import os
@@ -18,12 +21,27 @@ JOBS = ("covered_shares", "ordinary_rates", "unit_values")
 BASE_VARIABLE = "TARIFFATLAS_JOB_BASE"
 
 
-def base_path(argv=()):
-    """The base folder from --base, else $TARIFFATLAS_JOB_BASE, else data/."""
+def arguments(argv=()):
+    """(base folder, partners) from --base (else $TARIFFATLAS_JOB_BASE, else data/) and --partners (a comma list
+    of ISO codes; None, meaning every partner file, when it is absent or empty)."""
     parser = argparse.ArgumentParser(description="Read and write the job's CSVs under a base folder.")
     parser.add_argument("--base", default=os.environ.get(BASE_VARIABLE) or str(DATA),
                         help="folder laid out like data/ (default: data/ or $%s)" % BASE_VARIABLE)
-    return Path(parser.parse_args(list(argv)).base)
+    parser.add_argument("--partners", default="", help="comma list of partners to read (default: every file)")
+    args = parser.parse_args(list(argv))
+    chosen = sorted({p.strip().upper() for p in args.partners.split(",") if p.strip()})
+    return Path(args.base), chosen or None
+
+
+def base_path(argv=()):
+    """The base folder from --base, else $TARIFFATLAS_JOB_BASE, else data/."""
+    return arguments(argv)[0]
+
+
+def partner_files(folder, partners=None):
+    """The partner CSVs of `folder`, sorted; only those of `partners` when it is given."""
+    files = sorted(Path(folder).glob("*.csv"))
+    return [p for p in files if partners is None or p.stem in set(partners)]
 
 
 def comtrade_folder(base):
@@ -36,9 +54,9 @@ def run_all(argv=(), log=print):
 
     from ..store import Store
     from .covered_shares import session
-    base, store, spark = base_path(argv), Store(), session("tariffatlas")
+    (base, partners), store, spark = arguments(argv), Store(), session("tariffatlas")
     try:
         for name in JOBS:
-            log(import_module("." + name, __name__).run(spark, store, base))
+            log(import_module("." + name, __name__).run(spark, store, base, partners))
     finally:
         spark.stop()

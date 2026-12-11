@@ -29,7 +29,7 @@ import sys
 from pathlib import Path
 
 from ..paths import DATA
-from . import base_path, comtrade_folder
+from . import arguments, comtrade_folder, partner_files
 
 TRADE = DATA / "comtrade" / "partners"
 OUT = DATA / "comtrade" / "covered_shares.csv"
@@ -105,23 +105,23 @@ TRADE_SCHEMA = ("partner string, year int, hs6 string, value_usd double, net_wgt
                 "qty_unit_code int")
 
 
-def read_trade(spark, folder=TRADE):
-    """Every partner file of `folder` as one DataFrame of TRADE_SCHEMA (trade_refresh.FIELDS): the value, the
-    net weight in kg and the quantity in Comtrade's unit; a blank weight or quantity is NULL."""
-    files = sorted(str(p) for p in Path(folder).glob("*.csv"))
+def read_trade(spark, folder=TRADE, partners=None):
+    """Every partner file of `folder` (or those of `partners`) as one DataFrame of TRADE_SCHEMA
+    (trade_refresh.FIELDS): the value, the net weight in kg and the quantity in Comtrade's unit; a blank weight or
+    quantity is NULL."""
+    files = [str(p) for p in partner_files(folder, partners)]
     return spark.read.csv(files, header=True, schema=TRADE_SCHEMA)
 
 
-def inputs(spark, store, folder=TRADE):
+def inputs(spark, store, folder=TRADE, partners=None):
     """(trade, headings, lists, subheadings, groups) DataFrames from the stored files and the tariff book.
 
     Each partner is measured against its country-wide heading (analysis.default_heading); a partner with
     none is left out, since no duty reaches it."""
     from .. import analysis
 
-    trade = read_trade(spark, folder).select("partner", "year", "hs6", "value_usd")
-    partners = [p.stem for p in Path(folder).glob("*.csv")]
-    found = {iso3: analysis.default_heading(store, iso3) for iso3 in partners}
+    trade = read_trade(spark, folder, partners).select("partner", "year", "hs6", "value_usd")
+    found = {p.stem: analysis.default_heading(store, p.stem) for p in partner_files(folder, partners)}
     headings = spark.createDataFrame([(iso3, h["htsno"]) for iso3, h in sorted(found.items()) if h],
                                      "partner string, heading string")
     lists = spark.createDataFrame(store.book.lifted_lists(), "heading string, hts_prefix string, condition_text string")
@@ -144,19 +144,20 @@ def write(rows, path=OUT):
                           "%.9f" % r.covered_share_if_conditions_met])
 
 
-def run(spark, store, base):
-    """The job over the partner files under `base`, writing base/comtrade/covered_shares.csv."""
+def run(spark, store, base, partners=None):
+    """The job over the partner files under `base` (or those of `partners`), writing
+    base/comtrade/covered_shares.csv."""
     path = comtrade_folder(base) / "covered_shares.csv"
-    rows = covered_shares(*inputs(spark, store, comtrade_folder(base) / "partners")).collect()
+    rows = covered_shares(*inputs(spark, store, comtrade_folder(base) / "partners", partners)).collect()
     write(rows, path)
     return "%d rows for %d partners written to %s" % (len(rows), len({r.partner for r in rows}), path)
 
 
 def main(argv=()):
     from ..store import Store
-    base, store, spark = base_path(argv), Store(), session()
+    (base, partners), store, spark = arguments(argv), Store(), session()
     try:
-        print(run(spark, store, base))
+        print(run(spark, store, base, partners))
     finally:
         spark.stop()
 

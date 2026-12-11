@@ -38,6 +38,12 @@ ENVIRONMENT = {"TRADE_PAUSE": ("pause", float, PAUSE), "TRADE_RETRIES": ("retrie
 # (comtrade.QUANTITY_UNITS); a weight or quantity Comtrade does not give is left blank.
 FIELDS = ["partner", "year", "hs6", "value_usd", "net_wgt_kg", "qty", "qty_unit_code"]
 GAP_FIELDS = ["partner", "partner_code", "reason"]
+# The year whose IMF figures rank the partners: the latest full year stored in data/imf/us_imports.csv.
+RANK_YEAR = 2025
+# A partner's Comtrade codes are checked against its IMF total of the same year; a share further than this from
+# 1 is flagged in coverage_report.csv.
+TOLERANCE = 0.05
+REPORT_FIELDS = ["rank", "partner", "year", "codes", "comtrade_usd", "imf_usd", "share", "flagged", "note"]
 
 
 class Refused(http.FetchError):
@@ -85,6 +91,76 @@ def partners(data):
     """[(iso3, Comtrade code or None)] of every partner in data/comtrade/partner_codes.csv, in file order."""
     return [(r["iso3"], int(r["partner_code"]) if r["partner_code"] else None)
             for r in _read(data / "comtrade" / "partner_codes.csv")]
+
+
+def recorded(data, year):
+    """{iso3: US imports in dollars in `year`} as the IMF publishes them (data/imf/us_imports.csv), without the
+    world total."""
+    path = data / "imf" / "us_imports.csv"
+    if not path.exists():
+        return {}
+    return {r["partner"]: float(r["imports_usd"]) for r in _read(path)
+            if int(r["year"]) == year and r["partner"] != "WLD" and r["imports_usd"]}
+
+
+def ranked(asked, imports):
+    """`asked` ([(iso3, code)]) largest US imports first; partners without an IMF figure last, by ISO code."""
+    return sorted(asked, key=lambda p: (p[0] not in imports, -imports.get(p[0], 0.0), p[0]))
+
+
+def choose(asked, imports, environ):
+    """The partners a run fetches, in import order, from TRADE_PARTNERS and TRADE_TOP_N in `environ`.
+
+    Both unset or empty: every partner (the DAG's behaviour before either existed). TRADE_TOP_N=40: the 40
+    largest by `imports`. TRADE_PARTNERS=GBR,FRA: those. Both: the top N and the named ones together. A code
+    that is not a partner, or a TRADE_TOP_N that is not a positive whole number, stops with a message instead of
+    starting a run of hours on a typo."""
+    order = ranked(asked, imports)
+    named = {p.strip().upper() for p in (environ.get("TRADE_PARTNERS") or "").split(",") if p.strip()}
+    unknown = sorted(named - {iso3 for iso3, _ in asked})
+    if unknown:
+        raise ValueError("TRADE_PARTNERS names %s, not in data/comtrade/partner_codes.csv" % ", ".join(unknown))
+    text = (environ.get("TRADE_TOP_N") or "").strip()
+    try:
+        top = int(text) if text else None
+    except ValueError:
+        top = 0
+    if top is not None and top < 1:
+        raise ValueError("TRADE_TOP_N must be a whole number above 0, not %r" % text)
+    if not named and top is None:
+        return order
+    first = {iso3 for iso3, _ in order[:top]} if top else set()
+    return [p for p in order if p[0] in first | named]
+
+
+def coverage_report(data, year=YEAR, rank_year=RANK_YEAR, tolerance=TOLERANCE):
+    """Write data/comtrade/coverage_report.csv and return its rows: for each partner in us_imports_hs6.csv, the
+    dollars its Comtrade codes add up to over the IMF's figure for US imports from it in the same year.
+
+    The codes asked are the 6-digit codes of HTS chapters 1 to 97, so goods entered under chapter 98 (US goods
+    returned, repairs) are not among them, and a share below 1 is expected where they are large. A share further
+    than `tolerance` from 1 is flagged. Rows are in the order of the partners' imports in `rank_year`, and `rank`
+    is the partner's place among every IMF partner that year (blank without a figure)."""
+    trade, codes = {}, {}
+    path = data / "comtrade" / "us_imports_hs6.csv"
+    for r in (_read(path) if path.exists() else []):
+        if int(r["year"]) == year:
+            trade[r["partner"]] = trade.get(r["partner"], 0.0) + float(r["value_usd"])
+            codes[r["partner"]] = codes.get(r["partner"], 0) + 1
+    imf, ranking = recorded(data, year), recorded(data, rank_year)
+    order = [iso3 for iso3, _ in ranked([(p, None) for p in trade], ranking)]
+    place = {iso3: n + 1 for n, (iso3, _) in enumerate(ranked([(p, None) for p in ranking], ranking))}
+    out = []
+    for iso3 in order:
+        total = imf.get(iso3)
+        share = trade[iso3] / total if total else None
+        out.append({"rank": place.get(iso3, ""), "partner": iso3, "year": year, "codes": codes[iso3],
+                    "comtrade_usd": "%.0f" % trade[iso3], "imf_usd": "%.0f" % total if total else "",
+                    "share": "%.4f" % share if share is not None else "",
+                    "flagged": "" if share is None else "yes" if abs(share - 1) > tolerance else "no",
+                    "note": "" if share is not None else "the IMF has no figure for %d" % year})
+    _write(data / "comtrade" / "coverage_report.csv", out, REPORT_FIELDS)
+    return out
 
 
 def partner_folder(data):
@@ -186,14 +262,16 @@ def refresh(data, cache=None, year=YEAR, only=None, sleep=time.sleep, pause=PAUS
     `cache` costs no call, so a second run over the same cache asks only for the partners still missing."""
     asked = partners(data)
     codes = codes_asked(data)
-    for iso3, code in [p for p in asked if not only or p[0] in only]:
+    for iso3, code in [p for p in ranked(asked, recorded(data, RANK_YEAR)) if not only or p[0] in only]:
         try:
             with_retries(lambda: fetch_partner(iso3, code, data, year, codes, cache, pause, log),
                          retries, retry_delay, max_retry_delay, sleep=sleep, log=log)
         except http.FetchError as exc:
             log("  %s left out: %s" % (iso3, exc))
     rows, got, gaps = merge(data, asked, year)
-    return record_manifest(data, asked, got, gaps, rows, len(codes), year)
+    entry = record_manifest(data, asked, got, gaps, rows, len(codes), year)
+    coverage_report(data, year)
+    return entry
 
 
 def _amount(value):

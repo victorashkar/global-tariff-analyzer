@@ -39,8 +39,10 @@ services:
       TRADE_RETRIES: ${TRADE_RETRIES:-}
       TRADE_RETRY_DELAY: ${TRADE_RETRY_DELAY:-}
       TRADE_MAX_RETRY_DELAY: ${TRADE_MAX_RETRY_DELAY:-}
-      # Blank fetches every partner; CAN,MEX fetches only those (the merge keeps the stored files of the others).
+      # Blank fetches every partner; CAN,MEX fetches only those (the merge keeps the stored files of the others);
+      # TRADE_TOP_N=40 the 40 largest by 2025 US imports. Either way the largest partner goes first.
       TRADE_PARTNERS: ${TRADE_PARTNERS:-}
+      TRADE_TOP_N: ${TRADE_TOP_N:-}
       TRADE_CACHE_DIR: /opt/tariffatlas/.cache/comtrade
     volumes:
       - ./airflow/dags:/opt/tariffatlas/airflow/dags:ro

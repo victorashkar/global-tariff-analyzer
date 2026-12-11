@@ -188,7 +188,7 @@ def test_the_stored_mart_offers_the_live_lists_that_reach_each_partner(store):
         "9903.82.02", "9903.88.01", "9903.88.02", "9903.88.03", "9903.88.15", "9903.94.01", "9903.94.05"]
     # The section 301 lists name China only.
     assert [p["heading"] for p in store.list_parts("DEU")] == ["9903.82.02", "9903.94.01", "9903.94.05"]
-    assert store.list_parts("FRA") == []                      # no trade by code stored
+    assert store.list_parts("ARG") == []                      # no trade by code stored (41st partner)
 
 
 def test_section_232_goods_do_not_also_pay_the_country_wide_duty_but_section_301_goods_do(store):

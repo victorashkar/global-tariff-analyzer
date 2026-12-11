@@ -250,7 +250,10 @@ def test_the_job_has_the_bundles_tasks_in_its_order():
         # The same file: the bundle's path is relative to resources/, the git checkout's to the repository.
         assert ROOT / python["python_file"] == (folder / theirs["spark_python_task"]["python_file"]).resolve()
         assert (ROOT / python["python_file"]).is_file()
-        assert python["parameters"] == ["--base", "${var.databricks_base_path}"]
+        assert python["parameters"] == ["--base", "${var.databricks_base_path}", "--partners",
+                                        "{{job.parameters.partners}}"]
+    assert [(p["name"], p["default"]) for p in job["parameter"]] == [
+        (p["name"], p["default"]) for p in bundled["parameters"]] == [("partners", "")]
     assert job["name"] == bundled["name"] and job["max_concurrent_runs"] == bundled["max_concurrent_runs"]
 
 

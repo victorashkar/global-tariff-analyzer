@@ -49,7 +49,9 @@ def test_the_dag_imports_without_errors():
     assert bag.import_errors == {} and list(bag.dags) == ["refresh_trade"]
 
 
-def test_every_partner_is_one_fetch_task_before_merge_manifest_history_and_shares():
+def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_and_report(monkeypatch):
+    for name in ("TRADE_PARTNERS", "TRADE_TOP_N"):
+        monkeypatch.delenv(name, raising=False)
     dag = load()
     stored = rows(ROOT / "data" / "comtrade" / "partner_codes.csv")
     fetches = {t.task_id for t in dag.tasks if t.task_id.startswith("fetch_")}
@@ -59,12 +61,56 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_and_share
     assert dag.get_task("merge").downstream_task_ids == {"manifest"}
     assert dag.get_task("manifest").downstream_task_ids == {"history"}
     assert dag.get_task("history").downstream_task_ids == {"shares"}
-    assert dag.get_task("shares").downstream_task_ids == set()
+    assert dag.get_task("shares").downstream_task_ids == {"report"}
+    assert dag.get_task("report").downstream_task_ids == set()
     # The merge runs even when a partner failed every retry; one task at a time, since the throttle is per caller.
     assert dag.get_task("merge").trigger_rule == "all_done" and dag.max_active_tasks == 1
+    # The report also runs when the Spark step stepped aside (skipped), but not after a failure.
+    assert dag.get_task("report").trigger_rule == "none_failed"
 
 
-TRADE_VARIABLES = ("TRADE_PAUSE", "TRADE_RETRIES", "TRADE_RETRY_DELAY", "TRADE_MAX_RETRY_DELAY", "TRADE_CACHE_DIR")
+def imf_order():
+    """Partners of data/imf/us_imports.csv by their 2025 US imports, largest first, read here without the DAG."""
+    figures = [r for r in rows(ROOT / "data" / "imf" / "us_imports.csv") if r["year"] == "2025" and r["partner"] != "WLD"]
+    return [r["partner"] for r in sorted(figures, key=lambda r: -int(r["imports_usd"]))]
+
+
+def test_the_fetch_tasks_go_largest_partner_first_through_the_comtrade_pool(monkeypatch):
+    """Mexico ($534.9 billion in 2025), Canada ($383.0 billion), China ($308.4 billion), Taiwan, Vietnam, Germany,
+    Japan, Ireland, Korea, Switzerland: the first ten of the IMF's 2025 figures (data/imf/us_imports.csv)."""
+    for name in ("TRADE_PARTNERS", "TRADE_TOP_N"):
+        monkeypatch.delenv(name, raising=False)
+    dag = load()
+    fetches = sorted((t for t in dag.tasks if t.task_id.startswith("fetch_")), key=lambda t: -t.priority_weight)
+    order = [t.task_id[6:] for t in fetches]
+    assert order[:10] == ["MEX", "CAN", "CHN", "TWN", "VNM", "DEU", "JPN", "IRL", "KOR", "CHE"]
+    ranked = [p for p in imf_order() if p in order]
+    assert order[:len(ranked)] == ranked
+    # 234 distinct weights, 234 for Mexico down to 1; the partners without an IMF figure come last.
+    assert [t.priority_weight for t in fetches] == list(range(234, 0, -1))
+    assert {type(t.weight_rule).__name__ for t in fetches} == {"_AbsolutePriorityWeightStrategy"}
+    assert {t.pool for t in fetches} == {"comtrade"} and dag.get_task("merge").pool != "comtrade"
+
+
+def test_trade_top_n_and_trade_partners_choose_the_partners_fetched(monkeypatch):
+    monkeypatch.setenv("TRADE_TOP_N", "40")
+    monkeypatch.delenv("TRADE_PARTNERS", raising=False)
+    dag = load()
+    fetches = sorted((t for t in dag.tasks if t.task_id.startswith("fetch_")), key=lambda t: -t.priority_weight)
+    assert [t.task_id[6:] for t in fetches] == imf_order()[:40]
+    assert fetches[-1].task_id == "fetch_ECU" and fetches[0].priority_weight == 40
+    # Both: the top three and Ireland (8th), still in import order.
+    monkeypatch.setenv("TRADE_TOP_N", "3")
+    monkeypatch.setenv("TRADE_PARTNERS", "irl")
+    dag = load()
+    fetches = sorted((t for t in dag.tasks if t.task_id.startswith("fetch_")), key=lambda t: -t.priority_weight)
+    assert [t.task_id for t in fetches] == ["fetch_MEX", "fetch_CAN", "fetch_CHN", "fetch_IRL"]
+    # Every partner is still merged, so the stored files of the others are kept.
+    assert dag.get_task("merge").python_callable.__globals__["PARTNERS"][0] == ("ABW", 533)
+
+
+TRADE_VARIABLES = ("TRADE_PAUSE", "TRADE_RETRIES", "TRADE_RETRY_DELAY", "TRADE_MAX_RETRY_DELAY", "TRADE_CACHE_DIR",
+                   "TRADE_PARTNERS", "TRADE_TOP_N")
 
 
 def test_a_fetch_task_retries_six_times_with_a_doubling_wait(monkeypatch):
@@ -136,7 +182,7 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
     assert tries == {"fetch_CAN": ("success", 2), "fetch_MEX": ("failed", 7), "fetch_VIR": ("failed", 1),
                      "merge": ("success", 1), "manifest": ("success", 1), "history": ("success", 1),
                      # The Spark job reads the repository's data/, never a TRADE_DATA_DIR copy, so it steps aside.
-                     "shares": ("skipped", 1)}
+                     "shares": ("skipped", 1), "report": ("success", 1)}
     assert len(calls) == 9 and histories == ["ran"]
     # From tests/data/comtrade_answer.json: 797 purebred breeding horses (unit code 5, a count) weighing
     # 48,389.854 kg, and 4,157,228 kg of other vegetables (unit code 8, kilograms, so quantity equals weight).
@@ -148,3 +194,7 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
     assert rows(data / "comtrade" / "gaps.csv") == [
         {"partner": "MEX", "partner_code": "484", "reason": THROTTLED},
         {"partner": "VIR", "partner_code": "", "reason": "Comtrade's reference list has no current partner code for VIR"}]
+    # No IMF figures in this copy of data/, so the report has Canada's two codes and says why there is no share.
+    assert rows(data / "comtrade" / "coverage_report.csv") == [
+        {"rank": "", "partner": "CAN", "year": "2023", "codes": "2", "comtrade_usd": "12100096", "imf_usd": "",
+         "share": "", "flagged": "", "note": "the IMF has no figure for 2023"}]

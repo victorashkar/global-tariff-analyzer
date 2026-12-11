@@ -1,6 +1,6 @@
 """US imports by 6-digit code for every partner, as an Airflow DAG.
 
-    fetch_<ISO3> (one task per partner) -> merge -> manifest -> history -> shares
+    fetch_<ISO3> (one task per partner, largest US imports first) -> merge -> manifest -> history -> shares -> report
 
 Why one task per partner: the Comtrade preview has no key and throttles hard (HTTP 429, then 403 for some
 minutes). As one loop, the first long refusal would stop every partner after it. As separate tasks, a refused
@@ -14,11 +14,20 @@ partner that failed every retry is written to data/comtrade/gaps.csv with the re
 project in warehouse/ (scripts/warehouse.py). Last, `shares` runs the PySpark jobs of tariffatlas/spark/ (covered
 shares, ordinary rates and their ad valorem equivalents by group, from every partner file); it needs Java 17 or 21, which the Docker
 image of airflow/Dockerfile has. It reads the repository's data/, so it is skipped when TRADE_DATA_DIR
-points elsewhere.
+points elsewhere. `report` then writes data/comtrade/coverage_report.csv: for each partner, the share of the US
+imports the IMF records from it that its Comtrade codes add up to, flagged when they differ by more than 5%.
+
+Order: each fetch task's priority_weight is its partner's place in the IMF's US imports of 2025
+(data/imf/us_imports.csv), largest first, so a run stopped midway has already fetched the partners that matter
+most. Every fetch task is in the Airflow pool `comtrade` (POOL), which has one slot: the throttle counts calls
+from one machine, so no two tasks ask Comtrade at once even if another DAG run or a manual task test starts. The
+pool must exist before a run (`airflow pools set comtrade 1 ...`; the Docker image creates it); max_active_tasks=1
+stays as a second guard.
 
 The steps themselves are plain Python in tariffatlas/trade_refresh.py; `python scripts/refresh.py comtrade`
 runs them in order without Airflow. Environment variables, read when the DAG is parsed:
-TRADE_PARTNERS=CAN,MEX,CHN fetches only those partners (the merge keeps the others' stored CSVs), TRADE_DATA_DIR
+TRADE_PARTNERS=CAN,MEX,CHN fetches only those partners (the merge keeps the others' stored CSVs), TRADE_TOP_N=40
+the 40 largest by 2025 US imports (both together: the union; neither: every partner), TRADE_DATA_DIR
 points at a copy of data/ and TRADE_CACHE_DIR at another answer cache (default .cache/comtrade). TRADE_PAUSE
 (seconds between calls, 5), TRADE_RETRIES (6), TRADE_RETRY_DELAY (120 s) and TRADE_MAX_RETRY_DELAY (1800 s) set
 the throttle pause and the retry waits; unset, they keep those values (trade_refresh.settings).
@@ -42,11 +51,13 @@ from tariffatlas import trade_refresh                                        # n
 DATA = Path(os.environ.get("TRADE_DATA_DIR") or ROOT / "data")
 SETTINGS = trade_refresh.settings(os.environ, ROOT)
 CACHE = SETTINGS["cache"]
-ONLY = {p for p in os.environ.get("TRADE_PARTNERS", "").split(",") if p}
-# Every partner is asked for and merged; TRADE_PARTNERS only limits which ones are fetched in this run, so the
-# stored CSVs of the others are kept and the ones never fetched are listed as gaps.
+# The Airflow pool of the fetch tasks: one slot, one caller of the Comtrade address at a time.
+POOL = "comtrade"
+# Every partner is asked for and merged; TRADE_PARTNERS and TRADE_TOP_N only limit which ones are fetched in this
+# run, so the stored CSVs of the others are kept and the ones never fetched are listed as gaps.
 PARTNERS = trade_refresh.partners(DATA)
-FETCHED = [p for p in PARTNERS if not ONLY or p[0] in ONLY]
+IMPORTS = trade_refresh.recorded(DATA, trade_refresh.RANK_YEAR)
+FETCHED = trade_refresh.choose(PARTNERS, IMPORTS, os.environ)
 
 
 def fetch(iso3, code, pause=trade_refresh.PAUSE):
@@ -84,6 +95,11 @@ def shares():
     spark.run_all()
 
 
+def report():
+    rows = trade_refresh.coverage_report(DATA)
+    return {"partners": len(rows), "flagged": [r["partner"] for r in rows if r["flagged"] == "yes"]}
+
+
 with DAG(
     dag_id="refresh_trade",
     description="US imports by 6-digit code for every partner (UN Comtrade preview), one retrying task each",
@@ -105,11 +121,18 @@ with DAG(
             retry_delay=datetime.timedelta(seconds=SETTINGS["retry_delay"]),
             retry_exponential_backoff=True,
             max_retry_delay=datetime.timedelta(seconds=SETTINGS["max_retry_delay"]),
+            pool=POOL,
+            # The largest partner gets the highest weight; "absolute" keeps the weight as given instead of
+            # adding the weights of the tasks downstream (merge and the rest, the same for every partner).
+            priority_weight=len(FETCHED) - place,
+            weight_rule="absolute",
         )
-        for iso3, code in FETCHED
+        for place, (iso3, code) in enumerate(FETCHED)
     ]
     merged = PythonOperator(task_id="merge", python_callable=merge, trigger_rule="all_done")
     recorded = PythonOperator(task_id="manifest", python_callable=manifest)
     dated = PythonOperator(task_id="history", python_callable=history)
     spark = PythonOperator(task_id="shares", python_callable=shares)
-    fetches >> merged >> recorded >> dated >> spark
+    # After the Spark jobs, and also when they stepped aside for a TRADE_DATA_DIR copy: it reads only the merge.
+    checked = PythonOperator(task_id="report", python_callable=report, trigger_rule="none_failed")
+    fetches >> merged >> recorded >> dated >> spark >> checked

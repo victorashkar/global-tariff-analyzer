@@ -60,7 +60,9 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    Power BI.
 5. `airflow/dags/refresh_trade.py`: an Airflow DAG that fetches US imports by code with one retrying task per
    partner, because the free Comtrade address throttles; the steps are plain Python in `trade_refresh.py`, which
-   `scripts/refresh.py` also runs without Airflow.
+   `scripts/refresh.py` also runs without Airflow. The tasks are weighted by each partner's 2025 US imports (IMF),
+   largest first, share a one-slot pool `comtrade`, and are chosen with `TRADE_PARTNERS` and `TRADE_TOP_N`; a
+   `report` task checks each partner's codes against its IMF total (`coverage_report.csv`).
 6. `tariffatlas/spark/covered_shares.py`: a PySpark job in local mode that turns every partner's trade by code
    into a covered share per WITS product group (`data/comtrade/covered_shares.csv`), joining the lists of notes 50
    and 52 by code prefix; tests hold it to the SQLite query `exempt_trade.sql` to the dollar. In the same Spark
