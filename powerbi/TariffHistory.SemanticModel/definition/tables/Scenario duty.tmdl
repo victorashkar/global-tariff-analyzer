@@ -1,0 +1,33 @@
+/// The What-if parameter of the coverage page: a list duty from 0 to 100 points in steps of 5, chosen with a
+/// slicer, applied to the listed trade in place of the heading's own rate.
+table 'Scenario duty'
+
+	/// The duty chosen on the slicer, 25 points when none or several are chosen.
+	measure 'Scenario duty (points)' = SELECTEDVALUE ( 'Scenario duty'[Scenario duty], 25 )
+		formatString: 0
+		displayFolder: Scenario
+
+	/// The scenario duty spread over all the trade in view: covered share times the duty. One heading only.
+	measure 'Scenario duty, trade-weighted (points)' = DIVIDE ( [Covered share (%)] * [Scenario duty (points)], 100 )
+		formatString: 0.00
+		displayFolder: Scenario
+
+	/// The scenario duty on the listed dollars, before any change in what is bought. One heading only.
+	measure 'Scenario duty on listed trade (USD)' = DIVIDE ( [Covered (USD)] * [Scenario duty (points)], 100 )
+		formatString: #,0
+		displayFolder: Scenario
+
+	column 'Scenario duty'
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: [Value]
+
+		extendedProperty ParameterMetadata =
+				{
+				  "version": 0
+				}
+
+	partition 'Scenario duty' = calculated
+		mode: import
+		source = GENERATESERIES ( 0, 100, 5 )

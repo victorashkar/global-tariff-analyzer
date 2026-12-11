@@ -1,0 +1,242 @@
+/// Per product-list heading, partner and WITS product group: the partner's US imports and the dollars the heading's list names, kept by the date of the inputs (as_of) in data/history/ (dbt mart scenario_list_coverage).
+table scenario_list_coverage
+
+	/// The as_of date the coverage measures read: the latest one on or before the refresh date chosen in
+	/// tableau_refreshes, or the latest of all when none is chosen. Ignores every other filter, so all groups and
+	/// headings are read on the same date.
+	measure 'Coverage date' =
+			VAR EndRefresh =
+				IF (
+					ISFILTERED ( tableau_refreshes[refreshed_on] ),
+					MAX ( tableau_refreshes[refreshed_on] ),
+					DATE ( 9999, 12, 31 )
+				)
+			RETURN
+				CALCULATE (
+					MAX ( scenario_list_coverage[as_of] ),
+					REMOVEFILTERS ( scenario_list_coverage ),
+					scenario_list_coverage[as_of] <= EndRefresh
+				)
+		formatString: yyyy-mm-dd
+		displayFolder: Coverage
+
+	/// US imports from the partners in view, in the groups in view, on the coverage date. One heading only: each
+	/// heading's rows repeat the group's imports.
+	measure 'Imports (USD)' =
+			VAR AsOf = [Coverage date]
+			RETURN
+				IF (
+					HASONEVALUE ( scenario_list_coverage[heading] ),
+					CALCULATE ( SUM ( scenario_list_coverage[imports_usd] ), scenario_list_coverage[as_of] = AsOf )
+				)
+		formatString: #,0
+		displayFolder: Coverage
+
+	/// Dollars of those imports whose codes the heading's list names, on the coverage date. One heading only.
+	measure 'Covered (USD)' =
+			VAR AsOf = [Coverage date]
+			RETURN
+				IF (
+					HASONEVALUE ( scenario_list_coverage[heading] ),
+					CALCULATE ( SUM ( scenario_list_coverage[covered_usd] ), scenario_list_coverage[as_of] = AsOf )
+				)
+		formatString: #,0
+		displayFolder: Coverage
+
+	/// Trade-weighted covered share, in percent: the dollars on the list over the dollars imported, both summed
+	/// over everything in view. Never an average of the groups' shares, which would count a group of $1 million
+	/// like one of $100 billion.
+	measure 'Covered share (%)' = DIVIDE ( [Covered (USD)], [Imports (USD)] ) * 100
+		formatString: 0.00
+		displayFolder: Coverage
+
+	/// The heading's duty spread over all the trade in view, in points: covered dollars times the heading's points
+	/// over imports, counting a heading only while it is in force. One heading only; adding headings would count
+	/// a good on two lists twice.
+	measure 'Listed duty (points)' =
+			VAR AsOf = [Coverage date]
+			RETURN
+				IF (
+					HASONEVALUE ( scenario_list_coverage[heading] ),
+					DIVIDE (
+						CALCULATE (
+							SUMX (
+								FILTER ( scenario_list_coverage, scenario_list_coverage[status] = "in force" ),
+								scenario_list_coverage[covered_usd] * scenario_list_coverage[points]
+							),
+							scenario_list_coverage[as_of] = AsOf
+						),
+						CALCULATE ( SUM ( scenario_list_coverage[imports_usd] ), scenario_list_coverage[as_of] = AsOf )
+					)
+				)
+		formatString: 0.00
+		displayFolder: Coverage
+
+	/// Listed duty (points) on the coverage date minus the same on the coverage date of the earlier refresh: the
+	/// one chosen in 'Compare from', or else the refresh before the one in view. A heading with no row on a date
+	/// counts 0 there. BLANK when the earlier date has no coverage recorded.
+	measure 'Listed duty change (points)' =
+			VAR EndRefresh = MAX ( tableau_refreshes[refreshed_on] )
+			VAR StartRefresh =
+				IF (
+					HASONEVALUE ( 'Compare from'[Compare from] ),
+					VALUES ( 'Compare from'[Compare from] ),
+					CALCULATE (
+						MAX ( tableau_refreshes[refreshed_on] ),
+						REMOVEFILTERS ( tableau_refreshes ),
+						tableau_refreshes[refreshed_on] < EndRefresh
+					)
+				)
+			VAR EndAsOf = [Coverage date]
+			VAR StartAsOf =
+				CALCULATE (
+					MAX ( scenario_list_coverage[as_of] ),
+					REMOVEFILTERS ( scenario_list_coverage ),
+					scenario_list_coverage[as_of] <= StartRefresh
+				)
+			VAR AtEnd =
+				DIVIDE (
+					CALCULATE (
+						SUMX (
+							FILTER ( scenario_list_coverage, scenario_list_coverage[status] = "in force" ),
+							scenario_list_coverage[covered_usd] * scenario_list_coverage[points]
+						),
+						scenario_list_coverage[as_of] = EndAsOf
+					),
+					CALCULATE ( SUM ( scenario_list_coverage[imports_usd] ), scenario_list_coverage[as_of] = EndAsOf )
+				) + 0
+			VAR AtStart =
+				DIVIDE (
+					CALCULATE (
+						SUMX (
+							FILTER ( scenario_list_coverage, scenario_list_coverage[status] = "in force" ),
+							scenario_list_coverage[covered_usd] * scenario_list_coverage[points]
+						),
+						scenario_list_coverage[as_of] = StartAsOf
+					),
+					CALCULATE ( SUM ( scenario_list_coverage[imports_usd] ), scenario_list_coverage[as_of] = StartAsOf )
+				) + 0
+			RETURN
+				IF (
+					HASONEVALUE ( scenario_list_coverage[heading] )
+						&& NOT ISBLANK ( StartRefresh )
+						&& NOT ISBLANK ( StartAsOf ),
+					AtEnd - AtStart
+				)
+		formatString: +0.00;-0.00;0.00
+		displayFolder: What changed
+
+	/// Of the headings in view, the one whose listed duty moved most since the earlier refresh, with the move:
+	/// "9903.88.15 (-3.75 points)". Ties go to the lower heading number. BLANK when nothing moved.
+	measure 'Heading behind the change' =
+			VAR Moves =
+				FILTER (
+					ADDCOLUMNS ( VALUES ( scenario_list_coverage[heading] ), "@move", [Listed duty change (points)] ),
+					NOT ISBLANK ( [@move] ) && [@move] <> 0
+				)
+			VAR Largest = TOPN ( 1, Moves, ABS ( [@move] ), DESC, scenario_list_coverage[heading], ASC )
+			RETURN
+				MAXX ( Largest, scenario_list_coverage[heading] & " (" & FORMAT ( [@move], "+0.00;-0.00" ) & " points)" )
+		displayFolder: What changed
+
+	column as_of
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: as_of
+
+	column heading
+		dataType: string
+		summarizeBy: none
+		sourceColumn: heading
+
+	column list_key
+		dataType: string
+		summarizeBy: none
+		sourceColumn: list_key
+
+	column note
+		dataType: string
+		summarizeBy: none
+		sourceColumn: note
+
+	column subdivision
+		dataType: string
+		summarizeBy: none
+		sourceColumn: subdivision
+
+	column what
+		dataType: string
+		summarizeBy: none
+		sourceColumn: what
+
+	column program_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: program_id
+
+	column program_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: program_name
+
+	column status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: status
+
+	column rate_kind
+		dataType: string
+		summarizeBy: none
+		sourceColumn: rate_kind
+
+	column points
+		dataType: double
+		summarizeBy: none
+		sourceColumn: points
+
+	column partner
+		dataType: string
+		summarizeBy: none
+		sourceColumn: partner
+
+	column year
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: year
+
+	column product_group
+		dataType: string
+		summarizeBy: none
+		sourceColumn: product_group
+
+	column imports_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: imports_usd
+
+	column covered_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: covered_usd
+
+	column covered_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: covered_share
+
+	column codes_named
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: codes_named
+
+	partition scenario_list_coverage = m
+		mode: import
+		source =
+				let
+				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "history\scenario_list_coverage.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
+				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "SCENARIO_LIST_COVERAGE", Kind = "Table"]}[Data], Text.Lower),
+				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
+				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"heading", type text}, {"list_key", type text}, {"note", type text}, {"subdivision", type text}, {"what", type text}, {"program_id", type text}, {"program_name", type text}, {"status", type text}, {"rate_kind", type text}, {"points", type number}, {"partner", type text}, {"year", Int64.Type}, {"product_group", type text}, {"imports_usd", type number}, {"covered_usd", type number}, {"covered_share", type number}, {"codes_named", Int64.Type}}, "en-US")
+				in
+				    Typed

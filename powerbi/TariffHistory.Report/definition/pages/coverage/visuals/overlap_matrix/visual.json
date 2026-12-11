@@ -1,0 +1,119 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "overlap_matrix",
+  "position": {
+    "x": 16,
+    "y": 488,
+    "z": 0,
+    "width": 1248,
+    "height": 216,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "pivotTable",
+    "query": {
+      "queryState": {
+        "Rows": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "list_pair_overlap"
+                    }
+                  },
+                  "Property": "heading_a"
+                }
+              },
+              "queryRef": "list_pair_overlap.heading_a"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "list_pair_overlap"
+                    }
+                  },
+                  "Property": "heading_b"
+                }
+              },
+              "queryRef": "list_pair_overlap.heading_b"
+            }
+          ]
+        },
+        "Columns": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "tableau_product_groups"
+                    }
+                  },
+                  "Property": "product_group"
+                }
+              },
+              "queryRef": "tableau_product_groups.product_group"
+            }
+          ]
+        },
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "list_pair_overlap"
+                    }
+                  },
+                  "Property": "Overlap share of imports (%)"
+                }
+              },
+              "queryRef": "list_pair_overlap.Overlap share of imports (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "list_pair_overlap"
+                    }
+                  },
+                  "Property": "Overlap share of list A (%)"
+                }
+              },
+              "queryRef": "list_pair_overlap.Overlap share of list A (%)"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Two lists at once: trade on both, % of imports and % of list A'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

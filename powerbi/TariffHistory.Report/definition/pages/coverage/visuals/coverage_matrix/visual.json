@@ -1,0 +1,93 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "coverage_matrix",
+  "position": {
+    "x": 16,
+    "y": 112,
+    "z": 0,
+    "width": 616,
+    "height": 360,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "pivotTable",
+    "query": {
+      "queryState": {
+        "Rows": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "tableau_product_groups"
+                    }
+                  },
+                  "Property": "product_group"
+                }
+              },
+              "queryRef": "tableau_product_groups.product_group"
+            }
+          ]
+        },
+        "Columns": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "scenario_list_coverage"
+                    }
+                  },
+                  "Property": "heading"
+                }
+              },
+              "queryRef": "scenario_list_coverage.heading"
+            }
+          ]
+        },
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "scenario_list_coverage"
+                    }
+                  },
+                  "Property": "Covered share (%)"
+                }
+              },
+              "queryRef": "scenario_list_coverage.Covered share (%)"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Covered share of each group''s US imports, %, dollar-weighted'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

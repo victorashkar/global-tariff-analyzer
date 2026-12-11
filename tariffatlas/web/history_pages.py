@@ -1,8 +1,11 @@
 """What changed in the stored schedule between two dates, from the dated history in data/history/."""
+import io
+import zipfile
+
 from flask import Blueprint, Response, abort, render_template, request, send_file
 
 from .. import history
-from ..paths import DATA
+from ..paths import DATA, ROOT
 from .csvfile import csv_response
 
 SHOWN = 300
@@ -10,6 +13,12 @@ FEDERAL_REGISTER = "https://www.federalregister.gov/d/"
 # The Tableau extract of the history and its workbook, written by scripts/refresh.py (scripts/tableau_extract.py).
 TABLEAU = DATA / "tableau"
 TABLEAU_FILES = {"tariff_history.hyper": "application/octet-stream", "tariff_history.twb": "application/xml"}
+# The Power BI project (powerbi/) and the CSV files its model reads, written by scripts/warehouse.py. The download
+# keeps the repository's layout, so that the model's DataFolder parameter is the unpacked data folder.
+POWERBI = ROOT / "powerbi"
+POWERBI_ZIP = "tariff_history_powerbi.zip"
+POWERBI_DATA = [DATA / "powerbi", DATA / "history" / "scenario_list_coverage.csv",
+                DATA / "history" / "list_pair_overlap.csv"]
 PART_NAMES = {"chapter 99": "Chapter 99 headings", "ordinary": "Ordinary rates, chapters 1 to 97"}
 
 
@@ -57,6 +66,7 @@ def history_pages(store):
         return render_template("changes.html", start=start, end=end, changes=changes[:SHOWN], total=len(changes),
                                shown=SHOWN, kinds=kinds, parts=parts, error=error,
                                tableau=(TABLEAU / "tariff_history.hyper").exists(),
+                               powerbi=(POWERBI / "TariffHistory.pbip").exists(),
                                links={c.documents: document_links(store, c.document_numbers) for c in changes[:SHOWN]})
 
     @pages.get("/export/changes.csv")
@@ -70,6 +80,13 @@ def history_pages(store):
         return csv_response("changes_%s_%s.csv" % (start, end), ["start_date", "end_date", *history.COLUMNS,
                                                                 "document_urls"], rows)
 
+    @pages.get("/download/" + POWERBI_ZIP)
+    def powerbi_project():
+        if not (POWERBI / "TariffHistory.pbip").exists():
+            abort(404)
+        return send_file(io.BytesIO(powerbi_zip()), mimetype="application/zip", as_attachment=True,
+                         download_name=POWERBI_ZIP)
+
     @pages.get("/download/<name>")
     def tableau_file(name):
         if name not in TABLEAU_FILES or not (TABLEAU / name).exists():
@@ -77,3 +94,22 @@ def history_pages(store):
         return send_file(TABLEAU / name, mimetype=TABLEAU_FILES[name], as_attachment=True, download_name=name)
 
     return pages
+
+
+def powerbi_files():
+    """[(path in the zip, file)] of the Power BI project and the CSV files its model reads, in a fixed order."""
+    files = sorted(p for p in POWERBI.rglob("*") if p.is_file() and ".pbi" not in p.parts)
+    for place in POWERBI_DATA:
+        files += sorted(place.glob("*.csv")) if place.is_dir() else [place]
+    return [(path.relative_to(ROOT).as_posix(), path) for path in files if path.exists()]
+
+
+def powerbi_zip():
+    """The zip of powerbi_files(), with a fixed date on every entry so that the same files give the same bytes."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, path in powerbi_files():
+            entry = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(entry, path.read_bytes())
+    return out.getvalue()

@@ -1,0 +1,137 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "scenario_table",
+  "position": {
+    "x": 648,
+    "y": 112,
+    "z": 0,
+    "width": 616,
+    "height": 360,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "tableau_product_groups"
+                    }
+                  },
+                  "Property": "product_group"
+                }
+              },
+              "queryRef": "tableau_product_groups.product_group"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "scenario_list_coverage"
+                    }
+                  },
+                  "Property": "heading"
+                }
+              },
+              "queryRef": "scenario_list_coverage.heading"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "scenario_list_coverage"
+                    }
+                  },
+                  "Property": "Imports (USD)"
+                }
+              },
+              "queryRef": "scenario_list_coverage.Imports (USD)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "scenario_list_coverage"
+                    }
+                  },
+                  "Property": "Covered (USD)"
+                }
+              },
+              "queryRef": "scenario_list_coverage.Covered (USD)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "scenario_list_coverage"
+                    }
+                  },
+                  "Property": "Listed duty (points)"
+                }
+              },
+              "queryRef": "scenario_list_coverage.Listed duty (points)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenario duty"
+                    }
+                  },
+                  "Property": "Scenario duty, trade-weighted (points)"
+                }
+              },
+              "queryRef": "Scenario duty.Scenario duty, trade-weighted (points)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scenario duty"
+                    }
+                  },
+                  "Property": "Scenario duty on listed trade (USD)"
+                }
+              },
+              "queryRef": "Scenario duty.Scenario duty on listed trade (USD)"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'The heading''s duty and the scenario duty on the listed trade'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

@@ -1,0 +1,64 @@
+/// Dimension: one row per refresh date, with the chapter 99 headings and ordinary lines added and ended on it (dbt model tableau_refreshes).
+table tableau_refreshes
+
+	/// Chapter 99 headings first seen on the refresh dates in view; BLANK on the first recorded date.
+	measure 'Headings added' = SUM ( tableau_refreshes[headings_added] )
+		formatString: 0
+		displayFolder: What changed
+
+	/// Chapter 99 headings whose last period ended on the refresh dates in view.
+	measure 'Headings ended' = SUM ( tableau_refreshes[headings_ended] )
+		formatString: 0
+		displayFolder: What changed
+
+	column refreshed_on
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: refreshed_on
+
+	column is_first_record
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_first_record
+
+	column headings_in_schedule
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: headings_in_schedule
+
+	column headings_added
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: headings_added
+
+	column headings_ended
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: headings_ended
+
+	column ordinary_lines_in_schedule
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: ordinary_lines_in_schedule
+
+	column ordinary_lines_added
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: ordinary_lines_added
+
+	column ordinary_lines_ended
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: ordinary_lines_ended
+
+	partition tableau_refreshes = m
+		mode: import
+		source =
+				let
+				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "powerbi\tableau_refreshes.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
+				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "TABLEAU_REFRESHES", Kind = "Table"]}[Data], Text.Lower),
+				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
+				    Typed = Table.TransformColumnTypes(Raw, {{"refreshed_on", type date}, {"is_first_record", type logical}, {"headings_in_schedule", Int64.Type}, {"headings_added", Int64.Type}, {"headings_ended", Int64.Type}, {"ordinary_lines_in_schedule", Int64.Type}, {"ordinary_lines_added", Int64.Type}, {"ordinary_lines_ended", Int64.Type}}, "en-US")
+				in
+				    Typed

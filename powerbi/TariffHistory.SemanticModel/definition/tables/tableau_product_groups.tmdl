@@ -1,0 +1,33 @@
+/// Dimension: every WITS product group, with how WITS cuts the trade into it (dbt model tableau_product_groups).
+table tableau_product_groups
+
+	column product_group
+		dataType: string
+		summarizeBy: none
+		sourceColumn: product_group
+
+	column group_kind
+		dataType: string
+		summarizeBy: none
+		sourceColumn: group_kind
+
+	column first_chapter
+		dataType: string
+		summarizeBy: none
+		sourceColumn: first_chapter
+
+	column last_chapter
+		dataType: string
+		summarizeBy: none
+		sourceColumn: last_chapter
+
+	partition tableau_product_groups = m
+		mode: import
+		source =
+				let
+				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "powerbi\tableau_product_groups.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
+				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "TABLEAU_PRODUCT_GROUPS", Kind = "Table"]}[Data], Text.Lower),
+				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
+				    Typed = Table.TransformColumnTypes(Raw, {{"product_group", type text}, {"group_kind", type text}, {"first_chapter", type text}, {"last_chapter", type text}}, "en-US")
+				in
+				    Typed
