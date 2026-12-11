@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The library of kept shipment versions: its columns and two views, as a PnP provisioning template.
+     Apply with PnP PowerShell: Invoke-PnPSiteTemplate -Path sharepoint/provisioning.xml
+     Written for tariffatlas/customs/sharepoint.py (tests check the columns match what it writes); never applied to a real site. -->
+<pnp:Provisioning xmlns:pnp="http://schemas.dev.office.com/PnP/2022/09/ProvisioningSchema">
+  <pnp:Preferences Generator="hand-written" />
+  <pnp:Templates ID="KEPT-SHIPMENT-VERSIONS-CONTAINER">
+    <pnp:ProvisioningTemplate ID="KEPT-SHIPMENT-VERSIONS" Version="1" Scope="RootSite">
+      <pnp:SiteFields>
+        <Field ID="{f7196f27-78da-4d42-9427-fd297af34179}" Name="EntryDate" StaticName="EntryDate" DisplayName="Entry date" Type="DateTime" Format="DateOnly" Group="Kept shipment versions" Description="The date the goods are, or are to be, entered, given when the version is published." />
+        <Field ID="{ee2eac18-9620-4039-8f15-d19f87708a5b}" Name="Origin" StaticName="Origin" DisplayName="Origin" Type="Text" MaxLength="255" Group="Kept shipment versions" Description="Country of origin, ISO 3166 alpha-3." />
+        <Field ID="{4bcf2b44-be2d-4ae1-9e08-4f08022de0ae}" Name="HTSCode" StaticName="HTSCode" DisplayName="HTS code" Type="Text" MaxLength="255" Group="Kept shipment versions" Description="The HTS code looked up for the kept version; blank when only a rate was typed." />
+        <Field ID="{cd557ada-6fa7-46bc-9f34-fd129b1e868f}" Name="TotalDuty" StaticName="TotalDuty" DisplayName="Total duty and fees (USD)" Type="Currency" LCID="1033" Decimals="2" Group="Kept shipment versions" Description="Duty, deposits and fees owed on the stored data the version was worked out on." />
+        <Field ID="{50c3451a-238b-4b17-a9f8-6565376dcfce}" Name="ScheduleDate" StaticName="ScheduleDate" DisplayName="Schedule date" Type="DateTime" Format="DateOnly" Group="Kept shipment versions" Description="Date of the stored tariff schedule the version was worked out on (kept_on in the page link)." />
+        <Field ID="{e9dc101e-a6d4-4473-bb0e-7a62b4e1d699}" Name="KeptVersionId" StaticName="KeptVersionId" DisplayName="Kept version id" Type="Text" MaxLength="255" Group="Kept shipment versions" Description="First 12 hex digits of SHA-256 of the kept inputs and the schedule date; the workbook and the brief of one version share it." />
+        <Field ID="{b1de7a37-78ce-4529-86c3-c8def7590559}" Name="KeptLink" StaticName="KeptLink" DisplayName="Kept inputs" Type="Note" NumLines="4" RichText="FALSE" UnlimitedLengthInDocumentLibrary="TRUE" Group="Kept shipment versions" Description="The kept inputs as the shipment page's link query; the review works them out again from here." />
+        <Field ID="{d1ad6a03-e156-4c0e-a1ab-f120d09cb318}" Name="Document" StaticName="Document" DisplayName="Document" Type="Choice" FillInChoice="FALSE" Group="Kept shipment versions" Description="Which file of the kept version this is.">
+          <Default>Excel workbook</Default>
+          <CHOICES>
+            <CHOICE>Excel workbook</CHOICE>
+            <CHOICE>PowerPoint brief</CHOICE>
+          </CHOICES>
+        </Field>
+        <Field ID="{a523a2b2-8c2b-4608-844a-fd75cca22cf1}" Name="ChangedSinceKept" StaticName="ChangedSinceKept" DisplayName="Changed since kept" Type="Choice" FillInChoice="FALSE" CustomFormatter="{&quot;$schema&quot;:&quot;https://developer.microsoft.com/json-schemas/sp/v2/column-formatting.schema.json&quot;,&quot;elmType&quot;:&quot;div&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;=if(@currentField == 'Changed', 'sp-field-severity--severeWarning', if(@currentField == 'Not changed', 'sp-field-severity--good', ''))&quot;,&quot;title&quot;:&quot;[$ChangeNote]&quot;},&quot;children&quot;:[{&quot;elmType&quot;:&quot;span&quot;,&quot;style&quot;:{&quot;display&quot;:&quot;inline-block&quot;,&quot;padding&quot;:&quot;0 4px&quot;},&quot;attributes&quot;:{&quot;iconName&quot;:&quot;=if(@currentField == 'Changed', 'Warning', if(@currentField == 'Not changed', 'CheckMark', ''))&quot;}},{&quot;elmType&quot;:&quot;span&quot;,&quot;txtContent&quot;:&quot;@currentField&quot;}]}" Group="Kept shipment versions" Description="Set by the review: Changed when today's stored schedule gives another total or records a change that can move this duty.">
+          <Default>Not changed</Default>
+          <CHOICES>
+            <CHOICE>Not changed</CHOICE>
+            <CHOICE>Changed</CHOICE>
+          </CHOICES>
+        </Field>
+        <Field ID="{eab4ba5f-8d2f-410e-b250-a1a1fb00d5f8}" Name="ChangeNote" StaticName="ChangeNote" DisplayName="What changed" Type="Note" NumLines="4" RichText="FALSE" UnlimitedLengthInDocumentLibrary="TRUE" Group="Kept shipment versions" Description="Set by the review: what changed, in one line." />
+      </pnp:SiteFields>
+      <pnp:Lists>
+        <pnp:ListInstance Title="Kept shipment versions" Description="Excel workbooks and PowerPoint briefs of kept shipment versions, with the stored schedule each was worked out on." TemplateType="101" Url="KeptShipmentVersions" EnableVersioning="true" MaxVersionLimit="50" OnQuickLaunch="true" RemoveExistingContentTypes="false">
+          <pnp:Views RemoveExistingViews="false">
+            <View DisplayName="All kept versions" DefaultView="TRUE" Type="HTML" Paged="TRUE" Scope="Recursive">
+              <ViewFields>
+                <FieldRef Name="DocIcon" />
+                <FieldRef Name="LinkFilename" />
+                <FieldRef Name="ChangedSinceKept" />
+                <FieldRef Name="Origin" />
+                <FieldRef Name="HTSCode" />
+                <FieldRef Name="EntryDate" />
+                <FieldRef Name="ScheduleDate" />
+                <FieldRef Name="TotalDuty" />
+                <FieldRef Name="Document" />
+                <FieldRef Name="ChangeNote" />
+              </ViewFields>
+              <Query><OrderBy><FieldRef Name="ScheduleDate" Ascending="FALSE" /></OrderBy></Query>
+              <RowLimit Paged="TRUE">100</RowLimit>
+            </View>
+            <View DisplayName="Changed since kept" Type="HTML" Paged="TRUE" Scope="Recursive">
+              <ViewFields>
+                <FieldRef Name="DocIcon" />
+                <FieldRef Name="LinkFilename" />
+                <FieldRef Name="ChangedSinceKept" />
+                <FieldRef Name="Origin" />
+                <FieldRef Name="HTSCode" />
+                <FieldRef Name="EntryDate" />
+                <FieldRef Name="ScheduleDate" />
+                <FieldRef Name="TotalDuty" />
+                <FieldRef Name="Document" />
+                <FieldRef Name="ChangeNote" />
+              </ViewFields>
+              <Query><Where><Eq><FieldRef Name="ChangedSinceKept" /><Value Type="Choice">Changed</Value></Eq></Where><OrderBy><FieldRef Name="ScheduleDate" /></OrderBy></Query>
+              <RowLimit Paged="TRUE">100</RowLimit>
+            </View>
+          </pnp:Views>
+          <pnp:FieldRefs>
+            <pnp:FieldRef ID="f7196f27-78da-4d42-9427-fd297af34179" Name="EntryDate" />
+            <pnp:FieldRef ID="ee2eac18-9620-4039-8f15-d19f87708a5b" Name="Origin" />
+            <pnp:FieldRef ID="4bcf2b44-be2d-4ae1-9e08-4f08022de0ae" Name="HTSCode" />
+            <pnp:FieldRef ID="cd557ada-6fa7-46bc-9f34-fd129b1e868f" Name="TotalDuty" />
+            <pnp:FieldRef ID="50c3451a-238b-4b17-a9f8-6565376dcfce" Name="ScheduleDate" />
+            <pnp:FieldRef ID="e9dc101e-a6d4-4473-bb0e-7a62b4e1d699" Name="KeptVersionId" />
+            <pnp:FieldRef ID="b1de7a37-78ce-4529-86c3-c8def7590559" Name="KeptLink" />
+            <pnp:FieldRef ID="d1ad6a03-e156-4c0e-a1ab-f120d09cb318" Name="Document" />
+            <pnp:FieldRef ID="a523a2b2-8c2b-4608-844a-fd75cca22cf1" Name="ChangedSinceKept" />
+            <pnp:FieldRef ID="eab4ba5f-8d2f-410e-b250-a1a1fb00d5f8" Name="ChangeNote" />
+          </pnp:FieldRefs>
+        </pnp:ListInstance>
+      </pnp:Lists>
+    </pnp:ProvisioningTemplate>
+  </pnp:Templates>
+</pnp:Provisioning>

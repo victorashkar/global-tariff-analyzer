@@ -1,7 +1,10 @@
 """Puts the pages together. Every figure on a page comes from the store with its citation."""
+import os
+
 from flask import Flask, render_template
 
 from .. import analysis
+from ..customs.sharepoint import library_link
 from ..news import NewsDesk
 from ..sources.french import NAMES
 from ..store import default_store
@@ -22,16 +25,19 @@ from .terms_pages import terms_pages
 MAX_UPLOAD_BYTES = 1_000_000
 
 
-def create_app(store=None, news=None):
+def create_app(store=None, news=None, environ=None):
+    """environ: where settings are read (the process environment by default); only the SharePoint library's
+    address is read from it here."""
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
     app.jinja_env.filters.update(money=formatting.money, dollars=formatting.dollars, pct=formatting.pct,
                                  fixed=formatting.fixed, day=formatting.day_text)
     app.jinja_env.globals.update(industry_names=NAMES, disclaimer=analysis.DISCLAIMER)
     store = store or default_store()
-    for build in (map_pages, country_pages, comparison_pages, customs_pages, diversion_pages, structure_pages,
+    for build in (map_pages, country_pages, comparison_pages, diversion_pages, structure_pages,
                   market_pages, recorded_pages, history_pages):
         app.register_blueprint(build(store))
+    app.register_blueprint(customs_pages(store, library_link(os.environ if environ is None else environ)))
     app.register_blueprint(origin_pages(store))
     app.register_blueprint(terms_pages())
     app.register_blueprint(reference_pages(store, news or NewsDesk()))
