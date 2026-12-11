@@ -113,13 +113,7 @@ def schedule_changes(store, kept_on, result):
         since = history.read_date(kept_on, "date the version was kept")
     except history.DateError as exc:
         return None, [], str(exc)
-    dates = store.history.dates()
-    if not dates or since >= dates[-1]:
-        return since, [], None
-    codes = {step.label.split(",")[0] for step in result.steps if step.part == "chapter 99"}
-    if result.entry.schedule is not None:
-        codes |= {result.entry.schedule.line.htsno, result.entry.schedule.rate_line.htsno}
-    return since, history.touching(store.history.changes_between(since, dates[-1]), codes, result.entry.origin), None
+    return since, versions.schedule_changes(store.history, since, result), None
 
 
 def nearby_lines(store, result):
@@ -141,7 +135,9 @@ def origin_chart(store, rows):
     return charts.bars("Duty paid by origin", [(store.name(r["origin"]), r["duty"]) for r in rows], dollars)
 
 
-def customs_pages(store):
+def customs_pages(store, library=None):
+    """library: the address of the team's SharePoint library of kept versions, shown beside "Keep this version";
+    None keeps versions in the link only."""
     pages = Blueprint("customs", __name__)
 
     @pages.context_processor
@@ -149,7 +145,7 @@ def customs_pages(store):
         return {"terms": valuation.TERMS, "transport": fees.TRANSPORT, "entry_types": fees.ENTRY_TYPES,
                 "filings": fees.FILING, "conveyances": fees.CONVEYANCES, "carrier_fees": fees.CARRIER_FEES,
                 "kinds": drawback.KINDS, "drawback_law": drawback.LAW, "adcvd_search": adcvd.SEARCH_PAGE, "amounts": AMOUNTS, "schedule": fees.FISCAL_2027,
-                "store": store}
+                "store": store, "library": library}
 
     def headings_for(origin):
         """Product lists, exceptions and the two-headings choice offered for one origin."""
