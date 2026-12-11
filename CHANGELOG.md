@@ -4,6 +4,13 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- A shipment can bear the arrival fees of a commercial aircraft ($320.61 to APHIS) and of a Great Lakes or Cascadia
+  vessel ($862.54 instead of $3,059.61), and CBP's own user fee on the arrival of a vessel ($604.47, at most $8,237.06
+  a calendar year, so the 14th arrival pays $378.95 and later ones nothing), a truck ($7.60) or a railroad car
+  ($11.41), up to $138.32 a year once prepaid. A new choice, `carrier_fees` (aphis, cbp or both), says which fees the
+  carrier passes on; rows of a file on one arrival pay each once. The Excel workbooks gain a Fees sheet with every
+  fee as a named input, its payer and its rule, including the air and cruise passenger fees ($3.98 and $1.34) that
+  are never charged to an entry; the PowerPoint brief charts the CBP fee and says in its notes who pays each.
 - Seventeen more product lists can be added to a country scenario: section 232 softwood timber, upholstered
   furniture, kitchen cabinets, medium and heavy trucks, buses, truck parts, semiconductors and patented medicines
   (US notes 37 to 40), and the 2024 section 301 increases on China of US note 31 (solar, electric vehicles and
