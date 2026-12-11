@@ -156,7 +156,26 @@ def test_an_ocean_entry_that_bears_the_vessel_fee(store):
     assert amounts(result)["APHIS agricultural inspection fee"] == 3059.61
     assert [s.per for s in result.steps if s.label.startswith("APHIS")] == ["arrival"]
     assert result.owed == pytest.approx(11045.31)
-    assert not any("carrier pays it" in n for n in result.notes)
+    assert not any("APHIS charges" in n for n in result.notes)
+    assert any(n.startswith("CBP also charges the vessel a user fee of $604.47 an arrival") for n in result.notes)
+
+
+def test_both_arrival_fees_of_a_vessel_add_cbps_fee_to_the_worksheet(store):
+    """11,045.31 + CBP's 604.47 (19 CFR 24.22(b)(1)(i), CBP Dec. 26-14) = 11,649.78; only CBP's: 7,985.70 + 604.47."""
+    both = assess(store, entry(conveyance="vessel", carrier_fees="both"))
+    assert amounts(both)["CBP user fee"] == 604.47 and both.owed == pytest.approx(11649.78)
+    assert not any("also charges" in n for n in both.notes)
+    alone = assess(store, entry(conveyance="vessel", carrier_fees="cbp"))
+    assert "APHIS agricultural inspection fee" not in amounts(alone) and alone.owed == pytest.approx(8590.17)
+    assert any(n.startswith("APHIS also charges the vessel an inspection fee of $3,059.61") for n in alone.notes)
+
+
+def test_an_entry_left_to_the_carrier_names_both_agencies_fees(store):
+    (note,) = [n for n in assess(store, entry()).notes if "APHIS charges" in n]
+    assert "$3,059.61 a vessel; $862.54 a Great Lakes or Cascadia vessel" in note
+    assert "CBP charges its own user fee too ($604.47 a vessel, up to a yearly limit)" in note
+    (note,) = [n for n in assess(store, entry(transport="air")).notes if "APHIS charges" in n]
+    assert "$320.61 a aircraft" not in note and "$320.61 an aircraft" in note and "CBP charges" not in note
 
 
 def test_a_manual_formal_entry_shows_the_surcharge_as_its_own_line(store):
@@ -195,7 +214,10 @@ def test_food_shows_the_prior_notice_step_and_owes_nothing_more(store):
     ({"conveyance": "vessel", "prepaid": True}, "Only a truck"),
     ({"filing": "fax"}, "filing method"),
     ({"filing": "manual", "entry_type": "informal automated"}, "filed electronically"),
-    ({"transport": "land", "conveyance": "truck", "crossing": 0}, "crossing")])
+    ({"transport": "land", "conveyance": "truck", "crossing": 0}, "crossing"),
+    ({"transport": "air", "conveyance": "aircraft", "carrier_fees": "both"}, "no fee on the arrival"),
+    ({"conveyance": "lakes vessel", "prepaid": True}, "Only a truck"),
+    ({"conveyance": "vessel", "carrier_fees": "all"}, "arrival fees passed on")])
 def test_contradictory_fee_inputs_are_refused(fields, message):
     with pytest.raises(EntryError, match=message):
         entry(**fields)

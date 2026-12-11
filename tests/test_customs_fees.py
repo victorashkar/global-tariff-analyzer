@@ -84,3 +84,59 @@ def test_half_a_cent_is_rounded_up_as_a_spreadsheet_does():
     assert fees.cents(25293 * 12.5 / 100) == 3161.63
     assert fees.cents(3161.6249999999995) == 3161.63
     assert fees.cents(3161.624) == 3161.62
+
+
+# -- the APHIS fees added for fiscal 2027 and CBP's own fees on carriers (19 CFR 24.22) --------------------------
+
+def test_an_aircraft_and_a_great_lakes_vessel_pay_their_own_aphis_fee_on_every_arrival():
+    """7 CFR 354.3(e)(1) table 5 and (b)(3) table 2, rows of 1 October 2026: 320.61 and 862.54, no yearly limit."""
+    assert fees.inspection("aircraft") == fees.inspection("aircraft", crossing=300) == 320.61
+    assert fees.inspection("lakes vessel") == fees.inspection("lakes vessel", crossing=40) == 862.54
+    for conveyance in ("aircraft", "lakes vessel"):
+        with pytest.raises(fees.FeeError, match="cannot be prepaid"):
+            fees.inspection(conveyance, prepaid=True)
+
+
+@pytest.mark.parametrize("kind,passengers,fee", [
+    ("air", 1, 3.98), ("air", 150, 597.00),               # 150 x 3.98, table 6
+    ("cruise", 1, 1.34), ("cruise", 2000, 2680.00)])      # 2,000 x 1.34, table 7
+def test_the_passenger_fees_are_per_passenger(kind, passengers, fee):
+    assert fees.passenger_inspection(kind, passengers) == fee
+
+
+@pytest.mark.parametrize("arrival,fee", [
+    (1, 604.47),
+    (13, 604.47),     # 8,237.06 - 12 x 604.47 = 983.42 still left
+    (14, 378.95),     # 8,237.06 - 13 x 604.47 = 8,237.06 - 7,858.11 = 378.95 left
+    (15, 0.00)])      # the calendar year's limit is reached
+def test_cbp_charges_a_vessel_until_its_yearly_limit(arrival, fee):
+    """CBP Dec. 26-14 table 1: 604.47 an arrival, at most 8,237.06 a calendar year (19 CFR 24.22(b)(1)(ii)).
+    The limit needs no prepayment."""
+    assert fees.carrier_fee("vessel", arrival) == fees.carrier_fee("lakes vessel", arrival) == fee
+    assert round(sum(fees.carrier_fee("vessel", n) for n in range(1, 31)), 2) == 8237.06
+
+
+@pytest.mark.parametrize("conveyance,crossing,prepaid,fee", [
+    ("truck", 50, False, 7.60),     # no transponder: every crossing pays
+    ("truck", 18, True, 7.60),      # 138.32 - 17 x 7.60 = 9.12 left
+    ("truck", 19, True, 1.52),      # 138.32 - 18 x 7.60 = 1.52 left
+    ("truck", 20, True, 0.00),
+    ("rail", 50, False, 11.41),
+    ("rail", 12, True, 11.41),      # 138.32 - 11 x 11.41 = 12.81 left
+    ("rail", 13, True, 1.40),       # 138.32 - 12 x 11.41 = 1.40 left
+    ("rail", 14, True, 0.00)])
+def test_cbp_charges_a_truck_or_railroad_car_until_the_prepaid_year(conveyance, crossing, prepaid, fee):
+    """CBP Dec. 26-14 table 1: truck 7.60 and railroad car 11.41 an arrival; 138.32 prepays either for the
+    calendar year (19 CFR 24.22(c)(2), (d)(2))."""
+    assert fees.carrier_fee(conveyance, crossing, prepaid) == fee
+
+
+def test_a_prepaid_years_cbp_fees_add_up_to_the_prepayment():
+    for conveyance in ("truck", "rail"):
+        assert round(sum(fees.carrier_fee(conveyance, n, True) for n in range(1, 61)), 2) == 138.32
+
+
+def test_cbp_has_no_fee_on_an_aircraft_arrival():
+    with pytest.raises(fees.FeeError, match="no fee on the arrival of a commercial aircraft"):
+        fees.carrier_fee("aircraft")
+    assert "aircraft" not in fees.CBP_FISCAL_2027

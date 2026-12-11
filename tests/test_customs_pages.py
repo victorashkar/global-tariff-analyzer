@@ -232,3 +232,12 @@ def test_a_batch_shows_one_arrival_fee_for_three_lines(browser):
              "A,CHN,50000,3%,ocean,vessel,V-1\nB,CHN,20000,Free,ocean,vessel,V-1\nC,VNM,30000,Free,ocean,vessel,V-1\n")
     html = browser.text("/shipments", data={"table": table})
     assert "3 assessed" in html and html.count("= $3,059.61") == 1 and html.count("= $0.00") >= 2 and "charged once for arrival V-1" in html
+
+
+def test_the_form_offers_the_fees_the_carrier_passes_on(browser):
+    """A truck's crossing with both fees: 14.50 to APHIS and 7.60 to CBP, the 22.10 of CBP Dec. 26-14 footnote 2."""
+    html = browser.text("/shipment?origin=CAN&price=1000&rate=Free&transport=land&conveyance=truck&carrier_fees=both")
+    assert 'name="carrier_fees"' in html and '<option value="both" selected>' in html
+    assert "$14.50" in html and "$7.60" in html and "CBP user fee" in html
+    html = browser.text("/shipment?origin=CHN&price=1000&rate=Free&transport=air&conveyance=aircraft&carrier_fees=cbp")
+    assert "CBP charges no fee on the arrival of a commercial aircraft" in html

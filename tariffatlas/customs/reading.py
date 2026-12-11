@@ -12,7 +12,7 @@ COLUMNS = ("origin", "price", "terms", "freight", "insurance", "inland_freight",
            "hts", "rate", "quantity", "transport", "fee_exempt", "product_lists", "exception", "two_headings",
            "antidumping", "countervailing", "antidumping_case", "countervailing_case", "antidumping_company",
            "countervailing_company", "entry_type",
-           "filing", "conveyance", "prepaid", "crossing", "food", "arrival")
+           "filing", "conveyance", "prepaid", "crossing", "food", "arrival", "carrier_fees")
 DEPOSITS = ("antidumping", "countervailing")
 REQUIRED = ("origin", "price")
 RATE_COLUMNS = ("hts", "rate")          # a file needs one of them; a row needs a code or a rate
@@ -120,6 +120,7 @@ def read_entry(fields, book=None):
         transport=text["transport"].lower() or "ocean", fee_exempt=flags["fee_exempt"],
         filing=text["filing"].lower() or "electronic", conveyance=text["conveyance"].lower() or "carrier",
         prepaid=flags["prepaid"], crossing=crossing, food=flags["food"], arrival=text["arrival"],
+        carrier_fees=text["carrier_fees"].lower() or "aphis",
         product_lists=tuple(text["product_lists"].replace(";", " ").split()),
         exception=text["exception"] or None, two_headings=text["two_headings"].lower() or "largest",
         antidumping_case=text["antidumping_case"].upper(), countervailing_case=text["countervailing_case"].upper(),
