@@ -231,6 +231,69 @@ def taiwan_section(store):
     print()
 
 
+# The partners with trade by code before the run of the 40 largest partners (issue 64).
+EARLIER = ("CAN", "MEX", "CHN", "TWN", "VNM", "DEU", "JPN", "KOR", "IND")
+
+
+def own_rate(own):
+    """The trade-weighted ordinary US rate over every group of a partner's own goods, with the AVEs where the
+    file has them (else the ad valorem lines only), and the dollars it is weighted over."""
+    usd, total = 0.0, 0.0
+    for r in own.values():
+        if r["weighted_average_with_ave"] is not None:
+            weight = r["ad_valorem_usd"] + (r["ave_usd"] or 0.0)
+            usd, total = usd + weight, total + weight * r["weighted_average_with_ave"]
+        elif r["weighted_average"] is not None:
+            usd, total = usd + r["ad_valorem_usd"], total + r["ad_valorem_usd"] * r["weighted_average"]
+    return total / usd, usd
+
+
+def new_partners_section(store):
+    """The partners that came in with the run of the 40 largest: how much of their IMF total the codes cover,
+    the share of their trade the country-wide duty reaches, their scenario with and without it, and the
+    ordinary rate on their own goods against the all-origin average, split into the mix of groups and the mix
+    inside groups."""
+    import csv
+    print("7. Partners that left the coverage assumption with the run of the 40 largest (UN Comtrade 2023)")
+    with (DATA / "comtrade" / "coverage_report.csv").open(newline="", encoding="utf-8") as handle:
+        report = {r["partner"]: r for r in csv.DictReader(handle)}
+    world = store.table(analysis.US, analysis.WORLD)
+    every = trade_shift.every_origin(store)
+    coded = set(every["covered_by_code"])
+    new = [p for p in report if p not in EARLIER]
+    print("   Partners with trade by code: %d (%d before); every-origin rows on covered shares: %d" % (
+        len(report), len(EARLIER), len(coded)))
+    flagged = [p for p in report if report[p]["flagged"] == "yes"]
+    print("   Codes against the IMF total, 2023: flagged beyond 5%%: %s" % (
+        ", ".join("%s %.1f%%" % (p, 100 * float(report[p]["share"])) for p in flagged) or "none"))
+    for iso3 in new:
+        line = report[iso3]
+        result = analysis.analyse(store, iso3)
+        run = result["imports"]
+        text = "   %-3s rank %2s, codes %s%% of IMF" % (iso3, line["rank"],
+                                                        "%.1f" % (100 * float(line["share"])) if line["share"] else "?")
+        if run:
+            groups = run["groups"]
+            codes = [g for g in groups if "cover_high" in g]
+            reach = (sum(g["imports"] * g["cover_high"] for g in codes) / sum(g["imports"] for g in codes)
+                     if codes else None)
+            flat = [{k: v for k, v in g.items() if k not in CODE_KEYS} for g in groups]
+            text += "; %s %s, reach %s; lost sales $%.2f bn (flat coverage $%.2f bn)" % (
+                result["heading"]["htsno"] if result["heading"] else "no heading", result["rates_from"],
+                "%.1f%%" % (100 * reach) if reach is not None else "-", run["central"]["lost_sales"] / BILLION,
+                impact.central(flat, impact.US_IMPORTS)["lost_sales"] / BILLION)
+        own = store.ordinary_rates(iso3)
+        if own:
+            rate, usd = own_rate(own)
+            weights = {g: r["imports_usd"] for g, r in own.items() if g in world.rows and
+                       world.rows[g]["mfn_weighted"] is not None}
+            mixed = sum(w * world.rows[g]["mfn_weighted"] for g, w in weights.items()) / sum(weights.values())
+            text += "; own goods %.2f%%, all origins %.2f%%, all origins at its group mix %.2f%%" % (
+                rate, world.total["mfn_weighted"], mixed)
+        print(text + ("; every-origin row by code" if iso3 in coded else ""))
+    print()
+
+
 def main():
     store = default_store()
     recorded_section(store)
@@ -240,6 +303,7 @@ def main():
     scenario_section(store)
     binding_section(store)
     taiwan_section(store)
+    new_partners_section(store)
 
 
 if __name__ == "__main__":

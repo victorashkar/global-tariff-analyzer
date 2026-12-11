@@ -495,9 +495,12 @@ def test_headings_added_and_ended_match_the_apps_what_changed_list(rules, store)
 
 
 def test_with_one_coverage_date_recorded_there_is_no_change_to_show(rules, store):
-    """The committed mart has one date (2026-12-10). The refresh before it (2026-12-09) has no coverage recorded,
-    so the change is BLANK for every heading and group of Canada, Mexico and China, and no heading is named."""
-    assert {r["as_of"] for r in rules.coverage} == {datetime.date(2026, 12, 10)}
+    """The committed mart has two dates: 2026-12-10 (nine partners) and 2026-12-11, written by the trade DAG's run
+    of the 40 largest partners. The refreshes of the model end at 2026-12-10, whose coverage date is 2026-12-10;
+    the refresh before it (2026-12-09) has no coverage recorded, so the change is BLANK for every heading and
+    group of Canada, Mexico and China, and no heading is named."""
+    assert {r["as_of"] for r in rules.coverage} == {datetime.date(2026, 12, 10), datetime.date(2026, 12, 11)}
+    assert len({r["partner"] for r in rules.coverage if r["as_of"] == datetime.date(2026, 12, 11)}) == 40
     assert rules.refresh_dates()[-2:] == [datetime.date(2026, 12, 9), datetime.date(2026, 12, 10)]
     for iso3 in PARTNERS:
         view = rules.view(rules.coverage, partner={iso3})

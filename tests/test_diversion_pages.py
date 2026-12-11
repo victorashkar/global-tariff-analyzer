@@ -75,11 +75,12 @@ def test_the_every_origin_page_lists_losers_gainers_and_its_limits(browser):
 
 
 def test_a_partner_without_covered_shares_keeps_the_assumption_and_says_so(browser, store):
-    assert "BRA" not in store.covered_partners()
-    html = browser.text("/diversion/BRA")
-    assert "No covered share is stored for Brazil" in html and "75% of goods in every group, an assumption" in html
+    # Argentina is the 41st partner by 2025 US imports, the first outside the run of the 40 largest.
+    assert "ARG" not in store.covered_partners()
+    html = browser.text("/diversion/ARG")
+    assert "No covered share is stored for Argentina" in html and "75% of goods in every group, an assumption" in html
     assert "(assumed)" in html
-    assert "No covered share is stored for Brazil" in browser.text("/country/BRA")
+    assert "No covered share is stored for Argentina" in browser.text("/country/ARG")
     china = browser.text("/diversion/CHN")
     assert "the covered share of each product group" in china and "No covered share" not in china
 
@@ -98,4 +99,5 @@ def test_the_every_origin_export_adds_up(browser, store):
     assert next(r for r in rows if r["iso3"] == "CHN")["heading"].startswith("9903.")
     taiwan = next(r for r in rows if r["iso3"] == "TWN")
     assert (taiwan["imports_from"], taiwan["covered_share_from"]) == ("trade by code", "trade by code")
-    assert next(r for r in rows if r["iso3"] == "BRA")["covered_share_from"] == "assumed"
+    assert next(r for r in rows if r["iso3"] == "ARG")["covered_share_from"] == "assumed"
+    assert next(r for r in rows if r["iso3"] == "BRA")["covered_share_from"] == "trade by code"
