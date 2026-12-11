@@ -1240,6 +1240,73 @@ words. Several partners (Japan, the EU, Korea, the UK) have their own heading fo
 the page lets you type it in. On the country page choose the list under "Add a product-list duty"; the table by
 product group then shows the share on the list, the list's points and the duty it collects in each group.
 
+### Two lists at once: the overlap, code by code
+
+A good can be on two lists. A Chinese steel pipe can be on the metals list (50 points) and on section 301 list 3
+(25 points); a steel part of a car can be on the metals list and on the auto parts list (25 points). Taking one list
+at a time then goes wrong either way: counting both lists' shares counts the pipe twice, and taking one leaves the
+other duty out. A customs broker needs three amounts: the dollars on list A only, on list B only and on both.
+
+The dbt mart `list_pair_overlap` (`warehouse/models/marts/list_pair_overlap.sql`) gives them for each partner, product
+group and pair of live lists, from the same split as one list alone. Each 6-digit code's trade is cut into **units**
+(`warehouse/models/intermediate/int_list_units.sql`): the 10-digit statistical lines of each 8-digit subheading, or the
+subheading itself when it has none. A unit weighs 1 / (subheadings of the code x lines of its subheading). A list
+names a unit when it names the unit's subheading (or a 4- or 6-digit prefix of it) or the 10-digit line itself. Then
+a code's share on a list is the weight of the units the list names, and its share **on both** the weight of the units
+both lists name. Comparing unit by unit is what makes the overlap right when one list names a whole subheading and
+the other only some of its lines: they overlap on exactly those lines.
+
+**By hand, five codes** (the test `tests/test_list_pair_overlap.py` builds exactly this with dbt). List A is the
+metals heading 9903.82.02, list B the auto parts heading 9903.94.05. Mexico sells:
+
+| Code | Trade | Its lines | List A names | List B names | Share A | Share B | Both |
+|---|---|---|---|---|---|---|---|
+| 7208.10 | $1,000 | 7208.10.15, 7208.10.30 | 7208 (both lines) | nothing | 1 | 0 | 0 |
+| 7306.30 | $2,000 | 7306.30.10, 7306.30.50 | 7306.30.10 | 7306.30.50 | 1/2 | 1/2 | 0 |
+| 7326.90 | $800 | 7326.90.10; 7326.90.86 with four lines | line 7326.90.8688 | 7326.90.86 (whole) | 1/8 | 1/2 | 1/8 |
+| 8708.99 | $5,000 | 8708.99.68, 8708.99.81 | 8708.99.68 | 8708 (both lines) | 1/2 | 1 | 1/2 |
+| 4011.10 | $600 | 4011.10.10, 4011.10.50 | nothing | 4011.10.10 | 0 | 1/2 | 0 |
+
+In 7326.90 the line 7326.90.8688 weighs 1/2 x 1/4 = 1/8; A names it, and B names all of 7326.90.86, so it is on both.
+
+- **Metals** ($3,800: the first three codes). On A: 1,000 + 1,000 + 100 = $2,100. On B: 0 + 1,000 + 400 = $1,400.
+  On both: **$100**. So on A only **$2,000**, on B only **$1,300**, and on either 2,000 + 1,300 + 100 = $3,400,
+  not the $3,500 that adding the two lists would give.
+- **Transportation** ($5,000). On A $2,500, on B $5,000, on both **$2,500**: on A only **$0**, on B only **$2,500**.
+- **Plastic or Rubber** ($600). On A only **$0**, on B only **$300**, on both **$0**.
+
+The mart sums the dollars on either list on its own, from the units either list names, and a dbt test checks that
+A only + B only + both equals it to the cent. Other dbt tests check that the dollars on both never exceed either
+list's, that every share lies between 0 and 1, and that each list's dollars in a pair are the dollars the one-list
+mart `scenario_list_coverage` gives it.
+
+**What a good on both pays.** The mart reads it from the two headings' own words. A heading that begins "Except as
+provided for in headings ..." does not apply to the goods of the headings it names. So if heading A named heading B
+there, B's duty would replace A's on the overlap; if neither names the other, both add their points to the good's
+own duty, since both say "The duty provided in the applicable subheading + ...". In the stored schedule no list
+heading names another, so for every pair the goods on both pay the two rates added: 50 + 25 = 75 points for metals
+and auto parts. This is the rule the headings print; a rule set elsewhere (a proclamation that one section 232 duty
+does not stack on another, say) is not read, and the page says so.
+
+**On the stored data.** Of the 21 pairs of live lists, 9 share trade with at least one partner, in 17 cases of a
+pair and a partner. The four section 301 lists share none: no traded unit is on two of them. The largest overlap is China's: $4.17
+billion of its metals, 17.0% of $24.5 billion, is on both the metals list and list 3, and $14.95 billion of its goods
+is on both list 3 and the auto parts list. With both lists in China's scenario, $94.36 billion of trade is on either
+list; counting each list alone would have counted $98.52 billion.
+
+On the country page choose a first list, then a second under "And a second list"; a table gives each group's
+dollars on the first only, the second only and both, citing both headings, and the scenario runs each group as four
+slices: the rest at the country-wide rate, each list only at its rate, and the goods on both at the two rates added
+(plus the country-wide rate only where both lists pay it).
+
+**The same models on Snowflake.** A compliance team's trade data often sits in Snowflake already, so the dbt project
+has a second target. The SQL that DuckDB and Snowflake write differently (reading a CSV or JSON file, sorting a list,
+a regular expression, a date written in words, a sum in a fixed order) goes through small dbt macros with one version
+for each (`warehouse/macros/portable.sql`); a model calls the macro, and dbt picks the version of the target. CI
+compiles every model for Snowflake with dummy credentials and checks that no DuckDB-only function is left; the files
+are loaded into Snowflake from a stage with COPY INTO (`warehouse/macros/snowflake_stage.sql`). None of this has run
+against a Snowflake account.
+
 ## 19. Questions to expect
 
 - *Why is each partner its own Airflow task?* Because the free Comtrade address refuses calls for minutes at a time.

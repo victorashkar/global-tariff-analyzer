@@ -53,7 +53,8 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   with its source, and the subheadings at rates per unit listed with their AVE or the reason there is none. For those nine partners the scenario can also add a live product-list duty
   (section 232 metals, vehicles or parts; section 301 lists 1 to 4A on China) as a part of the scenario: its rate
   falls only on the share of each group whose codes are on the list, from a dbt mart, and the page cites the heading
-  and its note.
+  and its note. A second list can be added: the goods on both lists, found code by code by a second dbt mart, are
+  counted once and pay the two duties as the two headings combine them, citing both.
 - **One shipment:** the ordinary rate looked up by HTS code from the stored schedule (or typed), customs value from
   the sale terms or a first sale, ordinary duty (percentage, per unit or both),
   chapter 99 duties with the rule that applied (a code on an exemption list of US note 50 or 52 drops the
@@ -134,6 +135,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Code lists of seven product-list headings (US notes 16, 20 and 33 to chapter 99, 10,430 codes) | USITC chapter 99 PDF | `data/hts/lists.csv`, `list_codes.csv` |
 | Dated history of the headings, ordinary rates, WITS averages, duty-free shares and bound rates | written from the files above by dbt | `data/history` |
 | Share of each partner's US imports by group on each product list, dated | the dbt mart `scenario_list_coverage` | `data/history/scenario_list_coverage.csv` |
+| Dollars on list A only, on list B only and on both, per pair of live lists, partner and group, dated | the dbt mart `list_pair_overlap` | `data/history/list_pair_overlap.csv` |
 | The dated WITS averages, bound rates and overhang as a Tableau extract (a star schema), and a workbook | written from the history by dbt and the Tableau Hyper API | `data/tableau/tariff_history.hyper`, `tariff_history.twb` |
 
 Links, licences and retrieval dates are in [docs/DATA.md](docs/DATA.md); `data/manifest.json` records the link, date, record count and gaps of each. `data/programs.json` gives each tariff action a
@@ -170,7 +172,12 @@ each country's bound minus applied average by group, with a flag where lines are
 `stg_list_codes`), to each partner's US imports by code (`stg_code_trade`) and to the 8- and 10-digit lines of the
 schedule (`stg_tariff_lines`), with the 16 WITS groups as a dbt seed: the dollars and the share of each group the list
 really names, per partner. It is kept as `data/history/scenario_list_coverage.csv` with the date of its inputs, a new
-date added beside the old ones. dbt tests check unique and
+date added beside the old ones. The split of a 6-digit code's trade over its subheadings and statistical lines is one
+model, `int_list_units`, which the mart `list_pair_overlap` reads as well: for each pair of live lists (21 pairs of
+the seven), partner and group, the dollars on list A only, on B only and on both, compared unit by unit, and what a
+good on both pays as the two headings' texts settle it (both rates added, unless one heading's "Except as provided
+in headings ..." names the other). It is kept as `data/history/list_pair_overlap.csv` (313 rows; 22 with trade on
+both lists, the largest China's $4.17 billion of metals on both the metals list and section 301 list 3). dbt tests check unique and
 not-null keys, codes unique per heading and partners unique per code (a generic `unique_together` test), covered
 dollars never above the group's imports (a generic `not_above` test), the accepted statuses, rate kinds and binding flags, that shares lie between 0 and 100 and overhangs
 are 0 or more (a generic `within_range` test), that no partly bound group has an overhang (a singular test), and (a
@@ -183,7 +190,27 @@ and print the changes between two dates:
 ```
 
 The DuckDB file is scratch, rebuilt from the CSV files on every run. CI runs the dbt build and fails if it does not
-reproduce the committed history exactly.
+reproduce the committed history exactly. The dbt tests of `list_pair_overlap` check that the dollars on both lists
+never exceed either list's, that A only + B only + both equals the dollars on either list (summed apart, to the
+cent), that every share lies between 0 and 1, and that each list's dollars in a pair equal its row in
+`scenario_list_coverage`; `tests/test_list_pair_overlap.py` builds a five-code refresh by hand and checks each of
+the three amounts to the dollar ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 18).
+
+**The same dbt project on Snowflake (written and compiled, never run against Snowflake).** `warehouse/profiles.yml`
+has a second output, `snowflake`, whose account, user, password, role, warehouse and database are read from the
+environment variables `SNOWFLAKE_ACCOUNT` and so on. The SQL that DuckDB and Snowflake write differently (reading
+CSV and JSON files, list functions, regular expressions, dates written in words, timestamp constants, sums in a fixed
+order) is in `warehouse/macros/portable.sql`, one macro per construct with a `duckdb__` and a `snowflake__` version
+picked by `adapter.dispatch`; the models call only the macros. `restore_history` dispatches the same way: the DuckDB
+version reads `data/history/*.csv` in place, the Snowflake version (`warehouse/macros/snowflake_stage.sql`) copies
+them from an internal stage with COPY INTO, and `load_stored_files` copies the files the sources read
+(`dbt run-operation show_snowflake_load` prints every statement without running it). What was run here: CI and
+`tests/test_snowflake_target.py` run `dbt compile --target snowflake` with dummy credentials and
+`--no-populate-cache --no-introspect`, so dbt renders every model, snapshot and test in Snowflake's SQL without
+connecting; the test checks that no compiled file holds a DuckDB-only function and that the COPY INTO columns match
+the headers of the stored CSV files. That shows the Jinja and the dispatch work, not that Snowflake accepts the SQL:
+no Snowflake account was used for this project, and the load, the build and the tests have never run there. The CSV
+export of the history (`export_history`) stays a DuckDB step.
 
 **The history in Tableau (`data/tableau/`).** The same step writes the history into a Tableau extract,
 `data/tableau/tariff_history.hyper`, with Tableau's Hyper API (`scripts/tableau_extract.py`; the `tableauhyperapi`
@@ -409,7 +436,7 @@ under Results.
 | `recorded.py` | recorded US imports by partner: change and share between two years |
 | `model_check.py` | the every-origin model against recorded imports: rank correlation and direction |
 | `history.py` | the dated history in `data/history/`: the state on a date and the changes between two dates, in plain Python |
-| `../warehouse/` | the dbt project that writes that history: staging models, a seed, three snapshots, the `changes_between`, `binding_overhang` and `scenario_list_coverage` models, the four Tableau models, tests |
+| `../warehouse/` | the dbt project that writes that history: staging models, a seed, three snapshots, the `changes_between`, `binding_overhang`, `scenario_list_coverage` and `list_pair_overlap` models, the four Tableau models, macros with a DuckDB and a Snowflake version, tests |
 | `../scripts/tableau_extract.py` | writes the Tableau models into `data/tableau/tariff_history.hyper` with the Hyper API |
 | `binding.py` | the binding overhang and its flags, the same rules as the dbt mart |
 | `events.py` | event study |
@@ -541,7 +568,9 @@ $7.78 billion of metals is on the list (dbt mart, 2023 trade): kept apart, the 5
 and collect $0.82 billion; spread over the whole group as 28.1 points they would lose $3.50 billion and collect $1.13
 billion. With section 301 list 3 (25 points) on China, the 16 groups lose $100.7 billion kept apart and $109.0
 billion spread; 60.9% of its transport equipment and 41.5% of its metals are on that list
-([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 18).
+([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 18). With the metals list and list 3 on China together,
+$94.36 billion of trade is on either list, $4.17 billion of it (17.0% of China's metals) on both at 50 + 25 = 75
+points; taking each list on its own would have counted $98.52 billion. The 16 groups then lose $103.9 billion.
 
 **Room to retaliate under WTO bindings.** Of the ten largest US suppliers of 2024, only three have a measurable
 overhang across all products: Mexico 27.75 points (bound 34.99%, MFN 7.24%, 2022), China 2.52 (10.01% and 7.49%,
@@ -597,7 +626,8 @@ address. `docker compose up -d --build` starts it beside Airflow for the trade r
 unattended, in Docker").
 
 Tests: `.venv/bin/python -m pytest`. The dbt and Tableau extract tests (`tests/test_warehouse.py`, `tests/test_tableau.py`) need
-`.venv/bin/pip install -r warehouse/requirements.txt`, the Airflow tests (`tests/test_airflow_dag.py`)
+`.venv/bin/pip install -r warehouse/requirements.txt`, the Snowflake compile test (`tests/test_snowflake_target.py`)
+`-r warehouse/requirements-snowflake.txt` as well, the Airflow tests (`tests/test_airflow_dag.py`)
 `-r airflow/requirements.txt` and the Spark and Databricks bundle tests (`tests/test_covered_shares.py`, `tests/test_ordinary_rates.py`,
 `tests/test_unit_values.py`, `tests/test_databricks_bundle.py`) `-r spark/requirements.txt` and
 Java 17 or 21 (`JAVA_HOME`); each is skipped without it, and CI installs all three (there, a Spark test without Java
@@ -630,9 +660,10 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - A list with a condition (civil aircraft, pharmaceutical use, named articles, USMCA) cannot be settled by code. The
   worksheet asks the importer to claim it; the scenario lets the share that qualifies run from none to all.
 - Seven product lists are read (section 232 metals, passenger vehicles and their parts; section 301 lists 1, 2, 3 and
-  4A on China), one at a time as a part of a scenario, and only on the country page. Wood, chips, trucks, medicines,
-  drones and the 2024 section 301 increases are listed, not modelled; two lists that overlap (steel on list 3 and on
-  the metals list) cannot be added together until their overlap is computed code by code. The share on a list is an
+  4A on China), one or two at a time as parts of a scenario, and only on the country page. Wood, chips, trucks, medicines,
+  drones and the 2024 section 301 increases are listed, not modelled. Two lists can be taken at once, with their
+  overlap computed code by code, but not three, and what a good on both pays comes from the two headings' texts only:
+  a stacking rule written elsewhere (in a proclamation) is not read. The share on a list is an
   upper bound: USTR's product exclusions, non-passenger vehicles under a listed code, parts not for passenger
   vehicles, goods under 15% metal by weight and the US content of USMCA vehicles are not taken off. Partners with their
   own heading for a list (Japan, the EU, Korea, the UK) need its rate typed in.

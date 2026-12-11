@@ -4,6 +4,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The country scenario takes a second product list. The goods on both lists are found code by code and counted once,
+  and pay the two duties as the two headings' texts combine them (added, for every pair in the stored schedule: 75
+  points on metals that are also auto parts or on section 301 list 3); the page gives each group's dollars on the
+  first list only, the second only and both, citing both headings, and the analysis CSV export gains six columns.
+  The dbt mart behind it is kept as `data/history/list_pair_overlap.csv`.
+- The dbt project also compiles for Snowflake (`--target snowflake`, credentials from `SNOWFLAKE_*` environment
+  variables), with macros that load `data/` and the history from a Snowflake stage with COPY INTO. It has not been run
+  against a Snowflake account.
+
 - Ordinary rates per unit now have ad valorem equivalents. The country page shows, beside the averages over ad
   valorem lines, simple and trade-weighted averages that include the AVE of each rate per kilogram, item, dozen or
   liter (amount per unit / unit value x 100, plus the percentage of a compound rate), with the source of each pair;
