@@ -1,0 +1,49 @@
+# Airflow 3.0 standalone with the trade DAG, dbt on DuckDB and PySpark on a Java 17 runtime, so that one run
+# fetches every partner, merges, records the manifest and the history, and then runs the Spark job.
+#
+#     docker build -f airflow/Dockerfile -t tariff-atlas-airflow .      (from the repository root)
+#
+# docker-compose.yml mounts airflow/dags, data/ (so the results land in the repository) and a named volume
+# for the per-call Comtrade cache. AIRFLOW_UID should be the uid that owns data/ on the host, so the tasks
+# can write there: `AIRFLOW_UID=$(id -u) docker compose build airflow`.
+FROM python:3.12-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# Spark 4 needs Java 17 or 21; pyspark finds `java` on the PATH.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openjdk-17-jre-headless procps \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt/tariffatlas
+COPY requirements.txt requirements.txt
+COPY warehouse/requirements.txt warehouse/requirements.txt
+COPY airflow/requirements.txt airflow/requirements.txt
+COPY spark/requirements.txt spark/requirements.txt
+RUN pip install -r requirements.txt -r warehouse/requirements.txt -r airflow/requirements.txt \
+    -r spark/requirements.txt
+
+COPY tariffatlas/ tariffatlas/
+COPY scripts/ scripts/
+COPY warehouse/ warehouse/
+COPY airflow/dags/ airflow/dags/
+
+# Declared here, not at the top, so that another uid does not reinstall the packages above.
+ARG AIRFLOW_UID=50000
+# A user that is not root. It owns what the tasks write: Airflow's home (settings, SQLite database, logs),
+# dbt's target/ and logs/ in warehouse/, and the cache folder, whose ownership a new named volume copies.
+RUN useradd --create-home --uid "${AIRFLOW_UID}" airflow \
+    && mkdir -p /opt/airflow /opt/tariffatlas/.cache/comtrade /opt/tariffatlas/data \
+    && chown -R airflow /opt/airflow /opt/tariffatlas/.cache /opt/tariffatlas/data /opt/tariffatlas/warehouse
+USER airflow
+
+ENV AIRFLOW_HOME=/opt/airflow \
+    AIRFLOW__CORE__DAGS_FOLDER=/opt/tariffatlas/airflow/dags \
+    AIRFLOW__CORE__LOAD_EXAMPLES=False \
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=False \
+    TRADE_CACHE_DIR=/opt/tariffatlas/.cache/comtrade
+
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=5 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/v2/monitor/health', timeout=8).close()"]
+CMD ["airflow", "standalone"]

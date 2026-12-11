@@ -40,3 +40,28 @@ jobs:
           python -c "from airflow.models.dagbag import DagBag; b = DagBag('airflow/dags', include_examples=False); assert not b.import_errors, b.import_errors; print(sorted(b.dags), len(b.dags['refresh_trade'].tasks), 'tasks')"
       - name: Benchmark
         run: python benchmarks/run.py
+  docker:
+    # Both images are built (never pushed) and the app image is started and asked for its pages.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: docker-compose.yml is valid
+        run: docker compose config -q
+      - name: Build the app image
+        run: docker build -t tariff-atlas-app .
+      - name: Build the Airflow image (Airflow, dbt, PySpark, Java 17)
+        run: docker build -f airflow/Dockerfile -t tariff-atlas-airflow .
+      - name: The Airflow image has Java 17 and parses the trade DAG
+        run: |
+          docker run --rm tariff-atlas-airflow java -version
+          docker run --rm -v "$PWD/data:/opt/tariffatlas/data:ro" tariff-atlas-airflow python -c "from airflow.models.dagbag import DagBag; b = DagBag(include_examples=False); assert not b.import_errors, b.import_errors; print(len(b.dags['refresh_trade'].tasks), 'tasks')"
+      - name: Start the app container and request its pages
+        run: |
+          docker run -d --name app -p 127.0.0.1:5000:5000 tariff-atlas-app
+          python3 scripts/smoke_test.py --base http://127.0.0.1:5000 --wait 120
+          for i in $(seq 1 30); do s=$(docker inspect --format '{{.State.Health.Status}}' app); [ "$s" = healthy ] && break; sleep 5; done
+          echo "healthcheck: $s"
+          test "$s" = healthy
+      - name: App container log
+        if: failure()
+        run: docker logs app

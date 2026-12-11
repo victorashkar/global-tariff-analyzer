@@ -1,9 +1,11 @@
 """Start the app the way the README says and ask it for real pages over HTTP.
 
-    python scripts/smoke_test.py
+    python scripts/smoke_test.py                              starts the app itself on a free port
+    python scripts/smoke_test.py --base http://127.0.0.1:5000  asks an app already running (the Docker container)
 
 Exits with 1 and a message when the server does not start or a page is wrong.
 """
+import argparse
 import socket
 import subprocess
 import sys
@@ -45,7 +47,7 @@ def free_port():
 
 def wait_until_up(server, base, seconds=30):
     for _ in range(seconds * 5):
-        if server.poll() is not None:
+        if server is not None and server.poll() is not None:
             raise SystemExit("the server stopped before answering")
         try:
             return urllib.request.urlopen(base + "/", timeout=5).close()
@@ -54,18 +56,30 @@ def wait_until_up(server, base, seconds=30):
     raise SystemExit("the server did not answer within %d seconds" % seconds)
 
 
-def main():
+def check(base):
+    for url, body, expected in CHECKS:
+        with urllib.request.urlopen(base + url, body, timeout=20) as response:
+            if expected not in response.read().decode("utf-8"):
+                raise SystemExit("%s does not contain %r" % (url, expected))
+        print("ok", url.split("?")[0])
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--base", help="address of an app already running, e.g. http://127.0.0.1:5000")
+    parser.add_argument("--wait", type=int, default=30, help="seconds to wait for it to answer")
+    arguments = parser.parse_args(argv)
+    if arguments.base:
+        base = arguments.base.rstrip("/")
+        wait_until_up(None, base, arguments.wait)
+        return check(base)
     port = free_port()
     base = "http://127.0.0.1:%d" % port
     server = subprocess.Popen([sys.executable, "-m", "tariffatlas", "--port", str(port)],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        wait_until_up(server, base)
-        for url, body, expected in CHECKS:
-            with urllib.request.urlopen(base + url, body, timeout=20) as response:
-                if expected not in response.read().decode("utf-8"):
-                    raise SystemExit("%s does not contain %r" % (url, expected))
-            print("ok", url.split("?")[0])
+        wait_until_up(server, base, arguments.wait)
+        check(base)
     finally:
         server.terminate()
         server.wait(timeout=10)

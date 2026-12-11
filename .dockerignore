@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+.cache
+.pytest_cache
+**/__pycache__
+*.pyc
+.DS_Store
+.jobmax_pr.json
+tests
+docs
+benchmarks
+warehouse/target
+warehouse/logs
