@@ -654,8 +654,9 @@ Question: did an industry move differently from its usual link to the market whe
 2. Abnormal return = actual return minus a + b x market, added over the signing day and the next trading day.
 3. Average over events and divide by its standard error. That is t.
 
-Windows that overlap count once. A weekend signing moves to Monday. Documents that raised some duties and cut
-others on one day are left out, with the reason.
+In this signing window, an action within a day of an earlier one is left out, so no two windows share a day. A
+weekend signing moves to Monday. Documents that raised some duties and cut others on one day are left out, with the
+reason. A second window looks before signing (below).
 
 **Is it luck?** A p-value is the chance of a result at least this far from zero when there is no effect.
 
@@ -666,9 +667,73 @@ others on one day are left out, with the reason.
 | sign test | ups and downs only | nothing else can be assumed | almost always the weakest on normal returns |
 
 The benchmark shows this on synthetic events: the t test finds most effects when the spread is normal, and the rank test
-when it is heavy-tailed. With 24 averages, about one passes 5% by luck, so the p-values are also corrected.
+when it is heavy-tailed. With 24 averages per window and two windows (48 in all), about two pass 5% by luck, so the
+p-values are also corrected, over all 48 at once.
 **Benjamini-Hochberg** limits the expected share of false finds. **Holm** limits the chance of even one. After either
 correction nothing is left. A t of 1.84 on 9 events sounds like a find, but with 8 degrees of freedom its p is 0.10.
+
+### Before signing, and why events that share days make a t test too sure
+
+Many 2025 and 2026 actions were announced or leaked before they were signed, so the market may have moved before
+the signing window opens. A second window takes the **10 trading days ending the day before signing**. Where a
+stored document dates an earlier public announcement, the window ends the day before that instead (five actions; a
+test checks that each quote is in its stored document word for word):
+
+| Action | Signed | Window ends before | What the stored document says |
+|---|---|---|---|
+| UK deal implemented | 2025-06-16 | 2025-05-08 | "On May 8, 2025, United Kingdom Prime Minister Keir Starmer and I announced the General Terms..." |
+| Japan deal implemented | 2025-09-04 | 2025-07-22 | "On July 22, 2025, I announced a framework agreement..." |
+| China truce: lower rates kept | 2025-11-04 | 2025-10-30 | "Following my meeting with President Xi Jinping ... on October 30, 2025 ... reached a historic and monumental deal" |
+| 25 percent on Brazil under Section 301 | 2026-07-15 | 2026-06-04 | USTR's notice proposing the tariffs, published that day (2026-11158) |
+| Section 301 duties on 60 economies | 2026-07-23 | 2026-06-05 | USTR's notice proposing 10% and 12.5%, published that day (2026-11296) |
+
+The 10 days are exactly the gap between the 120 fitting days and the event, so the usual link to the market is the
+same as for the signing window. Every action is kept here, and actions up to two weeks apart then **share days**.
+
+**Why sharing days matters, in plain words.** The t test divides the average by its standard error, and that error
+assumes each action is a fresh, independent reading. Two actions whose windows share eight days are not: on those
+eight days both carry the same industry return, so if health stocks jumped that week, both actions "see" the jump.
+The t test counts that one jump twice and believes it has more evidence than it has. The error bar comes out too
+narrow and t too large.
+
+Two tests allow for it:
+
+1. **Calendar-time portfolio.** On each trading day inside at least one window, take the average abnormal return of
+   the actions live that day. A day shared by three actions enters once. Then test the mean of that daily series
+   with its own day-to-day spread (T days, T - 1 degrees of freedom).
+2. **Adjusted t.** Keep the t test, but add the covariance of every pair that shares days to the variance of the
+   average. If an action's 10-day return has spread s squared, one day carries s squared / 10 of it, and two actions
+   that share k days move together by k x s squared / 10:
+
+       variance of the average = s^2 / n^2 x (n + sum over every ordered pair of shared days / 10)
+
+   With no shared days it is the ordinary t test, which is why the signing window's adjusted t equals its t.
+
+Shared days are counted twice: by numpy and by a SQL query over a table with one row per action and day of its
+window (`tariffatlas/sql/shared_event_days.sql`, a self-join on the day). The refresh stops unless the two agree
+exactly, and a test reruns both on the stored windows.
+
+**One industry worked out: health and drugs before actions that eased duties.** Nine actions. Their 10-day abnormal
+returns, in points: 5.057, 5.840, -5.222, -1.720, -1.360, -0.646, 6.612, 6.408 and 1.906. Average 1.875, spread
+(sample variance) s squared = 18.62, so the ordinary standard error is sqrt(18.62 / 9) = 1.438 and t = 1.30 (p 0.229
+with 8 degrees of freedom).
+
+Four pairs share days. The offset for car makers' parts (window 14 to 28 April 2025), the UK deal (announced 8 May,
+window 24 April to 7 May) and the China cut (signed 12 May, window 28 April to 9 May) overlap: 3, 1 and 8 days. The
+food and Brazilian farm exemptions of 14 and 20 November 2025 share 6. That is 18 shared days, 36 counting each pair
+both ways, and 36 / 10 = 3.6:
+
+    variance of the average = 18.62 / 81 x (9 + 3.6) = 2.896,  standard error 1.702,  adjusted t = 1.875 / 1.702 = 1.10
+
+The error bar widens by sqrt(12.6 / 9) = 1.18, and p rises from 0.229 to 0.303. The calendar-time portfolio has
+73 trading days, not 90, because 17 event-days repeat a day already counted (18 shared pair-days, less one because
+28 April is in three windows). Its average is 0.174 points a day, with t = 1.54 on 72 degrees of freedom (p 0.128).
+Its t is not smaller here: it weighs each day once, and its error comes from 73 daily readings rather than 9 sums, so
+the two tests can move in different directions. Neither is below 5%, and with 48 averages (12 industries, two
+directions, two windows) none survives Holm's or Benjamini-Hochberg's correction.
+
+`tests/test_shared_days.py` builds three actions with two shared days by hand and checks the shared-day count, the
+calendar-time average and the adjusted t to 1e-9, and checks this example from the stored figures.
 
 ### Placebo dates: what luck looks like here
 
@@ -688,7 +753,8 @@ at or below, so the empirical p is 2 x 1/6 = 0.33: luck alone gets this far one 
 
 The real example: after actions that raised duties, cars and other durables averaged -1.66 points. In the 2,000
 placebo runs the middle 95% of the same average ran from -1.07 to 1.17, and only 2 runs were at or below -1.66:
-2 / 2,000 = 0.001, doubled 0.002. Even after Holm's correction for 24 averages it is 0.048. Yet its t of -1.49 is
+2 / 2,000 = 0.001, doubled 0.002. After Holm's correction for the 48 averages of both windows it is 0.096 (it was
+0.048 when only the 24 of the signing window were tested). Its t of -1.49 is
 ordinary among placebo t statistics (empirical p 0.128). The two readings disagree because tariff days were stormy:
 car shares swung by up to 9 points either way, more than on calm days, so the average of 17 such days lands far out.
 The t divides by those events' own spread and finds no steady lean. Read together, the placebo says the tariff days
@@ -730,8 +796,8 @@ example, and also checks on a made-up return series that every matched day falls
 
 What it found here: the tariff days were not stormy for the market as a whole. Of the 26 days, 3 fell in the two
 stormiest deciles, where 5.2 would be expected by chance. So matching changes little. The same three averages are
-below 5% against the matched placebo: telecom after duties were raised (p 0.002, 0.048 after Holm), cars and other
-durables (0.004, 0.092 after Holm) and non-durables (0.016). None is below 5% against the matched t, and 60.9% of
+below 5% against the matched placebo: telecom after duties were raised (p 0.002, 0.094 after Holm over 48), cars and
+other durables (0.004, 0.184 after Holm) and non-durables (0.016). None is below 5% against the matched t, and 60.9% of
 matched runs found at least one average below 5% by the t test. The large averages therefore came from how those
 industries moved on tariff days, not from a stormy market.
 
@@ -790,10 +856,28 @@ a tariff day, 70 fell in the industry's two stormiest deciles and 16 in its two 
 days were ordinary); none fell in a calmest decile. Cars and other durables are the clearest case: 7 of the 17
 "raise" days fell in its two stormiest deciles. Against days that stormy for cars, the middle 95% of placebo
 averages widens from -1.07 to 1.17 (any day) to -1.43 to 1.49, and cars' -1.66 has p 0.023 instead of 0.002 (Holm
-0.506 instead of 0.048). Telecom (0.008) and non-durables (0.014) stay below 5%, but after Holm's correction no
-average is left, where each earlier design left one. None is below 5% against the volatility-matched t, and 67.3%
+1 instead of 0.096). Telecom (0.008) and non-durables (0.014) stay below 5%, but after Holm's correction no
+signing-window average is left. None is below 5% against the volatility-matched t, and 67.3%
 of these runs found at least one average below 5% by the t test. So part of the large averages was the industries'
 own stormy weeks before tariff days.
+
+### The pre-event window on placebo days
+
+The three designs are run again on the 10-day window before signing, with their own candidate days: 2,368 days from
+2016 on whose 10-day window touches no day from ten days before any action's announcement or signing to the day after
+its signing. Each run draws 18 "raise" and 9 "ease" days, as the real pre-event study has. Because the real windows
+share days, the placebo windows are allowed to share days too (a run only never draws the same day twice).
+
+But random days do not bunch the way tariff actions did. The real "raise" windows share 51 days and the "ease"
+windows 18; an average placebo run shares 5.7 and 1.3 (any day), 5.5 and 1.3 (matched to the market move) and 8.5
+and 1.7 (matched to each industry's volatility). A set of windows that shares fewer days has a less variable
+average, so the placebo spread is too narrow for this window and its p-values are too small. That shows in the one
+place it matters: health and drugs before actions that eased duties (average 1.88, the worked example above) has a
+placebo p of 0.005 against any day and 0.001 against both matched designs, 0.048 after Holm, the only average of
+the 48 below 5% after Holm in any design. Yet three of its windows sit in the same three weeks of April and May
+2025, its p against the placebo t is 0.150 to 0.187, and the two tests that allow for shared days give 0.128
+(calendar time) and 0.303 (adjusted t). The honest reading is that it is one stretch of health-stock gains counted
+up to three times, not a pattern.
 
 The figures come from `python scripts/refresh.py events placebo` (which downloads the returns into the ignored
 `.cache/french`) and are printed by `python scripts/results.py`.

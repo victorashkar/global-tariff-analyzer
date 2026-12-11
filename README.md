@@ -100,10 +100,12 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   how patient both must be for free trade to hold when they meet every year.
 - **Tariff structure:** spread, peaks, a restrictiveness index, escalation, and an effective-protection calculator.
 - **Ranking and two countries:** every country under its own duty or a shared one, and any two side by side.
-- **US stocks:** an event study of 12 US industry portfolios around 27 signed tariff actions, with three tests,
-  two corrections for testing 24 averages at once, and the same study on 2,000 sets of random placebo dates to show
-  what luck looks like, once on any ordinary days, once on days matched to the market move of the tariff days and
-  once, for each industry, on days after weeks as stormy for that industry as those before the tariff days.
+- **US stocks:** an event study of 12 US industry portfolios around 27 signed tariff actions, over the signing day
+  and the next and over the 10 trading days before signing (or before a dated announcement), with a t test, a
+  calendar-time portfolio and a t test adjusted for events that share days, two corrections for testing 48 averages
+  at once, and the same study on 2,000 sets of random placebo dates to show what luck looks like, once on any
+  ordinary days, once on days matched to the market move of the tariff days and once, for each industry, on days
+  after weeks as stormy for that industry as those before the tariff days.
 - **Ask:** a question box that answers only from the stored sources and cites each line. It uses lookups and BM25 search.
   There is no language model. An optional one is planned, would be off by default, and is not built.
 - **News:** live headlines from the Federal Register, USTR and WTO, with separate live, cached, stale and error states.
@@ -602,7 +604,7 @@ under Results.
 | `../scripts/tableau_extract.py` | writes the Tableau models into `data/tableau/tariff_history.hyper` with the Hyper API |
 | `../powerbi/` | the Power BI project: the model in TMDL with its DAX measures and M queries (CSV or Snowflake), and a report of three pages (never opened in Power BI) |
 | `binding.py` | the binding overhang and its flags, the same rules as the dbt mart |
-| `events.py` | event study |
+| `events.py`, `sql/shared_event_days.sql` | event study over two windows (signing day and next; 10 days before signing or a dated announcement), with the t test, a calendar-time portfolio and a t test adjusted for shared days; numpy and the SQL query must count shared days the same |
 | `placebo.py` | the same study on random days outside every event window, any such day, days matched to the decile of the market move, and per industry days matched to the decile of its own volatility over the 60 days ending 11 before the window (numpy, checked against `sql/pre_event_volatility.sql` in SQLite to 1e-9): percentiles and empirical p-values |
 | `significance.py`, `market_tests.py` | p-values, rank tests, corrections; the stored study put through them |
 | `retrieval.py`, `question.py`, `answers.py`, `chat.py` | BM25 search; reading a question; the cited answer lines; the question box, which picks the first rule that answers |
@@ -780,25 +782,36 @@ bound rate in the source. Over all 160 reporters with bound rates: 64 fully boun
 31 not comparable. Command: `.venv/bin/python scripts/results.py` (section 5); `tests/test_warehouse.py` and
 `tests/test_binding.py` check Mexico, Brazil and China by hand.
 
-**US industry stocks.** The event study on real returns (French data through 2026-10-30) found no reliable pattern:
-of 24 averages, the largest t was 1.84 (manufacturing after actions that eased duties, 9 events, p 0.104), and none
-is below 5% by the t, rank or sign test, before or after correction. The same study on 2,000 sets of random days
-with no listed action, 2,639 candidate days from 2016 on, shows what luck looks like here: in 61.1% of the placebo
-runs at least one of the 24 averages passed 5% by the t test (1.06 per run on average). Against the placebo
-averages, three real averages are below 5%, all after actions that raised duties: cars and other durables (-1.66,
-p 0.002, the only one left after Holm at 0.048), telecom (p 0.004) and non-durables (p 0.017). Against the placebo
-t statistics none is: those industries swung harder on tariff days than on ordinary days, so their averages were
-large, but the moves did not lean one way reliably. A second placebo draws each day from candidates whose absolute
-market return over the window was in the same tenth as the tariff day's. The tariff days were not stormy for the
-market as a whole (3 of 26 fell in the two stormiest tenths, where 5.2 would be expected), so matching changes
-little: the same three averages are below 5% (telecom p 0.002, the one left after Holm at 0.048; durables 0.004;
-non-durables 0.016), none against the matched t, and 60.9% of matched runs found at least one average below 5%.
-A third placebo draws each industry's days from those in the same tenth of that industry's own volatility (standard
+**US industry stocks.** The event study on real returns (French data through 2026-10-30) found no reliable pattern.
+It now has two windows: the signing day and the next, and the 10 trading days before signing or, for five actions,
+before the first dated announcement a stored document gives. Of 48 averages (12 industries, two directions, two
+windows), the largest t was 1.84 (manufacturing after actions that eased duties, signing window, 9 events, p 0.104),
+and none is below 5% by the t test, the calendar-time test or the t test adjusted for shared days, before or after
+correction; one is below 5% by the sign test (retail before eased duties, p 0.039), which no correction keeps. In the
+signing window no two actions share a day; before signing, 12 of 18 "raise" actions share days with another (9 pairs,
+51 days) and 5 of 9 "ease" actions do (4 pairs, 18 days). The smallest calendar-time p is cars and other durables
+after raised duties, signing window (t -1.79 over 34 days, p 0.083).
+The same study on 2,000 sets of random days with no listed action, 2,639 candidate days from 2016 on, shows what luck
+looks like here: in 61.1% of the placebo runs at least one of the 24 signing-window averages passed 5% by the t test
+(1.06 per run on average). Against the placebo averages, three signing-window averages are below 5%, all after
+actions that raised duties: cars and other durables (-1.66, p 0.002, Holm 0.096 over the 48), telecom (p 0.004) and
+non-durables (p 0.017). Against the placebo t statistics none is: those industries swung harder on tariff days than
+on ordinary days, so their averages were large, but the moves did not lean one way reliably. A second placebo draws
+each day from candidates whose absolute market return over the window was in the same tenth as the tariff day's. The
+tariff days were not stormy for the market as a whole (3 of 26 fell in the two stormiest tenths, where 5.2 would be
+expected), so matching changes little: the same three are below 5% (telecom p 0.002, Holm 0.094; durables 0.004;
+non-durables 0.016), none against the matched t, and 60.9% of matched runs found at least one average below 5%. A
+third placebo draws each industry's days from those in the same tenth of that industry's own volatility (standard
 deviation of daily returns over the 60 trading days ending 11 days before the window). Tariff days often followed
 stormy weeks for the industry: of 312 industry-event pairs, 70 fell in the industry's two stormiest tenths and 16 in
 its two calmest, about 62 each being what ordinary days would give. Against these days cars and other durables have
-p 0.023 (Holm 0.506), telecom 0.008 and non-durables 0.014, so three averages are still below 5% but none survives
-Holm, and none is below 5% against the volatility-matched t; 67.3% of these runs found at least one average below 5%.
+p 0.023, telecom 0.008 and non-durables 0.014, none surviving Holm, and none is below 5% against the
+volatility-matched t; 67.3% of these runs found at least one average below 5%. The three designs run on the
+pre-event window too (2,368 candidate days). There health and drugs before eased duties (average 1.88) has placebo
+p 0.005, 0.001 and 0.001, and 0.048 after Holm in the two matched designs, the only average of the 48 left after
+Holm anywhere. It is not a finding: three of its nine windows sit in the same weeks of April and May 2025, random
+placebo windows share far fewer days than the real ones (1.3 against 18 in an average run), so their spread is too
+narrow, and the tests that allow for shared days give p 0.128 (calendar time) and 0.303 (adjusted t).
 Command: `.venv/bin/python scripts/results.py` (section 3).
 
 ### What the data cannot show
@@ -927,7 +940,10 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - The optimal-tariff page is a one-product textbook model with constant elasticities. The partner answers with its own
   optimal tariff; in the yearly game the threat of a war for ever is assumed to be believed, and harsher punishments,
   other partners and exchange rates are left out.
-- Signing dates are used as event dates. Some actions were expected or announced earlier, and other news fell on the same days.
+- Signing dates, and for five actions the date of an announcement a stored document gives, are used as event dates.
+  Leaks and announcements that no stored document dates are caught only if they fall in the 10 trading days before
+  signing, and other news fell on the same days. The pre-event placebo windows share fewer days than the real ones,
+  so their p-values for that window are too small.
 - The mapping from product groups to industries, and the direction of each event, were set by hand.
 - The dated history starts with the stored data: headings and WITS averages on 2026-12-01, ordinary lines on
   2026-12-09. Until a later refresh is recorded, the What changed page has nothing to list. Its dates are the days the
@@ -964,9 +980,15 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   days unusual because they were volatile, not because industries moved one way; the placebo t, which allows for
   each event's spread, does not. I expected the volatility to be the whole market's, but placebo days matched to the
   market move gave nearly the same p-values: the storm was in the industries, not the market. Matching each
-  industry to its own volatility in the weeks before took away the last average left after Holm's correction. The synthetic runs in `benchmarks/run.py` showed
+  industry to its own volatility in the weeks before took away the last signing-window average left after Holm's
+  correction. The synthetic runs in `benchmarks/run.py` showed
   why the choice of test matters too: with heavy-tailed returns the rank test found a planted effect 42.0% of the time
   and the t test 35.1%.
+- **Events that share days are fewer events than they look.** Before signing, 12 of 18 duty-raising actions share
+  days with another. Health stocks before eased duties looked like the one find left after Holm against matched
+  placebo days, but three of its nine windows cover the same weeks; the calendar-time test, which counts each day
+  once, and a t test with the shared days' covariance put its p at 0.128 and 0.303. A placebo is only as fair as its
+  draws are like the real ones, and random days do not bunch the way tariff news did.
 - **A small search engine can be honest.** BM25 over 3,504 stored passages with a citation on every line answered 37
   of 39 questions from an expected source. Of the four misses, two are wrong refusals ("polysilicon",
   "ship building port fees") and two are off-topic questions answered because they share words with a source. I kept the question set fixed after the first run, so the record stays fair.
@@ -1021,7 +1043,7 @@ Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
 3. Read the appendices of review results that list the companies not examined one by one, so that their deposit
    rate is offered by name, and the 105 orders whose rates are not read yet.
 4. Teach the rate parser the 65 headings it reads as `unread`, and read the annexes cut off at 24,000 characters.
-5. Add event windows before signing, for leaks and announcements.
+5. Run the event study on the 49-industry files, so that cars, steel and drugs are industries of their own.
 6. Write a new question set for the question box before fixing any of its recorded misses.
 
 ## Licences

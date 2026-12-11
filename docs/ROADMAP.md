@@ -49,14 +49,21 @@ its tests and its part of HOW_IT_WORKS.md.
 - Passenger vehicles and wood products taken out of country-wide scenarios, when finer trade data allow it.
 
 ## 4. Event study
-- Windows before signing, for leaks and announcements, and a test that allows for events that share days.
 - The 49-industry files.
+- Placebo draws for the pre-event window that share days as the real windows do (for example the real set of
+  windows moved together by a random offset), so that its empirical p-values are not too small.
 
 ## 5. Question box and map
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Event windows before signing and tests that allow for events sharing days: a window of the 10 trading days before
+signing, or before the first dated public announcement where a stored document gives one (five actions, each
+quoted), beside the signing window; a calendar-time portfolio per industry and a t test whose variance adds the
+covariance of events that share days, with shared days counted by `sql/shared_event_days.sql` and by numpy, which
+must agree exactly. The three placebo designs run on the same pre-event windows. The page and both CSV files show
+the new rows, with Holm and Benjamini-Hochberg over all 48 averages, and say how many events share days.
 The APHIS fees left out and CBP's arrival fees on carriers: APHIS's $320.61 an aircraft, $862.54 a Great Lakes or
 Cascadia vessel, $3.98 an air and $1.34 a cruise passenger (7 CFR 354.3, fiscal 2027), and CBP's user fees of
 19 CFR 24.22 as adjusted by CBP Dec. 26-14 ($604.47 a vessel up to $8,237.06 a year; $7.60 a truck and $11.41 a

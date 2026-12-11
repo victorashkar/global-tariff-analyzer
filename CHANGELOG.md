@@ -4,6 +4,14 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The US stocks page adds a window of the 10 trading days before each action's signing, or before the first dated
+  announcement a stored document gives (the UK, Japan and China deals and USTR's two section 301 proposals), to
+  catch leaks and announcements. Every average is also tested by a calendar-time portfolio and by a t test whose
+  variance adds the covariance of events that share days; before signing, 12 of 18 duty-raising and 5 of 9 easing
+  actions share days, counted by a SQL query that must agree with numpy. Holm and Benjamini-Hochberg now span 48
+  averages, the placebo designs run on the new window too, and both CSV exports (event-tests, event-placebo) and
+  events.csv carry the new columns and rows. Nothing passes after correction except one pre-event placebo reading
+  the page explains away.
 - A shipment can bear the arrival fees of a commercial aircraft ($320.61 to APHIS) and of a Great Lakes or Cascadia
   vessel ($862.54 instead of $3,059.61), and CBP's own user fee on the arrival of a vessel ($604.47, at most $8,237.06
   a calendar year, so the 14th arrival pays $378.95 and later ones nothing), a truck ($7.60) or a railroad car
