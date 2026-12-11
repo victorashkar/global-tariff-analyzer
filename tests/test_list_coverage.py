@@ -65,6 +65,7 @@ def write_refresh(folder):
     names = ("hts", "fedreg", "chapters", "wits", "wits_bound", "lists", "comtrade")
     (folder / "manifest.json").write_text(json.dumps({n: {"files": [], "retrieved": DAY} for n in names}))
     (folder / "programs.json").write_text(json.dumps(PROGRAMS))
+    (folder / "countries.csv").write_text("iso3,numeric,name,wits_code,wits_year\n")
     (folder / "hts" / "chapter99.json").write_text(json.dumps({"release": {"name": "test"}, "headings": [HEADING]}))
     (folder / "hts" / "chapters.jsonl").write_text("".join(
         json.dumps({"htsno": code, "indent": 1, "description": "Line " + code, "units": [],

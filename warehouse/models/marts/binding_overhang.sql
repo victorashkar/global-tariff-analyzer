@@ -12,18 +12,12 @@
 --                    likely duties stated or bound per unit), and the gap is not a negative room.
 --   unbound          no line is bound.
 --   no applied rate  no MFN average for the bound year.
-{% set fully_bound = 99.0 %}
+-- The rule is the macro binding_of (macros/binding.sql), which the Tableau fact tableau_rates uses as well.
 with judged as (
     select
         b.reporter, b.product_group, b.year, b.bound_simple, b.mfn_simple, b.bound_lines_share,
         b.bound_simple - b.mfn_simple as gap_of_averages,
-        case
-            when b.bound_lines_share is null or b.bound_lines_share = 0 then 'unbound'
-            when b.bound_lines_share < {{ fully_bound }} then 'partly bound'
-            when b.mfn_simple is null then 'no applied rate'
-            when b.bound_simple < b.mfn_simple then 'not comparable'
-            else 'fully bound'
-        end as binding
+        {{ binding_of('b.bound_lines_share', 'b.mfn_simple', 'b.bound_simple') }} as binding
     from {{ ref('stg_wits_bound') }} as b
 )
 

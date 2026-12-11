@@ -43,6 +43,8 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     manifest = {name: {"files": [], "retrieved": day} for name, day in dates.items()}
     (folder / "manifest.json").write_text(json.dumps(manifest))
     (folder / "programs.json").write_text(json.dumps(PROGRAMS))
+    # The registry names the countries of the Tableau dimension tableau_countries (tests/test_tableau.py).
+    (folder / "countries.csv").write_text("iso3,numeric,name,wits_code,wits_year\nVNM,704,Vietnam,VNM,2023\n")
     (folder / "hts" / "chapter99.json").write_text(json.dumps({"release": {"name": "test"}, "headings": headings}))
     (folder / "hts" / "chapters.jsonl").write_text("".join(json.dumps(r) + "\n" for r in lines))
     # No product lists and no trade by code: the mart scenario_list_coverage is built empty (tests/test_list_coverage.py
@@ -214,3 +216,4 @@ def test_the_app_judges_every_stored_row_as_the_dbt_mart_does(overhang, store):
     for key, row in overhang.items():
         assert (ours[key]["binding"], ours[key]["overhang"], ours[key]["gap_of_averages"]) == \
             (row["binding"], row["overhang"], row["gap_of_averages"]), key
+

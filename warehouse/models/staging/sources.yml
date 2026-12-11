@@ -49,3 +49,8 @@ sources:
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/comtrade/us_imports_hs6.csv', header = true, all_varchar = true)
+      - name: countries
+        description: data/countries.csv, the places of the map with their ISO code and name.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/countries.csv', header = true, all_varchar = true)
