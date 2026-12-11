@@ -23,10 +23,22 @@ the candidates in its own decile, so a run has as many stormy days as the real s
 averages then ask whether industries moved more on tariff days than on equally stormy days
 without tariff news. The same seed, number of runs and non-overlap rule apply.
 
+A third design asks whether tariff days were unusual for each industry, not for the market. Matched
+to each industry's own volatility: for every candidate and event day and every industry, the standard
+deviation of that industry's daily returns over the 60 trading days ending 11 days before the window
+(the event study's own gap, so the measure never touches the event). Each industry's candidate days are
+cut into ten deciles of its own measure, and each event day stands for a placebo day drawn from the
+event's decile for that industry. The draw is per industry, so each industry gets its own placebo days in
+a run (still as many as the events, still never overlapping), and its figures are stored per industry.
+The measure is computed twice: with numpy and with tariffatlas/sql/pre_event_volatility.sql in SQLite
+over the same returns; the run refuses to go on if the two differ by more than 1e-9.
+
 Only the distribution is stored: percentiles, the empirical p-values, and how many of the
 averages passed 5% in each run, for each design. The raw returns stay in the ignored cache.
 """
 import math
+import sqlite3
+from pathlib import Path
 
 import numpy as np
 
@@ -37,6 +49,9 @@ RUNS = 2000
 SEED = 20250402
 PERCENTILES = (2.5, 5, 25, 50, 75, 95, 97.5)
 LEVEL = 0.05
+VOLATILITY_DAYS = 60
+VOLATILITY_SQL = Path(__file__).resolve().parent / "sql" / "pre_event_volatility.sql"
+SQL_TOLERANCE = 1e-9
 
 
 def event_indices(dates, iso_dates):
@@ -184,9 +199,10 @@ def compare(market, names, simulated):
     return out
 
 
-def summarize(market, names, simulated, seed, pool_dates, matched=None):
+def summarize(market, names, simulated, seed, pool_dates, matched=None, volatility=None):
     """The stored figures. `market` is the stored real study; its averages are compared with the runs.
-    `matched`, when given, is the block of the design matched to the market move (see run)."""
+    `matched`, when given, is the block of the design matched to the market move, and `volatility` that of
+    the design matched to each industry's own volatility (see run)."""
     runs = len(simulated["passed"])
     out = {"seed": seed, "runs": runs, "start": PLACEBO_START, "data_through": market["data_through"],
            "window": market["window"], "candidate_days": len(pool_dates),
@@ -196,6 +212,8 @@ def summarize(market, names, simulated, seed, pool_dates, matched=None):
     out.update(compare(market, names, simulated))
     if matched is not None:
         out["matched"] = matched
+    if volatility is not None:
+        out["volatility_matched"] = volatility
     return out
 
 
@@ -238,22 +256,128 @@ def simulate_matched(dates, market_returns, market, table, pool, sizes, runs=RUN
     return simulated
 
 
+# The design matched to each industry's own volatility before the event.
+
+def pre_event_volatility(series, positions, window=events.WINDOW, days=VOLATILITY_DAYS, gap=events.GAP_DAYS):
+    """Sample standard deviation (n - 1) of `series` over the `days` trading days ending `gap` + 1 days before
+    the window that starts at each position: series[s - gap - days : s - gap], s = position + window[0].
+    NaN where that span leaves the data or has a missing return."""
+    series = np.asarray(series, dtype=float)
+    out = np.full(len(positions), np.nan)
+    for k, i in enumerate(positions):
+        start = int(i) + window[0] - gap - days
+        if start < 0:
+            continue
+        values = series[start:start + days]
+        if len(values) == days and np.isfinite(values).all():
+            out[k] = values.std(ddof=1)
+    return out
+
+
+def volatility_sql(industries, positions, window=events.WINDOW):
+    """The same measure from tariffatlas/sql/pre_event_volatility.sql run in SQLite over the returns:
+    {industry: array over positions}, NaN where the query has no row. Only the days the positions need are loaded."""
+    positions = [int(i) + window[0] for i in positions]
+    low = max(0, min(positions) - events.GAP_DAYS - VOLATILITY_DAYS)
+    high = max(positions) + 1
+    connection = sqlite3.connect(":memory:")
+    try:
+        try:
+            connection.execute("SELECT sqrt(4)")
+        except sqlite3.OperationalError:        # SQLite built without its math functions
+            connection.create_function("sqrt", 1, math.sqrt, deterministic=True)
+        connection.execute("CREATE TABLE daily_return (industry TEXT, position INTEGER, ret REAL)")
+        connection.executemany("INSERT INTO daily_return VALUES (?, ?, ?)",
+                               ((name, p, float(v) if np.isfinite(v) else None)
+                                for name, series in industries.items()
+                                for p, v in zip(range(low, min(high, len(series))), series[low:high])))
+        found = {}
+        for name, position, sd in connection.execute(VOLATILITY_SQL.read_text(encoding="utf-8")):
+            found[(name, position)] = sd
+    finally:
+        connection.close()
+    return {name: np.array([found.get((name, p), np.nan) for p in positions], dtype=float) for name in industries}
+
+
+def volatility_matching(dates, industries, market, pool, window=events.WINDOW):
+    """For each industry: {"cutoffs", "bins": decile -> positions in the pool, "wanted": the decile of each real
+    event day in direction order, "event_sd": their volatilities, "pool_sd"}. The numpy figures must agree with
+    the SQL query's within SQL_TOLERANCE."""
+    used = [int(np.searchsorted(dates, day)) for block in market["directions"].values() for day in block["used_days"]]
+    positions = list(pool) + used
+    by_sql = volatility_sql(industries, positions, window)
+    out = {}
+    for name, series in industries.items():
+        sd = pre_event_volatility(series, positions, window)
+        if not np.array_equal(np.isnan(sd), np.isnan(by_sql[name])) or \
+                np.nanmax(np.abs(sd - by_sql[name]), initial=0) > SQL_TOLERANCE:
+            raise ValueError("%s: the SQL query and numpy disagree on the pre-event volatility" % name)
+        pool_sd, event_sd = sd[:len(pool)], sd[len(pool):]
+        if np.isnan(event_sd).any():
+            raise ValueError("%s: an event day has no %d days of returns before it" % (name, VOLATILITY_DAYS))
+        known = np.isfinite(pool_sd)
+        cutoffs = decile_cutoffs(pool_sd[known])
+        pool_deciles = np.where(known, decile(np.nan_to_num(pool_sd), cutoffs), 0)
+        out[name] = {"cutoffs": cutoffs, "bins": {d: np.flatnonzero(pool_deciles == d) for d in range(1, 11)},
+                     "wanted": [int(d) for d in decile(event_sd, cutoffs)], "event_sd": event_sd, "pool_sd": pool_sd}
+    return out
+
+
+def simulate_volatility(table, names, pool, sizes, found, runs=RUNS, seed=SEED, window=events.WINDOW):
+    """Runs of the design matched to each industry's volatility: in each run, each industry in turn gets its own
+    placebo days, one per event from that event's decile for the industry. Same shape as simulate, but
+    "draws" is {industry: [positions per run]}."""
+    rng = np.random.default_rng(seed)
+    means = {d: np.empty((runs, len(names))) for d in sizes}
+    ts = {d: np.empty((runs, len(names))) for d in sizes}
+    passed = np.zeros(runs, dtype=int)
+    draws = {name: [] for name in names}
+    for run in range(runs):
+        for k, name in enumerate(names):
+            picked = draw_matched(rng, found[name]["bins"], found[name]["wanted"], pool, window)
+            draws[name].append(picked)
+            start = 0
+            for direction, size in sizes.items():
+                mean, t, p = averages(table[k:k + 1, picked[start:start + size]])
+                means[direction][run, k], ts[direction][run, k] = mean[0], t[0]
+                passed[run] += int(p[0] < LEVEL)
+                start += size
+    return {"means": means, "ts": ts, "passed": passed, "draws": draws, "sizes": dict(sizes)}
+
+
+def by_direction(wanted, sizes):
+    counts, start = {}, 0
+    for direction, size in sizes.items():
+        counts[direction] = [wanted[start:start + size].count(d) for d in range(1, 11)]
+        start += size
+    return counts
+
+
 def run(dates, industries, market_returns, market, blocked_dates, runs=RUNS, seed=SEED):
-    """The whole placebo study, both designs, on returns already cut at the stored study's last day."""
+    """The whole placebo study, all three designs, on returns already cut at the stored study's last day."""
     window = tuple(market["window"])
     pool = candidates(dates, event_indices(dates, blocked_dates), window=window)
     pool, names, table = car_table(dates, industries, market_returns, pool, window)
     sizes = {d: len(block["used_days"]) for d, block in market["directions"].items()}
     simulated = simulate(table, pool, sizes, runs, seed, window)
     matched = simulate_matched(dates, market_returns, market, table, pool, sizes, runs, seed, window)
-    found, start, event_deciles = matched["matching"], 0, {}
-    for direction, size in sizes.items():
-        event_deciles[direction] = [found["wanted"][start:start + size].count(d) for d in range(1, 11)]
-        start += size
+    found = matched["matching"]
     block = {"design": "each placebo day drawn from candidate days in the same decile of absolute market "
                        "return over the window as the event day it stands in for",
              "cutoffs": [round(float(c), 4) for c in found["cutoffs"]],
              "candidates_by_decile": [len(found["bins"][d]) for d in range(1, 11)],
-             "events_by_decile": event_deciles}
+             "events_by_decile": by_direction(found["wanted"], sizes)}
     block.update(compare(market, names, matched))
-    return summarize(market, names, simulated, seed, dates[pool], block)
+    by_industry = volatility_matching(dates, {name: industries[name] for name in names}, market, pool, window)
+    stormy = simulate_volatility(table, names, pool, sizes, by_industry, runs, seed, window)
+    volatility = {"design": "each industry's placebo days drawn from candidate days in the same decile of that "
+                            "industry's own volatility (standard deviation of daily returns over the %d trading "
+                            "days ending %d days before the window) as the event day each stands in for"
+                            % (VOLATILITY_DAYS, events.GAP_DAYS + 1),
+                  "volatility_days": VOLATILITY_DAYS, "gap_days": events.GAP_DAYS,
+                  "industries": {name: {"cutoffs": [round(float(c), 4) for c in f["cutoffs"]],
+                                        "candidates_by_decile": [len(f["bins"][d]) for d in range(1, 11)],
+                                        "events_by_decile": by_direction(f["wanted"], sizes)}
+                                 for name, f in by_industry.items()}}
+    volatility.update(compare(market, names, stormy))
+    return summarize(market, names, simulated, seed, dates[pool], block, volatility)

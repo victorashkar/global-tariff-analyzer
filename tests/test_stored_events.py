@@ -57,7 +57,8 @@ def placebo_results():
 
 def test_placebo_file_holds_a_distribution_and_no_return_series(results, placebo_results):
     assert set(placebo_results) == {"seed", "runs", "start", "data_through", "window", "candidate_days", "first_day",
-                                    "last_day", "level", "draw", "percentiles", "directions", "passed", "matched"}
+                                    "last_day", "level", "draw", "percentiles", "directions", "passed", "matched",
+                                    "volatility_matched"}
     assert placebo_results["data_through"] == results["data_through"] and placebo_results["window"] == results["window"]
     assert placebo_results["last_day"] <= results["data_through"]
     assert placebo_results["draw"] == {d: len(b["used_days"]) for d, b in results["directions"].items()}
@@ -87,6 +88,25 @@ def test_matched_design_is_stored_next_to_the_first(results, placebo_results):
         for name, row in block.items():
             assert row["real"] == placebo_results["directions"][direction][name]["real"]
             assert row["percentiles"] == sorted(row["percentiles"]) and 0 <= row["p"] <= 1 and 0 <= row["p_t"] <= 1
+
+
+def test_volatility_design_is_stored_per_industry(results, placebo_results):
+    block = placebo_results["volatility_matched"]
+    assert set(block) == {"design", "volatility_days", "gap_days", "industries", "directions", "passed"}
+    assert block["volatility_days"] == 60 and block["gap_days"] == 10
+    names = set(placebo_results["directions"]["raise"])
+    assert set(block["industries"]) == names
+    for name, found in block["industries"].items():
+        assert found["cutoffs"] == sorted(found["cutoffs"]) and len(found["cutoffs"]) == 9
+        assert sum(found["candidates_by_decile"]) == placebo_results["candidate_days"]
+        assert {d: sum(n) for d, n in found["events_by_decile"].items()} == placebo_results["draw"]
+    assert sum(block["passed"]["runs_by_count"].values()) == placebo_results["runs"]
+    assert block["passed"]["real"] == placebo_results["passed"]["real"]
+    for direction, rows in block["directions"].items():
+        assert set(rows) == names
+        for name, row in rows.items():
+            assert row["real"] == placebo_results["directions"][direction][name]["real"]
+            assert 0 <= row["p"] <= 1 and 0 <= row["p_t"] <= 1 and row["percentiles"] == sorted(row["percentiles"])
 
 
 def test_a_refresh_on_the_cached_returns_gives_the_stored_file(placebo_results):
