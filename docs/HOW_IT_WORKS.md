@@ -913,6 +913,62 @@ each refresh's count (which is the count itself) rather than adding them up. Tab
 here: the workbook is written by hand and a test checks that every field it names is in the extract, but it has
 never been opened in Tableau.
 
+### The same star in Power BI, and why a share of a group is weighted by dollars
+
+Many compliance and finance teams use Power BI rather than Tableau. `powerbi/` is a Power BI project saved as text
+(a PBIP folder; the model is in TMDL, one file per table), over the same four tables plus two more: the share of
+each partner's trade on each product list (section 18) and the trade on two lists at once. Power BI reads them from
+CSV files that `scripts/warehouse.py` writes on every refresh (`data/powerbi/` and `data/history/`), or from
+Snowflake when its `DataSource` setting says so. It is the same star: one set of figures for both programs.
+
+In Power BI a figure is a **measure**, a short formula (in a language called DAX) that Power BI works out again for
+whatever the user has picked: one country, one group, all groups. That is where a careless formula goes wrong, so
+the rule for a share matters.
+
+**The rule: add up the dollars first, divide once.** Suppose a user picks China and the section 301 list 3
+(heading 9903.88.03) and asks for the share of all of China's trade that is on the list. The mart has 16 rows, one
+per product group, each with its imports, its dollars on the list and its share. Two ways to get one figure:
+
+| | How | China, heading 9903.88.03 |
+|---|---|---|
+| Dollars over dollars | add the dollars on the list ($89.59 billion), add the imports ($437.96 billion), divide | **20.46%** |
+| Average of the 16 shares | add the 16 shares, divide by 16 | 31.29% |
+
+Only the first is the share of China's trade on the list. The average counts every group alike: Fuels, where
+$0.24 billion is imported and 58% of it is listed, weighs as much as Machinery and electrical, where $212.57 billion
+is imported and 16% is listed. Small groups with high shares pull the average up to a figure no dollar of trade
+has. The measure `Covered share (%)` is therefore `DIVIDE ( [Covered (USD)], [Imports (USD)] ) * 100`, two sums
+divided, for one group or for all of them; a test reads the model and checks no measure averages a share.
+
+**One group by hand.** Mexico, Metals, heading 9903.82.02 (articles of aluminum, steel and copper, 50 points):
+$10,509,925,456.07 of $18,698,720,738.00 is on the list, so the covered share is 56.21%, and the duty spread
+over the whole group (`Listed duty (points)`) is 0.5621 x 50 = **28.10 points**. Mexico's other 15 groups have no
+dollar on this list. Over all 16 groups the share is the same $10.51 billion over all $469.14 billion of Mexico's
+imports in the 16 groups, **2.24%**, not the average of 56.21% and fifteen zeros, 3.51%, which would overstate it by
+more than half.
+
+The other measures follow the same habits:
+
+- **`Overhang (points)`**: bound average minus applied average for one country and group, on the latest refresh in
+  view, and blank where the dbt mart's binding flag is not "fully bound". Canada's primary products are bound at
+  2.73% against an applied 5.17%; a negative "room" would be wrong (section 16), so the measure shows nothing, as
+  the app does.
+- **`Listed duty change (points)`** and **`Heading behind the change`**: the listed duty on the coverage of one
+  refresh minus the one of an earlier refresh, and, among the headings in view, the one that moved most. The mart
+  has been recorded on one date so far (10 December), so today there is no change to show and the measure is blank;
+  a test makes up an earlier record (heading 9903.88.15 at 15 points instead of 7.5) to check that the rule finds
+  the heading and the size of the fall.
+- **`Overlap share of imports (%)`**: dollars on both of two lists over the imports, again summed before dividing.
+- A **What-if slicer**, `Scenario duty`, from 0 to 100 points: the duty the listed dollars would pay at that rate,
+  and that duty spread over the group. It is before any change in what is bought; the app's scenario pages add that.
+
+Power BI Desktop runs only on Windows with Microsoft's licence terms, and it was not available here. So the tests do
+what can be done without it: read the TMDL and check that every column a measure names exists in its table and
+that every link between tables runs many to one onto a key dbt tests unique; work each measure's rule out again in
+Python on the same CSV files; and hold the results to the app's own figures for Canada, Mexico and China, group by
+group, to 0.01 points (208 list-and-group pairs, 241 overlap rows and 9 overhangs). The project has never been
+opened in Power BI, nor read from Snowflake.
+
 ## 15. Covered shares for every partner: a Spark job
 
 The **covered share** of a product group is the part of a partner's US imports in that group that its country-wide

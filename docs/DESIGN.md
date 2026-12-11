@@ -48,7 +48,11 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    Snowflake, the project's second target, which CI compiles but which has never run against Snowflake. Four more models shape the history as a
    star schema (a fact of rates by country, group and refresh date; dimensions of country, product group and
    refresh), which `scripts/tableau_extract.py` writes into a Tableau extract with the Hyper API, beside a
-   hand-written workbook (`data/tableau/`).
+   hand-written workbook (`data/tableau/`). The same star, a date table (`powerbi_dates`) and the two list marts
+   are the Power BI project in `powerbi/` (a PBIP saved as TMDL and PBIR text), which reads them as CSV from
+   `data/powerbi/` and `data/history/` or from Snowflake's MARTS schema by a parameter; its DAX measures divide
+   summed dollars and are held to the app's figures by tests that follow their rules in Python. Never opened in
+   Power BI.
 5. `airflow/dags/refresh_trade.py`: an Airflow DAG that fetches US imports by code with one retrying task per
    partner, because the free Comtrade address throttles; the steps are plain Python in `trade_refresh.py`, which
    `scripts/refresh.py` also runs without Airflow.

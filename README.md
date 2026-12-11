@@ -105,7 +105,8 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
 - **What changed:** two dates in, and out come the chapter 99 headings added, ended, re-rated, with a new status
   (linked to the Federal Register document the status quotes) or naming other countries, and the ordinary lines
   whose rate text changed, from the dated history of each refresh. Exports CSV. The page also offers the whole
-  history as a Tableau extract (.hyper) with a workbook of three sheets.
+  history as a Tableau extract (.hyper) with a workbook of three sheets, and as a Power BI project (text files,
+  never opened in Power BI) with the CSV files it reads.
 - **Sources and gaps:** every dataset, its retrieval date, and every missing table with its reason.
 
 Stubs, named as such in the app: newswires, company statements on tariffs, and the WTO API that needs a key. None is connected.
@@ -137,6 +138,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Share of each partner's US imports by group on each product list, dated | the dbt mart `scenario_list_coverage` | `data/history/scenario_list_coverage.csv` |
 | Dollars on list A only, on list B only and on both, per pair of live lists, partner and group, dated | the dbt mart `list_pair_overlap` | `data/history/list_pair_overlap.csv` |
 | The dated WITS averages, bound rates and overhang as a Tableau extract (a star schema), and a workbook | written from the history by dbt and the Tableau Hyper API | `data/tableau/tariff_history.hyper`, `tariff_history.twb` |
+| The same star schema and a date table as CSV, for the Power BI model in `powerbi/` | written from the history by dbt (`scripts/warehouse.py`) | `data/powerbi` |
 
 Links, licences and retrieval dates are in [docs/DATA.md](docs/DATA.md); `data/manifest.json` records the link, date, record count and gaps of each. `data/programs.json` gives each tariff action a
 status; a test checks that its quote is in the stored document word for word. Raw French returns are not stored: a refresh keeps them in the git-ignored `.cache/french`, where the placebo step reads them.
@@ -231,6 +233,33 @@ manufactured products 34.97 - 6.12 = 28.85 points; Brazil's all products 31.47 -
 committed extract is the one the committed history gives; it checks that the workbook names only tables and
 columns the extract has. Tableau Desktop was not available here: the workbook was written by hand as XML and has
 never been opened in Tableau, and the extract has been read only through the Hyper API.
+
+**The history in Power BI (`powerbi/`).** The same star schema serves Power BI, so the two programs show one set of
+figures. `powerbi/TariffHistory.pbip` is a Power BI Project saved as text: the semantic model in TMDL
+(`TariffHistory.SemanticModel/definition/`, one file per table) and a report of three pages in the PBIR JSON format
+(`TariffHistory.Report/`). The model has the four Tableau tables, a date table (the dbt model `powerbi_dates`, every
+day from the first to the last refresh), the marts `scenario_list_coverage` and `list_pair_overlap`, a What-if table
+for a scenario duty (0 to 100 points) and a table to pick the earlier of two refresh dates. Nine relationships, each
+many to one onto a key dbt tests unique: country (by reporter; the partner link is inactive), product group, refresh
+and date to the fact, and country and group to the two list marts. Sixteen DAX measures, among them: `Covered share
+(%)`, dollars on the list over dollars imported (never an average of shares); `Overhang (points)`, bound minus
+applied, blank where the mart's binding flag is not "fully bound"; `Listed duty change (points)` and `Heading behind
+the change`, between two refresh dates; `Overlap share of imports (%)` for two lists at once; and the What-if
+measures. The pages: a map of the overhang, coverage by group and list with the What-if slicer and the overlap of
+two lists, and what changed between two refresh dates. The model reads `data/powerbi/*.csv` (written by
+`scripts/warehouse.py` on every history build: 35,349 fact rows, 220 countries, 23 groups, 3 refreshes, 10 days)
+and the two marts in `data/history/` from the folder in its `DataFolder` parameter; with `DataSource` set to
+`Snowflake` it reads the same tables from the `MARTS` schema with the `READER` role of `infra/`, where the two list
+marts hold only their latest date. The What changed page offers the project and its CSV files as one zip.
+What was run here: `tests/test_powerbi.py` reads the TMDL with a small parser and checks that every column a measure
+names is a column of its table, every table's columns are its CSV file's header in order, and every relationship is
+many to one on a dbt-tested unique key that the files bear out; it then works each measure's rule out in Python on
+the CSV files and holds it to the app's figures for Canada, Mexico and China by product group within 0.01 points
+(208 heading-and-group pairs for the covered share, the listed duty and the What-if duty at 40 points, 241 overlap
+rows, 9 overhangs; Mexico's metals under 9903.82.02 worked by hand: 56.21%, 28.10 points), and rebuilds the CSV
+files with dbt byte for byte, as CI does. Power BI Desktop was not available here (it runs on Windows only): the
+TMDL, the M queries and the report JSON were written by hand and have never been opened in Power BI, the DAX has
+never been evaluated by Power BI's engine, and the Snowflake connection has never been made.
 
 **US imports by code for every partner, with Airflow (`airflow/`).** The scenarios and diversion pages of a partner
 use the exemption lists only when US imports from it by 6-digit code are stored, and until now they were stored for
@@ -440,6 +469,7 @@ flowchart LR
   WH --> D
   WH --> TB["scripts/tableau_extract.py<br>Tableau Hyper API<br>star schema extract"]
   TB --> D
+  WH --> PB["powerbi/<br>Power BI project, TMDL and DAX<br>over the same star"]
   R --> D[("data/<br>manifest.json")]
   E --> D
   PL --> D
@@ -485,6 +515,7 @@ under Results.
 | `history.py` | the dated history in `data/history/`: the state on a date and the changes between two dates, in plain Python |
 | `../warehouse/` | the dbt project that writes that history: staging models, a seed, three snapshots, the `changes_between`, `binding_overhang`, `scenario_list_coverage` and `list_pair_overlap` models, the four Tableau models, macros with a DuckDB and a Snowflake version, tests |
 | `../scripts/tableau_extract.py` | writes the Tableau models into `data/tableau/tariff_history.hyper` with the Hyper API |
+| `../powerbi/` | the Power BI project: the model in TMDL with its DAX measures and M queries (CSV or Snowflake), and a report of three pages (never opened in Power BI) |
 | `binding.py` | the binding overhang and its flags, the same rules as the dbt mart |
 | `events.py` | event study |
 | `placebo.py` | the same study on random days outside every event window, any such day and days matched to the decile of the market move: percentiles and empirical p-values |
@@ -672,7 +703,7 @@ Or in Docker: `docker build -t tariff-atlas-app . && docker run --rm -p 5000:500
 address. `docker compose up -d --build` starts it beside Airflow for the trade refresh (see Approach, "The full run,
 unattended, in Docker").
 
-Tests: `.venv/bin/python -m pytest`. The dbt and Tableau extract tests (`tests/test_warehouse.py`, `tests/test_tableau.py`) need
+Tests: `.venv/bin/python -m pytest`. The dbt, Tableau extract and Power BI tests (`tests/test_warehouse.py`, `tests/test_tableau.py`, `tests/test_powerbi.py`) need
 `.venv/bin/pip install -r warehouse/requirements.txt`, the Snowflake compile test (`tests/test_snowflake_target.py`)
 `-r warehouse/requirements-snowflake.txt` as well, the Airflow tests (`tests/test_airflow_dag.py`)
 `-r airflow/requirements.txt` and the Spark and Databricks bundle tests (`tests/test_covered_shares.py`, `tests/test_ordinary_rates.py`,
@@ -762,6 +793,11 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   2026-12-09. Until a later refresh is recorded, the What changed page has nothing to list. Its dates are the days the
   data was downloaded, not the days a duty legally started, and a status changed by hand in `data/programs.json`
   takes the date of the next refresh.
+- The Power BI project has never been opened in Power BI Desktop or read from Snowflake; its measures are checked
+  only by Python that follows their rules. The list marts have been recorded on one date, so the change measures
+  of the What changed page are blank until a later list or Comtrade refresh is recorded; and since the marts are
+  dated by their inputs, a heading re-rated without a new list or Comtrade download replaces that date's rows
+  instead of adding a new date.
 - Borders are Natural Earth's de facto borders and imply no position on any territory.
 
 ## What I learned
