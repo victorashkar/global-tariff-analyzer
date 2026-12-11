@@ -4,6 +4,14 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- A team can keep shipment versions in a SharePoint document library: `scripts/sharepoint_library.py publish` uploads
+  a kept version's Excel workbook and PowerPoint brief through Microsoft Graph with library columns for entry date,
+  origin, HTS code, total duty and fees, schedule date and the version's id, and `scripts/sharepoint_library.py
+  changed` lists the kept files whose total today's stored schedule changes, or that a recorded change since their
+  schedule date can move, and marks them in a *Changed since kept* column. `sharepoint/` holds the library's PnP
+  provisioning template and the column formatting that colours that column. It needs four `SHAREPOINT_*` environment
+  variables and does nothing without them; the shipment page links to the library when its address is set. Never run
+  against a real tenant.
 - The US stocks page adds a window of the 10 trading days before each action's signing, or before the first dated
   announcement a stored document gives (the UK, Japan and China deals and USTR's two section 301 proposals), to
   catch leaks and announcements. Every average is also tested by a calendar-time portfolio and by a t test whose

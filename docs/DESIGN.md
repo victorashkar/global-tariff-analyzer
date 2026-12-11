@@ -86,7 +86,16 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
 7. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports; the shipment pages also
    export an Excel workbook (`customs/workbook.py`) and a PowerPoint brief (`customs/deck.py`) from the same
    computed entry. The map is vendored D3, so
-   nothing is loaded from the internet except the News tab.
+   nothing is loaded from the internet except the News tab. A kept version lives in the page's link; for a team,
+   `customs/sharepoint.py` (run by `scripts/sharepoint_library.py`) publishes its workbook and brief to a SharePoint
+   document library through Microsoft Graph with ten columns (entry date, origin, HTS code, total, schedule date,
+   version id, the kept inputs, the file, and the two the review sets), and reads the library back to mark the
+   versions whose total today's stored data changes or whose schedule date precedes a recorded change that can move
+   them (`versions.schedule_changes`, shared with the shipment page). Graph is reached through one `send(method,
+   url, headers, body)` function, so tests replace it with a recorder; the library's columns and views are a PnP
+   provisioning template in `sharepoint/` with a column-formatting JSON, and a test holds them to the fields the code
+   writes. It signs in as an app with a certificate, only when its four `SHAREPOINT_*` settings are all set; with none
+   the app is as before. Never run against a real tenant.
 8. Docker: `Dockerfile` (the app, non-root, a read-only copy of `data/`) and `airflow/Dockerfile` (Airflow
    standalone, dbt, PySpark and Java 17), started together by `docker-compose.yml`, whose named volume holds the
    per-call Comtrade cache so that the hours-long trade run can stop and resume. The DAG reads its pause and retry

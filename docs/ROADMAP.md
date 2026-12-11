@@ -58,6 +58,13 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Kept shipment versions in a SharePoint document library: `customs/sharepoint.py` publishes a kept version's workbook
+and brief through Microsoft Graph (an upload session above 4 MB) with ten library columns, and reads the library back
+to mark the versions today's stored schedule changes, by their total and by the recorded changes since their schedule
+date. The columns and two views are a PnP provisioning template, `sharepoint/provisioning.xml`, with a column
+formatting that colours *Changed since kept*; a test holds the template to the fields written. Credentials come from
+four environment variables only, and the shipment page links to the library when its address is set. Tested against
+a fake Graph transport; never run against a real tenant.
 Event windows before signing and tests that allow for events sharing days: a window of the 10 trading days before
 signing, or before the first dated public announcement where a stored document gives one (five actions, each
 quoted), beside the signing window; a calendar-time portfolio per industry and a t test whose variance adds the

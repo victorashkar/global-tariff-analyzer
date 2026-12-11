@@ -195,6 +195,26 @@ row is reported without stopping the others. [Worked by hand](WORKED_EXAMPLE_SHI
 differ and every line that moved, so a broker can show a client what a different rate or product list does. Nothing is
 stored on the server.
 
+**Kept versions in a team's SharePoint library.** A link on one broker's laptop helps one broker; a team keeps its
+files on a shared drive, and the question it asks every week is which of those files the latest proclamation has
+changed. So a kept version can also be published to a SharePoint document library
+(`scripts/sharepoint_library.py publish`). The library holds two files per kept version, its Excel workbook and its
+PowerPoint brief, and on each file ten columns a broker can sort and filter: the entry date, the origin, the HTS
+code, the total of duty and fees, the **schedule date** (the date of the stored tariff schedule the figures were
+worked out on), the kept version's id, the kept inputs themselves, which of the two files it is, and two columns
+the program fills in later, **Changed since kept** and **What changed**. The inputs are there so that the program
+can read the library back (`scripts/sharepoint_library.py changed`), work every kept version out again on today's
+stored schedule, and mark it *Changed* when the total is different, or when the stored history records, since its
+schedule date, a change to its own HTS line, to a chapter 99 heading on its worksheet or to any heading that names
+its origin (the same test as the shipment page's "Changes in the stored schedule"). The column turns red with a
+warning sign, and hovering over it shows what changed. In the tests, the inputs of case A of the
+[worked example](WORKED_EXAMPLE_SHIPMENT.md) filed with a total of $7,650.14 (case D's) are worked out today at
+$8,624.18 and marked "Total 7650.14 when kept, 8624.18 on today's stored data (+974.04)"; the same inputs kept
+before heading 9903.05.30 on China ends in a history written by hand for the test are marked "9903.05.30 new status". The two files are
+not rewritten: they are what the client was shown on that date, and the flag says they are out of date. The program
+signs in as an app with a certificate, not as a person, and only when four settings are present; without them, the
+versions stay in the page's link as before. It has never been run against a real SharePoint site.
+
 The comparison of origins also shows the **break-even price**: what a seller elsewhere could charge for the same landed
 cost. The program tries prices and halves the gap each time, because the fee's floor and cap rule out one formula.
 
