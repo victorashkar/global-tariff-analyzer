@@ -28,7 +28,7 @@ import sys
 
 from .. import unit_rates
 from ..sources.comtrade import QUANTITY_UNITS
-from . import base_path, comtrade_folder
+from . import arguments, comtrade_folder
 
 FIELDS = ("partner", "year", "product_group", "subheading", "rate", "trade_usd", "hs6_trade_usd", "unit",
           "hs6_quantity", "unit_value_usd", "specific_usd", "ad_valorem_part", "ave", "subheadings", "spread",
@@ -116,7 +116,7 @@ def with_ave(averages, values):
             .orderBy("order").select(*ordinary_rates.FIELDS))
 
 
-def read_inputs(spark, base):
+def read_inputs(spark, base, partners=None):
     """(listed, trade, averages) DataFrames from the files under `base` (data/ locally, a volume on Databricks)."""
     from . import covered_shares, ordinary_rates
     folder = comtrade_folder(base)
@@ -124,7 +124,7 @@ def read_inputs(spark, base):
                             schema="partner string, year int, product_group string, subheading string, rate string, "
                                    "trade_usd double")
     averages = spark.read.csv(str(folder / "ordinary_rates.csv"), header=True, schema=ordinary_rates.SCHEMA)
-    return listed, covered_shares.read_trade(spark, folder / "partners"), averages
+    return listed, covered_shares.read_trade(spark, folder / "partners", partners), averages
 
 
 def _number(value, pattern):
@@ -147,10 +147,11 @@ def write(rows, path):
                           number(r.subheadings, "%d"), ("yes" if r.spread else "no") if done else "", r.reason])
 
 
-def run(spark, store, base):
-    """The job over the files under `base`: writes unit_values.csv and the AVE columns of ordinary_rates.csv."""
+def run(spark, store, base, partners=None):
+    """The job over the files under `base` (the trade of `partners` only, when given): writes unit_values.csv and
+    the AVE columns of ordinary_rates.csv."""
     from . import ordinary_rates
-    listed, trade, averages = read_inputs(spark, base)
+    listed, trade, averages = read_inputs(spark, base, partners)
     lines = spark.createDataFrame(store.book.rate_lines(), "code string, general string")
     values = unit_values(spark, listed, trade, lines).cache()
     rows, rates = values.collect(), with_ave(averages, values).collect()
@@ -165,9 +166,9 @@ def run(spark, store, base):
 def main(argv=()):
     from ..store import Store
     from .covered_shares import session
-    base, store, spark = base_path(argv), Store(), session("unit_values")
+    (base, partners), store, spark = arguments(argv), Store(), session("unit_values")
     try:
-        print(run(spark, store, base))
+        print(run(spark, store, base, partners))
     finally:
         spark.stop()
 

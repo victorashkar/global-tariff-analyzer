@@ -8,6 +8,12 @@ resource "databricks_job" "trade_by_code" {
   name                = "tariffatlas trade by code"
   max_concurrent_runs = 1
 
+  # The partners the tasks read, as the bundle's job parameter: a comma list of ISO codes, empty for every file.
+  parameter {
+    name    = "partners"
+    default = ""
+  }
+
   git_source {
     url      = var.git_url
     provider = "gitHub"
@@ -31,7 +37,7 @@ resource "databricks_job" "trade_by_code" {
     spark_python_task {
       source      = "GIT"
       python_file = "spark/jobs/covered_shares.py"
-      parameters  = ["--base", var.databricks_base_path]
+      parameters  = ["--base", var.databricks_base_path, "--partners", "{{job.parameters.partners}}"]
     }
   }
 
@@ -44,7 +50,7 @@ resource "databricks_job" "trade_by_code" {
     spark_python_task {
       source      = "GIT"
       python_file = "spark/jobs/ordinary_rates.py"
-      parameters  = ["--base", var.databricks_base_path]
+      parameters  = ["--base", var.databricks_base_path, "--partners", "{{job.parameters.partners}}"]
     }
   }
 
@@ -57,7 +63,7 @@ resource "databricks_job" "trade_by_code" {
     spark_python_task {
       source      = "GIT"
       python_file = "spark/jobs/unit_values.py"
-      parameters  = ["--base", var.databricks_base_path]
+      parameters  = ["--base", var.databricks_base_path, "--partners", "{{job.parameters.partners}}"]
     }
   }
 }
