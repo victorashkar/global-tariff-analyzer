@@ -73,7 +73,11 @@ def write_refresh(folder, metals=METALS, parts=PARTS):
     (folder / "wits").mkdir()
     (folder / "comtrade").mkdir()
     names = ("hts", "fedreg", "chapters", "wits", "wits_bound", "lists", "comtrade")
-    (folder / "manifest.json").write_text(json.dumps({n: {"files": [], "retrieved": DAY} for n in names}))
+    manifest = {n: {"files": [], "retrieved": DAY} for n in names}
+    manifest["census"] = {"files": [], "retrieved": DAY, "months": "2025-04 to 2025-12"}
+    (folder / "manifest.json").write_text(json.dumps(manifest))
+    (folder / "census").mkdir()
+    (folder / "census" / "usmca_imports_hs6.csv").write_text("partner,hs6,program,rate_provision,kind,value_usd,dutiable_usd,duty_usd\n")
     (folder / "programs.json").write_text(json.dumps(PROGRAMS))
     (folder / "countries.csv").write_text("iso3,numeric,name,wits_code,wits_year\n")
     (folder / "hts" / "chapter99.json").write_text(json.dumps({"release": {"name": "test"},

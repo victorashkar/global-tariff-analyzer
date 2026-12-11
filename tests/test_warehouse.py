@@ -41,6 +41,7 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     (folder / "hts").mkdir(parents=True)
     (folder / "wits").mkdir()
     manifest = {name: {"files": [], "retrieved": day} for name, day in dates.items()}
+    manifest["census"] = {"files": [], "retrieved": dates["comtrade"], "months": "2025-04 to 2025-12"}
     (folder / "manifest.json").write_text(json.dumps(manifest))
     (folder / "programs.json").write_text(json.dumps(PROGRAMS))
     # The registry names the countries of the Tableau dimension tableau_countries (tests/test_tableau.py).
@@ -53,6 +54,9 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     (folder / "hts" / "list_codes.csv").write_text("list_key,heading,title,entry,hts_prefix\n")
     (folder / "comtrade").mkdir()
     (folder / "comtrade" / "us_imports_hs6.csv").write_text("partner,year,hs6,value_usd\n")
+    # No Census imports either: the mart usmca_claimed_share is built empty (tests/test_usmca_claimed_share.py).
+    (folder / "census").mkdir()
+    (folder / "census" / "usmca_imports_hs6.csv").write_text("partner,hs6,program,rate_provision,kind,value_usd,dutiable_usd,duty_usd\n")
     (folder / "wits" / "tariffs.csv").write_text(
         "reporter,partner,year,group,import_kusd,ahs_simple,ahs_weighted,mfn_simple,mfn_weighted,"
         "mfn_duty_free_share,ahs_duty_free_share\n"

@@ -14,8 +14,12 @@
 -- A code's share on one list is the sum of the weights the list names (scenario_list_coverage); on two lists
 -- at once, the sum of the weights both name (list_pair_overlap). Because two lists are compared unit by unit,
 -- a subheading one list names whole and the other names in part overlaps on exactly the lines the second names.
+-- The codes split are those of the trade by code (UN Comtrade) and of the Census imports from Canada and Mexico,
+-- whose claimed dollars usmca_claimed_share takes off each list on the same split.
 with traded_codes as (
-    select distinct hs6 from {{ ref('stg_code_trade') }}
+    select hs6 from {{ ref('stg_code_trade') }}
+    union
+    select hs6 from {{ ref('stg_census_imports') }}
 ),
 
 subheadings as (

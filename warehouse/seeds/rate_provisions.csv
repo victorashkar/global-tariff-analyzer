@@ -1,0 +1,16 @@
+rate_provision,kind,definition
+00,free,"Articles entered into bonded warehouses or Foreign Trade Zones, duty not applicable."
+10,free,"Free under specific provisions for free status prescribed in Rates of Duty columns of HTS chapters 01 to 97, inclusive; or free under certain special classification provisions in HTS chapter 98 except those referred to, by HTS number, elsewhere in this list of rate provision codes."
+11,free,Articles entered into the U.S. Virgin Islands from foreign countries for which no duty is calculated.
+13,free,"Free as articles to be processed under bond for exportation, including processes which result in articles manufactured or produced in the United States (see HTS number 9813.00.0520); or free for manufacture in bonded warehouse and export."
+14,free,Free as supplies for certain vessels and aircraft. Includes equipment and repairs to vessels if duty remitted.
+16,free,"Free as articles imported by or for the United States Government which otherwise would be dutiable under specific provisions in HTS chapters 01 to 97, inclusive, were it not for the following provisions for free entry in HTS chapter 98, subchapter VIII"
+17,free,"Free for HTS numbers 9817.00.92, 9817.00.94, or 9817.00.96."
+18,program,"Free under provisions established by legislation, Presidential Proclamation, or administrative action not covered by a more specific free rate provision. Free items specified in chapter 99 of the HTS and articles claiming free entry under special programs such as the Generalized System of Preferences (GSP) are assigned rate provision code 18."
+19,program,Free under provisions for the free status prescribed in Rates of Duty columns of HTS chapter 99.
+61,dutiable,"Dutiable at rates prescribed in the General Rates of Duty column of HTS chapters 01 to 97, inclusive."
+62,dutiable,"Dutiable at rates prescribed in the Rates of Duty column labeled ""2"" of HTS chapters 01 to 97, inclusive."
+64,dutiable,"Dutiable at rates prescribed in the Special Rates of Duty column in HTS chapters 01 to 97, inclusive."
+69,dutiable,Dutiable at rates prescribed in Chapter 99 of HTS. Duty reported.
+70,dutiable,"Dutiable at various or special rates prescribed in Rates of Duty columns of HTS chapters 01 to 97, inclusive. No duty calculated."
+79,dutiable,Dutiable at rates prescribed in Rates of Duty columns of HTS chapter 99. No duty calculated.
