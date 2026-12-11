@@ -7,9 +7,12 @@ electronically adds a surcharge to the processing fee.
 
 Other agencies charge too. APHIS (the Department of Agriculture's plant and animal health
 service) charges an agricultural quarantine inspection (AQI) fee on each arrival of a commercial
-vessel, truck or railroad car, whatever it carries; CBP collects it at the border. That fee
-belongs to the arrival, not to an entry, so several entries on one arrival share one fee. FDA
-charges nothing for the prior notice that food must have, but the entry cannot be released
+vessel, truck, railroad car or aircraft, whatever it carries; CBP collects it at the border. CBP
+charges its own user fee on the arrival of a commercial vessel, truck or railroad car (19 CFR 24.22),
+up to a yearly limit. Both belong to the arrival, not to an entry: the carrier owes them, often passes
+them on in the freight invoice, and several entries on one arrival share one fee. APHIS and CBP also
+charge each international air or cruise passenger, through the ticket; no cargo entry bears that.
+FDA charges nothing for the prior notice that food must have, but the entry cannot be released
 without it.
 """
 from dataclasses import dataclass, field
@@ -28,12 +31,17 @@ ENTRY_TYPES = {"formal": "formal entry, any value",
 FILING = {"electronic": "electronic, through ABI/ACE",
           "manual": "manual: on paper, by a filer not operational on ABI"}
 SURCHARGE_RULE = "https://www.ecfr.gov/current/title-19/section-24.23"
-CONVEYANCES = {"carrier": "not charged on this entry (the carrier pays the arrival fee)",
+CONVEYANCES = {"carrier": "not charged on this entry (the carrier pays the arrival fees)",
                "vessel": "commercial vessel of 100 net tons or more",
+               "lakes vessel": "commercial vessel sailing only between the US and Canada within the Great Lakes "
+                               "or Cascadia, with no cargo from a third country, plants, animals or wood packaging",
+               "aircraft": "commercial aircraft",
                "truck": "commercial truck",
-               "rail": "commercial railroad car"}
-CONVEYANCE_TRANSPORT = {"vessel": "ocean", "truck": "land", "rail": "land"}
+               "rail": "commercial railroad car, loaded or partly loaded"}
+CONVEYANCE_TRANSPORT = {"vessel": "ocean", "lakes vessel": "ocean", "aircraft": "air", "truck": "land", "rail": "land"}
+CARRIER_FEES = {"aphis": "APHIS inspection fee only", "cbp": "CBP user fee only", "both": "APHIS and CBP fees"}
 AQI_RULE = "https://www.ecfr.gov/current/title-7/section-354.3"
+CBP_RULE = "https://www.ecfr.gov/current/title-19/section-24.22"
 PRIOR_NOTICE_RULE = "https://www.ecfr.gov/current/title-21/section-1.279"
 # 21 CFR 1.279(a): prior notice must be confirmed by FDA no less than this long before arrival
 PRIOR_NOTICE_HOURS = {"vessel": 8, "ocean": 8, "air": 4, "rail": 4, "truck": 2}
@@ -84,16 +92,71 @@ class ArrivalFee:
     prepaid: float
     year: str
     cited: str
+    payer: str = ""
 
 
+YEAR_2027 = "fiscal 2027 (from 1 October 2026)"
 AQI_SOURCE = "7 CFR 354.3, as amended at 90 FR 39308 (15 August 2025)"
 AQI_FISCAL_2027 = {
-    "vessel": ArrivalFee("vessel", 3059.61, None, "fiscal 2027 (from 1 October 2026)",
-                         "7 CFR 354.3(b)(1), table 1, row of 1 October 2026"),
-    "truck": ArrivalFee("truck", 14.50, 870.60, "fiscal 2027 (from 1 October 2026)",
-                        "7 CFR 354.3(c)(1), table 3, row of 1 October 2026"),
-    "rail": ArrivalFee("rail", 7.97, 382.56, "fiscal 2027 (from 1 October 2026)",
-                       "7 CFR 354.3(d)(1), table 4, row of 1 October 2026")}
+    "vessel": ArrivalFee("vessel", 3059.61, None, YEAR_2027, "7 CFR 354.3(b)(1), table 1, row of 1 October 2026",
+                         "the vessel's master, owner, operator or agent"),
+    "lakes vessel": ArrivalFee("lakes vessel", 862.54, None, YEAR_2027,
+                               "7 CFR 354.3(b)(3), table 2, row of 1 October 2026",
+                               "the vessel's master, owner, operator or agent"),
+    "aircraft": ArrivalFee("aircraft", 320.61, None, YEAR_2027, "7 CFR 354.3(e)(1), table 5, row of 1 October 2026",
+                           "the airline or its agent"),
+    "truck": ArrivalFee("truck", 14.50, 870.60, YEAR_2027, "7 CFR 354.3(c)(1), table 3, row of 1 October 2026",
+                        "the truck's driver or person in charge, or its owner by transponder"),
+    "rail": ArrivalFee("rail", 7.97, 382.56, YEAR_2027, "7 CFR 354.3(d)(1), table 4, row of 1 October 2026",
+                       "the railroad that brings the car into the US")}
+
+
+@dataclass(frozen=True)
+class CarrierFee:
+    """CBP's user fee on the arrival of one kind of commercial conveyance (19 CFR 24.22), as adjusted for one
+    fiscal year.
+
+    limit is the most charged for one vessel, truck or railroad car in a calendar year. A vessel's limit applies to
+    every vessel by itself (24.22(b)(1)(ii)); a truck's or a railroad car's only once the year is prepaid (24.22(c)(2)
+    and (d)(2)), so prepaid_only says which."""
+    conveyance: str
+    per_arrival: float
+    limit: float
+    prepaid_only: bool
+    year: str
+    cited: str
+    payer: str
+
+
+CBP_SOURCE = "CBP Dec. 26-14, 91 FR 48398 (31 July 2026), table 1"
+CBP_SOURCE_URL = "https://www.federalregister.gov/documents/2026/07/31/2026-15530"
+# Table 1 of CBP Dec. 26-14: the fees of 19 CFR 24.22 adjusted for fiscal 2027. A Great Lakes or Cascadia vessel is a
+# commercial vessel to CBP and pays the same fee; CBP has no fee on the arrival of a commercial aircraft.
+_VESSEL_CBP = dict(per_arrival=604.47, limit=8237.06, prepaid_only=False, year=YEAR_2027,
+                   cited="19 CFR 24.22(b)(1)(i) and (ii); %s" % CBP_SOURCE,
+                   payer="the vessel's master, a licensed deck officer or the purser")
+CBP_FISCAL_2027 = {
+    "vessel": CarrierFee("vessel", **_VESSEL_CBP),
+    "lakes vessel": CarrierFee("lakes vessel", **_VESSEL_CBP),
+    "truck": CarrierFee("truck", 7.60, 138.32, True, YEAR_2027, "19 CFR 24.22(c)(1) to (3); %s" % CBP_SOURCE,
+                        "the truck's driver or person in charge, or its owner by transponder"),
+    "rail": CarrierFee("rail", 11.41, 138.32, True, YEAR_2027, "19 CFR 24.22(d)(1) to (3); %s" % CBP_SOURCE,
+                       "the railroad that receives the car in interchange, or that hauls it into the US")}
+
+
+@dataclass(frozen=True)
+class PassengerFee:
+    """APHIS's AQI fee on each international passenger (7 CFR 354.3(f)). The ticket seller collects it from the
+    passenger and the airline or cruise line remits it, so it is never part of a cargo entry."""
+    kind: str
+    per_passenger: float
+    year: str
+    cited: str
+
+
+PASSENGER_FISCAL_2027 = {
+    "air": PassengerFee("air", 3.98, YEAR_2027, "7 CFR 354.3(f)(1), table 6, row of 1 October 2026"),
+    "cruise": PassengerFee("cruise", 1.34, YEAR_2027, "7 CFR 354.3(f)(1), table 7, row of 1 October 2026")}
 
 
 def merchandise_processing(value, schedule=FISCAL_2027, exempt=False, entry_type="formal"):
@@ -129,8 +192,35 @@ def inspection(conveyance, crossing=1, prepaid=False, schedule=AQI_FISCAL_2027):
         return fee.per_arrival
     if fee.prepaid is None:
         raise FeeError("A %s pays the inspection fee on every arrival; it cannot be prepaid." % conveyance)
-    left = fee.prepaid - (crossing - 1) * fee.per_arrival
-    return cents(min(fee.per_arrival, max(left, 0.0)))
+    return capped(fee.per_arrival, fee.prepaid, crossing)
+
+
+def capped(per_arrival, limit, crossing):
+    """The fee of the crossing-th arrival of a calendar year when the year's charges stop at limit:
+    MIN(fee, MAX(limit - (crossing - 1) x fee, 0)), as the workbook writes it."""
+    left = limit - (crossing - 1) * per_arrival
+    return cents(min(per_arrival, max(left, 0.0)))
+
+
+def carrier_fee(conveyance, crossing=1, prepaid=False, schedule=CBP_FISCAL_2027):
+    """CBP's user fee for one arrival of a commercial vessel, truck or railroad car (19 CFR 24.22).
+
+    A vessel pays on each arrival until its fees of the calendar year reach the limit (24.22(b)(1)(ii)), prepaid or
+    not; crossing is the number of this arrival in the year. A truck or a railroad car pays on every arrival unless
+    the year is prepaid (24.22(c)(3), (d)(3)); prepaid, it is charged as a cap, like the APHIS transponder. An
+    aircraft owes CBP no arrival fee."""
+    if conveyance == "aircraft":
+        raise FeeError("CBP charges no fee on the arrival of a commercial aircraft (19 CFR 24.22); its passengers "
+                       "pay through the ticket.")
+    fee = schedule[conveyance]
+    if fee.prepaid_only and not prepaid:
+        return fee.per_arrival
+    return capped(fee.per_arrival, fee.limit, crossing)
+
+
+def passenger_inspection(kind, passengers, schedule=PASSENGER_FISCAL_2027):
+    """APHIS's fee on a number of international air or cruise passengers, collected with their tickets."""
+    return cents(schedule[kind].per_passenger * passengers)
 
 
 def harbor_maintenance(value, transport):

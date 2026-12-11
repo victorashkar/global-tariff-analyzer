@@ -28,8 +28,8 @@ its tests and its part of HOW_IT_WORKS.md.
   item such as 1901.10.aa stands for), the 178 ways to qualify kept as text, accumulation across the three
   countries, textile de minimis by weight and the automotive Appendix; and the product-specific rules of KORUS and
   CAFTA-DR by code.
-- The APHIS fees left out: aircraft, cruise passengers and the Great Lakes and Cascadia vessel fee; CBP's own
-  arrival fees on carriers.
+- CBP's fees on barges and bulk carriers from Canada or Mexico and on private vessels and aircraft, and the
+  exemptions of each arrival fee (ferries, passenger aircraft of 64 seats or fewer, empty railroad cars).
 
 ## 3. Models
 - The other countries without a WITS table in the every-origin scenario (Taiwan has joined). None of the 40 largest
@@ -57,6 +57,12 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+The APHIS fees left out and CBP's arrival fees on carriers: APHIS's $320.61 an aircraft, $862.54 a Great Lakes or
+Cascadia vessel, $3.98 an air and $1.34 a cruise passenger (7 CFR 354.3, fiscal 2027), and CBP's user fees of
+19 CFR 24.22 as adjusted by CBP Dec. 26-14 ($604.47 a vessel up to $8,237.06 a year; $7.60 a truck and $11.41 a
+railroad car, $138.32 a year once prepaid). The user chooses whether the carrier passes on APHIS's fee, CBP's or both;
+a file charges each arrival once. Both workbooks have a Fees sheet of named inputs and a CBP line with the MIN of the
+yearly limit left; the brief charts each fee and its notes say who normally pays it.
 The remaining section 232 and 301 product lists: the code lists of US notes 31(b) to (j), 37, 38, 39 and 40 (wood,
 trucks, truck parts, buses, chips, patented medicines and the 2024 section 301 increases on China) read from the
 chapter 99 PDF with each note's narrowing condition and the headings its goods are not subject to (24 lists, 11,214

@@ -67,19 +67,21 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   filled in), each producer's and exporter's cash deposit rate under that case from the latest review results or
   the order, to choose from (a company with none of its own gets the all-others rate, and the worksheet says so),
   fees for a formal or informal
-  entry (with the surcharge on a formal entry filed on paper), the APHIS inspection fee of the vessel, truck or
-  railroad car when the entry bears it, the FDA prior notice that food needs, landed cost, drawback on goods exported again, the same goods from other origins, and what changed since a
+  entry (with the surcharge on a formal entry filed on paper), the arrival fees of the vessel (a lower APHIS fee for
+  Great Lakes and Cascadia trips), aircraft, truck or railroad car when the carrier passes them on: APHIS's inspection
+  fee, CBP's user fee up to its yearly limit, or both, the FDA prior notice that food needs, landed cost, drawback on goods exported again, the same goods from other origins, and what changed since a
   version you kept: in your inputs, and in the stored schedule since the date of the data it was worked out on.
   Exports a CSV and an Excel workbook (.xlsx, written with openpyxl) in which each line is a formula over named,
-  coloured inputs, with a Sources sheet and a Deposit rates sheet: the company cell is a dropdown of the case's
+  coloured inputs, with a Fees sheet (each APHIS and CBP fee on carriers and passengers as a named input, with who
+  pays it and its rule), a Sources sheet and a Deposit rates sheet: the company cell is a dropdown of the case's
   producers and exporters, and the deposit rate an INDEX/MATCH lookup on case and company. Also exports a
   PowerPoint brief (.pptx, written with python-pptx) for an importer who will not read a worksheet: a title slide
   with the shipment, origin and dates of the schedule; the duty stack as a native bar chart PowerPoint can edit
   (ordinary duty, each chapter 99 heading, AD/CVD deposits, each fee) beside a table of the same amounts; the rule
   and Federal Register document behind each line, with links; the orders found and the deposit rate chosen; and
-  speaker notes that say what the figures assume. Input that cannot be assessed gives the page with its message.
+  speaker notes that say what the figures assume and which arrival fees the carrier normally pays. Input that cannot be assessed gives the page with its message.
 - **Many shipments:** upload or paste a CSV with an HTS code or a rate on each row. Rows that name the same
-  `arrival` pay its APHIS fee once, on the first of them. Rows that cannot be read are listed with their reason. A synthetic sample, which gives real codes, is included.
+  `arrival` pay its APHIS and CBP fees once, on the first of them. Rows that cannot be read are listed with their reason. A synthetic sample, which gives real codes, is included.
   Exports a CSV, or an Excel workbook with one row of formulas per shipment, a SUM totals row and the rows not read,
   or a PowerPoint brief of the file: each line summed over the shipments as an editable chart, each source once,
   the orders and deposit of each shipment, and the rows not read with their reasons.
@@ -530,7 +532,8 @@ Two sets of made-up data are labelled synthetic wherever they appear: the sample
 (`scripts/make_synthetic_returns.py`). The fee limits and the manual-entry surcharge are those of fiscal 2027,
 typed in from the [Federal Register notice](https://public-inspection.federalregister.gov/2026-15530.pdf); the APHIS
 inspection fees of fiscal 2027 are typed in from the tables of
-[7 CFR 354.3](https://www.ecfr.gov/current/title-7/section-354.3).
+[7 CFR 354.3](https://www.ecfr.gov/current/title-7/section-354.3), and CBP's fees on carriers from table 1 of the
+[same notice](https://www.federalregister.gov/documents/2026/07/31/2026-15530) (19 CFR 24.22).
 
 ## Architecture
 
@@ -899,9 +902,11 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   guide but do not decide; open cases whose scope could not be read (listed on the worksheet for the origin) are not
   found. Deposit rates are read for 802 of the 907 orders found; the names of companies a review did not examine one
   by one sit in an appendix that is not read (the worksheet warns when such a later rate may apply), and rates per
-  kilogram are shown, not counted. Of other agencies' charges only APHIS's
-  inspection fee on vessels, trucks and railroad cars is computed (not aircraft, cruise passengers or the reduced
-  Great Lakes vessel fee), and CBP's own arrival fees on carriers are left out. FDA prior notice is shown as a step;
+  kilogram are shown, not counted. APHIS's and CBP's fees on air and cruise passengers are listed on the
+  Fees sheet but never charged to an entry, since the ticket carries them; CBP's fees on barges and bulk carriers
+  from Canada or Mexico, private vessels and aircraft, and the exemptions of each fee (ferries, small passenger
+  aircraft, empty railroad cars) are not modelled. Whether a vessel qualifies for the Great Lakes and Cascadia fee,
+  and which arrival of the year it is, is yours to say. FDA prior notice is shown as a step;
   whether goods are food is yours to say. Drawback refunds duty only, since whether fees come back depends on the claim, and of the
   conditions some proclamations set on it only a refusal for goods under an order is read, which no stored
   proclamation states yet. An informal entry is only checked against the $2,500 limit.

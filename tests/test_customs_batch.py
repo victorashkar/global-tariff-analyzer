@@ -104,3 +104,45 @@ def test_fee_columns_are_read_with_one_message_each(store):
     _, rejected = batch.assess_file(store, "origin,price,rate,food,crossing\nCHN,1000,Free,maybe,2.5\n")
     assert rejected[0].problems == ["Food must be yes or no, not 'maybe'.",
                                     "The crossing must be a whole number, not '2.5'."]
+
+
+THREE_ON_ONE_AIRCRAFT = ("reference,origin,price,rate,transport,conveyance,arrival\n"
+                         "A,CHN,50000,3%,air,aircraft,AF-62\n"
+                         "B,CHN,20000,Free,air,aircraft,AF-62\n"
+                         "C,CHN,30000,Free,air,aircraft,AF-62\n")
+
+
+def test_three_lines_on_one_aircraft_pay_its_fee_once_to_the_cent(store):
+    """APHIS charges 320.61 an aircraft arrival (7 CFR 354.3(e)(1), table 5): once, on line 2. Line A by air is
+    the README worksheet without the harbor fee: 1,500 + 6,250 + 173.20 = 7,923.20, + 320.61 = 8,243.81.
+    Line B: 12.5% of 20,000 = 2,500 + 69.28 (0.3464%) = 2,569.28. Line C: 3,750 + 103.92 = 3,853.92."""
+    assessed, rejected = batch.assess_file(store, THREE_ON_ONE_AIRCRAFT)
+    assert not rejected and [aqi(a) for a in assessed] == [320.61, 0, 0]
+    assert [round(a.result.owed, 2) for a in assessed] == [8243.81, 2569.28, 3853.92]
+    assert round(sum(a.result.owed for a in assessed), 2) == 14667.01
+    assert "charged once for arrival AF-62, on line 2" in assessed[2].result.steps[-1].rule
+
+
+def test_both_fees_of_one_vessel_arrival_are_charged_once(store):
+    """APHIS 3,059.61 and CBP 604.47 (first arrival of the year) on line 2, nothing on lines 3 and 4."""
+    text = THREE_ON_ONE_VESSEL.replace("arrival\n", "arrival,carrier_fees\n").replace("V-118\n", "V-118,both\n")
+    assessed, rejected = batch.assess_file(store, text)
+    assert not rejected and [aqi(a) for a in assessed] == [3664.08, 0, 0]
+    labels = [s.label for s in assessed[0].result.steps if s.per == "arrival"]
+    assert labels == ["APHIS agricultural inspection fee, vessel arrival, V-118", "CBP user fee, vessel arrival, V-118"]
+
+
+def test_an_arrival_with_two_choices_of_fees_is_refused(store):
+    text = ("reference,origin,price,rate,transport,conveyance,carrier_fees,arrival\n"
+            "A,CAN,1000,Free,land,truck,both,TRK-7\nB,CAN,1000,Free,land,truck,aphis,TRK-7\n")
+    assessed, rejected = batch.assess_file(store, text)
+    assert aqi(assessed[0]) == 22.10                      # 14.50 + 7.60, CBP Dec. 26-14 footnote 2
+    assert "fees passed on: both" in rejected[0].problems[0]
+
+
+def test_the_fees_passed_on_are_read_and_checked(store):
+    _, rejected = batch.assess_file(store, "origin,price,rate,transport,conveyance,carrier_fees\n"
+                                           "CHN,1000,Free,air,aircraft,both\nCHN,1000,Free,ocean,vessel,some\n")
+    assert rejected[0].problems == ["CBP charges no fee on the arrival of a commercial aircraft; choose the APHIS "
+                                    "fee only."]
+    assert rejected[1].problems == ["The arrival fees passed on must be one of aphis, cbp, both."]

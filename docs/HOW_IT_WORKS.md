@@ -208,24 +208,30 @@ number. Open it in Excel or LibreOffice:
    (`Price_paid`, `Terms`, `Freight`, `Insurance`, the additions, `First_sale`), the rates (`Ad_valorem_rate`,
    `Specific_rate`, `Quantity`, each chapter 99 heading's points and whether it is counted, the case, company and
    typed rate of each deposit) and
-   the fee rules (`MPF_rate`, `MPF_floor`, `MPF_cap`, the informal fees, `Manual_surcharge`, `HMF_rate`, the APHIS
-   fee). Change one and every line below moves.
+   the fee rules (`MPF_rate`, `MPF_floor`, `MPF_cap`, the informal fees, `Manual_surcharge`, `HMF_rate`, the
+   conveyance and which arrival fees the carrier passes on). Change one and every line below moves.
 2. **The lines** follow the steps above: the customs value is the price less the freight and insurance a CFR or CIF
    price holds, plus the additions, rounded to whole dollars; the ordinary duty is rate x value + amount per unit x
    quantity; an additive heading is points x value / 100; a total heading is
    `MAX(0, points x value / 100 - ordinary duty)`, so a higher ordinary rate shrinks it; the processing fee is
    `ROUND(MIN(MAX(value x 0.3464%, minimum), maximum), 2)`, which is the floor and the cap written as a formula;
    each deposit rate is the typed rate if there is one, else the chosen company's, looked up on the Deposit rates
-   sheet, and each deposit is value x rate. Duty and fees owed, landed cost and the drawback on the share exported
-   come last.
+   sheet, and each deposit is value x rate; CBP's arrival fee is
+   `ROUND(MIN(fee, MAX(yearly limit - (arrival number - 1) x fee, 0)), 2)` for a vessel, or a truck or railroad car
+   prepaid for the year, and the fee alone otherwise. Duty and fees owed, landed cost and the drawback on the share
+   exported come last.
    At the bottom are the app's own figures when the file was made, to check against.
 3. **Deposit rates** lists the rates of the shipment's cases, one row per company and one for All others, with the
    notice that set each. The company cell on the Worksheet is a dropdown of that case's rows, and the deposit rate is
    `INDEX('Deposit rates'!G:G, MATCH(case & "|" & company, 'Deposit rates'!A:A, 0))`: choose another company and the
    deposit line moves.
-4. **Sources** lists the rule or document behind each line: 19 CFR 152.103 for value, the HTS line, each heading
+4. **Fees** lists every APHIS and CBP fee on a carrier or a passenger for fiscal 2027, each a named input
+   (`AQI_vessel_fee`, `AQI_aircraft_fee`, `CBP_vessel_fee`, `CBP_vessel_limit`, `CBP_truck_limit` and so on) with what
+   it is charged per, who pays it and the paragraph and table of the rule. The Worksheet picks the row of the
+   conveyance chosen, so typing next year's amount here moves the fee lines.
+5. **Sources** lists the rule or document behind each line: 19 CFR 152.103 for value, the HTS line, each heading
    with the Federal Register document and the sentence that keeps it in force, the fee notice for fiscal 2027,
-   7 CFR 354.3 for APHIS and 19 U.S.C. 1313 for drawback.
+   7 CFR 354.3 for APHIS, 19 CFR 24.22 and CBP Dec. 26-14 for CBP's fees on carriers and 19 U.S.C. 1313 for drawback.
 
 Try it: in the $50,000 China example (owed $7,985.70), type 5,000 as the price and the processing fee jumps to the
 $34.58 minimum, because 0.3464% of 5,000 is only $17.32; type 1,000,000 and it stops at the $670.86 maximum.
@@ -268,7 +274,9 @@ page and the workbook, so it cannot show a different figure. For one shipment it
 
 The speaker notes say what the figures assume: US transaction value without freight and insurance, statuses as of
 the retrieval date, deposits that are estimates until Commerce reviews the entries, agreement rates not applied,
-and how each line was worked out, with the page's own notes (a first sale's saving, for example).
+and how each line was worked out, with the page's own notes (a first sale's saving, for example). When the
+shipment bears an arrival fee, the chart has a bar for APHIS's and one for CBP's, and the notes say who normally pays
+each (the vessel's master, the airline, the railroad) and that it reaches the importer only through the freight invoice.
 
 The brief of a file of shipments sums each line over the shipments for its chart, lists each source once (a
 document that keeps eight headings running is one row naming all eight), and has slides for the orders found on
@@ -290,7 +298,9 @@ The duty is not the only money owed at the border, and not everything is owed by
 | Merchandise processing fee | CBP (Customs and Border Protection), under a 1985 law that pays for processing entries | the importer | entry | 0.3464% of value, at least $34.58 and at most $670.86 | 19 CFR 24.23(b)(1)(i) |
 | Surcharge for manual entry | CBP | the importer, when a formal entry is not filed electronically | entry | $4.15 | 19 CFR 24.23(b)(1)(ii) |
 | Harbor maintenance fee | CBP collects it for the upkeep of US ports | the importer, on ocean cargo | entry | 0.125% of value | 19 CFR 24.24 |
-| Agricultural quarantine inspection (AQI) fee | APHIS, the Department of Agriculture's animal and plant health service; CBP officers inspect and collect it | the carrier: the vessel's master or agent, the truck's owner or driver, the railroad | arrival of the vessel, truck or railroad car | $3,059.61 a vessel, $14.50 a truck, $7.97 a railroad car; $870.60 a year for a truck with a transponder, $382.56 a year for a prepaid car | 7 CFR 354.3 |
+| Agricultural quarantine inspection (AQI) fee | APHIS, the Department of Agriculture's animal and plant health service; CBP officers inspect and collect it | the carrier: the vessel's master or agent, the airline, the truck's owner or driver, the railroad | arrival of the vessel, aircraft, truck or railroad car | $3,059.61 a vessel ($862.54 on a Great Lakes or Cascadia trip), $320.61 an aircraft, $14.50 a truck, $7.97 a railroad car; $870.60 a year for a truck with a transponder, $382.56 a year for a prepaid car | 7 CFR 354.3(b) to (e) |
+| AQI fee on passengers | APHIS | the passenger, through the ticket; the airline or cruise line sends it on | international air or cruise passenger | $3.98 by air, $1.34 by sea | 7 CFR 354.3(f) |
+| CBP user fee on carriers | CBP, under the same 1985 law as the processing fee | the carrier: the vessel's master or purser, the truck's driver or owner, the railroad that brings the car in | arrival of the vessel, truck or loaded railroad car (none on an aircraft) | $604.47 a vessel, at most $8,237.06 a calendar year; $7.60 a truck, $11.41 a railroad car, or $138.32 a year for either, prepaid | 19 CFR 24.22, CBP Dec. 26-14 |
 | Prior notice of food | FDA, the Food and Drug Administration | no fee; the importer or broker must file it | shipment of food | none | 21 CFR 1.279 |
 
 **The surcharge and the cap.** The rule caps the ad valorem processing fee, then adds the surcharge "in addition to
@@ -318,9 +328,50 @@ arrives, at least 8 hours before by sea, 4 by air or rail and 2 by road. Food wi
 port. The worksheet shows it as a step with $0, so the broker sees the task; whether the goods are food is yours to
 say.
 
-Not covered: the AQI fees for aircraft and cruise passengers, the lower vessel fee for Great Lakes and Cascadia
-trips between the US and Canada, and CBP's own arrival fees on carriers (such as $7.60 a truck crossing), which the
-carrier pays.
+**Who pays an arrival fee, and why a file shares it.** APHIS's inspection fee and CBP's user fee are owed by the
+carrier for bringing the vessel, aircraft, truck or railroad car into the country, not by an importer for an entry.
+A vessel's arrival may carry hundreds of entries for different importers; the fee does not grow with them. Whether an
+importer pays any of it depends on the freight contract: carriers often pass the fees on as a line of the freight
+invoice ("AQI", "COBRA" or "user fee"), and a broker is asked to check that line. So the worksheet asks two things:
+which conveyance (or "carrier" to leave the fees off), and which fees the carrier passes on, APHIS's, CBP's or both.
+CBP has no fee on an aircraft's arrival (its fees on air travel ride on passenger tickets), so an aircraft can pass on
+APHIS's fee only. When several rows of a file name the same `arrival`, the first row bears each fee and the others
+show it as already charged. Charging it on every row would count one arrival's fee three times.
+
+**The Great Lakes and Cascadia fee.** A vessel that sails only between the US and Canada within the Great Lakes (with
+the St. Lawrence) or Cascadia (British Columbia and the nearby US ports), and carries no cargo from a third country,
+no plants or animals and no wood packaging, pays APHIS $862.54 instead of $3,059.61 (354.3(b)(3)): the risk of
+pests from a short trip between two neighbours is lower. Whether a vessel qualifies is yours to say. To CBP it is
+still a commercial vessel.
+
+**CBP's yearly limit.** CBP stops charging a vessel once its fees of the calendar year reach $8,237.06, prepaid or
+not (24.22(b)(1)(ii)). At $604.47 an arrival, 13 arrivals pay $7,858.11, the 14th pays the $378.95 left, and later
+arrivals pay nothing; the worksheet asks which arrival of the year this is. A truck or a railroad car pays $7.60 or
+$11.41 on every arrival unless the owner prepays $138.32 for the year (a transponder for the truck); prepaid, the
+worksheet spreads it like the APHIS transponder: a truck's 19th crossing pays the last $1.52, a car's 13th arrival
+the last $1.40. In the workbook this is one formula, `ROUND(MIN(fee, MAX(limit - (arrival - 1) x fee, 0)), 2)`.
+
+**A worked example.** Three entries of goods of China arrive on one aircraft, flight AF-62, and the airline passes
+on APHIS's fee:
+
+| Row | Value | Ordinary duty | Heading 9903.05.31 (12.5%) | Processing fee (0.3464%) | APHIS aircraft fee | Owed |
+|---|---|---|---|---|---|---|
+| A | $50,000 | 3% = $1,500.00 | $6,250.00 | $173.20 | $320.61 | $8,243.81 |
+| B | $20,000 | Free | $2,500.00 | $69.28 | charged on row A | $2,569.28 |
+| C | $30,000 | Free | $3,750.00 | $103.92 | charged on row A | $3,853.92 |
+| File | | | | | $320.61 | $14,667.01 |
+
+There is no harbor fee: the goods came by air. Had each row been treated as its own arrival, the file would show
+$961.83 of inspection fees for one landing. The test `test_three_lines_on_one_aircraft_pay_its_fee_once_to_the_cent`
+checks these figures, and the workbook's formulas give the same total.
+
+**Passenger fees.** APHIS charges each international passenger $3.98 by air and $1.34 by sea, collected with the
+ticket. They are on the Fees sheet so that the whole table of fiscal 2027 is in one place, but no cargo entry bears
+them.
+
+Not covered: CBP's fees on barges and bulk carriers from Canada or Mexico and on private vessels and aircraft, and the
+exemptions of each fee (ferries, passenger aircraft of 64 seats or fewer that carry no listed cargo, empty railroad
+cars).
 
 The user gives the HTS code or types the ordinary rate, and picks the product lists. The program does not classify
 goods: choosing the right code is the importer's job, and the most common source of a wrong duty.
