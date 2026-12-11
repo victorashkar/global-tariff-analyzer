@@ -40,7 +40,9 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    chatbot in three parts: `question.py` (what a question names), `answers.py` (cited lines from the store) and `chat.py`
    (which rule answers).
 4. `warehouse/`: a dbt project on DuckDB, run by `scripts/refresh.py`, that keeps dated snapshots of the
-   headings, ordinary rates and WITS averages in `data/history/` as CSV; `history.py` reads them for the app.
+   headings, ordinary rates and WITS averages in `data/history/` as CSV; `history.py` reads them for the app. Its
+   mart `scenario_list_coverage` gives the share of each partner's trade by group on each product list (US notes
+   16, 20 and 33), which the country scenario applies to a list duty.
 5. `airflow/dags/refresh_trade.py`: an Airflow DAG that fetches US imports by code with one retrying task per
    partner, because the free Comtrade address throttles; the steps are plain Python in `trade_refresh.py`, which
    `scripts/refresh.py` also runs without Airflow.
