@@ -14,6 +14,9 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   steel springs on both the metals and car-parts lists pay the car-parts duty only (note 33(f)), no longer both.
 - A product list's dollars now count codes whose subheading is printed only as a 10-digit line: China's trade on
   section 301 list 3 goes from $89.59 billion to $105.88 billion, Mexico's metals share from 56.21% to 57.99%.
+- The two-lists mart (list_pair_overlap) now sums a group's imports once and walks only the codes either list names,
+  instead of joining all 253 pairs of the 23 lists in force to every traded code; the build that ran out of memory in CI
+  (12.4 GiB) peaks at 2.8 GB on a laptop and gives the same data/history/list_pair_overlap.csv byte for byte.
 - The Tableau extract gains a `list_coverage` fact and a `lists` dimension with a fourth sheet; the Power BI model
   gains the `tableau_lists` dimension and a list slicer, and its overlap measure works for any two lists picked.
 - The 40 partners the US imported most from in 2025 (94.4% of US imports) now have US imports by 6-digit code, up

@@ -96,24 +96,43 @@ as_of as (
     from {{ source('stored', 'manifest') }}
 ),
 
+-- A group's imports from a partner do not depend on the pair, so they are summed once here instead of once per
+-- pair; the pair sums below then only walk the codes either list names (a code on neither adds 0 to every one of
+-- them). Joining every pair to every traded code ran DuckDB out of memory once the lists grew to 24.
+group_imports as (
+    select
+        t.partner, t.year, g.product_group, g.first_chapter,
+        {{ ordered_sum('t.value_usd', 't.hs6') }} as imports_usd
+    from {{ ref('stg_code_trade') }} as t
+    join {{ ref('wits_groups') }} as g on substr(t.hs6, 1, 2) between g.first_chapter and g.last_chapter
+    group by t.partner, t.year, g.product_group, g.first_chapter
+),
+
+pair_sums as (
+    select
+        r.heading_a, r.heading_b, r.partner, r.year, g.product_group,
+        {{ ordered_sum('t.value_usd * s.share_a', 't.hs6') }} as list_a_usd,
+        {{ ordered_sum('t.value_usd * s.share_b', 't.hs6') }} as list_b_usd,
+        {{ ordered_sum('t.value_usd * s.share_both', 't.hs6') }} as both_usd,
+        {{ ordered_sum('t.value_usd * s.share_union', 't.hs6') }} as union_usd,
+        count(distinct case when s.share_both > 0 then t.hs6 end) as codes_on_both
+    from reach as r
+    join code_shares as s on s.heading_a = r.heading_a and s.heading_b = r.heading_b
+    join {{ ref('stg_code_trade') }} as t on t.partner = r.partner and t.year = r.year and t.hs6 = s.hs6
+    join {{ ref('wits_groups') }} as g on substr(t.hs6, 1, 2) between g.first_chapter and g.last_chapter
+    group by r.heading_a, r.heading_b, r.partner, r.year, g.product_group
+),
+
 grouped as (
     select
         r.heading_a, r.heading_b, r.what_a, r.what_b, r.program_a, r.program_b, r.rate_kind_a, r.rate_kind_b,
         r.points_a, r.points_b, r.a_excepts_b, r.b_excepts_a, r.a_not_subject_to_b, r.b_not_subject_to_a,
-        r.partner, r.year, g.product_group, g.first_chapter,
-        {{ ordered_sum('t.value_usd', 't.hs6') }} as imports_usd,
-        {{ ordered_sum('t.value_usd * coalesce(s.share_a, 0)', 't.hs6') }} as list_a_usd,
-        {{ ordered_sum('t.value_usd * coalesce(s.share_b, 0)', 't.hs6') }} as list_b_usd,
-        {{ ordered_sum('t.value_usd * coalesce(s.share_both, 0)', 't.hs6') }} as both_usd,
-        {{ ordered_sum('t.value_usd * coalesce(s.share_union, 0)', 't.hs6') }} as union_usd,
-        count(distinct case when s.share_both > 0 then t.hs6 end) as codes_on_both
+        r.partner, r.year, i.product_group, i.first_chapter, i.imports_usd,
+        p.list_a_usd, p.list_b_usd, p.both_usd, p.union_usd, p.codes_on_both
     from reach as r
-    join {{ ref('stg_code_trade') }} as t on t.partner = r.partner and t.year = r.year
-    join {{ ref('wits_groups') }} as g on substr(t.hs6, 1, 2) between g.first_chapter and g.last_chapter
-    left join code_shares as s on s.heading_a = r.heading_a and s.heading_b = r.heading_b and s.hs6 = t.hs6
-    group by r.heading_a, r.heading_b, r.what_a, r.what_b, r.program_a, r.program_b, r.rate_kind_a, r.rate_kind_b,
-             r.points_a, r.points_b, r.a_excepts_b, r.b_excepts_a, r.a_not_subject_to_b, r.b_not_subject_to_a,
-             r.partner, r.year, g.product_group, g.first_chapter
+    join pair_sums as p on p.heading_a = r.heading_a and p.heading_b = r.heading_b
+                       and p.partner = r.partner and p.year = r.year
+    join group_imports as i on i.partner = p.partner and i.year = p.year and i.product_group = p.product_group
 ),
 
 ruled as (
