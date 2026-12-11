@@ -224,3 +224,47 @@ def test_the_pause_retries_and_cache_come_from_the_environment_with_the_old_valu
 def test_a_setting_that_is_not_a_usable_number_stops_before_the_run(tmp_path, name, value):
     with pytest.raises(ValueError, match=name):
         trade_refresh.settings({name: value}, tmp_path)
+
+
+STORED = TESTS.parent / "data"
+
+
+def test_the_coverage_report_sets_each_partners_codes_against_its_imf_total(tmp_path):
+    """Canada and Germany from the stored files, worked by hand.
+
+    Canada: 4,581 codes adding up to $409,556,773,847 in 2023; the IMF records $421,096,201,172, so the codes
+    cover 409,556,773,847 / 421,096,201,172 = 0.9726, 2.7% short (goods under chapter 98, such as US goods
+    returned, are not among the codes asked). Germany: 4,215 codes, $152,742,297,716 of $159,720,263,738 = 0.9563,
+    4.4% short. Both are within 5%, so neither is flagged; at 3% Germany is. In 2025 Canada is the 2nd largest
+    partner and Germany the 6th (Mexico, Canada, China, Taiwan, Vietnam, Germany)."""
+    data = tmp_path / "data"
+    (data / "comtrade").mkdir(parents=True)
+    (data / "imf").mkdir()
+    (data / "imf" / "us_imports.csv").write_bytes((STORED / "imf" / "us_imports.csv").read_bytes())
+    kept = [r for r in rows(STORED / "comtrade" / "us_imports_hs6.csv") if r["partner"] in ("DEU", "CAN")]
+    trade_refresh._write(data / "comtrade" / "us_imports_hs6.csv", kept, trade_refresh.FIELDS)
+
+    report = trade_refresh.coverage_report(data)
+    assert [{k: str(v) for k, v in r.items()} for r in report] == rows(data / "comtrade" / "coverage_report.csv") == [
+        {"rank": "2", "partner": "CAN", "year": "2023", "codes": "4581", "comtrade_usd": "409556773847",
+         "imf_usd": "421096201172", "share": "0.9726", "flagged": "no", "note": ""},
+        {"rank": "6", "partner": "DEU", "year": "2023", "codes": "4215", "comtrade_usd": "152742297716",
+         "imf_usd": "159720263738", "share": "0.9563", "flagged": "no", "note": ""}]
+    tighter = trade_refresh.coverage_report(data, tolerance=0.03)
+    assert [(r["partner"], r["flagged"]) for r in tighter] == [("CAN", "no"), ("DEU", "yes")]
+
+
+def test_partners_are_chosen_in_import_order_from_the_environment():
+    """Imports by hand: B 30, A 20, C 10, D none (so last)."""
+    asked = [("AAA", 1), ("BBB", 2), ("CCC", 3), ("DDD", 4)]
+    imports = {"AAA": 20.0, "BBB": 30.0, "CCC": 10.0}
+    assert trade_refresh.choose(asked, imports, {}) == [("BBB", 2), ("AAA", 1), ("CCC", 3), ("DDD", 4)]
+    assert trade_refresh.choose(asked, imports, {"TRADE_TOP_N": "2", "TRADE_PARTNERS": ""}) == [("BBB", 2), ("AAA", 1)]
+    assert trade_refresh.choose(asked, imports, {"TRADE_PARTNERS": "ddd,ccc"}) == [("CCC", 3), ("DDD", 4)]
+    assert trade_refresh.choose(asked, imports, {"TRADE_TOP_N": "1", "TRADE_PARTNERS": "CCC"}) == [("BBB", 2), ("CCC", 3)]
+    with pytest.raises(ValueError, match="TRADE_TOP_N"):
+        trade_refresh.choose(asked, imports, {"TRADE_TOP_N": "forty"})
+    with pytest.raises(ValueError, match="TRADE_TOP_N"):
+        trade_refresh.choose(asked, imports, {"TRADE_TOP_N": "0"})
+    with pytest.raises(ValueError, match="XXX"):
+        trade_refresh.choose(asked, imports, {"TRADE_PARTNERS": "AAA,XXX"})
