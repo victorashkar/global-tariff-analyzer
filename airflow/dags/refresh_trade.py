@@ -1,6 +1,7 @@
 """US imports by 6-digit code for every partner, as an Airflow DAG.
 
     fetch_<ISO3> (one task per partner, largest US imports first) -> merge -> manifest -> history -> shares -> report
+                                                                       merge -> chapter_99 ------------------> report
 
 Why one task per partner: the Comtrade preview has no key and throttles hard (HTTP 429, then 403 for some
 minutes). As one loop, the first long refusal would stop every partner after it. As separate tasks, a refused
@@ -15,7 +16,15 @@ project in warehouse/ (scripts/warehouse.py). Last, `shares` runs the PySpark jo
 shares, ordinary rates and their ad valorem equivalents by group, from every partner file); it needs Java 17 or 21, which the Docker
 image of airflow/Dockerfile has. It reads the repository's data/, so it is skipped when TRADE_DATA_DIR
 points elsewhere. `report` then writes data/comtrade/coverage_report.csv: for each partner, the share of the US
-imports the IMF records from it that its Comtrade codes add up to, flagged when they differ by more than 5%.
+imports the IMF records from it that its Comtrade codes add up to, and how much of the shortfall Comtrade's chapter
+99 ("commodities not specified according to kind") accounts for, flagged when the codes and chapter 99 together
+still differ from the IMF total by more than 5%.
+
+`chapter_99` asks Comtrade for each partner that came in for its chapter 99 total, one call a partner, largest
+first, in the same pool and answer cache as the fetch tasks and with their retries: a refusal fails the try (the
+file data/comtrade/chapter99.csv is written with what came in so far) and the retry asks only from the refused
+partner on. `report` runs once both branches are done, whatever happened to them (trigger rule all_done): it
+reads only stored files, and a partner without a chapter 99 figure is flagged on its codes alone, with a note.
 
 Order: each fetch task's priority_weight is its partner's place in the IMF's US imports of 2025
 (data/imf/us_imports.csv), largest first, so a run stopped midway has already fetched the partners that matter
@@ -95,6 +104,14 @@ def shares():
     spark.run_all()
 
 
+def chapter_99(ti, pause=trade_refresh.PAUSE):
+    """Each partner that came in, largest first: its chapter 99 total. Refused fails the try, and Airflow retries."""
+    got = ti.xcom_pull(task_ids="merge")["got"]
+    rows = trade_refresh.fetch_chapter99(DATA, trade_refresh.got_in_order(PARTNERS, got, IMPORTS), cache=CACHE,
+                                         pause=pause)
+    return {"partners": len(rows), "missing": [r["partner"] for r in rows if r["chapter99_usd"] == ""]}
+
+
 def report():
     rows = trade_refresh.coverage_report(DATA)
     return {"partners": len(rows), "flagged": [r["partner"] for r in rows if r["flagged"] == "yes"]}
@@ -133,6 +150,19 @@ with DAG(
     recorded = PythonOperator(task_id="manifest", python_callable=manifest)
     dated = PythonOperator(task_id="history", python_callable=history)
     spark = PythonOperator(task_id="shares", python_callable=shares)
-    # After the Spark jobs, and also when they stepped aside for a TRADE_DATA_DIR copy: it reads only the merge.
-    checked = PythonOperator(task_id="report", python_callable=report, trigger_rule="none_failed")
+    # One call a partner to the same address, so in the same pool, with the fetch tasks' retries and waits.
+    unspecified = PythonOperator(
+        task_id="chapter_99",
+        python_callable=chapter_99,
+        op_kwargs={"pause": SETTINGS["pause"]},
+        retries=SETTINGS["retries"],
+        retry_delay=datetime.timedelta(seconds=SETTINGS["retry_delay"]),
+        retry_exponential_backoff=True,
+        max_retry_delay=datetime.timedelta(seconds=SETTINGS["max_retry_delay"]),
+        pool=POOL,
+    )
+    # After the Spark jobs and chapter 99, whatever happened to them (skipped for a TRADE_DATA_DIR copy, or
+    # chapter 99 refused to the end): it reads only stored files and says in its notes what was missing.
+    checked = PythonOperator(task_id="report", python_callable=report, trigger_rule="all_done")
     fetches >> merged >> recorded >> dated >> spark >> checked
+    merged >> unspecified >> checked

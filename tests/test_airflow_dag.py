@@ -27,6 +27,8 @@ from airflow.models.dagbag import DagBag                     # noqa: E402
 from tariffatlas.sources import http                         # noqa: E402
 
 ANSWER = (ROOT / "tests" / "data" / "comtrade_answer.json").read_text()
+# A real chapter 99 answer: US imports from Singapore in 2023 under "commodities not specified", $6,702,042,016.
+CHAPTER99 = (ROOT / "tests" / "data" / "comtrade_chapter99_answer.json").read_text()
 THROTTLED = "https://comtradeapi.un.org/... could not be read (HTTP 429)"
 
 
@@ -49,7 +51,7 @@ def test_the_dag_imports_without_errors():
     assert bag.import_errors == {} and list(bag.dags) == ["refresh_trade"]
 
 
-def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_and_report(monkeypatch):
+def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_chapter_99_and_report(monkeypatch):
     for name in ("TRADE_PARTNERS", "TRADE_TOP_N"):
         monkeypatch.delenv(name, raising=False)
     dag = load()
@@ -58,15 +60,33 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_an
     assert fetches == {"fetch_%s" % r["iso3"] for r in stored} and len(fetches) == 234
     assert all(not dag.get_task(t).upstream_task_ids for t in fetches)
     assert dag.get_task("merge").upstream_task_ids == fetches
-    assert dag.get_task("merge").downstream_task_ids == {"manifest"}
+    assert dag.get_task("merge").downstream_task_ids == {"manifest", "chapter_99"}
     assert dag.get_task("manifest").downstream_task_ids == {"history"}
     assert dag.get_task("history").downstream_task_ids == {"shares"}
     assert dag.get_task("shares").downstream_task_ids == {"report"}
+    # Chapter 99 asks only for the partners the merge found, so it comes after every fetch task, through the merge.
+    assert dag.get_task("chapter_99").upstream_task_ids == {"merge"}
+    assert dag.get_task("chapter_99").downstream_task_ids == {"report"}
+    assert dag.get_task("report").upstream_task_ids == {"shares", "chapter_99"}
     assert dag.get_task("report").downstream_task_ids == set()
     # The merge runs even when a partner failed every retry; one task at a time, since the throttle is per caller.
     assert dag.get_task("merge").trigger_rule == "all_done" and dag.max_active_tasks == 1
-    # The report also runs when the Spark step stepped aside (skipped), but not after a failure.
-    assert dag.get_task("report").trigger_rule == "none_failed"
+    # The report reads only stored files, so it runs whatever happened to the Spark step and to chapter 99.
+    assert dag.get_task("report").trigger_rule == "all_done"
+
+
+def test_the_chapter_99_task_asks_comtrade_through_the_pool_with_the_fetch_tasks_retries(monkeypatch):
+    """Same pool (one caller of the address), same pause, retries and waits as a fetch task: here the values of
+    docker-compose.yml, 8 s between calls and 10 retries from 300 s doubling to 3,600 s."""
+    for name, value in (("TRADE_PAUSE", "8"), ("TRADE_RETRIES", "10"), ("TRADE_RETRY_DELAY", "300"),
+                        ("TRADE_MAX_RETRY_DELAY", "3600")):
+        monkeypatch.setenv(name, value)
+    dag = load()
+    task, fetch = dag.get_task("chapter_99"), dag.get_task("fetch_FRA")
+    assert task.pool == fetch.pool == "comtrade" and task.op_kwargs == {"pause": 8.0}
+    assert (task.retries, task.retry_delay, task.retry_exponential_backoff, task.max_retry_delay) == \
+        (fetch.retries, fetch.retry_delay, True, fetch.max_retry_delay) == \
+        (10, datetime.timedelta(minutes=5), True, datetime.timedelta(hours=1))
 
 
 def imf_order():
@@ -150,29 +170,30 @@ def database():
 
 def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(database, tmp_path, monkeypatch):
     """CAN: refused once (HTTP 429), then answered: 2 tries, 2 calls. MEX: refused every time: 1 try + 6 retries
-    = 7 tries, 7 calls. VIR: no Comtrade code, so it fails at once without a retry and makes no call. 9 calls."""
+    = 7 tries, 7 calls. VIR: no Comtrade code, so it fails at once without a retry and makes no call. Then
+    chapter_99 for CAN, the one partner in: refused once, answered at the second try, 2 calls. 11 calls."""
     data = tmp_path / "data"
     (data / "hts").mkdir(parents=True)
     (data / "comtrade").mkdir()
     (data / "hts" / "chapters.jsonl").write_text('{"htsno": "0101.21.00"}\n{"htsno": "0709.99.10"}\n')
     (data / "comtrade" / "partner_codes.csv").write_text(
         "iso3,partner_code,comtrade_name\nCAN,124,Canada\nMEX,484,Mexico\nVIR,,\n")
-    calls, refusals = [], {"124": 1, "484": 99}
+    calls, refusals = [], {"124": 1, "484": 99, "99": 1}
 
     def comtrade(address, **kwargs):
         calls.append(address)
-        code = address.split("partnerCode=")[1].split("&")[0]
+        code = "99" if address.endswith("cmdCode=99") else address.split("partnerCode=")[1].split("&")[0]
         if refusals[code]:
             refusals[code] -= 1
             raise http.FetchError(THROTTLED)
-        return ANSWER
+        return CHAPTER99 if code == "99" else ANSWER
 
     monkeypatch.setattr(http, "get_text", comtrade)
     dag = load(monkeypatch, data)
     histories = []
     for task in dag.tasks:
         task.retry_delay = task.max_retry_delay = datetime.timedelta(0)
-        if task.task_id.startswith("fetch_"):
+        if task.task_id.startswith("fetch_") or task.task_id == "chapter_99":
             task.op_kwargs = dict(task.op_kwargs, pause=0)
     # The dbt step is tested in test_history.py; here it only has to come last.
     dag.get_task("history").python_callable = lambda: histories.append("ran")
@@ -182,8 +203,10 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
     assert tries == {"fetch_CAN": ("success", 2), "fetch_MEX": ("failed", 7), "fetch_VIR": ("failed", 1),
                      "merge": ("success", 1), "manifest": ("success", 1), "history": ("success", 1),
                      # The Spark job reads the repository's data/, never a TRADE_DATA_DIR copy, so it steps aside.
-                     "shares": ("skipped", 1), "report": ("success", 1)}
-    assert len(calls) == 9 and histories == ["ran"]
+                     "shares": ("skipped", 1), "chapter_99": ("success", 2), "report": ("success", 1)}
+    assert len(calls) == 11 and histories == ["ran"]
+    assert rows(data / "comtrade" / "chapter99.csv") == [
+        {"partner": "CAN", "partner_code": "124", "year": "2023", "chapter99_usd": "6702042016", "reason": ""}]
     # From tests/data/comtrade_answer.json: 797 purebred breeding horses (unit code 5, a count) weighing
     # 48,389.854 kg, and 4,157,228 kg of other vegetables (unit code 8, kilograms, so quantity equals weight).
     assert rows(data / "comtrade" / "us_imports_hs6.csv") == [
@@ -197,4 +220,5 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
     # No IMF figures in this copy of data/, so the report has Canada's two codes and says why there is no share.
     assert rows(data / "comtrade" / "coverage_report.csv") == [
         {"rank": "", "partner": "CAN", "year": "2023", "codes": "2", "comtrade_usd": "12100096", "imf_usd": "",
-         "share": "", "flagged": "", "note": "the IMF has no figure for 2023"}]
+         "share": "", "chapter99_usd": "6702042016", "chapter99_share_of_gap": "", "share_with_chapter99": "",
+         "flagged": "", "note": "the IMF has no figure for 2023"}]

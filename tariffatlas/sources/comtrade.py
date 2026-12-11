@@ -92,21 +92,40 @@ def records(text):
     return out
 
 
+# Comtrade's chapter 99, "commodities not specified according to kind": HS has no chapter 99 of its own, and Comtrade
+# puts there what a reporter declares outside chapters 1 to 97. The US reports there the goods of its own chapters
+# 98 and 99 (US goods returned after repair or assembly abroad and other special entries). It is asked for as the
+# two-digit code, which has no 6-digit codes under it in the preview.
+UNSPECIFIED = "99"
+
+
+def chapter_total(text):
+    """Dollars of one answer for cmdCode=99, totals only (all procedures, all modes, no second partner); 0.0
+    when Comtrade answers with no row, which is how it says there was no such trade. FetchError when refused."""
+    answer = json.loads(text)
+    if "data" not in answer:
+        raise http.FetchError("Comtrade answered without data: %s" % (answer.get("message") or answer))
+    return sum(float(row["primaryValue"]) for row in answer["data"]
+               if str(row.get("cmdCode")) == UNSPECIFIED and row.get("customsCode") in ("C00", None)
+               and row.get("motCode") in (0, None) and row.get("partner2Code") in (0, None))
+
+
 def parse(text):
     """[(hs6, value in dollars)] of one answer; FetchError when the API refused."""
     return [(r["hs6"], r["value_usd"]) for r in records(text)]
 
 
-def _answer(address, cache, pause, waits, log):
+def _answer(address, cache, pause, waits, log, check=None):
     """Text of one answer, from the cache when an earlier run got it. The preview throttles hard (HTTP 429,
-    then 403 for some minutes), so a refused call waits and tries again."""
+    then 403 for some minutes), so a refused call waits and tries again. `check` (default `parse`) reads the
+    answer once before it is kept, so a refusal is never cached."""
     path = cache / (hashlib.sha1(address.encode()).hexdigest() + ".json") if cache else None
     if path is not None and path.exists():
         return path.read_text(encoding="utf-8")
     for wait in list(waits) + [None]:
         try:
             text = http.get_text(address, pause=pause, retries=0)
-            parse(text)
+            (check or parse)(text)
             break
         except http.FetchError as exc:
             if wait is None or not any(code in str(exc) for code in ("429", "403", "quota")):
@@ -135,6 +154,12 @@ def fetch_records(iso3, year, codes, pause=5.0, log=print, cache=None,
         found.update((r["hs6"], r) for r in rows)
         log("  %s %d: %s to %s, %d with trade" % (iso3, year, batch[0], batch[-1], len(rows)))
     return found
+
+
+def fetch_unspecified(partner, year, pause=5.0, log=print, cache=None, waits=()):
+    """Dollars of US imports from one partner (its Comtrade code) in chapter 99 in `year`: one call, kept in
+    `cache` like every other answer."""
+    return chapter_total(_answer(url(partner, year, [UNSPECIFIED]), cache, pause, waits, log, check=chapter_total))
 
 
 def fetch(iso3, year, codes, pause=5.0, log=print, cache=None, waits=(60, 120, 300, 600, 900, 900, 900),
