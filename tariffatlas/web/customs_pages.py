@@ -5,7 +5,7 @@ from flask import Blueprint, Response, render_template, request
 from werkzeug.datastructures import MultiDict
 
 from .. import charts, history
-from ..customs import batch, deposits, drawback, fees, sourcing, stacking, valuation, versions, workbook
+from ..customs import batch, deck, deposits, drawback, fees, sourcing, stacking, valuation, versions, workbook
 from ..customs.reading import COLUMNS, ReadingError
 from ..paths import SYNTHETIC_SHIPMENTS
 from ..sources import adcvd
@@ -29,9 +29,12 @@ def form_fields(source):
     return fields
 
 
+def file_response(name, mimetype, content):
+    return Response(content, mimetype=mimetype, headers={"Content-Disposition": 'attachment; filename="%s"' % name})
+
+
 def xlsx_response(name, content):
-    return Response(content, mimetype=workbook.MIMETYPE,
-                    headers={"Content-Disposition": 'attachment; filename="%s"' % name})
+    return file_response(name, workbook.MIMETYPE, content)
 
 
 def orders_for(store, fields, result=None):
@@ -165,7 +168,13 @@ def customs_pages(store):
 
     @pages.get("/shipment")
     def shipment():
-        fields = with_cases(store, form_fields(request.args) if request.args else dict(EXAMPLE))
+        return show_shipment()
+
+    def show_shipment(export=None):
+        """The page for the query. export: the name of an export that could not be made from it; the page then
+        assesses what was typed, even if nothing was, so that its message says which field is missing."""
+        typed = request.args or export
+        fields = with_cases(store, form_fields(request.args) if typed else dict(EXAMPLE))
         result, problems = None, []
         try:
             result = batch.assess_text(store, fields)
@@ -174,7 +183,7 @@ def customs_pages(store):
         orders = orders_for(store, fields, result)
         refunds, refund_problem = drawback_claim(request.args, store, result, orders)
         current = urlencode([(k, v) for k, v in request.args.items(multi=True) if k not in ("kept", "kept_on")]
-                            if request.args else EXAMPLE)
+                            if typed else EXAMPLE)
         changed, changes, kept_problem = kept_version(store, request.args.get("kept"), fields, result)
         kept_on, data_changes, data_problem = schedule_changes(store, request.args.get("kept_on"), result)
         recorded = store.history.dates()
@@ -186,7 +195,7 @@ def customs_pages(store):
             cif_value=result and valuation.total(valuation.customs_value(result.entry.sale, "CIF")),
             places=sorted((c for c in store.countries.values() if c["iso3"] != "USA"), key=lambda c: c["name"]),
             refunds=refunds, refund_problem=refund_problem, current=current, changed=changed, changes=changes,
-            kept_problem=kept_problem, kept=request.args.get("kept", ""), example=not request.args,
+            kept_problem=kept_problem, kept=request.args.get("kept", ""), example=not typed, export=export,
             kept_on=kept_on, data_changes=data_changes, data_problem=data_problem,
             latest_record=recorded[-1] if recorded else None,
             nearby=nearby, nearby_prefix=nearby_prefix, orders=orders, cases=prefilled(fields, orders),
@@ -231,6 +240,16 @@ def customs_pages(store):
         return xlsx_response("shipment.xlsx", workbook.shipment_workbook(store, result, wanted,
                                                                          orders_for(store, {}, result)))
 
+    @pages.get("/export/shipment.pptx")
+    def export_shipment_deck():
+        """The brief as a .pptx; input that cannot be assessed gives the page with its message, not a file."""
+        try:
+            result = batch.assess_text(store, with_cases(store, form_fields(request.args)))
+        except ReadingError:
+            return show_shipment(export="PowerPoint brief"), 400
+        return file_response("shipment_brief.pptx", deck.MIMETYPE,
+                             deck.shipment_deck(store, result, orders_for(store, {}, result)))
+
     def uploaded():
         """(raw file, is the synthetic sample). A pasted table counts when no file is chosen."""
         if request.method == "GET":
@@ -242,19 +261,38 @@ def customs_pages(store):
     @pages.route("/shipments", methods=["GET", "POST"])
     def shipments():
         raw, synthetic = uploaded()
-        problems, assessed, rejected = [], [], []
-        if raw is not None:
-            try:
-                assessed, rejected = batch.assess_file(store, raw)
-            except ReadingError as exc:
-                problems = exc.problems
+        return show_shipments(raw, synthetic, *assessed_file(raw))
+
+    def assessed_file(raw):
+        """(assessed, rejected, problems) of the file; nothing is assessed when there is no file."""
+        if raw is None:
+            return [], [], []
+        try:
+            return batch.assess_file(store, raw) + ([],)
+        except ReadingError as exc:
+            return [], [], exc.problems
+
+    def show_shipments(raw, synthetic, assessed, rejected, problems, export=None):
         origins = batch.by_origin(assessed)
         text = raw.decode("utf-8-sig", "replace") if isinstance(raw, bytes) else raw or ""
         return render_template("shipments.html", shown=raw is not None, synthetic=synthetic, problems=problems,
                                assessed=assessed, rejected=rejected, origins=origins, table=text,
                                chart=origin_chart(store, origins), columns=("reference",) + COLUMNS,
-                               owed=sum(a.result.owed for a in assessed),
+                               owed=sum(a.result.owed for a in assessed), export=export,
                                value=sum(a.result.entered_value for a in assessed))
+
+    @pages.post("/export/shipments.pptx")
+    def export_shipments_deck():
+        """The brief of the file as a .pptx; a file with no row that can be assessed gives the page and why."""
+        raw, synthetic = uploaded()
+        assessed, rejected, problems = assessed_file(raw or "")
+        if problems or not assessed:
+            problems = problems or ["No row of the table could be assessed, so there is nothing to put in the "
+                                    "brief."] + ["Line %d (%s): %s" % (r.line, r.reference, " ".join(r.problems))
+                                                 for r in rejected]
+            return show_shipments(raw or "", synthetic, assessed, rejected, problems, "PowerPoint brief"), 400
+        return file_response("shipments_brief.pptx", deck.MIMETYPE,
+                             deck.batch_deck(store, assessed, rejected, synthetic))
 
     @pages.post("/export/shipments.csv")
     def export_shipments():
