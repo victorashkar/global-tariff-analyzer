@@ -94,3 +94,19 @@ def test_the_analysis_export_carries_the_claimed_share(browser, store):
     imports = {r["product_group"]: r for r in rows if r["side"] == "imports"}
     assert float(imports["Mach and Elec"]["usmca_claimed_share"]) == 0.817394952
     assert all(r["usmca_claimed_share"] == "" for r in rows if r["side"] == "exports")
+
+
+def test_the_worked_group_of_how_it_works(store, canada):
+    """docs/HOW_IT_WORKS.md, section 19: Canada, Mach and Elec."""
+    row = store.usmca_claimed("CAN")["Mach and Elec"]
+    assert (row["imports_usd"], row["claimed_usd"], row["claimed_dutiable_usd"], row["dutiable_usd"]) == (
+        29905844816.0, 24444886602.0, 607292267.0, 3311118529.0)
+    assert row["imports_usd"] - row["claimed_usd"] - row["dutiable_usd"] == 2149839685.0
+    g = group(canada, "Mach and Elec")
+    assert (g["imports"], g["old_rate"], g["extra_points"]) == (41721691270.0, 0.0, 10.0)
+    assert g["lost_sales"] / 1e9 == pytest.approx(1.725, abs=5e-4)
+    reach = {c: impact.group_effect(g["imports"], 0.0, 0.1, 2.53, 0.95, g["cover_high"] * (1 - c))["lost_sales"]
+             for c in (0.0, 0.5, 1.0)}
+    assert (reach[0.0] / 1e9, reach[0.5] / 1e9, reach[1.0]) == (pytest.approx(8.342, abs=5e-4),
+                                                                 pytest.approx(4.495, abs=5e-4), 0.0)
+    assert canada["imports"]["central"]["lost_sales"] / 1e9 == pytest.approx(11.25, abs=0.005)

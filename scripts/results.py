@@ -107,13 +107,16 @@ def event_section():
             r["volatility_holm"], r["volatility_t"]))
 
 
-CODE_KEYS = ("cover_high", "cover_low", "code_trade", "code_year")
+CODE_KEYS = ("cover_high", "cover_low", "code_trade", "code_year", "claimed_share", "claimed_usd",
+             "claimed_base_usd", "claimed_scope")
+CLAIM_KEYS = ("claimed_share", "claimed_usd", "claimed_base_usd", "claimed_scope")
 
 
 def scenario_section(store):
     """Each country's live duty with the exemption lists matched to its trade by code, and with the flat
     coverage assumption the scenario used before the lists were read."""
-    print("4. Country scenarios with the exemption lists of US notes 50 and 52 (US imports side, 4,000 draws)")
+    print("4. Country scenarios with the exemption lists of US notes 50 and 52 and, for Canada and Mexico, the share "
+          "entered free under USMCA (US imports side, 4,000 draws)")
     for iso3 in ("CAN", "MEX", "CHN"):
         result = analysis.analyse(store, iso3)
         run = result["imports"]
@@ -135,6 +138,18 @@ def scenario_section(store):
               "assumption: $%.2f bn ($%.2f bn to $%.2f bn)" % (
                   run["central"]["lost_sales"] / BILLION, band["p5"] / BILLION, band["p95"] / BILLION,
                   flat_lost / BILLION, flat_band["p5"] / BILLION, flat_band["p95"] / BILLION))
+        claimed = [g for g in coded if "claimed_share" in g]
+        if claimed:
+            base = sum(g["claimed_base_usd"] for g in claimed)
+            midpoint = [{k: v for k, v in g.items() if k not in CLAIM_KEYS} for g in groups]
+            mid_lost = impact.central(midpoint, impact.US_IMPORTS)["lost_sales"]
+            mid_band = impact.simulate(midpoint, impact.US_IMPORTS)["lost_sales"]
+            print("     entered free under USMCA, %s (Census): $%.1f bn of $%.1f bn in the %d groups (%.1f%%), "
+                  "one share per group in place of the condition_met range" % (
+                      result["usmca"]["period"], sum(g["claimed_usd"] for g in claimed) / BILLION, base / BILLION,
+                      len(claimed), 100 * sum(g["claimed_usd"] for g in claimed) / base))
+            print("     with condition_met drawn from 0 to 1 instead (centre 0.5): $%.2f bn ($%.2f bn to $%.2f bn)" % (
+                mid_lost / BILLION, mid_band["p5"] / BILLION, mid_band["p95"] / BILLION))
     print()
 
 

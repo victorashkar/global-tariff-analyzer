@@ -111,7 +111,9 @@ USMCA_NOTE = (
     "the only trade agreement open to the two partners, but not exact: the same codes hold civil aircraft (program "
     "C) and free chapter 99 entries with no claim at all. Census also prints the program each line claimed, so the "
     "figure used is the dollars entered free with USMCA's indicator S or S+, and the program-code figure is kept "
-    "beside it. Claims Customs later denies are still counted, as Census records the entry as filed.")
+    "beside it. Claims Customs later denies are still counted, as Census records the entry as filed. And the months "
+    "are April to December 2025, the last Census publishes as monthly files, when the claim lifted the duty of "
+    "heading 9903.01.10 (Executive Orders 14231 and 14232) under a condition in nearly the same words as today's.")
 
 FIELDNAMES = ["partner", "hs6", "program", "rate_provision", "kind", "value_usd", "dutiable_usd", "duty_usd"]
 
