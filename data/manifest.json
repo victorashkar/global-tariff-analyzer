@@ -188,6 +188,24 @@
   ],
   "url": "https://data.imf.org/en/datasets/IMF.STA:IMTS"
  },
+ "lists": {
+  "files": [
+   "data/hts/notes_lists.txt",
+   "data/hts/lists.csv",
+   "data/hts/list_codes.csv"
+  ],
+  "licence": "US government work",
+  "records": 10430,
+  "release": {
+   "description": "2026 HTS Revision 24",
+   "name": "2026HTSRev24",
+   "start": "2026-12-07",
+   "title": "Revision 24 (2026)"
+  },
+  "retrieved": "2026-12-10",
+  "source": "USITC Harmonized Tariff Schedule, 2026 HTS Revision 24, chapter 99, code lists of US notes 16(c), 20(b), (d), (f) and (s) and 33(b) and (g)",
+  "url": "https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099"
+ },
  "notes": {
   "files": [
    "data/hts/notes_50_52.txt"
@@ -200,7 +218,7 @@
    "start": "2026-12-07",
    "title": "Revision 24 (2026)"
   },
-  "retrieved": "2026-12-09",
+  "retrieved": "2026-12-10",
   "source": "USITC Harmonized Tariff Schedule, 2026 HTS Revision 24, chapter 99, US notes 50 and 52",
   "url": "https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099"
  },

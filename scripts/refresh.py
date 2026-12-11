@@ -4,7 +4,8 @@
     python scripts/refresh.py hts fedreg   only those
     python scripts/refresh.py bound        WTO bound rates and binding coverage computed by WITS (data/wits/bound.csv)
     python scripts/refresh.py chapters     HTS chapters 1 to 97 (about 5 MB)
-    python scripts/refresh.py notes        US notes 50 and 52 to chapter 99 (a 14 MB PDF)
+    python scripts/refresh.py notes        US notes 50 and 52 to chapter 99 (a 14 MB PDF), and from the same PDF the
+                                           code lists of the product-list duties (notes 16, 20 and 33)
     python scripts/refresh.py partners     Comtrade's code for each partner (data/comtrade/partner_codes.csv)
     python scripts/refresh.py comtrade     US imports by 6-digit code from every partner (slow: see below)
     python scripts/refresh.py adcvd        Commerce's AD/CVD orders in force and the HTS codes of their scopes
@@ -42,8 +43,8 @@ from tariffatlas import countries, events, placebo, trade_refresh        # noqa:
 from tariffatlas.customs import rates                                   # noqa: E402
 from tariffatlas.paths import CACHE, DATA, ROOT                          # noqa: E402
 from tariffatlas.tariff_book import company_key                           # noqa: E402
-from tariffatlas.sources import (adcvd, comtrade, deposit_rates, fedreg, french, hts, http, imf, notes, usmca,  # noqa: E402
-                                 wits, worldbank)
+from tariffatlas.sources import (adcvd, comtrade, deposit_rates, fedreg, french, hts, http, imf, list_notes,  # noqa: E402
+                                 notes, usmca, wits, worldbank)
 from tariffatlas.store import US                                         # noqa: E402
 
 ATLAS = ROOT / "tariffatlas" / "web" / "static" / "vendor" / "countries-50m.json"
@@ -191,10 +192,16 @@ def refresh_chapters():
            release=release, licence="US government work")
 
 
+LIST_FIELDS = ["list_key", "heading", "note", "subdivision", "what", "quote"]
+LIST_CODE_FIELDS = ["list_key", "heading", "title", "entry", "hts_prefix"]
+
+
 def refresh_notes():
-    """US notes 50 and 52 to chapter 99, cut out of the chapter 99 PDF (about 14 MB) and stored as text."""
+    """US notes 50 and 52 to chapter 99, cut out of the chapter 99 PDF (about 14 MB) and stored as text; then the
+    code lists of the product-list duties from the same PDF (refresh_lists)."""
     release = hts.current_release(http.get_text(hts.RELEASE_LIST_URL))
-    text = notes.excerpt(notes.pdf_text(notes.fetch()))
+    full = notes.pdf_text(notes.fetch())
+    text = notes.excerpt(full)
     chapter = json.loads((DATA / "hts" / "chapter99.json").read_text(encoding="utf-8"))
     rows = notes.parse(text, {h["htsno"]: h["description"] for h in chapter["headings"]})
     if len(rows) < 1000:
@@ -203,6 +210,31 @@ def refresh_notes():
     record("notes", source="USITC Harmonized Tariff Schedule, %s, chapter 99, US notes 50 and 52" % release["description"],
            url=notes.PDF_URL, files=["data/hts/notes_50_52.txt"], records=len(rows), release=release,
            licence="US government work")
+    refresh_lists(full, release)
+
+
+def refresh_lists(full, release):
+    """The seven code lists behind the product-list headings (notes 16, 20 and 33; sources/list_notes.py): the
+    excerpt as text, and one row per code as CSV for the dbt project (the model stg_list_codes)."""
+    try:
+        text = list_notes.excerpt(full)
+        rows = list_notes.parse(text)
+    except list_notes.ListError as exc:
+        raise http.FetchError("the product lists could not be read: %s" % exc)
+    found = {r["list_key"] for r in rows}
+    if found != {key for key, *_ in list_notes.LISTS} or len(rows) < 5000:
+        raise SystemExit("%d codes in %d lists; refusing to replace the stored files" % (len(rows), len(found)))
+    what = {key: title for key, _, _, _, title, _, _ in list_notes.LISTS}
+    lists = {r["list_key"]: dict(list_key=r["list_key"], heading=r["heading"], note=r["note"],
+                                 subdivision=r["subdivision"], what=what[r["list_key"]], quote=r["quote"])
+             for r in rows}
+    (DATA / "hts" / "notes_lists.txt").write_text(text, encoding="utf-8")
+    write_csv(DATA / "hts" / "lists.csv", list(lists.values()), LIST_FIELDS)
+    write_csv(DATA / "hts" / "list_codes.csv", [{k: r[k] for k in LIST_CODE_FIELDS} for r in rows], LIST_CODE_FIELDS)
+    record("lists", source="USITC Harmonized Tariff Schedule, %s, chapter 99, code lists of US notes 16(c), 20(b), "
+                           "(d), (f) and (s) and 33(b) and (g)" % release["description"],
+           url=notes.PDF_URL, files=["data/hts/notes_lists.txt", "data/hts/lists.csv", "data/hts/list_codes.csv"], records=len(rows),
+           release=release, licence="US government work")
 
 
 def refresh_usmca():
@@ -432,8 +464,9 @@ def refresh_history():
     print("  history: %d changes between the first and the last recorded date" % len(changes))
 
 
-# Datasets whose refresh records the history afterwards (comtrade has no snapshot but its manifest date counts).
-SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade"}
+# Datasets whose refresh records the history afterwards. comtrade and notes have no snapshot, but the mart
+# scenario_list_coverage is built from them and kept with their date.
+SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes"}
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "adcvd": refresh_adcvd,
