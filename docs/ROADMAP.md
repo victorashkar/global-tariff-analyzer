@@ -51,6 +51,11 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+The dated history as a Tableau extract: four dbt models (`warehouse/models/marts/tableau/`) give a star schema, a
+fact of WITS averages, bound rates and overhang by reporter, partner, group and refresh date with dimensions of
+country, product group and refresh (headings added and ended), written into `data/tableau/tariff_history.hyper` with
+the Hyper API on every history step; a hand-written workbook with three sheets sits beside it, and the What changed
+page links to both. Tests read the extract back against `data/history/` and check the workbook's fields.
 A PowerPoint brief of a shipment or a file of shipments (`tariffatlas/customs/deck.py`, python-pptx): a title slide
 with the shipment and the schedule's dates, the duty stack as a native bar chart with its table, the rule and
 Federal Register document behind each line, the orders and deposit chosen and the rows not read, with speaker notes
