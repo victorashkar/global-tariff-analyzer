@@ -102,7 +102,8 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   change and the share of the total. Recorded trade, not a model; country pages show the same figures.
 - **What changed:** two dates in, and out come the chapter 99 headings added, ended, re-rated, with a new status
   (linked to the Federal Register document the status quotes) or naming other countries, and the ordinary lines
-  whose rate text changed, from the dated history of each refresh. Exports CSV.
+  whose rate text changed, from the dated history of each refresh. Exports CSV. The page also offers the whole
+  history as a Tableau extract (.hyper) with a workbook of three sheets.
 - **Sources and gaps:** every dataset, its retrieval date, and every missing table with its reason.
 
 Stubs, named as such in the app: newswires, company statements on tariffs, and the WTO API that needs a key. None is connected.
@@ -131,6 +132,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Code lists of seven product-list headings (US notes 16, 20 and 33 to chapter 99, 10,430 codes) | USITC chapter 99 PDF | `data/hts/lists.csv`, `list_codes.csv` |
 | Dated history of the headings, ordinary rates, WITS averages, duty-free shares and bound rates | written from the files above by dbt | `data/history` |
 | Share of each partner's US imports by group on each product list, dated | the dbt mart `scenario_list_coverage` | `data/history/scenario_list_coverage.csv` |
+| The dated WITS averages, bound rates and overhang as a Tableau extract (a star schema), and a workbook | written from the history by dbt and the Tableau Hyper API | `data/tableau/tariff_history.hyper`, `tariff_history.twb` |
 
 Links, licences and retrieval dates are in [docs/DATA.md](docs/DATA.md); `data/manifest.json` records the link, date, record count and gaps of each. `data/programs.json` gives each tariff action a
 status; a test checks that its quote is in the stored document word for word. Raw French returns are not stored: a refresh keeps them in the git-ignored `.cache/french`, where the placebo step reads them.
@@ -148,7 +150,8 @@ Download everything again (the WITS part takes a while because requests are spac
 .venv/bin/python scripts/refresh.py adcvd          # AD/CVD orders: one Federal Register search per open case (about 2 hours)
 .venv/bin/python scripts/refresh.py rates          # deposit rates of each producer and exporter under those orders (slow)
 .venv/bin/python scripts/refresh.py usmca          # USMCA Annexes 4-A and 4-B, from the Chapter 4 PDF (needs pypdf)
-.venv/bin/python scripts/refresh.py history        # only record the stored data in data/history (dbt)
+.venv/bin/python scripts/refresh.py history        # only record the stored data in data/history (dbt) and write the Tableau extract
+.venv/bin/python scripts/refresh.py tableau        # the same step
 ```
 
 If a source fails, the stored copy stays and the script says so.
@@ -179,6 +182,23 @@ and print the changes between two dates:
 
 The DuckDB file is scratch, rebuilt from the CSV files on every run. CI runs the dbt build and fails if it does not
 reproduce the committed history exactly.
+
+**The history in Tableau (`data/tableau/`).** The same step writes the history into a Tableau extract,
+`data/tableau/tariff_history.hyper`, with Tableau's Hyper API (`scripts/tableau_extract.py`; the `tableauhyperapi`
+package is free, Apache 2.0, and runs the Hyper engine on this computer with no Tableau licence or account). Four
+dbt models in `warehouse/models/marts/tableau/` shape it as a small star schema: a fact table `rates` with the WITS
+averages, bound rates, binding flag and overhang of each reporter, partner and product group on each refresh date
+(35,349 rows), and dimension tables `countries` (220), `product_groups` (23) and `refreshes` (3, with the headings
+and ordinary lines in the schedule, added and ended on each). The overhang uses the same dbt macro as the mart
+`binding_overhang`, and a dbt test holds the fact's latest date to that mart. `data/tableau/tariff_history.twb`,
+kept in the repository, joins the fact to its dimensions and has three sheets: overhang by country and group,
+applied against bound over time, and headings added or ended per refresh. The What changed page links to both files.
+`tests/test_tableau.py` reads the extract back with the Hyper API and checks its row counts against
+`data/history/*.csv`, that every fact row joins to its dimensions, two overhangs worked by hand (Mexico's
+manufactured products 34.97 - 6.12 = 28.85 points; Brazil's all products 31.47 - 13.50 = 17.97) and that the
+committed extract is the one the committed history gives; it checks that the workbook names only tables and
+columns the extract has. Tableau Desktop was not available here: the workbook was written by hand as XML and has
+never been opened in Tableau, and the extract has been read only through the Hyper API.
 
 **US imports by code for every partner, with Airflow (`airflow/`).** The scenarios and diversion pages of a partner
 use the exemption lists only when US imports from it by 6-digit code are stored, and until now they were stored for
@@ -277,6 +297,8 @@ flowchart LR
   E --> PL["placebo.py<br>placebo dates"]
   R --> WH["scripts/warehouse.py<br>warehouse/<br>dbt snapshots on DuckDB"]
   WH --> D
+  WH --> TB["scripts/tableau_extract.py<br>Tableau Hyper API<br>star schema extract"]
+  TB --> D
   R --> D[("data/<br>manifest.json")]
   E --> D
   PL --> D
@@ -317,7 +339,8 @@ under Results.
 | `recorded.py` | recorded US imports by partner: change and share between two years |
 | `model_check.py` | the every-origin model against recorded imports: rank correlation and direction |
 | `history.py` | the dated history in `data/history/`: the state on a date and the changes between two dates, in plain Python |
-| `../warehouse/` | the dbt project that writes that history: staging models, a seed, three snapshots, the `changes_between`, `binding_overhang` and `scenario_list_coverage` models, tests |
+| `../warehouse/` | the dbt project that writes that history: staging models, a seed, three snapshots, the `changes_between`, `binding_overhang` and `scenario_list_coverage` models, the four Tableau models, tests |
+| `../scripts/tableau_extract.py` | writes the Tableau models into `data/tableau/tariff_history.hyper` with the Hyper API |
 | `binding.py` | the binding overhang and its flags, the same rules as the dbt mart |
 | `events.py` | event study |
 | `placebo.py` | the same study on random days outside every event window, any such day and days matched to the decile of the market move: percentiles and empirical p-values |
@@ -494,7 +517,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 Then open http://127.0.0.1:5000. No key and no account are needed. Everything except the News tab works offline. If
 port 5000 is taken, add `--port 5050`.
 
-Tests: `.venv/bin/python -m pytest`. The dbt tests (`tests/test_warehouse.py`) need
+Tests: `.venv/bin/python -m pytest`. The dbt and Tableau extract tests (`tests/test_warehouse.py`, `tests/test_tableau.py`) need
 `.venv/bin/pip install -r warehouse/requirements.txt`, the Airflow tests (`tests/test_airflow_dag.py`)
 `-r airflow/requirements.txt` and the Spark tests (`tests/test_covered_shares.py`, `tests/test_ordinary_rates.py`) `-r spark/requirements.txt` and
 Java 17 or 21 (`JAVA_HOME`); each is skipped without it, and CI installs all three (there, a Spark test without Java

@@ -1,0 +1,55 @@
+version: 2
+
+# The star schema that scripts/tableau_extract.py writes into data/tableau/tariff_history.hyper: one fact
+# (tableau_rates) and three dimensions (tableau_countries, tableau_product_groups, tableau_refreshes).
+models:
+  - name: tableau_rates
+    description: >
+      WITS averages and bound rates by reporter, partner, product group and refresh date, with the binding flag
+      and the overhang of the mart binding_overhang on the rows whose partner is the world.
+    data_tests:
+      - unique_together: {arguments: {columns: [refresh_date, reporter_iso3, partner_iso3, product_group]}}
+    columns:
+      - name: refresh_date
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_refreshes'), field: refreshed_on}}
+      - name: reporter_iso3
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_countries'), field: country_iso3}}
+      - name: partner_iso3
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_countries'), field: country_iso3}}
+      - name: product_group
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_product_groups'), field: product_group}}
+      - name: binding
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['fully bound', 'partly bound', 'not comparable', 'unbound', 'no applied rate']
+      - name: overhang
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 1000}}
+  - name: tableau_countries
+    columns:
+      - name: country_iso3
+        data_tests: [unique, not_null]
+      - name: country_name
+        data_tests: [not_null]
+  - name: tableau_product_groups
+    columns:
+      - name: product_group
+        data_tests: [unique, not_null]
+      - name: group_kind
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['HS chapters', 'stage of processing', 'all products', 'bound rates only']
+  - name: tableau_refreshes
+    columns:
+      - name: refreshed_on
+        data_tests: [unique, not_null]

@@ -1,11 +1,15 @@
 """What changed in the stored schedule between two dates, from the dated history in data/history/."""
-from flask import Blueprint, Response, render_template, request
+from flask import Blueprint, Response, abort, render_template, request, send_file
 
 from .. import history
+from ..paths import DATA
 from .csvfile import csv_response
 
 SHOWN = 300
 FEDERAL_REGISTER = "https://www.federalregister.gov/d/"
+# The Tableau extract of the history and its workbook, written by scripts/refresh.py (scripts/tableau_extract.py).
+TABLEAU = DATA / "tableau"
+TABLEAU_FILES = {"tariff_history.hyper": "application/octet-stream", "tariff_history.twb": "application/xml"}
 PART_NAMES = {"chapter 99": "Chapter 99 headings", "ordinary": "Ordinary rates, chapters 1 to 97"}
 
 
@@ -52,6 +56,7 @@ def history_pages(store):
             kinds[change.change] = kinds.get(change.change, 0) + 1
         return render_template("changes.html", start=start, end=end, changes=changes[:SHOWN], total=len(changes),
                                shown=SHOWN, kinds=kinds, parts=parts, error=error,
+                               tableau=(TABLEAU / "tariff_history.hyper").exists(),
                                links={c.documents: document_links(store, c.document_numbers) for c in changes[:SHOWN]})
 
     @pages.get("/export/changes.csv")
@@ -64,5 +69,11 @@ def history_pages(store):
                 for c in changes]
         return csv_response("changes_%s_%s.csv" % (start, end), ["start_date", "end_date", *history.COLUMNS,
                                                                 "document_urls"], rows)
+
+    @pages.get("/download/<name>")
+    def tableau_file(name):
+        if name not in TABLEAU_FILES or not (TABLEAU / name).exists():
+            abort(404)
+        return send_file(TABLEAU / name, mimetype=TABLEAU_FILES[name], as_attachment=True, download_name=name)
 
     return pages

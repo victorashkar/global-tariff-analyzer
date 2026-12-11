@@ -843,6 +843,46 @@ How it is built: a dbt project (`warehouse/`, run on DuckDB on this computer) re
 and uses dbt's *snapshot* feature, which does exactly the opening and closing of periods described above. The
 result is written back to CSV so that git keeps the history as text, and the web page reads the CSV directly.
 
+### The history in Tableau: a star schema
+
+Analysts who follow tariffs over time often work in Tableau, a program for drawing charts from tables. They could
+load the CSV files, but they would have to redo the work above: turn periods into dates and decide when a bound
+rate leaves room. So each refresh also writes a Tableau **extract** (`data/tableau/tariff_history.hyper`), a file
+Tableau opens directly, with that work already done.
+
+The extract is a **star schema**: one big table of numbers in the middle (the *fact* table), and small tables
+around it that describe the things the numbers are about (the *dimension* tables). Picture a sales ledger: each line
+records an amount, and points to a customer card, a product card and a calendar day. Here:
+
+- **The fact table, `rates`**, has one row per country, partner, product group and refresh date: the applied and
+  bound averages that held that day, the binding flag and the overhang. A period of the history that ran from
+  1 December to 10 December gives two rows, one for 1 December and one for 9 December, so a chart over time needs
+  no date arithmetic.
+- **`countries`** has one row per country code: its name (the code WLD is "World").
+- **`product_groups`** has one row per group: whether it is a group of HS chapters (Metals is chapters 72 to 83),
+  a stage of processing, all products, or one of the two groups with bound rates only.
+- **`refreshes`** has one row per refresh date, with how many chapter 99 headings were in the schedule that day,
+  how many were added and how many ended.
+
+The fact table only stores codes (MEX, Metals, 2026-12-10); the names and descriptions live once in their
+dimension. That keeps the big table small and lets a user slice it by any description without repeating it on
+every row. Each code in the fact must find its row in the dimension, or a chart would silently drop that row; the
+tests check that all 35,349 fact rows find all three.
+
+**A row, by hand.** Mexico, manufactured products, partner the world, 10 December: bound average 34.97%, applied
+MFN average of the same year (2022) 6.12%, every line bound. The overhang is 34.97 - 6.12 = **28.85 points**. Brazil,
+all products: 31.47 - 13.50 = **17.97 points** (99.98% of lines bound, above the 99 needed). On 9 December the
+same rows have no bound rate at all, because bound rates were first stored on 10 December; the extract leaves them
+blank rather than carry today's figure back in time. The overhang follows exactly the rules of section 16: the
+same piece of dbt code decides it for the mart and for the extract, and a test checks the two agree.
+
+A **workbook** (`data/tableau/tariff_history.twb`) sits beside the extract with three sheets: the overhang of each
+country by group, applied against bound averages over time for one country, and headings added or ended per
+refresh. Because the dimension rows repeat on every fact row they join, the third sheet takes the smallest value of
+each refresh's count (which is the count itself) rather than adding them up. Tableau Desktop was not available
+here: the workbook is written by hand and a test checks that every field it names is in the extract, but it has
+never been opened in Tableau.
+
 ## 15. Covered shares for every partner: a Spark job
 
 The **covered share** of a product group is the part of a partner's US imports in that group that its country-wide

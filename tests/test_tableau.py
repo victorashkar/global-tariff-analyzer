@@ -1,0 +1,273 @@
+"""The Tableau extract of the dated history (scripts/tableau_extract.py) and its workbook.
+
+The extract is built here from a copy of the committed data/history/ with dbt, written with the Hyper API and
+read back with the Hyper API. Its tables are checked against the history CSV files counted in plain Python,
+and two overhang figures against data/wits/bound.csv worked by hand. The workbook is checked to name only
+tables and columns the extract has. dbt and the Hyper API run here (warehouse/requirements.txt; CI installs it).
+"""
+import csv
+import datetime
+import re
+import shutil
+import xml.etree.ElementTree as ElementTree
+
+import pytest
+
+from tariffatlas.paths import DATA
+
+HISTORY = DATA / "history"
+COMMITTED = DATA / "tableau" / "tariff_history.hyper"
+WORKBOOK = DATA / "tableau" / "tariff_history.twb"
+
+
+def read_csv(path):
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+def day(text):
+    return datetime.date.fromisoformat(text)
+
+
+def plain(value):
+    """Hyper's Date as a datetime.date; every other value as it comes."""
+    return value.to_date() if hasattr(value, "to_date") else value
+
+
+def read_extract(path):
+    """{table: [dict per row]} of the four tables in the schema Extract, read with the Hyper API."""
+    from tableauhyperapi import Connection, TableName
+    import tableau_extract
+    out = {}
+    with tableau_extract.hyper_process() as hyper:
+        with Connection(hyper.endpoint, str(path)) as connection:
+            assert sorted(t.name.unescaped for t in connection.catalog.get_table_names("Extract")) == \
+                sorted(tableau_extract.TABLES)
+            for table in tableau_extract.TABLES:
+                definition = connection.catalog.get_table_definition(TableName("Extract", table))
+                names = [c.name.unescaped for c in definition.columns]
+                keys = ", ".join('"%s"' % key for key in tableau_extract.TABLES[table][1])
+                rows = connection.execute_list_query("select * from %s order by %s" % (TableName("Extract", table), keys))
+                out[table] = [dict(zip(names, map(plain, row))) for row in rows]
+    return out
+
+
+def unmatched(path):
+    """{join: fact rows with no row in the dimension}, counted by Hyper with left joins in the extract."""
+    from tableauhyperapi import Connection
+    import tableau_extract
+    out = {}
+    with tableau_extract.hyper_process() as hyper:
+        with Connection(hyper.endpoint, str(path)) as connection:
+            for fact_column, dimension, key in tableau_extract.JOINS:
+                out[fact_column] = connection.execute_scalar_query(
+                    'select count(*) from "Extract"."rates" as f left join "Extract"."%s" as d '
+                    'on f."%s" = d."%s" where d."%s" is null' % (dimension, fact_column, key, key))
+    return out
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    """The extract written by the refresh step from a copy of the committed history and the stored data."""
+    pytest.importorskip("dbt.cli.main")
+    pytest.importorskip("tableauhyperapi")
+    import tableau_extract
+    folder = tmp_path_factory.mktemp("tableau")
+    shutil.copytree(HISTORY, folder / "history")
+    path = folder / "tariff_history.hyper"
+    _, counts = tableau_extract.build(path=path, history_dir=folder / "history")
+    return {"path": path, "counts": counts, "tables": read_extract(path), "history": folder / "history"}
+
+
+def refresh_dates():
+    """Every date on which the history files start or end a period."""
+    dates = set()
+    for name in ("headings", "ordinary_lines", "wits_rates"):
+        for row in read_csv(HISTORY / ("%s.csv" % name)):
+            dates.add(day(row["valid_from"]))
+            if row["valid_to"]:
+                dates.add(day(row["valid_to"]))
+    return sorted(dates)
+
+
+def held_on(row, date):
+    return day(row["valid_from"]) <= date and (not row["valid_to"] or day(row["valid_to"]) > date)
+
+
+def test_building_the_extract_leaves_the_history_as_committed(built):
+    for path in HISTORY.glob("*.csv"):
+        assert (built["history"] / path.name).read_text() == path.read_text(), path.name
+
+
+def test_the_fact_has_one_row_per_wits_period_and_refresh_date_it_covers(built):
+    dates = refresh_dates()
+    wits = read_csv(HISTORY / "wits_rates.csv")
+    facts = built["tables"]["rates"]
+    assert dates == [day("2026-12-01"), day("2026-12-09"), day("2026-12-10")]
+    expected = sum(held_on(r, d) for r in wits for d in dates)
+    assert len(facts) == built["counts"]["rates"] == expected == 35349
+    for date in dates:
+        on_day = {(r["reporter"], r["partner"], r["product_group"]) for r in wits if held_on(r, date)}
+        assert {(f["reporter_iso3"], f["partner_iso3"], f["product_group"])
+                for f in facts if f["refresh_date"] == date} == on_day
+
+
+def test_the_fact_carries_the_rates_of_the_period_that_held(built):
+    """Mexico, world, all products: the WITS table row of 2026-12-01 held until 2026-12-10, then a new period
+    with the bound rates beside it."""
+    wits = [r for r in read_csv(HISTORY / "wits_rates.csv")
+            if (r["reporter"], r["partner"], r["product_group"]) == ("MEX", "WLD", "All Products")]
+    facts = {f["refresh_date"]: f for f in built["tables"]["rates"]
+             if (f["reporter_iso3"], f["partner_iso3"], f["product_group"]) == ("MEX", "WLD", "All Products")}
+    assert sorted(facts) == refresh_dates()
+    for date, fact in facts.items():
+        period = next(r for r in wits if held_on(r, date))
+        assert fact["mfn_simple"] == float(period["mfn_simple"])
+        assert fact["bound_simple"] == (float(period["bound_simple"]) if period["bound_simple"] else None)
+
+
+def test_the_dimensions_hold_each_key_of_the_fact_once(built):
+    tables = built["tables"]
+    wits = read_csv(HISTORY / "wits_rates.csv")
+    countries = [r["country_iso3"] for r in tables["countries"]]
+    groups = [r["product_group"] for r in tables["product_groups"]]
+    assert len(countries) == len(set(countries)) == len({r["reporter"] for r in wits} | {r["partner"] for r in wits})
+    assert len(groups) == len(set(groups)) == len({r["product_group"] for r in wits}) == 23
+    assert [r["refreshed_on"] for r in tables["refreshes"]] == refresh_dates()
+    names = {r["country_iso3"]: r["country_name"] for r in tables["countries"]}
+    assert (names["WLD"], names["MEX"], names["USA"]) == ("World", "Mexico", "United States of America")
+    kinds = {r["product_group"]: (r["group_kind"], r["first_chapter"], r["last_chapter"]) for r in tables["product_groups"]}
+    assert kinds["Metals"] == ("HS chapters", "72", "83")
+    assert kinds["Manufactured products"] == ("bound rates only", None, None)
+
+
+def test_every_fact_row_joins_to_its_dimensions(built):
+    assert unmatched(built["path"]) == {"reporter_iso3": 0, "partner_iso3": 0, "product_group": 0, "refresh_date": 0}
+
+
+def test_each_refresh_counts_the_headings_in_the_schedule_added_and_ended(built):
+    """All 637 headings were first recorded on 2026-12-01 and none was added or ended since. The ordinary lines
+    were first recorded on 2026-12-09, so the first date has no count for them."""
+    headings = read_csv(HISTORY / "headings.csv")
+    lines = read_csv(HISTORY / "ordinary_lines.csv")
+    rows = {r["refreshed_on"]: r for r in built["tables"]["refreshes"]}
+    for date, row in rows.items():
+        assert row["headings_in_schedule"] == sum(held_on(r, date) for r in headings) == 637
+    first, second, third = (rows[day(d)] for d in ("2026-12-01", "2026-12-09", "2026-12-10"))
+    assert (first["is_first_record"], second["is_first_record"]) == (True, False)
+    assert (first["headings_added"], first["headings_ended"]) == (None, None)
+    assert (second["headings_added"], second["headings_ended"], third["headings_added"], third["headings_ended"]) == \
+        (0, 0, 0, 0)
+    assert (first["ordinary_lines_in_schedule"], second["ordinary_lines_in_schedule"]) == (None, len(lines))
+    assert (second["ordinary_lines_added"], third["ordinary_lines_added"], third["ordinary_lines_ended"]) == (None, 0, 0)
+
+
+def stored_bound(reporter, group):
+    return next(r for r in read_csv(DATA / "wits" / "bound.csv") if (r["reporter"], r["product_group"]) == (reporter, group))
+
+
+def fact(built, reporter, group, date="2026-12-10"):
+    return next(f for f in built["tables"]["rates"] if (f["refresh_date"], f["reporter_iso3"], f["partner_iso3"],
+                                                        f["product_group"]) == (day(date), reporter, "WLD", group))
+
+
+def test_two_overhang_figures_worked_out_by_hand(built):
+    """data/wits/bound.csv: Mexico, manufactured products, 2022: bound 34.97, MFN 6.12, 100% of lines bound, so
+    34.97 - 6.12 = 28.85 points of room. Brazil, all products, 2022: bound 31.47, MFN 13.5, 99.98% bound (above
+    the 99 needed), so 31.47 - 13.50 = 17.97 points."""
+    assert stored_bound("MEX", "Manufactured products") == {
+        "reporter": "MEX", "product_group": "Manufactured products", "year": "2022", "bound_simple": "34.97",
+        "bound_lines_share": "100.0", "mfn_simple": "6.12"}
+    assert stored_bound("BRA", "All Products") == {
+        "reporter": "BRA", "product_group": "All Products", "year": "2022", "bound_simple": "31.47",
+        "bound_lines_share": "99.98", "mfn_simple": "13.5"}
+    mexico, brazil = fact(built, "MEX", "Manufactured products"), fact(built, "BRA", "All Products")
+    assert (mexico["binding"], mexico["overhang"], mexico["bound_year"]) == ("fully bound", 28.85, 2022)
+    assert (brazil["binding"], brazil["overhang"], brazil["bound_year"]) == ("fully bound", 17.97, 2022)
+    # The bound rates were first stored on 2026-12-10; the earlier dates have no bound rate and no overhang.
+    before = fact(built, "BRA", "All Products", "2026-12-09")
+    assert (before["bound_simple"], before["binding"], before["overhang"]) == (None, None, None)
+
+
+def test_india_is_partly_bound_so_the_extract_gives_no_overhang(built):
+    india = fact(built, "IND", "All Products")
+    assert (india["binding"], india["overhang"], india["unbound_lines_share"]) == ("partly bound", None, 25.61)
+
+
+def test_the_committed_extract_is_the_one_the_committed_history_gives(built):
+    """data/tableau/tariff_history.hyper must be rebuilt whenever data/history/ changes."""
+    committed = read_extract(COMMITTED)
+    for table, rows in built["tables"].items():
+        assert committed[table] == rows, table
+
+
+# The workbook.
+
+def extract_columns():
+    """{table: set of columns}, read from the committed extract with the Hyper API."""
+    pytest.importorskip("tableauhyperapi")
+    return {table: set(rows[0]) for table, rows in read_extract(COMMITTED).items()}
+
+
+def bracketed(text):
+    return re.findall(r"\[([^\]]+)\]", text)
+
+
+def test_the_workbook_names_only_tables_and_columns_of_the_extract():
+    columns = extract_columns()
+    root = ElementTree.parse(str(WORKBOOK)).getroot()
+    datasource = root.find("datasources/datasource")
+    connection = datasource.find("connection/named-connections/named-connection/connection")
+    assert (connection.get("class"), connection.get("dbname"), connection.get("schema")) == \
+        ("hyper", COMMITTED.name, "Extract")
+    tables = datasource.findall(".//relation[@type='table']")
+    assert sorted(t.get("name") for t in tables) == sorted(columns)
+    for table in tables:
+        assert bracketed(table.get("table")) == ["Extract", table.get("name")]
+    # Every join clause and every mapped field names a column of its table.
+    pairs = [bracketed(e.get("op")) for e in datasource.iter("expression") if e.get("op") != "="]
+    pairs += [bracketed(m.get("value")) for m in datasource.findall("connection/cols/map")]
+    assert pairs and all(column in columns[table] for table, column in pairs), pairs
+    # The fields of the data source are the mapped ones and the calculations; calculations use mapped fields.
+    mapped = {bracketed(m.get("key"))[0] for m in datasource.findall("connection/cols/map")}
+    calculated = {bracketed(c.get("name"))[0] for c in datasource.findall("column") if c.find("calculation") is not None}
+    for column in datasource.iter("column"):
+        name = bracketed(column.get("name"))[0]
+        assert name in mapped | calculated, name
+        if column.find("calculation") is not None:
+            assert set(bracketed(column.find("calculation").get("formula"))) <= mapped, name
+    fields = mapped | calculated
+    # The sheets: every field on a shelf, in a filter, an encoding or a column instance is one of those.
+    sheets = root.findall("worksheets/worksheet")
+    assert [s.get("name") for s in sheets] == ["Overhang by country and group", "Applied against bound over time",
+                                               "Headings added or ended per refresh"]
+    for sheet in sheets:
+        used = [i.get("column") for i in sheet.iter("column-instance")]
+        used += [c.get("name") for c in sheet.iter("column") if c.get("name")]
+        for element in list(sheet.iter("rows")) + list(sheet.iter("cols")) + list(sheet.iter("filter")) + \
+                list(sheet.iter("color")) + list(sheet.iter("text")) + list(sheet.findall(".//slices/column")):
+            text = element.text if element.tag in ("rows", "cols", "column") else element.get("column")
+            used += ["[%s]" % part.split(":")[1] for part in bracketed(text or "") if ":" in part]
+        assert used, sheet.get("name")
+        assert all(bracketed(u)[0] in fields for u in used), (sheet.get("name"), used)
+
+
+def test_the_overhang_sheet_shows_only_fully_bound_groups_against_the_world():
+    sheet = next(s for s in ElementTree.parse(str(WORKBOOK)).getroot().findall("worksheets/worksheet")
+                 if s.get("name") == "Overhang by country and group")
+    members = {f.get("column").split(":")[1]: f.find("groupfilter").get("member") for f in sheet.iter("filter")}
+    assert members == {"Calculation_latest_refresh": "true", "partner_iso3": '"WLD"', "binding": '"fully bound"'}
+
+
+# The app.
+
+def test_the_what_changed_page_links_to_the_extract_and_the_workbook(browser, client):
+    page = browser.text("/changes")
+    assert '<a href="/download/tariff_history.hyper">' in page and '<a href="/download/tariff_history.twb">' in page
+    response = client.get("/download/tariff_history.hyper")
+    assert response.status_code == 200 and "attachment" in response.headers["Content-Disposition"]
+    assert response.get_data() == COMMITTED.read_bytes()
+    response = client.get("/download/tariff_history.twb")
+    assert response.status_code == 200 and response.get_data() == WORKBOOK.read_bytes()
+    assert client.get("/download/manifest.json").status_code == 404
+    assert client.get("/download/..%2Fmanifest.json").status_code == 404

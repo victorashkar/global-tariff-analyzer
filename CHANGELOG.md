@@ -4,6 +4,13 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The What changed page offers the dated history as a Tableau extract (`tariff_history.hyper`) and workbook
+  (`tariff_history.twb`). The extract is a star schema: WITS averages, bound rates, the binding flag and the
+  overhang by reporter, partner, product group and refresh date (35,349 rows), with tables of countries, product
+  groups and refreshes (headings in the schedule, added and ended on each). The workbook has three sheets: overhang
+  by country and group, applied against bound over time, and headings added or ended per refresh.
+  `python scripts/refresh.py history` (or `tableau`) writes the extract after recording the history, with the
+  Tableau Hyper API (`pip install -r warehouse/requirements.txt`). The workbook has not been opened in Tableau.
 - The shipment and file-of-shipments pages export a PowerPoint brief (.pptx) for the importer: a title slide with
   the shipment, origin and schedule dates, the duty stack as an editable bar chart beside its table, the rule and
   Federal Register document behind each line, the orders and deposit rate chosen, the rows not read, and speaker

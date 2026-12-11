@@ -240,6 +240,20 @@ recorded then), and every WITS row has a new period from 2026-12-10, with the sa
 run on the same refresh date replaces that date's record; a refresh date older than the history is refused.
 `data/programs.json` has no date of its own, so a status changed by hand there is dated by the next refresh.
 
+## Tableau extract
+
+`data/tableau/` is not downloaded either: the history step of `scripts/refresh.py` writes it from the dbt models of
+`warehouse/models/marts/tableau/` with the Tableau Hyper API (`scripts/tableau_extract.py`; free, no account).
+
+| File | What it holds |
+|---|---|
+| `data/tableau/tariff_history.hyper` | Tableau extract, schema `Extract`, four tables. `rates` (fact): one row per refresh date, reporter, partner and WITS product group, with the WITS averages, duty-free shares, bound year, bound average, MFN average of the bound year, share of lines bound, binding flag and overhang of the `data/history/wits_rates.csv` period that held that day (35,349 rows). `countries`: each code the fact uses, with its name from `data/countries.csv` and WLD as World (220). `product_groups`: each group with its kind and HS chapters (23). `refreshes`: each date the history starts or ends a period, with the headings and ordinary lines in the schedule, added and ended (3) |
+| `data/tableau/tariff_history.twb` | Tableau workbook written by hand, reading the extract beside it: overhang by country and group, applied against bound over time, headings added or ended per refresh. Never opened in Tableau Desktop |
+
+The refresh dates are those of the history (2026-12-01, 2026-12-09 and 2026-12-10 today). Bound rates were first
+stored on 2026-12-10, so earlier dates have no bound rate and no overhang. No heading has been added or ended since
+the first record, so the third sheet shows zeros until a refresh brings one.
+
 ## Synthetic
 
 Two sets of made-up data exist, and every page that shows them says so. Neither has a public replacement: no source

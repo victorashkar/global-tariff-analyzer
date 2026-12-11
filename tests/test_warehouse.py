@@ -43,6 +43,8 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     manifest = {name: {"files": [], "retrieved": day} for name, day in dates.items()}
     (folder / "manifest.json").write_text(json.dumps(manifest))
     (folder / "programs.json").write_text(json.dumps(PROGRAMS))
+    # The registry names the countries of the Tableau dimension tableau_countries (tests/test_tableau.py).
+    (folder / "countries.csv").write_text("iso3,numeric,name,wits_code,wits_year\nVNM,704,Vietnam,VNM,2023\n")
     (folder / "hts" / "chapter99.json").write_text(json.dumps({"release": {"name": "test"}, "headings": headings}))
     (folder / "hts" / "chapters.jsonl").write_text("".join(json.dumps(r) + "\n" for r in lines))
     # No product lists and no trade by code: the mart scenario_list_coverage is built empty (tests/test_list_coverage.py
@@ -214,3 +216,29 @@ def test_the_app_judges_every_stored_row_as_the_dbt_mart_does(overhang, store):
     for key, row in overhang.items():
         assert (ours[key]["binding"], ours[key]["overhang"], ours[key]["gap_of_averages"]) == \
             (row["binding"], row["overhang"], row["gap_of_averages"]), key
+
+
+def test_the_tableau_extract_counts_the_heading_added_and_the_one_ended_on_the_second_refresh(built, tmp_path):
+    """The two hand-made refreshes in the Tableau extract: 9903.05.22 added and 9903.05.21 ended on Feb 10, so
+    three headings are in the schedule on both dates. Vietnam's groups are 93.82% and 98.68% bound, both under
+    the 99 a full binding needs, so neither has an overhang."""
+    pytest.importorskip("tableauhyperapi")
+    import datetime
+    import shutil
+    import tableau_extract
+    from test_tableau import read_extract
+    shutil.copytree(built["history"], tmp_path / "history")
+    tableau_extract.build(tmp_path / "x.hyper", data_dir=built["second"], history_dir=tmp_path / "history")
+    tables = read_extract(tmp_path / "x.hyper")
+    refreshes = [(r["refreshed_on"], r["headings_in_schedule"], r["headings_added"], r["headings_ended"],
+                  r["ordinary_lines_added"], r["ordinary_lines_ended"]) for r in tables["refreshes"]]
+    assert refreshes == [(datetime.date(2026, 1, 5), 3, None, None, None, None),
+                         (datetime.date(2026, 2, 10), 3, 1, 1, 0, 0)]
+    rates = [(r["refresh_date"].isoformat(), r["product_group"], r["bound_simple"], r["binding"], r["overhang"])
+             for r in tables["rates"]]
+    assert rates == [("2026-01-05", "All Products", 11.38, "partly bound", None),
+                     ("2026-01-05", "Manufactured products", 10.78, "partly bound", None),
+                     ("2026-02-10", "All Products", 11.5, "partly bound", None),
+                     ("2026-02-10", "Manufactured products", 10.78, "partly bound", None)]
+    assert [(r["country_iso3"], r["country_name"]) for r in tables["countries"]] == [("VNM", "Vietnam"),
+                                                                                     ("WLD", "World")]
