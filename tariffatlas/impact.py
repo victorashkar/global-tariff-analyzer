@@ -37,6 +37,19 @@ The listed goods' price rises by the whole list rate and the rest's not at all; 
 raised to the power -s, is curved (each further point of price loses fewer sales than the one before), so a
 large rise on a fifth of the trade loses fewer sales, and collects less duty, than a fifth of that rise on all
 of it (see `averaged_extra`).
+
+Two product lists at once (a steel good that is also an auto part) make three listed slices, from the dbt mart
+list_pair_overlap: the goods on the first list only, on the second only, and on both. A group then carries
+`list_slices`, one (share, rate, stacks) per slice, and is run as those slices plus the rest:
+
+    on the first list only    d = first list's rate  (+ the country-wide d when it stacks)
+    on the second list only   d = second list's rate (+ the country-wide d when it stacks)
+    on both                   d = both rates added, or the one whose heading's text excepts the other
+                                  (+ the country-wide d only when it stacks on both lists)
+    the rest                  imports * (1 - the three shares)    d = the country-wide d
+
+Counting each list's share on its own instead would charge the overlap once per list at that list's rate alone
+(the stacked rate never applies) and count its trade twice.
 """
 from dataclasses import asdict, dataclass
 
@@ -123,29 +136,42 @@ def slice_effect(imports, old_rate, d, elasticity, pass_through):
             "triangle": 0.5 * rise * (1 - quantity)}
 
 
+def listed_slices(group):
+    """[(share, rate, stacks)] of a group's product-list part: its list_slices when it has two lists, else the
+    one slice of list_share, list_rate and list_stacks; [] without a list part."""
+    if group.get("list_slices"):
+        return [tuple(s) for s in group["list_slices"]]
+    share = group.get("list_share", 0.0)
+    return [(share, group.get("list_rate", 0.0), group.get("list_stacks", True))] if share else []
+
+
 def group_effect(imports, old_rate, extra_rate, elasticity, pass_through, coverage,
-                 list_share=0.0, list_rate=0.0, list_stacks=True):
+                 list_share=0.0, list_rate=0.0, list_stacks=True, slices=None):
     """Effects for one group: the country-wide extra rate times its coverage on the whole group, and, when the
-    group has a product-list part, the list rate on its listed slice only (see the module text). list_duty is the
-    duty the list part collects."""
+    group has a product-list part, each list rate on its listed slice only (see the module text). slices:
+    [(share, rate, stacks)] of two lists' slices; by default the one slice of list_share. list_duty is the duty
+    the list part collects."""
     d = extra_rate * coverage
-    if not list_share:
+    if slices is None:
+        slices = [(list_share, list_rate, list_stacks)] if list_share else []
+    if not slices:
         return dict(slice_effect(imports, old_rate, d, elasticity, pass_through), list_duty=0.0)
-    rest = slice_effect(imports * (1 - list_share), old_rate, d, elasticity, pass_through)
-    on_list = slice_effect(imports * list_share, old_rate, (d if list_stacks else 0.0) + list_rate,
-                           elasticity, pass_through)
-    out = {name: rest[name] + on_list[name] for name in rest}
-    out["list_duty"] = list_rate * on_list["new_imports"]
+    out = slice_effect(imports * (1 - sum(share for share, _, _ in slices)), old_rate, d, elasticity, pass_through)
+    list_duty = 0.0
+    for share, rate, stacks in slices:
+        on_list = slice_effect(imports * share, old_rate, (d if stacks else 0.0) + rate, elasticity, pass_through)
+        out = {name: out[name] + on_list[name] for name in out}
+        list_duty = list_duty + rate * on_list["new_imports"]
+    out["list_duty"] = list_duty
     return out
 
 
 def averaged_extra(group, coverage):
     """The extra rate the group would get if its list duty were spread over all its trade: the country-wide rate
-    times coverage, plus list_share * list_rate (less the country-wide rate on the listed share when it does
-    not stack). The page sets the effects of this rate beside the two-slice effects."""
+    times coverage, plus share * rate of each listed slice (less the country-wide rate on a slice it does not
+    stack on). The page sets the effects of this rate beside the sliced effects."""
     d = group["extra_rate"] * coverage
-    share, rate = group.get("list_share", 0.0), group.get("list_rate", 0.0)
-    return d + share * rate - (0.0 if group.get("list_stacks", True) else share * d)
+    return d + sum(share * rate - (0.0 if stacks else share * d) for share, rate, stacks in listed_slices(group))
 
 
 def group_coverage(group, coverage, condition_met):
@@ -161,7 +187,7 @@ def total_effect(groups, elasticity, pass_through, coverage, condition_met=0.5):
     for g in groups:
         effect = group_effect(g["imports"], g["old_rate"], g["extra_rate"],
                               elasticity, pass_through, group_coverage(g, coverage, condition_met),
-                              g.get("list_share", 0.0), g.get("list_rate", 0.0), g.get("list_stacks", True))
+                              slices=listed_slices(g))
         for name in OUTPUTS:
             total[name] = total[name] + effect[name]
     return total

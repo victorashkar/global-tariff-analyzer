@@ -52,7 +52,9 @@ def country_pages(store):
         retaliation = read_points(request.args.get("retaliation"), 0.0)
         heading = (request.args.get("list") or "").strip() or None
         list_points = read_points(request.args.get("list_points")) if heading else None
-        return analysis.analyse(store, iso3, points, retaliation, list_heading=heading, list_points=list_points)
+        second = (request.args.get("list2") or "").strip() or None
+        return analysis.analyse(store, iso3, points, retaliation, list_heading=heading, list_points=list_points,
+                                second_list=second)
 
     @pages.get("/country/<iso3>")
     def country(iso3):
@@ -148,16 +150,24 @@ def country_pages(store):
         for side in ("imports", "exports"):
             for g in (result[side] or {}).get("groups", []):
                 part = result["list_part"] if side == "imports" else None
+                second = result["second_part"] if side == "imports" else None
                 rows.append([side, g["group"], g["imports"], g["old_rate"] * 100, g["extra_points"],
                              part["heading"] if part else "", g.get("list_share", 0.0) if part else "",
                              g.get("list_points", 0.0) if part else "",
                              round(g.get("list_duty", 0.0)) if part else "",
                              round(g["lost_sales"]), round(g["extra_duty"]), round(g["buyer_cost"]),
-                             round(g["triangle"]), result["basis"], analysis.DISCLAIMER])
+                             round(g["triangle"]), result["basis"], analysis.DISCLAIMER,
+                             second["heading"] if second else "",
+                             g.get("second_points", 0.0) if second else "",
+                             g.get("first_only_share", 0.0) if second else "",
+                             g.get("second_only_share", 0.0) if second else "",
+                             g.get("both_share", 0.0) if second else "",
+                             g.get("both_points", "") if second and g.get("both_share") else ""])
         return csv_response("analysis_%s.csv" % iso3, [
             "side", "product_group", "trade_before_usd", "old_rate_pct", "extra_points", "list_heading",
             "list_share", "list_points", "list_duty_usd", "lost_sales_usd",
-            "extra_duty_usd", "buyer_cost_usd", "triangle_usd", "scenario", "note"], rows)
+            "extra_duty_usd", "buyer_cost_usd", "triangle_usd", "scenario", "note", "second_list_heading",
+            "second_list_points", "first_only_share", "second_only_share", "both_share", "both_points"], rows)
 
     @pages.get("/export/headings/<iso3>.csv")
     def export_headings(iso3):

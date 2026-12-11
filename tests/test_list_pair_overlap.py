@@ -33,6 +33,8 @@ import pytest
 pytest.importorskip("dbt.cli.main")
 import warehouse                                               # noqa: E402  (scripts/warehouse.py)
 
+from tariffatlas.paths import DATA                              # noqa: E402
+
 DAY = "2026-03-02"
 PROGRAMS = [
     {"id": "s232-metals", "name": "Aluminum, steel, copper and derivatives", "ranges": [["9903.82.01", "9903.82.26"]],
@@ -167,7 +169,6 @@ def test_two_headings_that_except_each_other_are_not_settled(tmp_path):
 
 
 def test_the_committed_mart_never_counts_an_overlap_above_either_list():
-    from tariffatlas.paths import DATA
     with (DATA / "history" / "list_pair_overlap.csv").open() as handle:
         rows = list(csv.DictReader(handle))
     assert rows
@@ -176,3 +177,72 @@ def test_the_committed_mart_never_counts_an_overlap_above_either_list():
         assert both <= min(a, b) + 0.01
         assert abs(float(r["a_only_usd"]) + float(r["b_only_usd"]) + both - float(r["union_usd"])) <= 0.02
         assert all(0 <= float(r[s]) <= 1 for s in ("a_only_share", "b_only_share", "both_share"))
+
+
+# -- the scenario with two lists --------------------------------------------------
+
+def test_three_listed_slices_by_hand():
+    """$100 of trade, no old duty and no country-wide duty, elasticity 1, full pass-through. 20% is on the first
+    list only (25 points), 10% on the second only (10 points), 5% on both (25 + 10 = 35 points), 65% on neither.
+
+    Each slice's sales fall by its price rise: $20 / 1.25 = $16, $10 / 1.10 = $9.09, $5 / 1.35 = $3.70, and the
+    $65 does not move: $93.79 is bought. The duty collected is 25% of $16 + 10% of $9.09 + 35% of $3.70
+    = $4 + $0.91 + $1.30 = $6.21 (to the cent, 6.2054)."""
+    from tariffatlas import impact
+    slices = [(0.20, 0.25, True), (0.10, 0.10, True), (0.05, 0.35, True)]
+    got = impact.group_effect(100, 0.0, 0.0, 1, 1, 1, slices=slices)
+    assert got["new_imports"] == pytest.approx(65 + 20 / 1.25 + 10 / 1.10 + 5 / 1.35)
+    assert got["new_imports"] == pytest.approx(93.79, abs=0.005)
+    assert got["list_duty"] == pytest.approx(0.25 * 16 + 0.10 * 10 / 1.10 + 0.35 * 5 / 1.35)
+    assert got["list_duty"] == pytest.approx(6.21, abs=0.005)
+    # One slice given as slices is the single list of before.
+    assert impact.group_effect(100, 0.02, 0.10, 2.5, 0.95, 0.8, slices=[(0.2, 0.25, False)]) == \
+        impact.group_effect(100, 0.02, 0.10, 2.5, 0.95, 0.8, list_share=0.2, list_rate=0.25, list_stacks=False)
+    group = {"extra_rate": 0.0, "list_slices": slices}
+    assert impact.averaged_extra(group, 1.0) == pytest.approx(0.2 * 0.25 + 0.1 * 0.10 + 0.05 * 0.35)
+
+
+def test_the_store_turns_the_marts_a_and_b_into_the_order_the_lists_were_chosen_in(store):
+    with (DATA / "history" / "list_pair_overlap.csv").open() as handle:
+        row = next(r for r in csv.DictReader(handle) if (r["partner"], r["heading_a"], r["heading_b"],
+                                                         r["product_group"]) == ("MEX", "9903.82.02", "9903.94.05",
+                                                                                 "Metals"))
+    ab = store.list_overlap("MEX", "9903.82.02", "9903.94.05")["groups"]["Metals"]
+    ba = store.list_overlap("MEX", "9903.94.05", "9903.82.02")["groups"]["Metals"]
+    assert ab["first_only_usd"] == ba["second_only_usd"] == float(row["a_only_usd"])
+    assert ab["second_only_usd"] == ba["first_only_usd"] == float(row["b_only_usd"])
+    assert ab["both_usd"] == ba["both_usd"] == float(row["both_usd"]) > 0
+    assert store.list_overlap("DEU", "9903.82.02", "9903.88.01") is None    # list 1 names China only
+
+
+def test_a_country_scenario_with_two_lists_charges_the_stacked_rate_on_the_overlap(store):
+    from tariffatlas import analysis
+    result = analysis.analyse(store, "MEX", list_heading="9903.82.02", second_list="9903.94.05", draws=100)
+    pair = result["list_pair"]
+    assert (pair["on_both"], result["second_part"]["heading"]) == ("both add", "9903.94.05")
+    metals = next(g for g in result["imports"]["groups"] if g["group"] == "Metals")
+    shares = store.list_overlap("MEX", "9903.82.02", "9903.94.05")["groups"]["Metals"]
+    assert (metals["first_only_share"], metals["second_only_share"], metals["both_share"]) == (
+        shares["first_only_share"], shares["second_only_share"], shares["both_share"])
+    assert (metals["list_points"], metals["second_points"], metals["both_points"]) == (50.0, 25.0, 75.0)
+    assert metals["list_slices"][2] == (shares["both_share"], 0.75, pair["stacks"])
+    # The trade on either list is the union, not the sum of the two lists.
+    one = analysis.analyse(store, "MEX", list_heading="9903.82.02", draws=100)
+    alone = next(g for g in one["imports"]["groups"] if g["group"] == "Metals")["list_share"]
+    assert metals["list_share"] == pytest.approx(alone + shares["second_only_share"])
+    summary = result["list_summary"]
+    assert summary["counted_twice"] - summary["listed_trade"] == pytest.approx(summary["both_trade"])
+
+
+def test_the_country_page_cites_both_headings_and_the_rule_on_the_overlap(browser):
+    page = browser.text("/country/MEX?list=9903.82.02&list2=9903.94.05")
+    pair = page[page.index('id="list-pair"'):]
+    assert 'href="https://hts.usitc.gov/search?query=9903.82.02"' in pair
+    assert 'href="https://hts.usitc.gov/search?query=9903.94.05"' in pair
+    assert "50 + 25 = 75 points" in pair and "list_pair_overlap.csv" in pair
+    assert '<option value="9903.94.05" selected>' in page
+    same = browser.text("/country/MEX?list=9903.82.02&list2=9903.82.02")
+    assert "Choose two different product lists." in same
+    rows = browser.rows("/export/analysis/MEX.csv?list=9903.82.02&list2=9903.94.05")
+    metals = next(r for r in rows if r["side"] == "imports" and r["product_group"] == "Metals")
+    assert (metals["second_list_heading"], metals["both_points"]) == ("9903.94.05", "75.0")
