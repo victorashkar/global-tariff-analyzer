@@ -5,7 +5,7 @@
 # The provider versions are exact, and .terraform.lock.hcl holds their checksums, so every init installs the same
 # provider builds.
 terraform {
-  required_version = ">= 1.5.0"
+  required_version = ">= 1.7.0" # terraform test with mock_provider (infra/tests) needs 1.7
 
   required_providers {
     snowflake = {

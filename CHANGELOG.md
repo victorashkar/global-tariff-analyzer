@@ -4,6 +4,10 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- `infra/` holds Terraform that creates the Snowflake database, schemas, warehouse, credit monitor, stage and roles
+  the dbt snowflake target uses, and the Databricks job of the three Spark tasks. The dbt snowflake target now builds
+  staging and marts models in schemas of those names, loads the stored files into `raw`, and defaults its role,
+  warehouse, database and schema to the Terraform names. Neither has been applied to a real account.
 - The country scenario takes a second product list. The goods on both lists are found code by code and counted once,
   and pay the two duties as the two headings' texts combine them (added, for every pair in the stored schedule: 75
   points on metals that are also auto parts or on section 301 list 3); the page gives each group's dollars on the
