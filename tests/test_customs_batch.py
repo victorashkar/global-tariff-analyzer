@@ -146,3 +146,48 @@ def test_the_fees_passed_on_are_read_and_checked(store):
     assert rejected[0].problems == ["CBP charges no fee on the arrival of a commercial aircraft; choose the APHIS "
                                     "fee only."]
     assert rejected[1].problems == ["The arrival fees passed on must be one of aphis, cbp, both."]
+
+
+THREE_BARGE_ARRIVALS = ("reference,origin,price,rate,transport,conveyance,carrier_fees,crossing,arrival\n"
+                        "G-13,CAN,40000,Free,ocean,lakes barge,both,13,B-13\n"
+                        "G-14,CAN,40000,Free,ocean,lakes barge,both,14,B-14\n"
+                        "G-14b,CAN,10000,Free,ocean,lakes barge,both,14,B-14\n"
+                        "G-15,CAN,40000,Free,ocean,lakes barge,both,15,B-15\n")
+
+
+def test_three_barge_arrivals_reach_the_yearly_limit_on_the_right_row(store):
+    """One barge from Canada on the Great Lakes, its 13th, 14th and 15th arrivals of the year; the 14th carries two
+    entries. CBP (CBP Dec. 26-14 table 1): 152.15 an arrival up to 2,074.83 a year. Before arrival 13 the barge has
+    paid 12 x 152.15 = 1,825.80, so arrival 13 pays a whole 152.15 (1,977.95 paid); arrival 14 pays what is left,
+    2,074.83 - 1,977.95 = 96.88, once, on G-14 only; arrival 15 pays nothing. APHIS charges the Great Lakes fee,
+    862.54, on each arrival (no yearly limit). Free goods, ocean: processing fee 0.3464% x 40,000 = 138.56 and harbor
+    fee 0.125% x 40,000 = 50.00; G-14b 34.64 is above the 34.58 floor, harbor 12.50.
+    G-13: 138.56 + 50 + 862.54 + 152.15 = 1,203.25. G-14: 138.56 + 50 + 862.54 + 96.88 = 1,147.98.
+    G-14b: 34.64 + 12.50 = 47.14. G-15: 138.56 + 50 + 862.54 + 0 = 1,051.10. (The duty, the stored 10-point
+    heading on goods of Canada, does not touch the fees.)"""
+    assessed, rejected = batch.assess_file(store, THREE_BARGE_ARRIVALS)
+    assert not rejected
+    cbp = [[s.amount for s in a.result.steps if s.label.startswith("CBP")][0] for a in assessed]
+    assert cbp == [152.15, 96.88, 0, 0]
+    assert [round(a.result.part("fee"), 2) for a in assessed] == [1203.25, 1147.98, 47.14, 1051.10]
+    assert round(sum(cbp), 2) == 249.03
+    assert "charged once for arrival B-14, on line 3" in assessed[2].result.steps[-1].rule
+
+
+def test_an_arrival_named_exempt_on_one_row_only_is_refused(store):
+    text = ("reference,origin,price,rate,transport,conveyance,carrier_fees,arrival,exempt\n"
+            "A,CAN,1000,Free,ocean,vessel,both,F-1,ferry\nB,CAN,1000,Free,ocean,vessel,both,F-1,\n")
+    assessed, rejected = batch.assess_file(store, text)
+    assert aqi(assessed[0]) == 0
+    assert "exempt: ferry" in rejected[0].problems[0] and rejected[0].line == 3
+
+
+def test_an_exemption_in_a_file_is_read_in_any_case_and_checked(store):
+    text = ("origin,price,rate,transport,conveyance,carrier_fees,exempt\n"
+            "CAN,1000,Free,air,aircraft,aphis,Small Passenger  Aircraft\n"
+            "CAN,1000,Free,land,truck,aphis,truck on a vessel\n"
+            "CAN,1000,Free,ocean,private vessel,,\n")
+    assessed, rejected = batch.assess_file(store, text)
+    assert [aqi(a) for a in assessed] == [0, 38.04]
+    assert rejected[0].problems == ["The exemption of a truck carried in on a vessel other than a ferry (CBP only) "
+                                    "waives only CBP's fee, which this entry does not charge."]

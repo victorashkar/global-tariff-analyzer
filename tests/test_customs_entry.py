@@ -221,3 +221,40 @@ def test_food_shows_the_prior_notice_step_and_owes_nothing_more(store):
 def test_contradictory_fee_inputs_are_refused(fields, message):
     with pytest.raises(EntryError, match=message):
         entry(**fields)
+
+
+def test_a_barge_from_canada_pays_cbps_barge_fee_not_a_ships(store):
+    """CBP Dec. 26-14 table 1, 19 CFR 24.22(b)(2)(i): 152.15, not the commercial vessel's 604.47."""
+    result = assess(store, entry(origin="CAN", conveyance="lakes barge", carrier_fees="aphis"))
+    assert amounts(result)["APHIS agricultural inspection fee"] == 862.54
+    assert any(n.startswith("CBP also charges the Great Lakes or Cascadia barge a user fee of $152.15 an arrival")
+               for n in result.notes)
+    left = [n for n in assess(store, entry()).notes if "APHIS charges" in n][0]
+    assert "A barge or bulk carrier from Canada or Mexico pays CBP $152.15 an arrival instead, up to $2,074.83" in left
+    assert "A private vessel pays CBP $38.04 once a calendar year, on its first arrival, and APHIS nothing." in left
+
+
+def test_an_exempt_arrival_is_a_line_of_zero_quoting_its_rule(store):
+    result = assess(store, entry(transport="air", conveyance="aircraft", exempt="small passenger aircraft"))
+    (step,) = [s for s in result.steps if s.per == "arrival"]
+    assert step.amount == 0 and step.per == "arrival"
+    assert step.rule.startswith("not owed: a passenger aircraft of 64 seats or fewer")
+    assert "7 CFR 354.3(e)(2)(iv): “Any passenger aircraft with 64 or fewer seats, which is not carrying" in step.rule
+    assert result.owed == pytest.approx(assess(store, entry(transport="air")).owed)
+
+
+def test_an_empty_railroad_car_still_pays_apHIS(store):
+    """CBP charges "loaded or partially loaded" cars only (19 CFR 24.22(d)(1)); APHIS charges each car "(loaded or
+    empty)" (7 CFR 354.3(d)(1)): 7.97 and a CBP line of 0."""
+    result = assess(store, entry(origin="CAN", transport="land", conveyance="rail", carrier_fees="both",
+                                 exempt="empty railroad car"))
+    assert [s.amount for s in result.steps if s.per == "arrival"] == [7.97, 0]
+
+
+@pytest.mark.parametrize("changes,message", [
+    ({"conveyance": "private vessel", "carrier_fees": "both"}, "APHIS charges no fee on a private vessel"),
+    ({"exempt": "ferry"}, "An exemption is for an arrival whose fees this entry bears"),
+    ({"conveyance": "barge", "exempt": "ferry"}, "not a barge or bulk carrier")])
+def test_a_private_craft_or_an_exemption_that_cannot_apply_is_refused(store, changes, message):
+    with pytest.raises(EntryError, match=message):
+        entry(**changes)

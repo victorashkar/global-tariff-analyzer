@@ -144,6 +144,7 @@ def customs_pages(store, library=None):
     def form_choices():
         return {"terms": valuation.TERMS, "transport": fees.TRANSPORT, "entry_types": fees.ENTRY_TYPES,
                 "filings": fees.FILING, "conveyances": fees.CONVEYANCES, "carrier_fees": fees.CARRIER_FEES,
+                "exemptions": fees.EXEMPTIONS,
                 "kinds": drawback.KINDS, "drawback_law": drawback.LAW, "adcvd_search": adcvd.SEARCH_PAGE, "amounts": AMOUNTS, "schedule": fees.FISCAL_2027,
                 "store": store, "library": library}
 
