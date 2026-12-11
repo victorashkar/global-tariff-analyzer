@@ -52,7 +52,9 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    session, `tariffatlas/spark/ordinary_rates.py` writes the simple and trade-weighted ordinary US rate of each
    partner's own goods per group (`data/comtrade/ordinary_rates.csv`, rates per unit counted apart and listed in
    `non_ad_valorem.csv`); tests hold it to `ordinary_rates.sql` within 0.01 points. The app reads the CSVs.
-7. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports. The map is vendored D3, so
+7. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports; the shipment pages also
+   export an Excel workbook (`customs/workbook.py`) and a PowerPoint brief (`customs/deck.py`) from the same
+   computed entry. The map is vendored D3, so
    nothing is loaded from the internet except the News tab.
 
 ## Interface

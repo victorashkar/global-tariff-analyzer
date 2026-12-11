@@ -4,6 +4,10 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The shipment and file-of-shipments pages export a PowerPoint brief (.pptx) for the importer: a title slide with
+  the shipment, origin and schedule dates, the duty stack as an editable bar chart beside its table, the rule and
+  Federal Register document behind each line, the orders and deposit rate chosen, the rows not read, and speaker
+  notes on what the figures assume. Input that cannot be assessed gives the page with its message instead.
 - Country scenarios can add a product-list duty as a part: section 232 metals (9903.82.02), passenger vehicles
   (9903.94.01) or their parts (9903.94.05), or section 301 lists 1 to 4A on China (9903.88.01, .02, .03, .15).
   Its rate (the heading's, or one typed in) falls only on the share of each product group whose codes are on

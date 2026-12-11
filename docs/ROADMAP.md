@@ -51,6 +51,10 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+A PowerPoint brief of a shipment or a file of shipments (`tariffatlas/customs/deck.py`, python-pptx): a title slide
+with the shipment and the schedule's dates, the duty stack as a native bar chart with its table, the rule and
+Federal Register document behind each line, the orders and deposit chosen and the rows not read, with speaker notes
+on what the figures assume. Tests check its chart and table against the shipment worked example to the cent.
 Product-list duties as scenario parts: the code lists of US notes 16(c)(i)-(v), 33(b) and (g) and 20(b), (d), (f) and
 (s)(i), behind headings 9903.82.02, 9903.94.01, 9903.94.05 and 9903.88.01, .02, .03 and .15, read from the chapter
 99 PDF (10,430 codes, `tariffatlas/sources/list_notes.py`). The dbt mart `scenario_list_coverage` (staging model per
