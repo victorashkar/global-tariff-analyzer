@@ -140,3 +140,95 @@ def test_cbp_has_no_fee_on_an_aircraft_arrival():
     with pytest.raises(fees.FeeError, match="no fee on the arrival of a commercial aircraft"):
         fees.carrier_fee("aircraft")
     assert "aircraft" not in fees.CBP_FISCAL_2027
+
+
+# -- the rest of 19 CFR 24.22, read from Table 1 of the stored CBP Dec. 26-14, and each arrival fee's exemptions ------
+
+def test_every_amount_of_table_1_is_read_from_the_stored_notice_to_the_cent():
+    """CBP Dec. 26-14, 91 FR 48398-48399, Table 1, as printed: each row by its 19 CFR 24.22 paragraph."""
+    assert {cfr: amount for cfr, (_, amount) in fees.TABLE_1.items()} == {
+        "(b)(1)(i)": 604.47, "(b)(1)(ii)": 8237.06, "(b)(2)(i)": 152.15, "(b)(2)(ii)": 2074.83, "(c)(1)": 7.60,
+        "(c)(2) and (3)": 138.32, "(d)(1)": 11.41, "(d)(2) and (3)": 138.32, "(e)(1) and (2)": 38.04, "(f)": 7.61,
+        "(g)(1)(i)": 7.61, "(g)(1)(ii)": 2.67, "(h)": 190.88}
+    assert fees.TABLE_1["(b)(2)(ii)"][0] == ("Limitation: Calendar Year Maximum for Barges and Other Bulk Carriers "
+                                             "Arrival Fees")
+    assert fees.TABLE_1["(e)(1) and (2)"][0] == ("Fee and Limitation: Private Vessel or Private Aircraft First "
+                                                 "Arrival/Calendar Year Prepayment Fee")
+    assert fees.TABLE_1["(c)(1)"][0] == "Fee: Commercial Truck Arrival Fee"        # footnotes 2 and 3 dropped
+
+
+def test_the_fee_of_each_conveyance_is_its_table_1_row():
+    table = {k: (f.per_arrival, f.limit) for k, f in fees.CBP_FISCAL_2027.items()}
+    assert table == {"vessel": (604.47, 8237.06), "lakes vessel": (604.47, 8237.06), "barge": (152.15, 2074.83),
+                     "lakes barge": (152.15, 2074.83), "truck": (7.60, 138.32), "rail": (11.41, 138.32),
+                     "private vessel": (38.04, 38.04), "private aircraft": (38.04, 38.04)}
+
+
+def test_the_table_reader_finds_a_changed_amount(tmp_path):
+    """The figures come from the file, not from the code: a notice with another amount gives that amount."""
+    text = fees.CBP_DECISION.read_text(encoding="utf-8").replace("152.15", "160.00")
+    changed = tmp_path / "notice.txt"
+    changed.write_text(text, encoding="utf-8")
+    assert fees.read_table_1(changed)["(b)(2)(i)"][1] == 160.00
+
+
+@pytest.mark.parametrize("arrival,fee", [
+    (1, 152.15),
+    (13, 152.15),     # 2,074.83 - 12 x 152.15 = 2,074.83 - 1,825.80 = 249.03 still left
+    (14, 96.88),      # 2,074.83 - 13 x 152.15 = 2,074.83 - 1,977.95 = 96.88 left
+    (15, 0.00)])
+def test_a_barge_from_canada_or_mexico_pays_its_lower_fee_until_its_lower_limit(arrival, fee):
+    """19 CFR 24.22(b)(2): 152.15 an arrival, at most 2,074.83 a calendar year, without prepayment."""
+    assert fees.carrier_fee("barge", arrival) == fees.carrier_fee("lakes barge", arrival) == fee
+    assert round(sum(fees.carrier_fee("barge", n) for n in range(1, 31)), 2) == 2074.83
+
+
+def test_a_private_vessel_or_aircraft_pays_once_a_calendar_year():
+    """19 CFR 24.22(e)(1): 38.04 on the first arrival covers every arrival of the year (the decal)."""
+    for kind in fees.PRIVATE:
+        assert [fees.carrier_fee(kind, n) for n in (1, 2, 50)] == [38.04, 0, 0]
+    assert "private vessel" not in fees.AQI_FISCAL_2027
+
+
+def test_a_barge_pays_apHIS_what_a_vessel_pays():
+    """APHIS has no barge fee: a barge is a commercial vessel (7 CFR 354.3(a)), or a Great Lakes vessel (b)(3)."""
+    assert fees.inspection("barge") == 3059.61 and fees.inspection("lakes barge") == 862.54
+
+
+def test_every_exemption_quotes_its_stored_rule_word_for_word():
+    texts = {"19 CFR": fees.CBP_RULE_TEXT.read_text(encoding="utf-8"),
+             "7 CFR": fees.AQI_RULE_TEXT.read_text(encoding="utf-8")}
+    assert len(fees.EXEMPTIONS) == 18
+    for exemption in fees.EXEMPTIONS.values():
+        for agency, (paragraph, quote) in exemption.waives.items():
+            assert paragraph.startswith({"cbp": "19 CFR 24.22", "aphis": "7 CFR 354.3"}[agency]), exemption.key
+            assert quote in texts[paragraph[:6].strip()], exemption.key
+        if exemption.refused:
+            assert exemption.refused in texts["19 CFR"], exemption.key
+
+
+@pytest.mark.parametrize("conveyance,key,charged,aphis,cbp", [
+    ("vessel", "ferry", "both", "7 CFR 354.3(a), definition of commercial vessel", "19 CFR 24.22(b)(4)(iv)"),
+    ("aircraft", "small passenger aircraft", "aphis", "7 CFR 354.3(e)(2)(iv)", None),
+    ("rail", "empty railroad car", "both", None, "19 CFR 24.22(d)(1)"),
+    ("truck", "truck on a vessel", "both", None, "19 CFR 24.22(c)(1)"),
+    ("barge", "tugboat", "cbp", "7 CFR 354.3(b)(2)(ii)", "19 CFR 24.22(b)(4)(ii)"),
+    ("private vessel", "cruising license", "cbp", None, "19 CFR 24.22(e)(3)(ii)")])
+def test_an_exemption_waives_the_fees_its_rules_name(conveyance, key, charged, aphis, cbp):
+    exemption = fees.exemption_for(conveyance, key, charged)
+    assert (fees.waived(exemption, "aphis") or (None,))[0] == aphis
+    assert (fees.waived(exemption, "cbp") or (None,))[0] == cbp
+
+
+@pytest.mark.parametrize("conveyance,key,charged,message", [
+    ("barge", "ferry", "both", "is for a commercial vessel or Great Lakes or Cascadia vessel, not a barge"),
+    ("aircraft", "ferry", "aphis", "not a commercial aircraft"),
+    ("rail", "empty railroad car", "aphis", "waives only CBP's fee, which this entry does not charge"),
+    ("private vessel", "under 30 feet", "cbp", "“so long as they are not carrying any goods required to be "
+                                               "declared to CBP” (19 CFR 24.22(e)(3)(i))"),
+    ("rail", "Canadian through train", "both", "(19 CFR 24.22(d)(6)(i))"),
+    ("vessel", "pleasure", "both", "The exemption must be one of ferry, tugboat")])
+def test_an_exemption_that_does_not_fit_is_refused_with_the_reason(conveyance, key, charged, message):
+    with pytest.raises(fees.FeeError) as raised:
+        fees.exemption_for(conveyance, key, charged)
+    assert message in str(raised.value)
