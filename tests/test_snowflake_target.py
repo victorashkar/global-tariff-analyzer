@@ -84,7 +84,7 @@ def test_the_snowflake_sql_uses_snowflakes_own_functions(compiled):
     assert "to_date(runs_until, 'MMMM DD, YYYY')" in headings
     coverage = (compiled / "models" / "marts" / "scenario_list_coverage.sql").read_text()
     assert "array_contains(p.partner::variant, split(l.countries, ' '))" in coverage
-    assert re.search(r"from dummy\.stored\.manifest", coverage)
+    assert re.search(r"from dummy\.raw\.manifest", coverage)
     programs = (compiled / "models" / "staging" / "stg_programs.sql").read_text()
     # Snowflake counts array elements from 0: a range [low, high] is value[0] and value[1].
     assert "cast(_exploded_span.value[0] as varchar) as low" in programs
@@ -101,10 +101,24 @@ def test_the_same_models_compile_with_duckdbs_functions_locally():
 
 
 def test_the_profile_reads_snowflake_credentials_from_the_environment():
+    """The secrets have no default; the role, warehouse, database and schema default to what infra/ creates."""
     profile = (WAREHOUSE / "profiles.yml").read_text()
     block = profile[profile.index("    snowflake:"):]
-    for name in ("account", "user", "password", "role", "warehouse", "database"):
+    for name in ("account", "user", "password"):
         assert re.search(r"%s: \"\{\{ env_var\('SNOWFLAKE_%s'\) \}\}\"" % (name, name.upper()), block), name
+    for name in ("role", "warehouse", "database", "schema"):
+        assert re.search(r"%s: \"\{\{ env_var\('SNOWFLAKE_%s', '[A-Z_]+'\) \}\}\"" % (name, name.upper()), block), name
+
+
+def test_each_layer_compiles_into_its_own_snowflake_schema(compiled):
+    """Staging models in staging, marts in marts, the stored files in raw (the schemas infra/ creates); the local
+    DuckDB build keeps them all in main (macros/schema_name.sql)."""
+    overlap = (compiled / "models" / "marts" / "list_pair_overlap.sql").read_text()
+    assert re.search(r"join dummy\.staging\.int_list_units\b", overlap)
+    tableau = (compiled / "models" / "marts" / "tableau" / "tableau_rates.sql").read_text()
+    assert re.search(r"from dummy\.staging\.wits_rates_history\b", tableau, re.IGNORECASE)  # a snapshot
+    assert re.search(r"join dummy\.marts\.tableau_refreshes\b", tableau)
+    assert "dummy.stored." not in overlap and "dummy.main." not in overlap
 
 
 def show_load(capsys, tmp_path, monkeypatch):
@@ -124,7 +138,7 @@ def test_copy_into_loads_each_history_csv_with_the_columns_of_its_header(capsys,
             header = next(csv.reader(handle))
         create = next(s for s in statements if s.startswith("create or replace table main.%s_history_csv " % name))
         assert re.findall(r"(\w+) varchar", create) == header
-        assert any(s.startswith("copy into main.%s_history_csv from @stored.tariff_files/history/%s.csv " % (name, name))
+        assert any(s.startswith("copy into main.%s_history_csv from @raw.tariff_files/history/%s.csv " % (name, name))
                    for s in statements)
 
 
@@ -136,7 +150,7 @@ def test_copy_into_loads_each_stored_csv_by_the_position_of_its_header(capsys, t
     for table, path in files.items():
         with (DATA / path).open() as handle:
             header = next(csv.reader(handle))
-        create = next(s for s in statements if re.match(r"create or replace table \w+\.stored\.%s \(" % table, s))
+        create = next(s for s in statements if re.match(r"create or replace table \w+\.raw\.%s \(" % table, s))
         assert [c.strip('"') for c in re.findall(r'("?\w+"?) varchar', create)] == header, table
-        assert any(re.match(r"copy into \w+\.stored\.%s from @stored\.tariff_files/%s " % (table, path), s)
+        assert any(re.match(r"copy into \w+\.raw\.%s from @raw\.tariff_files/%s " % (table, path), s)
                    for s in statements)

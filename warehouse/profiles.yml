@@ -7,15 +7,18 @@ tariff_history:
       path: "{{ env_var('TARIFF_WAREHOUSE_DB', 'target/history.duckdb') }}"
       threads: 1
     # The same models on Snowflake: `dbt build --target snowflake` after the stored files are loaded from a stage
-    # (macros/snowflake_stage.sql). Every credential comes from the environment; nothing is kept here. CI compiles
-    # this target with dummy values and never connects. It has not been run against a Snowflake account.
+    # (macros/snowflake_stage.sql). Every credential comes from the environment; nothing is kept here. The role,
+    # warehouse, database and schema default to the names infra/ (Terraform) creates, so only the account, user
+    # and password must be set. CI compiles this target with dummy values and never connects. It has not been run
+    # against a Snowflake account.
     snowflake:
       type: snowflake
       account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
       user: "{{ env_var('SNOWFLAKE_USER') }}"
       password: "{{ env_var('SNOWFLAKE_PASSWORD') }}"
-      role: "{{ env_var('SNOWFLAKE_ROLE') }}"
-      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE') }}"
-      database: "{{ env_var('SNOWFLAKE_DATABASE') }}"
-      schema: "{{ env_var('SNOWFLAKE_SCHEMA', 'tariff_history') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'TRANSFORMER') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'TARIFF_WH') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE', 'TARIFF_HISTORY') }}"
+      # The snapshots and the restored history; staging and marts models go to their own schemas (dbt_project.yml).
+      schema: "{{ env_var('SNOWFLAKE_SCHEMA', 'STAGING') }}"
       threads: 4

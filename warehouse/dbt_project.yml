@@ -19,11 +19,22 @@ vars:
   # changes_between: blank means the first and the last date in the history.
   start_date: ""
   end_date: ""
-  # The Snowflake target only: the internal stage holding a copy of data/ (macros/snowflake_stage.sql).
-  snowflake_stage: "stored.tariff_files"
+  # The Snowflake target only (macros/snowflake_stage.sql): the schema the stored files are loaded into and the
+  # internal stage holding a copy of data/. infra/snowflake.tf creates both; tests/test_infra.py keeps them equal.
+  snowflake_raw_schema: "raw"
+  snowflake_stage: "raw.tariff_files"
 
+# On Snowflake each layer has its own schema (raw for the loaded files, staging, marts), so that the READER role
+# can be given the marts alone; the snapshots and restored history go to the profile's schema, staging.
+# macros/schema_name.sql applies +schema on the snowflake target only: the local DuckDB build keeps every model in
+# one schema, main, as before.
 models:
   tariff_history:
     +materialized: view
+    staging:
+      +schema: staging
+    intermediate:
+      +schema: staging
     marts:
       +materialized: table
+      +schema: marts
