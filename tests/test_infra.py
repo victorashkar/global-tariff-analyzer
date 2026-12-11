@@ -1,0 +1,270 @@
+"""The Terraform of infra/, read as HCL, against the dbt project and the Databricks bundle it serves.
+
+Nothing here signs in anywhere: CI runs `terraform fmt -check`, `init -backend=false`, `validate` and `test` (with
+mocked providers); this file checks that the names agree with warehouse/ and databricks.yml, and that the READER
+role can only read. Neither Snowflake nor Databricks has seen this configuration.
+"""
+import re
+
+import pytest
+
+hcl2 = pytest.importorskip("hcl2")      # infra/requirements.txt
+yaml = pytest.importorskip("yaml")      # comes with dbt and with spark/requirements.txt
+
+from tariffatlas.paths import ROOT     # noqa: E402
+
+INFRA = ROOT / "infra"
+WAREHOUSE = ROOT / "warehouse"
+
+
+def plain(value):
+    """A parsed HCL value with the quotes of its string literals removed; expressions stay as ${...}."""
+    if isinstance(value, str) and len(value) >= 2 and value[0] == value[-1] == '"':
+        return value[1:-1].replace('\\"', '"')
+    if isinstance(value, list):
+        return [plain(v) for v in value]
+    if isinstance(value, dict):
+        return {plain(k): plain(v) for k, v in value.items() if k not in ("__is_block__", "__comments__")}
+    return value
+
+
+def terraform():
+    """Every block of every .tf file of infra/: {'resource': {(type, name): body}, 'locals': {...}, ...}."""
+    found = {"resource": {}, "locals": {}, "variable": {}, "output": {}, "provider": {}, "terraform": []}
+    for path in sorted(INFRA.glob("*.tf")):
+        with path.open() as handle:
+            parsed = plain(hcl2.load(handle))
+        for block in parsed.get("resource", []):
+            for kind, named in block.items():
+                for name, body in named.items():
+                    found["resource"][(kind, name)] = body
+        for block in parsed.get("locals", []):
+            found["locals"].update(block)
+        for key in ("variable", "output", "provider"):
+            for block in parsed.get(key, []):
+                found[key].update(block)
+        found["terraform"] += parsed.get("terraform", [])
+    return found
+
+
+TF = terraform()
+LOCALS = TF["locals"]
+
+
+def resources(kind):
+    return {name: body for (k, name), body in TF["resource"].items() if k == kind}
+
+
+def resolve(text):
+    """${local.x} inside a string replaced by its value."""
+    return re.sub(r"\$\{local\.(\w+)\}", lambda m: LOCALS[m.group(1)], text) if isinstance(text, str) else text
+
+
+def role_of(reference):
+    """The role name behind ${snowflake_account_role.<name>.name}."""
+    name = re.fullmatch(r"\$\{snowflake_account_role\.(\w+)\.name\}", reference).group(1)
+    return resolve(resources("snowflake_account_role")[name]["name"])
+
+
+def grants():
+    """(resource name, role, privileges, body) for each grant of privileges, one per role a for_each gives it."""
+    out = []
+    for name, body in resources("snowflake_grant_privileges_to_account_role").items():
+        target = body["account_role_name"]
+        each = body.get("for_each")
+        if target == "${each.value}":
+            roles = [role_of(v) for v in each.values()]
+        elif target == "${each.value[0]}":
+            roles = [role_of(v[0]) for v in each.values()]
+        else:
+            roles = [role_of(target)]
+        for role in roles:
+            out.append((name, role, set(body["privileges"]), body))
+    return out
+
+
+def schemas_named(body):
+    """The schema names a grant's on_schema or on_schema_object block points at."""
+    text = resolve(str({k: v for k, v in body.items() if k.startswith("on_")}))
+    return set(re.findall(r'\\?"%s\\?"\.\\?"(\w+)\\?"' % LOCALS["database"], text))
+
+
+# The dbt project: its schemas and the defaults of its Snowflake profile.
+
+def dbt_schemas():
+    project = yaml.safe_load((WAREHOUSE / "dbt_project.yml").read_text())
+    found = {project["vars"]["snowflake_raw_schema"]}
+
+    def walk(config):
+        for key, value in config.items():
+            if key == "+schema":
+                found.add(value)
+            elif isinstance(value, dict):
+                walk(value)
+    walk(project["models"])
+    return {name.upper() for name in found}, project["vars"]
+
+
+def profile_defaults():
+    profile = (WAREHOUSE / "profiles.yml").read_text()
+    block = profile[profile.index("    snowflake:"):]
+    return dict(re.findall(r"env_var\('SNOWFLAKE_(\w+)', '([^']+)'\)", block))
+
+
+def test_the_schemas_are_the_dbt_layers():
+    names, variables = dbt_schemas()
+    assert LOCALS["schemas"] == ["RAW", "STAGING", "MARTS"]
+    assert set(LOCALS["schemas"]) == names
+    (layer,) = resources("snowflake_schema").values()
+    assert layer["for_each"] == "${toset(local.schemas)}"
+    # The stage and the file formats sit in RAW under the names the dbt macros use.
+    assert variables["snowflake_stage"].upper() == "RAW." + LOCALS["stage"]
+    stage = resources("snowflake_stage")["tariff_files"]
+    assert stage["schema"] == '${snowflake_schema.layer["RAW"].name}' and resolve(stage["name"]) == "TARIFF_FILES"
+    macros = (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+    assert "{{ var('snowflake_raw_schema') }}.tariff_{{ format }}" in macros
+    formats = resources("snowflake_file_format")
+    assert {resolve(f["name"]) for f in formats.values()} == {"TARIFF_CSV", "TARIFF_JSON"}
+
+
+def test_the_role_warehouse_database_and_schema_are_the_profile_defaults():
+    defaults = profile_defaults()
+    assert defaults == {"ROLE": "TRANSFORMER", "WAREHOUSE": "TARIFF_WH", "DATABASE": "TARIFF_HISTORY",
+                        "SCHEMA": "STAGING"}
+    assert defaults["ROLE"] == LOCALS["transformer_role"]
+    assert defaults["DATABASE"] == LOCALS["database"]
+    assert defaults["WAREHOUSE"] == LOCALS["warehouse"]
+    assert defaults["SCHEMA"] in LOCALS["schemas"]
+    assert {role_of("${snowflake_account_role.%s.name}" % n) for n in resources("snowflake_account_role")} == {
+        "LOADER", "TRANSFORMER", "READER"}
+
+
+def test_reader_has_only_select_and_usage_and_only_on_marts():
+    reader = [g for g in grants() if g[1] == "READER"]
+    assert {name for name, *_ in reader} == {"warehouse_usage", "database_usage", "reader_marts",
+                                            "reader_marts_objects", "reader_marts_future_objects"}
+    for name, _, privileges, body in reader:
+        assert privileges <= {"SELECT", "USAGE"}, name
+        assert not body.get("all_privileges") and not body.get("with_grant_option"), name
+        if "on_account_object" not in body:
+            assert schemas_named(body) == {"MARTS"}, name
+    # SELECT on every table and view of MARTS, now and later.
+    selects = {(name, kind) for name, _, privileges, body in reader if privileges == {"SELECT"}
+               for kind in [body["for_each"]]}
+    assert selects == {("reader_marts_objects", '${toset(["TABLES", "VIEWS"])}'),
+                       ("reader_marts_future_objects", '${toset(["TABLES", "VIEWS"])}')}
+    assert not resources("snowflake_grant_ownership")
+
+
+def test_transformer_reads_raw_and_builds_staging_and_marts():
+    transformer = [g for g in grants() if g[1] == "TRANSFORMER"]
+    creates = set()
+    for name, _, privileges, body in transformer:
+        named = schemas_named(body)
+        if "RAW" in named:
+            assert privileges <= {"USAGE", "SELECT", "READ"}, name
+        if any(p.startswith("CREATE") for p in privileges):
+            creates.add(name)
+    build = resources("snowflake_grant_privileges_to_account_role")["transformer_build"]
+    assert build["for_each"] == '${toset(["STAGING", "MARTS"])}'
+    assert set(build["privileges"]) == {"USAGE", "CREATE TABLE", "CREATE VIEW"}
+    assert creates == {"transformer_build"}
+    # Only LOADER writes to the stage or creates tables in RAW.
+    writers = {g[1] for g in grants() if g[2] & {"WRITE", "CREATE TABLE"} and "RAW" in schemas_named(g[3])}
+    assert writers == {"LOADER"}
+
+
+def test_the_warehouse_is_xsmall_suspends_within_60_seconds_and_has_a_monthly_monitor():
+    warehouse = resources("snowflake_warehouse")["tariff_wh"]
+    assert resolve(warehouse["name"]) == "TARIFF_WH" and warehouse["warehouse_size"] == "XSMALL"
+    assert 0 < warehouse["auto_suspend"] <= 60
+    assert warehouse["resource_monitor"] == "${snowflake_resource_monitor.tariff_wh.name}"
+    monitor = resources("snowflake_resource_monitor")["tariff_wh"]
+    assert monitor["frequency"] == "MONTHLY" and monitor["credit_quota"] == "${var.monthly_credit_quota}"
+    assert monitor["suspend_trigger"] == 100 and monitor["suspend_immediate_trigger"] > 100
+
+
+def test_the_csv_format_reads_the_files_as_duckdb_does():
+    csv_format = resources("snowflake_file_format")["csv"]
+    assert csv_format["format_type"] == "CSV" and csv_format["skip_header"] == 1
+    assert csv_format["field_optionally_enclosed_by"] == '"'
+    assert csv_format["empty_field_as_null"] is False and csv_format["null_if"] == []
+    assert resources("snowflake_file_format")["json"]["strip_outer_array"] is True
+
+
+def test_every_variable_has_a_description_and_a_validation():
+    assert TF["variable"]
+    for name, body in TF["variable"].items():
+        assert body["description"].strip(), name
+        assert body.get("validation"), name
+        assert "default" in body, name
+    for name, body in TF["output"].items():
+        assert body["description"].strip(), name
+
+
+def test_no_credential_is_written_in_the_configuration():
+    snowflake, databricks = TF["provider"]["snowflake"], TF["provider"]["databricks"]
+    assert set(snowflake) == {"preview_features_enabled"} and databricks == {}
+    secret = re.compile(r"^\s*(password|token|private_key\w*|client_secret|passcode)\s*=", re.MULTILINE)
+    for path in list(INFRA.glob("*.tf")) + list(INFRA.glob("tests/*.tftest.hcl")):
+        assert not secret.search(path.read_text()), path
+    assert not list(INFRA.rglob("*.tfvars"))
+
+
+def test_the_providers_are_pinned_and_locked():
+    pinned = {}
+    for block in TF["terraform"]:
+        for providers in block.get("required_providers", []):
+            for name, spec in providers.items():
+                pinned[spec["source"].lower()] = spec["version"]
+    assert set(pinned) == {"snowflake-labs/snowflake", "databricks/databricks"}
+    lock = (INFRA / ".terraform.lock.hcl").read_text()
+    for source, version in pinned.items():
+        assert re.fullmatch(r"\d+\.\d+\.\d+", version), source
+        block = lock[lock.index('provider "registry.terraform.io/%s"' % source):]
+        assert re.search(r'version\s+= "%s"' % re.escape(version), block.split("}")[0]), source
+        assert re.search(r'constraints = "%s"' % re.escape(version), block.split("}")[0]), source
+
+
+# The Databricks job against the bundle.
+
+def bundle_job():
+    main = yaml.safe_load((ROOT / "databricks.yml").read_text())
+    (resource,) = [p for pattern in main["include"] for p in sorted(ROOT.glob(pattern))]
+    (job,) = yaml.safe_load(resource.read_text())["resources"]["jobs"].values()
+    return main, job, resource.parent
+
+
+def test_the_job_has_the_bundles_tasks_in_its_order():
+    main, bundled, folder = bundle_job()
+    job = resources("databricks_job")["trade_by_code"]
+    assert [t["task_key"] for t in job["task"]] == [t["task_key"] for t in bundled["tasks"]] == [
+        "covered_shares", "ordinary_rates", "unit_values"]
+    for ours, theirs in zip(job["task"], bundled["tasks"]):
+        key = ours["task_key"]
+        assert [d["task_key"] for d in ours.get("depends_on", [])] == [
+            d["task_key"] for d in theirs.get("depends_on", [])], key
+        assert ours["job_cluster_key"] == theirs["job_cluster_key"] == "spark"
+        (python,) = ours["spark_python_task"]
+        assert python["source"] == "GIT"
+        # The same file: the bundle's path is relative to resources/, the git checkout's to the repository.
+        assert ROOT / python["python_file"] == (folder / theirs["spark_python_task"]["python_file"]).resolve()
+        assert (ROOT / python["python_file"]).is_file()
+        assert python["parameters"] == ["--base", "${var.databricks_base_path}"]
+    assert job["name"] == bundled["name"] and job["max_concurrent_runs"] == bundled["max_concurrent_runs"]
+
+
+def test_the_job_cluster_is_sized_by_variables_with_the_bundles_defaults():
+    main, bundled, _ = bundle_job()
+    job = resources("databricks_job")["trade_by_code"]
+    (cluster,) = job["job_cluster"]
+    (new,) = cluster["new_cluster"]
+    theirs = bundled["job_clusters"][0]["new_cluster"]
+    assert new["data_security_mode"] == theirs["data_security_mode"] == "SINGLE_USER"
+    for attribute, bundle_variable in (("spark_version", "spark_version"), ("node_type_id", "node_type_id"),
+                                       ("num_workers", "num_workers")):
+        variable = "databricks_" + attribute
+        assert new[attribute] == "${var.%s}" % variable
+        assert TF["variable"][variable]["default"] == main["variables"][bundle_variable]["default"], attribute
+    assert TF["variable"]["databricks_base_path"]["default"] == main["variables"]["base_path"]["default"]
+    assert TF["output"]["bundle_vars"]["value"]["num_workers"] == "${var.databricks_num_workers}"

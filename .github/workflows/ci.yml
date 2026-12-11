@@ -19,7 +19,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - run: uv pip install -r requirements.txt -r warehouse/requirements.txt -r warehouse/requirements-snowflake.txt -r airflow/requirements.txt -r spark/requirements.txt
+      - run: uv pip install -r requirements.txt -r warehouse/requirements.txt -r warehouse/requirements-snowflake.txt -r airflow/requirements.txt -r spark/requirements.txt -r infra/requirements.txt
       - run: python --version
       - run: python -m pytest -q
       - name: JavaScript syntax
@@ -52,6 +52,24 @@ jobs:
           python -c "from airflow.models.dagbag import DagBag; b = DagBag('airflow/dags', include_examples=False); assert not b.import_errors, b.import_errors; print(sorted(b.dags), len(b.dags['refresh_trade'].tasks), 'tasks')"
       - name: Benchmark
         run: python benchmarks/run.py
+  terraform:
+    # infra/ is checked without signing in anywhere: init with no backend only downloads the providers pinned in
+    # .terraform.lock.hcl, and terraform test plans against mocked providers. Nothing is applied.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive -diff
+      - run: terraform init -backend=false -input=false -lockfile=readonly
+      - run: terraform validate
+      - name: terraform test (plans against mocked providers)
+        run: terraform test
   docker:
     # Both images are built (never pushed) and the app image is started and asked for its pages.
     runs-on: ubuntu-latest
