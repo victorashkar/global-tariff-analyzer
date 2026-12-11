@@ -529,6 +529,36 @@ the warehouse suspends within 60 seconds, and that the job's task keys, order, f
 `databricks.yml`. The configuration has never been applied: no Snowflake account and no Databricks workspace was
 used for this project, so whether either accepts every object and grant is untested.
 
+**Kept versions in a SharePoint document library (`tariffatlas/customs/sharepoint.py`, `sharepoint/`; never run
+against a real tenant).** A kept version lives in the shipment page's link, which is fine for one broker; a team keeps
+its files in SharePoint and asks each week which of them the latest proclamation has changed.
+`scripts/sharepoint_library.py publish "<page link>" --entry-date YYYY-MM-DD` uploads a kept version's Excel workbook
+and PowerPoint brief to a document library through Microsoft Graph (one PUT up to 4 MB, an upload session in pieces
+of 3,276,800 bytes above it) and sets ten library columns on each file: entry date, origin, HTS code, total duty and
+fees, schedule date, the kept version's id (12 hex digits of SHA-256 of the sorted inputs and the schedule date), the
+kept inputs, which file it is, and *Changed since kept* and *What changed*. `scripts/sharepoint_library.py changed`
+reads the library back page by page, works every kept version out again on today's stored data and marks it
+*Changed* when its total differs or when the stored history records a change since its schedule date that can move
+it (the same check as the shipment page's), writing the two columns only where they differ. `sharepoint/provisioning.xml`
+is a PnP provisioning template of the library, its ten columns and two views (all versions; changed only), and
+`sharepoint/changed-since-kept.column-format.json` is the column formatting that colours *Changed* red and
+*Not changed* green with the reason on hover (the template carries the same JSON as the column's formatter).
+The app signs in as an Entra ID app registration with a certificate (client credentials with a signed client
+assertion, written with `cryptography`; no MSAL), and only when all of `SHAREPOINT_TENANT_ID`,
+`SHAREPOINT_CLIENT_ID`, `SHAREPOINT_CERTIFICATE_PATH` and `SHAREPOINT_LIBRARY_URL` are set; any one missing is
+named and nothing is sent, and with none set the versions stay in the link as before. When `SHAREPOINT_LIBRARY_URL`
+is set, the shipment page links to the library beside "Keep this version". What was run here:
+`tests/test_sharepoint.py` runs the publisher and the reader against a fake Graph transport that records each
+request's URL, method, headers and body: the upload session of a 5,000,000-byte file (pieces 0-3276799 and
+3276800-4999999, no bearer token on the session's address), the columns of case A of the
+[worked example](docs/WORKED_EXAMPLE_SHIPMENT.md) with code 7326.90.86 (total 8,624.18), the *Changed* flag of a
+version kept before a heading change in a history written for the test, that the template's columns are exactly the
+fields the code writes, and the client assertion signed by a certificate made in the test and checked with its
+public key. This code has never been run against a real SharePoint tenant or Microsoft Graph: no tenant, app
+registration or certificate was used for this project, the template has never been applied with PnP PowerShell, and
+the column formatting has never been shown in SharePoint, so whether each request, column type and view is accepted
+as written is untested.
+
 Two sets of made-up data are labelled synthetic wherever they appear: the sample of shipments
 (`scripts/make_synthetic_shipments.py`, stored in `data/synthetic`) and the returns that test the event study
 (`scripts/make_synthetic_returns.py`). The fee limits and the manual-entry surcharge are those of fiscal 2027,
@@ -593,7 +623,7 @@ under Results.
 | `unit_rates.py` | the parts of a rate per unit (amount per kg, item, dozen or liter and a percentage) and which Comtrade unit may measure each |
 | `../databricks.yml`, `../resources/`, `../spark/jobs/` | the Databricks asset bundle: the three jobs as one job of three tasks on a job cluster (never deployed) |
 | `../infra/` | Terraform: the Snowflake database, schemas, warehouse, resource monitor, stage and roles, and the Databricks job (validated, never applied) |
-| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, regional value content, the USMCA tariff shift with de minimis, which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
+| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, the SharePoint library of kept versions (`sharepoint.py`), regional value content, the USMCA tariff shift with de minimis, which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
 | `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff |
 | `structure.py`, `ranking.py` | what an average hides; all countries under one question |
@@ -850,6 +880,12 @@ Java 17 or 21 (`JAVA_HOME`), and the Terraform test (`tests/test_infra.py`) `-r 
 skipped without it, and CI installs them all (there, a Spark test without Java fails instead of skipping). With
 Terraform 1.7 or later: `cd infra && terraform init -backend=false && terraform validate && terraform test` (no
 account needed).
+
+SharePoint (optional; never run against a real tenant here): register an app in Entra ID with a certificate and the
+Graph application permission `Sites.Selected`, then a write grant on the one site, apply `sharepoint/provisioning.xml` with PnP
+PowerShell (`Invoke-PnPSiteTemplate -Path sharepoint/provisioning.xml`), set the four `SHAREPOINT_*` variables of
+`scripts/sharepoint_library.py`, then run `.venv/bin/python scripts/sharepoint_library.py publish "<shipment page
+link>" --entry-date YYYY-MM-DD` and, after each refresh, `.venv/bin/python scripts/sharepoint_library.py changed`.
 
 Version: `.venv/bin/python -m tariffatlas --version` prints it; changes are listed in [CHANGELOG.md](CHANGELOG.md).
 

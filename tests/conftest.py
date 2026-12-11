@@ -39,7 +39,7 @@ class Browser:
 
 @pytest.fixture(scope="session")
 def client():
-    app = create_app(news=NewsDesk(fetch=offline))
+    app = create_app(news=NewsDesk(fetch=offline), environ={})
     app.testing = True
     return app.test_client()
 
