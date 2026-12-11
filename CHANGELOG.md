@@ -17,6 +17,8 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 - The two-lists mart (list_pair_overlap) now sums a group's imports once and walks only the codes either list names,
   instead of joining all 253 pairs of the 23 lists in force to every traded code; the build that ran out of memory in CI
   (12.4 GiB) peaks at 2.8 GB on a laptop and gives the same data/history/list_pair_overlap.csv byte for byte.
+  The local dbt profile now caps DuckDB at 6 GB (`TARIFF_WAREHOUSE_MEMORY` to change it), so a model that grows too
+  big fails on any machine, not only on the CI runner: the old mart fails under the cap, the current build passes at 3 GB.
 - The Tableau extract gains a `list_coverage` fact and a `lists` dimension with a fourth sheet; the Power BI model
   gains the `tableau_lists` dimension and a list slicer, and its overlap measure works for any two lists picked.
 - The 40 partners the US imported most from in 2025 (94.4% of US imports) now have US imports by 6-digit code, up
