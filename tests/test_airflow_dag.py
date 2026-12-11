@@ -138,9 +138,13 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
                      # The Spark job reads the repository's data/, never a TRADE_DATA_DIR copy, so it steps aside.
                      "shares": ("skipped", 1)}
     assert len(calls) == 9 and histories == ["ran"]
+    # From tests/data/comtrade_answer.json: 797 purebred breeding horses (unit code 5, a count) weighing
+    # 48,389.854 kg, and 4,157,228 kg of other vegetables (unit code 8, kilograms, so quantity equals weight).
     assert rows(data / "comtrade" / "us_imports_hs6.csv") == [
-        {"partner": "CAN", "year": "2023", "hs6": "010121", "value_usd": "3798129"},
-        {"partner": "CAN", "year": "2023", "hs6": "070999", "value_usd": "8301967"}]
+        {"partner": "CAN", "year": "2023", "hs6": "010121", "value_usd": "3798129",
+         "net_wgt_kg": "48389.854", "qty": "797", "qty_unit_code": "5"},
+        {"partner": "CAN", "year": "2023", "hs6": "070999", "value_usd": "8301967",
+         "net_wgt_kg": "4157228", "qty": "4157228", "qty_unit_code": "8"}]
     assert rows(data / "comtrade" / "gaps.csv") == [
         {"partner": "MEX", "partner_code": "484", "reason": THROTTLED},
         {"partner": "VIR", "partner_code": "", "reason": "Comtrade's reference list has no current partner code for VIR"}]

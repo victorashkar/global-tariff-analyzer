@@ -118,11 +118,13 @@ def country_pages(store):
             abort(404)
         citation = store.ordinary_citation(iso3, next(iter(own.values()))["year"])
         rows = [[g, r["year"], r["imports_usd"], r["ad_valorem_usd"], r["other_usd"], r["unmatched_usd"],
-                 r["ad_valorem_lines"], r["other_lines"], r["simple_average"], r["weighted_average"],
+                 r["ad_valorem_lines"], r["other_lines"], r["simple_average"], r["weighted_average"], r["ave_usd"],
+                 r["ave_lines"], r["simple_average_with_ave"], r["weighted_average_with_ave"],
                  citation["url"], citation["retrieved"]] for g, r in own.items()]
         return csv_response("ordinary_rates_%s.csv" % iso3, [
             "product_group", "year", "imports_usd", "ad_valorem_usd", "other_usd", "unmatched_usd", "ad_valorem_lines",
-            "other_lines", "simple_average_pct", "weighted_average_pct", "source_url", "retrieved"], rows)
+            "other_lines", "simple_average_pct", "weighted_average_pct", "ave_usd", "ave_lines",
+            "simple_average_with_ave_pct", "weighted_average_with_ave_pct", "source_url", "retrieved"], rows)
 
     @pages.get("/export/bindings/<iso3>.csv")
     def export_bindings(iso3):

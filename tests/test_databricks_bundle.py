@@ -1,0 +1,98 @@
+"""The Databricks asset bundle, read as YAML: one job of three tasks in order on one job cluster, each running an
+entry point that exists and calls a job of tariffatlas/spark/ with the base path. It is never deployed here; the
+last test runs one entry point as a plain script in local mode instead."""
+import ast
+import filecmp
+import os
+import re
+import shutil
+import subprocess
+import sys
+from importlib import import_module
+from pathlib import Path
+
+import pytest
+import yaml  # spark/requirements.txt
+
+from tariffatlas.paths import DATA, ROOT
+from tariffatlas.spark import JOBS
+
+BUNDLE = ROOT / "databricks.yml"
+
+
+def bundle():
+    """databricks.yml with the resource files it includes merged in, and the folder each came from."""
+    main = yaml.safe_load(BUNDLE.read_text(encoding="utf-8"))
+    jobs = {}
+    for pattern in main["include"]:
+        for path in sorted(ROOT.glob(pattern)):
+            for name, job in yaml.safe_load(path.read_text(encoding="utf-8"))["resources"]["jobs"].items():
+                jobs[name] = (job, path.parent)
+    return main, jobs
+
+
+def test_one_job_of_three_tasks_in_order_on_one_job_cluster():
+    main, jobs = bundle()
+    assert main["bundle"]["name"] == "tariffatlas" and list(jobs) == ["trade_by_code"]
+    job, _ = jobs["trade_by_code"]
+    tasks = job["tasks"]
+    assert [t["task_key"] for t in tasks] == list(JOBS) == ["covered_shares", "ordinary_rates", "unit_values"]
+    assert "depends_on" not in tasks[0]
+    for before, task in zip(tasks, tasks[1:]):
+        assert task["depends_on"] == [{"task_key": before["task_key"]}]
+    clusters = [c["job_cluster_key"] for c in job["job_clusters"]]
+    assert clusters == ["spark"] and {t["job_cluster_key"] for t in tasks} == {"spark"}
+    assert job["job_clusters"][0]["new_cluster"]["data_security_mode"] == "SINGLE_USER"
+
+
+def test_each_entry_point_exists_and_runs_its_job_with_the_base_path():
+    main, jobs = bundle()
+    job, folder = jobs["trade_by_code"]
+    for task in job["tasks"]:
+        python = task["spark_python_task"]
+        path = (folder / python["python_file"]).resolve()
+        assert path.is_file() and path.parent == ROOT / "spark" / "jobs", path
+        assert python["parameters"] == ["--base", "${var.base_path}"]
+        calls = [n for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))) if isinstance(n, ast.Call)
+                 and getattr(n.func, "id", None) == "run_task"]
+        assert [c.args[0].value for c in calls] == [task["task_key"]], path
+        assert callable(import_module("tariffatlas.spark." + task["task_key"]).run)
+    assert (ROOT / "spark" / "jobs" / "task.py").is_file()
+
+
+def test_every_variable_used_is_declared():
+    main, jobs = bundle()
+    text = BUNDLE.read_text(encoding="utf-8") + "".join(
+        p.read_text(encoding="utf-8") for pattern in main["include"] for p in ROOT.glob(pattern))
+    used = set(re.findall(r"\$\{var\.([a-z_]+)\}", text))
+    assert used and used <= set(main["variables"])
+    assert main["variables"]["base_path"]["default"].startswith("/Volumes/")
+    assert {name for name, t in main["targets"].items() if t.get("default")} == {"dev"}
+
+
+def test_the_base_path_defaults_to_data_and_can_be_moved(monkeypatch, tmp_path):
+    from tariffatlas.spark import BASE_VARIABLE, base_path
+    monkeypatch.delenv(BASE_VARIABLE, raising=False)
+    assert base_path([]) == DATA
+    monkeypatch.setenv(BASE_VARIABLE, str(tmp_path))
+    assert base_path([]) == tmp_path
+    assert base_path(["--base", "/Volumes/main/tariffatlas/data"]) == Path("/Volumes/main/tariffatlas/data")
+
+
+def test_an_entry_point_runs_as_a_plain_script_in_local_mode(tmp_path):
+    """spark/jobs/unit_values.py, started from another folder with --base on a copy of data/comtrade, writes the
+    committed unit_values.csv again, byte for byte."""
+    from test_ordinary_rates import java_runs
+    pytest.importorskip("pyspark")
+    if not java_runs():
+        if os.environ.get("CI"):
+            pytest.fail("Spark needs Java 17 or 21 and CI must have it")
+        pytest.skip("Spark needs Java 17 or 21: set JAVA_HOME")
+    shutil.copytree(DATA / "comtrade", tmp_path / "comtrade")
+    (tmp_path / "comtrade" / "unit_values.csv").unlink()
+    env = dict(os.environ, PYSPARK_PYTHON=sys.executable, SPARK_LOCAL_IP="127.0.0.1")
+    done = subprocess.run([sys.executable, str(ROOT / "spark" / "jobs" / "unit_values.py"), "--base", str(tmp_path)],
+                          cwd=tmp_path, env=env, capture_output=True, text=True, timeout=600)
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert "4446 with an AVE" in done.stdout
+    assert filecmp.cmp(tmp_path / "comtrade" / "unit_values.csv", DATA / "comtrade" / "unit_values.csv", shallow=False)

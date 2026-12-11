@@ -1,0 +1,42 @@
+# Databricks asset bundle: the three Spark jobs of tariffatlas/spark/ as one Databricks job of three tasks on a
+# job cluster (resources/trade_by_code_job.yml). Written for `databricks bundle validate` and `deploy`; it has
+# never been deployed or run against a Databricks workspace (see README). Locally the same jobs run with
+# `python -m tariffatlas.spark` in Spark's local mode, reading and writing data/.
+#
+# The tasks read the partner files from <base_path>/comtrade/partners/*.csv and write the CSVs beside them,
+# the layout of data/. On Databricks base_path is a Unity Catalog volume, which the driver also sees as an
+# ordinary folder under /Volumes, so the jobs' plain file writes work there unchanged.
+bundle:
+  name: tariffatlas
+
+include:
+  - resources/*.yml
+
+# The bundle uploads the repository (without what .gitignore leaves out): the tasks import the tariffatlas
+# package from it and read the tariff schedule from its data/hts.
+sync:
+  exclude:
+    - .cache/**
+    - .venv/**
+    - docs/screenshots/**
+
+variables:
+  base_path:
+    description: Folder laid out like data/ (comtrade/partners/*.csv in, comtrade/*.csv out); a Unity Catalog volume.
+    default: /Volumes/main/tariffatlas/data
+  spark_version:
+    description: Databricks Runtime of the job cluster (Spark 4, like pyspark 4.0.1 in spark/requirements.txt).
+    default: 17.3.x-scala2.13
+  node_type_id:
+    description: Instance type of the driver and workers (an AWS type; change it on Azure or GCP).
+    default: m5d.large
+  num_workers:
+    description: Workers of the job cluster. Ten partners fit on one; the full 234 are about 160,000 rows.
+    default: 1
+
+targets:
+  dev:
+    mode: development
+    default: true
+  prod:
+    mode: production

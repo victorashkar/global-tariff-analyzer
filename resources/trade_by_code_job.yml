@@ -1,0 +1,37 @@
+# One job, three tasks in order on one job cluster: covered shares, then the ordinary rates (which list the
+# subheadings at rates per unit), then their ad valorem equivalents (which read that list and add the AVE
+# columns to ordinary_rates.csv). Each task is a plain Python file of spark/jobs/ that calls the same run()
+# the local jobs use, with --base pointing at the volume.
+resources:
+  jobs:
+    trade_by_code:
+      name: tariffatlas trade by code
+      max_concurrent_runs: 1
+      job_clusters:
+        - job_cluster_key: spark
+          new_cluster:
+            spark_version: ${var.spark_version}
+            node_type_id: ${var.node_type_id}
+            num_workers: ${var.num_workers}
+            # A Unity Catalog access mode, so that the tasks can read and write the volume.
+            data_security_mode: SINGLE_USER
+      tasks:
+        - task_key: covered_shares
+          job_cluster_key: spark
+          spark_python_task:
+            python_file: ../spark/jobs/covered_shares.py
+            parameters: ["--base", "${var.base_path}"]
+        - task_key: ordinary_rates
+          depends_on:
+            - task_key: covered_shares
+          job_cluster_key: spark
+          spark_python_task:
+            python_file: ../spark/jobs/ordinary_rates.py
+            parameters: ["--base", "${var.base_path}"]
+        - task_key: unit_values
+          depends_on:
+            - task_key: ordinary_rates
+          job_cluster_key: spark
+          spark_python_task:
+            python_file: ../spark/jobs/unit_values.py
+            parameters: ["--base", "${var.base_path}"]

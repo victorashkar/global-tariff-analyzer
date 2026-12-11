@@ -60,12 +60,16 @@ CREATE TABLE exemption_lifts (
     PRIMARY KEY (heading, lifts)
 );
 
--- US imports by 6-digit HS code from one partner in one year (UN Comtrade, as the US reports them).
+-- US imports by 6-digit HS code from one partner in one year (UN Comtrade, as the US reports them), with the
+-- net weight in kilograms and the quantity in the unit of Comtrade's code (5 items, 7 liters, 8 kg, ...).
 CREATE TABLE code_trade (
-    partner    TEXT NOT NULL,               -- iso3
-    year       INTEGER NOT NULL,
-    hs6        TEXT NOT NULL,
-    value_usd  REAL NOT NULL,
+    partner        TEXT NOT NULL,           -- iso3
+    year           INTEGER NOT NULL,
+    hs6            TEXT NOT NULL,
+    value_usd      REAL NOT NULL,
+    net_wgt_kg     REAL,                    -- NULL when Comtrade gives none
+    qty            REAL,
+    qty_unit_code  INTEGER,                 -- comtrade.QUANTITY_UNITS; -1 when it has none
     PRIMARY KEY (partner, year, hs6)
 );
 
@@ -196,4 +200,24 @@ CREATE TABLE de_minimis_exception (
     good_high        TEXT NOT NULL,
     same_subheading  INTEGER NOT NULL,
     quote            TEXT NOT NULL
+);
+
+-- The parts of each ordinary rate text (column 1 general, trimmed) as tariffatlas/unit_rates.py reads
+-- them: an amount in dollars per unit (kg, each, doz., liter) and the ad valorem part of a compound rate. unit is
+-- NULL, with the reason, when the rate is not of that form.
+CREATE TABLE rate_part (
+    rate_text     TEXT PRIMARY KEY,
+    unit          TEXT,
+    specific_usd  REAL,
+    ad_valorem    REAL,
+    reason        TEXT NOT NULL
+);
+
+-- Which Comtrade quantity units can measure a rate's unit, and how many of them make one unit of the rate
+-- (12 items make a dozen). kg is measured by the net weight instead, so it has no row.
+CREATE TABLE unit_quantity (
+    unit           TEXT NOT NULL,
+    qty_unit_code  INTEGER NOT NULL,
+    per            REAL NOT NULL,
+    PRIMARY KEY (unit, qty_unit_code)
 );

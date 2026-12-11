@@ -139,21 +139,33 @@ from, because the code-level figures are used only as shares inside each WITS pr
   Comtrade codes, trade is under the one that takes in attached territories: France 251 (not 250), Switzerland 757
   (not 756), Norway 579 (not 578); India is 699. Taiwan has code 158 in the list, but its trade is recorded under
   490, "Other Asia, nes": US imports of 847130 in 2023 are $2,092,159,370 under 490 and none under 158.
+- With each code's value the partner files keep Comtrade's net weight in kilograms (`net_wgt_kg`, which Comtrade
+  estimates for some codes) and its quantity (`qty`) in the unit its code names (`qty_unit_code`: 5 items, 6 pairs,
+  7 liters, 8 kilograms, 11 dozens, -1 none; the list is Comtrade's
+  https://comtradeapi.un.org/files/v1/app/reference/QuantityUnits.json). They were added on 2026-12-10 by reading
+  the same cached answers again: every value is unchanged.
 - The stored value is the one Comtrade marks as primary. For the 13,206 records of Canada, Mexico and China it equals
   Comtrade's CIF value. The totals differ from the WITS tables (Canada $429.6 billion), which is why only shares are
   taken from them.
-- `data/comtrade/covered_shares.csv` is computed, not downloaded: `python -m tariffatlas.spark.covered_shares` (PySpark,
-  local mode) adds each partner's trade by code up to the 16 WITS product groups with the dollars on the lists of US
+- `data/comtrade/covered_shares.csv` is computed, not downloaded: `python -m tariffatlas.spark` (PySpark, local mode;
+  three jobs in order) adds each partner's trade by code up to the 16 WITS product groups with the dollars on the lists of US
   notes 50 and 52 for its country-wide heading and the covered share; 144 rows for the nine partners above, written on
   2026-12-10. Columns: partner, year, heading, product_group, imports_usd, listed_usd (on a list the code alone
   decides), conditional_usd (on a list with a condition only), covered_share, covered_share_if_conditions_met.
-- `data/comtrade/ordinary_rates.csv` and `data/comtrade/non_ad_valorem.csv` are computed by the same command, from
+- `data/comtrade/ordinary_rates.csv` and `data/comtrade/non_ad_valorem.csv` are computed by the second job, from
   the trade by code and the ordinary (column 1 general) rates of HTS chapters 1 to 97, written on 2026-12-10. One row
   per partner and product group (144 rows): imports_usd, ad_valorem_usd (on subheadings whose rate is Free or a plain
   percentage), other_usd (specific, compound or other rates, not averaged), unmatched_usd (codes with no line),
   ad_valorem_lines, other_lines, simple_average and weighted_average (percent; blank in a group with no ad valorem
-  subheading). `non_ad_valorem.csv` lists the 6,708 partner subheadings behind other_usd with their rate text and
+  subheading), then ave_usd, ave_lines, simple_average_with_ave and weighted_average_with_ave, filled in by the third
+  job (the trade and lines at rates per unit with an ad valorem equivalent, and both averages over the ad valorem and
+  AVE lines). `non_ad_valorem.csv` lists the 6,708 partner subheadings behind other_usd with their rate text and
   trade. Each code's trade is split evenly over its 8-digit subheadings.
+- `data/comtrade/unit_values.csv` is computed by the third job (`tariffatlas/spark/unit_values.py`), written on
+  2026-12-10: one row per line of `non_ad_valorem.csv` (6,708), with hs6_trade_usd, the rate's unit (kg, each, doz.,
+  liter), hs6_quantity (the code's net weight, or its quantity in that unit), unit_value_usd, specific_usd (dollars
+  per unit), ad_valorem_part, ave (percent), subheadings (of the 6-digit code), spread (yes when the code has more
+  than one) and reason (why there is no AVE; blank when there is one). 4,446 rows have an AVE.
 - Every other partner's scenario still uses the flat coverage assumption until it is fetched and the job is run again.
   Taiwan's trade by code is stored, but WITS has no US table for it; its rows of covered_shares.csv and
   ordinary_rates.csv give it a country scenario, a diversion page and a row in the every-origin scenario, at the

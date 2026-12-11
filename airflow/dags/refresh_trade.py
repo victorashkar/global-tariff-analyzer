@@ -11,8 +11,8 @@ the whole DAG, only asks for the batches still missing.
 `merge` runs once every fetch task has finished, whether it succeeded or not (trigger rule all_done): a
 partner that failed every retry is written to data/comtrade/gaps.csv with the reason of its last try. Then
 `manifest` records partners asked, partners got and gaps in data/manifest.json, and `history` runs the dbt
-project in warehouse/ (scripts/warehouse.py). Last, `shares` runs the PySpark job of tariffatlas/spark/ (covered
-shares and ordinary rates by product group, from every partner file); it needs Java 17 or 21, which the Docker
+project in warehouse/ (scripts/warehouse.py). Last, `shares` runs the PySpark jobs of tariffatlas/spark/ (covered
+shares, ordinary rates and their ad valorem equivalents by group, from every partner file); it needs Java 17 or 21, which the Docker
 image of airflow/Dockerfile has. It reads the repository's data/, so it is skipped when TRADE_DATA_DIR
 points elsewhere.
 
@@ -76,11 +76,12 @@ def history():
 
 
 def shares():
-    """The Spark job over every partner file: covered shares and ordinary rates by product group."""
+    """The Spark jobs over every partner file: covered shares, ordinary rates and their ad valorem equivalents
+    by product group."""
     if DATA.resolve() != (ROOT / "data").resolve():
         raise AirflowSkipException("the Spark job reads %s, not TRADE_DATA_DIR" % (ROOT / "data"))
-    from tariffatlas.spark import covered_shares
-    covered_shares.main()
+    from tariffatlas import spark
+    spark.run_all()
 
 
 with DAG(

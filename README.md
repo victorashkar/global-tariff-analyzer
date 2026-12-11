@@ -48,8 +48,9 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   India, Japan and Korea the share of each group the duty reaches is its covered share: the exemption lists of US notes
   50 and 52 matched to their trade by code by a PySpark job. Other countries say that they use an assumed share.
   Taiwan, which has no WITS table, gets its scenario from its trade by code, at the simple and trade-weighted
-  ordinary US rate of the goods it really sells, with the source of these averages and the trade at rates per unit
-  (not averaged) listed by subheading. For those nine partners the scenario can also add a live product-list duty
+  ordinary US rate of the goods it really sells, shown twice: over the ad valorem lines only, and with the rates per
+  unit turned into ad valorem equivalents from Comtrade's weights and quantities (the scenario uses the second), each
+  with its source, and the subheadings at rates per unit listed with their AVE or the reason there is none. For those nine partners the scenario can also add a live product-list duty
   (section 232 metals, vehicles or parts; section 301 lists 1 to 4A on China) as a part of the scenario: its rate
   falls only on the share of each group whose codes are on the list, from a dbt mart, and the page cites the heading
   and its note.
@@ -127,7 +128,8 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | GDP, goods exports | World Bank indicators | `data/worldbank` |
 | US imports by partner, 2022 to 2025 | IMF International Trade in Goods (IMTS) | `data/imf` |
 | Covered share of each partner's US imports by product group | computed from the two rows above by a PySpark job | `data/comtrade/covered_shares.csv` |
-| Ordinary US rate on each partner's own goods by product group, simple and trade-weighted, and the subheadings at rates per unit | computed from the ordinary rates and the trade by code by the same PySpark job | `data/comtrade/ordinary_rates.csv`, `non_ad_valorem.csv` |
+| Ordinary US rate on each partner's own goods by product group, simple and trade-weighted, without and with the ad valorem equivalents of rates per unit, and the subheadings at rates per unit | computed from the ordinary rates and the trade by code (with its net weights and quantities) by two more PySpark jobs | `data/comtrade/ordinary_rates.csv`, `non_ad_valorem.csv` |
+| Unit value and ad valorem equivalent (AVE) of each subheading at a rate per unit, or the reason there is none | computed by the PySpark job `unit_values.py` | `data/comtrade/unit_values.csv` |
 | Event-study and placebo-date results | computed from the Kenneth R. French data library | `data/markets` |
 | Code lists of seven product-list headings (US notes 16, 20 and 33 to chapter 99, 10,430 codes) | USITC chapter 99 PDF | `data/hts/lists.csv`, `list_codes.csv` |
 | Dated history of the headings, ordinary rates, WITS averages, duty-free shares and bound rates | written from the files above by dbt | `data/history` |
@@ -247,7 +249,7 @@ left on overnight, so it is packaged as two images. The app image runs `python -
 not root, with the pinned `requirements.txt` and a read-only copy of `data/`. The Airflow image adds
 `airflow/requirements.txt`, `warehouse/requirements.txt`, `spark/requirements.txt` and a Java 17 runtime, and runs
 `airflow standalone` with `airflow/dags` mounted, so after the fetch tasks, `merge`, `manifest` and `history`, the
-DAG's last task, `shares`, runs the Spark job of covered shares and ordinary rates. `data/` is mounted from the
+DAG's last task, `shares`, runs the three Spark jobs (covered shares, ordinary rates, unit values). `data/` is mounted from the
 repository, so the results land where git sees them. Every Comtrade answer goes to a named volume
 (`comtrade-cache`); a container that stops mid-run loses nothing it got, and the next run asks only for the
 partners and batches still missing.
@@ -292,7 +294,8 @@ local mode inside Python (no cluster, no account) and needs Java 17 or 21:
 
 ```
 .venv/bin/pip install -r spark/requirements.txt
-JAVA_HOME=/path/to/jdk-17 .venv/bin/python -m tariffatlas.spark.covered_shares
+JAVA_HOME=/path/to/jdk-17 .venv/bin/python -m tariffatlas.spark                       # the three jobs in order
+JAVA_HOME=/path/to/jdk-17 .venv/bin/python -m tariffatlas.spark.unit_values --base data  # one job, on any folder like data/
 ```
 
 **The ordinary rate of each partner's own goods (`tariffatlas/spark/ordinary_rates.py`).** In the same Spark
@@ -307,8 +310,34 @@ the nine partners (they agree to about 1e-9). Another test works three subheadin
 ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 17). Taiwan's country scenario, diversion page and
 every-origin row now start from these averages.
 
-Here it wrote 144 rows of covered shares and 144 of ordinary rates (with 6,708 subheadings at rates per unit) for the
-nine stored partners in about 10 seconds. A test checks that its dollars equal the
+**Ad valorem equivalents of the rates per unit (`tariffatlas/spark/unit_values.py`).** The Comtrade reader now keeps,
+with each code's value, its net weight in kilograms and its quantity with Comtrade's unit code (items, liters,
+kilograms, dozens), rebuilt for the nine partners from the cached answers with every value unchanged. A third Spark
+job reads each subheading of `non_ad_valorem.csv`, splits its rate into an amount per kg, item, dozen or liter and
+the percentage of a compound rate, takes the code's net weight (for kg) or its quantity only when Comtrade's unit is
+the rate's own, and writes the unit value (trade / quantity) and the AVE (amount per unit / unit value x 100, plus the
+percentage) to `data/comtrade/unit_values.csv`. A line in another unit or form keeps no AVE and gets its reason; a
+line whose unit value is that of a 6-digit code spread over several subheadings is flagged. `ordinary_rates.csv`
+gains the simple and trade-weighted averages with the AVEs beside the ad-valorem-only ones, and Taiwan's scenarios
+use them. `tariffatlas/sql/unit_values.sql` computes every AVE again in SQLite; the two agree within 0.01 points on
+all 6,708 lines. Tests work a rate per kilogram, per item, per dozen, per liter and a compound rate by hand, a unit
+mismatch listed with its reason, and one group's averages with AVE
+([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 17, with one real line worked by hand).
+
+**The three jobs as a Databricks job (`databricks.yml`, `resources/trade_by_code_job.yml`).** Each job takes
+`--base`, a folder laid out like `data/`, so the same code reads and writes the same CSVs on another file system.
+The Databricks asset bundle defines one job of three tasks in order (covered_shares, ordinary_rates, unit_values)
+on one job cluster (Databricks Runtime 17.3, Spark 4), each task a file of `spark/jobs/` that takes the cluster's
+Spark session and passes `--base` pointing at a Unity Catalog volume (`/Volumes/main/tariffatlas/data` by default).
+The app has no Databricks code path; locally the jobs still run in Spark's local mode. What was run here: tests
+parse the bundle and check the tasks, their order and that each entry point exists and calls its job, and run
+`spark/jobs/unit_values.py` as a plain script in local mode on a copy of the data, which writes the committed
+`unit_values.csv` again byte for byte. The bundle was written for the Databricks CLI (`databricks bundle validate`,
+`databricks bundle deploy`) but has never been validated by that CLI, deployed or run against a Databricks
+workspace, since none was used for this project.
+
+Here the three jobs wrote 144 rows of covered shares, 144 of ordinary rates (with 6,708 subheadings at rates per
+unit) and 6,708 unit values (4,446 with an AVE) for the nine stored partners in about 12 seconds. A test checks that its dollars equal the
 SQLite query `tariffatlas/sql/exempt_trade.sql` for Canada, Mexico and China to the dollar (they agree within half a
 cent for all nine), and another works a two-partner table by hand. Rerun it after the trade DAG fetches more partners.
 
@@ -329,7 +358,7 @@ flowchart LR
   W & H & F & B & I & K & U --> R["scripts/refresh.py<br>tariffatlas/sources/"]
   C --> AF["airflow/dags/refresh_trade.py<br>trade_refresh.py<br>one retrying task per partner<br>Docker, cache volume"]
   AF --> D
-  D --> SP["spark/covered_shares.py<br>spark/ordinary_rates.py<br>PySpark, local mode<br>covered share and ordinary rate by group"]
+  D --> SP["spark/covered_shares.py<br>spark/ordinary_rates.py<br>spark/unit_values.py<br>PySpark, local mode or a Databricks bundle<br>covered share, ordinary rate and AVE by group"]
   SP --> D
   R --> AF
   R --> E["events.py<br>event study"]
@@ -370,7 +399,9 @@ under Results.
 | `tariff_book.py`, `sql/` | chapters 1 to 97, the exemption lists of notes 50 and 52, US imports by code, the AD/CVD orders with their scope's HTS numbers and the deposit rate of each company and notice (the newest per company by a window query), and the USMCA rules of origin with their ways to qualify, codes and de minimis exceptions, in an in-memory SQLite database; schema and every query are plain `.sql` files |
 | `impact.py` | price, quantity, duty and cost formulas; simulation; sensitivity |
 | `analysis.py` | a country's scenario and the US industries it touches |
-| `spark/covered_shares.py`, `spark/ordinary_rates.py` | the PySpark job that writes each partner's covered share and the simple and trade-weighted ordinary rate of its own goods by product group |
+| `spark/covered_shares.py`, `spark/ordinary_rates.py`, `spark/unit_values.py` | the PySpark jobs that write each partner's covered share, the simple and trade-weighted ordinary rate of its own goods by product group, and the ad valorem equivalents of its rates per unit; each takes `--base` |
+| `unit_rates.py` | the parts of a rate per unit (amount per kg, item, dozen or liter and a percentage) and which Comtrade unit may measure each |
+| `../databricks.yml`, `../resources/`, `../spark/jobs/` | the Databricks asset bundle: the three jobs as one job of three tasks on a job cluster (never deployed) |
 | `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, regional value content, the USMCA tariff shift with de minimis, which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
 | `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff |
@@ -497,10 +528,13 @@ which the schedule cannot answer; the share of trade really entered under USMCA 
 over all origins: 2.59% weighted, across all goods in 2023. Over the goods Taiwan really sold the US (UN Comtrade,
 2023, $87.6 billion by code) the ordinary rate is 0.98% trade-weighted and 3.99% simple: $61.5 billion of it is
 machinery and electronics at 0.29% (0.94% over all origins). Footwear goes the other way round: 11.57% simple, 4.59%
-weighted, against 11.95% from all origins, so the 10% total duty of heading 9903.05.76 now adds 5.41 points there
-instead of none. Taiwan's country scenario, new with this change, puts its lost sales at $5.36 billion ($3.84 to
-$6.65 billion), against $4.94 billion at the all-origin rates. 1.12% of its trade by code is at rates per unit and
-is listed, not averaged. Command: `.venv/bin/python scripts/results.py` (section 6).
+weighted, against 11.95% from all origins. 1.12% of its trade by code ($0.98 billion, 587 subheadings) is at rates
+per unit; 344 of those subheadings ($0.39 billion) get an ad valorem equivalent from Comtrade's weights and
+quantities, which takes the overall averages to 4.16% simple and 1.01% weighted and food products from 5.71% to
+7.54% weighted. With them, footwear is 4.94% weighted, so the 10% total duty of heading 9903.05.76 adds 5.06 points
+there instead of none, and Taiwan's country scenario puts its lost sales at $5.33 billion ($3.82 to $6.62 billion;
+$5.36 billion on the ad valorem lines alone), against $4.94 billion at the all-origin rates. Command:
+`.venv/bin/python scripts/results.py` (section 6).
 
 **Product-list duties on part of a group.** With the metals list as a part of Germany's scenario, 56.1% of its
 $7.78 billion of metals is on the list (dbt mart, 2023 trade): kept apart, the 50 points lose $2.73 billion of sales
@@ -542,8 +576,10 @@ Command: `.venv/bin/python scripts/results.py` (section 3).
   a third country move the same figures.
 - What the 2025 duties did. The stored schedule and notices give today's duties; the 2025 rates by product and month
   are not stored, so the model cannot be run on the duties that were in force.
-- Taiwan's rate on goods sold at rates per unit: its averages come from its own trade by code, but 1.12% of that
-  trade (587 subheadings, 71.2% of its fuels) is at specific or compound rates, which are listed and not averaged.
+- Taiwan's rate on part of the goods sold at rates per unit: 243 of its 587 subheadings at specific or compound rates
+  ($0.59 billion, most of its fuels, at cents per barrel) have no ad valorem equivalent, because Comtrade counts them
+  in another unit or the rate is on part of the goods; they are listed with the reason, not averaged. The AVEs of the
+  others use the unit value of the whole 6-digit code.
 - Whether US buyers or foreign sellers paid. Recorded values are before duty and there are no prices.
 
 ## How to run
@@ -562,7 +598,8 @@ unattended, in Docker").
 
 Tests: `.venv/bin/python -m pytest`. The dbt and Tableau extract tests (`tests/test_warehouse.py`, `tests/test_tableau.py`) need
 `.venv/bin/pip install -r warehouse/requirements.txt`, the Airflow tests (`tests/test_airflow_dag.py`)
-`-r airflow/requirements.txt` and the Spark tests (`tests/test_covered_shares.py`, `tests/test_ordinary_rates.py`) `-r spark/requirements.txt` and
+`-r airflow/requirements.txt` and the Spark and Databricks bundle tests (`tests/test_covered_shares.py`, `tests/test_ordinary_rates.py`,
+`tests/test_unit_values.py`, `tests/test_databricks_bundle.py`) `-r spark/requirements.txt` and
 Java 17 or 21 (`JAVA_HOME`); each is skipped without it, and CI installs all three (there, a Spark test without Java
 fails instead of skipping).
 
@@ -706,6 +743,11 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   four orders, two on truck tires and two on steel wheels, because a wheel imported with its tire is a wheel. My first
   scope reader stopped at short lines such as "TR--Identifies tires" and found codes for 743 orders; reading to the
   next real section, and into the appendices a scope points to, brought it to 907.
+- **A unit of quantity is a claim about the goods.** The obvious way to turn 5.25 cents per barrel into a percentage
+  is to convert Comtrade's kilograms of crude into barrels, but that needs the oil's density, which differs by
+  grade; the same goes for a rate per item on a code Comtrade counts in kilograms. Refusing every conversion that
+  needs a guessed factor left $139.4 billion of fuel trade without an AVE, but each of the 4,446 AVEs rests only on
+  the rate, the trade and a quantity in the rate's own unit.
 - **Customs arithmetic is order and rules, not hard maths.** The $7,985.70 owed on the sample China shipment is four
   lines, but each needs the right base (customs value, not landed cost), the right heading and its stacking rule, and
   the fee's floor and cap for the fiscal year. Writing each worksheet line with its rule made the errors easy to see.

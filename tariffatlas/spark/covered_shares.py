@@ -1,7 +1,7 @@
 """Covered share of every partner's US imports by WITS product group, as a PySpark job in local mode.
 
-    python -m tariffatlas.spark.covered_shares          writes data/comtrade/covered_shares.csv, and the
-                                                        ordinary rates of tariffatlas/spark/ordinary_rates.py
+    python -m tariffatlas.spark.covered_shares [--base DIR]    writes DIR/comtrade/covered_shares.csv (DIR: data/)
+    python -m tariffatlas.spark                                 this job, then ordinary_rates and unit_values
 
 Reads the per-partner Comtrade files (data/comtrade/partners/*.csv: US imports by 6-digit HS code), the
 8-digit subheadings of the schedule and the goods lists of US notes 50 and 52, and writes for each partner
@@ -26,8 +26,10 @@ Spark runs inside this process with `local[*]` (no cluster, no account). It need
 import csv
 import os
 import sys
+from pathlib import Path
 
 from ..paths import DATA
+from . import base_path, comtrade_folder
 
 TRADE = DATA / "comtrade" / "partners"
 OUT = DATA / "comtrade" / "covered_shares.csv"
@@ -99,20 +101,26 @@ def covered_shares(trade, headings, lists, subheadings, groups):
             .select(*FIELDS))
 
 
+TRADE_SCHEMA = ("partner string, year int, hs6 string, value_usd double, net_wgt_kg double, qty double, "
+                "qty_unit_code int")
+
+
+def read_trade(spark, folder=TRADE):
+    """Every partner file of `folder` as one DataFrame of TRADE_SCHEMA (trade_refresh.FIELDS): the value, the
+    net weight in kg and the quantity in Comtrade's unit; a blank weight or quantity is NULL."""
+    files = sorted(str(p) for p in Path(folder).glob("*.csv"))
+    return spark.read.csv(files, header=True, schema=TRADE_SCHEMA)
+
+
 def inputs(spark, store, folder=TRADE):
     """(trade, headings, lists, subheadings, groups) DataFrames from the stored files and the tariff book.
 
     Each partner is measured against its country-wide heading (analysis.default_heading); a partner with
     none is left out, since no duty reaches it."""
-    from pyspark.sql.types import DoubleType, IntegerType, StringType, StructField, StructType
-
     from .. import analysis
 
-    schema = StructType([StructField("partner", StringType()), StructField("year", IntegerType()),
-                         StructField("hs6", StringType()), StructField("value_usd", DoubleType())])
-    files = sorted(str(p) for p in folder.glob("*.csv"))
-    trade = spark.read.csv(files, header=True, schema=schema)
-    partners = [p.stem for p in folder.glob("*.csv")]
+    trade = read_trade(spark, folder).select("partner", "year", "hs6", "value_usd")
+    partners = [p.stem for p in Path(folder).glob("*.csv")]
     found = {iso3: analysis.default_heading(store, iso3) for iso3 in partners}
     headings = spark.createDataFrame([(iso3, h["htsno"]) for iso3, h in sorted(found.items()) if h],
                                      "partner string, heading string")
@@ -136,25 +144,22 @@ def write(rows, path=OUT):
                           "%.9f" % r.covered_share_if_conditions_met])
 
 
-def main():
-    """Both jobs in one Spark session: the covered shares, and the ordinary US rate by group
-    (tariffatlas/spark/ordinary_rates.py) from the same trade."""
+def run(spark, store, base):
+    """The job over the partner files under `base`, writing base/comtrade/covered_shares.csv."""
+    path = comtrade_folder(base) / "covered_shares.csv"
+    rows = covered_shares(*inputs(spark, store, comtrade_folder(base) / "partners")).collect()
+    write(rows, path)
+    return "%d rows for %d partners written to %s" % (len(rows), len({r.partner for r in rows}), path)
+
+
+def main(argv=()):
     from ..store import Store
-    from . import ordinary_rates
-    store, spark = Store(), session()
+    base, store, spark = base_path(argv), Store(), session()
     try:
-        found = inputs(spark, store)
-        rows = covered_shares(*found).collect()
-        averages, listed = ordinary_rates.ordinary_rates(*ordinary_rates.inputs(spark, store, found[0]))
-        averages, listed = averages.collect(), listed.collect()
+        print(run(spark, store, base))
     finally:
         spark.stop()
-    write(rows)
-    print("%d rows for %d partners written to %s" % (len(rows), len({r.partner for r in rows}), OUT))
-    ordinary_rates.write(averages, listed)
-    print("%d rows of ordinary rates written to %s, and %d subheadings without an ad valorem rate to %s" % (
-        len(averages), ordinary_rates.RATES_OUT, len(listed), ordinary_rates.OTHER_OUT))
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

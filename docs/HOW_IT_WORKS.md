@@ -1049,9 +1049,10 @@ $200 under each.
 
 **Rates that are not a percentage.** About one rate in ten in chapters 1 to 97 is per unit (1.9 cents per kilogram
 of honey), compound (30.9 cents per kilogram plus 14.9%) or a sentence. A rate per kilogram becomes a percentage
-only with the price per kilogram, which the stored trade does not give, so it is **not guessed**: its trade is counted
-apart and left out of both averages, and the country page lists each such subheading with its rate, its trade and its
-share of the group. In the example above with those $600 of 0709.99: .05 at 30.9 cents per kilogram plus 14.9% is
+only with the price per kilogram, so `ordinary_rates.py` counts its trade apart and leaves it out of the first pair of
+averages, and the country page lists each such subheading with its rate, its trade and its share of the group. The
+next subsection turns most of them into percentages from the quantities Comtrade reports, and gives a second pair of
+averages that includes them. In the example above with those $600 of 0709.99: .05 at 30.9 cents per kilogram plus 14.9% is
 left out ($200, a third of the group), and the average is over .10 (11.3%) and .14 (Free): 5.65% either way. Only
 "Free" and a plain percentage such as "6.8%" count as ad valorem; "2.5% on the value of the lead content" does not,
 since it is not a share of the goods' value.
@@ -1073,14 +1074,103 @@ rate, so at the all-origin 11.95% it added nothing to footwear; at 4.59% it adds
 71.2% of that trade is at rates per barrel or litre, so its 4.14% describes under a third of the group.
 
 Taiwan's country scenario (heading 9903.05.76, $80.3 billion in the scenario once metals are left to section 232)
-now gives lost sales of $5.36 billion (5% to 95%: $3.84 to $6.65 billion), against $4.94 billion at the all-origin
-rates. Of the $0.42 billion difference, $0.20 billion is machinery and electronics (a total duty of 10% adds 9.71
-points on a 0.29% rate and only 9.06 on a 0.94% one) and $0.18 billion transport equipment (2.28% against 4.51%);
-textiles and footwear, where the all-origin average was above 10% and the duty added nothing, now add $0.04 and
-$0.01 billion.
+starts from the trade-weighted average *with* the ad valorem equivalents of the next subsection. It gives lost sales
+of $5.33 billion (5% to 95%: $3.82 to $6.62 billion), against $4.94 billion at the all-origin rates (and $5.36 billion
+on the ad valorem lines alone, before the equivalents). Of the $0.39 billion difference, $0.20 billion is machinery
+and electronics (a total duty of 10% adds 9.70 points on a 0.30% rate and only 9.06 on a 0.94% one) and $0.18
+billion transport equipment (2.28% against 4.51%); textiles and footwear, where the all-origin average was above 10%
+and the duty added nothing, now add $0.04 and $0.01 billion. Food products go the other way (-$0.02 billion): with
+its rates per unit counted, Taiwan's food pays 7.54%, above the 5.86% from all origins, so the duty adds less.
 
 The same file has the averages for the eight partners that have WITS tables; their scenarios keep WITS, which gives
 applied rates with their agreements, and the page shows the averages from trade by code beside them.
+
+### Ad valorem equivalents: rates per unit as percentages
+
+A rate of 1.9 cents per kilogram of honey cannot be added to a rate of 6% on something else until it is written as a
+percentage of the price. The standard way, used by the WTO and the World Bank's WITS, is the **ad valorem equivalent**
+(AVE): the duty per unit divided by the value of one unit.
+
+    unit value  = trade / quantity            (dollars per kilogram, per item, per dozen or per liter)
+    AVE         = duty per unit / unit value x 100  +  the percentage part of a compound rate
+
+The quantity comes from UN Comtrade, which gives with each 6-digit code its **net weight** in kilograms and a
+**quantity** in one unit, named by a code (5 = items, 7 = liters, 8 = kilograms, 11 = dozens). The reader keeps both
+(`net_wgt_kg`, `qty`, `qty_unit_code` in `data/comtrade/partners/*.csv`). The Spark job
+`tariffatlas/spark/unit_values.py` then takes each subheading of `non_ad_valorem.csv`:
+
+1. It reads the rate (`tariffatlas/unit_rates.py`): an amount in cents or dollars per kg, each, doz. or liter,
+   with or without "+ N%". "$1.035/kg + 17%" is $1.035 a kilogram and 17%.
+2. It takes the quantity of the code **in the rate's unit**, and only from a figure really in that unit: the net
+   weight for kg; Comtrade's quantity for items and liters only when its unit code is items or liters; for dozens,
+   dozens, or items divided by 12. A rate per item on a code Comtrade counts in kilograms gets **no AVE**: turning
+   kilograms into items would need a weight per item, which would be a guess.
+3. Unit value and AVE as above.
+
+Anything it cannot convert stays apart, with its reason, in `data/comtrade/unit_values.csv` and on the country page:
+a rate in another form (per kilogram of sugar or metal content, per pair, per barrel, per proof liter, a watch's
+case and battery rated separately) or a code counted in another unit.
+
+**One line by hand** (Canada, 2023; the test `test_a_worked_line_of_the_stored_data` checks it against the stored file).
+Subheading 0403.20.50, yogurt over the quota, has the ordinary rate **$1.035/kg + 17%**. Comtrade gives code 0403.20:
+$62,388,453 for 4,765,209 kg.
+
+- Unit value: 62,388,453 / 4,765,209 = **$13.0925 a kilogram**.
+- Specific part: 1.035 / 13.0925 x 100 = **7.905%**.
+- AVE: 7.905 + 17 = **24.905%**.
+- Code 0403.20 has four subheadings (in-quota at 20%, two at 20% and 17%, and this one), so its $62.4 million is
+  split $15,597,113.25 each, and the $13.09 is the price of all yogurt from Canada, in and over the quota. The line is
+  marked **spread**: a 6-digit unit value used for an 8-digit line. If over-quota yogurt is dearer than the average,
+  its true AVE is lower. (Canadian goods enter under USMCA; this is the MFN rate, shown for comparison.)
+
+**A group average with AVEs, by hand** (`tests/test_unit_values.py`). A Vegetable group with 0709.99.05 at 30.9 cents
+per kg + 14.9% ($200 of trade; its code sold $600 for 150 kg, so $4.00 a kg), 0709.99.10 at 11.3% ($200), 0709.99.14
+Free ($200) and 0805.10.00 Free ($3,000):
+
+- AVE of 0709.99.05: 0.309 / 4.00 x 100 + 14.9 = 7.725 + 14.9 = **22.625%**.
+- Ad valorem only: simple (11.3 + 0 + 0) / 3 = 3.77%; weighted 200 x 11.3 / 3,400 = 0.66%.
+- With the AVE: simple (11.3 + 0 + 0 + 22.625) / 4 = **8.48%**; weighted (2,260 + 200 x 22.625) / 3,600 = 6,785 /
+  3,600 = **1.88%**. One line in four, and the weighted rate nearly triples.
+
+The two averages with AVE sit in `ordinary_rates.csv` beside the ad-valorem-only ones (`simple_average_with_ave`,
+`weighted_average_with_ave`), computed from the group totals:
+
+    simple with AVE    = (simple x ad valorem lines + sum of AVEs) / (ad valorem lines + AVE lines)
+    weighted with AVE  = (weighted x ad valorem trade + sum of trade x AVE) / (ad valorem trade + AVE trade)
+
+**The same in SQL.** `tariffatlas/sql/unit_values.sql` computes every AVE again over SQLite, from the same rate parts
+and Comtrade figures, and a test checks that Spark and SQLite give an AVE on the same lines and agree within 0.01
+points; on the stored data they agree on all 6,708 lines.
+
+**What it gives** (nine partners, 2023). Of the 6,708 subheadings at rates that are not a percentage ($190.5 billion
+of trade), 4,446 get an AVE ($42.2 billion): 3,939 per kilogram, 341 per item and 166 per liter; 3,823 of them are
+spread. 541 lines ($1.5 billion) are left out because Comtrade counts the code in another unit or gives no weight.
+Most of the dollars left out are crude oil and other fuels at cents per barrel (164 lines, $139.4 billion): Comtrade
+reports them in kilograms, and a barrel's weight depends on the oil. For Taiwan (`scripts/results.py`, section 6), 344
+of its 587 subheadings at rates per unit ($0.39 of $0.98 billion) get an AVE; over all groups its simple average goes
+from 3.99% to 4.16% and the weighted one from 0.98% to 1.01%. The change is in the groups the rates per unit sit in:
+
+| Taiwan, 2023 | Simple, ad valorem only | Weighted, ad valorem only | Simple with AVE | Weighted with AVE |
+|---|---|---|---|---|
+| Food products | 6.94% | 5.71% | 8.01% | 7.54% |
+| Vegetable | 4.13% | 2.36% | 2.97% | 1.87% |
+| Textiles and clothing | 8.88% | 7.32% | 9.18% | 7.55% |
+| Footwear | 11.57% | 4.59% | 11.46% | 4.94% |
+
+Rates per unit cut both ways: a fixed amount per kilogram is a high percentage on cheap goods (food) and a low one on
+dear goods (seeds for sowing, at fractions of a cent per kilogram on seed worth thousands of dollars a kilogram).
+
+**Limits.** The unit value is the code's average, before duty, at the US customs value; a code that mixes cheap and
+dear goods gives each the same unit value. Comtrade estimates some net weights. An AVE describes 2023 prices: if
+prices fall, the same cents per kilogram is a higher percentage.
+
+**Running it on Databricks.** The three Spark jobs (covered shares, ordinary rates, unit values) each take
+`--base`, a folder laid out like `data/`; locally it is `data/` and `python -m tariffatlas.spark` runs the three in
+one Spark session in local mode. `databricks.yml` and `resources/trade_by_code_job.yml` are a Databricks asset
+bundle: one job of three tasks in that order on one job cluster, each a small file of `spark/jobs/` that takes the
+cluster's Spark session and points `--base` at a Unity Catalog volume. The bundle was written and is checked by
+tests (its tasks, their order, that each entry point exists and runs in local mode), but it has never been deployed
+to a Databricks workspace.
 
 ## 18. Product-list duties: a duty on part of a group
 
@@ -1161,6 +1251,9 @@ product group then shows the share on the list, the list's points and the duty i
 - *Why is Taiwan's rate missing?* WITS files Taiwan's trade under "Other Asia, nes" and publishes no tariff average there. Its trade with
   the US is still shown, from the IMF, on its country page and the "US imports" page, and its imports by code put it
   in the every-origin scenario (section 15) at the ordinary rate of its own goods (section 17).
+- *Why does crude oil have no ad valorem equivalent?* Its rate is in cents per barrel and Comtrade counts it in
+  kilograms. Turning kilograms into barrels needs the oil's density, which differs by grade; the program would be
+  guessing, so the line is listed with the reason instead (section 17).
 - *Why do the ranking in dollars and in share of GDP differ?* A large trader loses more dollars, and a country that depends
   on sales to the US loses more of its income.
 - *Could you import goods with the shipment page?* No. It shows the arithmetic. A broker decides the classification.

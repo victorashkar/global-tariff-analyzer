@@ -1,6 +1,7 @@
 """The ordinary US rate on every partner's US imports by WITS product group, as a PySpark job in local mode.
 
-    python -m tariffatlas.spark.covered_shares     writes this file's two outputs next to covered_shares.csv
+    python -m tariffatlas.spark.ordinary_rates [--base DIR]    writes DIR/comtrade/ordinary_rates.csv and
+                                                                non_ad_valorem.csv (DIR: data/)
 
 For each partner with trade by code (data/comtrade/partners/*.csv, latest year) and each product group:
 
@@ -15,18 +16,27 @@ point per group:
 - 'Free' is 0% and 'N%' is N%. A specific or compound rate (2.4¢/kg, 30.9¢/kg + 14.9%) cannot become a
   percentage without the quantity and the price, which Comtrade's stored rows do not give, so it is not guessed:
   its trade is counted apart and each such subheading is listed in non_ad_valorem.csv with its rate and trade.
+  The next job, unit_values.py, turns those it can into ad valorem equivalents from Comtrade's quantities and fills
+  in the four AVE columns (left blank here).
 
     simple average    = (sum of the ad valorem rates) / (number of ad valorem subheadings)
     weighted average  = sum(trade x rate) / sum(trade), over the same subheadings
 """
 import csv
+import sys
 
 from ..paths import DATA
+from . import base_path, comtrade_folder
 
 RATES_OUT = DATA / "comtrade" / "ordinary_rates.csv"
 OTHER_OUT = DATA / "comtrade" / "non_ad_valorem.csv"
 FIELDS = ("partner", "year", "product_group", "imports_usd", "ad_valorem_usd", "other_usd", "unmatched_usd",
-          "ad_valorem_lines", "other_lines", "simple_average", "weighted_average")
+          "ad_valorem_lines", "other_lines", "simple_average", "weighted_average",
+          "ave_usd", "ave_lines", "simple_average_with_ave", "weighted_average_with_ave")
+SCHEMA = ("partner string, year int, product_group string, imports_usd double, ad_valorem_usd double, "
+          "other_usd double, unmatched_usd double, ad_valorem_lines int, other_lines int, simple_average double, "
+          "weighted_average double, ave_usd double, ave_lines int, simple_average_with_ave double, "
+          "weighted_average_with_ave double")
 OTHER_FIELDS = ("partner", "year", "product_group", "subheading", "rate", "trade_usd")
 AD_VALOREM = r"^[0-9]+(\.[0-9]+)?%$"
 
@@ -79,7 +89,10 @@ def ordinary_rates(trade, lines, groups):
         F.sum(other.cast("int")).alias("other_lines"),
         F.avg("ad_valorem").alias("simple_average"),
         (F.sum(F.col("value_usd") * F.col("ad_valorem")) / F.sum(F.when(ad, F.col("value_usd"))))
-        .alias("weighted_average"))
+        .alias("weighted_average"),
+        *[F.lit(None).cast(kind).alias(name) for name, kind in (
+            ("ave_usd", "double"), ("ave_lines", "int"), ("simple_average_with_ave", "double"),
+            ("weighted_average_with_ave", "double"))])
         .orderBy("partner", "first_chapter").select(*FIELDS))
     listed = (rows.where(other)
               .select("partner", "year", "product_group", "first_chapter", F.col("sub8").alias("subheading"),
@@ -103,7 +116,8 @@ def _number(value, pattern):
 
 def write(averages, listed, rates_path=RATES_OUT, other_path=OTHER_OUT):
     """Write collected Rows as two small CSVs in a fixed order. Averages are in percent; a group with no ad
-    valorem subheading has them blank."""
+    valorem subheading has them blank, and so are the AVE columns until unit_values.py fills them in.
+    listed None writes the averages only."""
     rates_path.parent.mkdir(parents=True, exist_ok=True)
     with rates_path.open("w", newline="", encoding="utf-8") as handle:
         out = csv.writer(handle, lineterminator="\n")
@@ -111,7 +125,11 @@ def write(averages, listed, rates_path=RATES_OUT, other_path=OTHER_OUT):
         for r in averages:
             out.writerow([r.partner, r.year, r.product_group, "%.2f" % r.imports_usd, "%.2f" % r.ad_valorem_usd,
                           "%.2f" % r.other_usd, "%.2f" % r.unmatched_usd, r.ad_valorem_lines, r.other_lines,
-                          _number(r.simple_average, "%.6f"), _number(r.weighted_average, "%.6f")])
+                          _number(r.simple_average, "%.6f"), _number(r.weighted_average, "%.6f"),
+                          _number(r.ave_usd, "%.2f"), _number(r.ave_lines, "%d"),
+                          _number(r.simple_average_with_ave, "%.6f"), _number(r.weighted_average_with_ave, "%.6f")])
+    if listed is None:
+        return
     with other_path.open("w", newline="", encoding="utf-8") as handle:
         out = csv.writer(handle, lineterminator="\n")
         out.writerow(OTHER_FIELDS)
@@ -119,3 +137,29 @@ def write(averages, listed, rates_path=RATES_OUT, other_path=OTHER_OUT):
             code = r.subheading
             out.writerow([r.partner, r.year, r.product_group, "%s.%s.%s" % (code[:4], code[4:6], code[6:]),
                           r.rate, "%.2f" % r.trade_usd])
+
+
+def run(spark, store, base):
+    """The job over the partner files under `base`, writing ordinary_rates.csv and non_ad_valorem.csv there."""
+    from .covered_shares import read_trade
+    folder = comtrade_folder(base)
+    trade = read_trade(spark, folder / "partners").select("partner", "year", "hs6", "value_usd")
+    averages, listed = ordinary_rates(*inputs(spark, store, trade))
+    averages, listed = averages.collect(), listed.collect()
+    write(averages, listed, folder / "ordinary_rates.csv", folder / "non_ad_valorem.csv")
+    return "%d rows of ordinary rates written to %s, and %d subheadings without an ad valorem rate to %s" % (
+        len(averages), folder / "ordinary_rates.csv", len(listed), folder / "non_ad_valorem.csv")
+
+
+def main(argv=()):
+    from ..store import Store
+    from .covered_shares import session
+    base, store, spark = base_path(argv), Store(), session("ordinary_rates")
+    try:
+        print(run(spark, store, base))
+    finally:
+        spark.stop()
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
