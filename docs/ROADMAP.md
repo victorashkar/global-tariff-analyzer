@@ -44,8 +44,6 @@ its tests and its part of HOW_IT_WORKS.md.
 
 ## 4. Event study
 - Windows before signing, for leaks and announcements, and a test that allows for events that share days.
-- Placebo days matched on each industry's own volatility before the event (matching on the market move, done below,
-  left the large averages in place).
 - The 49-industry files.
 
 ## 5. Question box and map
@@ -105,6 +103,14 @@ input, WITS groups as a seed; tests that codes are unique per heading, shares li
 dollars never exceed imports) gives each partner's dollars and share on each list by group, kept with its date in
 `data/history/`. The country page adds one live list as a part of the scenario, on the listed share of each
 group only, and cites the heading and its note.
+Placebo days matched on each industry's own volatility before the event: a third design in `tariffatlas/placebo.py`
+takes, for each candidate and event day and each industry, the standard deviation of the industry's daily returns over
+the 60 trading days ending 11 days before the window, cuts each industry's candidate days into deciles of it, and
+draws each industry's placebo days from the event's decile for that industry (same seed, 2,000 runs, no overlapping
+windows). The measure comes from numpy and from `tariffatlas/sql/pre_event_volatility.sql` in SQLite, which must agree
+within 1e-9. Per industry percentiles, empirical p-values and counts passing 5% per run sit under
+`volatility_matched` in `data/markets/placebo.json`; the US stocks page and both CSVs show it beside the first two
+designs, and the page says which question each design answers.
 Placebo days matched to the market move: a second design in `tariffatlas/placebo.py` draws each placebo day from the
 candidate days in the same decile of absolute market return over the window as the event day it stands in for
 (same seed, 2,000 runs, no overlapping windows). Its percentiles and empirical p-values sit under `matched` in

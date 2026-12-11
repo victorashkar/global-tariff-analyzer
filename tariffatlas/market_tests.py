@@ -14,11 +14,16 @@ def event_values(market, direction, industry):
     return list(values.values())
 
 
+# The matched placebo designs: column name in the rows, key in the stored placebo file.
+DESIGNS = (("matched", "matched"), ("volatility", "volatility_matched"))
+
+
 def tabulate(market, placebo=None):
     """One row per direction and industry, smallest p first. Corrections span every row.
     With the stored placebo study, each row also gets the empirical p-values of its average and its t
     (see placebo.py), and Holm's correction of the first over every row: "placebo" against any ordinary
-    days, "matched" against days matched to the market move of the event days."""
+    days, "matched" against days matched to the market move of the event days, "volatility" against days matched
+    to each industry's own volatility before the event."""
     rows = []
     for direction, block in market["directions"].items():
         for industry, stored in block["industries"].items():
@@ -38,18 +43,20 @@ def tabulate(market, placebo=None):
             row.update(placebo=found["p"], placebo_t=found["p_t"])
         for row, strict in zip(rows, significance.holm([row["placebo"] for row in rows])):
             row["placebo_holm"] = strict
-        if "matched" in placebo:
+        for name, key in DESIGNS:
+            if key not in placebo:
+                continue
             for row in rows:
-                found = placebo["matched"]["directions"][row["direction"]][row["industry"]]
-                row.update(matched=found["p"], matched_t=found["p_t"])
-            for row, strict in zip(rows, significance.holm([row["matched"] for row in rows])):
-                row["matched_holm"] = strict
+                found = placebo[key]["directions"][row["direction"]][row["industry"]]
+                row.update({name: found["p"], name + "_t": found["p_t"]})
+            for row, strict in zip(rows, significance.holm([row[name] for row in rows])):
+                row[name + "_holm"] = strict
     return sorted(rows, key=lambda row: row["p"])
 
 
 def count_below(rows, level=0.05):
     names = ("p", "sign", "rank", "bh", "holm")
-    for design in ("placebo", "matched"):
+    for design in ("placebo",) + tuple(name for name, _ in DESIGNS):
         if rows and design in rows[0]:
             names += (design, design + "_t", design + "_holm")
     return {name: sum(row[name] < level for row in rows) for name in names}

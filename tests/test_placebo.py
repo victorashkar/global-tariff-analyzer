@@ -1,5 +1,6 @@
 import itertools
 import math
+import statistics
 
 import numpy as np
 import pytest
@@ -246,3 +247,151 @@ def test_a_planted_effect_also_stands_out_from_matched_days():
     dates, series, market, study, event_dates = synthetic_study()
     hit = placebo.run(dates, series, market, study, event_dates, runs=500)["matched"]["directions"]["raise"]["Hit"]
     assert hit["p"] < 0.01 and hit["share_below"] == 0
+
+
+# The design matched to each industry's own volatility before the event.
+
+def two_industries(days=300, seed=12):
+    """SYNTHETIC: 300 trading days, two industries whose volatility rises and falls together over time
+    (a calm half-year, a stormy one, and back), "Stormy" always twice "Calm" (its own shocks, not Calm's).
+    Four events, at positions 150 and 190 (raise) and 230 and 270 (ease)."""
+    rng = np.random.default_rng(seed)
+    dates, _, _, _ = make(seed=1, days=days, events=1)
+    level = 1 + 0.6 * np.sin(np.arange(days) / 25)
+    market = rng.normal(0, 1, days)
+    industries = {"Calm": level * rng.normal(0, 1, days), "Stormy": 2 * level * rng.normal(0, 1, days)}
+    raise_days, ease_days = [150, 190], [230, 270]
+    study = {"directions": {"raise": {"used_days": [int(dates[i]) for i in raise_days]},
+                            "ease": {"used_days": [int(dates[i]) for i in ease_days]}}}
+    return dates, industries, market, study, raise_days + ease_days
+
+
+def test_the_sql_query_spans_the_same_sixty_days_as_the_python_path():
+    """The frame is fixed in the SQL text: 60 days ending 11 days before the window, the event study's gap of 10."""
+    text = placebo.VOLATILITY_SQL.read_text()
+    first, last = events.GAP_DAYS + placebo.VOLATILITY_DAYS, events.GAP_DAYS + 1
+    assert "ROWS BETWEEN %d PRECEDING AND %d PRECEDING" % (first, last) in text and first - last + 1 == 60
+    assert "WHERE n = %d" % placebo.VOLATILITY_DAYS in text
+
+
+def test_pre_event_volatility_of_one_event_by_hand():
+    """Returns +1 and -1 by turns: any 60 of them have mean 0 and squares summing to 60, so the sample standard
+    deviation is sqrt(60 / 59) = 1.00844. Then one event of the two-industry fixture: its 60 returns summed and
+    squared in plain Python."""
+    series = np.tile([1.0, -1.0], 60)
+    assert placebo.pre_event_volatility(series, [80]) == pytest.approx([math.sqrt(60 / 59)], abs=1e-12)
+    assert placebo.volatility_sql({"X": series}, [80])["X"] == pytest.approx([math.sqrt(60 / 59)], abs=1e-12)
+    assert math.sqrt(60 / 59) == pytest.approx(1.00844, abs=1e-5)
+    # Too few days before the window: no figure, from either path.
+    assert np.isnan(placebo.pre_event_volatility(series, [69])[0]) and np.isnan(placebo.volatility_sql({"X": series}, [69])["X"][0])
+
+    dates, industries, market, study, event_days = two_industries()
+    day = event_days[1]                                     # position 190
+    values = [float(v) for v in industries["Stormy"][day - 70:day - 10]]
+    assert len(values) == 60                                # positions 120 to 179
+    mean = sum(values) / 60
+    by_hand = math.sqrt(sum((v - mean) ** 2 for v in values) / 59)
+    assert by_hand == pytest.approx(statistics.stdev(values), abs=1e-12)
+    assert abs(placebo.pre_event_volatility(industries["Stormy"], [day])[0] - by_hand) < 1e-9
+    assert abs(placebo.volatility_sql(industries, [day])["Stormy"][0] - by_hand) < 1e-9
+
+
+def test_sql_and_python_agree_on_every_day_of_a_long_series():
+    dates, series, market, _ = make(seed=3, days=1500)
+    positions = list(range(70, 1500))
+    by_sql = placebo.volatility_sql(series, positions)
+    for name, values in series.items():
+        assert np.nanmax(np.abs(placebo.pre_event_volatility(values, positions) - by_sql[name])) < 1e-9
+
+
+def test_volatility_deciles_per_industry_and_every_draw_in_its_events_decile():
+    dates, industries, market, study, event_days = two_industries()
+    pool = placebo.candidates(dates, event_days, start="2019-01-01")
+    found = placebo.volatility_matching(dates, industries, study, pool)
+    calm, stormy = found["Calm"], found["Stormy"]
+    for name, f in found.items():
+        # The cut points are the 10th to 90th percentiles of that industry's own candidate days.
+        own = placebo.pre_event_volatility(industries[name], pool)
+        assert f["cutoffs"] == pytest.approx(np.percentile(own, np.arange(10, 100, 10)))
+        # Each decile holds a tenth of the candidates (to within one day).
+        sizes = [len(f["bins"][d]) for d in range(1, 11)]
+        assert sum(sizes) == len(pool) and max(sizes) - min(sizes) <= 1
+        for d in range(1, 11):
+            inside = own[f["bins"][d]]
+            low = f["cutoffs"][d - 2] if d > 1 else -np.inf
+            high = f["cutoffs"][d - 1] if d < 10 else np.inf
+            assert np.all((inside >= low) & (inside < high))
+        # The events' deciles are their own measure placed against these cut points.
+        event_sd = placebo.pre_event_volatility(industries[name], event_days)
+        assert f["event_sd"] == pytest.approx(event_sd)
+        assert f["wanted"] == [int(np.searchsorted(f["cutoffs"], v, side="right")) + 1 for v in event_sd]
+    # Stormy has twice Calm's volatility, so its cut points are about twice Calm's.
+    ratio = np.array(stormy["cutoffs"]) / np.array(calm["cutoffs"])
+    assert np.all((ratio > 1.6) & (ratio < 2.4))
+
+    table = np.random.default_rng(0).normal(size=(2, len(pool)))
+    simulated = placebo.simulate_volatility(table, ["Calm", "Stormy"], pool, {"raise": 2, "ease": 2}, found,
+                                            runs=300, seed=2)
+    for name, f in found.items():
+        own = placebo.pre_event_volatility(industries[name], pool)
+        assert len(simulated["draws"][name]) == 300
+        for picked in simulated["draws"][name]:
+            # Every drawn day lies in the decile, for this industry, of the event it stands in for.
+            assert list(placebo.decile(own[picked], f["cutoffs"])) == f["wanted"]
+            days = pool[picked]
+            assert all(not placebo.overlaps(i, b) for i in days for b in event_days)
+            assert np.all(np.diff(np.sort(days)) >= 2)
+    # Each industry draws its own days: they differ between the two in most runs.
+    differ = sum(set(a) != set(b) for a, b in zip(simulated["draws"]["Calm"], simulated["draws"]["Stormy"]))
+    assert differ > 250
+    # Each run's averages are those of its own days.
+    for run in (0, 99):
+        picked = simulated["draws"]["Stormy"][run]
+        assert simulated["means"]["raise"][run, 1] == pytest.approx(table[1, picked[:2]].mean())
+        assert simulated["means"]["ease"][run, 1] == pytest.approx(table[1, picked[2:]].mean())
+
+
+def test_scaling_an_industry_leaves_its_deciles_unchanged():
+    """An industry that is exactly twice another has every volatility exactly twice, so the same deciles."""
+    dates, industries, market, study, event_days = two_industries()
+    pool = placebo.candidates(dates, event_days, start="2019-01-01")
+    found = placebo.volatility_matching(dates, {"A": industries["Calm"], "B": 2 * industries["Calm"]}, study, pool)
+    assert np.array(found["B"]["cutoffs"]) == pytest.approx(2 * np.array(found["A"]["cutoffs"]))
+    assert found["B"]["wanted"] == found["A"]["wanted"]
+    assert all(np.array_equal(found["A"]["bins"][d], found["B"]["bins"][d]) for d in range(1, 11))
+
+
+def test_the_volatility_design_with_the_same_seed_gives_the_same_figures():
+    dates, series, market, study, event_dates = synthetic_study()
+    first = placebo.run(dates, series, market, study, event_dates, runs=200, seed=3)
+    again = placebo.run(dates, series, market, study, event_dates, runs=200, seed=3)
+    assert again["volatility_matched"] == first["volatility_matched"]
+    block = first["volatility_matched"]
+    assert set(block["industries"]) == {"Hit", "Quiet"}
+    for name, f in block["industries"].items():
+        assert sum(f["events_by_decile"]["raise"]) == 12 and sum(f["candidates_by_decile"]) == first["candidate_days"]
+        assert len(f["cutoffs"]) == 9 and f["cutoffs"] == sorted(f["cutoffs"])
+    assert sum(block["passed"]["runs_by_count"].values()) == 200
+    assert placebo.run(dates, series, market, study, event_dates, runs=200, seed=4)["volatility_matched"] != block
+
+
+def test_a_planted_effect_also_stands_out_from_volatility_matched_days():
+    dates, series, market, study, event_dates = synthetic_study()
+    hit = placebo.run(dates, series, market, study, event_dates, runs=500)["volatility_matched"]["directions"]["raise"]["Hit"]
+    assert hit["p"] < 0.01 and hit["share_below"] == 0
+
+
+def test_how_it_works_volatility_example_by_hand():
+    """docs/HOW_IT_WORKS.md: cars on four candidate days with prior volatility 0.8, 1.0, 2.1 and 2.6 and abnormal
+    returns 0.3, -0.5, 2.4 and -2.2; one cut point (1.5) makes two groups. The tariff day's volatility is 2.3 and its
+    abnormal return 2.0. Any day: one of four at or above 2.0, p = 0.5. Same group: one of two, p = 1."""
+    volatility, cars = np.array([0.8, 1.0, 2.1, 2.6]), np.array([0.3, -0.5, 2.4, -2.2])
+    groups = placebo.decile(volatility, [1.5])
+    assert list(groups) == [1, 1, 2, 2] and placebo.decile([2.3], [1.5])[0] == 2
+    assert placebo.empirical_p(2.0, cars) == pytest.approx(0.5)
+    assert placebo.empirical_p(2.0, cars[groups == 2]) == pytest.approx(1.0)
+    pool = np.array([100, 110, 120, 130])
+    bins = {1: np.flatnonzero(groups == 1), 2: np.flatnonzero(groups == 2)}
+    rng = np.random.default_rng(1)
+    drawn = {int(placebo.draw_matched(rng, bins, [2], pool)[0]) for _ in range(400)}
+    assert drawn == {2, 3} and set(cars[sorted(drawn)]) == {2.4, -2.2}       # only days C and D

@@ -1,5 +1,8 @@
+import json
+
 import pytest
 
+from tariffatlas.paths import DATA
 from tariffatlas.web.csvfile import safe_cell
 from tariffatlas.web.formatting import money
 
@@ -153,11 +156,29 @@ def test_markets_page_shows_the_placebo_reading(browser):
     assert "p, matched placebo dates (average)" in html and "placebo days matched to the market move" in html
     # Which design each column uses is said on the page.
     assert 'Columns headed "placebo" use any ordinary day; columns headed "matched" use days matched' in html
+
+
+def test_markets_page_shows_the_third_design_and_the_question_each_answers(browser):
+    html = browser.text("/markets")
+    assert "Three designs, three questions." in html
+    assert "whether tariff days were unusual for that industry" in html
+    assert "Third design: placebo days matched to each industry" in html
+    assert "p, volatility-matched placebo dates (average)" in html
+    # The p-values of the three designs for Durable goods after raises, as stored.
+    stored = json.loads((DATA / "markets" / "placebo.json").read_text())
+    for block in (stored, stored["matched"], stored["volatility_matched"]):
+        assert "%.3f" % block["directions"]["raise"]["Durbl"]["p"] in html
+    rows = {(r["direction"], r["industry"]): r for r in browser.rows("/export/event-tests.csv")}
+    durables = rows[("raise", "Durbl")]
+    assert float(durables["volatility"]) == stored["volatility_matched"]["directions"]["raise"]["Durbl"]["p"]
+    assert float(durables["volatility_t"]) == stored["volatility_matched"]["directions"]["raise"]["Durbl"]["p_t"]
     rows = browser.rows("/export/event-tests.csv")
     assert all(0 <= float(r["placebo"]) <= 1 and float(r["placebo_holm"]) >= float(r["placebo"]) for r in rows)
     assert all(0 <= float(r["matched"]) <= 1 and float(r["matched_holm"]) >= float(r["matched"]) for r in rows)
+    assert all(0 <= float(r["volatility"]) <= 1 and float(r["volatility_holm"]) >= float(r["volatility"]) for r in rows)
     spread = browser.rows("/export/event-placebo.csv")
-    assert len(spread) == 48
-    assert {r["design"] for r in spread} == {"any ordinary day", "matched to the market move"}
+    assert len(spread) == 72
+    assert {r["design"] for r in spread} == {"any ordinary day", "matched to the market move",
+                                             "matched to each industry's own volatility"}
     for r in spread:
         assert float(r["placebo_p2_5"]) <= float(r["placebo_p50"]) <= float(r["placebo_p97_5"])

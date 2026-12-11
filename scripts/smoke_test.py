@@ -34,7 +34,7 @@ CHECKS = [
     ("/diversion/every-origin", None, "Largest losses"),
     ("/us-imports", None, "Recorded trade, not a model."),
     ("/markets", None, "Placebo dates: what luck looks like here"),
-    ("/export/event-placebo.csv", None, "matched to the market move,"),
+    ("/export/event-placebo.csv", None, "matched to each industry's own volatility,"),
     ("/changes", None, "Chapter 99 headings</td><td>2026-12-01"),
     ("/export/changes.csv", None, "start_date,end_date,part,htsno,change,field")]
 

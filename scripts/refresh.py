@@ -14,8 +14,9 @@
     python scripts/refresh.py usmca        USMCA Annexes 4-A and 4-B (product-specific rules of origin), from the Chapter 4 PDF
     python scripts/refresh.py events       the event study of 12 US industries; the raw French returns go to the
                                            ignored .cache/french only
-    python scripts/refresh.py placebo      the same study on random days outside every event window, any such day
-                                           and days matched to the market move, from that cache
+    python scripts/refresh.py placebo      the same study on random days outside every event window, any such day,
+                                           days matched to the market move and days matched to each industry's own
+                                           prior volatility, from that cache
     python scripts/refresh.py history      only record the stored data in data/history/ (dbt, DuckDB) and write the
                                            Tableau extract data/tableau/tariff_history.hyper from it
     python scripts/refresh.py tableau      the same step under the name of what it leaves for Tableau users
@@ -425,7 +426,7 @@ def refresh_events():
 
 
 def compute_placebo(returns):
-    """Both placebo designs on these returns (dates, industries, market), cut at the stored study's last day.
+    """The three placebo designs on these returns (dates, industries, market), cut at the stored study's last day.
     Refuses returns that do not give the stored study's averages."""
     study = json.loads((DATA / "markets" / "event_study.json").read_text())
     documents = stored_documents()
@@ -441,8 +442,8 @@ def compute_placebo(returns):
 
 
 def refresh_placebo():
-    """The event study on random days outside every event window, drawn from any such day and matched to
-    the market move. Reads the returns the events step cached (downloading them if the cache is empty)."""
+    """The event study on random days outside every event window, drawn from any such day, matched to
+    the market move and matched to each industry's own prior volatility. Reads the returns the events step cached (downloading them if the cache is empty)."""
     out = compute_placebo(french.cached(FRENCH_CACHE) or french.fetch(cache=FRENCH_CACHE))
     write_json(DATA / "markets" / "placebo.json", out)
     record("placebo", source="Computed from the Kenneth R. French data library (12 industry portfolios, daily)",
@@ -454,6 +455,8 @@ def refresh_placebo():
     print("  matched to the market move: event days by decile %s; at least one average below 5%% in %.1f%% of runs"
           % ({d: n for d, n in out["matched"]["events_by_decile"].items()},
              100 * (1 - out["matched"]["passed"]["runs_by_count"].get("0", 0) / out["runs"])))
+    print("  matched to each industry's own volatility: at least one average below 5%% in %.1f%% of runs"
+          % (100 * (1 - out["volatility_matched"]["passed"]["runs_by_count"].get("0", 0) / out["runs"])))
 
 
 def refresh_history():
