@@ -68,12 +68,15 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   the order, to choose from (a company with none of its own gets the all-others rate, and the worksheet says so),
   fees for a formal or informal
   entry (with the surcharge on a formal entry filed on paper), the arrival fees of the vessel (a lower APHIS fee for
-  Great Lakes and Cascadia trips), aircraft, truck or railroad car when the carrier passes them on: APHIS's inspection
-  fee, CBP's user fee up to its yearly limit, or both, the FDA prior notice that food needs, landed cost, drawback on goods exported again, the same goods from other origins, and what changed since a
+  Great Lakes and Cascadia trips), barge or bulk carrier from Canada or Mexico, aircraft, truck, railroad car or
+  private boat or plane when the carrier passes them on: APHIS's inspection fee, CBP's user fee up to its yearly
+  limit, or both, with an arrival the rules exempt (a ferry, a small passenger aircraft, an empty railroad car and
+  the others they list) shown as a line of zero that quotes the rule, the FDA prior notice that food needs, landed cost, drawback on goods exported again, the same goods from other origins, and what changed since a
   version you kept: in your inputs, and in the stored schedule since the date of the data it was worked out on.
   Exports a CSV and an Excel workbook (.xlsx, written with openpyxl) in which each line is a formula over named,
   coloured inputs, with a Fees sheet (each APHIS and CBP fee on carriers and passengers as a named input, with who
-  pays it and its rule), a Sources sheet and a Deposit rates sheet: the company cell is a dropdown of the case's
+  pays it and its rule, and each exemption with the rule's words; each arrival has a 1/0 exemption flag per
+  agency), a Sources sheet and a Deposit rates sheet: the company cell is a dropdown of the case's
   producers and exporters, and the deposit rate an INDEX/MATCH lookup on case and company. Also exports a
   PowerPoint brief (.pptx, written with python-pptx) for an importer who will not read a worksheet: a title slide
   with the shipment, origin and dates of the schedule; the duty stack as a native bar chart PowerPoint can edit
@@ -565,7 +568,9 @@ Two sets of made-up data are labelled synthetic wherever they appear: the sample
 typed in from the [Federal Register notice](https://public-inspection.federalregister.gov/2026-15530.pdf); the APHIS
 inspection fees of fiscal 2027 are typed in from the tables of
 [7 CFR 354.3](https://www.ecfr.gov/current/title-7/section-354.3), and CBP's fees on carriers from table 1 of the
-[same notice](https://www.federalregister.gov/documents/2026/07/31/2026-15530) (19 CFR 24.22).
+[same notice](https://www.federalregister.gov/documents/2026/07/31/2026-15530) (19 CFR 24.22), now read by the
+program from the notice's text stored in `data/fees/cbp_dec_26-14.txt`; the exemptions of each arrival fee are quoted
+from the texts of 19 CFR 24.22 and 7 CFR 354.3 stored beside it (eCFR, up to date as of 9 December 2026).
 
 ## Architecture
 
@@ -952,10 +957,10 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   found. Deposit rates are read for 802 of the 907 orders found; the names of companies a review did not examine one
   by one sit in an appendix that is not read (the worksheet warns when such a later rate may apply), and rates per
   kilogram are shown, not counted. APHIS's and CBP's fees on air and cruise passengers are listed on the
-  Fees sheet but never charged to an entry, since the ticket carries them; CBP's fees on barges and bulk carriers
-  from Canada or Mexico, private vessels and aircraft, and the exemptions of each fee (ferries, small passenger
-  aircraft, empty railroad cars) are not modelled. Whether a vessel qualifies for the Great Lakes and Cascadia fee,
-  and which arrival of the year it is, is yours to say. FDA prior notice is shown as a step;
+  Fees sheet but never charged to an entry, since the ticket carries them. Whether a vessel qualifies for the Great
+  Lakes and Cascadia fee or an exemption (a ferry's route, an aircraft's seats and catering), and which arrival of
+  the year it is, is yours to say; a vessel that arrives sometimes as a barge and sometimes as a ship shares one
+  yearly CBP limit across both, which the worksheet does not add up for you. FDA prior notice is shown as a step;
   whether goods are food is yours to say. Drawback refunds duty only, since whether fees come back depends on the claim, and of the
   conditions some proclamations set on it only a refusal for goods under an order is read, which no stored
   proclamation states yet. An informal entry is only checked against the $2,500 limit.

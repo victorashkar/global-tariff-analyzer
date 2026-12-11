@@ -63,6 +63,7 @@ class Entry:
     carrier_fees: str = "aphis"           # which arrival fees the carrier passes on: "aphis", "cbp" or "both"
     food: bool = False                    # food under FDA's prior notice rule (21 CFR 1.276)
     arrival: str = ""                     # in a batch, entries naming the same arrival share its fee
+    exempt: str = ""                      # key of fees.EXEMPTIONS: why the arrival owes a fee nothing
 
     def __post_init__(self):
         if self.origin == "USA":
@@ -87,6 +88,16 @@ class Entry:
             raise EntryError("The arrival fees passed on must be one of %s." % ", ".join(fees.CARRIER_FEES))
         if self.conveyance == "aircraft" and self.carrier_fees != "aphis":
             raise EntryError("CBP charges no fee on the arrival of a commercial aircraft; choose the APHIS fee only.")
+        if self.conveyance in fees.PRIVATE and self.carrier_fees != "cbp":
+            raise EntryError("APHIS charges no fee on a private vessel or aircraft (7 CFR 354.3 charges commercial "
+                             "conveyances only); choose the CBP fee only.")
+        if self.exempt and self.conveyance == "carrier":
+            raise EntryError("An exemption is for an arrival whose fees this entry bears; choose the conveyance.")
+        if self.conveyance != "carrier":
+            try:
+                fees.exemption_for(self.conveyance, self.exempt, self.carrier_fees)
+            except fees.FeeError as exc:
+                raise EntryError(str(exc))
         if not (isinstance(self.crossing, int) and 1 <= self.crossing <= 10000):
             raise EntryError("The crossing must be a whole number from 1 to 10,000.")
         if self.quantity is not None and not self.quantity > 0:
@@ -200,7 +211,28 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
     return result
 
 
+def exemption(entry):
+    return fees.exemption_for(entry.conveyance, entry.exempt, entry.carrier_fees)
+
+
+def exempt_rule(entry, agency):
+    """The rule of a fee line the arrival does not owe, quoting the paragraph that waives it; "" if it is owed."""
+    found = fees.waived(exemption(entry), agency)
+    if found is None:
+        return ""
+    paragraph, quote = found
+    return "not owed: %s, %s: \u201c%s\u201d" % (exemption(entry).label, paragraph, quote)
+
+
+def arrival_label(entry, fee):
+    return "%s, %s arrival%s" % (fee, entry.conveyance, ", " + entry.arrival if entry.arrival else "")
+
+
 def inspection_step(entry, aqi=fees.AQI_FISCAL_2027):
+    label = arrival_label(entry, "APHIS agricultural inspection fee")
+    waived = exempt_rule(entry, "aphis")
+    if waived:
+        return Step("fee", label, waived, 0.0, fees.AQI_RULE, per="arrival")
     fee = aqi[entry.conveyance]
     amount = fees.inspection(entry.conveyance, entry.crossing, entry.prepaid, aqi)
     if not entry.prepaid:
@@ -209,22 +241,33 @@ def inspection_step(entry, aqi=fees.AQI_FISCAL_2027):
         rule = ("prepaid at $%s for the calendar year (%s, %s); crossing %d is charged $%.2f a crossing until the "
                 "year's charges reach that amount" % (format(fee.prepaid, ",.2f"), fee.cited, fee.year,
                                                       entry.crossing, fee.per_arrival))
-    label = "APHIS agricultural inspection fee, %s arrival%s" % (
-        entry.conveyance, ", " + entry.arrival if entry.arrival else "")
     return Step("fee", label, rule, amount, fees.AQI_RULE, per="arrival")
 
 
+# The name of CBP's fee on each kind of conveyance, as the worksheet, the workbook and the brief show it.
+CBP_FEE_NAMES = {"barge": "CBP barge and bulk carrier fee", "lakes barge": "CBP barge and bulk carrier fee",
+                 "private vessel": "CBP private vessel or aircraft fee", "private aircraft":
+                 "CBP private vessel or aircraft fee"}
+
+
 def carrier_step(entry, cbp=fees.CBP_FISCAL_2027):
+    label = arrival_label(entry, CBP_FEE_NAMES.get(entry.conveyance, "CBP user fee"))
+    waived = exempt_rule(entry, "cbp")
+    if waived:
+        return Step("fee", label, waived, 0.0, fees.CBP_RULE, per="arrival")
     fee = cbp[entry.conveyance]
     amount = fees.carrier_fee(entry.conveyance, entry.crossing, entry.prepaid, cbp)
-    if fee.prepaid_only and not entry.prepaid:
+    if entry.conveyance in fees.PRIVATE:
+        rule = ("$%s on the first arrival of the calendar year, covering every arrival that year (a decal; %s, %s); "
+                "arrival %d of the year is charged $%s" % (format(fee.per_arrival, ",.2f"), fee.cited, fee.year,
+                                                            entry.crossing, format(amount, ",.2f")))
+    elif fee.prepaid_only and not entry.prepaid:
         rule = "$%s per arrival, %s; %s" % (format(fee.per_arrival, ",.2f"), fee.year, fee.cited)
     else:
         rule = ("$%s per arrival until the calendar year's fees reach $%s%s (%s, %s); arrival %d of the year is "
                 "charged $%s" % (format(fee.per_arrival, ",.2f"), format(fee.limit, ",.2f"),
                                  ", prepaid" if fee.prepaid_only else "", fee.cited, fee.year, entry.crossing,
                                  format(amount, ",.2f")))
-    label = "CBP user fee, %s arrival%s" % (entry.conveyance, ", " + entry.arrival if entry.arrival else "")
     return Step("fee", label, rule, amount, fees.CBP_RULE, per="arrival")
 
 
@@ -302,13 +345,16 @@ def notes_for(entry, value, schedule):
     return entry_type_notes(entry, value, schedule) + arrival_notes(entry)
 
 
-CONVEYANCE_NAMES = {"rail": "railroad car", "lakes vessel": "Great Lakes or Cascadia vessel"}
+CONVEYANCE_NAMES = {"rail": "railroad car", "lakes vessel": "Great Lakes or Cascadia vessel",
+                    "barge": "barge or bulk carrier", "lakes barge": "Great Lakes or Cascadia barge"}
 
 
 def arrival_notes(entry, aqi=fees.AQI_FISCAL_2027, cbp=fees.CBP_FISCAL_2027):
     """The arrival fees the carrier pays when this entry does not bear them, or the one it leaves to the carrier."""
     if entry.conveyance != "carrier":
-        if entry.carrier_fees == "both" or entry.conveyance == "aircraft":
+        other = {"aphis": "cbp", "cbp": "aphis"}.get(entry.carrier_fees)
+        if other is None or entry.conveyance == "aircraft" or entry.conveyance in fees.PRIVATE or \
+                fees.waived(exemption(entry), other):
             return []
         if entry.carrier_fees == "aphis":
             fee = cbp[entry.conveyance]
@@ -322,17 +368,23 @@ def arrival_notes(entry, aqi=fees.AQI_FISCAL_2027, cbp=fees.CBP_FISCAL_2027):
     kinds = [k for k, by in fees.CONVEYANCE_TRANSPORT.items() if by == entry.transport]
     if not kinds:
         return []
+    inspected = [k for k in kinds if k in aqi and "barge" not in k]     # a barge pays APHIS what a vessel pays
     amounts = "; ".join("$%s %s %s" % (format(aqi[k].per_arrival, ",.2f"), "an" if k == "aircraft" else "a",
-                                         CONVEYANCE_NAMES.get(k, k)) for k in kinds)
-    charged = [k for k in kinds if k in cbp]
-    shared = []
-    for k in charged:                       # a Great Lakes vessel pays CBP what any vessel pays
-        if k != "lakes vessel":
-            shared.append("$%s a %s" % (format(cbp[k].per_arrival, ",.2f"), CONVEYANCE_NAMES.get(k, k)))
+                                         CONVEYANCE_NAMES.get(k, k)) for k in inspected)
+    shared = ["$%s a %s" % (format(cbp[k].per_arrival, ",.2f"), CONVEYANCE_NAMES.get(k, k))
+              for k in kinds if k in cbp and k not in fees.PRIVATE and "lakes" not in k and k != "barge"]
     tail = (" CBP charges its own user fee too (%s, up to a yearly limit)." % "; ".join(shared)) if shared else ""
+    if "barge" in kinds:
+        barge = cbp["barge"]
+        tail += (" A barge or bulk carrier from Canada or Mexico pays CBP $%s an arrival instead, up to $%s a "
+                 "year." % (format(barge.per_arrival, ",.2f"), format(barge.limit, ",.2f")))
+    private = [k for k in kinds if k in fees.PRIVATE]
+    if private:
+        tail += (" A %s pays CBP $%s once a calendar year, on its first arrival, and APHIS nothing." % (
+            private[0], format(cbp[private[0]].per_arrival, ",.2f")))
     return ["APHIS charges an inspection fee on each arrival of the conveyance (%s, %s), whatever it carries.%s "
             "The carrier pays and usually passes them on in the freight, so they are not on this worksheet; choose "
-            "the conveyance to charge them here." % (amounts, aqi[kinds[0]].year, tail)]
+            "the conveyance to charge them here." % (amounts, aqi[inspected[0]].year, tail)]
 
 
 def entry_type_notes(entry, value, schedule):

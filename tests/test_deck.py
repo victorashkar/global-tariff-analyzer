@@ -280,3 +280,51 @@ def test_the_file_brief_charges_one_aircraft_arrival_once(store):
     sources = links_by_label(titled(presentation.slides, "The rules and documents"))
     assert sources["APHIS inspection fee"][1] == fees.AQI_RULE
     assert sources["CBP user fee on carriers"][1] == fees.CBP_SOURCE_URL
+
+
+# -- barges, private craft and exempt arrivals ---------------------------------------------------------------------
+
+def test_the_brief_charts_a_barges_fee_and_a_private_vessels_decal_to_the_cent_of_the_worksheet(store):
+    """CBP Dec. 26-14 table 1: a barge from Canada pays CBP 152.15 an arrival; its 14th arrival of the year the
+    rest of the 2,074.83 limit, 2,074.83 - 13 x 152.15 = 96.88. A private vessel pays 38.04 on its first arrival."""
+    for fields, label, amount in (
+            ({"conveyance": "lakes barge", "carrier_fees": "both", "crossing": "14"}, "CBP barge and bulk carrier fee",
+             96.88),
+            ({"conveyance": "private vessel"}, "CBP private vessel or aircraft fee", 38.04)):
+        result = batch.assess_text(store, dict({"origin": "CAN", "price": "40000", "rate": "Free",
+                                                "transport": "ocean"}, **fields))
+        bars, table = stack(opened(deck.shipment_deck(store, result)))
+        worksheet = {deck.line_label(s): s.amount for s in result.steps if s.part == "fee"}
+        assert bars[label] == table[label] == worksheet[label] == amount
+        assert table["Duty and fees owed"] == round(result.owed, 2)
+    notes = titled(opened(deck.shipment_deck(store, result)).slides, "Duty and fees")[0] \
+        .notes_slide.notes_text_frame.text
+    assert "CBP private vessel or aircraft fee: paid by the master or other person in charge of the vessel, usually " \
+           "its owner (19 CFR 24.22(e)(1) and (2)" in notes
+    assert "APHIS charges private craft no fee" in notes
+
+
+def test_an_exempt_ferry_is_a_bar_of_zero_and_the_notes_quote_the_rule(store):
+    result = batch.assess_text(store, {"origin": "CAN", "price": "40000", "rate": "Free", "transport": "ocean",
+                                       "conveyance": "vessel", "carrier_fees": "both", "exempt": "ferry"})
+    bars, table = stack(opened(deck.shipment_deck(store, result)))
+    assert bars["APHIS agricultural inspection fee"] == table["APHIS agricultural inspection fee"] == 0
+    assert bars["CBP user fee"] == table["CBP user fee"] == 0
+    notes = titled(opened(deck.shipment_deck(store, result)).slides, "Duty and fees")[0] \
+        .notes_slide.notes_text_frame.text
+    assert "CBP user fee: paid by nobody: it is zero because the arrival is a ferry" in notes
+    assert "19 CFR 24.22(b)(4)(iv) says \u201cA ferry except for a ferry that began operations on or after August 1, " \
+           "1999" in notes
+    assert "7 CFR 354.3(a), definition of commercial vessel says \u201cCommercial vessel." in notes
+
+
+def test_the_file_brief_of_three_barge_arrivals_charts_the_limit(store):
+    """Arrivals 13, 14 and 15 of one barge: 152.15 + 96.88 + 0 = 249.03 (test_customs_batch, by hand)."""
+    from test_workbook import THREE_BARGE_ARRIVALS
+    assessed, rejected = batch.assess_file(store, THREE_BARGE_ARRIVALS)
+    presentation = opened(deck.batch_deck(store, assessed, rejected))
+    bars, totals = stack(presentation)
+    assert bars["CBP barge and bulk carrier fee"] == 249.03
+    assert totals["Duty and fees owed"] == round(sum(a.result.owed for a in assessed), 2)
+    notes = titled(presentation.slides, "Duty and fees")[0].notes_slide.notes_text_frame.text
+    assert "CBP barge and bulk carrier fee on lakes barge arrivals: paid by the barge's or bulk carrier's operator" in notes

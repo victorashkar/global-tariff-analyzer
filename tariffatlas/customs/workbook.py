@@ -19,8 +19,12 @@ line and the total move:
     harbor fee          ROUND(value x 0.125%, 2) on ocean cargo
     APHIS arrival fee   the per-arrival fee, or for a prepaid conveyance what is left of the year's fee
     CBP arrival fee     ROUND(MIN(fee, MAX(yearly limit - (arrival number - 1) x fee, 0)), 2) for a vessel,
-                        or a truck or railroad car prepaid for the year; the fee alone otherwise. Each fee
-                        amount is a named input of the Fees sheet, with who pays it and its rule
+                        a barge or bulk carrier (its own lower fee and limit), a private vessel or aircraft
+                        (whose limit is its one yearly fee), or a truck or railroad car prepaid for the year;
+                        the fee alone otherwise. Each fee amount is a named input of the Fees sheet, with
+                        who pays it and its rule
+    exemptions          a 1/0 flag per arrival for APHIS's fee and for CBP's sets the line to 0; the rule
+                        that waives it is quoted beside the flag and listed on the Fees sheet
     drawback            ROUND(paid x share exported x 99%, 2) on each line the rule allows
 
 What the formulas cannot decide stays an input the app filled in: which chapter 99 headings apply
@@ -209,50 +213,82 @@ PROCESSING = ('=IF({exempt}=1,0,IF({kind}="formal",ROUND(MIN(MAX({value}*MPF_rat
               'Informal_manual_fee,Informal_by_CBP_fee))))')
 SURCHARGE = '=IF(AND({exempt}=0,{kind}="formal",{filing}="manual"),Manual_surcharge,0)'
 HARBOR = '=IF({transport}="ocean",ROUND({value}*HMF_rate,2),0)'
-INSPECTION = ('=IF(OR({conveyance}="carrier",{passed}="cbp"),0,IF({prepaid}=1,ROUND(MIN({fee},MAX({year}-({crossing}-1)'
-              '*{fee},0)),2),{fee}))')
-# CBP's fee stops at the yearly limit for every vessel, and for a truck or a railroad car once the year is prepaid
-CARRIER = ('=IF(OR({conveyance}="carrier",{passed}="aphis"),0,IF(OR({prepaid}=1,{conveyance}="vessel",'
-           '{conveyance}="lakes vessel"),ROUND(MIN({fee},MAX({limit}-({crossing}-1)*{fee},0)),2),{fee}))')
+INSPECTION = ('=IF(OR({conveyance}="carrier",{passed}="cbp",{exempt}=1),0,IF({prepaid}=1,ROUND(MIN({fee},'
+              'MAX({year}-({crossing}-1)*{fee},0)),2),{fee}))')
+# CBP's fee stops at the yearly limit for every vessel, barge or private craft, and for a truck or a railroad car once
+# the year is prepaid
+LIMITED = [k for k, fee in fees.CBP_FISCAL_2027.items() if not fee.prepaid_only]
+CARRIER = ('=IF(OR({conveyance}="carrier",{passed}="aphis",{exempt}=1),0,IF(OR({prepaid}=1,' +
+           ",".join('{conveyance}="%s"' % k for k in LIMITED) +
+           '),ROUND(MIN({fee},MAX({limit}-({crossing}-1)*{fee},0)),2),{fee}))')
 FEES_SHEET = "Fees"
+# Conveyances that pay another kind's fee: the Fees sheet has one row for both
+AQI_ROW = {"barge": "vessel", "lakes barge": "lakes vessel"}
+CBP_ROW = {"lakes vessel": "vessel", "lakes barge": "barge", "private vessel": "private",
+           "private aircraft": "private"}
+FEE_NAMES = {"vessel": "vessel", "lakes vessel": "Great Lakes or Cascadia vessel", "aircraft": "commercial aircraft",
+             "truck": "truck", "rail": "railroad car", "barge": "barge or bulk carrier from Canada or Mexico",
+             "private": "private vessel or private aircraft, first arrival of the calendar year (decal)"}
 
 
 def arrival_fee_rows(aqi=fees.AQI_FISCAL_2027, cbp=fees.CBP_FISCAL_2027, passengers=fees.PASSENGER_FISCAL_2027):
     """[(defined name, fee, amount, charged per, who pays, rule, link)]: one row per APHIS and CBP fee on a
     carrier or a passenger, each a named input of the Fees sheet."""
-    names = {"vessel": "vessel", "lakes vessel": "Great Lakes or Cascadia vessel", "aircraft": "commercial aircraft",
-             "truck": "truck", "rail": "railroad car"}
     rows = []
     for key, fee in aqi.items():
+        if key in AQI_ROW:
+            continue                                    # a barge pays APHIS what a vessel pays
         name = "AQI_%s_fee" % key.replace(" ", "_")
-        rows.append((name, "APHIS inspection fee, %s" % names[key], fee.per_arrival, "arrival", fee.payer, fee.cited,
-                     fees.AQI_RULE))
+        rows.append((name, "APHIS inspection fee, %s" % FEE_NAMES[key], fee.per_arrival, "arrival", fee.payer,
+                     fee.cited, fees.AQI_RULE))
         if fee.prepaid is not None:
-            rows.append(("AQI_%s_year_fee" % key, "APHIS inspection fee, %s, prepaid for the calendar year" % names[key],
-                         fee.prepaid, "calendar year", fee.payer, fee.cited, fees.AQI_RULE))
+            rows.append(("AQI_%s_year_fee" % key, "APHIS inspection fee, %s, prepaid for the calendar year" %
+                         FEE_NAMES[key], fee.prepaid, "calendar year", fee.payer, fee.cited, fees.AQI_RULE))
     for key, fee in passengers.items():
         rows.append(("AQI_%s_passenger_fee" % key, "APHIS inspection fee, international %s passenger" % key,
                      fee.per_passenger, "passenger, on the ticket; never on a cargo entry",
                      "the passenger; the ticket seller collects it", fee.cited, fees.AQI_RULE))
     for key, fee in cbp.items():
-        if key == "lakes vessel":
-            continue                                    # the same fee and limit as any commercial vessel
-        rows.append(("CBP_%s_fee" % key, "CBP user fee, %s" % names[key], fee.per_arrival, "arrival", fee.payer,
+        if key in CBP_ROW and CBP_ROW[key] in cbp:
+            continue                                    # the same fee and limit as the kind it is listed under
+        row = CBP_ROW.get(key, key)
+        if row == "private":                            # one fee a year, which is also the year's limit
+            rows.append(("CBP_private_fee", "CBP user fee, %s" % FEE_NAMES[row], fee.per_arrival,
+                         "calendar year, paid on the first arrival", "the master or person in charge of the private "
+                         "vessel or aircraft, usually its owner", fee.cited, fees.CBP_SOURCE_URL))
+            continue
+        rows.append(("CBP_%s_fee" % row, "CBP user fee, %s" % FEE_NAMES[row], fee.per_arrival, "arrival", fee.payer,
                      fee.cited, fees.CBP_SOURCE_URL))
-        rows.append(("CBP_%s_limit" % key, "CBP user fee, %s, most charged in a calendar year%s" % (
-                     names[key], " once prepaid" if fee.prepaid_only else ""), fee.limit, "calendar year", fee.payer,
-                     fee.cited, fees.CBP_SOURCE_URL))
+        rows.append(("CBP_%s_limit" % row, "CBP user fee, %s, most charged in a calendar year%s" % (
+                     FEE_NAMES[row], " once prepaid" if fee.prepaid_only else ""), fee.limit, "calendar year",
+                     fee.payer, fee.cited, fees.CBP_SOURCE_URL))
     return rows
 
 
+def exemption_rows():
+    """[(exemption, conveyances, fee waived, paragraph, quote)] of every arrival exemption the app offers."""
+    return [(e.key, ", ".join(e.conveyances), agency.upper(), paragraph, quote)
+            for e in fees.EXEMPTIONS.values() for agency, (paragraph, quote) in e.waives.items() if not e.refused]
+
+
 def _arrival_fee_inputs(out):
-    """The Fees sheet's table of arrival and passenger fees: each amount a named input, with who pays and the rule."""
+    """The Fees sheet's table of arrival and passenger fees: each amount a named input, with who pays and the rule;
+    then the exemptions, each with the words of the rule that waives the fee."""
     out.heading("APHIS and CBP fees on carriers and passengers, %s" % fees.YEAR_2027)
     for col, text in enumerate(("Fee", "US dollars", "Charged per; who pays; rule", "Source"), 1):
         out.sheet.cell(out.row, col, text).font = BOLD
     out.row += 1
     for name, label, amount, per, payer, cited, url in arrival_fee_rows():
         out.put(label, amount, name, "%s; %s; %s" % (per, payer, cited), MONEY, True, url)
+    out.blank()
+    out.heading("Arrivals that owe a fee nothing: set the arrival's APHIS or CBP exemption flag to 1")
+    for col, text in enumerate(("Exemption (conveyances)", "Fee waived", "The rule's words", "Paragraph"), 1):
+        out.sheet.cell(out.row, col, text).font = BOLD
+    out.row += 1
+    for key, kinds, agency, paragraph, quote in exemption_rows():
+        for col, value in enumerate(("%s (%s)" % (key, kinds), agency, quote, paragraph), 1):
+            _text(out.sheet.cell(out.row, col), value).font = PLAIN
+        out.row += 1
 
 
 def _pick(conveyance, names, default="0"):
@@ -263,10 +299,20 @@ def _pick(conveyance, names, default="0"):
     return "=" + formula
 
 
-AQI_PICK = {k: "AQI_%s_fee" % k.replace(" ", "_") for k in fees.AQI_FISCAL_2027}
+AQI_PICK = {k: "AQI_%s_fee" % AQI_ROW.get(k, k).replace(" ", "_") for k in fees.AQI_FISCAL_2027}
 AQI_YEAR_PICK = {k: "AQI_%s_year_fee" % k for k, f in fees.AQI_FISCAL_2027.items() if f.prepaid is not None}
-CBP_PICK = {k: "CBP_%s_fee" % ("vessel" if k == "lakes vessel" else k) for k in fees.CBP_FISCAL_2027}
-CBP_LIMIT_PICK = {k: "CBP_%s_limit" % ("vessel" if k == "lakes vessel" else k) for k in fees.CBP_FISCAL_2027}
+CBP_PICK = {k: "CBP_%s_fee" % CBP_ROW.get(k, k) for k in fees.CBP_FISCAL_2027}
+CBP_LIMIT_PICK = {k: "CBP_private_fee" if CBP_ROW.get(k) == "private" else "CBP_%s_limit" % CBP_ROW.get(k, k)
+                  for k in fees.CBP_FISCAL_2027}
+
+
+def exemption_flags(entry):
+    """(APHIS flag, CBP flag, why): 1 where the arrival's exemption waives that agency's fee."""
+    if entry.conveyance == "carrier" or not entry.exempt:
+        return 0, 0, "no exemption claimed"
+    exemption = fees.EXEMPTIONS[entry.exempt]
+    why = "; ".join("%s: %s, \u201c%s\u201d" % (a.upper(), *exemption.waives[a]) for a in exemption.waives)
+    return (1 if "aphis" in exemption.waives else 0), (1 if "cbp" in exemption.waives else 0), why
 
 
 def _fee_inputs(out, schedule):
@@ -348,16 +394,23 @@ def shipment_workbook(store, result, refunds_wanted=None, orders=(), schedule=fe
             "carrier (not charged here), %s" % ", ".join(k for k in fees.CONVEYANCES if k != "carrier"), None, True,
             fees.AQI_RULE)
     out.put("Arrival fees the carrier passes on", entry.carrier_fees, "Carrier_fees",
-            "aphis, cbp or both; CBP has no fee on an aircraft", None, True, fees.CBP_RULE)
+            "aphis, cbp or both; CBP has no fee on a commercial aircraft, APHIS none on a private craft", None, True,
+            fees.CBP_RULE)
     out.put("APHIS fee per arrival", _pick("Conveyance", AQI_PICK), "AQI_fee", "from the Fees sheet", MONEY)
     out.put("APHIS fee for the calendar year, if prepaid", _pick("Conveyance", AQI_YEAR_PICK), "AQI_year_fee",
             "truck transponder or railroad car, from the Fees sheet", MONEY)
     out.put("CBP fee per arrival", _pick("Conveyance", CBP_PICK), "CBP_fee", "from the Fees sheet", MONEY)
     out.put("CBP fees for the calendar year at most", _pick("Conveyance", CBP_LIMIT_PICK), "CBP_limit",
-            "any vessel; a truck or railroad car once prepaid", MONEY)
+            "any vessel or barge; a private craft's one yearly fee; a truck or railroad car once prepaid", MONEY)
     out.put("Prepaid (1 yes, 0 no)", 1 if entry.prepaid else 0, "Prepaid", "", "0", True)
     out.put("Arrival number this calendar year", entry.crossing, "Crossing",
-            "for a prepaid truck or railroad car, and for CBP's limit on a vessel", "0", True)
+            "for a prepaid truck or railroad car, and for CBP's limit on a vessel, barge or private craft", "0", True)
+    aphis_flag, cbp_flag, why = exemption_flags(entry)
+    out.put("Exempt because", entry.exempt or "", "Exempt_because",
+            "an exemption of the Fees sheet, or blank; the flags below decide", None, True, fees.CBP_RULE)
+    out.put("APHIS fee waived for this arrival (1 yes, 0 no)", aphis_flag, "AQI_exempt", why, "0", True,
+            fees.AQI_RULE)
+    out.put("CBP fee waived for this arrival (1 yes, 0 no)", cbp_flag, "CBP_exempt", why, "0", True, fees.CBP_RULE)
     out.put("Share of the goods exported again", refunds_wanted[0] if refunds_wanted else 0, "Share_exported",
             "for drawback; 0 when none", PERCENT, True)
     out.put("Kind of drawback", refunds_wanted[1] if refunds_wanted else "unused", "Drawback_kind",
@@ -406,13 +459,14 @@ def shipment_workbook(store, result, refunds_wanted=None, orders=(), schedule=fe
             "value x rate, ocean cargo", MONEY, source=fees.HMF_RULE)
     out.put("APHIS agricultural inspection fee", INSPECTION.format(
         conveyance="Conveyance", passed="Carrier_fees", prepaid="Prepaid", fee="AQI_fee", year="AQI_year_fee",
-        crossing="Crossing"),
+        crossing="Crossing", exempt="AQI_exempt"),
         "Inspection_fee", "per arrival; a prepaid conveyance pays until the year's fee is reached", MONEY,
         source=fees.AQI_RULE)
     fee_last = out.put("CBP user fee on the arrival", CARRIER.format(
         conveyance="Conveyance", passed="Carrier_fees", prepaid="Prepaid", fee="CBP_fee", limit="CBP_limit",
-        crossing="Crossing"), "Carrier_fee",
-        "per arrival, MIN of what is left of the yearly limit: any vessel, or a prepaid truck or railroad car",
+        crossing="Crossing", exempt="CBP_exempt"), "Carrier_fee",
+        "per arrival, MIN of what is left of the yearly limit: any vessel, barge or private craft, or a prepaid "
+        "truck or railroad car; 0 when exempt",
         MONEY, source=fees.CBP_RULE)
     out.put("Fees", "=SUM(%s:%s)" % (fee_first, fee_last), "Fees", "", MONEY, font=BOLD)
     out.put("Duty and fees owed", "=%s+Fees" % duty, "Owed", "", MONEY, font=BOLD)
@@ -525,17 +579,30 @@ def source_rows(store, result, orders=(), schedule=fees.FISCAL_2027, aqi=fees.AQ
                  format(aqi["lakes vessel"].per_arrival, ",.2f"), format(aqi["aircraft"].per_arrival, ",.2f"),
                  format(aqi["truck"].per_arrival, ",.2f"), format(aqi["rail"].per_arrival, ",.2f"),
                  aqi["vessel"].year), fees.AQI_RULE),
-             ("CBP user fee on carriers", "19 CFR 24.22 as adjusted by %s: vessel $%s up to $%s a calendar year, "
-              "truck $%s and railroad car $%s per arrival, up to $%s a year once prepaid" % (
-                 fees.CBP_SOURCE, format(cbp["vessel"].per_arrival, ",.2f"), format(cbp["vessel"].limit, ",.2f"),
-                 format(cbp["truck"].per_arrival, ",.2f"), format(cbp["rail"].per_arrival, ",.2f"),
-                 format(cbp["truck"].limit, ",.2f")), fees.CBP_SOURCE_URL)]
+             ("CBP user fee on carriers", cbp_summary(cbp), fees.CBP_SOURCE_URL)]
+    if entry.exempt and entry.conveyance != "carrier":
+        exemption = fees.EXEMPTIONS[entry.exempt]
+        for agency, (paragraph, quote) in exemption.waives.items():
+            rows.append(("%s fee not owed" % agency.upper(), "%s, %s: \u201c%s\u201d" % (exemption.label, paragraph,
+                                                                                     quote),
+                         fees.CBP_RULE if agency == "cbp" else fees.AQI_RULE))
     if entry.food:
         rows.append(("FDA prior notice", "Required for food, no fee; 21 CFR 1.279", fees.PRIOR_NOTICE_RULE))
     rows.append(("Drawback", "99% of the duty on the share exported, 19 U.S.C. 1313; each chapter 99 duty follows "
                  "its proclamation's rule; deposits are not refunded (19 CFR 191.3(c))", drawback.LAW))
     rows += [("Note", note, "") for note in result.notes]
     return rows
+
+
+def cbp_summary(cbp=fees.CBP_FISCAL_2027):
+    """CBP's arrival fees in one sentence, each amount as read from Table 1 of CBP Dec. 26-14."""
+    return ("19 CFR 24.22 as adjusted by %s: vessel $%s up to $%s a calendar year, truck $%s and railroad car $%s per "
+            "arrival, up to $%s a year once prepaid; a barge or bulk carrier from Canada or Mexico $%s up to $%s a "
+            "year; a private vessel or aircraft $%s once a calendar year" % (
+                fees.CBP_SOURCE, format(cbp["vessel"].per_arrival, ",.2f"), format(cbp["vessel"].limit, ",.2f"),
+                format(cbp["truck"].per_arrival, ",.2f"), format(cbp["rail"].per_arrival, ",.2f"),
+                format(cbp["truck"].limit, ",.2f"), format(cbp["barge"].per_arrival, ",.2f"),
+                format(cbp["barge"].limit, ",.2f"), format(cbp["private vessel"].per_arrival, ",.2f")))
 
 
 def _sources(sheet, store, result, orders, schedule, aqi):
@@ -563,7 +630,8 @@ BATCH_INPUTS = [  # (header, width, number format)
     ("Ad valorem rate", 10, PERCENT), ("Specific rate", 10, "0.0000"), ("Quantity", 10, "#,##0.###"),
     ("Antidumping rate", 11, PERCENT), ("Countervailing rate", 11, PERCENT), ("Transport", 9, None),
     ("Entry type", 17, None), ("Filing", 10, None), ("Fee waived", 7, "0"), ("Conveyance", 10, None),
-    ("Fees passed on", 8, None), ("Prepaid", 7, "0"), ("Crossing", 8, "0"), ("First row of its arrival", 9, "0")]
+    ("Fees passed on", 8, None), ("Prepaid", 7, "0"), ("Crossing", 8, "0"), ("Exempt because", 14, None),
+    ("APHIS exempt", 7, "0"), ("CBP exempt", 7, "0"), ("First row of its arrival", 9, "0")]
 BATCH_FORMULAS = [  # (header, name of the column, formula with {c[...]} column letters and {r} row)
     ("APHIS fee per arrival", "aqi", _pick("{c[Conveyance]}{r}", AQI_PICK)),
     ("APHIS fee for the year", "aqi year", _pick("{c[Conveyance]}{r}", AQI_YEAR_PICK)),
@@ -585,10 +653,12 @@ BATCH_FORMULAS = [  # (header, name of the column, formula with {c[...]} column 
     ("Harbor fee", "harbor", HARBOR.format(transport="{c[Transport]}{r}", value="{c[Customs value]}{r}")),
     ("APHIS fee", "inspection", "=IF({c[First row of its arrival]}{r}=0,0," + INSPECTION[1:].format(
         conveyance="{c[Conveyance]}{r}", passed="{c[Fees passed on]}{r}", prepaid="{c[Prepaid]}{r}",
-        fee="{c[APHIS fee per arrival]}{r}", year="{c[APHIS fee for the year]}{r}", crossing="{c[Crossing]}{r}") + ")"),
+        fee="{c[APHIS fee per arrival]}{r}", year="{c[APHIS fee for the year]}{r}", crossing="{c[Crossing]}{r}",
+        exempt="{c[APHIS exempt]}{r}") + ")"),
     ("CBP fee", "carrier", "=IF({c[First row of its arrival]}{r}=0,0," + CARRIER[1:].format(
         conveyance="{c[Conveyance]}{r}", passed="{c[Fees passed on]}{r}", prepaid="{c[Prepaid]}{r}",
-        fee="{c[CBP fee per arrival]}{r}", limit="{c[CBP limit for the year]}{r}", crossing="{c[Crossing]}{r}") + ")"),
+        fee="{c[CBP fee per arrival]}{r}", limit="{c[CBP limit for the year]}{r}", crossing="{c[Crossing]}{r}",
+        exempt="{c[CBP exempt]}{r}") + ")"),
     ("Duty and fees owed", "owed", "=SUM({c[Ordinary duty]}{r}:{c[CBP fee]}{r})"),
     ("Goods cost", "goods",
      '={c[Price paid]}{r}+{c[Additions]}{r}+IF({c[Terms]}{r}="EXW",{c[Inland freight (EXW)]}{r},0)'
@@ -606,7 +676,7 @@ def _batch_row(item):
             sum(getattr(sale, name) for name in valuation.ADDITIONS), sale.first_sale, entry.rate.ad_valorem,
             entry.rate.specific, entry.quantity or 0, entry.antidumping, entry.countervailing, entry.transport,
             entry.entry_type, entry.filing, 1 if entry.fee_exempt else 0, entry.conveyance, entry.carrier_fees,
-            1 if entry.prepaid else 0, entry.crossing, 0 if shared else 1]
+            1 if entry.prepaid else 0, entry.crossing, entry.exempt, *exemption_flags(entry)[:2], 0 if shared else 1]
 
 
 def batch_workbook(store, assessed, rejected, synthetic=False, schedule=fees.FISCAL_2027):
@@ -706,6 +776,8 @@ def batch_workbook(store, assessed, rejected, synthetic=False, schedule=fees.FIS
                  "sheet" % fees.AQI_SOURCE, fees.AQI_RULE),
                 ("CBP user fee on carriers", "19 CFR 24.22 as adjusted by %s; charged once per arrival named in the "
                  "file, up to the yearly limit; amounts on the Fees sheet" % fees.CBP_SOURCE, fees.CBP_SOURCE_URL),
+                ("Arrival exemptions", "A row's APHIS or CBP exemption flag sets that fee to 0; the rule's words "
+                 "for each exemption are on the Fees sheet", fees.CBP_RULE),
                 ("Deposits", "Cash deposit at the producer's rate in the order", DEPOSIT_RULE)]
     if synthetic:
         sources.insert(0, ("Data", "The shipments are synthetic, made by scripts/make_synthetic_shipments.py", ""))

@@ -237,8 +237,10 @@ number. Open it in Excel or LibreOffice:
    `ROUND(MIN(MAX(value x 0.3464%, minimum), maximum), 2)`, which is the floor and the cap written as a formula;
    each deposit rate is the typed rate if there is one, else the chosen company's, looked up on the Deposit rates
    sheet, and each deposit is value x rate; CBP's arrival fee is
-   `ROUND(MIN(fee, MAX(yearly limit - (arrival number - 1) x fee, 0)), 2)` for a vessel, or a truck or railroad car
-   prepaid for the year, and the fee alone otherwise. Duty and fees owed, landed cost and the drawback on the share
+   `ROUND(MIN(fee, MAX(yearly limit - (arrival number - 1) x fee, 0)), 2)` for a vessel, a barge or bulk carrier
+   (with its own lower fee and limit), a private vessel or aircraft (whose limit is its one yearly fee), or a truck
+   or railroad car prepaid for the year, and the fee alone otherwise. Each arrival fee line is 0 when its exemption
+   flag (`AQI_exempt`, `CBP_exempt`) is 1; the rule's words sit beside the flag. Duty and fees owed, landed cost and the drawback on the share
    exported come last.
    At the bottom are the app's own figures when the file was made, to check against.
 3. **Deposit rates** lists the rates of the shipment's cases, one row per company and one for All others, with the
@@ -246,9 +248,10 @@ number. Open it in Excel or LibreOffice:
    `INDEX('Deposit rates'!G:G, MATCH(case & "|" & company, 'Deposit rates'!A:A, 0))`: choose another company and the
    deposit line moves.
 4. **Fees** lists every APHIS and CBP fee on a carrier or a passenger for fiscal 2027, each a named input
-   (`AQI_vessel_fee`, `AQI_aircraft_fee`, `CBP_vessel_fee`, `CBP_vessel_limit`, `CBP_truck_limit` and so on) with what
-   it is charged per, who pays it and the paragraph and table of the rule. The Worksheet picks the row of the
-   conveyance chosen, so typing next year's amount here moves the fee lines.
+   (`AQI_vessel_fee`, `AQI_aircraft_fee`, `CBP_vessel_fee`, `CBP_vessel_limit`, `CBP_barge_fee`, `CBP_barge_limit`,
+   `CBP_private_fee`, `CBP_truck_limit` and so on) with what it is charged per, who pays it and the paragraph and
+   table of the rule, then every exemption the app offers with the words of the rule that waives the fee. The
+   Worksheet picks the row of the conveyance chosen, so typing next year's amount here moves the fee lines.
 5. **Sources** lists the rule or document behind each line: 19 CFR 152.103 for value, the HTS line, each heading
    with the Federal Register document and the sentence that keeps it in force, the fee notice for fiscal 2027,
    7 CFR 354.3 for APHIS, 19 CFR 24.22 and CBP Dec. 26-14 for CBP's fees on carriers and 19 U.S.C. 1313 for drawback.
@@ -295,8 +298,10 @@ page and the workbook, so it cannot show a different figure. For one shipment it
 The speaker notes say what the figures assume: US transaction value without freight and insurance, statuses as of
 the retrieval date, deposits that are estimates until Commerce reviews the entries, agreement rates not applied,
 and how each line was worked out, with the page's own notes (a first sale's saving, for example). When the
-shipment bears an arrival fee, the chart has a bar for APHIS's and one for CBP's, and the notes say who normally pays
-each (the vessel's master, the airline, the railroad) and that it reaches the importer only through the freight invoice.
+shipment bears an arrival fee, the chart has a bar for APHIS's and one for CBP's (named for a barge's or a private
+craft's own fee), and the notes say who normally pays each (the vessel's master, the barge's operator, the airline,
+the railroad, a private boat's owner) and that it reaches the importer only through the freight invoice. An exempt
+arrival's bar is zero, and the notes say so with the rule's words.
 
 The brief of a file of shipments sums each line over the shipments for its chart, lists each source once (a
 document that keeps eight headings running is one row naming all eight), and has slides for the orders found on
@@ -320,7 +325,8 @@ The duty is not the only money owed at the border, and not everything is owed by
 | Harbor maintenance fee | CBP collects it for the upkeep of US ports | the importer, on ocean cargo | entry | 0.125% of value | 19 CFR 24.24 |
 | Agricultural quarantine inspection (AQI) fee | APHIS, the Department of Agriculture's animal and plant health service; CBP officers inspect and collect it | the carrier: the vessel's master or agent, the airline, the truck's owner or driver, the railroad | arrival of the vessel, aircraft, truck or railroad car | $3,059.61 a vessel ($862.54 on a Great Lakes or Cascadia trip), $320.61 an aircraft, $14.50 a truck, $7.97 a railroad car; $870.60 a year for a truck with a transponder, $382.56 a year for a prepaid car | 7 CFR 354.3(b) to (e) |
 | AQI fee on passengers | APHIS | the passenger, through the ticket; the airline or cruise line sends it on | international air or cruise passenger | $3.98 by air, $1.34 by sea | 7 CFR 354.3(f) |
-| CBP user fee on carriers | CBP, under the same 1985 law as the processing fee | the carrier: the vessel's master or purser, the truck's driver or owner, the railroad that brings the car in | arrival of the vessel, truck or loaded railroad car (none on an aircraft) | $604.47 a vessel, at most $8,237.06 a calendar year; $7.60 a truck, $11.41 a railroad car, or $138.32 a year for either, prepaid | 19 CFR 24.22, CBP Dec. 26-14 |
+| CBP user fee on carriers | CBP, under the same 1985 law as the processing fee | the carrier: the vessel's master or purser, the barge's operator, the truck's driver or owner, the railroad that brings the car in | arrival of the vessel, barge, truck or loaded railroad car (none on a commercial aircraft) | $604.47 a vessel, at most $8,237.06 a calendar year; $152.15 a barge or bulk carrier from Canada or Mexico, at most $2,074.83 a year; $7.60 a truck, $11.41 a railroad car, or $138.32 a year for either, prepaid | 19 CFR 24.22(b) to (d), CBP Dec. 26-14 |
+| CBP user fee on private craft | CBP | the owner or person in charge of a private boat or plane | first arrival of the calendar year; it covers the rest of the year (a decal) | $38.04 | 19 CFR 24.22(e), CBP Dec. 26-14 |
 | Prior notice of food | FDA, the Food and Drug Administration | no fee; the importer or broker must file it | shipment of food | none | 21 CFR 1.279 |
 
 **The surcharge and the cap.** The rule caps the ad valorem processing fee, then adds the surcharge "in addition to
@@ -389,9 +395,69 @@ checks these figures, and the workbook's formulas give the same total.
 ticket. They are on the Fees sheet so that the whole table of fiscal 2027 is in one place, but no cargo entry bears
 them.
 
-Not covered: CBP's fees on barges and bulk carriers from Canada or Mexico and on private vessels and aircraft, and the
-exemptions of each fee (ferries, passenger aircraft of 64 seats or fewer that carry no listed cargo, empty railroad
-cars).
+**What an arrival fee is, in plain words.** An arrival fee is a charge for bringing a means of transport (a ship, a
+barge, a plane, a truck, a railroad car) into the country, not for the goods on it. Two agencies charge one: APHIS,
+to pay for looking for pests and diseases, and CBP, to pay for processing the arrival. The fee is owed by whoever
+runs the conveyance, the ship's master, the airline, the railroad, the trucker, or the owner of a private boat or
+plane. An importer pays it only when the carrier passes it on in the freight bill, which is why the worksheet charges
+it only when you choose the conveyance. Each amount for fiscal 2027 is read by the program from Table 1 of CBP Dec.
+26-14, stored as the Federal Register printed it (`data/fees/cbp_dec_26-14.txt`), and a test checks every row to the
+cent.
+
+**Barges and bulk carriers from Canada or Mexico.** A barge (a vessel without its own engine) or a bulk carrier
+(goods poured loose into the hold, such as grain, ore or salt) arriving from Canada or Mexico, empty or with cargo
+loaded there only, pays CBP $152.15 an arrival instead of a ship's $604.47, up to $2,074.83 a calendar year instead of
+$8,237.06 (19 CFR 24.22(b)(2)). The law gives these short, frequent, low-value trips across the Great Lakes, the St.
+Lawrence or the Mexican border their own lower fee. To APHIS a barge is just a commercial vessel, so it pays a
+vessel's $3,059.61, or $862.54 if it sails only within the Great Lakes or Cascadia: choose `barge` or `lakes barge`.
+
+A worked example: one barge brings goods from Canada across the Great Lakes for the 13th, 14th and 15th time this
+calendar year, and its operator passes CBP's fee on. Before the 13th arrival it has paid 12 x $152.15 = $1,825.80.
+
+| Arrival of the year | Paid before it | Left under $2,074.83 | CBP charges |
+|---|---|---|---|
+| 13th | $1,825.80 | $249.03 | $152.15, a whole fee |
+| 14th | $1,977.95 | $96.88 | $96.88, the rest of the limit |
+| 15th | $2,074.83 | $0.00 | nothing |
+
+If the 14th arrival carries two entries and both rows name the same `arrival` in a file, the $96.88 is charged on the
+first row only. The tests `test_three_barge_arrivals_reach_the_yearly_limit_on_the_right_row` (worksheet and file),
+`test_the_batch_workbook_stops_the_barge_at_its_limit_on_the_same_row_as_the_app` (the workbook's formulas, worked
+out by `tests/formula_evaluator.py`) and `test_the_file_brief_of_three_barge_arrivals_charts_the_limit` (the brief's
+bar, $249.03) check these figures. The rule counts a barge's fees as a ship's and a barge's together toward the
+limit; the worksheet counts arrivals of one kind only, so a vessel that arrives sometimes as a barge and sometimes as
+a ship needs its arrival number typed by hand.
+
+**Private boats and planes.** A private vessel or aircraft (a yacht, a private jet) pays CBP $38.04 once a calendar
+year, on its first arrival or ahead of it, and receives a decal that covers every later arrival that year (19 CFR
+24.22(e)). The worksheet charges $38.04 on arrival 1 and nothing after. APHIS charges private craft nothing, so only
+the CBP fee can be chosen.
+
+**When an arrival owes nothing.** Each rule lists arrivals that are exempt. Choose one under "Arrival exempt because"
+and the fee line stays on the worksheet at $0.00 with the rule's own words, so a client sees why it is zero rather
+than wondering whether it was forgotten:
+
+| Exemption | APHIS fee | CBP fee | Why, in short |
+|---|---|---|---|
+| Ferry (passengers, or vehicles and railroad cars, within 300 miles) | waived: a ferry is not a commercial vessel (7 CFR 354.3(a)) | waived (19 CFR 24.22(b)(4)(iv)) | the trucks and railroad cars it carries pay their own fees |
+| Passenger aircraft of 64 seats or fewer, no fresh produce, plants or meat aboard, snacks only | waived (354.3(e)(2)(iv)) | no CBP fee on aircraft anyway | small planes with little food carry little pest risk |
+| Empty railroad car | still owed: APHIS charges each car "(loaded or empty)" (354.3(d)(1)) | not owed: CBP charges "loaded or partially loaded" cars only (24.22(d)(1)) | the two rules count cars differently |
+| Railroad car carrying only used containers, racks or dunnage | owed | waived (24.22(d)(6)(ii)) | returning packing is not trade |
+| Truck or railroad car carried in on a ship (not a ferry) | owed | waived (24.22(c)(1), (d)(6)(iii)) | the ship pays its own fee |
+| Tugboat; government vessel or aircraft | waived (354.3(b)(2)(ii) and (iii), (e)(2)(ii)) | waived for vessels (24.22(b)(4)(ii) and (iii)) | not a commercial arrival |
+| Vessel in distress or in for fuel or stores; back from Canada only for fuel | waived (354.3(b)(2)(iv), (vi)) | owed | APHIS's exemption only |
+| Foreign passenger vessel making three trips a week to the high seas and back | owed | waived (24.22(b)(4)(i)) | CBP's exemption only |
+| Aircraft in an emergency landing, or from the US Virgin Islands to Puerto Rico | waived (354.3(e)(2)(iii), (v)) | no CBP fee on aircraft | |
+| Private pleasure vessel under a cruising license, or carried in on a ship | | waived (24.22(e)(3)(ii), (iii)) | |
+
+Two exemptions are refused with the rule's words, because an entry of goods breaks their condition: a private boat
+under 30 feet is exempt only "so long as they are not carrying any goods required to be declared to CBP"
+(24.22(e)(3)(i)), and a railroad car on a train that starts and ends in Canada only if no cargo is unloaded in the
+United States (24.22(d)(6)(i)). An exemption that does not fit the conveyance, or that waives only a fee the entry
+does not charge, is refused too. In the workbook, each arrival has a 1/0 flag for APHIS's fee and one for CBP's;
+setting a flag to 0 brings the fee back, for a broker who finds the boat was no ferry after all. Every quotation is
+checked by a test against the stored texts of 19 CFR 24.22 and 7 CFR 354.3 in `data/fees/`. Whether an arrival
+qualifies is for the user to say; the program does not check a ferry's route or an aircraft's seats.
 
 The user gives the HTS code or types the ordinary rate, and picks the product lists. The program does not classify
 goods: choosing the right code is the importer's job, and the most common source of a wrong duty.

@@ -241,3 +241,19 @@ def test_the_form_offers_the_fees_the_carrier_passes_on(browser):
     assert "$14.50" in html and "$7.60" in html and "CBP user fee" in html
     html = browser.text("/shipment?origin=CHN&price=1000&rate=Free&transport=air&conveyance=aircraft&carrier_fees=cbp")
     assert "CBP charges no fee on the arrival of a commercial aircraft" in html
+
+
+def test_the_form_offers_barges_private_craft_and_exemptions(browser):
+    """A ferry from Canada owes neither arrival fee: each line is $0.00 and quotes the rule that waives it. A barge
+    from Canada pays CBP 152.15 (CBP Dec. 26-14 table 1), not the 604.47 of a ship."""
+    html = browser.text("/shipment?origin=CAN&price=1000&rate=Free&transport=ocean&conveyance=vessel"
+                        "&carrier_fees=both&exempt=ferry")
+    assert 'name="exempt"' in html and '<option value="ferry" selected>' in html
+    assert "19 CFR 24.22(b)(4)(iv)" in html and "with the exception of any aircraft or ferry" in html
+    assert html.count("not owed: a ferry") == 2
+    html = browser.text("/shipment?origin=CAN&price=1000&rate=Free&transport=ocean&conveyance=barge&carrier_fees=cbp")
+    assert '<option value="barge" selected>' in html and "CBP barge and bulk carrier fee" in html
+    assert "$152.15" in html and "$2,074.83" in html
+    html = browser.text("/shipment?origin=CAN&price=1000&rate=Free&transport=ocean&conveyance=private+vessel"
+                        "&carrier_fees=aphis")
+    assert "APHIS charges no fee on a private vessel or aircraft" in html

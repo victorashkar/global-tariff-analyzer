@@ -50,14 +50,14 @@ def assess_file(store, raw):
 def share_arrivals(assessed, rejected):
     """One arrival owes its APHIS and CBP fees once. Rows naming the same arrival keep the fees on the first of
     them and show them as already charged on the others; a row that names the arrival with another conveyance,
-    crossing, prepayment or choice of fees is rejected, since the fee would depend on which row is right."""
+    crossing, prepayment, choice of fees or exemption is rejected, since the fee would depend on which row is right."""
     first, kept = {}, []
     for item in assessed:
         entry = item.result.entry
         if not entry.arrival or entry.conveyance == "carrier":
             kept.append(item)
             continue
-        terms = (entry.conveyance, entry.prepaid, entry.crossing, entry.carrier_fees)
+        terms = (entry.conveyance, entry.prepaid, entry.crossing, entry.carrier_fees, entry.exempt)
         if entry.arrival not in first:
             first[entry.arrival] = (item.line, terms)
             kept.append(item)
@@ -65,9 +65,9 @@ def share_arrivals(assessed, rejected):
         line, expected = first[entry.arrival]
         if terms != expected:
             rejected.append(Rejected(item.line, item.reference, [
-                "Arrival %s is a %s on line %d (prepaid: %s, crossing %d, fees passed on: %s); this row describes it "
-                "differently." % (entry.arrival, expected[0], line, "yes" if expected[1] else "no", expected[2],
-                                  expected[3])]))
+                "Arrival %s is a %s on line %d (prepaid: %s, crossing %d, fees passed on: %s, exempt: %s); this row "
+                "describes it differently." % (entry.arrival, expected[0], line, "yes" if expected[1] else "no",
+                                               expected[2], expected[3], expected[4] or "no")]))
             continue
         steps = [replace(s, amount=0.0, rule="charged once for arrival %s, on line %d" % (entry.arrival, line))
                  if s.per == "arrival" else s for s in item.result.steps]

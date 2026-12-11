@@ -4,7 +4,7 @@ import io
 import math
 
 from . import deposits as deposit_lookup
-from . import rates, valuation
+from . import fees, rates, valuation
 from .entry import Entry, EntryError
 
 MONEY = ("price", "freight", "insurance", "inland_freight", *valuation.ADDITIONS, "first_sale")
@@ -12,7 +12,7 @@ COLUMNS = ("origin", "price", "terms", "freight", "insurance", "inland_freight",
            "hts", "rate", "quantity", "transport", "fee_exempt", "product_lists", "exception", "two_headings",
            "antidumping", "countervailing", "antidumping_case", "countervailing_case", "antidumping_company",
            "countervailing_company", "entry_type",
-           "filing", "conveyance", "prepaid", "crossing", "food", "arrival", "carrier_fees")
+           "filing", "conveyance", "prepaid", "crossing", "food", "arrival", "carrier_fees", "exempt")
 DEPOSITS = ("antidumping", "countervailing")
 REQUIRED = ("origin", "price")
 RATE_COLUMNS = ("hts", "rate")          # a file needs one of them; a row needs a code or a rate
@@ -20,6 +20,12 @@ YES = {"yes", "y", "true", "1", "on"}
 NO = {"", "no", "n", "false", "0"}
 MAX_ROWS = 2000
 MAX_AMOUNT = 1e12
+
+
+def exemption_key(text):
+    """The key of fees.EXEMPTIONS typed in any case; unknown text is kept for the entry to reject by name."""
+    found = {key.casefold(): key for key in fees.EXEMPTIONS}
+    return found.get(" ".join(text.split()).casefold(), text.strip())
 
 
 class ReadingError(ValueError):
@@ -120,7 +126,8 @@ def read_entry(fields, book=None):
         transport=text["transport"].lower() or "ocean", fee_exempt=flags["fee_exempt"],
         filing=text["filing"].lower() or "electronic", conveyance=text["conveyance"].lower() or "carrier",
         prepaid=flags["prepaid"], crossing=crossing, food=flags["food"], arrival=text["arrival"],
-        carrier_fees=text["carrier_fees"].lower() or "aphis",
+        carrier_fees=text["carrier_fees"].lower() or ("cbp" if text["conveyance"].lower() in fees.PRIVATE else "aphis"),
+        exempt=exemption_key(text["exempt"]),
         product_lists=tuple(text["product_lists"].replace(";", " ").split()),
         exception=text["exception"] or None, two_headings=text["two_headings"].lower() or "largest",
         antidumping_case=text["antidumping_case"].upper(), countervailing_case=text["countervailing_case"].upper(),

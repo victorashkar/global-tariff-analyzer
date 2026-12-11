@@ -4,6 +4,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- A shipment can bear the arrival fees of a barge or bulk carrier from Canada or Mexico (`barge`, or `lakes barge`
+  on the Great Lakes or Cascadia), which pays CBP $152.15 an arrival up to $2,074.83 a year instead of a ship's
+  $604.47, and of a private vessel or aircraft, which pays CBP $38.04 once a calendar year. A new choice, "Arrival
+  exempt because" (`exempt` in a file), offers the 18 exemptions of 19 CFR 24.22 and 7 CFR 354.3, such as a ferry,
+  a passenger aircraft of 64 seats or fewer or an empty railroad car: the exempt fee stays on the worksheet as $0.00
+  quoting its rule. Every CBP arrival fee is now read from the stored text of CBP Dec. 26-14. The workbooks add the
+  new fees and the exemptions to the Fees sheet and a 1/0 exemption flag per agency to each arrival; the brief
+  charts the new lines and its notes say why an exempt line is zero.
+
 - A team can keep shipment versions in a SharePoint document library: `scripts/sharepoint_library.py publish` uploads
   a kept version's Excel workbook and PowerPoint brief through Microsoft Graph with library columns for entry date,
   origin, HTS code, total duty and fees, schedule date and the version's id, and `scripts/sharepoint_library.py
