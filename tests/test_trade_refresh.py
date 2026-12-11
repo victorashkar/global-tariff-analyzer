@@ -173,3 +173,51 @@ def test_the_merge_refuses_to_replace_the_file_when_no_partner_came(data):
     with pytest.raises(http.FetchError):
         trade_refresh.merge(data, [("CAN", 124)])
     assert (data / "comtrade" / "us_imports_hs6.csv").read_text() == "kept\n"
+
+
+ASKED = "https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=842&period=2023&partnerCode=%d" \
+        "&flowCode=M&cmdCode=010121,070999"
+
+
+def test_a_second_run_over_the_same_cache_asks_only_for_the_partner_that_failed(data, tmp_path, monkeypatch):
+    """What a container that stopped and started again does. Both runs share one cache folder (the Docker
+    volume). Two stored codes are one batch, so a partner is one address.
+
+    First run: CAN answers at once (1 call); MEX is refused on every try, 1 + 6 retries = 7 calls; VIR has no
+    code and makes no call. Second run, with Comtrade answering again: CAN's answer is in the cache, so the only
+    call is MEX's, once. 8 calls, then 1."""
+    cache, quiet = tmp_path / "volume", (lambda *a: None)
+    first = Comtrade({484: 99})
+    monkeypatch.setattr(http, "get_text", first)
+    trade_refresh.refresh(data, cache=cache, sleep=quiet, pause=0, log=quiet)
+    assert first.calls == [ASKED % 124] + [ASKED % 484] * 7
+    assert [r["partner"] for r in rows(data / "comtrade" / "gaps.csv")] == ["MEX", "VIR"]
+    assert len(list(cache.glob("*.json"))) == 1
+
+    second = Comtrade({})
+    monkeypatch.setattr(http, "get_text", second)
+    entry = trade_refresh.refresh(data, cache=cache, sleep=quiet, pause=0, log=quiet)
+    assert second.calls == [ASKED % 484]
+    assert (entry["partners"], entry["gaps"]) == (["CAN", "MEX"], 1)
+    assert rows(data / "comtrade" / "gaps.csv") == [
+        {"partner": "VIR", "partner_code": "", "reason": "Comtrade's reference list has no current partner code for VIR"}]
+    assert rows(data / "comtrade" / "partners" / "MEX.csv") == [dict(r, partner="MEX") for r in CANADA]
+
+
+def test_the_pause_retries_and_cache_come_from_the_environment_with_the_old_values_by_default(tmp_path):
+    assert trade_refresh.settings({}, tmp_path) == trade_refresh.settings({"TRADE_PAUSE": "", "TRADE_RETRIES": " "},
+                                                                          tmp_path) == {
+        "pause": 5.0, "retries": 6, "retry_delay": 120, "max_retry_delay": 1800, "cache": tmp_path / ".cache" / "comtrade"}
+    found = trade_refresh.settings({"TRADE_PAUSE": "2.5", "TRADE_RETRIES": "10", "TRADE_RETRY_DELAY": "300",
+                                    "TRADE_MAX_RETRY_DELAY": "3600", "TRADE_CACHE_DIR": "/cache/comtrade"}, tmp_path)
+    assert found == {"pause": 2.5, "retries": 10, "retry_delay": 300, "max_retry_delay": 3600,
+                     "cache": Path("/cache/comtrade")}
+    # Ten retries from 300 s doubling to a cap of 3,600: 300, 600, 1,200, 2,400, then 3,600 six times.
+    assert trade_refresh.waits(found["retries"], found["retry_delay"], found["max_retry_delay"]) == \
+        [300, 600, 1200, 2400] + [3600] * 6
+
+
+@pytest.mark.parametrize("name, value", [("TRADE_RETRIES", "six"), ("TRADE_RETRIES", "2.5"), ("TRADE_PAUSE", "-1")])
+def test_a_setting_that_is_not_a_usable_number_stops_before_the_run(tmp_path, name, value):
+    with pytest.raises(ValueError, match=name):
+        trade_refresh.settings({name: value}, tmp_path)

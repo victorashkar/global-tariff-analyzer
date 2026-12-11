@@ -49,7 +49,7 @@ def test_the_dag_imports_without_errors():
     assert bag.import_errors == {} and list(bag.dags) == ["refresh_trade"]
 
 
-def test_every_partner_is_one_fetch_task_before_merge_manifest_and_history():
+def test_every_partner_is_one_fetch_task_before_merge_manifest_history_and_shares():
     dag = load()
     stored = rows(ROOT / "data" / "comtrade" / "partner_codes.csv")
     fetches = {t.task_id for t in dag.tasks if t.task_id.startswith("fetch_")}
@@ -58,16 +58,42 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_and_history():
     assert dag.get_task("merge").upstream_task_ids == fetches
     assert dag.get_task("merge").downstream_task_ids == {"manifest"}
     assert dag.get_task("manifest").downstream_task_ids == {"history"}
-    assert dag.get_task("history").downstream_task_ids == set()
+    assert dag.get_task("history").downstream_task_ids == {"shares"}
+    assert dag.get_task("shares").downstream_task_ids == set()
     # The merge runs even when a partner failed every retry; one task at a time, since the throttle is per caller.
     assert dag.get_task("merge").trigger_rule == "all_done" and dag.max_active_tasks == 1
 
 
-def test_a_fetch_task_retries_six_times_with_a_doubling_wait():
+TRADE_VARIABLES = ("TRADE_PAUSE", "TRADE_RETRIES", "TRADE_RETRY_DELAY", "TRADE_MAX_RETRY_DELAY", "TRADE_CACHE_DIR")
+
+
+def test_a_fetch_task_retries_six_times_with_a_doubling_wait(monkeypatch):
+    # Unset (or empty, as docker compose passes a variable it was given blank) keeps the values of before.
+    for name in TRADE_VARIABLES:
+        monkeypatch.setenv(name, "")
     task = load().get_task("fetch_FRA")
-    assert task.op_kwargs == {"iso3": "FRA", "code": 251}
+    assert task.op_kwargs == {"iso3": "FRA", "code": 251, "pause": 5.0}
     assert (task.retries, task.retry_delay, task.retry_exponential_backoff, task.max_retry_delay) == \
         (6, datetime.timedelta(minutes=2), True, datetime.timedelta(minutes=30))
+    for name in TRADE_VARIABLES:
+        monkeypatch.delenv(name)
+    # The fetch task's own module: where its answers are kept.
+    assert load().get_task("fetch_FRA").python_callable.__globals__["CACHE"] == ROOT / ".cache" / "comtrade"
+
+
+def test_the_pause_the_retries_and_the_cache_come_from_the_environment(monkeypatch, tmp_path):
+    """The Docker image sets these; 0.5 s between calls, 3 retries waiting 60, 120 and then the cap of 200 s."""
+    monkeypatch.setenv("TRADE_PAUSE", "0.5")
+    monkeypatch.setenv("TRADE_RETRIES", "3")
+    monkeypatch.setenv("TRADE_RETRY_DELAY", "60")
+    monkeypatch.setenv("TRADE_MAX_RETRY_DELAY", "200")
+    monkeypatch.setenv("TRADE_CACHE_DIR", str(tmp_path / "answers"))
+    dag = load()
+    task = dag.get_task("fetch_FRA")
+    assert task.op_kwargs == {"iso3": "FRA", "code": 251, "pause": 0.5}
+    assert (task.retries, task.retry_delay, task.retry_exponential_backoff, task.max_retry_delay) == \
+        (3, datetime.timedelta(seconds=60), True, datetime.timedelta(seconds=200))
+    assert task.python_callable.__globals__["CACHE"] == tmp_path / "answers"
 
 
 @pytest.fixture(scope="module")
@@ -108,7 +134,9 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
     run = dag.test()
     tries = {ti.task_id: (ti.state, ti.try_number) for ti in run.get_task_instances()}
     assert tries == {"fetch_CAN": ("success", 2), "fetch_MEX": ("failed", 7), "fetch_VIR": ("failed", 1),
-                     "merge": ("success", 1), "manifest": ("success", 1), "history": ("success", 1)}
+                     "merge": ("success", 1), "manifest": ("success", 1), "history": ("success", 1),
+                     # The Spark job reads the repository's data/, never a TRADE_DATA_DIR copy, so it steps aside.
+                     "shares": ("skipped", 1)}
     assert len(calls) == 9 and histories == ["ran"]
     assert rows(data / "comtrade" / "us_imports_hs6.csv") == [
         {"partner": "CAN", "year": "2023", "hs6": "010121", "value_usd": "3798129"},
