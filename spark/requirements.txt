@@ -1,3 +1,5 @@
-# Only tariffatlas/spark/covered_shares.py and its tests need this. Spark runs in local mode inside the Python
+# Only the Spark jobs of tariffatlas/spark/ and their tests need these. Spark runs in local mode inside the Python
 # process (no cluster, no account) and needs Java 17 or 21: set JAVA_HOME or have `java` on the PATH.
 pyspark==4.0.1
+# To read the Databricks bundle (databricks.yml) in its test; the bundle itself is never deployed here.
+PyYAML==6.0.3
