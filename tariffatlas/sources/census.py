@@ -1,0 +1,213 @@
+"""US Census Bureau: US imports from Canada and Mexico by HTS code, special program claimed and rate provision.
+
+Each import line Census publishes carries two codes that together say whether a good entered free under USMCA:
+
+* the rate provision (RATE_PROVISIONS, quoted from CODES_PAGE): on what terms the good entered, free or dutiable,
+  and under which column of the schedule. 18 is "articles claiming free entry under special programs", 19 is free
+  under a free rate of chapter 99, 61 dutiable at the general rate, 69 dutiable at a chapter 99 rate;
+* the country subcode (PROGRAMS, quoted from PROGRAMS_PAGE), which is the special program indicator the importer
+  claimed: "S" and "S+" for USMCA, "C" for civil aircraft, "0" for none.
+
+Heading 9903.05.93 (Canada) and 9903.05.94 (Mexico) lift the country-wide duty from goods "entered free of duty
+under the United States-Mexico-Canada Agreement" (US note 52(g) and (h)). Here a line counts as claimed when its
+program is S or S+ and its rate provision is a free one. The issue that asked for this took "free under a special
+program" (rate provisions 18 and 19) to be a USMCA claim for these two partners; `period` keeps both codes, so the
+mart usmca_claimed_share gives that figure beside the claimed one and shows how close they are (USMCA_NOTE).
+
+Where the data come from. Census's international trade API (API) has the rate provision as the variable RP, but
+every call without a key is answered by a redirect to its "missing key" page (checked on 2026-12-11), and a key
+needs a sign-up. The same figures are in the monthly U.S. Imports of Merchandise files, free to download with no
+key (MONTHLY_FILE, listed on PAGE): a zip of about 300 MB whose IMP_DETL.TXT (2.5 GB unpacked) has one
+fixed-width line (LAYOUT) per 10-digit HTS number, country, subcode, district of entry, district of unlading and
+rate provision, with the month's values and the year's to date. `fetch` keeps each zip in the ignored cache;
+`detail` reads the Canadian and Mexican lines of its IMP_DETL.TXT, `by_code` adds them up by 6-digit code, program
+and rate provision, and `period` takes one file's year to date from another's. Parsing is tested on a stored copy
+of real lines (tests/data/census/imp_detl_sample.txt).
+
+The values are imports for consumption (what entered the US market, the base of duty). The period stored is April
+to December 2025: the December file's year to date less the March file's, so that every month counted is a whole
+month under the duty of heading 9903.01.10 and its USMCA exemption, in force from March 7, 2025 (Executive Orders
+14231 and 14232). Before it, a claim on a good already free at the general rate saved nothing, and many were not
+made: in January and February 2025 no Canadian or Mexican line had rate provision 19.
+"""
+import zipfile
+
+from . import http
+
+API = "https://api.census.gov/data/timeseries/intltrade/imports/hs"
+MONTHLY_FILE = "https://www.census.gov/trade/downloads/%(year)d/Merch/im_m/IMDB%(yy)02d%(month)02d.ZIP"
+PAGE = "https://www.census.gov/foreign-trade/data/IMDB.html"
+LAYOUT = "https://www.census.gov/foreign-trade/reference/products/layouts/imdb.html"
+CODES_PAGE = "https://www.census.gov/foreign-trade/reference/rpcodes.html"
+PROGRAMS_PAGE = "https://www.census.gov/foreign-trade/reference/codes/csc.html"
+# Census country codes (Schedule C).
+PARTNERS = {"CAN": "1220", "MEX": "2010"}
+DETAIL = "IMP_DETL.TXT"
+# The stored period: the year to date of LATER less that of EARLIER, both of YEAR.
+YEAR, EARLIER, LATER = 2025, 3, 12
+
+# Positions of IMP_DETL.TXT (record length 688), counted from 1 as the layout prints them.
+FIELDS = {"commodity": (1, 10), "cty_code": (11, 14), "cty_subco": (15, 16), "rate_prov": (21, 22),
+          "year": (23, 26), "month": (27, 28), "con_val_yr": (404, 418), "dut_val_yr": (419, 433),
+          "cal_dut_yr": (434, 448)}
+
+# Each rate provision code: its kind and Census's definition, quoted from CODES_PAGE. "program" marks the two
+# codes the issue took as preferential entries; both are free.
+RATE_PROVISIONS = {
+    "00": ("free", "Articles entered into bonded warehouses or Foreign Trade Zones, duty not applicable."),
+    "10": ("free", "Free under specific provisions for free status prescribed in Rates of Duty columns of HTS "
+                   "chapters 01 to 97, inclusive; or free under certain special classification provisions in HTS "
+                   "chapter 98 except those referred to, by HTS number, elsewhere in this list of rate provision "
+                   "codes."),
+    "11": ("free", "Articles entered into the U.S. Virgin Islands from foreign countries for which no duty is "
+                   "calculated."),
+    "13": ("free", "Free as articles to be processed under bond for exportation, including processes which result in "
+                   "articles manufactured or produced in the United States (see HTS number 9813.00.0520); or free "
+                   "for manufacture in bonded warehouse and export."),
+    "14": ("free", "Free as supplies for certain vessels and aircraft. Includes equipment and repairs to vessels if "
+                   "duty remitted."),
+    "16": ("free", "Free as articles imported by or for the United States Government which otherwise would be "
+                   "dutiable under specific provisions in HTS chapters 01 to 97, inclusive, were it not for the "
+                   "following provisions for free entry in HTS chapter 98, subchapter VIII"),
+    "17": ("free", "Free for HTS numbers 9817.00.92, 9817.00.94, or 9817.00.96."),
+    "18": ("program", "Free under provisions established by legislation, Presidential Proclamation, or administrative "
+                      "action not covered by a more specific free rate provision. Free items specified in chapter 99 "
+                      "of the HTS and articles claiming free entry under special programs such as the Generalized "
+                      "System of Preferences (GSP) are assigned rate provision code 18."),
+    "19": ("program", "Free under provisions for the free status prescribed in Rates of Duty columns of HTS chapter "
+                      "99."),
+    "61": ("dutiable", "Dutiable at rates prescribed in the General Rates of Duty column of HTS chapters 01 to 97, "
+                       "inclusive."),
+    "62": ("dutiable", "Dutiable at rates prescribed in the Rates of Duty column labeled \"2\" of HTS chapters 01 to "
+                       "97, inclusive."),
+    "64": ("dutiable", "Dutiable at rates prescribed in the Special Rates of Duty column in HTS chapters 01 to 97, "
+                       "inclusive."),
+    "69": ("dutiable", "Dutiable at rates prescribed in Chapter 99 of HTS. Duty reported."),
+    "70": ("dutiable", "Dutiable at various or special rates prescribed in Rates of Duty columns of HTS chapters 01 "
+                       "to 97, inclusive. No duty calculated."),
+    "79": ("dutiable", "Dutiable at rates prescribed in Rates of Duty columns of HTS chapter 99. No duty "
+                       "calculated."),
+}
+
+# The country subcodes (special program indicators) found on Canadian and Mexican lines, quoted from PROGRAMS_PAGE.
+# The file pads a one-character code with a space or writes "0" as "00"; `program` gives the code as printed there.
+PROGRAMS = {
+    "0": "Country of Origin: No special programs claimed",
+    "1": "Country of Shipment: Country of Shipment, Country of Origin Unknown",
+    "C": "Agreement on Trade in Civil Aircraft",
+    "K": "Agreement on Trade in Pharmaceutical Products",
+    "L": "Uruguay round Concessions on Intermediate Chemicals for Dyes",
+    "S": "U.S. - Mexico-Canada Trade Agreement: Immediate or staged elimination of duties and barriers to trilateral "
+         "trade in goods originating in the United States, Mexico, and Canada.",
+    "S+": "U.S. - Mexico-Canada Trade Agreement: Designated for certain agricultural tariff rate quota (TRQs) goods, "
+          "agricultural staging goods, and textile tariff preference level (TPL) goods.",
+}
+USMCA = ("S", "S+")
+
+USMCA_NOTE = (
+    "A free entry under a special program is taken to be a USMCA claim for Canada and Mexico: a line with rate "
+    "provision 18 (articles claiming free entry under special programs) or 19 (free under a free rate of chapter "
+    "99, where a USMCA claim lands since the exemption heading is in chapter 99). That is close, because USMCA is "
+    "the only trade agreement open to the two partners, but not exact: the same codes hold civil aircraft (program "
+    "C) and free chapter 99 entries with no claim at all. Census also prints the program each line claimed, so the "
+    "figure used is the dollars entered free with USMCA's indicator S or S+, and the program-code figure is kept "
+    "beside it. Claims Customs later denies are still counted, as Census records the entry as filed.")
+
+FIELDNAMES = ["partner", "hs6", "program", "rate_provision", "kind", "value_usd", "dutiable_usd", "duty_usd"]
+
+
+class CensusError(http.FetchError):
+    """A monthly file could not be read as the layout says."""
+
+
+def monthly_url(year, month):
+    return MONTHLY_FILE % {"year": year, "yy": year % 100, "month": month}
+
+
+def fetch(year, month, cache):
+    """The path of one month's zip, downloaded once into cache (a directory) and kept there."""
+    path = cache / ("IMDB%02d%02d.ZIP" % (year % 100, month))
+    if not path.exists():
+        cache.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(http.get(monthly_url(year, month), timeout=1800, retries=2))
+    return path
+
+
+def detail_lines(archive):
+    """The lines of IMP_DETL.TXT in a monthly zip (a path or a file object), one at a time, as text."""
+    with zipfile.ZipFile(archive) as zipped:
+        name = next((n for n in zipped.namelist() if n.upper() == DETAIL), None)
+        if name is None:
+            raise CensusError("the monthly file has no %s" % DETAIL)
+        with zipped.open(name) as handle:
+            for raw in handle:
+                yield raw.decode("latin-1").rstrip("\r\n")
+
+
+def field(line, name):
+    first, last = FIELDS[name]
+    return line[first - 1:last].strip()
+
+
+def program(subcode):
+    """The program indicator as PROGRAMS_PAGE prints it: '00' and '0 ' are '0', 'S ' is 'S'."""
+    code = subcode.strip()
+    return code.lstrip("0") or "0" if code.isdigit() else code
+
+
+def detail(lines, partners=PARTNERS):
+    """[{partner, commodity, program, rate_provision, year, month, value_usd, dutiable_usd, duty_usd}] of the lines
+    of IMP_DETL.TXT whose country is one of partners ({iso3: Census code}). The values are the year's to date, in
+    whole dollars. A short line, or a rate provision or program the lists do not define, raises CensusError: the
+    layout has changed and nothing should be guessed."""
+    by_country = {code: iso3 for iso3, code in partners.items()}
+    out = []
+    for number, line in enumerate(lines, 1):
+        cty = field(line, "cty_code") if line.strip() else None
+        if cty not in by_country:
+            continue
+        if len(line) < FIELDS["cal_dut_yr"][1]:
+            raise CensusError("line %d of %s has %d characters, fewer than the layout" % (number, DETAIL, len(line)))
+        provision, claimed = field(line, "rate_prov"), program(line[14:16])
+        if provision not in RATE_PROVISIONS:
+            raise CensusError("line %d has rate provision %r, which Census's list does not define" % (number, provision))
+        if claimed not in PROGRAMS:
+            raise CensusError("line %d has program %r, which is not in PROGRAMS" % (number, claimed))
+        out.append({"partner": by_country[cty], "commodity": field(line, "commodity"), "program": claimed,
+                    "rate_provision": provision, "year": int(field(line, "year")), "month": int(field(line, "month")),
+                    "value_usd": int(field(line, "con_val_yr")), "dutiable_usd": int(field(line, "dut_val_yr")),
+                    "duty_usd": int(field(line, "cal_dut_yr"))})
+    return out
+
+
+def by_code(rows):
+    """{(partner, hs6, program, rate provision): {value_usd, dutiable_usd, duty_usd}}: detail rows added up over
+    10-digit lines and districts. Every row must be of one year and month."""
+    months = {(r["year"], r["month"]) for r in rows}
+    if len(months) > 1:
+        raise CensusError("the rows are of more than one month: %s" % sorted(months))
+    out = {}
+    for r in rows:
+        key = (r["partner"], r["commodity"][:6], r["program"], r["rate_provision"])
+        sums = out.setdefault(key, {"value_usd": 0, "dutiable_usd": 0, "duty_usd": 0})
+        for name in sums:
+            sums[name] += r[name]
+    return out
+
+
+def period(later, earlier=None):
+    """[row of FIELDNAMES] for the months after `earlier` up to `later` (both by_code of one year's files, to date):
+    later less earlier, key by key. earlier=None keeps the year to date of `later`. A key whose value is 0 in the
+    period is dropped; a negative value (a revision between the two files) is kept as it is, so that the sums over
+    a code stay those of Census. Sorted by partner, code, program and rate provision."""
+    earlier = earlier or {}
+    rows = []
+    for key in sorted(set(later) | set(earlier)):
+        now, before = later.get(key, {}), earlier.get(key, {})
+        values = {name: now.get(name, 0) - before.get(name, 0) for name in ("value_usd", "dutiable_usd", "duty_usd")}
+        if not any(values.values()):
+            continue
+        partner, hs6, claimed, provision = key
+        rows.append(dict(partner=partner, hs6=hs6, program=claimed, rate_provision=provision,
+                         kind=RATE_PROVISIONS[provision][0], **values))
+    return rows
