@@ -240,6 +240,45 @@ partners are listed there as "not fetched yet": the full run has not been made. 
 `airflow standalone` ran the same tasks through the scheduler. On macOS its log servers print `SIGSEGV` lines
 (gunicorn workers after a fork); the tasks were not affected.
 
+**The full run, unattended, in Docker (`Dockerfile`, `airflow/Dockerfile`, `docker-compose.yml`).** At the pace
+measured above (78 calls in 15 minutes, about 11.5 seconds a call with the 5-second pause), the 224 partners not
+fetched yet are at least 224 x 13 = 2,912 calls, about nine hours before any refusal. That is a run for a machine
+left on overnight, so it is packaged as two images. The app image runs `python -m tariffatlas` as a user that is
+not root, with the pinned `requirements.txt` and a read-only copy of `data/`. The Airflow image adds
+`airflow/requirements.txt`, `warehouse/requirements.txt`, `spark/requirements.txt` and a Java 17 runtime, and runs
+`airflow standalone` with `airflow/dags` mounted, so after the fetch tasks, `merge`, `manifest` and `history`, the
+DAG's last task, `shares`, runs the Spark job of covered shares and ordinary rates. `data/` is mounted from the
+repository, so the results land where git sees them. Every Comtrade answer goes to a named volume
+(`comtrade-cache`); a container that stops mid-run loses nothing it got, and the next run asks only for the
+partners and batches still missing.
+
+```
+AIRFLOW_UID=$(id -u) docker compose up -d --build        # the app on :5000, Airflow on :8080
+docker compose exec airflow airflow dags trigger refresh_trade
+```
+
+`AIRFLOW_UID` is the owner of `data/` on the host, so the tasks can write there. Progress: open
+http://127.0.0.1:8080 (user `admin`; the password is in `docker compose logs airflow`, on the line
+"Password for user 'admin'", and kept in the `airflow-home` volume), then `refresh_trade` and its Grid view: one
+square per partner task, green when done, orange while waiting to retry, red when it gave up. The partners that
+never came in, each with the reason of its last try, are in `data/comtrade/gaps.csv` once `merge` has run. If the
+container stops, `docker compose up -d` starts it again, and triggering `refresh_trade` again costs no call for the
+partners already in the cache. The throttle pause and the retry waits are environment variables with the DAG's
+values as defaults: `TRADE_PAUSE` (5 s), `TRADE_RETRIES` (6), `TRADE_RETRY_DELAY` (120 s) and
+`TRADE_MAX_RETRY_DELAY` (1,800 s), for example `TRADE_PAUSE=8 docker compose up -d`; `TRADE_PARTNERS=FRA,ITA`
+limits the fetch. When the run is over, `docker compose build app && docker compose up -d app` puts the new data
+in the app.
+
+What has been run here, on an ARM Mac with Colima: both images build (the app image is 437 MB, the Airflow image
+2.44 GB); `scripts/smoke_test.py --base` passes against the app container and its healthcheck, which asks for the
+home page, turns healthy. With the existing answers copied into the cache volume and `TRADE_PARTNERS=CAN`, a run
+triggered in the Airflow container finished its five tasks in 25 seconds: Canada's 4,581 codes came from the
+cache with no new call, the merge wrote 34,502 rows for the nine partners and listed the other 225 in `gaps.csv`,
+and `shares` wrote 144 rows for nine partners, the same as the stored file. That run was then undone. The full run
+of 224 partners has not been made, with or without Docker, so the numbers below still come from nine partners.
+CI builds both images (no push), checks `docker compose config`, starts the app container and runs the smoke test
+against it.
+
 **Covered shares for every partner, with Spark (`tariffatlas/spark/covered_shares.py`).** The trade by code becomes
 a covered share per partner and WITS product group: the part of the group's imports that no list of notes 50 and 52
 for the partner's country-wide heading takes out (worked by hand in
@@ -288,7 +327,7 @@ flowchart LR
     W[WITS tariffs] ; H[USITC HTS ch. 1-97 and 99, notes 50 and 52] ; F[Federal Register] ; B[World Bank] ; I[IMF IMTS] ; K[French returns] ; C[UN Comtrade by code] ; U[USMCA Annexes 4-A and 4-B]
   end
   W & H & F & B & I & K & U --> R["scripts/refresh.py<br>tariffatlas/sources/"]
-  C --> AF["airflow/dags/refresh_trade.py<br>trade_refresh.py<br>one retrying task per partner"]
+  C --> AF["airflow/dags/refresh_trade.py<br>trade_refresh.py<br>one retrying task per partner<br>Docker, cache volume"]
   AF --> D
   D --> SP["spark/covered_shares.py<br>spark/ordinary_rates.py<br>PySpark, local mode<br>covered share and ordinary rate by group"]
   SP --> D
@@ -517,6 +556,10 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 Then open http://127.0.0.1:5000. No key and no account are needed. Everything except the News tab works offline. If
 port 5000 is taken, add `--port 5050`.
 
+Or in Docker: `docker build -t tariff-atlas-app . && docker run --rm -p 5000:5000 tariff-atlas-app`, then the same
+address. `docker compose up -d --build` starts it beside Airflow for the trade refresh (see Approach, "The full run,
+unattended, in Docker").
+
 Tests: `.venv/bin/python -m pytest`. The dbt and Tableau extract tests (`tests/test_warehouse.py`, `tests/test_tableau.py`) need
 `.venv/bin/pip install -r warehouse/requirements.txt`, the Airflow tests (`tests/test_airflow_dag.py`)
 `-r airflow/requirements.txt` and the Spark tests (`tests/test_covered_shares.py`, `tests/test_ordinary_rates.py`) `-r spark/requirements.txt` and
@@ -672,7 +715,8 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 1. Find the share of Canadian and Mexican imports entered under USMCA, now the widest range left in their scenarios,
-   and run the trade DAG for all 234 partners, then the Spark job, so that their scenarios use the exemption lists too.
+   and make the full run of the trade DAG for the 224 partners left, then the Spark job (both now run unattended in
+   Docker and resume from the cache), so that their scenarios use the exemption lists too.
 2. Store the 2025 duties by product and month and run the every-origin model on them, so it can be judged fairly
    against the recorded 2024 to 2025 imports instead of today's duties.
 3. Read the appendices of review results that list the companies not examined one by one, so that their deposit

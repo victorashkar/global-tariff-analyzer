@@ -59,6 +59,10 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    export an Excel workbook (`customs/workbook.py`) and a PowerPoint brief (`customs/deck.py`) from the same
    computed entry. The map is vendored D3, so
    nothing is loaded from the internet except the News tab.
+8. Docker: `Dockerfile` (the app, non-root, a read-only copy of `data/`) and `airflow/Dockerfile` (Airflow
+   standalone, dbt, PySpark and Java 17), started together by `docker-compose.yml`, whose named volume holds the
+   per-call Comtrade cache so that the hours-long trade run can stop and resume. The DAG reads its pause and retry
+   waits from `TRADE_*` environment variables, with its own values as defaults.
 
 ## Interface
 

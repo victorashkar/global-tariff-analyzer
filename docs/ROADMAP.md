@@ -7,8 +7,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - The share of Canadian and Mexican imports entered under USMCA. Heading 9903.05.93 (and 9903.05.94 for Mexico) frees
   those goods by a condition, not a list, so it is now the widest range left in their scenarios.
 - The full run of the trade DAG: US imports by code from the 224 partners not fetched yet, then the Spark job, so
-  that their scenarios and diversion pages use the exemption lists instead of the coverage assumption. The DAG and
-  the job are there; the run takes hours because of the throttle.
+  that their scenarios and diversion pages use the exemption lists instead of the coverage assumption. The DAG,
+  the job and the Docker setup that runs them unattended and resumes from the cache are there (see Done); the run
+  itself, about nine hours at the measured pace, has not been made.
 - The annexes of long Federal Register documents, now cut at 24,000 characters.
 - Bound rates by the 16 WITS product groups and a trade-weighted bound average. The public source gives simple
   averages for three groups only; finer bindings need the WTO's tariff data by line.
@@ -51,6 +52,12 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+The trade DAG unattended in Docker: an app image (non-root, pinned requirements, read-only `data/`, a healthcheck
+on the home page) and an Airflow image (Airflow, dbt, PySpark, Java 17) whose DAG now ends with the Spark job
+(`shares`), started by `docker-compose.yml` with a named volume for the per-call Comtrade cache. The pause and
+retry waits come from `TRADE_*` environment variables with the DAG's values as defaults. CI builds both images,
+validates the compose file and runs the smoke test against the app container; a test runs the refresh twice over
+one cache and checks that the second run asks only for the partner that failed.
 The dated history as a Tableau extract: four dbt models (`warehouse/models/marts/tableau/`) give a star schema, a
 fact of WITS averages, bound rates and overhang by reporter, partner, group and refresh date with dimensions of
 country, product group and refresh (headings added and ended), written into `data/tableau/tariff_history.hyper` with
