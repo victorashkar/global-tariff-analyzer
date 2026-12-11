@@ -1,0 +1,12 @@
+version: 2
+
+seeds:
+  - name: wits_groups
+    description: >
+      The 16 WITS product groups by HS chapter, the same rows as the table wits_group of
+      tariffatlas/sql/schema.sql (a test holds the two together).
+    config:
+      column_types: {first_chapter: varchar, last_chapter: varchar, product_group: varchar}
+    columns:
+      - name: product_group
+        data_tests: [unique, not_null]

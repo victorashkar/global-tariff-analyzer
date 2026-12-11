@@ -74,3 +74,38 @@ models:
       - name: mfn_simple
         data_tests:
           - within_range: {arguments: {low: 0, high: 1000}}
+  - name: stg_lists
+    columns:
+      - name: list_key
+        data_tests: [unique, not_null]
+      - name: heading
+        data_tests:
+          - unique
+          - not_null
+          - relationships: {arguments: {to: ref('stg_headings'), field: htsno}}
+  - name: stg_list_codes
+    description: One row per heading and code; the test unique_together holds the codes unique per heading.
+    data_tests:
+      - unique_together: {arguments: {columns: [heading, hts_prefix]}}
+    columns:
+      - name: heading
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_lists'), field: heading}}
+      - name: digits
+        data_tests:
+          - accepted_values: {arguments: {values: [4, 6, 8, 10], quote: false}}
+  - name: stg_code_trade
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, hs6]}}
+    columns:
+      - name: hs6
+        data_tests: [not_null]
+      - name: value_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1.0e13}}
+  - name: stg_tariff_lines
+    columns:
+      - name: code
+        data_tests: [unique, not_null]

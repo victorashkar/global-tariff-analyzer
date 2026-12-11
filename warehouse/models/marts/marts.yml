@@ -47,3 +47,31 @@ models:
         description: Percentage points of room between the bound and the applied average; blank unless fully bound.
         data_tests:
           - within_range: {arguments: {low: 0, high: 1000}}
+  - name: scenario_list_coverage
+    description: >
+      Per product-list heading, partner and WITS product group: the partner's US imports, the dollars whose codes
+      the heading's list names and their share, with the heading's rate and status. Kept as
+      data/history/scenario_list_coverage.csv with the date of its inputs (as_of).
+    data_tests:
+      - unique_together: {arguments: {columns: [as_of, heading, partner, product_group]}}
+    columns:
+      - name: as_of
+        data_tests: [not_null]
+      - name: heading
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_lists'), field: heading}}
+      - name: imports_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1.0e13}}
+      - name: covered_usd
+        description: Dollars on the list; never above the group's imports.
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1.0e13}}
+          - not_above: {arguments: {ceiling: imports_usd}}
+      - name: covered_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
