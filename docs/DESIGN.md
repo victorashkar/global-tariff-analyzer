@@ -64,6 +64,10 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    AVEs. Each job reads and writes under `--base` (`data/` locally); `databricks.yml` and `resources/` run the three as
    one Databricks job of three tasks on a job cluster over a Unity Catalog volume (written, never deployed). The app
    reads the CSVs.
+   `infra/` is Terraform for both: the Snowflake database with one schema per dbt layer (RAW, STAGING, MARTS), an
+   XSMALL warehouse that suspends after 60 seconds under a monthly credit monitor, the stage and file formats, three
+   roles with the least privileges (LOADER, TRANSFORMER for dbt, READER for dashboards, select on MARTS only), and
+   the same Databricks job checked out from git. Validated and planned against mocked providers in CI, never applied.
 7. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports; the shipment pages also
    export an Excel workbook (`customs/workbook.py`) and a PowerPoint brief (`customs/deck.py`) from the same
    computed entry. The map is vendored D3, so

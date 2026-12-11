@@ -2,7 +2,10 @@ version: 2
 
 sources:
   - name: stored
-    description: The files scripts/refresh.py writes under data/. DuckDB reads them where they are; nothing is copied.
+    description: >
+      The files scripts/refresh.py writes under data/. DuckDB reads them where they are; nothing is copied. On
+      Snowflake they are tables of schema raw, copied from the stage by load_stored_files.
+    schema: "{{ var('snowflake_raw_schema') }}"
     tables:
       - name: manifest
         description: data/manifest.json, one entry per dataset with the date it was retrieved.

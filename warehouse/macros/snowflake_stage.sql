@@ -1,24 +1,25 @@
 {#- Building the warehouse on Snowflake (target `snowflake` in profiles.yml). Written from Snowflake's
     documentation and compiled in CI with dummy credentials; never run against a Snowflake account.
 
-    DuckDB reads the stored files where they lie (the external_location of models/staging/sources.yml). Snowflake
-    cannot read a laptop's disk, so the files go to an internal stage first, in the same folders as under data/:
+    infra/ (Terraform) creates the database, the schemas raw, staging and marts, the internal stage
+    raw.tariff_files, the file formats raw.tariff_csv and raw.tariff_json and the roles LOADER, TRANSFORMER and
+    READER. DuckDB reads the stored files where they lie (the external_location of models/staging/sources.yml).
+    Snowflake cannot read a laptop's disk, so the files go to the stage first, in the same folders as under data/:
 
-        create stage <database>.stored.tariff_files;
-        put file://data/manifest.json @stored.tariff_files/ auto_compress = false;
-        put file://data/hts/*.json* @stored.tariff_files/hts/ auto_compress = false;
+        put file://data/manifest.json @raw.tariff_files/ auto_compress = false;
+        put file://data/hts/*.json* @raw.tariff_files/hts/ auto_compress = false;
         ... (each file of snowflake_stored_files below, and data/history/*.csv to history/)
 
     Then, in order:
 
-        dbt run-operation load_stored_files --target snowflake   tables of schema `stored` from the stage
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_stored_files --target snowflake   tables of schema raw
         dbt run-operation restore_history --target snowflake     the snapshot tables from history/*.csv
-        dbt build --target snowflake
+        dbt build --target snowflake                             (both as TRANSFORMER, the profile's default)
 
-    The stage is the var snowflake_stage (dbt_project.yml). -#}
+    The stage is the var snowflake_stage and the schema of the loaded files snowflake_raw_schema (dbt_project.yml). -#}
 
 
-{#- Each stored file the sources read: its table in schema `stored`, its path in the stage, and its columns.
+{#- Each stored file the sources read: its table in schema raw, its path in the stage, and its columns.
     JSON files are copied by column name (MATCH_BY_COLUMN_NAME), CSV files by position, so a CSV's columns are
     listed in the order of its header (tests/test_snowflake_target.py checks them against the files). -#}
 {% macro snowflake_stored_files() %}
@@ -59,17 +60,12 @@
 {% macro snowflake_column(name) -%}{{ '"' ~ name ~ '"' if name == 'group' else name }}{%- endmacro %}
 
 
-{#- The file formats, shared by the stored files and the history. Empty CSV fields stay '' (as DuckDB's
-    all_varchar reads them, the models test for ''), and only a quoted field may hold a comma. -#}
-{% macro snowflake_file_formats() %}
-    {{ return([
-        'create schema if not exists ' ~ target.database ~ '.stored',
-        "create or replace file format " ~ target.database ~ ".stored.tariff_csv type = csv skip_header = 1 "
-            ~ "field_optionally_enclosed_by = '\"' empty_field_as_null = false null_if = () encoding = 'UTF8'",
-        "create or replace file format " ~ target.database ~ ".stored.tariff_json type = json "
-            ~ "strip_outer_array = true"
-    ]) }}
-{% endmacro %}
+{#- The file format of one kind of file (csv or json), created by infra/snowflake.tf: CSV files skip their header,
+    keep empty fields as '' (as DuckDB's all_varchar reads them, the models test for '') and only a quoted field
+    may hold a comma; JSON files are read as one row per element of the outer array. -#}
+{% macro snowflake_file_format(format) -%}
+    {{ target.database }}.{{ var('snowflake_raw_schema') }}.tariff_{{ format }}
+{%- endmacro %}
 
 
 {#- The COPY INTO of one file into a new table. columns: a list (CSV, by position, all text) or a mapping of
@@ -85,7 +81,7 @@
     {{ return([
         'create or replace table ' ~ table ~ ' (' ~ defined | join(', ') ~ ')',
         'copy into ' ~ table ~ ' from ' ~ snowflake_stage_path(path)
-            ~ " file_format = (format_name = '" ~ target.database ~ ".stored.tariff_" ~ format ~ "')"
+            ~ " file_format = (format_name = '" ~ snowflake_file_format(format) ~ "')"
             ~ by_name ~ ' on_error = abort_statement'
     ]) }}
 {% endmacro %}
@@ -93,10 +89,10 @@
 
 {#- Every statement load_stored_files runs, in order. -#}
 {% macro snowflake_load_statements() %}
-    {%- set statements = snowflake_file_formats() -%}
+    {%- set statements = [] -%}
     {%- for file in snowflake_stored_files() -%}
-        {%- for sql in snowflake_copy_into(target.database ~ '.stored.' ~ file.table, file.path, file.format,
-                                           file.columns) -%}
+        {%- set table = target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.' ~ file.table -%}
+        {%- for sql in snowflake_copy_into(table, file.path, file.format, file.columns) -%}
             {%- do statements.append(sql) -%}
         {%- endfor -%}
     {%- endfor -%}
@@ -131,8 +127,7 @@
 {#- The Snowflake twin of duckdb__restore_history (macros/history_files.sql): each data/history/ CSV in the stage
     is copied with COPY INTO into a text table, and the snapshot table is built from it by the same history_select. -#}
 {% macro snowflake__restore_history() %}
-    {%- set dates = refresh_dates(target.database ~ '.stored.manifest') -%}
-    {%- for sql in snowflake_file_formats() -%}{% do run_query(sql) %}{%- endfor -%}
+    {%- set dates = refresh_dates(target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.manifest') -%}
     {%- for table, spec in history_tables().items() -%}
         {%- set path = 'history/' ~ spec.file -%}
         {%- if run_query('list ' ~ snowflake_stage_path(path)).rows | length == 0 -%}

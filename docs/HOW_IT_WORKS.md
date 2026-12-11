@@ -1307,6 +1307,26 @@ compiles every model for Snowflake with dummy credentials and checks that no Duc
 are loaded into Snowflake from a stage with COPY INTO (`warehouse/macros/snowflake_stage.sql`). None of this has run
 against a Snowflake account.
 
+**Setting up the same Snowflake and Databricks every time: Terraform.** Before dbt can build anything on Snowflake,
+someone has to create a database, a warehouse (the computer that runs the queries, paid by the hour it runs), a place
+to upload the files, and the accounts' permissions. Clicked together by hand, two teams end up with two different
+setups, and the easy shortcut is to give everyone every right, so a dashboard user could delete a table. `infra/`
+writes the setup down as Terraform, a file that a tool reads to create exactly those objects, and creates them again
+the same way anywhere.
+
+Think of three keys. `LOADER` may only put the stored files into the first room (`RAW`). `TRANSFORMER`, the key dbt
+uses, may read that room and build tables in the next two (`STAGING` for cleaned data, `MARTS` for the finished
+tables). `READER`, the key Tableau and Power BI use, may only look at `MARTS`: it can select and nothing else. The
+warehouse is the smallest size (XSMALL, 1 credit per hour of running), switches itself off after 60 idle seconds, and a
+"resource monitor" switches it off for the rest of the month once 10 credits are used, so a forgotten query cannot run
+up a bill. The same file sets up the Databricks job: the three Spark steps in order on a small cluster (one worker by
+default; a variable changes it).
+
+A test reads the Terraform files and compares them with the dbt project: the rooms must be dbt's layers, the key and
+database names must be the ones dbt's profile uses, `READER` must have no right but select and usage, and the job's
+three steps must be the bundle's. CI also asks Terraform to check the files and to plan them against pretend
+providers, which needs no account. Nothing was ever created on a real Snowflake account or Databricks workspace.
+
 ## 19. Questions to expect
 
 - *Why is each partner its own Airflow task?* Because the free Comtrade address refuses calls for minutes at a time.

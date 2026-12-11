@@ -203,8 +203,11 @@ CSV and JSON files, list functions, regular expressions, dates written in words,
 order) is in `warehouse/macros/portable.sql`, one macro per construct with a `duckdb__` and a `snowflake__` version
 picked by `adapter.dispatch`; the models call only the macros. `restore_history` dispatches the same way: the DuckDB
 version reads `data/history/*.csv` in place, the Snowflake version (`warehouse/macros/snowflake_stage.sql`) copies
-them from an internal stage with COPY INTO, and `load_stored_files` copies the files the sources read
-(`dbt run-operation show_snowflake_load` prints every statement without running it). What was run here: CI and
+them from an internal stage with COPY INTO, and `load_stored_files` copies the files the sources read into schema
+`raw` (`dbt run-operation show_snowflake_load` prints every statement without running it). On Snowflake each layer
+has its own schema, `raw`, `staging` (with the snapshots) and `marts` (`macros/schema_name.sql`; the DuckDB build
+keeps every model in `main` as before), and the profile's role, warehouse, database and schema default to the names
+`infra/` creates (below), so only the account, user and password come from the environment. What was run here: CI and
 `tests/test_snowflake_target.py` run `dbt compile --target snowflake` with dummy credentials and
 `--no-populate-cache --no-introspect`, so dbt renders every model, snapshot and test in Snowflake's SQL without
 connecting; the test checks that no compiled file holds a DuckDB-only function and that the COPY INTO columns match
@@ -368,6 +371,49 @@ unit) and 6,708 unit values (4,446 with an AVE) for the nine stored partners in 
 SQLite query `tariffatlas/sql/exempt_trade.sql` for Canada, Mexico and China to the dollar (they agree within half a
 cent for all nine), and another works a two-partner table by hand. Rerun it after the trade DAG fetches more partners.
 
+**The Snowflake objects and the Databricks job in Terraform (`infra/`; validated, never applied).** The Snowflake
+target and the Databricks job are only usable if a team can create the same objects with the least privileges every
+time. `infra/` is Terraform with two providers at exact versions (`Snowflake-Labs/snowflake` 1.0.5,
+`databricks/databricks` 1.147.1) whose checksums are in `infra/.terraform.lock.hcl`. It creates:
+
+| Object | Name | What for |
+|---|---|---|
+| Database and three schemas | `TARIFF_HISTORY`: `RAW`, `STAGING`, `MARTS` | the dbt layers: loaded files; staging models and snapshots; marts |
+| Warehouse | `TARIFF_WH`, XSMALL, suspends after 60 idle seconds, resumes on the next query | dbt and the dashboards' queries |
+| Resource monitor | `TARIFF_WH_MONITOR`, `monthly_credit_quota` credits a month (10 by default) | notifies at 80%, suspends the warehouse at 100%, and stops running queries at 110% |
+| Internal stage and file formats | `RAW.TARIFF_FILES`, `RAW.TARIFF_CSV`, `RAW.TARIFF_JSON` | a copy of `data/` and `data/history/`; the formats COPY INTO reads them with |
+| Role `LOADER` | usage on the warehouse, database and `RAW`, create table in `RAW`, read and write on the stage | `load_stored_files` |
+| Role `TRANSFORMER` | the same usage, select on the tables of `RAW`, read on the stage, create table and view in `STAGING` and `MARTS` | dbt (the profile's default role) |
+| Role `READER` | usage on the warehouse, database and `MARTS`, select on its tables and views (now and future) | Tableau and Power BI |
+| Databricks job | `tariffatlas trade by code`: the bundle's three tasks in order on one job cluster of `databricks_num_workers` workers (1) of `databricks_node_type_id` (`m5d.large`), Runtime 17.3, checked out from this repository | the same job as `databricks.yml`, for a team that keeps jobs in Terraform; use one or the other |
+
+No credential is in the configuration: each provider reads its own environment variables (`SNOWFLAKE_*` with
+`SNOWFLAKE_ROLE=ACCOUNTADMIN`, since only that role may create a resource monitor; `DATABRICKS_HOST` and
+`DATABRICKS_TOKEN`). Every variable has a description and a validation (a whole credit quota from 1 to 1,000, 1 to 8
+workers, a Runtime 17 or later, a base path under `/Volumes/`). The outputs are the names dbt's profile needs
+(`dbt_snowflake_env`, `dbt_vars`, `roles`, `schemas`) and the `--var` values of the bundle (`bundle_vars`). Users are
+granted the roles by hand, and the Unity Catalog volume the job reads and writes (`/Volumes/main/tariffatlas/data`
+by default) is not created here.
+
+What it costs at the default sizes, in the units each vendor bills: an XSMALL warehouse uses 1 Snowflake credit per
+hour it runs, billed by the second with at least 60 seconds each time it resumes, and the monitor suspends it once
+10 credits are used in a month and stops the queries still running at 11, so the warehouse spends at most about 11
+credits a month (a monitor acts shortly after a threshold is crossed, not to the second). The stage holds the 15
+files the load reads, 11.5 MB here, billed as storage. The database and roles cost nothing by themselves. The Databricks job costs only while it runs: a driver and one worker of m5d.large,
+billed in Databricks units at the Jobs Compute rate plus the cloud provider's price of two instances. The dollar
+price of a credit or a Databricks unit depends on the edition, cloud, region and contract, so none is given here; the
+job's run time on Databricks has never been measured (locally the three jobs take about 12 seconds, above).
+
+What was run here: `terraform fmt -check`, `terraform init -backend=false` and `terraform validate`, which download
+the providers and sign in nowhere, and `terraform test` (`infra/tests/plan.tftest.hcl`), which plans against mocked
+providers: the plan at the default sizes and with a bigger cluster, and four values the validations refuse. CI runs
+all four. `tests/test_infra.py` parses the `.tf` files and checks that the schemas are the dbt layers of
+`warehouse/dbt_project.yml`, that the role, warehouse and database are the defaults of `warehouse/profiles.yml`,
+that `READER` has no privilege but select and usage and none outside `MARTS`, that only `LOADER` writes to `RAW`, that
+the warehouse suspends within 60 seconds, and that the job's task keys, order, files and cluster defaults are those of
+`databricks.yml`. The configuration has never been applied: no Snowflake account and no Databricks workspace was
+used for this project, so whether either accepts every object and grant is untested.
+
 Two sets of made-up data are labelled synthetic wherever they appear: the sample of shipments
 (`scripts/make_synthetic_shipments.py`, stored in `data/synthetic`) and the returns that test the event study
 (`scripts/make_synthetic_returns.py`). The fee limits and the manual-entry surcharge are those of fiscal 2027,
@@ -429,6 +475,7 @@ under Results.
 | `spark/covered_shares.py`, `spark/ordinary_rates.py`, `spark/unit_values.py` | the PySpark jobs that write each partner's covered share, the simple and trade-weighted ordinary rate of its own goods by product group, and the ad valorem equivalents of its rates per unit; each takes `--base` |
 | `unit_rates.py` | the parts of a rate per unit (amount per kg, item, dozen or liter and a percentage) and which Comtrade unit may measure each |
 | `../databricks.yml`, `../resources/`, `../spark/jobs/` | the Databricks asset bundle: the three jobs as one job of three tasks on a job cluster (never deployed) |
+| `../infra/` | Terraform: the Snowflake database, schemas, warehouse, resource monitor, stage and roles, and the Databricks job (validated, never applied) |
 | `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, regional value content, the USMCA tariff shift with de minimis, which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
 | `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff |
@@ -630,8 +677,10 @@ Tests: `.venv/bin/python -m pytest`. The dbt and Tableau extract tests (`tests/t
 `-r warehouse/requirements-snowflake.txt` as well, the Airflow tests (`tests/test_airflow_dag.py`)
 `-r airflow/requirements.txt` and the Spark and Databricks bundle tests (`tests/test_covered_shares.py`, `tests/test_ordinary_rates.py`,
 `tests/test_unit_values.py`, `tests/test_databricks_bundle.py`) `-r spark/requirements.txt` and
-Java 17 or 21 (`JAVA_HOME`); each is skipped without it, and CI installs all three (there, a Spark test without Java
-fails instead of skipping).
+Java 17 or 21 (`JAVA_HOME`), and the Terraform test (`tests/test_infra.py`) `-r infra/requirements.txt`; each is
+skipped without it, and CI installs them all (there, a Spark test without Java fails instead of skipping). With
+Terraform 1.7 or later: `cd infra && terraform init -backend=false && terraform validate && terraform test` (no
+account needed).
 
 Version: `.venv/bin/python -m tariffatlas --version` prints it; changes are listed in [CHANGELOG.md](CHANGELOG.md).
 

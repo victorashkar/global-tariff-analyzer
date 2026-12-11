@@ -1,0 +1,2 @@
+# Only tests/test_infra.py needs this: it parses the Terraform of infra/ to compare it with dbt and the bundle.
+python-hcl2==8.2.0

@@ -53,6 +53,12 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Terraform for the warehouse and the Spark job (`infra/`): the Snowflake database `TARIFF_HISTORY` with schemas
+`RAW`, `STAGING` and `MARTS` (the dbt layers, which the snowflake target now builds into), an XSMALL warehouse that
+suspends after 60 seconds under a monthly credit monitor, the stage and file formats of `data/`, the roles LOADER,
+TRANSFORMER and READER (select and usage on MARTS only), and the Databricks job of the bundle's three tasks on a
+cluster sized by variable. Providers pinned and locked, no credential in code; `terraform fmt`, `validate` and
+`test` (mocked providers) run in CI, and a Python test holds the names to dbt and the bundle. Never applied.
 Two lists at once: the dbt mart `list_pair_overlap` gives, per partner, WITS group and pair of live lists, the
 dollars on list A only, on B only and on both, compared unit by unit on the split of `int_list_units`, which
 `scenario_list_coverage` now reads too (its committed CSV rebuilt unchanged), with what a good on both pays read from
