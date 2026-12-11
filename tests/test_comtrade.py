@@ -41,3 +41,20 @@ def test_a_cached_answer_is_not_fetched_again(tmp_path, monkeypatch):
     for _ in range(2):
         found = comtrade.fetch("CAN", 2023, ["010121", "070999"], pause=0, log=lambda *a: None, cache=tmp_path)
     assert found == {"010121": 3798129.0, "070999": 8301967.0} and len(calls) == 1
+
+
+def test_each_code_keeps_its_net_weight_and_its_quantity_with_the_unit_code():
+    """Read off the stored answer by hand: horses (010121), 797 head counted as items (unit code 5, "u") and
+    48,389.854 kg (estimated by Comtrade); other vegetables (070999), 4,157,228 kg, reported in kilograms (unit code 8)."""
+    assert comtrade.records(ANSWER.read_text()) == [
+        {"hs6": "010121", "value_usd": 3798129.0, "net_wgt_kg": 48389.854, "qty": 797.0, "qty_unit_code": 5},
+        {"hs6": "070999", "value_usd": 8301967.0, "net_wgt_kg": 4157228.0, "qty": 4157228.0,
+         "qty_unit_code": 8}]
+    assert comtrade.QUANTITY_UNITS[5] == "u" and comtrade.QUANTITY_UNITS[8] == "kg"
+
+
+def test_a_code_without_weight_or_unit_keeps_them_unknown():
+    answer = json.loads(ANSWER.read_text())
+    answer["data"] = [dict(answer["data"][0], netWgt=None, qty=None, qtyUnitCode=None)]
+    assert comtrade.records(json.dumps(answer))[0] == {"hs6": "010121", "value_usd": 3798129.0, "net_wgt_kg": None,
+                                                        "qty": None, "qty_unit_code": -1}

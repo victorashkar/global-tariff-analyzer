@@ -16,8 +16,11 @@ from tariffatlas.sources import comtrade, http
 TESTS = Path(__file__).resolve().parent
 ANSWER = (TESTS / "data" / "comtrade_answer.json").read_text()
 AREAS = (TESTS / "data" / "comtrade_partner_areas.json").read_text()
-CANADA = [{"partner": "CAN", "year": "2023", "hs6": "010121", "value_usd": "3798129"},
-          {"partner": "CAN", "year": "2023", "hs6": "070999", "value_usd": "8301967"}]
+# The stored answer's two codes, with the net weight in kg and the quantity in Comtrade's unit (5 items, 8 kg).
+CANADA = [{"partner": "CAN", "year": "2023", "hs6": "010121", "value_usd": "3798129", "net_wgt_kg": "48389.854",
+           "qty": "797", "qty_unit_code": "5"},
+          {"partner": "CAN", "year": "2023", "hs6": "070999", "value_usd": "8301967", "net_wgt_kg": "4157228",
+           "qty": "4157228", "qty_unit_code": "8"}]
 THROTTLED = "https://comtradeapi.un.org/... could not be read (HTTP 429)"
 
 

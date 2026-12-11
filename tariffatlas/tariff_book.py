@@ -265,10 +265,16 @@ class TariffBook:
                                         [(row["heading"], lifted) for row in rows for lifted in row["lifts"]])
 
     def add_trade(self, rows):
-        """rows: {partner, year, hs6, value_usd}."""
+        """rows: {partner, year, hs6, value_usd} and, when Comtrade gave them, net_wgt_kg, qty and qty_unit_code
+        (a blank or missing one is NULL)."""
+        def amount(row, key, kind):
+            value = row.get(key)
+            return None if value is None or value == "" else kind(value)
         with self.lock, self.connection:
             self.connection.executemany(
-                "INSERT INTO code_trade VALUES (:partner, :year, :hs6, :value_usd)", rows)
+                "INSERT INTO code_trade VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [(r["partner"], r["year"], r["hs6"], r["value_usd"], amount(r, "net_wgt_kg", float),
+                  amount(r, "qty", float), amount(r, "qty_unit_code", int)) for r in rows])
 
     def add_orders(self, orders):
         """orders from sources.adcvd.parse."""

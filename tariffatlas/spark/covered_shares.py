@@ -26,6 +26,7 @@ Spark runs inside this process with `local[*]` (no cluster, no account). It need
 import csv
 import os
 import sys
+from pathlib import Path
 
 from ..paths import DATA
 
@@ -99,20 +100,26 @@ def covered_shares(trade, headings, lists, subheadings, groups):
             .select(*FIELDS))
 
 
+TRADE_SCHEMA = ("partner string, year int, hs6 string, value_usd double, net_wgt_kg double, qty double, "
+                "qty_unit_code int")
+
+
+def read_trade(spark, folder=TRADE):
+    """Every partner file of `folder` as one DataFrame of TRADE_SCHEMA (trade_refresh.FIELDS): the value, the
+    net weight in kg and the quantity in Comtrade's unit; a blank weight or quantity is NULL."""
+    files = sorted(str(p) for p in Path(folder).glob("*.csv"))
+    return spark.read.csv(files, header=True, schema=TRADE_SCHEMA)
+
+
 def inputs(spark, store, folder=TRADE):
     """(trade, headings, lists, subheadings, groups) DataFrames from the stored files and the tariff book.
 
     Each partner is measured against its country-wide heading (analysis.default_heading); a partner with
     none is left out, since no duty reaches it."""
-    from pyspark.sql.types import DoubleType, IntegerType, StringType, StructField, StructType
-
     from .. import analysis
 
-    schema = StructType([StructField("partner", StringType()), StructField("year", IntegerType()),
-                         StructField("hs6", StringType()), StructField("value_usd", DoubleType())])
-    files = sorted(str(p) for p in folder.glob("*.csv"))
-    trade = spark.read.csv(files, header=True, schema=schema)
-    partners = [p.stem for p in folder.glob("*.csv")]
+    trade = read_trade(spark, folder).select("partner", "year", "hs6", "value_usd")
+    partners = [p.stem for p in Path(folder).glob("*.csv")]
     found = {iso3: analysis.default_heading(store, iso3) for iso3 in partners}
     headings = spark.createDataFrame([(iso3, h["htsno"]) for iso3, h in sorted(found.items()) if h],
                                      "partner string, heading string")

@@ -3,7 +3,9 @@
 The preview needs no key and returns at most 500 records a call, so the codes are asked for in
 batches. The US reports imports at customs value; `primaryValue` is that figure in dollars.
 Only the totals are kept: all customs procedures (C00), all modes of transport (0), no second
-partner (0).
+partner (0). With each code's value the answer gives its net weight in kilograms (`netWgt`, which Comtrade
+sometimes estimates) and a quantity (`qty`) in the unit its `qtyUnitCode` names (QUANTITY_UNITS); both are kept,
+because a rate per kilogram or per item needs them to become a percentage (tariffatlas/spark/unit_values.py).
 """
 import hashlib
 import json
@@ -56,13 +58,26 @@ def partner_codes(reference, registry):
     return out
 
 
+# Comtrade's quantity units (reference/QuantityUnits.json), the ones US imports are reported in. The quantity of a
+# code is in one unit; the net weight is always in kilograms.
+QUANTITY_UNITS = {-1: "N/A", 2: "m²", 3: "1000 kWh", 4: "m", 5: "u", 6: "2u", 7: "l", 8: "kg", 9: "1000u",
+                  10: "U (jeu/pack)", 11: "12u", 12: "m³", 13: "carat"}
+UNITS_REFERENCE = "https://comtradeapi.un.org/files/v1/app/reference/QuantityUnits.json"
+
+
 def url(partner, year, codes):
     return "%s?reporterCode=%d&period=%d&partnerCode=%d&flowCode=M&cmdCode=%s" % (
         PREVIEW, USA, year, partner, ",".join(codes))
 
 
-def parse(text):
-    """[(hs6, value in dollars)] of one answer; FetchError when the API refused."""
+def _amount(value):
+    """A quantity or weight as a float, None when Comtrade gives none."""
+    return None if value is None else float(value)
+
+
+def records(text):
+    """[{hs6, value_usd, net_wgt_kg, qty, qty_unit_code}] of one answer, totals only; FetchError when the API
+    refused. A missing weight or quantity is None; qty_unit_code is -1 when Comtrade has no unit for the code."""
     answer = json.loads(text)
     if "data" not in answer:
         raise http.FetchError("Comtrade answered without data: %s" % (answer.get("message") or answer))
@@ -70,8 +85,16 @@ def parse(text):
     for row in answer["data"]:
         if (row.get("customsCode") in ("C00", None) and row.get("motCode") in (0, None)
                 and row.get("partner2Code") in (0, None) and len(str(row["cmdCode"])) == 6):
-            out.append((str(row["cmdCode"]), float(row["primaryValue"])))
+            unit = row.get("qtyUnitCode")
+            out.append({"hs6": str(row["cmdCode"]), "value_usd": float(row["primaryValue"]),
+                        "net_wgt_kg": _amount(row.get("netWgt")), "qty": _amount(row.get("qty")),
+                        "qty_unit_code": -1 if unit is None else int(unit)})
     return out
+
+
+def parse(text):
+    """[(hs6, value in dollars)] of one answer; FetchError when the API refused."""
+    return [(r["hs6"], r["value_usd"]) for r in records(text)]
 
 
 def _answer(address, cache, pause, waits, log):
@@ -96,19 +119,26 @@ def _answer(address, cache, pause, waits, log):
     return text
 
 
-def fetch(iso3, year, codes, pause=5.0, log=print, cache=None, waits=(60, 120, 300, 600, 900, 900, 900),
-          partner=None):
-    """{hs6: dollars} of US imports from one partner, asking for `codes` in batches. `partner` is its
+def fetch_records(iso3, year, codes, pause=5.0, log=print, cache=None,
+                  waits=(60, 120, 300, 600, 900, 900, 900), partner=None):
+    """{hs6: record of `records`} of US imports from one partner, asking for `codes` in batches. `partner` is its
     Comtrade code (default: PARTNERS). A batch that reaches the preview's 500-record limit is asked again in halves."""
     found, partner = {}, partner or PARTNERS[iso3]
     pending = [sorted(codes)[i:i + BATCH] for i in range(0, len(codes), BATCH)]
     while pending:
         batch = pending.pop(0)
-        rows = parse(_answer(url(partner, year, batch), cache, pause, waits, log))
+        rows = records(_answer(url(partner, year, batch), cache, pause, waits, log))
         if len(rows) >= LIMIT:
             half = len(batch) // 2
             pending[:0] = [batch[:half], batch[half:]]
             continue
-        found.update(rows)
+        found.update((r["hs6"], r) for r in rows)
         log("  %s %d: %s to %s, %d with trade" % (iso3, year, batch[0], batch[-1], len(rows)))
     return found
+
+
+def fetch(iso3, year, codes, pause=5.0, log=print, cache=None, waits=(60, 120, 300, 600, 900, 900, 900),
+          partner=None):
+    """{hs6: dollars} of US imports from one partner (see fetch_records)."""
+    return {hs6: r["value_usd"] for hs6, r in
+            fetch_records(iso3, year, codes, pause, log, cache, waits, partner).items()}

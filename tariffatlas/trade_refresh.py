@@ -34,7 +34,9 @@ PAUSE = 5.0
 ENVIRONMENT = {"TRADE_PAUSE": ("pause", float, PAUSE), "TRADE_RETRIES": ("retries", int, RETRIES),
                "TRADE_RETRY_DELAY": ("retry_delay", int, RETRY_DELAY),
                "TRADE_MAX_RETRY_DELAY": ("max_retry_delay", int, MAX_RETRY_DELAY)}
-FIELDS = ["partner", "year", "hs6", "value_usd"]
+# The value in dollars, the net weight in kilograms and the quantity in the unit Comtrade's code names
+# (comtrade.QUANTITY_UNITS); a weight or quantity Comtrade does not give is left blank.
+FIELDS = ["partner", "year", "hs6", "value_usd", "net_wgt_kg", "qty", "qty_unit_code"]
 GAP_FIELDS = ["partner", "partner_code", "reason"]
 
 
@@ -107,13 +109,14 @@ def fetch_partner(iso3, code, data, year=YEAR, codes=None, cache=None, pause=PAU
     try:
         if code is None:
             raise http.FetchError("Comtrade's reference list has no current partner code for %s" % iso3)
-        found = comtrade.fetch(iso3, year, codes, pause=pause, log=log, cache=cache, waits=(), partner=code)
+        found = comtrade.fetch_records(iso3, year, codes, pause=pause, log=log, cache=cache, waits=(), partner=code)
     except http.FetchError as exc:
         message = str(exc)
         _note(data, iso3).write_text(message + "\n", encoding="utf-8")
         raise (Refused if is_throttle(message) else Unusable)(message) from exc
-    rows = [{"partner": iso3, "year": year, "hs6": hs6, "value_usd": "%.0f" % value}
-            for hs6, value in sorted(found.items())]
+    rows = [{"partner": iso3, "year": year, "hs6": hs6, "value_usd": "%.0f" % r["value_usd"],
+             "net_wgt_kg": _amount(r["net_wgt_kg"]), "qty": _amount(r["qty"]), "qty_unit_code": r["qty_unit_code"]}
+            for hs6, r in sorted(found.items())]
     partial = folder / ("%s.csv.partial" % iso3)
     _write(partial, rows, FIELDS)
     os.replace(partial, folder / ("%s.csv" % iso3))
@@ -191,6 +194,11 @@ def refresh(data, cache=None, year=YEAR, only=None, sleep=time.sleep, pause=PAUS
             log("  %s left out: %s" % (iso3, exc))
     rows, got, gaps = merge(data, asked, year)
     return record_manifest(data, asked, got, gaps, rows, len(codes), year)
+
+
+def _amount(value):
+    """A weight or quantity as written: at most three decimals, no trailing zeros, blank when unknown."""
+    return "" if value is None else ("%.3f" % value).rstrip("0").rstrip(".")
 
 
 def _read(path):

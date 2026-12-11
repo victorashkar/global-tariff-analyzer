@@ -60,12 +60,16 @@ CREATE TABLE exemption_lifts (
     PRIMARY KEY (heading, lifts)
 );
 
--- US imports by 6-digit HS code from one partner in one year (UN Comtrade, as the US reports them).
+-- US imports by 6-digit HS code from one partner in one year (UN Comtrade, as the US reports them), with the
+-- net weight in kilograms and the quantity in the unit of Comtrade's code (5 items, 7 liters, 8 kg, ...).
 CREATE TABLE code_trade (
-    partner    TEXT NOT NULL,               -- iso3
-    year       INTEGER NOT NULL,
-    hs6        TEXT NOT NULL,
-    value_usd  REAL NOT NULL,
+    partner        TEXT NOT NULL,           -- iso3
+    year           INTEGER NOT NULL,
+    hs6            TEXT NOT NULL,
+    value_usd      REAL NOT NULL,
+    net_wgt_kg     REAL,                    -- NULL when Comtrade gives none
+    qty            REAL,
+    qty_unit_code  INTEGER,                 -- comtrade.QUANTITY_UNITS; -1 when it has none
     PRIMARY KEY (partner, year, hs6)
 );
 
