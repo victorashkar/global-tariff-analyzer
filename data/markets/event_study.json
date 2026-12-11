@@ -4,6 +4,12 @@
   "ease": {
    "industries": {
     "BusEq": {
+     "adjusted_se": 0.31248991959789396,
+     "adjusted_t": 0.5955356680412993,
+     "calendar_days": 18,
+     "calendar_mean": 0.09304944651195184,
+     "calendar_se": 0.1362494589314478,
+     "calendar_t": 0.6829344295507881,
      "events": 9,
      "mean_car": 0.1860988930239037,
      "se": 0.312489919597894,
@@ -11,6 +17,12 @@
      "t": 0.5955356680412992
     },
     "Chems": {
+     "adjusted_se": 0.49539371964240575,
+     "adjusted_t": 0.6973549954560996,
+     "calendar_days": 18,
+     "calendar_mean": 0.17273264255510506,
+     "calendar_se": 0.22050575353069804,
+     "calendar_t": 0.7833475534735098,
      "events": 9,
      "mean_car": 0.34546528511021013,
      "se": 0.4953937196424057,
@@ -18,6 +30,12 @@
      "t": 0.6973549954560997
     },
     "Durbl": {
+     "adjusted_se": 0.7631866596480382,
+     "adjusted_t": -0.28827701399658556,
+     "calendar_days": 18,
+     "calendar_mean": -0.11000458568268251,
+     "calendar_se": 0.4942455007315309,
+     "calendar_t": -0.22257073765945293,
      "events": 9,
      "mean_car": -0.22000917136536488,
      "se": 0.7631866596480382,
@@ -25,6 +43,12 @@
      "t": -0.28827701399658556
     },
     "Enrgy": {
+     "adjusted_se": 0.6997555901055031,
+     "adjusted_t": 0.352693744004343,
+     "calendar_days": 18,
+     "calendar_mean": 0.12339970948113918,
+     "calendar_se": 0.3155541488624131,
+     "calendar_t": 0.39105716063629864,
      "events": 9,
      "mean_car": 0.2467994189622783,
      "se": 0.6997555901055031,
@@ -32,6 +56,12 @@
      "t": 0.352693744004343
     },
     "Hlth": {
+     "adjusted_se": 0.5553903613240581,
+     "adjusted_t": -0.26424256931005485,
+     "calendar_days": 18,
+     "calendar_mean": -0.0733788880231544,
+     "calendar_se": 0.23782377433296947,
+     "calendar_t": -0.3085431144508663,
      "events": 9,
      "mean_car": -0.14675777604630882,
      "se": 0.5553903613240581,
@@ -39,6 +69,12 @@
      "t": -0.26424256931005485
     },
     "Manuf": {
+     "adjusted_se": 0.22882377269736803,
+     "adjusted_t": 1.8360482607478965,
+     "calendar_days": 18,
+     "calendar_mean": 0.21006574493938726,
+     "calendar_se": 0.17099446767387624,
+     "calendar_t": 1.2284943939825497,
      "events": 9,
      "mean_car": 0.4201314898787746,
      "se": 0.228823772697368,
@@ -46,6 +82,12 @@
      "t": 1.8360482607478967
     },
     "Money": {
+     "adjusted_se": 0.3739328990499213,
+     "adjusted_t": -0.8098555092526873,
+     "calendar_days": 18,
+     "calendar_mean": -0.15141580919320383,
+     "calendar_se": 0.16876842980221463,
+     "calendar_t": -0.897180884900411,
      "events": 9,
      "mean_car": -0.3028316183864077,
      "se": 0.3739328990499213,
@@ -53,6 +95,12 @@
      "t": -0.8098555092526873
     },
     "NoDur": {
+     "adjusted_se": 0.43749839061261453,
+     "adjusted_t": -0.09919874892283169,
+     "calendar_days": 18,
+     "calendar_mean": -0.021699646502261898,
+     "calendar_se": 0.16789341534988952,
+     "calendar_t": -0.12924656072449225,
      "events": 9,
      "mean_car": -0.04339929300452369,
      "se": 0.4374983906126146,
@@ -60,6 +108,12 @@
      "t": -0.09919874892283168
     },
     "Other": {
+     "adjusted_se": 0.30459083865854797,
+     "adjusted_t": -0.6501681557188855,
+     "calendar_days": 18,
+     "calendar_mean": -0.09901763190974838,
+     "calendar_se": 0.12958596550026918,
+     "calendar_t": -0.7641076834785994,
      "events": 9,
      "mean_car": -0.19803526381949677,
      "se": 0.30459083865854797,
@@ -67,6 +121,12 @@
      "t": -0.6501681557188855
     },
     "Shops": {
+     "adjusted_se": 0.49956345365391597,
+     "adjusted_t": -0.487530084840579,
+     "calendar_days": 18,
+     "calendar_mean": -0.12177610647157315,
+     "calendar_se": 0.21445170574664207,
+     "calendar_t": -0.5678486260931965,
      "events": 9,
      "mean_car": -0.24355221294314633,
      "se": 0.499563453653916,
@@ -74,6 +134,12 @@
      "t": -0.48753008484057897
     },
     "Telcm": {
+     "adjusted_se": 0.512193302420976,
+     "adjusted_t": 0.3171740672557569,
+     "calendar_days": 18,
+     "calendar_mean": 0.08122721647500947,
+     "calendar_se": 0.19720056672452188,
+     "calendar_t": 0.41190153671555785,
      "events": 9,
      "mean_car": 0.1624544329500189,
      "se": 0.512193302420976,
@@ -81,6 +147,12 @@
      "t": 0.3171740672557569
     },
     "Utils": {
+     "adjusted_se": 0.3309294259454039,
+     "adjusted_t": -1.8098898764443316,
+     "calendar_days": 18,
+     "calendar_mean": -0.29947290891806033,
+     "calendar_se": 0.25969600895859585,
+     "calendar_t": -1.1531671592450474,
      "events": 9,
      "mean_car": -0.5989458178361207,
      "se": 0.3309294259454039,
@@ -89,6 +161,14 @@
     }
    },
    "outside_data": 0,
+   "overlap": {
+    "calendar_days": 18,
+    "event_days": 18,
+    "events": 9,
+    "events_sharing": 0,
+    "pairs_sharing": 0,
+    "shared_days": 0
+   },
    "used_days": [
     20250306,
     20250429,
@@ -99,11 +179,55 @@
     20251114,
     20251120,
     20260601
-   ]
+   ],
+   "windows": {
+    "20250306": [
+     20250306,
+     20250307
+    ],
+    "20250429": [
+     20250429,
+     20250430
+    ],
+    "20250512": [
+     20250512,
+     20250513
+    ],
+    "20250616": [
+     20250616,
+     20250617
+    ],
+    "20250904": [
+     20250904,
+     20250905
+    ],
+    "20251104": [
+     20251104,
+     20251105
+    ],
+    "20251114": [
+     20251114,
+     20251117
+    ],
+    "20251120": [
+     20251120,
+     20251121
+    ],
+    "20260601": [
+     20260601,
+     20260602
+    ]
+   }
   },
   "raise": {
    "industries": {
     "BusEq": {
+     "adjusted_se": 0.16625145075357756,
+     "adjusted_t": -0.10652392978233573,
+     "calendar_days": 34,
+     "calendar_mean": -0.008854878933142768,
+     "calendar_se": 0.07390818733548424,
+     "calendar_t": -0.11980917476637166,
      "events": 17,
      "mean_car": -0.017709757866285543,
      "se": 0.16625145075357753,
@@ -111,6 +235,12 @@
      "t": -0.10652392978233576
     },
     "Chems": {
+     "adjusted_se": 0.3136645744590824,
+     "adjusted_t": 0.5425868254937644,
+     "calendar_days": 34,
+     "calendar_mean": 0.08509513286280299,
+     "calendar_se": 0.17228565745319957,
+     "calendar_t": 0.4939188445556973,
      "events": 17,
      "mean_car": 0.170190265725606,
      "se": 0.3136645744590824,
@@ -118,6 +248,12 @@
      "t": 0.5425868254937644
     },
     "Durbl": {
+     "adjusted_se": 1.108756374232594,
+     "adjusted_t": -1.4943249900877535,
+     "calendar_days": 34,
+     "calendar_mean": -0.8284211789674273,
+     "calendar_se": 0.463001344733639,
+     "calendar_t": -1.7892414101821053,
      "events": 17,
      "mean_car": -1.6568423579348548,
      "se": 1.108756374232594,
@@ -125,6 +261,12 @@
      "t": -1.4943249900877535
     },
     "Enrgy": {
+     "adjusted_se": 0.5931517778612364,
+     "adjusted_t": 0.12000862911328526,
+     "calendar_days": 34,
+     "calendar_mean": 0.03559166585861746,
+     "calendar_se": 0.30461055449453384,
+     "calendar_t": 0.11684318003254265,
      "events": 17,
      "mean_car": 0.07118333171723489,
      "se": 0.5931517778612364,
@@ -132,6 +274,12 @@
      "t": 0.12000862911328526
     },
     "Hlth": {
+     "adjusted_se": 0.390350634524216,
+     "adjusted_t": -0.041460249640475545,
+     "calendar_days": 34,
+     "calendar_mean": -0.008092017377346026,
+     "calendar_se": 0.1689168510682985,
+     "calendar_t": -0.04790532931539295,
      "events": 17,
      "mean_car": -0.016184034754692028,
      "se": 0.390350634524216,
@@ -139,6 +287,12 @@
      "t": -0.041460249640475545
     },
     "Manuf": {
+     "adjusted_se": 0.3262412667809858,
+     "adjusted_t": -0.6361827233210329,
+     "calendar_days": 34,
+     "calendar_mean": -0.10377452878021562,
+     "calendar_se": 0.16718682284130587,
+     "calendar_t": -0.6207099759214795,
      "events": 17,
      "mean_car": -0.20754905756043118,
      "se": 0.3262412667809858,
@@ -146,6 +300,12 @@
      "t": -0.6361827233210329
     },
     "Money": {
+     "adjusted_se": 0.2085896209145362,
+     "adjusted_t": -0.7611635900824517,
+     "calendar_days": 34,
+     "calendar_mean": -0.07938541235462303,
+     "calendar_se": 0.1185329414764388,
+     "calendar_t": -0.6697329144607682,
      "events": 17,
      "mean_car": -0.15877082470924603,
      "se": 0.2085896209145362,
@@ -153,6 +313,12 @@
      "t": -0.7611635900824517
     },
     "NoDur": {
+     "adjusted_se": 0.3707502807991679,
+     "adjusted_t": 1.4720948076049052,
+     "calendar_days": 34,
+     "calendar_mean": 0.2728897816412578,
+     "calendar_se": 0.18794084260305197,
+     "calendar_t": 1.4519982876613238,
      "events": 17,
      "mean_car": 0.5457795632825156,
      "se": 0.37075028079916794,
@@ -160,6 +326,12 @@
      "t": 1.472094807604905
     },
     "Other": {
+     "adjusted_se": 0.16075817856507454,
+     "adjusted_t": 1.2252859573737227,
+     "calendar_days": 34,
+     "calendar_mean": 0.09848736936438161,
+     "calendar_se": 0.07639146894211603,
+     "calendar_t": 1.2892456543676136,
      "events": 17,
      "mean_car": 0.19697473872876323,
      "se": 0.16075817856507454,
@@ -167,6 +339,12 @@
      "t": 1.2252859573737227
     },
     "Shops": {
+     "adjusted_se": 0.23023881388216755,
+     "adjusted_t": 0.867597469254841,
+     "calendar_days": 34,
+     "calendar_mean": 0.09987730612420247,
+     "calendar_se": 0.11189183253222867,
+     "calendar_t": 0.8926237408385852,
      "events": 17,
      "mean_car": 0.19975461224840493,
      "se": 0.23023881388216758,
@@ -174,6 +352,12 @@
      "t": 0.8675974692548409
     },
     "Telcm": {
+     "adjusted_se": 0.703387997492256,
+     "adjusted_t": 1.12860389571524,
+     "calendar_days": 34,
+     "calendar_mean": 0.39692321708455086,
+     "calendar_se": 0.2785344748066266,
+     "calendar_t": 1.425041612389691,
      "events": 17,
      "mean_car": 0.7938464341691016,
      "se": 0.703387997492256,
@@ -181,6 +365,12 @@
      "t": 1.12860389571524
     },
     "Utils": {
+     "adjusted_se": 0.22479836150859484,
+     "adjusted_t": 0.4907122157173872,
+     "calendar_days": 34,
+     "calendar_mean": 0.05515565103276037,
+     "calendar_se": 0.11849997191976204,
+     "calendar_t": 0.4654486422166161,
      "events": 17,
      "mean_car": 0.11031130206552078,
      "se": 0.22479836150859484,
@@ -189,6 +379,14 @@
     }
    },
    "outside_data": 0,
+   "overlap": {
+    "calendar_days": 34,
+    "event_days": 34,
+    "events": 17,
+    "events_sharing": 0,
+    "pairs_sharing": 0,
+    "shared_days": 0
+   },
    "used_days": [
     20250203,
     20250210,
@@ -207,7 +405,77 @@
     20260723,
     20260806,
     20260813
-   ]
+   ],
+   "windows": {
+    "20250203": [
+     20250203,
+     20250204
+    ],
+    "20250210": [
+     20250210,
+     20250211
+    ],
+    "20250326": [
+     20250326,
+     20250327
+    ],
+    "20250402": [
+     20250402,
+     20250403
+    ],
+    "20250408": [
+     20250408,
+     20250409
+    ],
+    "20250603": [
+     20250603,
+     20250604
+    ],
+    "20250730": [
+     20250730,
+     20250731
+    ],
+    "20250806": [
+     20250806,
+     20250807
+    ],
+    "20250929": [
+     20250929,
+     20250930
+    ],
+    "20251017": [
+     20251017,
+     20251020
+    ],
+    "20260114": [
+     20260114,
+     20260115
+    ],
+    "20260402": [
+     20260402,
+     20260406
+    ],
+    "20260715": [
+     20260715,
+     20260716
+    ],
+    "20260720": [
+     20260720,
+     20260721
+    ],
+    "20260723": [
+     20260723,
+     20260724
+    ],
+    "20260806": [
+     20260806,
+     20260807
+    ],
+    "20260813": [
+     20260813,
+     20260814
+    ]
+   }
   }
  },
  "estimation_days": 120,
@@ -266,6 +534,60 @@
    "direction": "raise",
    "document": "2025-02408",
    "label": "First China duties, with Canada and Mexico orders the same day",
+   "pre": {
+    "anchor": "2025-02-01",
+    "cars": {
+     "BusEq": {
+      "car": -1.412,
+      "t": -0.83
+     },
+     "Chems": {
+      "car": 1.56,
+      "t": 0.68
+     },
+     "Durbl": {
+      "car": -8.72,
+      "t": -1.03
+     },
+     "Enrgy": {
+      "car": -6.689,
+      "t": -1.77
+     },
+     "Hlth": {
+      "car": 4.258,
+      "t": 2.02
+     },
+     "Manuf": {
+      "car": -0.537,
+      "t": -0.29
+     },
+     "Money": {
+      "car": 1.587,
+      "t": 0.6
+     },
+     "NoDur": {
+      "car": 2.681,
+      "t": 1.24
+     },
+     "Other": {
+      "car": 0.644,
+      "t": 0.46
+     },
+     "Shops": {
+      "car": 2.999,
+      "t": 1.79
+     },
+     "Telcm": {
+      "car": 2.551,
+      "t": 1.0
+     },
+     "Utils": {
+      "car": -3.854,
+      "t": -1.32
+     }
+    },
+    "trading_day": 20250203
+   },
    "signed": "2025-02-01",
    "trading_day": 20250203,
    "url": "https://www.federalregister.gov/documents/2025/02/07/2025-02408/imposing-duties-to-address-the-synthetic-opioid-supply-chain-in-the-peoples-republic-of-china"
@@ -324,6 +646,60 @@
    "direction": "raise",
    "document": "2025-02832",
    "label": "Steel and aluminum duties restored and raised",
+   "pre": {
+    "anchor": "2025-02-10",
+    "cars": {
+     "BusEq": {
+      "car": -1.379,
+      "t": -0.81
+     },
+     "Chems": {
+      "car": -0.732,
+      "t": -0.35
+     },
+     "Durbl": {
+      "car": -10.111,
+      "t": -1.19
+     },
+     "Enrgy": {
+      "car": -1.553,
+      "t": -0.41
+     },
+     "Hlth": {
+      "car": 4.269,
+      "t": 2.04
+     },
+     "Manuf": {
+      "car": -1.994,
+      "t": -1.07
+     },
+     "Money": {
+      "car": 1.92,
+      "t": 0.75
+     },
+     "NoDur": {
+      "car": 1.892,
+      "t": 0.88
+     },
+     "Other": {
+      "car": 1.789,
+      "t": 1.31
+     },
+     "Shops": {
+      "car": 1.501,
+      "t": 0.89
+     },
+     "Telcm": {
+      "car": 2.869,
+      "t": 1.13
+     },
+     "Utils": {
+      "car": -2.563,
+      "t": -0.86
+     }
+    },
+    "trading_day": 20250210
+   },
    "signed": "2025-02-10",
    "trading_day": 20250210,
    "url": "https://www.federalregister.gov/documents/2025/02/18/2025-02832/adjusting-imports-of-aluminum-into-the-united-states"
@@ -382,6 +758,60 @@
    "direction": "raise",
    "document": "2025-05930",
    "label": "25 percent on automobiles and parts",
+   "pre": {
+    "anchor": "2025-03-26",
+    "cars": {
+     "BusEq": {
+      "car": -0.584,
+      "t": -0.29
+     },
+     "Chems": {
+      "car": -4.548,
+      "t": -1.82
+     },
+     "Durbl": {
+      "car": 6.91,
+      "t": 0.77
+     },
+     "Enrgy": {
+      "car": 5.677,
+      "t": 1.37
+     },
+     "Hlth": {
+      "car": -1.661,
+      "t": -0.7
+     },
+     "Manuf": {
+      "car": -0.69,
+      "t": -0.34
+     },
+     "Money": {
+      "car": 1.911,
+      "t": 0.71
+     },
+     "NoDur": {
+      "car": -1.853,
+      "t": -0.7
+     },
+     "Other": {
+      "car": 1.594,
+      "t": 1.0
+     },
+     "Shops": {
+      "car": -1.918,
+      "t": -0.99
+     },
+     "Telcm": {
+      "car": 0.344,
+      "t": 0.11
+     },
+     "Utils": {
+      "car": -0.012,
+      "t": -0.0
+     }
+    },
+    "trading_day": 20250326
+   },
    "signed": "2025-03-26",
    "trading_day": 20250326,
    "url": "https://www.federalregister.gov/documents/2025/04/03/2025-05930/adjusting-imports-of-automobiles-and-automobile-parts-into-the-united-states"
@@ -440,6 +870,60 @@
    "direction": "raise",
    "document": "2025-06063",
    "label": "Reciprocal duties on most countries",
+   "pre": {
+    "anchor": "2025-04-02",
+    "cars": {
+     "BusEq": {
+      "car": -1.615,
+      "t": -0.79
+     },
+     "Chems": {
+      "car": 1.259,
+      "t": 0.49
+     },
+     "Durbl": {
+      "car": 12.225,
+      "t": 1.35
+     },
+     "Enrgy": {
+      "car": 3.512,
+      "t": 0.85
+     },
+     "Hlth": {
+      "car": -2.589,
+      "t": -1.09
+     },
+     "Manuf": {
+      "car": -1.589,
+      "t": -0.8
+     },
+     "Money": {
+      "car": 0.568,
+      "t": 0.21
+     },
+     "NoDur": {
+      "car": 2.378,
+      "t": 0.87
+     },
+     "Other": {
+      "car": 0.335,
+      "t": 0.21
+     },
+     "Shops": {
+      "car": 2.061,
+      "t": 1.05
+     },
+     "Telcm": {
+      "car": 1.354,
+      "t": 0.43
+     },
+     "Utils": {
+      "car": 1.132,
+      "t": 0.35
+     }
+    },
+    "trading_day": 20250402
+   },
    "signed": "2025-04-02",
    "trading_day": 20250402,
    "url": "https://www.federalregister.gov/documents/2025/04/07/2025-06063/regulating-imports-with-a-reciprocal-tariff-to-rectify-trade-practices-that-contribute-to-large-and"
@@ -498,6 +982,60 @@
    "direction": "raise",
    "document": "2025-06378",
    "label": "Higher reciprocal rate on China",
+   "pre": {
+    "anchor": "2025-04-08",
+    "cars": {
+     "BusEq": {
+      "car": 1.176,
+      "t": 0.54
+     },
+     "Chems": {
+      "car": -3.763,
+      "t": -1.38
+     },
+     "Durbl": {
+      "car": 16.222,
+      "t": 1.65
+     },
+     "Enrgy": {
+      "car": -11.636,
+      "t": -2.71
+     },
+     "Hlth": {
+      "car": -5.132,
+      "t": -2.03
+     },
+     "Manuf": {
+      "car": -2.096,
+      "t": -0.99
+     },
+     "Money": {
+      "car": -0.255,
+      "t": -0.09
+     },
+     "NoDur": {
+      "car": -1.025,
+      "t": -0.35
+     },
+     "Other": {
+      "car": -1.496,
+      "t": -0.87
+     },
+     "Shops": {
+      "car": 2.9,
+      "t": 1.38
+     },
+     "Telcm": {
+      "car": -3.834,
+      "t": -1.14
+     },
+     "Utils": {
+      "car": -2.286,
+      "t": -0.67
+     }
+    },
+    "trading_day": 20250408
+   },
    "signed": "2025-04-08",
    "trading_day": 20250408,
    "url": "https://www.federalregister.gov/documents/2025/04/14/2025-06378/amendment-to-reciprocal-tariffs-and-updated-duties-as-applied-to-low-value-imports-from-the-peoples"
@@ -556,6 +1094,60 @@
    "direction": "raise",
    "document": "2025-10524",
    "label": "Steel and aluminum duties doubled",
+   "pre": {
+    "anchor": "2025-06-03",
+    "cars": {
+     "BusEq": {
+      "car": 0.801,
+      "t": 0.39
+     },
+     "Chems": {
+      "car": 1.224,
+      "t": 0.4
+     },
+     "Durbl": {
+      "car": -2.24,
+      "t": -0.29
+     },
+     "Enrgy": {
+      "car": -2.282,
+      "t": -0.5
+     },
+     "Hlth": {
+      "car": 0.471,
+      "t": 0.14
+     },
+     "Manuf": {
+      "car": -0.655,
+      "t": -0.34
+     },
+     "Money": {
+      "car": -1.032,
+      "t": -0.48
+     },
+     "NoDur": {
+      "car": 0.241,
+      "t": 0.08
+     },
+     "Other": {
+      "car": -1.038,
+      "t": -0.62
+     },
+     "Shops": {
+      "car": -0.344,
+      "t": -0.18
+     },
+     "Telcm": {
+      "car": -0.76,
+      "t": -0.21
+     },
+     "Utils": {
+      "car": 0.285,
+      "t": 0.09
+     }
+    },
+    "trading_day": 20250603
+   },
    "signed": "2025-06-03",
    "trading_day": 20250603,
    "url": "https://www.federalregister.gov/documents/2025/06/09/2025-10524/adjusting-imports-of-aluminum-and-steel-into-the-united-states"
@@ -614,6 +1206,60 @@
    "direction": "raise",
    "document": "2025-14893",
    "label": "Copper duties; Brazil duties the same day",
+   "pre": {
+    "anchor": "2025-07-30",
+    "cars": {
+     "BusEq": {
+      "car": -0.228,
+      "t": -0.11
+     },
+     "Chems": {
+      "car": 0.958,
+      "t": 0.32
+     },
+     "Durbl": {
+      "car": 1.365,
+      "t": 0.17
+     },
+     "Enrgy": {
+      "car": 1.057,
+      "t": 0.22
+     },
+     "Hlth": {
+      "car": 0.258,
+      "t": 0.08
+     },
+     "Manuf": {
+      "car": -0.224,
+      "t": -0.14
+     },
+     "Money": {
+      "car": 0.261,
+      "t": 0.12
+     },
+     "NoDur": {
+      "car": -0.116,
+      "t": -0.04
+     },
+     "Other": {
+      "car": -1.36,
+      "t": -0.82
+     },
+     "Shops": {
+      "car": 0.072,
+      "t": 0.04
+     },
+     "Telcm": {
+      "car": -1.334,
+      "t": -0.39
+     },
+     "Utils": {
+      "car": 1.858,
+      "t": 0.61
+     }
+    },
+    "trading_day": 20250730
+   },
    "signed": "2025-07-30",
    "trading_day": 20250730,
    "url": "https://www.federalregister.gov/documents/2025/08/05/2025-14893/adjusting-imports-of-copper-into-the-united-states"
@@ -672,6 +1318,60 @@
    "direction": "raise",
    "document": "2025-15010",
    "label": "New country-by-country reciprocal rates",
+   "pre": {
+    "anchor": "2025-07-31",
+    "cars": {
+     "BusEq": {
+      "car": 0.547,
+      "t": 0.27
+     },
+     "Chems": {
+      "car": -1.328,
+      "t": -0.44
+     },
+     "Durbl": {
+      "car": -1.26,
+      "t": -0.16
+     },
+     "Enrgy": {
+      "car": 0.936,
+      "t": 0.2
+     },
+     "Hlth": {
+      "car": -1.244,
+      "t": -0.39
+     },
+     "Manuf": {
+      "car": -0.174,
+      "t": -0.11
+     },
+     "Money": {
+      "car": -0.276,
+      "t": -0.13
+     },
+     "NoDur": {
+      "car": -1.701,
+      "t": -0.57
+     },
+     "Other": {
+      "car": -2.104,
+      "t": -1.28
+     },
+     "Shops": {
+      "car": 0.773,
+      "t": 0.4
+     },
+     "Telcm": {
+      "car": -1.294,
+      "t": -0.38
+     },
+     "Utils": {
+      "car": 2.474,
+      "t": 0.84
+     }
+    },
+    "trading_day": 20250731
+   },
    "signed": "2025-07-31",
    "trading_day": 20250731,
    "url": "https://www.federalregister.gov/documents/2025/08/06/2025-15010/further-modifying-the-reciprocal-tariff-rates"
@@ -730,6 +1430,60 @@
    "direction": "raise",
    "document": "2025-15267",
    "label": "Added duty on India over Russian oil",
+   "pre": {
+    "anchor": "2025-08-06",
+    "cars": {
+     "BusEq": {
+      "car": 1.898,
+      "t": 1.09
+     },
+     "Chems": {
+      "car": -3.826,
+      "t": -1.3
+     },
+     "Durbl": {
+      "car": -3.444,
+      "t": -0.43
+     },
+     "Enrgy": {
+      "car": 0.203,
+      "t": 0.04
+     },
+     "Hlth": {
+      "car": 0.468,
+      "t": 0.15
+     },
+     "Manuf": {
+      "car": 0.872,
+      "t": 0.55
+     },
+     "Money": {
+      "car": -1.758,
+      "t": -0.89
+     },
+     "NoDur": {
+      "car": -2.512,
+      "t": -0.89
+     },
+     "Other": {
+      "car": -2.203,
+      "t": -1.47
+     },
+     "Shops": {
+      "car": -1.494,
+      "t": -0.85
+     },
+     "Telcm": {
+      "car": -3.382,
+      "t": -1.01
+     },
+     "Utils": {
+      "car": 1.095,
+      "t": 0.38
+     }
+    },
+    "trading_day": 20250806
+   },
    "signed": "2025-08-06",
    "trading_day": 20250806,
    "url": "https://www.federalregister.gov/documents/2025/08/11/2025-15267/addressing-threats-to-the-united-states-by-the-government-of-the-russian-federation"
@@ -788,6 +1542,60 @@
    "direction": "raise",
    "document": "2025-19482",
    "label": "Timber, lumber and furniture duties",
+   "pre": {
+    "anchor": "2025-09-29",
+    "cars": {
+     "BusEq": {
+      "car": 0.11,
+      "t": 0.07
+     },
+     "Chems": {
+      "car": -3.583,
+      "t": -1.28
+     },
+     "Durbl": {
+      "car": 5.823,
+      "t": 0.77
+     },
+     "Enrgy": {
+      "car": 5.268,
+      "t": 1.24
+     },
+     "Hlth": {
+      "car": -0.914,
+      "t": -0.27
+     },
+     "Manuf": {
+      "car": 1.362,
+      "t": 0.89
+     },
+     "Money": {
+      "car": 0.139,
+      "t": 0.08
+     },
+     "NoDur": {
+      "car": -1.5,
+      "t": -0.6
+     },
+     "Other": {
+      "car": -0.556,
+      "t": -0.38
+     },
+     "Shops": {
+      "car": -2.736,
+      "t": -1.48
+     },
+     "Telcm": {
+      "car": -1.659,
+      "t": -0.56
+     },
+     "Utils": {
+      "car": 2.134,
+      "t": 0.77
+     }
+    },
+    "trading_day": 20250929
+   },
    "signed": "2025-09-29",
    "trading_day": 20250929,
    "url": "https://www.federalregister.gov/documents/2025/10/06/2025-19482/adjusting-imports-of-timber-lumber-and-their-derivative-products-into-the-united-states"
@@ -846,6 +1654,60 @@
    "direction": "raise",
    "document": "2025-19639",
    "label": "Truck, truck parts and bus duties",
+   "pre": {
+    "anchor": "2025-10-17",
+    "cars": {
+     "BusEq": {
+      "car": 0.11,
+      "t": 0.07
+     },
+     "Chems": {
+      "car": -0.549,
+      "t": -0.21
+     },
+     "Durbl": {
+      "car": 0.285,
+      "t": 0.04
+     },
+     "Enrgy": {
+      "car": -3.239,
+      "t": -0.82
+     },
+     "Hlth": {
+      "car": 0.829,
+      "t": 0.25
+     },
+     "Manuf": {
+      "car": -0.154,
+      "t": -0.1
+     },
+     "Money": {
+      "car": -1.121,
+      "t": -0.63
+     },
+     "NoDur": {
+      "car": 1.563,
+      "t": 0.68
+     },
+     "Other": {
+      "car": 0.073,
+      "t": 0.05
+     },
+     "Shops": {
+      "car": 0.268,
+      "t": 0.15
+     },
+     "Telcm": {
+      "car": -1.502,
+      "t": -0.54
+     },
+     "Utils": {
+      "car": 3.057,
+      "t": 1.19
+     }
+    },
+    "trading_day": 20251017
+   },
    "signed": "2025-10-17",
    "trading_day": 20251017,
    "url": "https://www.federalregister.gov/documents/2025/10/22/2025-19639/adjusting-imports-of-medium--and-heavy-duty-vehicles-medium--and-heavy-duty-vehicle-parts-and-buses"
@@ -904,6 +1766,60 @@
    "direction": "raise",
    "document": "2026-01052",
    "label": "Advanced chip duties",
+   "pre": {
+    "anchor": "2026-01-14",
+    "cars": {
+     "BusEq": {
+      "car": -1.705,
+      "t": -1.02
+     },
+     "Chems": {
+      "car": 4.689,
+      "t": 1.77
+     },
+     "Durbl": {
+      "car": -5.372,
+      "t": -0.88
+     },
+     "Enrgy": {
+      "car": 4.697,
+      "t": 1.31
+     },
+     "Hlth": {
+      "car": -1.71,
+      "t": -0.59
+     },
+     "Manuf": {
+      "car": 6.669,
+      "t": 3.48
+     },
+     "Money": {
+      "car": -2.244,
+      "t": -1.05
+     },
+     "NoDur": {
+      "car": 1.973,
+      "t": 0.84
+     },
+     "Other": {
+      "car": 1.47,
+      "t": 0.85
+     },
+     "Shops": {
+      "car": 4.526,
+      "t": 2.05
+     },
+     "Telcm": {
+      "car": -1.557,
+      "t": -0.62
+     },
+     "Utils": {
+      "car": -0.479,
+      "t": -0.21
+     }
+    },
+    "trading_day": 20260114
+   },
    "signed": "2026-01-14",
    "trading_day": 20260114,
    "url": "https://www.federalregister.gov/documents/2026/01/20/2026-01052/adjusting-imports-of-semiconductors-semiconductor-manufacturing-equipment-and-their-derivative"
@@ -962,11 +1878,71 @@
    "direction": "raise",
    "document": "2026-06956",
    "label": "Patented pharmaceutical duties; metals changes the same day",
+   "pre": {
+    "anchor": "2026-04-02",
+    "cars": {
+     "BusEq": {
+      "car": -1.29,
+      "t": -0.76
+     },
+     "Chems": {
+      "car": 0.944,
+      "t": 0.32
+     },
+     "Durbl": {
+      "car": 0.0,
+      "t": 0.0
+     },
+     "Enrgy": {
+      "car": -0.383,
+      "t": -0.09
+     },
+     "Hlth": {
+      "car": 0.66,
+      "t": 0.23
+     },
+     "Manuf": {
+      "car": -0.837,
+      "t": -0.33
+     },
+     "Money": {
+      "car": 3.025,
+      "t": 1.15
+     },
+     "NoDur": {
+      "car": -0.717,
+      "t": -0.27
+     },
+     "Other": {
+      "car": 1.36,
+      "t": 0.69
+     },
+     "Shops": {
+      "car": 1.37,
+      "t": 0.59
+     },
+     "Telcm": {
+      "car": 0.116,
+      "t": 0.04
+     },
+     "Utils": {
+      "car": -1.029,
+      "t": -0.41
+     }
+    },
+    "trading_day": 20260402
+   },
    "signed": "2026-04-02",
    "trading_day": 20260402,
    "url": "https://www.federalregister.gov/documents/2026/04/09/2026-06956/adjusting-imports-of-pharmaceuticals-and-pharmaceutical-ingredients-into-the-united-states"
   },
   {
+   "announced": {
+    "date": "2026-06-04",
+    "dated_by": "publication_date",
+    "document": "2026-11158",
+    "quote": "The Trade Representative is proposing action, including tariffs on articles of Brazil and certain exemptions, and invites comments from the public."
+   },
    "cars": {
     "BusEq": {
      "car": -1.073,
@@ -1020,6 +1996,60 @@
    "direction": "raise",
    "document": "2026-14654",
    "label": "25 percent on Brazil under Section 301",
+   "pre": {
+    "anchor": "2026-06-04",
+    "cars": {
+     "BusEq": {
+      "car": 2.318,
+      "t": 1.35
+     },
+     "Chems": {
+      "car": -1.517,
+      "t": -0.5
+     },
+     "Durbl": {
+      "car": 2.867,
+      "t": 0.57
+     },
+     "Enrgy": {
+      "car": -5.516,
+      "t": -1.12
+     },
+     "Hlth": {
+      "car": -0.922,
+      "t": -0.32
+     },
+     "Manuf": {
+      "car": 2.212,
+      "t": 0.72
+     },
+     "Money": {
+      "car": -2.408,
+      "t": -0.94
+     },
+     "NoDur": {
+      "car": -4.119,
+      "t": -1.52
+     },
+     "Other": {
+      "car": 0.065,
+      "t": 0.04
+     },
+     "Shops": {
+      "car": -6.377,
+      "t": -2.85
+     },
+     "Telcm": {
+      "car": -3.952,
+      "t": -1.24
+     },
+     "Utils": {
+      "car": -3.308,
+      "t": -1.09
+     }
+    },
+    "trading_day": 20260604
+   },
    "signed": "2026-07-15",
    "trading_day": 20260715,
    "url": "https://www.federalregister.gov/documents/2026/07/20/2026-14654/action-by-the-united-states-in-the-investigation-under-section-301-of-the-trade-act-of-1974-of"
@@ -1078,11 +2108,71 @@
    "direction": "raise",
    "document": "2026-14997",
    "label": "Section 338 duties on Canadian goods",
+   "pre": {
+    "anchor": "2026-07-20",
+    "cars": {
+     "BusEq": {
+      "car": 1.229,
+      "t": 0.69
+     },
+     "Chems": {
+      "car": -2.725,
+      "t": -0.87
+     },
+     "Durbl": {
+      "car": 1.096,
+      "t": 0.21
+     },
+     "Enrgy": {
+      "car": 6.773,
+      "t": 1.36
+     },
+     "Hlth": {
+      "car": -2.276,
+      "t": -0.67
+     },
+     "Manuf": {
+      "car": -6.633,
+      "t": -1.7
+     },
+     "Money": {
+      "car": 1.994,
+      "t": 0.67
+     },
+     "NoDur": {
+      "car": -1.012,
+      "t": -0.33
+     },
+     "Other": {
+      "car": -1.18,
+      "t": -0.6
+     },
+     "Shops": {
+      "car": 1.732,
+      "t": 0.66
+     },
+     "Telcm": {
+      "car": -11.81,
+      "t": -3.03
+     },
+     "Utils": {
+      "car": -1.428,
+      "t": -0.44
+     }
+    },
+    "trading_day": 20260720
+   },
    "signed": "2026-07-20",
    "trading_day": 20260720,
    "url": "https://www.federalregister.gov/documents/2026/07/23/2026-14997/imposing-additional-duties-to-offset-canadian-discrimination-against-the-commerce-of-the-united"
   },
   {
+   "announced": {
+    "date": "2026-06-05",
+    "dated_by": "publication_date",
+    "document": "2026-11296",
+    "quote": "For all other economies, the Trade Representative proposes 12.5% as the rate of additional duties."
+   },
    "cars": {
     "BusEq": {
      "car": -0.545,
@@ -1136,6 +2226,60 @@
    "direction": "raise",
    "document": "2026-15274",
    "label": "Section 301 duties on 60 economies",
+   "pre": {
+    "anchor": "2026-06-05",
+    "cars": {
+     "BusEq": {
+      "car": 1.298,
+      "t": 0.77
+     },
+     "Chems": {
+      "car": -1.861,
+      "t": -0.62
+     },
+     "Durbl": {
+      "car": -0.269,
+      "t": -0.05
+     },
+     "Enrgy": {
+      "car": -3.11,
+      "t": -0.62
+     },
+     "Hlth": {
+      "car": 2.056,
+      "t": 0.72
+     },
+     "Manuf": {
+      "car": 1.343,
+      "t": 0.43
+     },
+     "Money": {
+      "car": 0.253,
+      "t": 0.1
+     },
+     "NoDur": {
+      "car": -4.228,
+      "t": -1.57
+     },
+     "Other": {
+      "car": 0.5,
+      "t": 0.28
+     },
+     "Shops": {
+      "car": -5.841,
+      "t": -2.66
+     },
+     "Telcm": {
+      "car": -5.66,
+      "t": -1.78
+     },
+     "Utils": {
+      "car": -2.443,
+      "t": -0.8
+     }
+    },
+    "trading_day": 20260605
+   },
    "signed": "2026-07-23",
    "trading_day": 20260723,
    "url": "https://www.federalregister.gov/documents/2026/07/28/2026-15274/actions-by-the-united-states-in-the-investigations-under-section-301-of-the-trade-act-of-1974-of-the"
@@ -1194,6 +2338,60 @@
    "direction": "raise",
    "document": "2026-16400",
    "label": "Polysilicon duties",
+   "pre": {
+    "anchor": "2026-08-06",
+    "cars": {
+     "BusEq": {
+      "car": -0.391,
+      "t": -0.21
+     },
+     "Chems": {
+      "car": 1.61,
+      "t": 0.49
+     },
+     "Durbl": {
+      "car": -13.429,
+      "t": -2.48
+     },
+     "Enrgy": {
+      "car": -3.523,
+      "t": -0.7
+     },
+     "Hlth": {
+      "car": 1.21,
+      "t": 0.34
+     },
+     "Manuf": {
+      "car": -0.88,
+      "t": -0.22
+     },
+     "Money": {
+      "car": 0.165,
+      "t": 0.06
+     },
+     "NoDur": {
+      "car": -0.022,
+      "t": -0.01
+     },
+     "Other": {
+      "car": 1.911,
+      "t": 0.92
+     },
+     "Shops": {
+      "car": 5.659,
+      "t": 2.1
+     },
+     "Telcm": {
+      "car": 0.052,
+      "t": 0.01
+     },
+     "Utils": {
+      "car": -5.845,
+      "t": -1.76
+     }
+    },
+    "trading_day": 20260806
+   },
    "signed": "2026-08-06",
    "trading_day": 20260806,
    "url": "https://www.federalregister.gov/documents/2026/08/11/2026-16400/adjusting-imports-of-polysilicon-and-its-derivatives-into-the-united-states"
@@ -1252,6 +2450,60 @@
    "direction": "raise",
    "document": "2026-16979",
    "label": "Unmanned aircraft duties",
+   "pre": {
+    "anchor": "2026-08-13",
+    "cars": {
+     "BusEq": {
+      "car": -0.243,
+      "t": -0.13
+     },
+     "Chems": {
+      "car": -0.735,
+      "t": -0.23
+     },
+     "Durbl": {
+      "car": -2.59,
+      "t": -0.44
+     },
+     "Enrgy": {
+      "car": 7.03,
+      "t": 1.4
+     },
+     "Hlth": {
+      "car": -0.994,
+      "t": -0.27
+     },
+     "Manuf": {
+      "car": 0.713,
+      "t": 0.17
+     },
+     "Money": {
+      "car": -1.964,
+      "t": -0.68
+     },
+     "NoDur": {
+      "car": -5.598,
+      "t": -1.65
+     },
+     "Other": {
+      "car": -2.312,
+      "t": -1.11
+     },
+     "Shops": {
+      "car": 3.137,
+      "t": 1.14
+     },
+     "Telcm": {
+      "car": 15.811,
+      "t": 3.83
+     },
+     "Utils": {
+      "car": -1.564,
+      "t": -0.47
+     }
+    },
+    "trading_day": 20260813
+   },
    "signed": "2026-08-13",
    "trading_day": 20260813,
    "url": "https://www.federalregister.gov/documents/2026/08/19/2026-16979/adjusting-imports-of-unmanned-aircraft-systems-and-unmanned-aircraft-systems-components-into-the"
@@ -1310,6 +2562,60 @@
    "direction": "ease",
    "document": "2025-03990",
    "label": "Exemption for USMCA goods of Canada; Mexico the same day",
+   "pre": {
+    "anchor": "2025-03-06",
+    "cars": {
+     "BusEq": {
+      "car": -0.31,
+      "t": -0.16
+     },
+     "Chems": {
+      "car": 3.876,
+      "t": 1.6
+     },
+     "Durbl": {
+      "car": -8.891,
+      "t": -0.99
+     },
+     "Enrgy": {
+      "car": -4.846,
+      "t": -1.2
+     },
+     "Hlth": {
+      "car": 5.057,
+      "t": 2.16
+     },
+     "Manuf": {
+      "car": 1.346,
+      "t": 0.68
+     },
+     "Money": {
+      "car": -0.85,
+      "t": -0.32
+     },
+     "NoDur": {
+      "car": 2.102,
+      "t": 0.84
+     },
+     "Other": {
+      "car": 0.907,
+      "t": 0.58
+     },
+     "Shops": {
+      "car": -1.093,
+      "t": -0.58
+     },
+     "Telcm": {
+      "car": 0.727,
+      "t": 0.25
+     },
+     "Utils": {
+      "car": -1.951,
+      "t": -0.61
+     }
+    },
+    "trading_day": 20250306
+   },
    "signed": "2025-03-06",
    "trading_day": 20250306,
    "url": "https://www.federalregister.gov/documents/2025/03/11/2025-03990/amendment-to-duties-to-address-the-flow-of-illicit-drugs-across-our-northern-border"
@@ -1368,6 +2674,60 @@
    "direction": "ease",
    "document": "2025-07833",
    "label": "Offset for car makers' parts duties",
+   "pre": {
+    "anchor": "2025-04-29",
+    "cars": {
+     "BusEq": {
+      "car": -0.905,
+      "t": -0.43
+     },
+     "Chems": {
+      "car": -0.475,
+      "t": -0.16
+     },
+     "Durbl": {
+      "car": 1.471,
+      "t": 0.16
+     },
+     "Enrgy": {
+      "car": 2.765,
+      "t": 0.62
+     },
+     "Hlth": {
+      "car": 5.84,
+      "t": 2.14
+     },
+     "Manuf": {
+      "car": 0.624,
+      "t": 0.32
+     },
+     "Money": {
+      "car": -1.796,
+      "t": -0.66
+     },
+     "NoDur": {
+      "car": -0.275,
+      "t": -0.09
+     },
+     "Other": {
+      "car": 1.036,
+      "t": 0.63
+     },
+     "Shops": {
+      "car": -1.66,
+      "t": -0.84
+     },
+     "Telcm": {
+      "car": -2.727,
+      "t": -0.8
+     },
+     "Utils": {
+      "car": 1.706,
+      "t": 0.51
+     }
+    },
+    "trading_day": 20250429
+   },
    "signed": "2025-04-29",
    "trading_day": 20250429,
    "url": "https://www.federalregister.gov/documents/2025/05/02/2025-07833/amendments-to-adjusting-imports-of-automobiles-and-automobile-parts-into-the-united-states"
@@ -1426,11 +2786,71 @@
    "direction": "ease",
    "document": "2025-09297",
    "label": "China rate cut after talks",
+   "pre": {
+    "anchor": "2025-05-12",
+    "cars": {
+     "BusEq": {
+      "car": 0.317,
+      "t": 0.15
+     },
+     "Chems": {
+      "car": 0.039,
+      "t": 0.01
+     },
+     "Durbl": {
+      "car": -2.415,
+      "t": -0.29
+     },
+     "Enrgy": {
+      "car": -1.251,
+      "t": -0.27
+     },
+     "Hlth": {
+      "car": -5.222,
+      "t": -1.82
+     },
+     "Manuf": {
+      "car": 2.533,
+      "t": 1.28
+     },
+     "Money": {
+      "car": 0.938,
+      "t": 0.34
+     },
+     "NoDur": {
+      "car": -0.86,
+      "t": -0.28
+     },
+     "Other": {
+      "car": 0.982,
+      "t": 0.6
+     },
+     "Shops": {
+      "car": -0.766,
+      "t": -0.38
+     },
+     "Telcm": {
+      "car": 3.928,
+      "t": 1.11
+     },
+     "Utils": {
+      "car": 0.154,
+      "t": 0.05
+     }
+    },
+    "trading_day": 20250512
+   },
    "signed": "2025-05-12",
    "trading_day": 20250512,
    "url": "https://www.federalregister.gov/documents/2025/05/21/2025-09297/modifying-reciprocal-tariff-rates-to-reflect-discussions-with-the-peoples-republic-of-china"
   },
   {
+   "announced": {
+    "date": "2025-05-08",
+    "dated_by": "text",
+    "document": "2025-11473",
+    "quote": "On May 8, 2025, United Kingdom Prime Minister Keir Starmer and I announced the General Terms for the United States of America and the United Kingdom of Great Britain and Northern Ireland Economic Prosperity Deal (General Terms)."
+   },
    "cars": {
     "BusEq": {
      "car": 0.595,
@@ -1484,11 +2904,71 @@
    "direction": "ease",
    "document": "2025-11473",
    "label": "UK deal implemented",
+   "pre": {
+    "anchor": "2025-05-08",
+    "cars": {
+     "BusEq": {
+      "car": 1.513,
+      "t": 0.71
+     },
+     "Chems": {
+      "car": -2.084,
+      "t": -0.68
+     },
+     "Durbl": {
+      "car": -2.244,
+      "t": -0.27
+     },
+     "Enrgy": {
+      "car": -4.428,
+      "t": -0.96
+     },
+     "Hlth": {
+      "car": -1.72,
+      "t": -0.6
+     },
+     "Manuf": {
+      "car": 2.015,
+      "t": 1.02
+     },
+     "Money": {
+      "car": -1.02,
+      "t": -0.37
+     },
+     "NoDur": {
+      "car": -1.96,
+      "t": -0.64
+     },
+     "Other": {
+      "car": -0.218,
+      "t": -0.13
+     },
+     "Shops": {
+      "car": -1.131,
+      "t": -0.56
+     },
+     "Telcm": {
+      "car": 0.679,
+      "t": 0.2
+     },
+     "Utils": {
+      "car": -0.221,
+      "t": -0.07
+     }
+    },
+    "trading_day": 20250508
+   },
    "signed": "2025-06-16",
    "trading_day": 20250616,
    "url": "https://www.federalregister.gov/documents/2025/06/23/2025-11473/implementing-the-general-terms-of-the-united-states-of-america-united-kingdom-economic-prosperity"
   },
   {
+   "announced": {
+    "date": "2025-07-22",
+    "dated_by": "text",
+    "document": "2025-17389",
+    "quote": "On July 22, 2025, I announced a framework agreement between the United States and Japan (Agreement)"
+   },
    "cars": {
     "BusEq": {
      "car": -0.191,
@@ -1542,11 +3022,71 @@
    "direction": "ease",
    "document": "2025-17389",
    "label": "Japan deal implemented",
+   "pre": {
+    "anchor": "2025-07-22",
+    "cars": {
+     "BusEq": {
+      "car": 1.485,
+      "t": 0.74
+     },
+     "Chems": {
+      "car": -1.618,
+      "t": -0.53
+     },
+     "Durbl": {
+      "car": 8.477,
+      "t": 1.05
+     },
+     "Enrgy": {
+      "car": -1.708,
+      "t": -0.37
+     },
+     "Hlth": {
+      "car": -1.36,
+      "t": -0.42
+     },
+     "Manuf": {
+      "car": 0.247,
+      "t": 0.13
+     },
+     "Money": {
+      "car": -2.008,
+      "t": -0.97
+     },
+     "NoDur": {
+      "car": -1.419,
+      "t": -0.48
+     },
+     "Other": {
+      "car": -2.572,
+      "t": -1.55
+     },
+     "Shops": {
+      "car": -1.004,
+      "t": -0.54
+     },
+     "Telcm": {
+      "car": -2.319,
+      "t": -0.68
+     },
+     "Utils": {
+      "car": 0.701,
+      "t": 0.22
+     }
+    },
+    "trading_day": 20250722
+   },
    "signed": "2025-09-04",
    "trading_day": 20250904,
    "url": "https://www.federalregister.gov/documents/2025/09/09/2025-17389/implementing-the-united-states-japan-agreement"
   },
   {
+   "announced": {
+    "date": "2025-10-30",
+    "dated_by": "text",
+    "document": "2025-19826",
+    "quote": "Following my meeting with President Xi Jinping of the People's Republic of China on October 30, 2025, in the Republic of Korea, the United States and the PRC reached a historic and monumental deal on economic and trade relations"
+   },
    "cars": {
     "BusEq": {
      "car": -1.095,
@@ -1600,6 +3140,60 @@
    "direction": "ease",
    "document": "2025-19826",
    "label": "China truce: lower rates kept",
+   "pre": {
+    "anchor": "2025-10-30",
+    "cars": {
+     "BusEq": {
+      "car": 2.492,
+      "t": 1.62
+     },
+     "Chems": {
+      "car": -1.068,
+      "t": -0.44
+     },
+     "Durbl": {
+      "car": -0.501,
+      "t": -0.07
+     },
+     "Enrgy": {
+      "car": 1.105,
+      "t": 0.29
+     },
+     "Hlth": {
+      "car": -0.646,
+      "t": -0.2
+     },
+     "Manuf": {
+      "car": 0.441,
+      "t": 0.28
+     },
+     "Money": {
+      "car": -3.638,
+      "t": -2.07
+     },
+     "NoDur": {
+      "car": -2.867,
+      "t": -1.28
+     },
+     "Other": {
+      "car": -4.548,
+      "t": -3.11
+     },
+     "Shops": {
+      "car": -0.859,
+      "t": -0.47
+     },
+     "Telcm": {
+      "car": -2.76,
+      "t": -1.01
+     },
+     "Utils": {
+      "car": -4.902,
+      "t": -2.03
+     }
+    },
+    "trading_day": 20251030
+   },
    "signed": "2025-11-04",
    "trading_day": 20251104,
    "url": "https://www.federalregister.gov/documents/2025/11/07/2025-19826/modifying-reciprocal-tariff-rates-consistent-with-the-economic-and-trade-arrangement-between-the"
@@ -1658,6 +3252,60 @@
    "direction": "ease",
    "document": "2025-21203",
    "label": "Food products exempted",
+   "pre": {
+    "anchor": "2025-11-14",
+    "cars": {
+     "BusEq": {
+      "car": -3.841,
+      "t": -2.49
+     },
+     "Chems": {
+      "car": 2.861,
+      "t": 1.15
+     },
+     "Durbl": {
+      "car": -3.218,
+      "t": -0.44
+     },
+     "Enrgy": {
+      "car": 3.865,
+      "t": 1.03
+     },
+     "Hlth": {
+      "car": 6.612,
+      "t": 2.28
+     },
+     "Manuf": {
+      "car": -1.695,
+      "t": -0.97
+     },
+     "Money": {
+      "car": 2.8,
+      "t": 1.46
+     },
+     "NoDur": {
+      "car": 2.535,
+      "t": 1.07
+     },
+     "Other": {
+      "car": 3.71,
+      "t": 2.36
+     },
+     "Shops": {
+      "car": 4.413,
+      "t": 2.38
+     },
+     "Telcm": {
+      "car": 1.917,
+      "t": 0.75
+     },
+     "Utils": {
+      "car": 0.016,
+      "t": 0.01
+     }
+    },
+    "trading_day": 20251114
+   },
    "signed": "2025-11-14",
    "trading_day": 20251114,
    "url": "https://www.federalregister.gov/documents/2025/11/25/2025-21203/modifying-the-scope-of-the-reciprocal-tariffs-with-respect-to-certain-agricultural-products"
@@ -1716,6 +3364,60 @@
    "direction": "ease",
    "document": "2025-21417",
    "label": "Brazilian farm goods exempted",
+   "pre": {
+    "anchor": "2025-11-20",
+    "cars": {
+     "BusEq": {
+      "car": -1.151,
+      "t": -0.76
+     },
+     "Chems": {
+      "car": 1.936,
+      "t": 0.81
+     },
+     "Durbl": {
+      "car": -5.293,
+      "t": -0.72
+     },
+     "Enrgy": {
+      "car": 4.408,
+      "t": 1.17
+     },
+     "Hlth": {
+      "car": 6.408,
+      "t": 2.38
+     },
+     "Manuf": {
+      "car": -0.215,
+      "t": -0.12
+     },
+     "Money": {
+      "car": 0.879,
+      "t": 0.45
+     },
+     "NoDur": {
+      "car": 3.163,
+      "t": 1.39
+     },
+     "Other": {
+      "car": 1.687,
+      "t": 1.06
+     },
+     "Shops": {
+      "car": -3.437,
+      "t": -1.66
+     },
+     "Telcm": {
+      "car": 0.986,
+      "t": 0.38
+     },
+     "Utils": {
+      "car": 0.955,
+      "t": 0.41
+     }
+    },
+    "trading_day": 20251120
+   },
    "signed": "2025-11-20",
    "trading_day": 20251120,
    "url": "https://www.federalregister.gov/documents/2025/11/26/2025-21417/modifying-the-scope-of-tariffs-on-the-government-of-brazil"
@@ -1774,12 +3476,771 @@
    "direction": "ease",
    "document": "2026-11314",
    "label": "Lower metal-derivative rate for farm and other machinery",
+   "pre": {
+    "anchor": "2026-06-01",
+    "cars": {
+     "BusEq": {
+      "car": 1.036,
+      "t": 0.6
+     },
+     "Chems": {
+      "car": -1.378,
+      "t": -0.45
+     },
+     "Durbl": {
+      "car": -1.316,
+      "t": -0.26
+     },
+     "Enrgy": {
+      "car": -4.926,
+      "t": -1.0
+     },
+     "Hlth": {
+      "car": 1.906,
+      "t": 0.66
+     },
+     "Manuf": {
+      "car": -1.832,
+      "t": -0.6
+     },
+     "Money": {
+      "car": -0.223,
+      "t": -0.09
+     },
+     "NoDur": {
+      "car": -2.402,
+      "t": -0.88
+     },
+     "Other": {
+      "car": 0.617,
+      "t": 0.34
+     },
+     "Shops": {
+      "car": -2.444,
+      "t": -1.08
+     },
+     "Telcm": {
+      "car": 0.125,
+      "t": 0.04
+     },
+     "Utils": {
+      "car": -2.579,
+      "t": -0.86
+     }
+    },
+    "trading_day": 20260601
+   },
    "signed": "2026-06-01",
    "trading_day": 20260601,
    "url": "https://www.federalregister.gov/documents/2026/06/04/2026-11314/further-adjusting-the-tariff-regimes-for-imports-of-aluminum-steel-and-copper-into-the-united-states"
   }
  ],
  "gap_days": 10,
+ "pre_event": {
+  "directions": {
+   "ease": {
+    "industries": {
+     "BusEq": {
+      "adjusted_se": 0.7486338801615356,
+      "adjusted_t": 0.0945667613555537,
+      "calendar_days": 73,
+      "calendar_mean": 0.019190441490834452,
+      "calendar_se": 0.06618822195722028,
+      "calendar_t": 0.28993740764388404,
+      "events": 9,
+      "mean_car": 0.07079588148791813,
+      "se": 0.6327111090524403,
+      "share_negative": 0.4444444444444444,
+      "t": 0.11189290100175944
+     },
+     "Chems": {
+      "adjusted_se": 0.8447753027795454,
+      "adjusted_t": 0.27479653693060724,
+      "calendar_days": 73,
+      "calendar_mean": 0.013303390238990371,
+      "calendar_se": 0.09464601125782295,
+      "calendar_t": 0.1405594389260729,
+      "events": 9,
+      "mean_car": 0.23214132768832427,
+      "se": 0.7139654414337037,
+      "share_negative": 0.5555555555555556,
+      "t": 0.3251436473201905
+     },
+     "Durbl": {
+      "adjusted_se": 1.8849393462247555,
+      "adjusted_t": -0.821169421939026,
+      "calendar_days": 73,
+      "calendar_mean": -0.042274657540813186,
+      "calendar_se": 0.20665247005199386,
+      "calendar_t": -0.20456884706084985,
+      "events": 9,
+      "mean_car": -1.547854553329508,
+      "se": 1.5930645083670407,
+      "share_negative": 0.7777777777777778,
+      "t": -0.9716207631266138
+     },
+     "Enrgy": {
+      "adjusted_se": 1.477553786767186,
+      "adjusted_t": -0.3771951396808491,
+      "calendar_days": 73,
+      "calendar_mean": -0.07404712321666301,
+      "calendar_se": 0.15588093494841232,
+      "calendar_t": -0.47502360209199657,
+      "events": 9,
+      "mean_car": -0.5573261069856162,
+      "se": 1.2487608694765184,
+      "share_negative": 0.5555555555555556,
+      "t": -0.44630330802986146
+     },
+     "Hlth": {
+      "adjusted_se": 1.7018126859349745,
+      "adjusted_t": 1.1018095013545008,
+      "calendar_days": 73,
+      "calendar_mean": 0.1739467001016715,
+      "calendar_se": 0.11287953390507642,
+      "calendar_t": 1.5409941384764059,
+      "events": 9,
+      "mean_car": 1.8750733868887781,
+      "se": 1.4382942322689083,
+      "share_negative": 0.4444444444444444,
+      "t": 1.3036785831580864
+     },
+     "Manuf": {
+      "adjusted_se": 0.5895309730195162,
+      "adjusted_t": 0.652834817068177,
+      "calendar_days": 73,
+      "calendar_mean": 0.030349036457279727,
+      "calendar_se": 0.0716613916674618,
+      "calendar_t": 0.4235060993248873,
+      "events": 9,
+      "mean_car": 0.38486634492722027,
+      "se": 0.4982446101416865,
+      "share_negative": 0.3333333333333333,
+      "t": 0.7724445725921156
+     },
+     "Money": {
+      "adjusted_se": 0.7523381356194144,
+      "adjusted_t": -0.7263805365925218,
+      "calendar_days": 73,
+      "calendar_mean": -0.0831832582545596,
+      "calendar_se": 0.08853637882128923,
+      "calendar_t": -0.9395376156332879,
+      "events": 9,
+      "mean_car": -0.5464837786502477,
+      "se": 0.6358417763132678,
+      "share_negative": 0.6666666666666666,
+      "t": -0.8594650414744138
+     },
+     "NoDur": {
+      "adjusted_se": 0.8936434918180688,
+      "adjusted_t": -0.24663655209474944,
+      "calendar_days": 73,
+      "calendar_mean": -0.03523997070132917,
+      "calendar_se": 0.10186204275425292,
+      "calendar_t": -0.34595782441107426,
+      "events": 9,
+      "mean_car": -0.2204051496239209,
+      "se": 0.7552665993204891,
+      "share_negative": 0.6666666666666666,
+      "t": -0.2918243039242285
+     },
+     "Other": {
+      "adjusted_se": 0.9551273838830193,
+      "adjusted_t": 0.18630555274587718,
+      "calendar_days": 73,
+      "calendar_mean": -0.01949977858641087,
+      "calendar_se": 0.0673098219274063,
+      "calendar_t": -0.28970182995642746,
+      "events": 9,
+      "mean_car": 0.17794553519704953,
+      "se": 0.807229972296451,
+      "share_negative": 0.3333333333333333,
+      "t": 0.2204397028158166
+     },
+     "Shops": {
+      "adjusted_se": 0.8566939904937166,
+      "adjusted_t": -1.0353411848053689,
+      "calendar_days": 73,
+      "calendar_mean": -0.08069129491728066,
+      "calendar_se": 0.08336481946857834,
+      "calendar_t": -0.9679298225757524,
+      "events": 9,
+      "mean_car": -0.886970571133404,
+      "se": 0.7240385710661159,
+      "share_negative": 0.8888888888888888,
+      "t": -1.2250322104074893
+     },
+     "Telcm": {
+      "adjusted_se": 0.8980165907787727,
+      "adjusted_t": 0.06886188420081597,
+      "calendar_days": 73,
+      "calendar_mean": -0.03904583081716816,
+      "calendar_se": 0.11440768738938303,
+      "calendar_t": -0.341286776335902,
+      "events": 9,
+      "mean_car": 0.061839114484619394,
+      "se": 0.7589625425134771,
+      "share_negative": 0.3333333333333333,
+      "t": 0.08147848018931883
+     },
+     "Utils": {
+      "adjusted_se": 0.8215391834475149,
+      "adjusted_t": -0.8278870535719883,
+      "calendar_days": 73,
+      "calendar_mean": -0.09976949919856581,
+      "calendar_se": 0.09143975085635318,
+      "calendar_t": -1.0910954837934566,
+      "events": 9,
+      "mean_car": -0.6801416539783003,
+      "se": 0.6943273363168584,
+      "share_negative": 0.4444444444444444,
+      "t": -0.9795691720654299
+     }
+    },
+    "outside_data": 0,
+    "overlap": {
+     "calendar_days": 73,
+     "event_days": 90,
+     "events": 9,
+     "events_sharing": 5,
+     "pairs_sharing": 4,
+     "shared_days": 18
+    },
+    "used_days": [
+     20250306,
+     20250429,
+     20250508,
+     20250512,
+     20250722,
+     20251030,
+     20251114,
+     20251120,
+     20260601
+    ],
+    "windows": {
+     "20250306": [
+      20250220,
+      20250221,
+      20250224,
+      20250225,
+      20250226,
+      20250227,
+      20250228,
+      20250303,
+      20250304,
+      20250305
+     ],
+     "20250429": [
+      20250414,
+      20250415,
+      20250416,
+      20250417,
+      20250421,
+      20250422,
+      20250423,
+      20250424,
+      20250425,
+      20250428
+     ],
+     "20250508": [
+      20250424,
+      20250425,
+      20250428,
+      20250429,
+      20250430,
+      20250501,
+      20250502,
+      20250505,
+      20250506,
+      20250507
+     ],
+     "20250512": [
+      20250428,
+      20250429,
+      20250430,
+      20250501,
+      20250502,
+      20250505,
+      20250506,
+      20250507,
+      20250508,
+      20250509
+     ],
+     "20250722": [
+      20250708,
+      20250709,
+      20250710,
+      20250711,
+      20250714,
+      20250715,
+      20250716,
+      20250717,
+      20250718,
+      20250721
+     ],
+     "20251030": [
+      20251016,
+      20251017,
+      20251020,
+      20251021,
+      20251022,
+      20251023,
+      20251024,
+      20251027,
+      20251028,
+      20251029
+     ],
+     "20251114": [
+      20251031,
+      20251103,
+      20251104,
+      20251105,
+      20251106,
+      20251107,
+      20251110,
+      20251111,
+      20251112,
+      20251113
+     ],
+     "20251120": [
+      20251106,
+      20251107,
+      20251110,
+      20251111,
+      20251112,
+      20251113,
+      20251114,
+      20251117,
+      20251118,
+      20251119
+     ],
+     "20260601": [
+      20260515,
+      20260518,
+      20260519,
+      20260520,
+      20260521,
+      20260522,
+      20260526,
+      20260527,
+      20260528,
+      20260529
+     ]
+    }
+   },
+   "raise": {
+    "industries": {
+     "BusEq": {
+      "adjusted_se": 0.3660794768689354,
+      "adjusted_t": 0.09748681143952863,
+      "calendar_days": 135,
+      "calendar_mean": -0.00796421294816263,
+      "calendar_se": 0.050982019731052874,
+      "calendar_t": -0.15621611286050463,
+      "events": 18,
+      "mean_car": 0.035687920933403186,
+      "se": 0.292473875957924,
+      "share_negative": 0.5,
+      "t": 0.12202088414398192
+     },
+     "Chems": {
+      "adjusted_se": 0.7200644876352996,
+      "adjusted_t": -0.9970236067987976,
+      "calendar_days": 135,
+      "calendar_mean": -0.06616487216740655,
+      "calendar_se": 0.07932880960392451,
+      "calendar_t": -0.8340585532262075,
+      "events": 18,
+      "mean_car": -0.7179212925898747,
+      "se": 0.5752850540533095,
+      "share_negative": 0.6111111111111112,
+      "t": -1.2479401081804353
+     },
+     "Durbl": {
+      "adjusted_se": 2.1683355762826917,
+      "adjusted_t": -0.016456133228052578,
+      "calendar_days": 135,
+      "calendar_mean": -0.06526685811325734,
+      "calendar_se": 0.18484539096425479,
+      "calendar_t": -0.3530889127004448,
+      "events": 18,
+      "mean_car": -0.03568241912643414,
+      "se": 1.7323601852717594,
+      "share_negative": 0.5,
+      "t": -0.020597575163525568
+     },
+     "Enrgy": {
+      "adjusted_se": 1.504620742488527,
+      "adjusted_t": -0.10255927791926936,
+      "calendar_days": 135,
+      "calendar_mean": -0.03879278472237191,
+      "calendar_se": 0.13570422275059096,
+      "calendar_t": -0.28586276783493075,
+      "events": 18,
+      "mean_car": -0.15431281689197826,
+      "se": 1.202094867940005,
+      "share_negative": 0.5,
+      "t": -0.1283699157258858
+     },
+     "Hlth": {
+      "adjusted_se": 0.6837785026170813,
+      "adjusted_t": -0.24078855799498092,
+      "calendar_days": 135,
+      "calendar_mean": 0.02601878729687316,
+      "calendar_se": 0.08722834737966179,
+      "calendar_t": 0.2982836208466299,
+      "events": 18,
+      "mean_car": -0.1646460396331343,
+      "se": 0.5462948938509415,
+      "share_negative": 0.5,
+      "t": -0.3013867445703392
+     },
+     "Manuf": {
+      "adjusted_se": 0.7550429983950331,
+      "adjusted_t": -0.24211002737281997,
+      "calendar_days": 135,
+      "calendar_mean": -0.030017684623867558,
+      "calendar_se": 0.07677446859855142,
+      "calendar_t": -0.3909852477237978,
+      "events": 18,
+      "mean_car": -0.18280348100907753,
+      "se": 0.603230626705004,
+      "share_negative": 0.6666666666666666,
+      "t": -0.30304078227525627
+     },
+     "Money": {
+      "adjusted_se": 0.4729860683482892,
+      "adjusted_t": 0.09000555870496818,
+      "calendar_days": 135,
+      "calendar_mean": 0.024324500030375736,
+      "calendar_se": 0.05969259597446897,
+      "calendar_t": 0.4074960995293207,
+      "events": 18,
+      "mean_car": 0.04257137534135404,
+      "se": 0.37788534300558757,
+      "share_negative": 0.4444444444444444,
+      "t": 0.1126568577726619
+     },
+     "NoDur": {
+      "adjusted_se": 0.7014308462539355,
+      "adjusted_t": -1.0831797910002727,
+      "calendar_days": 135,
+      "calendar_mean": -0.055189459071149416,
+      "calendar_se": 0.08589754636335462,
+      "calendar_t": -0.642503324107686,
+      "events": 18,
+      "mean_car": -0.7597757174464823,
+      "se": 0.5603979771687215,
+      "share_negative": 0.6666666666666666,
+      "t": -1.3557788364709482
+     },
+     "Other": {
+      "adjusted_se": 0.4252999471954587,
+      "adjusted_t": -0.32743321656752544,
+      "calendar_days": 135,
+      "calendar_mean": 0.006196362057377914,
+      "calendar_se": 0.04501025875540977,
+      "calendar_t": 0.13766555067033856,
+      "events": 18,
+      "mean_car": -0.13925732971620777,
+      "se": 0.339787209774369,
+      "share_negative": 0.4444444444444444,
+      "t": -0.40983687940661356
+     },
+     "Shops": {
+      "adjusted_se": 0.9500506200978538,
+      "adjusted_t": 0.4846806982197754,
+      "calendar_days": 135,
+      "calendar_mean": 0.04318781189243503,
+      "calendar_se": 0.07195966976401176,
+      "calendar_t": 0.6001668995156225,
+      "events": 18,
+      "mean_car": 0.4604711978931583,
+      "se": 0.7590291310313753,
+      "share_negative": 0.3333333333333333,
+      "t": 0.6066581361211606
+     },
+     "Telcm": {
+      "adjusted_se": 1.569378898121944,
+      "adjusted_t": -0.483154722418693,
+      "calendar_days": 135,
+      "calendar_mean": -0.049927092529987754,
+      "calendar_se": 0.13168655530402,
+      "calendar_t": -0.379135838238937,
+      "events": 18,
+      "mean_car": -0.7582528258918622,
+      "se": 1.2538324549251747,
+      "share_negative": 0.6111111111111112,
+      "t": -0.6047481247700776
+     },
+     "Utils": {
+      "adjusted_se": 0.7171434603390483,
+      "adjusted_t": -0.9898620874634171,
+      "calendar_days": 135,
+      "calendar_mean": -0.046466394027557235,
+      "calendar_se": 0.08402547352064729,
+      "calendar_t": -0.5530036556847158,
+      "events": 18,
+      "mean_car": -0.7098731226619486,
+      "se": 0.5729513417610483,
+      "share_negative": 0.6111111111111112,
+      "t": -1.2389762810923026
+     }
+    },
+    "outside_data": 0,
+    "overlap": {
+     "calendar_days": 135,
+     "event_days": 180,
+     "events": 18,
+     "events_sharing": 12,
+     "pairs_sharing": 9,
+     "shared_days": 51
+    },
+    "used_days": [
+     20250203,
+     20250210,
+     20250326,
+     20250402,
+     20250408,
+     20250603,
+     20250730,
+     20250731,
+     20250806,
+     20250929,
+     20251017,
+     20260114,
+     20260402,
+     20260604,
+     20260605,
+     20260720,
+     20260806,
+     20260813
+    ],
+    "windows": {
+     "20250203": [
+      20250117,
+      20250121,
+      20250122,
+      20250123,
+      20250124,
+      20250127,
+      20250128,
+      20250129,
+      20250130,
+      20250131
+     ],
+     "20250210": [
+      20250127,
+      20250128,
+      20250129,
+      20250130,
+      20250131,
+      20250203,
+      20250204,
+      20250205,
+      20250206,
+      20250207
+     ],
+     "20250326": [
+      20250312,
+      20250313,
+      20250314,
+      20250317,
+      20250318,
+      20250319,
+      20250320,
+      20250321,
+      20250324,
+      20250325
+     ],
+     "20250402": [
+      20250319,
+      20250320,
+      20250321,
+      20250324,
+      20250325,
+      20250326,
+      20250327,
+      20250328,
+      20250331,
+      20250401
+     ],
+     "20250408": [
+      20250325,
+      20250326,
+      20250327,
+      20250328,
+      20250331,
+      20250401,
+      20250402,
+      20250403,
+      20250404,
+      20250407
+     ],
+     "20250603": [
+      20250519,
+      20250520,
+      20250521,
+      20250522,
+      20250523,
+      20250527,
+      20250528,
+      20250529,
+      20250530,
+      20250602
+     ],
+     "20250730": [
+      20250716,
+      20250717,
+      20250718,
+      20250721,
+      20250722,
+      20250723,
+      20250724,
+      20250725,
+      20250728,
+      20250729
+     ],
+     "20250731": [
+      20250717,
+      20250718,
+      20250721,
+      20250722,
+      20250723,
+      20250724,
+      20250725,
+      20250728,
+      20250729,
+      20250730
+     ],
+     "20250806": [
+      20250723,
+      20250724,
+      20250725,
+      20250728,
+      20250729,
+      20250730,
+      20250731,
+      20250801,
+      20250804,
+      20250805
+     ],
+     "20250929": [
+      20250915,
+      20250916,
+      20250917,
+      20250918,
+      20250919,
+      20250922,
+      20250923,
+      20250924,
+      20250925,
+      20250926
+     ],
+     "20251017": [
+      20251003,
+      20251006,
+      20251007,
+      20251008,
+      20251009,
+      20251010,
+      20251013,
+      20251014,
+      20251015,
+      20251016
+     ],
+     "20260114": [
+      20251230,
+      20251231,
+      20260102,
+      20260105,
+      20260106,
+      20260107,
+      20260108,
+      20260109,
+      20260112,
+      20260113
+     ],
+     "20260402": [
+      20260319,
+      20260320,
+      20260323,
+      20260324,
+      20260325,
+      20260326,
+      20260327,
+      20260330,
+      20260331,
+      20260401
+     ],
+     "20260604": [
+      20260520,
+      20260521,
+      20260522,
+      20260526,
+      20260527,
+      20260528,
+      20260529,
+      20260601,
+      20260602,
+      20260603
+     ],
+     "20260605": [
+      20260521,
+      20260522,
+      20260526,
+      20260527,
+      20260528,
+      20260529,
+      20260601,
+      20260602,
+      20260603,
+      20260604
+     ],
+     "20260720": [
+      20260706,
+      20260707,
+      20260708,
+      20260709,
+      20260710,
+      20260713,
+      20260714,
+      20260715,
+      20260716,
+      20260717
+     ],
+     "20260806": [
+      20260723,
+      20260724,
+      20260727,
+      20260728,
+      20260729,
+      20260730,
+      20260731,
+      20260803,
+      20260804,
+      20260805
+     ],
+     "20260813": [
+      20260730,
+      20260731,
+      20260803,
+      20260804,
+      20260805,
+      20260806,
+      20260807,
+      20260810,
+      20260811,
+      20260812
+     ]
+    }
+   }
+  },
+  "window": [
+   -10,
+   -1
+  ]
+ },
  "window": [
   0,
   1

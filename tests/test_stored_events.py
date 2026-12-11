@@ -34,9 +34,11 @@ def test_results_cover_every_listed_event(listed, results):
 
 
 def test_stored_file_holds_results_and_no_return_series(results):
-    assert set(results) == {"data_through", "window", "estimation_days", "gap_days", "directions", "events"}
+    assert set(results) == {"data_through", "window", "estimation_days", "gap_days", "directions", "events",
+                            "pre_event"}
+    assert results["pre_event"]["window"] == [-10, -1]
     for event in results["events"]:
-        assert len(event["cars"]) in (0, 12)
+        assert len(event["cars"]) in (0, 12) and len(event["pre"]["cars"]) in (0, 12)
 
 
 def test_each_mean_is_the_mean_of_its_spaced_events(results):
@@ -56,9 +58,20 @@ def placebo_results():
 
 
 def test_placebo_file_holds_a_distribution_and_no_return_series(results, placebo_results):
-    assert set(placebo_results) == {"seed", "runs", "start", "data_through", "window", "candidate_days", "first_day",
-                                    "last_day", "level", "draw", "percentiles", "directions", "passed", "matched",
-                                    "volatility_matched"}
+    keys = {"seed", "runs", "start", "data_through", "window", "candidate_days", "first_day", "last_day", "level",
+            "draw", "percentiles", "directions", "passed", "matched", "volatility_matched", "separate_windows"}
+    assert set(placebo_results) == keys | {"pre_event"} and placebo_results["separate_windows"]
+    pre = placebo_results["pre_event"]
+    assert set(pre) == keys | {"shared_days"} and not pre["separate_windows"]
+    assert pre["window"] == results["pre_event"]["window"]
+    assert pre["draw"] == {d: len(b["used_days"]) for d, b in results["pre_event"]["directions"].items()}
+    assert pre["shared_days"]["real"] == {d: b["overlap"]["shared_days"]
+                                         for d, b in results["pre_event"]["directions"].items()}
+    for direction, block in pre["directions"].items():
+        for name, row in block.items():
+            assert row["real"] == pytest.approx(results["pre_event"]["directions"][direction]["industries"][name]
+                                                ["mean_car"], abs=1e-4)
+            assert 0 <= row["p"] <= 1 and 0 <= row["p_t"] <= 1
     assert placebo_results["data_through"] == results["data_through"] and placebo_results["window"] == results["window"]
     assert placebo_results["last_day"] <= results["data_through"]
     assert placebo_results["draw"] == {d: len(b["used_days"]) for d, b in results["directions"].items()}
@@ -118,3 +131,13 @@ def test_a_refresh_on_the_cached_returns_gives_the_stored_file(placebo_results):
     if not returns:
         pytest.skip("no French returns in .cache/french")
     assert json.loads(json.dumps(refresh.compute_placebo(returns))) == placebo_results
+
+
+def test_a_refresh_on_the_cached_returns_gives_the_stored_event_study(results):
+    """Runs only where the French returns are in the ignored cache (not in CI)."""
+    import refresh
+    from tariffatlas.sources import french
+    returns = french.cached(refresh.FRENCH_CACHE)
+    if not returns:
+        pytest.skip("no French returns in .cache/french")
+    assert json.loads(json.dumps(refresh.compute_events(returns))) == results

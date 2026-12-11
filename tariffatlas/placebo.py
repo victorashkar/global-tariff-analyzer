@@ -33,6 +33,12 @@ a run (still as many as the events, still never overlapping), and its figures ar
 The measure is computed twice: with numpy and with tariffatlas/sql/pre_event_volatility.sql in SQLite
 over the same returns; the run refuses to go on if the two differ by more than 1e-9.
 
+The pre-event window (events.PRE_WINDOW, the ten trading days before signing or before the first
+dated announcement) gets the same three designs, run on their own (`pre_event` in the stored file).
+Its candidate windows touch no day from ten days before any listed or left-out action's signing or
+announcement to the day after its signing. The real pre-event windows share days, so the placebo windows
+may too: a run draws distinct days and does not throw away draws whose windows overlap.
+
 Only the distribution is stored: percentiles, the empirical p-values, and how many of the
 averages passed 5% in each run, for each design. The raw returns stay in the ignored cache.
 """
@@ -64,16 +70,24 @@ def overlaps(i, j, window=events.WINDOW):
     return abs(i - j) <= window[1] - window[0]
 
 
-def candidates(dates, blocked, start=PLACEBO_START, window=events.WINDOW):
+def candidates(dates, blocked, start=PLACEBO_START, window=events.WINDOW, blocked_days=None):
     """Trading days on or after `start` with a full estimation period and a window inside the data
-    that shares no day with the window of any blocked (event) day."""
+    that shares no day with the window of any blocked (event) day, or, with `blocked_days` (positions),
+    that contains none of those days."""
     first = events.to_int(start)
     blocked = np.array(sorted(blocked), dtype=int)
+    taken = None if blocked_days is None else np.zeros(len(dates) + 1, dtype=int)
+    if taken is not None:
+        taken[np.array(sorted(set(blocked_days)), dtype=int) + 1] = 1
+        taken = np.cumsum(taken)                   # taken[k]: blocked days before position k
     out = []
-    for i in range(events.GAP_DAYS + events.ESTIMATION_DAYS - window[0], len(dates) - window[1]):
+    for i in range(events.GAP_DAYS + events.ESTIMATION_DAYS - window[0], len(dates) - max(window[1], 0)):
         if dates[i] < first:
             continue
-        if blocked.size and np.abs(blocked - i).min() <= window[1] - window[0]:
+        if taken is not None:
+            if taken[i + window[1] + 1] - taken[i + window[0]]:
+                continue
+        elif blocked.size and np.abs(blocked - i).min() <= window[1] - window[0]:
             continue
         out.append(i)
     return np.array(out, dtype=int)
@@ -92,15 +106,21 @@ def car_table(dates, industries, market, pool, window=events.WINDOW):
     return np.array(kept, dtype=int), names, np.array(columns).T.reshape(len(names), len(kept))
 
 
-def draw(rng, pool, total, window=events.WINDOW, tries=10000):
-    """Positions in the pool of `total` days whose windows do not overlap, in random order.
-    Every such set is equally likely: a draw that overlaps is thrown away and drawn again."""
+def separate_enough(days, window, separate):
+    """Sorted days: windows that never overlap, or with `separate` False only no day twice."""
+    return bool(np.all(np.diff(days) > (window[1] - window[0] if separate else 0)))
+
+
+def draw(rng, pool, total, window=events.WINDOW, tries=10000, separate=True):
+    """Positions in the pool of `total` days whose windows do not overlap (with `separate` False: distinct days whose
+    windows may overlap), in random order. Every such set is equally likely: a draw that breaks the rule is thrown
+    away and drawn again."""
     if total > len(pool):
         raise ValueError("the pool has %d days, fewer than the %d asked for" % (len(pool), total))
     for _ in range(tries):
         picked = rng.choice(len(pool), size=total, replace=False)
         days = np.sort(pool[picked])
-        if np.all(np.diff(days) > window[1] - window[0]):
+        if separate_enough(days, window, separate):
             return picked
     raise ValueError("no set of %d separate windows found in %d tries" % (total, tries))
 
@@ -120,11 +140,11 @@ def decile(moves, cutoffs):
     return np.searchsorted(cutoffs, np.asarray(moves, dtype=float), side="right") + 1
 
 
-def draw_matched(rng, bins, wanted, pool, window=events.WINDOW, tries=10000):
+def draw_matched(rng, bins, wanted, pool, window=events.WINDOW, tries=10000, separate=True):
     """Positions in the pool, one per event, each drawn from the candidates in that event's decile
     (`bins`: decile -> positions; `wanted`: the decile of each event in order). No day twice and no
     two windows overlapping: a set that breaks either is thrown away whole and drawn again, so every
-    allowed set is equally likely."""
+    allowed set is equally likely. With `separate` False, windows may overlap but no day is drawn twice."""
     for d in set(wanted):
         if list(wanted).count(d) > len(bins.get(d, ())):
             raise ValueError("decile %d has %d candidate days, fewer than its %d events"
@@ -132,7 +152,7 @@ def draw_matched(rng, bins, wanted, pool, window=events.WINDOW, tries=10000):
     for _ in range(tries):
         picked = np.array([rng.choice(bins[d]) for d in wanted], dtype=int)
         days = np.sort(pool[picked])
-        if np.all(np.diff(days) > window[1] - window[0]):
+        if separate_enough(days, window, separate):
             return picked
     raise ValueError("no set of %d separate matched windows found in %d tries" % (len(wanted), tries))
 
@@ -146,7 +166,7 @@ def averages(cars):
     return mean, t, np.array([significance.student_p(float(x), n - 1) for x in t])
 
 
-def simulate(table, pool, sizes, runs=RUNS, seed=SEED, window=events.WINDOW, picker=None):
+def simulate(table, pool, sizes, runs=RUNS, seed=SEED, window=events.WINDOW, picker=None, separate=True):
     """{"means" and "ts": {direction: array runs x industries}, "passed": array of how many averages per run
     had a t-test p below LEVEL, "draws": the positions drawn, "sizes": days per direction}.
     `picker(rng)` gives one run's positions in direction order; by default any candidate days."""
@@ -156,7 +176,7 @@ def simulate(table, pool, sizes, runs=RUNS, seed=SEED, window=events.WINDOW, pic
     passed = np.zeros(runs, dtype=int)
     draws = []
     for run in range(runs):
-        picked = picker(rng) if picker else draw(rng, pool, sum(sizes.values()), window)
+        picked = picker(rng) if picker else draw(rng, pool, sum(sizes.values()), window, separate=separate)
         draws.append(picked)
         start = 0
         for direction, size in sizes.items():
@@ -217,11 +237,12 @@ def summarize(market, names, simulated, seed, pool_dates, matched=None, volatili
     return out
 
 
-def same_returns(dates, industries, market_returns, market, event_dates, tolerance=1e-6):
+def same_returns(dates, industries, market_returns, market, event_dates, tolerance=1e-6, keep_overlaps=False):
     """Do these returns give the stored study's averages? The library revises past returns, so a
     cache from another download can differ; the placebo runs must use the returns the study used."""
     for direction, block in market["directions"].items():
-        again = events.study(dates, industries, market_returns, event_dates[direction], tuple(market["window"]))
+        again = events.study(dates, industries, market_returns, event_dates[direction], tuple(market["window"]),
+                             keep_overlaps)
         if again["used_days"] != block["used_days"]:
             return False
         for name, stored in block["industries"].items():
@@ -247,11 +268,13 @@ def matching(dates, market_returns, market, pool, window=events.WINDOW):
     return {"cutoffs": cutoffs, "bins": bins, "wanted": [int(d) for d in decile(moves, cutoffs)], "event_moves": moves}
 
 
-def simulate_matched(dates, market_returns, market, table, pool, sizes, runs=RUNS, seed=SEED, window=events.WINDOW):
+def simulate_matched(dates, market_returns, market, table, pool, sizes, runs=RUNS, seed=SEED, window=events.WINDOW,
+                     separate=True):
     """The runs of the matched design, with its deciles under "matching"."""
     found = matching(dates, market_returns, market, pool, window)
     simulated = simulate(table, pool, sizes, runs, seed, window,
-                         picker=lambda rng: draw_matched(rng, found["bins"], found["wanted"], pool, window))
+                         picker=lambda rng: draw_matched(rng, found["bins"], found["wanted"], pool, window,
+                                                         separate=separate))
     simulated["matching"] = found
     return simulated
 
@@ -323,7 +346,7 @@ def volatility_matching(dates, industries, market, pool, window=events.WINDOW):
     return out
 
 
-def simulate_volatility(table, names, pool, sizes, found, runs=RUNS, seed=SEED, window=events.WINDOW):
+def simulate_volatility(table, names, pool, sizes, found, runs=RUNS, seed=SEED, window=events.WINDOW, separate=True):
     """Runs of the design matched to each industry's volatility: in each run, each industry in turn gets its own
     placebo days, one per event from that event's decile for the industry. Same shape as simulate, but
     "draws" is {industry: [positions per run]}."""
@@ -334,7 +357,7 @@ def simulate_volatility(table, names, pool, sizes, found, runs=RUNS, seed=SEED, 
     draws = {name: [] for name in names}
     for run in range(runs):
         for k, name in enumerate(names):
-            picked = draw_matched(rng, found[name]["bins"], found[name]["wanted"], pool, window)
+            picked = draw_matched(rng, found[name]["bins"], found[name]["wanted"], pool, window, separate=separate)
             draws[name].append(picked)
             start = 0
             for direction, size in sizes.items():
@@ -345,6 +368,27 @@ def simulate_volatility(table, names, pool, sizes, found, runs=RUNS, seed=SEED, 
     return {"means": means, "ts": ts, "passed": passed, "draws": draws, "sizes": dict(sizes)}
 
 
+def shared_in_runs(draws, pool, sizes, window):
+    """Mean over runs of the days the drawn windows share, pair by pair, per direction (the count of
+    events.overlap's "shared_days"). Two windows of L days that start k days apart share max(0, L - k).
+    `draws`: one array of positions per run, or {industry: such a list}, averaged over industries."""
+    if isinstance(draws, dict):
+        found = [shared_in_runs(d, pool, sizes, window) for d in draws.values()]
+        return {direction: round(float(np.mean([f[direction] for f in found])), 3) for direction in sizes}
+    length = window[1] - window[0] + 1
+    out = {}
+    start = 0
+    for direction, size in sizes.items():
+        totals = []
+        for picked in draws:
+            days = pool[np.asarray(picked)[start:start + size]]
+            apart = np.abs(days[:, None] - days[None, :])
+            totals.append(np.triu(np.maximum(0, length - apart), 1).sum())
+        out[direction] = round(float(np.mean(totals)), 3)
+        start += size
+    return out
+
+
 def by_direction(wanted, sizes):
     counts, start = {}, 0
     for direction, size in sizes.items():
@@ -353,14 +397,18 @@ def by_direction(wanted, sizes):
     return counts
 
 
-def run(dates, industries, market_returns, market, blocked_dates, runs=RUNS, seed=SEED):
-    """The whole placebo study, all three designs, on returns already cut at the stored study's last day."""
+def run(dates, industries, market_returns, market, blocked_dates, runs=RUNS, seed=SEED, blocked_days=None,
+        separate=True):
+    """The whole placebo study, all three designs, on returns already cut at the stored study's last day.
+    `market` is the stored study of one window ({"window", "data_through", "directions"}). `blocked_days`, when
+    given, are the positions no candidate window may touch (instead of the windows of `blocked_dates`);
+    `separate` False lets placebo windows share days, as the real pre-event windows do."""
     window = tuple(market["window"])
-    pool = candidates(dates, event_indices(dates, blocked_dates), window=window)
+    pool = candidates(dates, event_indices(dates, blocked_dates), window=window, blocked_days=blocked_days)
     pool, names, table = car_table(dates, industries, market_returns, pool, window)
     sizes = {d: len(block["used_days"]) for d, block in market["directions"].items()}
-    simulated = simulate(table, pool, sizes, runs, seed, window)
-    matched = simulate_matched(dates, market_returns, market, table, pool, sizes, runs, seed, window)
+    simulated = simulate(table, pool, sizes, runs, seed, window, separate=separate)
+    matched = simulate_matched(dates, market_returns, market, table, pool, sizes, runs, seed, window, separate)
     found = matched["matching"]
     block = {"design": "each placebo day drawn from candidate days in the same decile of absolute market "
                        "return over the window as the event day it stands in for",
@@ -369,7 +417,7 @@ def run(dates, industries, market_returns, market, blocked_dates, runs=RUNS, see
              "events_by_decile": by_direction(found["wanted"], sizes)}
     block.update(compare(market, names, matched))
     by_industry = volatility_matching(dates, {name: industries[name] for name in names}, market, pool, window)
-    stormy = simulate_volatility(table, names, pool, sizes, by_industry, runs, seed, window)
+    stormy = simulate_volatility(table, names, pool, sizes, by_industry, runs, seed, window, separate)
     volatility = {"design": "each industry's placebo days drawn from candidate days in the same decile of that "
                             "industry's own volatility (standard deviation of daily returns over the %d trading "
                             "days ending %d days before the window) as the event day each stands in for"
@@ -380,4 +428,12 @@ def run(dates, industries, market_returns, market, blocked_dates, runs=RUNS, see
                                         "events_by_decile": by_direction(f["wanted"], sizes)}
                                  for name, f in by_industry.items()}}
     volatility.update(compare(market, names, stormy))
-    return summarize(market, names, simulated, seed, dates[pool], block, volatility)
+    out = summarize(market, names, simulated, seed, dates[pool], block, volatility)
+    out["separate_windows"] = separate
+    if not separate:
+        # Placebo windows may share days; how many they share in an average run, against the real windows.
+        out["shared_days"] = {"real": {d: b["overlap"]["shared_days"] for d, b in market["directions"].items()},
+                              "placebo": shared_in_runs(simulated["draws"], pool, sizes, window),
+                              "matched": shared_in_runs(matched["draws"], pool, sizes, window),
+                              "volatility_matched": shared_in_runs(stormy["draws"], pool, sizes, window)}
+    return out

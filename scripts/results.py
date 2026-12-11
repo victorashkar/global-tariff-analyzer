@@ -56,13 +56,29 @@ def event_section():
     market = json.loads((DATA / "markets" / "event_study.json").read_text(encoding="utf-8"))
     rows = market_tests.tabulate(market)
     below = market_tests.count_below(rows)
-    print("3. Event study of 12 US industries on real returns")
+    print("3. Event study of 12 US industries on real returns, two windows (signing day and next; ten days before)")
     print("   Averages tested: %d; largest |t|: %.2f" % (len(rows), max(abs(r["t"]) for r in rows)))
-    print("   Below 5%%: t test %d, sign %d, rank %d; after Holm %d, after Benjamini-Hochberg %d" % (
-        below["p"], below["sign"], below["rank"], below["holm"], below["bh"]))
+    print("   Below 5%%: t test %d, calendar-time %d, adjusted t %d, sign %d, rank %d; after Holm %d, after "
+          "Benjamini-Hochberg %d; calendar-time after Holm %d, after Benjamini-Hochberg %d" % (
+              below["p"], below["calendar_p"], below["adjusted_p"], below["sign"], below["rank"], below["holm"],
+              below["bh"], below["calendar_holm"], below["calendar_bh"]))
     largest = max(rows, key=lambda r: abs(r["t"]))
-    print("   Largest |t|: %s after %s, %d events, p %.3f" % (largest["industry"], largest["direction"],
-                                                            largest["events"], largest["p"]))
+    print("   Largest |t|: %s after %s (%s window), %d events, p %.3f" % (
+        largest["industry"], largest["direction"], largest["window"], largest["events"], largest["p"]))
+    for direction, block in market["pre_event"]["directions"].items():
+        o = block["overlap"]
+        print("   Pre-event window, %s: %d events, %d share days with another, %d pairs share %d days; "
+              "%d event-days on %d trading days" % (direction, o["events"], o["events_sharing"], o["pairs_sharing"],
+                                                    o["shared_days"], o["event_days"], o["calendar_days"]))
+    for r in sorted((r for r in rows if r["window"] == "pre"), key=lambda r: r["p"])[:3]:
+        print("     %s after %s, before signing: average %.2f, t %.2f (p %.3f), adjusted t %.2f (p %.3f), "
+              "calendar-time %.3f a day over %d days, t %.2f (p %.3f)" % (
+                  r["industry"], r["direction"], r["mean"], r["t"], r["p"], r["adjusted_t"], r["adjusted_p"],
+                  r["calendar_mean"], r["calendar_days"], r["calendar_t"], r["calendar_p"]))
+    best = min(rows, key=lambda r: r["calendar_p"])
+    print("   Smallest calendar-time p: %s after %s (%s window), t %.2f over %d days, p %.3f, Holm %.3f" % (
+        best["industry"], best["direction"], best["window"], best["calendar_t"], best["calendar_days"],
+        best["calendar_p"], best["calendar_holm"]))
     placebo = json.loads((DATA / "markets" / "placebo.json").read_text(encoding="utf-8"))
     rows = market_tests.tabulate(market, placebo)
     below = market_tests.count_below(rows)
@@ -73,7 +89,7 @@ def event_section():
         100 * (1 - passed["runs_by_count"].get("0", 0) / placebo["runs"]), passed["mean"], passed["real"]))
     print("   Below 5%% against placebo averages: %d (after Holm %d); against placebo t: %d" % (
         below["placebo"], below["placebo_holm"], below["placebo_t"]))
-    for r in sorted(rows, key=lambda r: r["placebo"])[:3]:
+    for r in sorted((r for r in rows if r["window"] == "signing"), key=lambda r: r["placebo"])[:3]:
         spread = placebo["directions"][r["direction"]][r["industry"]]
         print("     %s after %s: average %.2f, placebo 2.5%%-97.5%% %.2f to %.2f, p average %.3f (Holm %.3f), "
               "t %.2f, p t %.3f" % (r["industry"], r["direction"], r["mean"], spread["percentiles"][0],
@@ -85,7 +101,7 @@ def event_section():
         100 * (1 - matched["passed"]["runs_by_count"].get("0", 0) / placebo["runs"]), matched["passed"]["mean"]))
     print("   Below 5%% against matched averages: %d (after Holm %d); against matched t: %d" % (
         below["matched"], below["matched_holm"], below["matched_t"]))
-    for r in sorted(rows, key=lambda r: r["matched"])[:3]:
+    for r in sorted((r for r in rows if r["window"] == "signing"), key=lambda r: r["matched"])[:3]:
         spread = matched["directions"][r["direction"]][r["industry"]]
         print("     %s after %s: matched 2.5%%-97.5%% %.2f to %.2f, p average %.3f (Holm %.3f), p t %.3f" % (
             r["industry"], r["direction"], spread["percentiles"][0], spread["percentiles"][-1], r["matched"],
@@ -101,10 +117,24 @@ def event_section():
     print("   Below 5%% against volatility-matched averages: %d (after Holm %d); against their t: %d" % (
         below["volatility"], below["volatility_holm"], below["volatility_t"]))
     for r in sorted(rows, key=lambda r: r["volatility"])[:3]:
-        spread = stormy["directions"][r["direction"]][r["industry"]]
-        print("     %s after %s: volatility-matched 2.5%%-97.5%% %.2f to %.2f, p average %.3f (Holm %.3f), p t %.3f" % (
-            r["industry"], r["direction"], spread["percentiles"][0], spread["percentiles"][-1], r["volatility"],
-            r["volatility_holm"], r["volatility_t"]))
+        spread = (stormy if r["window"] == "signing" else placebo["pre_event"]["volatility_matched"])[
+            "directions"][r["direction"]][r["industry"]]
+        print("     %s after %s (%s window): volatility-matched 2.5%%-97.5%% %.2f to %.2f, p average %.3f (Holm %.3f), "
+              "p t %.3f" % (r["industry"], r["direction"], r["window"], spread["percentiles"][0],
+                            spread["percentiles"][-1], r["volatility"], r["volatility_holm"], r["volatility_t"]))
+    pre = placebo["pre_event"]
+    print("   Pre-event window placebo: %d runs of %s days from %d candidates; shared days real %s, mean per run %s "
+          "(any day), %s (matched), %s (volatility-matched)" % (
+              pre["runs"], "+".join(str(n) for n in pre["draw"].values()), pre["candidate_days"],
+              pre["shared_days"]["real"], pre["shared_days"]["placebo"], pre["shared_days"]["matched"],
+              pre["shared_days"]["volatility_matched"]))
+    print("   Runs with at least one pre-event average below 5%% by the t test: %.1f%%; real study %d" % (
+        100 * (1 - pre["passed"]["runs_by_count"].get("0", 0) / pre["runs"]), pre["passed"]["real"]))
+    for r in sorted((r for r in rows if r["window"] == "pre"), key=lambda r: r["matched"])[:3]:
+        print("     %s after %s, before signing: p average any day %.3f (Holm %.3f), matched %.3f (Holm %.3f), "
+              "volatility-matched %.3f (Holm %.3f); p t %.3f / %.3f / %.3f" % (
+                  r["industry"], r["direction"], r["placebo"], r["placebo_holm"], r["matched"], r["matched_holm"],
+                  r["volatility"], r["volatility_holm"], r["placebo_t"], r["matched_t"], r["volatility_t"]))
 
 
 CODE_KEYS = ("cover_high", "cover_low", "code_trade", "code_year", "claimed_share", "claimed_usd",

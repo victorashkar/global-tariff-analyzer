@@ -435,27 +435,54 @@ def stored_documents():
         json.loads, (DATA / "federal_register" / "documents.jsonl").read_text().splitlines())}
 
 
-def refresh_events():
-    """Compute the event study. The raw returns go to the ignored cache only; results are stored."""
+def anchor_date(item, document):
+    """The day the pre-event window ends before: the first dated public announcement a stored document gives
+    (events.json "announced"), otherwise the signing date."""
+    return item["announced"]["date"] if item.get("announced") else document["signing_date"]
+
+
+def compute_events(returns):
+    """The stored event study from these returns (dates, industries, market): the signing window, the pre-event
+    window and every event's abnormal returns. Stops if the SQL query and numpy count shared days differently."""
     documents = stored_documents()
     listed = json.loads((DATA / "events.json").read_text())["events"]
-    dates, industries, market = french.fetch(cache=FRENCH_CACHE)
+    dates, industries, market = returns
     out = {"data_through": int(dates[-1]), "window": list(events.WINDOW),
            "estimation_days": events.ESTIMATION_DAYS, "gap_days": events.GAP_DAYS,
-           "directions": {}, "events": []}
+           "directions": {}, "events": [],
+           "pre_event": {"window": list(events.PRE_WINDOW), "directions": {}}}
     for direction in ("raise", "ease"):
-        days = [documents[e["document"]]["signing_date"] for e in listed if e["direction"] == direction]
+        chosen = [e for e in listed if e["direction"] == direction]
+        days = [documents[e["document"]]["signing_date"] for e in chosen]
         out["directions"][direction] = events.study(dates, industries, market, days)
+        anchors = [anchor_date(e, documents[e["document"]]) for e in chosen]
+        out["pre_event"]["directions"][direction] = events.study(dates, industries, market, anchors,
+                                                                 events.PRE_WINDOW, keep_overlaps=True)
+    events.check_overlap_sql({"signing": out["directions"], "pre": out["pre_event"]["directions"]})
     for item in listed:
         document = documents[item["document"]]
         index = events.event_index(dates, document["signing_date"])
-        cars = {}
-        if index is not None:
-            for name, series in industries.items():
+        anchor = anchor_date(item, document)
+        before = events.event_index(dates, anchor)
+        cars, pre_cars = {}, {}
+        for name, series in industries.items():
+            if index is not None:
                 result = events.abnormal(dates, series, market, index)
                 cars[name] = result and {"car": round(result["car"], 3), "t": round(result["t"], 2)}
+            if before is not None:
+                result = events.abnormal(dates, series, market, before, events.PRE_WINDOW)
+                pre_cars[name] = result and {"car": round(result["car"], 3), "t": round(result["t"], 2)}
         out["events"].append(dict(item, signed=document["signing_date"], url=document["html_url"],
-                                  trading_day=None if index is None else int(dates[index]), cars=cars))
+                                  trading_day=None if index is None else int(dates[index]), cars=cars,
+                                  pre={"anchor": anchor, "trading_day": None if before is None else int(dates[before]),
+                                       "cars": pre_cars}))
+    return out
+
+
+def refresh_events():
+    """Compute the event study. The raw returns go to the ignored cache only; results are stored."""
+    listed = json.loads((DATA / "events.json").read_text())["events"]
+    out = compute_events(french.fetch(cache=FRENCH_CACHE))
     write_json(DATA / "markets" / "event_study.json", out)
     record("events", source="Computed from the Kenneth R. French data library (12 industry portfolios, daily)",
            url=french.LIBRARY_URL, files=["data/markets/event_study.json"], records=len(listed),
@@ -464,7 +491,8 @@ def refresh_events():
 
 
 def compute_placebo(returns):
-    """The three placebo designs on these returns (dates, industries, market), cut at the stored study's last day.
+    """The three placebo designs on these returns (dates, industries, market), cut at the stored study's last day,
+    for the signing window and, under "pre_event", for the pre-event window.
     Refuses returns that do not give the stored study's averages."""
     study = json.loads((DATA / "markets" / "event_study.json").read_text())
     documents = stored_documents()
@@ -472,11 +500,27 @@ def compute_placebo(returns):
     blocked = [documents[e["document"]]["signing_date"] for e in listed["events"] + listed["left_out"]]
     by_direction = {d: [documents[e["document"]]["signing_date"] for e in listed["events"] if e["direction"] == d]
                     for d in study["directions"]}
+    anchors = {d: [anchor_date(e, documents[e["document"]]) for e in listed["events"] if e["direction"] == d]
+               for d in study["directions"]}
     returns = placebo.cut(*returns, study["data_through"])
-    if not placebo.same_returns(*returns, study, by_direction):
+    pre = dict(study["pre_event"], data_through=study["data_through"])
+    if not (placebo.same_returns(*returns, study, by_direction)
+            and placebo.same_returns(*returns, pre, anchors, keep_overlaps=True)):
         raise http.FetchError("the cached returns are not the ones the stored study used (the library revises "
                               "past returns); run: python scripts/refresh.py events placebo")
-    return placebo.run(*returns, study, blocked)
+    out = placebo.run(*returns, study, blocked)
+    # Pre-event placebo windows touch no day from ten days before any action's announcement or signing to the day
+    # after its signing.
+    dates = returns[0]
+    taken = set()
+    for item in listed["events"] + listed["left_out"]:
+        document = documents[item["document"]]
+        first = events.event_index(dates, anchor_date(item, document))
+        last = events.event_index(dates, document["signing_date"])
+        if first is not None and last is not None:
+            taken.update(range(max(0, first + events.PRE_WINDOW[0]), min(len(dates), last + events.WINDOW[1] + 1)))
+    out["pre_event"] = placebo.run(*returns, pre, blocked, blocked_days=sorted(taken), separate=False)
+    return out
 
 
 def refresh_placebo():
@@ -495,6 +539,10 @@ def refresh_placebo():
              100 * (1 - out["matched"]["passed"]["runs_by_count"].get("0", 0) / out["runs"])))
     print("  matched to each industry's own volatility: at least one average below 5%% in %.1f%% of runs"
           % (100 * (1 - out["volatility_matched"]["passed"]["runs_by_count"].get("0", 0) / out["runs"])))
+    pre = out["pre_event"]
+    print("  pre-event window: %d runs on %d candidate days; %d of %d averages passed in the real study, "
+          "as many or more in %.1f%% of runs" % (pre["runs"], pre["candidate_days"], pre["passed"]["real"],
+                                                 pre["passed"]["tested"], 100 * pre["passed"]["share_at_least_real"]))
 
 
 def refresh_history():

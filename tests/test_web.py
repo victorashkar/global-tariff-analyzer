@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 
@@ -119,7 +120,8 @@ def test_stubs_are_labelled_on_the_sources_page(browser):
 
 def test_markets_page_warns_about_chance(browser):
     html = browser.text("/markets")
-    assert "by chance alone" in html and "-0.00" not in html
+    # No negative zero: "-0.00" is fine only when more digits follow (-0.009).
+    assert "by chance alone" in html and not re.search(r"-0\.0+(?![0-9])", html)
 
 
 def test_responses_restrict_scripts_to_this_site(client):
@@ -134,9 +136,30 @@ def test_money(value, text):
 
 def test_markets_page_reports_corrected_tests(browser):
     html = browser.text("/markets")
-    assert "0 by Benjamini-Hochberg, 0 by Holm" in html and "None" not in html
+    assert "0 by Benjamini-Hochberg, 0 by Holm (t test); 0 and 0 (calendar-time test)" in html and "None" not in html
     rows = browser.rows("/export/event-tests.csv")
-    assert len(rows) == 24 and all(float(r["holm"]) >= float(r["p"]) for r in rows)
+    assert len(rows) == 48 and all(float(r["holm"]) >= float(r["p"]) for r in rows)
+    assert all(float(r["calendar_holm"]) >= float(r["calendar_p"]) for r in rows)
+    assert {r["window"] for r in rows} == {"signing", "pre"}
+
+
+def test_markets_page_shows_the_pre_event_window_and_how_many_events_share_days(browser):
+    html = browser.text("/markets")
+    market = json.loads((DATA / "markets" / "event_study.json").read_text())
+    assert "Before signing: the 10 trading days before each action" in html
+    assert "Why shared days matter:" in html and "shared_event_days.sql" in html
+    for direction in ("raise", "ease"):
+        o = market["pre_event"]["directions"][direction]["overlap"]
+        cells = '<td class="num">%d</td><td class="num">%d</td><td class="num">%d</td><td class="num">%d</td>' % (
+            o["events"], o["events_sharing"], o["pairs_sharing"], o["shared_days"])
+        assert cells in html
+    # The announcement that moves a pre-event window is quoted, with its document.
+    assert "On July 22, 2025, I announced a framework agreement" in html and "2026-11158" in html
+    rows = browser.rows("/export/events.csv")
+    japan = [r for r in rows if r["signed"] == "2025-09-04"]
+    assert japan and all(r["pre_window_ends_before"] == "2025-07-22" for r in japan)
+    spread = browser.rows("/export/event-placebo.csv")
+    assert {r["window"] for r in spread} == {"signing", "pre"} and len(spread) == 144
 
 
 def test_method_page_covers_every_calculation(browser):
@@ -168,7 +191,8 @@ def test_markets_page_shows_the_third_design_and_the_question_each_answers(brows
     stored = json.loads((DATA / "markets" / "placebo.json").read_text())
     for block in (stored, stored["matched"], stored["volatility_matched"]):
         assert "%.3f" % block["directions"]["raise"]["Durbl"]["p"] in html
-    rows = {(r["direction"], r["industry"]): r for r in browser.rows("/export/event-tests.csv")}
+    rows = {(r["direction"], r["industry"]): r for r in browser.rows("/export/event-tests.csv")
+            if r["window"] == "signing"}
     durables = rows[("raise", "Durbl")]
     assert float(durables["volatility"]) == stored["volatility_matched"]["directions"]["raise"]["Durbl"]["p"]
     assert float(durables["volatility_t"]) == stored["volatility_matched"]["directions"]["raise"]["Durbl"]["p_t"]
@@ -177,7 +201,7 @@ def test_markets_page_shows_the_third_design_and_the_question_each_answers(brows
     assert all(0 <= float(r["matched"]) <= 1 and float(r["matched_holm"]) >= float(r["matched"]) for r in rows)
     assert all(0 <= float(r["volatility"]) <= 1 and float(r["volatility_holm"]) >= float(r["volatility"]) for r in rows)
     spread = browser.rows("/export/event-placebo.csv")
-    assert len(spread) == 72
+    assert len(spread) == 144
     assert {r["design"] for r in spread} == {"any ordinary day", "matched to the market move",
                                              "matched to each industry's own volatility"}
     for r in spread:
