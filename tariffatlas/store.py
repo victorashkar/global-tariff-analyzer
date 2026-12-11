@@ -9,7 +9,7 @@ from . import binding, history, programs
 from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
 from .paths import DATA
-from .sources import adcvd, comtrade, deposit_rates, notes, usmca, wits
+from .sources import adcvd, census, comtrade, deposit_rates, notes, usmca, wits
 
 US = "USA"
 WORLD = "WLD"
@@ -81,6 +81,7 @@ class Store:
                 "year": int(row["year"]), **{f: float(row[f]) for f in COVERED_FIELDS}}
         self.list_coverage, self.list_coverage_date = self._load_list_coverage(data)
         self.list_overlaps = self._load_list_overlaps(data)
+        self.usmca_claims, self.usmca_claims_date = self._load_usmca_claims(data)
         self.ordinary = defaultdict(dict)
         rates = data / "comtrade" / "ordinary_rates.csv"
         for row in _csv(rates) if rates.exists() else []:
@@ -129,6 +130,25 @@ class Store:
                     r, points=float(r["points"]), year=int(r["year"]), imports_usd=float(r["imports_usd"]),
                     covered_usd=float(r["covered_usd"]), covered_share=float(r["covered_share"]),
                     codes_named=int(r["codes_named"]))
+        return out, newest
+
+    @staticmethod
+    def _load_usmca_claims(data):
+        """({partner: {scope: {product group: row}}}, as_of) of the newest date in
+        data/history/usmca_claimed_share.csv, the dbt mart of the dollars entered free under USMCA; ({}, None)
+        without it."""
+        path = data / "history" / "usmca_claimed_share.csv"
+        rows = _csv(path) if path.exists() else []
+        if not rows:
+            return {}, None
+        newest = max(r["as_of"] for r in rows)
+        money = ("imports_usd", "claimed_usd", "claimed_dutiable_usd", "program_free_usd", "dutiable_usd",
+                 "claimed_share", "program_free_share")
+        out = defaultdict(lambda: defaultdict(dict))
+        for r in rows:
+            if r["as_of"] == newest:
+                out[r["partner"]][r["scope"]][r["product_group"]] = dict(
+                    r, codes_claimed=int(r["codes_claimed"]), codes=int(r["codes"]), **{f: float(r[f]) for f in money})
         return out, newest
 
     @staticmethod
@@ -336,6 +356,23 @@ class Store:
                 "url": entry.get("url", ""), "period": self.list_coverage_date or "",
                 "retrieved": "lists %s, Comtrade %s" % (entry.get("retrieved", ""),
                                                         self.manifest.get("comtrade", {}).get("retrieved", ""))}
+
+    def usmca_claimed(self, iso3, scope="all"):
+        """{product group: {imports_usd, claimed_usd, claimed_share, claimed_dutiable_usd, program_free_usd,
+        program_free_share, dutiable_usd, codes_claimed, codes, months}} of US imports from Canada or Mexico entered
+        free under USMCA, from the dbt mart usmca_claimed_share. scope 'all' is each group's whole trade; a list
+        heading, the trade off that list. {} for another partner, or a scope the mart has no row for."""
+        return self.usmca_claims.get(iso3, {}).get(scope, {})
+
+    def usmca_citation(self):
+        entry = self.manifest.get("census", {})
+        return {"source": "US Census Bureau, US imports for consumption by HTS code, special program claimed and rate "
+                          "provision (monthly U.S. Imports of Merchandise files), added up by WITS product group by "
+                          "the dbt mart usmca_claimed_share",
+                "url": entry.get("url", census.PAGE), "period": entry.get("months", ""),
+                "codes_url": census.CODES_PAGE, "programs_url": census.PROGRAMS_PAGE,
+                "as_of": self.usmca_claims_date or "", "retrieved": entry.get("retrieved", ""),
+                "note": census.USMCA_NOTE}
 
     def ordinary_rates(self, iso3):
         """{product group: {year, imports_usd, ad_valorem_usd, other_usd, unmatched_usd, ad_valorem_lines,

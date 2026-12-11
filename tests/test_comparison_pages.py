@@ -42,7 +42,8 @@ def test_wrong_countries_are_explained(browser, query):
 
 def test_countries_with_their_own_exceptions_are_marked(browser):
     canada = browser.text("/country/CAN")
-    assert "9903.05.93" in canada and "assume half of that trade meets it" in canada
+    assert "9903.05.93" in canada and "the share of each group entered free under USMCA, one figure per group" in canada
+    assert "assume half of that trade meets it" not in canada
     assert "can be much too large" in browser.text("/country/GBR")       # no trade by code stored
     assert "can be much too large" not in browser.text("/country/CHN")
     marked = {r["iso3"]: r["own_exceptions"] for r in browser.rows("/export/ranking.csv")}
