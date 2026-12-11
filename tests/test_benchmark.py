@@ -47,9 +47,11 @@ def test_readme_table_is_the_saved_benchmark():
 def test_readme_event_count_and_largest_t_match_the_stored_study():
     readme = " ".join((ROOT / "README.md").read_text().split())
     study = json.loads((ROOT / "data" / "markets" / "event_study.json").read_text())
-    ts = [abs(r["t"]) for b in study["directions"].values() for r in b["industries"].values()]
+    blocks = list(study["directions"].values()) + list(study["pre_event"]["directions"].values())
+    ts = [abs(r["t"]) for b in blocks for r in b["industries"].values()]
     assert "around %d signed tariff actions" % len(study["events"]) in readme
-    assert "of %d averages, the largest t was %.2f" % (len(ts), max(ts)) in readme
+    assert "Of %d averages (12 industries, two directions, two windows), the largest t was %.2f" % (len(ts), max(ts)) \
+        in readme
 
 
 def test_the_comparison_of_tests_repeats_and_supports_what_the_docs_say():

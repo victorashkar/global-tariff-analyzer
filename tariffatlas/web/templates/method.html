@@ -36,7 +36,7 @@ effective protection  = (output rate - input share * input rate) / (1 - input sh
 terms of trade = (1 - p) Q,  deadweight = importers' surplus lost - (P - 1) Q
 optimal tariff = 1 / eps,  eps = pass-through x eta / (1 - pass-through)</pre>
 <h2>Event study</h2>
-<p>Abnormal return = actual return minus (a + b x market), summed over the signing day and the next trading day. The averages are tested by a t test, a signed-rank test and a sign test, and corrected for 24 tests at once by Benjamini-Hochberg and Holm.</p>
+<p>Abnormal return = actual return minus (a + b x market), summed over the signing day and the next trading day, and over the 10 trading days before signing (or before a dated announcement). The averages are tested by a t test, a calendar-time portfolio (the mean of each day's average abnormal return over the events live that day, tested with its own day-to-day spread), a t test whose variance adds the covariance of events that share days (shared days / window length x the spread of the events' returns, per pair), a signed-rank test and a sign test, and corrected for 48 tests at once by Benjamini-Hochberg and Holm.</p>
 <h2>Limits</h2><ul>
 <li>First round only. Switching to other suppliers is on the diversion pages. No exchange-rate change, no effects through supply chains.</li>
 <li>Averages hide peaks. A group average of 4% can contain lines at 0% and at 30%.</li>

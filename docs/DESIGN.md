@@ -35,7 +35,8 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    queries are plain SQL files in `tariffatlas/sql/`.
 3. Domain modules, each one idea: `customs/` (value, rates, stacking, deposits, fees, drawback, origin content),
    `impact.py` (first-round price and quantity), `binding.py` (room under WTO bindings), `diversion.py` and `trade_shift.py` (where trade moves),
-   `terms_of_trade.py`, `structure.py`, `ranking.py`, `events.py`, `placebo.py` (three placebo designs, the third
+   `terms_of_trade.py`, `structure.py`, `ranking.py`, `events.py` (two windows, the t test, a calendar-time portfolio and a t test adjusted for
+   shared days, counted again by `sql/shared_event_days.sql`), `placebo.py` (three placebo designs per window, the third
    matched to each industry's volatility by a query in `sql/`) and `significance.py`, `recorded.py` (IMF imports
    by partner) and `model_check.py` (the diversion model against them), `retrieval.py`, and the
    chatbot in three parts: `question.py` (what a question names), `answers.py` (cited lines from the store) and `chat.py`

@@ -78,7 +78,13 @@
   {
    "document": "2026-14654",
    "direction": "raise",
-   "label": "25 percent on Brazil under Section 301"
+   "label": "25 percent on Brazil under Section 301",
+   "announced": {
+    "date": "2026-06-04",
+    "document": "2026-11158",
+    "dated_by": "publication_date",
+    "quote": "The Trade Representative is proposing action, including tariffs on articles of Brazil and certain exemptions, and invites comments from the public."
+   }
   },
   {
    "document": "2026-14997",
@@ -88,7 +94,13 @@
   {
    "document": "2026-15274",
    "direction": "raise",
-   "label": "Section 301 duties on 60 economies"
+   "label": "Section 301 duties on 60 economies",
+   "announced": {
+    "date": "2026-06-05",
+    "document": "2026-11296",
+    "dated_by": "publication_date",
+    "quote": "For all other economies, the Trade Representative proposes 12.5% as the rate of additional duties."
+   }
   },
   {
    "document": "2026-16400",
@@ -118,17 +130,35 @@
   {
    "document": "2025-11473",
    "direction": "ease",
-   "label": "UK deal implemented"
+   "label": "UK deal implemented",
+   "announced": {
+    "date": "2025-05-08",
+    "document": "2025-11473",
+    "dated_by": "text",
+    "quote": "On May 8, 2025, United Kingdom Prime Minister Keir Starmer and I announced the General Terms for the United States of America and the United Kingdom of Great Britain and Northern Ireland Economic Prosperity Deal (General Terms)."
+   }
   },
   {
    "document": "2025-17389",
    "direction": "ease",
-   "label": "Japan deal implemented"
+   "label": "Japan deal implemented",
+   "announced": {
+    "date": "2025-07-22",
+    "document": "2025-17389",
+    "dated_by": "text",
+    "quote": "On July 22, 2025, I announced a framework agreement between the United States and Japan (Agreement)"
+   }
   },
   {
    "document": "2025-19826",
    "direction": "ease",
-   "label": "China truce: lower rates kept"
+   "label": "China truce: lower rates kept",
+   "announced": {
+    "date": "2025-10-30",
+    "document": "2025-19826",
+    "dated_by": "text",
+    "quote": "Following my meeting with President Xi Jinping of the People's Republic of China on October 30, 2025, in the Republic of Korea, the United States and the PRC reached a historic and monumental deal on economic and trade relations"
+   }
   },
   {
    "document": "2025-21203",
