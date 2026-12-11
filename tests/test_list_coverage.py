@@ -1,0 +1,246 @@
+"""The dbt mart scenario_list_coverage on a refresh made by hand: one heading, two partners, three codes.
+
+Heading 9903.82.02 (+50%, no country named, so it reaches every partner) has a list of three codes, one of
+each length the notes print:
+
+    7208          a 4-digit heading: every subheading under it is on the list
+    7306.30.10    an 8-digit subheading: one of the two subheadings of 7306.30
+    7326.90.8688  a 10-digit statistical line: one of the four lines of 7326.90.86
+
+The schedule has these lines:
+
+    7208.10.15, 7208.10.30                    both under 7208                          share 1 each
+    7306.30.10, 7306.30.50                    the first named                          code 730630: (1 + 0) / 2 = 1/2
+    7326.90.10                                not named                                share 0
+    7326.90.86 with .10, .30, .88, .90        one line of four named                   share 1/4
+                                              code 732690: (0 + 1/4) / 2 = 1/8
+    8708.99.68                                not named (Transportation)               share 0
+    nothing under 7208.99                     no subheading: named by its 4-digit prefix 7208, share 1
+
+US imports by code, the latest year of each partner (Canada's 2022 row must be left out):
+
+    Canada 2023   720810 $1,000   730630 $2,000   732690 $800    870899 $5,000      (2022: 720810 $9,999)
+    Mexico 2023   720810 $300     732690 $1,600   720899 $100
+
+By hand:
+
+    Canada, Metals          imports 1,000 + 2,000 + 800 = 3,800
+                            on the list 1,000 * 1 + 2,000 * 1/2 + 800 * 1/8 = 1,000 + 1,000 + 100 = 2,100
+                            share 2,100 / 3,800 = 0.552631579, three codes named
+    Canada, Transportation  imports 5,000, on the list 0, share 0
+    Mexico, Metals          imports 300 + 1,600 + 100 = 2,000
+                            on the list 300 * 1 + 1,600 * 1/8 + 100 * 1 = 300 + 200 + 100 = 600
+                            share 600 / 2,000 = 0.3, three codes named
+"""
+import csv
+import json
+
+import pytest
+
+from tariffatlas import analysis, impact
+
+pytest.importorskip("dbt.cli.main")
+import warehouse                                               # noqa: E402  (scripts/warehouse.py)
+
+DAY = "2026-03-02"
+PROGRAMS = [{"id": "s232-metals", "name": "Aluminum, steel, copper and derivatives",
+             "ranges": [["9903.82.01", "9903.82.26"]], "status": "in force",
+             "evidence": [{"document": "2026-00001", "quote": "shall apply"}]}]
+HEADING = {"htsno": "9903.82.02", "description": "Articles of steel as provided for in U.S. note 16",
+           "general": "The duty provided in the applicable subheading + 50%", "kind": "additive", "points": 50.0,
+           "countries": [], "url": "https://hts.usitc.gov/search?query=9903.82.02"}
+LINES = ["7208.10.15", "7208.10.30", "7306.30.10", "7306.30.50", "7326.90.10", "7326.90.86",
+         "7326.90.86.10", "7326.90.86.30", "7326.90.86.88", "7326.90.86.90", "8708.99.68"]
+TRADE = [("CAN", 2022, "720810", 9999), ("CAN", 2023, "720810", 1000), ("CAN", 2023, "730630", 2000),
+         ("CAN", 2023, "732690", 800), ("CAN", 2023, "870899", 5000),
+         ("MEX", 2023, "720810", 300), ("MEX", 2023, "732690", 1600), ("MEX", 2023, "720899", 100)]
+CODES = [("(iii) Articles of steel", "7208"), ("(iv) Derivative steel articles", "7306.30.10"),
+         ("(iv) Derivative steel articles", "7326.90.8688")]
+
+
+def write_refresh(folder):
+    (folder / "hts").mkdir(parents=True)
+    (folder / "wits").mkdir()
+    (folder / "comtrade").mkdir()
+    names = ("hts", "fedreg", "chapters", "wits", "wits_bound", "lists", "comtrade")
+    (folder / "manifest.json").write_text(json.dumps({n: {"files": [], "retrieved": DAY} for n in names}))
+    (folder / "programs.json").write_text(json.dumps(PROGRAMS))
+    (folder / "hts" / "chapter99.json").write_text(json.dumps({"release": {"name": "test"}, "headings": [HEADING]}))
+    (folder / "hts" / "chapters.jsonl").write_text("".join(
+        json.dumps({"htsno": code, "indent": 1, "description": "Line " + code, "units": [],
+                    "general": "Free" if len(code) == 10 else "", "special": "", "other": ""}) + "\n"
+        for code in LINES))
+    (folder / "hts" / "lists.csv").write_text(
+        "list_key,heading,note,subdivision,what,quote\n"
+        "16c,9903.82.02,16,(c)(i)-(v),Articles of steel,Headings 9903.82.02 apply to the following lists.\n")
+    (folder / "hts" / "list_codes.csv").write_text("list_key,heading,title,entry,hts_prefix\n" + "".join(
+        "16c,9903.82.02,%s,%s,%s\n" % (title, entry, entry.replace(".", "")) for title, entry in CODES))
+    (folder / "comtrade" / "us_imports_hs6.csv").write_text(
+        "partner,year,hs6,value_usd\n" + "".join("%s,%d,%s,%d\n" % row for row in TRADE))
+    (folder / "wits" / "tariffs.csv").write_text(
+        "reporter,partner,year,group,import_kusd,ahs_simple,ahs_weighted,mfn_simple,mfn_weighted,"
+        "mfn_duty_free_share,ahs_duty_free_share\n")
+    (folder / "wits" / "bound.csv").write_text("reporter,product_group,year,bound_simple,bound_lines_share,mfn_simple\n")
+    return folder
+
+
+@pytest.fixture(scope="module")
+def mart(tmp_path_factory):
+    root = tmp_path_factory.mktemp("lists")
+    warehouse.record(write_refresh(root / "data"), root / "history")
+    with (root / "history" / "scenario_list_coverage.csv").open() as handle:
+        rows = list(csv.DictReader(handle))
+    return {(r["partner"], r["product_group"]): r for r in rows}, root
+
+
+def test_the_mart_matches_the_shares_worked_out_by_hand(mart):
+    rows, _ = mart
+    assert sorted(rows) == [("CAN", "Metals"), ("CAN", "Transportation"), ("MEX", "Metals")]
+    got = {key: (float(r["imports_usd"]), float(r["covered_usd"]), float(r["covered_share"]), int(r["codes_named"]))
+           for key, r in rows.items()}
+    assert got == {("CAN", "Metals"): (3800.0, 2100.0, 0.552631579, 3),
+                   ("CAN", "Transportation"): (5000.0, 0.0, 0.0, 0),
+                   ("MEX", "Metals"): (2000.0, 600.0, 0.3, 3)}
+    assert 2100 / 3800 == pytest.approx(0.552631579, abs=5e-10)
+
+
+def test_each_row_carries_its_date_heading_rate_and_status(mart):
+    rows, _ = mart
+    row = rows["CAN", "Metals"]
+    assert (row["as_of"], row["heading"], row["note"], row["subdivision"], row["points"], row["rate_kind"],
+            row["status"], row["year"]) == (DAY, "9903.82.02", "16", "(c)(i)-(v)", "50.0", "additive",
+                                             "in force", "2023")
+
+
+def test_a_second_build_on_the_same_date_replaces_its_rows(mart):
+    _, root = mart
+    before = (root / "history" / "scenario_list_coverage.csv").read_text()
+    warehouse.record(root / "data", root / "history")
+    assert (root / "history" / "scenario_list_coverage.csv").read_text() == before
+
+
+def test_a_code_printed_on_two_sub_lists_of_one_heading_counts_once(tmp_path):
+    folder = write_refresh(tmp_path / "data")
+    with (folder / "hts" / "list_codes.csv").open("a") as handle:
+        handle.write("16c,9903.82.02,(i) Articles of aluminum,7208,7208\n")
+    # stg_list_codes keeps one row per heading and code, so the duplicate does not double the trade.
+    warehouse.record(folder, tmp_path / "history")
+    with (tmp_path / "history" / "scenario_list_coverage.csv").open() as handle:
+        rows = {(r["partner"], r["product_group"]): r["covered_usd"] for r in csv.DictReader(handle)}
+    assert rows["CAN", "Metals"] == "2100.0"
+
+
+def test_the_seed_of_wits_groups_is_the_table_the_app_uses(store):
+    from tariffatlas.paths import ROOT
+    with (ROOT / "warehouse" / "seeds" / "wits_groups.csv").open() as handle:
+        seed = [(r["first_chapter"], r["last_chapter"], r["product_group"]) for r in csv.DictReader(handle)]
+    assert seed == [tuple(r) for r in store.book.wits_groups()]
+
+
+# -- the scenario ---------------------------------------------------------------
+
+def test_a_25_point_list_duty_on_a_fifth_of_a_group_by_hand():
+    """$100 of trade, 20% on the list at 25 points, nothing else, elasticity 1, full pass-through, no old duty.
+
+    Listed slice: $20 at a price 1.25 times higher buys 1 / 1.25 = 0.8 as much, $16: $4 of sales lost, and the
+    list duty is 25% of $16 = $4. The rest does not move.
+    Spread over the group as 0.2 * 25 = 5 points: $100 / 1.05 = $95.24 is bought, $4.76 lost, and the duty is
+    5% of $95.24 = $4.76. The list duty on a fifth of the trade is not a 5-point duty on the group."""
+    sliced = impact.group_effect(100, 0.0, 0.0, elasticity=1, pass_through=1, coverage=1,
+                                 list_share=0.2, list_rate=0.25)
+    assert sliced["new_imports"] == pytest.approx(96.0)
+    assert sliced["lost_sales"] == pytest.approx(4.0)
+    assert sliced["list_duty"] == pytest.approx(4.0)
+    assert sliced["extra_duty"] == pytest.approx(4.0)
+    group = {"extra_rate": 0.0, "list_share": 0.2, "list_rate": 0.25}
+    assert impact.averaged_extra(group, 1.0) == pytest.approx(0.05)
+    spread = impact.slice_effect(100, 0.0, 0.05, 1, 1)
+    assert spread["lost_sales"] == pytest.approx(100 - 100 / 1.05) == pytest.approx(4.7619, abs=1e-4)
+    assert spread["extra_duty"] == pytest.approx(5 / 1.05)
+
+
+def test_a_country_wide_duty_reaches_the_listed_slice_only_when_it_stacks():
+    """10 points country-wide, 20% of $100 listed at 25 points, elasticity 1, full pass-through.
+    Stacking: the listed $20 pays 35 points, so $20 / 1.35 is bought; the rest $80 / 1.10.
+    Not stacking (section 232 goods kept out of the country-wide action): the listed $20 pays 25 points only."""
+    stacked = impact.group_effect(100, 0.0, 0.10, 1, 1, 1, list_share=0.2, list_rate=0.25, list_stacks=True)
+    apart = impact.group_effect(100, 0.0, 0.10, 1, 1, 1, list_share=0.2, list_rate=0.25, list_stacks=False)
+    assert stacked["new_imports"] == pytest.approx(20 / 1.35 + 80 / 1.10)
+    assert apart["new_imports"] == pytest.approx(20 / 1.25 + 80 / 1.10)
+    assert stacked["list_duty"] == pytest.approx(0.25 * 20 / 1.35)
+    assert impact.averaged_extra({"extra_rate": 0.10, "list_share": 0.2, "list_rate": 0.25,
+                                  "list_stacks": False}, 1.0) == pytest.approx(0.10 + 0.05 - 0.02)
+
+
+def test_without_a_list_part_the_effects_are_those_of_before():
+    plain = impact.group_effect(100, 0.05, 0.10, 2.5, 0.95, 0.8)
+    assert plain == impact.group_effect(100, 0.05, 0.10, 2.5, 0.95, 0.8, list_share=0.0, list_rate=0.25)
+    assert plain["list_duty"] == 0.0
+
+
+def test_the_stored_mart_offers_the_live_lists_that_reach_each_partner(store):
+    assert [p["heading"] for p in store.list_parts("CHN")] == [
+        "9903.82.02", "9903.88.01", "9903.88.02", "9903.88.03", "9903.88.15", "9903.94.01", "9903.94.05"]
+    # The section 301 lists name China only.
+    assert [p["heading"] for p in store.list_parts("DEU")] == ["9903.82.02", "9903.94.01", "9903.94.05"]
+    assert store.list_parts("FRA") == []                      # no trade by code stored
+
+
+def test_section_232_goods_do_not_also_pay_the_country_wide_duty_but_section_301_goods_do(store):
+    metals = analysis.analyse(store, "DEU", list_heading="9903.82.02", draws=100)
+    china = analysis.analyse(store, "CHN", list_heading="9903.88.03", draws=100)
+    assert metals["list_part"]["stacks"] is False and china["list_part"]["stacks"] is True
+    # Metals is out of the country-wide action under the section 232 exception, so without a list part it is
+    # skipped; with the metals list it comes back with the list duty only.
+    plain = analysis.analyse(store, "DEU", draws=100)
+    assert "Metals" in dict(plain["imports"]["skipped"])
+    group = next(g for g in metals["imports"]["groups"] if g["group"] == "Metals")
+    share = store.list_part("DEU", "9903.82.02")["groups"]["Metals"]["covered_share"]
+    assert (group["extra_points"], group["list_points"], group["list_share"]) == (0.0, 50.0, share)
+
+
+def test_the_list_part_applies_the_stored_share_to_each_group(store):
+    result = analysis.analyse(store, "CHN", list_heading="9903.88.15", draws=100)
+    part = store.list_part("CHN", "9903.88.15")
+    for g in result["imports"]["groups"]:
+        assert g.get("list_share", 0.0) == pytest.approx(part["groups"].get(g["group"], {}).get("covered_share", 0.0))
+        assert g.get("list_points", 7.5) == 7.5
+    summary = result["list_summary"]
+    assert summary["listed_trade"] == pytest.approx(sum(g["imports"] * g.get("list_share", 0.0)
+                                                        for g in result["imports"]["groups"]))
+    assert summary["lost_sales"] < summary["averaged_lost_sales"]
+
+
+def test_a_typed_list_rate_replaces_the_heading_rate(store):
+    result = analysis.analyse(store, "JPN", list_heading="9903.94.01", list_points=15, draws=100)
+    group = next(g for g in result["imports"]["groups"] if g.get("list_share"))
+    assert (result["list_part"]["typed"], group["list_points"]) == (True, 15)
+
+
+def test_a_list_that_does_not_reach_the_partner_is_refused(store):
+    with pytest.raises(ValueError, match="No live product list"):
+        analysis.analyse(store, "DEU", list_heading="9903.88.03", draws=100)
+
+
+def test_the_page_shows_the_share_on_the_list_and_the_duty_on_each_group(browser, store):
+    page = browser.text("/country/DEU?list=9903.82.02")
+    part = store.list_part("DEU", "9903.82.02")
+    assert "Product-list part: heading" in page and "9903.82.02" in page and "U.S. note 16(c)(i)-(v)" in page
+    assert "Share on the list" in page and "List duty collected" in page
+    assert "%.1f%%" % (100 * part["groups"]["Metals"]["covered_share"]) in page
+    assert "do not pay the country-wide duty" in page
+    assert "scenario_list_coverage.csv dated %s" % store.list_coverage_date in page
+
+
+def test_the_page_says_when_the_chosen_list_does_not_reach_the_country(browser):
+    page = browser.text("/country/DEU?list=9903.88.03")
+    assert "No live product list in the stored data reaches Germany under heading 9903.88.03" in page
+
+
+def test_the_export_has_the_list_columns(browser, store):
+    rows = browser.rows("/export/analysis/CHN.csv?list=9903.88.15")
+    imports = [r for r in rows if r["side"] == "imports"]
+    assert {r["list_heading"] for r in imports} == {"9903.88.15"}
+    assert {r["list_points"] for r in imports if float(r["list_share"]) > 0} == {"7.5"}
+    plain = browser.rows("/export/analysis/CHN.csv")
+    assert {r["list_heading"] for r in plain} == {""}

@@ -86,7 +86,8 @@ trade under the duty. Everything else could be freed by USMCA, so that range run
 Canada loses fall from $64.27 billion with the old guess to $26.37 billion (`scripts/results.py`, section 4).
 
 Section 232 goods are a separate rule: they are kept out of the country-wide duties by headings that name other
-headings, not codes, so the group Metals is left out of a scenario that starts from such a heading.
+headings, not codes, so the group Metals is left out of a scenario that starts from such a heading, unless the
+metals list is added as a part of the scenario (section 18).
 
 ## 5. Where the lost trade goes
 
@@ -971,7 +972,75 @@ $0.01 billion.
 The same file has the averages for the eight partners that have WITS tables; their scenarios keep WITS, which gives
 applied rates with their agreements, and the page shows the averages from trade by code beside them.
 
-## 18. Questions to expect
+## 18. Product-list duties: a duty on part of a group
+
+Most US duties in force today are not on a country's goods in general but on **lists of products**: section 232
+puts 50 points on steel, aluminium and copper articles from every origin (heading 9903.82.02) and 25 on passenger
+vehicles and their parts (9903.94.01 and 9903.94.05); section 301 puts 25 or 7.5 points on four lists of Chinese
+goods (9903.88.01, .02, .03 and .15). The heading says only "as provided for in U.S. note 16"; the codes are in the
+note. The refresh reads seven such lists from the chapter 99 PDF, 10,430 codes in all
+(`tariffatlas/sources/list_notes.py`), and a dbt model on DuckDB matches them to each partner's US imports by code
+(`warehouse/models/marts/scenario_list_coverage.sql`). The result, kept with its date in
+`data/history/scenario_list_coverage.csv`, says for each heading, partner and product group how many dollars the list
+really names.
+
+**Finding the dollars on a list, by hand** (the test `tests/test_list_coverage.py` builds exactly this with dbt). One
+heading, 9903.82.02, with three codes on its list: heading 7208 (4 digits, so everything under it), subheading
+7306.30.10 (8 digits) and statistical line 7326.90.8688 (10 digits). Trade is known by 6-digit code, so each code's
+trade is split evenly over its 8-digit subheadings, and a subheading named only by 10-digit lines counts for the share
+of its lines named:
+
+| 6-digit code | Its subheadings | Share on the list |
+|---|---|---|
+| 7208.10 | 7208.10.15 and .30, both under 7208 | 1 |
+| 7306.30 | 7306.30.10 (named) and 7306.30.50 (not) | (1 + 0) / 2 = 1/2 |
+| 7326.90 | 7326.90.10 (not) and 7326.90.86, one of whose four lines is named | (0 + 1/4) / 2 = 1/8 |
+| 7208.99 | none in the schedule: named by its prefix 7208 | 1 |
+
+- Canada sells $1,000 of 7208.10, $2,000 of 7306.30, $800 of 7326.90 (and $5,000 of car parts, not on this list).
+  Metals: $3,800, of which 1,000 + 2,000 x 1/2 + 800 x 1/8 = **$2,100** are on the list, a share of **55.3%**.
+- Mexico sells $300 of 7208.10, $1,600 of 7326.90 and $100 of 7208.99. Metals: $2,000, of which
+  300 + 200 + 100 = **$600**, a share of **30%**.
+
+dbt tests check that each code appears once under its heading (7614.10.10 is printed both as a derivative aluminium
+and as a derivative steel article and counts once), that every share lies between 0 and 1, and that the dollars on a
+list never exceed the group's imports. With the stored data, 56.1% of Germany's US imports of metals are on the
+metals list, and 60.9% of China's transport equipment is on section 301 list 3.
+
+**Why a list duty on 20% of a group is not a 20% duty on the group, nor a 5-point duty on it.** Take $100 of a
+group, 20% of it on a list that pays 25 points, nothing else, full pass-through and an elasticity of 1.
+
+- *Kept apart* (what the scenario does): the $20 on the list costs buyers 1.25 times as much, so they buy
+  1 / 1.25 = 0.8 as much: $16, and $4 of sales are lost. The duty is 25% of $16 = $4. The other $80 does not move.
+- *Spread over the group* as 20% x 25 = 5 points: everything costs 1.05 times as much, buyers buy $100 / 1.05 =
+  $95.24, $4.76 is lost and the duty is 5% of $95.24 = $4.76.
+- *A 25% duty on the whole group* would lose $20 and collect $20: five times too much.
+
+The spread version is wrong twice over. It tells the buyer of a listed steel pipe that the price rose 5%, when it
+rose 25%, and the buyer of an unlisted good that its price rose too, when it did not. And the totals differ, because
+buyers do not cut back in a straight line: the quantity is the price raised to the power minus the elasticity, so
+each further point of price loses fewer sales than the one before. A large rise on a small slice loses fewer sales,
+and collects less duty, than a small rise on everything. The test works this case out by hand.
+
+With the stored data, for Germany's metals (50 points on 56.1% of $7.78 billion, old rate 1.89%, central
+elasticity 2.53 and pass-through 0.95): the listed goods cost 46.6% more and buyers take 38% as much of them; the
+scenario loses **$2.73 billion** of sales and the list collects **$0.82 billion**. Spread over the group as 28.1
+points, it would lose $3.50 billion and collect $1.13 billion. For China with list 3 (25 points), the 16 groups lose
+$100.7 billion kept apart and $109.0 billion spread.
+
+**Which duties add up.** The section 232 goods do not also pay the country-wide duty (heading 9903.05.90, 9903.05.07 for
+Brazil, keeps them out of it), so on the listed slice only the list duty counts, and the group Metals, otherwise left out, comes back with
+the list duty on its listed share. The section 301 lists on China add to China's country-wide duty.
+
+**What is not taken off, so the share on a list is an upper bound.** Exclusions USTR grants product by product; the
+vehicles of a listed code that are not passenger vehicles or light trucks (heading 9903.94.02) and the US content of
+USMCA vehicles (9903.94.03); parts on the parts list that are not for passenger vehicles (the list names all of
+heading 8471, computers); goods under 15% metal by weight outside chapters 72 to 76; list 3's products described in
+words. Several partners (Japan, the EU, Korea, the UK) have their own heading for the same list at another rate:
+the page lets you type it in. On the country page choose the list under "Add a product-list duty"; the table by
+product group then shows the share on the list, the list's points and the duty it collects in each group.
+
+## 19. Questions to expect
 
 - *Why is each partner its own Airflow task?* Because the free Comtrade address refuses calls for minutes at a time.
   As separate tasks, a refused partner waits and retries on its own, the others go on, and a partner that never
@@ -1016,5 +1085,6 @@ applied rates with their agreements, and the page shows the averages from trade 
   legal date is in the heading's text and the notice.
 - *Why is there no overhang for India?* A quarter of its lines are unbound, so on those there is no limit at all;
   one average gap would mix bound and unbound lines. The page shows the averages and the unbound share.
+- *Why not put the steel duty on the whole Metals group?* Because a little over half of it is on the list. Charging 50 points on all of it would overstate the price change of the rest, and charging 28 points on all of it would understate the price change of the steel; the scenario keeps the two apart (section 18).
 - *What would you improve first?* The share of Canadian and Mexican trade entered under USMCA, which would turn the
   widest remaining range into a figure.

@@ -101,4 +101,32 @@
         {% endcall %}
         {{ log('wrote ' ~ path, info=true) }}
     {%- endfor -%}
+    {{ export_list_coverage() }}
+{% endmacro %}
+
+
+{#- The mart scenario_list_coverage is kept in data/history/ with the date of its inputs (as_of): the rows of
+    earlier dates stay, the rows of the same date are replaced. -#}
+{% macro export_list_coverage() %}
+    {%- set path = var('history_dir') ~ '/scenario_list_coverage.csv' -%}
+    {%- set present = run_query("select count(*) from glob('" ~ path ~ "')").columns[0].values()[0] -%}
+    {% call statement('keep_list_coverage') %}
+        create or replace temporary table kept_list_coverage as
+        select * from {{ target.schema }}.scenario_list_coverage
+        {%- if present %}
+        union all by name
+        select * from read_csv('{{ path }}', header = true, types = {'as_of': 'date', 'points': 'double',
+                    'year': 'integer', 'imports_usd': 'double', 'covered_usd': 'double', 'covered_share': 'double',
+                    'codes_named': 'bigint'}, all_varchar = false)
+        where as_of not in (select as_of from {{ target.schema }}.scenario_list_coverage)
+        {%- endif %}
+    {% endcall %}
+    {% call statement('export_list_coverage') %}
+        copy (
+            select * replace (strftime(as_of, '%Y-%m-%d') as as_of)
+            from kept_list_coverage
+            order by as_of, heading, partner, product_group
+        ) to '{{ path }}' (format csv, header true)
+    {% endcall %}
+    {{ log('wrote ' ~ path, info=true) }}
 {% endmacro %}

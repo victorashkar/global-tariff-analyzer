@@ -4,6 +4,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Country scenarios can add a product-list duty as a part: section 232 metals (9903.82.02), passenger vehicles
+  (9903.94.01) or their parts (9903.94.05), or section 301 lists 1 to 4A on China (9903.88.01, .02, .03, .15).
+  Its rate (the heading's, or one typed in) falls only on the share of each product group whose codes are on
+  the list, and the page cites the heading and quotes its note. The group table shows the share on the list,
+  the list's points and the duty it collects; the analysis CSV has the same columns. The 10,430 codes are read
+  from US notes 16, 20 and 33 in the chapter 99 PDF (`python scripts/refresh.py notes`) and matched to US
+  imports by code by a new dbt mart, `scenario_list_coverage`, kept dated in `data/history/`. On Germany's
+  metals (56.1% on the list) the 50 points lose $2.73 billion of sales kept apart, against $3.50 billion if
+  spread over the whole group.
 - The US stocks page runs a second placebo design: each placebo day is drawn from the candidate days in the same
   tenth of absolute market return over the window as the tariff day it stands in for (same seed, 2,000 runs). Its
   p-values sit next to the first design's in the tests table, the placebo spread and both CSVs (`matched`,

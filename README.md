@@ -49,7 +49,10 @@ lines are live formulas. The pages:
   50 and 52 matched to their trade by code by a PySpark job. Other countries say that they use an assumed share.
   Taiwan, which has no WITS table, gets its scenario from its trade by code, at the simple and trade-weighted
   ordinary US rate of the goods it really sells, with the source of these averages and the trade at rates per unit
-  (not averaged) listed by subheading.
+  (not averaged) listed by subheading. For those nine partners the scenario can also add a live product-list duty
+  (section 232 metals, vehicles or parts; section 301 lists 1 to 4A on China) as a part of the scenario: its rate
+  falls only on the share of each group whose codes are on the list, from a dbt mart, and the page cites the heading
+  and its note.
 - **One shipment:** the ordinary rate looked up by HTS code from the stored schedule (or typed), customs value from
   the sale terms or a first sale, ordinary duty (percentage, per unit or both),
   chapter 99 duties with the rule that applied (a code on an exemption list of US note 50 or 52 drops the
@@ -118,7 +121,9 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Covered share of each partner's US imports by product group | computed from the two rows above by a PySpark job | `data/comtrade/covered_shares.csv` |
 | Ordinary US rate on each partner's own goods by product group, simple and trade-weighted, and the subheadings at rates per unit | computed from the ordinary rates and the trade by code by the same PySpark job | `data/comtrade/ordinary_rates.csv`, `non_ad_valorem.csv` |
 | Event-study and placebo-date results | computed from the Kenneth R. French data library | `data/markets` |
+| Code lists of seven product-list headings (US notes 16, 20 and 33 to chapter 99, 10,430 codes) | USITC chapter 99 PDF | `data/hts/lists.csv`, `list_codes.csv` |
 | Dated history of the headings, ordinary rates, WITS averages, duty-free shares and bound rates | written from the files above by dbt | `data/history` |
+| Share of each partner's US imports by group on each product list, dated | the dbt mart `scenario_list_coverage` | `data/history/scenario_list_coverage.csv` |
 
 Links, licences and retrieval dates are in [docs/DATA.md](docs/DATA.md); `data/manifest.json` records the link, date, record count and gaps of each. `data/programs.json` gives each tariff action a
 status; a test checks that its quote is in the stored document word for word. Raw French returns are not stored: a refresh keeps them in the git-ignored `.cache/french`, where the placebo step reads them.
@@ -148,8 +153,14 @@ first). Staging models read the stored files where they are: chapter 99 headings
 period for a heading whenever its rate text, points, countries or status change, and likewise for an ordinary line's
 rate text and a WITS average, duty-free share or bound rate; each period is dated from `data/manifest.json`, not by
 the clock. The model `changes_between` lists what changed between two dates, and the mart `binding_overhang` gives
-each country's bound minus applied average by group, with a flag where lines are unbound. dbt tests check unique and
-not-null keys, the accepted statuses, rate kinds and binding flags, that shares lie between 0 and 100 and overhangs
+each country's bound minus applied average by group, with a flag where lines are unbound. The mart
+`scenario_list_coverage` joins each product-list heading to the codes its note names (staging models `stg_lists`,
+`stg_list_codes`), to each partner's US imports by code (`stg_code_trade`) and to the 8- and 10-digit lines of the
+schedule (`stg_tariff_lines`), with the 16 WITS groups as a dbt seed: the dollars and the share of each group the list
+really names, per partner. It is kept as `data/history/scenario_list_coverage.csv` with the date of its inputs, a new
+date added beside the old ones. dbt tests check unique and
+not-null keys, codes unique per heading and partners unique per code (a generic `unique_together` test), covered
+dollars never above the group's imports (a generic `not_above` test), the accepted statuses, rate kinds and binding flags, that shares lie between 0 and 100 and overhangs
 are 0 or more (a generic `within_range` test), that no partly bound group has an overhang (a singular test), and (a
 custom test) that every period starts before it ends and the periods of one heading never overlap. The snapshots are written to
 `data/history/*.csv`, so git keeps the history as text and the app reads it without dbt or DuckDB. To run it alone
@@ -299,7 +310,7 @@ under Results.
 | `recorded.py` | recorded US imports by partner: change and share between two years |
 | `model_check.py` | the every-origin model against recorded imports: rank correlation and direction |
 | `history.py` | the dated history in `data/history/`: the state on a date and the changes between two dates, in plain Python |
-| `../warehouse/` | the dbt project that writes that history: staging models, three snapshots, the `changes_between` and `binding_overhang` models, tests |
+| `../warehouse/` | the dbt project that writes that history: staging models, a seed, three snapshots, the `changes_between`, `binding_overhang` and `scenario_list_coverage` models, tests |
 | `binding.py` | the binding overhang and its flags, the same rules as the dbt mart |
 | `events.py` | event study |
 | `placebo.py` | the same study on random days outside every event window, any such day and days matched to the decile of the market move: percentiles and empirical p-values |
@@ -417,6 +428,13 @@ instead of none. Taiwan's country scenario, new with this change, puts its lost 
 $6.65 billion), against $4.94 billion at the all-origin rates. 1.12% of its trade by code is at rates per unit and
 is listed, not averaged. Command: `.venv/bin/python scripts/results.py` (section 6).
 
+**Product-list duties on part of a group.** With the metals list as a part of Germany's scenario, 56.1% of its
+$7.78 billion of metals is on the list (dbt mart, 2023 trade): kept apart, the 50 points lose $2.73 billion of sales
+and collect $0.82 billion; spread over the whole group as 28.1 points they would lose $3.50 billion and collect $1.13
+billion. With section 301 list 3 (25 points) on China, the 16 groups lose $100.7 billion kept apart and $109.0
+billion spread; 60.9% of its transport equipment and 41.5% of its metals are on that list
+([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 18).
+
 **Room to retaliate under WTO bindings.** Of the ten largest US suppliers of 2024, only three have a measurable
 overhang across all products: Mexico 27.75 points (bound 34.99%, MFN 7.24%, 2022), China 2.52 (10.01% and 7.49%,
 2021) and Canada 1.77 (4.93% and 3.16%, 2021). Mexico is the one that could raise its tariffs a long way without
@@ -496,8 +514,15 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   rates.
 - A list with a condition (civil aircraft, pharmaceutical use, named articles, USMCA) cannot be settled by code. The
   worksheet asks the importer to claim it; the scenario lets the share that qualifies run from none to all.
-- The scenario uses country-wide duties only. Duties on product lists (steel, vehicles, wood, chips) are listed, not modelled.
-  The group Metals is left out of a scenario that starts from a country-wide heading, because the schedule excepts it.
+- Seven product lists are read (section 232 metals, passenger vehicles and their parts; section 301 lists 1, 2, 3 and
+  4A on China), one at a time as a part of a scenario, and only on the country page. Wood, chips, trucks, medicines,
+  drones and the 2024 section 301 increases are listed, not modelled; two lists that overlap (steel on list 3 and on
+  the metals list) cannot be added together until their overlap is computed code by code. The share on a list is an
+  upper bound: USTR's product exclusions, non-passenger vehicles under a listed code, parts not for passenger
+  vehicles, goods under 15% metal by weight and the US content of USMCA vehicles are not taken off. Partners with their
+  own heading for a list (Japan, the EU, Korea, the UK) need its rate typed in.
+  Without a list part, the group Metals is left out of a scenario that starts from a country-wide heading, because the
+  schedule excepts it.
 - Canada and Mexico's own exceptions (9903.05.93 and 9903.05.94) free goods entered under USMCA. How much of their trade
   is, is not in the stored data, so their scenarios keep a wide range.
 - Where two country-wide headings name one country (Brazil), the larger is used; whether they add up is not settled.

@@ -45,6 +45,12 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     (folder / "programs.json").write_text(json.dumps(PROGRAMS))
     (folder / "hts" / "chapter99.json").write_text(json.dumps({"release": {"name": "test"}, "headings": headings}))
     (folder / "hts" / "chapters.jsonl").write_text("".join(json.dumps(r) + "\n" for r in lines))
+    # No product lists and no trade by code: the mart scenario_list_coverage is built empty (tests/test_list_coverage.py
+    # builds it on a list of its own).
+    (folder / "hts" / "lists.csv").write_text("list_key,heading,note,subdivision,what,quote\n")
+    (folder / "hts" / "list_codes.csv").write_text("list_key,heading,title,entry,hts_prefix\n")
+    (folder / "comtrade").mkdir()
+    (folder / "comtrade" / "us_imports_hs6.csv").write_text("partner,year,hs6,value_usd\n")
     (folder / "wits" / "tariffs.csv").write_text(
         "reporter,partner,year,group,import_kusd,ahs_simple,ahs_weighted,mfn_simple,mfn_weighted,"
         "mfn_duty_free_share,ahs_duty_free_share\n"
@@ -57,9 +63,9 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
 
 
 FIRST = {"hts": "2026-01-05", "fedreg": "2026-01-05", "chapters": "2026-01-05", "wits": "2026-01-05",
-         "wits_bound": "2026-01-05"}
+         "wits_bound": "2026-01-05", "lists": "2026-01-05", "comtrade": "2026-01-05"}
 SECOND = {"hts": "2026-02-10", "fedreg": "2026-01-20", "chapters": "2026-02-10", "wits": "2026-01-05",
-          "wits_bound": "2026-02-10"}
+          "wits_bound": "2026-02-10", "lists": "2026-01-05", "comtrade": "2026-01-05"}
 
 
 @pytest.fixture(scope="module")

@@ -78,6 +78,7 @@ class Store:
         for row in _csv(shares) if shares.exists() else []:
             self.covered[row["partner"], row["heading"]][row["product_group"]] = {
                 "year": int(row["year"]), **{f: float(row[f]) for f in COVERED_FIELDS}}
+        self.list_coverage, self.list_coverage_date = self._load_list_coverage(data)
         self.ordinary = defaultdict(dict)
         rates = data / "comtrade" / "ordinary_rates.csv"
         for row in _csv(rates) if rates.exists() else []:
@@ -101,6 +102,24 @@ class Store:
             self.us_imports[row["partner"]][int(row["year"])] = float(row["imports_usd"])
         lines = (data / "federal_register" / "documents.jsonl").read_text(encoding="utf-8").splitlines()
         self.documents = {d["document_number"]: d for d in map(json.loads, lines)}
+
+    @staticmethod
+    def _load_list_coverage(data):
+        """({partner: {heading: {product group: row}}}, as_of) of the newest date in
+        data/history/scenario_list_coverage.csv, the dbt mart kept by scripts/warehouse.py; ({}, None) without it."""
+        path = data / "history" / "scenario_list_coverage.csv"
+        rows = _csv(path) if path.exists() else []
+        if not rows:
+            return {}, None
+        newest = max(r["as_of"] for r in rows)
+        out = defaultdict(lambda: defaultdict(dict))
+        for r in rows:
+            if r["as_of"] == newest:
+                out[r["partner"]][r["heading"]][r["product_group"]] = dict(
+                    r, points=float(r["points"]), year=int(r["year"]), imports_usd=float(r["imports_usd"]),
+                    covered_usd=float(r["covered_usd"]), covered_share=float(r["covered_share"]),
+                    codes_named=int(r["codes_named"]))
+        return out, newest
 
     def _load_orders(self, folder):
         """Load the AD/CVD orders and the deposit rates under them into the tariff book; return the open cases
@@ -225,6 +244,45 @@ class Store:
                           "and 52 by tariffatlas/spark/covered_shares.py" % self.name(iso3),
                 "url": comtrade.PAGE, "period": str(year),
                 "retrieved": self.manifest.get("comtrade", {}).get("retrieved", "")}
+
+    def list_parts(self, iso3):
+        """[{heading, what, note, subdivision, points, rate_kind, program_name, status, url, quote, groups}] of the
+        product-list headings in force whose list reaches this partner, from the dbt mart scenario_list_coverage:
+        groups is {product group: {imports_usd, covered_usd, covered_share, codes_named, year}}. A heading appears
+        only when some of the partner's trade is on its list."""
+        lists = self.stored_lists
+        out = []
+        for heading, groups in sorted(self.list_coverage.get(iso3, {}).items()):
+            first = next(iter(groups.values()))
+            if first["status"] != "in force" or not any(g["covered_usd"] > 0 for g in groups.values()):
+                continue
+            out.append({"heading": heading, "what": first["what"], "note": first["note"],
+                        "subdivision": first["subdivision"], "points": first["points"],
+                        "rate_kind": first["rate_kind"], "program_id": first["program_id"],
+                        "program_name": first["program_name"], "status": first["status"],
+                        "url": "https://hts.usitc.gov/search?query=" + heading,
+                        "quote": lists.get(heading, {}).get("quote", ""), "groups": groups,
+                        "year": first["year"], "as_of": self.list_coverage_date})
+        return out
+
+    def list_part(self, iso3, heading):
+        """One of list_parts(iso3) by its heading, or None."""
+        return next((p for p in self.list_parts(iso3) if p["heading"] == heading), None)
+
+    @cached_property
+    def stored_lists(self):
+        """{heading: row of data/hts/lists.csv}: the note, subdivision and introducing sentence of each list."""
+        path = self.data / "hts" / "lists.csv"
+        return {r["heading"]: r for r in _csv(path)} if path.exists() else {}
+
+    def list_citation(self):
+        entry = self.manifest.get("lists", {})
+        return {"source": "Code lists of US notes 16, 20 and 33 to chapter 99 (%s), matched to US imports by 6-digit "
+                          "HS code (UN Comtrade) by the dbt mart scenario_list_coverage"
+                          % entry.get("release", {}).get("description", "HTS"),
+                "url": entry.get("url", ""), "period": self.list_coverage_date or "",
+                "retrieved": "lists %s, Comtrade %s" % (entry.get("retrieved", ""),
+                                                        self.manifest.get("comtrade", {}).get("retrieved", ""))}
 
     def ordinary_rates(self, iso3):
         """{product group: {year, imports_usd, ad_valorem_usd, other_usd, unmatched_usd, ad_valorem_lines,

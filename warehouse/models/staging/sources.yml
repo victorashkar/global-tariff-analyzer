@@ -34,3 +34,18 @@ sources:
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/wits/bound.csv', header = true, all_varchar = true)
+      - name: lists
+        description: data/hts/lists.csv, the seven product lists of US notes 16, 20 and 33 and the heading of each.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/hts/lists.csv', header = true, all_varchar = true)
+      - name: list_codes
+        description: data/hts/list_codes.csv, one row per code printed on a list, as printed and as digits.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/hts/list_codes.csv', header = true, all_varchar = true)
+      - name: code_trade
+        description: data/comtrade/us_imports_hs6.csv, US imports by partner, year and 6-digit HS code (UN Comtrade).
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/comtrade/us_imports_hs6.csv', header = true, all_varchar = true)

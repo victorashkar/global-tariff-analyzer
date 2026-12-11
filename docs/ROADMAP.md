@@ -35,7 +35,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
-- Product-list duties as scenario parts, with the trade they really cover.
+- The product lists not read yet as scenario parts (wood, trucks, chips, medicines, drones, the 2024 section 301
+  increases of note 31), two lists at once with their overlap computed code by code, the same parts on the
+  diversion pages, and the partners' own headings for a list (Japan, the EU, Korea, the UK) at their own rate.
 - Passenger vehicles and wood products taken out of country-wide scenarios, when finer trade data allow it.
 
 ## 4. Event study
@@ -49,6 +51,13 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Product-list duties as scenario parts: the code lists of US notes 16(c)(i)-(v), 33(b) and (g) and 20(b), (d), (f) and
+(s)(i), behind headings 9903.82.02, 9903.94.01, 9903.94.05 and 9903.88.01, .02, .03 and .15, read from the chapter
+99 PDF (10,430 codes, `tariffatlas/sources/list_notes.py`). The dbt mart `scenario_list_coverage` (staging model per
+input, WITS groups as a seed; tests that codes are unique per heading, shares lie between 0 and 1 and covered
+dollars never exceed imports) gives each partner's dollars and share on each list by group, kept with its date in
+`data/history/`. The country page adds one live list as a part of the scenario, on the listed share of each
+group only, and cites the heading and its note.
 Placebo days matched to the market move: a second design in `tariffatlas/placebo.py` draws each placebo day from the
 candidate days in the same decile of absolute market return over the window as the event day it stands in for
 (same seed, 2,000 runs, no overlapping windows). Its percentiles and empirical p-values sit under `matched` in
