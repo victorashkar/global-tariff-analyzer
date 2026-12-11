@@ -800,6 +800,36 @@ country page used to guess the covered share and now reads it from the lists, an
 about $22.3 billion (5% to 95% range $15.3 to $28.6 billion) to about $19.0 billion ($13.9 to $23.0 billion). The
 range is narrower because one guess (coverage from 50% to 100%) is replaced by data.
 
+### Running it overnight in Docker
+
+- **Why the run takes hours.** The throttle sets the pace, not the computer. The free address is asked politely: a
+  pause of 5 seconds after every call, one partner at a time. The ten-partner run above made 78 calls in 15
+  minutes, about 11.5 seconds a call. The 224 partners still missing need at least 13 calls each (5,612 codes, 450
+  to a call), so 224 x 13 = 2,912 calls, and 2,912 x 11.5 seconds is about 9.3 hours, before a single refusal and
+  its waits of up to 90 minutes per partner. Asking faster only meets the refusal sooner.
+- **Why Docker.** A run of a night needs a machine that stays on and a setup that does not depend on what is
+  installed on it. Docker packs a program with everything it needs into an "image"; a running copy of an image is
+  a "container". There are two images: one for the web app, and one for Airflow with Spark and the Java runtime
+  Spark needs, so the same container fetches the trade and then works out the covered shares. Started together
+  (`docker compose up`), they need nothing else on the machine but Docker.
+- **Why the cache makes it safe to stop.** Every answer from Comtrade is written to a file the moment it arrives,
+  and those files live in a "volume", a folder Docker keeps outside the container. If the machine sleeps, the power
+  goes or someone stops the container at 3 a.m., nothing already received is lost. Started again, each partner task
+  first looks in the volume: a partner whose answers are all there costs no call at all, and a partner stopped
+  halfway asks only for its missing batches. By hand, as the test checks it: run 1 asks for Canada once (answered)
+  and for Mexico seven times (refused each time, 1 try + 6 retries), 8 calls; run 2 over the same volume asks for
+  Mexico once, 1 call, because Canada is already there.
+- **How to see where it is.** Airflow's web page (http://127.0.0.1:8080) shows one square per partner: green done,
+  orange waiting to retry, red given up. The partners that never came in are written to `data/comtrade/gaps.csv`
+  with the reason of their last try, so a gap is a line someone can read, not a silent hole.
+- **Settings without editing code.** The pause and the retry waits are read from the environment
+  (`TRADE_PAUSE`, `TRADE_RETRIES`, `TRADE_RETRY_DELAY`, `TRADE_MAX_RETRY_DELAY`); left blank they are 5 seconds, 6
+  retries, 120 seconds doubling to 1,800. A slower pause on a day the throttle is strict is one line, not a change
+  to the DAG.
+
+What it gave here: both containers start and answer, and a short run for Canada with its answers already in the
+volume finished in 25 seconds without calling Comtrade. The full overnight run has not been made yet.
+
 ## 14. What changed between two dates: snapshots
 
 A broker asks "what was the duty on this good on 1 March?" and a student asks "what changed since then?". Each

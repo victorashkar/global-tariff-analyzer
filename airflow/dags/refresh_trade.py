@@ -1,6 +1,6 @@
 """US imports by 6-digit code for every partner, as an Airflow DAG.
 
-    fetch_<ISO3> (one task per partner) -> merge -> manifest -> history
+    fetch_<ISO3> (one task per partner) -> merge -> manifest -> history -> shares
 
 Why one task per partner: the Comtrade preview has no key and throttles hard (HTTP 429, then 403 for some
 minutes). As one loop, the first long refusal would stop every partner after it. As separate tasks, a refused
@@ -11,12 +11,17 @@ the whole DAG, only asks for the batches still missing.
 `merge` runs once every fetch task has finished, whether it succeeded or not (trigger rule all_done): a
 partner that failed every retry is written to data/comtrade/gaps.csv with the reason of its last try. Then
 `manifest` records partners asked, partners got and gaps in data/manifest.json, and `history` runs the dbt
-project in warehouse/ (scripts/warehouse.py).
+project in warehouse/ (scripts/warehouse.py). Last, `shares` runs the PySpark job of tariffatlas/spark/ (covered
+shares and ordinary rates by product group, from every partner file); it needs Java 17 or 21, which the Docker
+image of airflow/Dockerfile has. It reads the repository's data/, so it is skipped when TRADE_DATA_DIR
+points elsewhere.
 
 The steps themselves are plain Python in tariffatlas/trade_refresh.py; `python scripts/refresh.py comtrade`
-runs them in order without Airflow. Two environment variables help local tries:
-TRADE_PARTNERS=CAN,MEX,CHN fetches only those partners (the merge keeps the others' stored CSVs), TRADE_DATA_DIR points at a copy of data/ and
-TRADE_CACHE_DIR at another answer cache.
+runs them in order without Airflow. Environment variables, read when the DAG is parsed:
+TRADE_PARTNERS=CAN,MEX,CHN fetches only those partners (the merge keeps the others' stored CSVs), TRADE_DATA_DIR
+points at a copy of data/ and TRADE_CACHE_DIR at another answer cache (default .cache/comtrade). TRADE_PAUSE
+(seconds between calls, 5), TRADE_RETRIES (6), TRADE_RETRY_DELAY (120 s) and TRADE_MAX_RETRY_DELAY (1800 s) set
+the throttle pause and the retry waits; unset, they keep those values (trade_refresh.settings).
 """
 import datetime
 import os
@@ -28,14 +33,15 @@ for folder in (ROOT, ROOT / "scripts"):
     if str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
 
-from airflow.exceptions import AirflowFailException                          # noqa: E402
+from airflow.exceptions import AirflowFailException, AirflowSkipException    # noqa: E402
 from airflow.providers.standard.operators.python import PythonOperator      # noqa: E402
 from airflow.sdk import DAG                                                  # noqa: E402
 
 from tariffatlas import trade_refresh                                        # noqa: E402
 
 DATA = Path(os.environ.get("TRADE_DATA_DIR") or ROOT / "data")
-CACHE = Path(os.environ.get("TRADE_CACHE_DIR") or ROOT / ".cache" / "comtrade")
+SETTINGS = trade_refresh.settings(os.environ, ROOT)
+CACHE = SETTINGS["cache"]
 ONLY = {p for p in os.environ.get("TRADE_PARTNERS", "").split(",") if p}
 # Every partner is asked for and merged; TRADE_PARTNERS only limits which ones are fetched in this run, so the
 # stored CSVs of the others are kept and the ones never fetched are listed as gaps.
@@ -43,7 +49,7 @@ PARTNERS = trade_refresh.partners(DATA)
 FETCHED = [p for p in PARTNERS if not ONLY or p[0] in ONLY]
 
 
-def fetch(iso3, code, pause=5.0):
+def fetch(iso3, code, pause=trade_refresh.PAUSE):
     """One partner. A refusal (Refused) fails the try, and Airflow retries it; an answer that waiting will
     not change (Unusable, such as a partner without a Comtrade code) fails the task at once, without retries."""
     try:
@@ -69,6 +75,14 @@ def history():
     return len(changes)
 
 
+def shares():
+    """The Spark job over every partner file: covered shares and ordinary rates by product group."""
+    if DATA.resolve() != (ROOT / "data").resolve():
+        raise AirflowSkipException("the Spark job reads %s, not TRADE_DATA_DIR" % (ROOT / "data"))
+    from tariffatlas.spark import covered_shares
+    covered_shares.main()
+
+
 with DAG(
     dag_id="refresh_trade",
     description="US imports by 6-digit code for every partner (UN Comtrade preview), one retrying task each",
@@ -85,15 +99,16 @@ with DAG(
         PythonOperator(
             task_id="fetch_%s" % iso3,
             python_callable=fetch,
-            op_kwargs={"iso3": iso3, "code": code},
-            retries=trade_refresh.RETRIES,
-            retry_delay=datetime.timedelta(seconds=trade_refresh.RETRY_DELAY),
+            op_kwargs={"iso3": iso3, "code": code, "pause": SETTINGS["pause"]},
+            retries=SETTINGS["retries"],
+            retry_delay=datetime.timedelta(seconds=SETTINGS["retry_delay"]),
             retry_exponential_backoff=True,
-            max_retry_delay=datetime.timedelta(seconds=trade_refresh.MAX_RETRY_DELAY),
+            max_retry_delay=datetime.timedelta(seconds=SETTINGS["max_retry_delay"]),
         )
         for iso3, code in FETCHED
     ]
     merged = PythonOperator(task_id="merge", python_callable=merge, trigger_rule="all_done")
     recorded = PythonOperator(task_id="manifest", python_callable=manifest)
     dated = PythonOperator(task_id="history", python_callable=history)
-    fetches >> merged >> recorded >> dated
+    spark = PythonOperator(task_id="shares", python_callable=shares)
+    fetches >> merged >> recorded >> dated >> spark

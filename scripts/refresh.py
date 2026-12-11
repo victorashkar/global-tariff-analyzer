@@ -37,6 +37,7 @@ import csv
 import datetime
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -267,8 +268,9 @@ def refresh_partners():
 def refresh_comtrade(only=None):
     """US imports by 6-digit code from every partner in data/comtrade/partner_codes.csv, for the year of the
     WITS tables the scenario scales; the codes asked for are every 6-digit code of the stored chapters 1 to 97.
-    The same steps as the Airflow DAG, in order, with the same retries per partner."""
-    entry = trade_refresh.refresh(DATA, cache=ROOT / ".cache" / "comtrade", only=only)
+    The same steps as the Airflow DAG, in order, with the same retries per partner, and the same TRADE_PAUSE,
+    TRADE_RETRIES, TRADE_RETRY_DELAY, TRADE_MAX_RETRY_DELAY and TRADE_CACHE_DIR variables."""
+    entry = trade_refresh.refresh(DATA, only=only, **trade_refresh.settings(os.environ, ROOT))
     print("  comtrade: %d of %d partners, %d records, %d gaps (data/comtrade/gaps.csv)"
           % (len(entry["partners"]), entry["partners_asked"], entry["records"], entry["gaps"]))
 

@@ -1,0 +1,54 @@
+# The app and the unattended trade refresh. See "Running it in Docker" in the README.
+#
+#     AIRFLOW_UID=$(id -u) docker compose up -d --build
+#     docker compose exec airflow airflow dags trigger refresh_trade
+#
+# app      the web app on http://127.0.0.1:5000, with the data/ it was built with
+# airflow  Airflow standalone on http://127.0.0.1:8080 running airflow/dags/refresh_trade.py: one task per
+#          partner, then merge, manifest, history and the Spark job. It writes into ./data.
+# comtrade-cache keeps every Comtrade answer, so a container that stops mid-run asks again only for what is
+#          missing; airflow-home keeps Airflow's database (which tasks are done) and its generated password.
+name: tariff-atlas
+
+services:
+  app:
+    build: .
+    image: tariff-atlas-app
+    ports:
+      - "127.0.0.1:5000:5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/', timeout=8).close()"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+    restart: unless-stopped
+
+  airflow:
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+      args:
+        AIRFLOW_UID: ${AIRFLOW_UID:-50000}
+    image: tariff-atlas-airflow
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      # Blank keeps the DAG's own values: 5 s between calls, 6 retries waiting 120 s doubling to 1,800 s.
+      TRADE_PAUSE: ${TRADE_PAUSE:-}
+      TRADE_RETRIES: ${TRADE_RETRIES:-}
+      TRADE_RETRY_DELAY: ${TRADE_RETRY_DELAY:-}
+      TRADE_MAX_RETRY_DELAY: ${TRADE_MAX_RETRY_DELAY:-}
+      # Blank fetches every partner; CAN,MEX fetches only those (the merge keeps the stored files of the others).
+      TRADE_PARTNERS: ${TRADE_PARTNERS:-}
+      TRADE_CACHE_DIR: /opt/tariffatlas/.cache/comtrade
+    volumes:
+      - ./airflow/dags:/opt/tariffatlas/airflow/dags:ro
+      - ./data:/opt/tariffatlas/data
+      - comtrade-cache:/opt/tariffatlas/.cache/comtrade
+      - airflow-home:/opt/airflow
+    restart: unless-stopped
+
+volumes:
+  comtrade-cache:
+  airflow-home:

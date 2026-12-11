@@ -1,0 +1,27 @@
+# The web app: python -m tariffatlas on port 5000, reading the data/ copied in at build time.
+#
+#     docker build -t tariff-atlas-app .
+#     docker run --rm -p 5000:5000 tariff-atlas-app        then open http://127.0.0.1:5000
+#
+# The data is part of the image and read-only: the app never writes to it. After a trade refresh in the
+# Airflow container, `docker compose build app` copies the new data in.
+FROM python:3.12-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+
+COPY tariffatlas/ tariffatlas/
+COPY data/ data/
+# Root owns the code and data; the app runs as a user that can only read them.
+RUN chmod -R a-w /app \
+    && useradd --create-home --uid 10001 atlas
+USER atlas
+
+EXPOSE 5000
+# Healthy once the home page (the map) answers.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/', timeout=8).close()"]
+CMD ["python", "-m", "tariffatlas", "--host", "0.0.0.0", "--port", "5000"]

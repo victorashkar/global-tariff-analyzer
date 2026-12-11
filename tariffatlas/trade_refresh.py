@@ -18,6 +18,7 @@ import datetime
 import json
 import os
 import time
+from pathlib import Path
 
 from .sources import comtrade, http
 
@@ -27,6 +28,12 @@ YEAR = 2023
 RETRIES = 6
 RETRY_DELAY = 120
 MAX_RETRY_DELAY = 1800
+PAUSE = 5.0
+# The pause between calls, the retry policy and the answer cache can be set from the environment (the Docker
+# image of docs/HOW_IT_WORKS.md does): name -> (setting, how to read it, default). Unset or empty keeps the default.
+ENVIRONMENT = {"TRADE_PAUSE": ("pause", float, PAUSE), "TRADE_RETRIES": ("retries", int, RETRIES),
+               "TRADE_RETRY_DELAY": ("retry_delay", int, RETRY_DELAY),
+               "TRADE_MAX_RETRY_DELAY": ("max_retry_delay", int, MAX_RETRY_DELAY)}
 FIELDS = ["partner", "year", "hs6", "value_usd"]
 GAP_FIELDS = ["partner", "partner_code", "reason"]
 
@@ -41,6 +48,24 @@ class Unusable(http.FetchError):
 
 def is_throttle(message):
     return any(sign in message for sign in ("429", "403", "quota"))
+
+
+def settings(environ, root):
+    """{pause, retries, retry_delay, max_retry_delay, cache} from TRADE_* variables in `environ`, with the
+    defaults above and the cache in <root>/.cache/comtrade. A value that is not a number, or is negative,
+    stops with a message naming the variable instead of starting a run of hours on a wrong setting."""
+    out = {}
+    for name, (key, kind, default) in ENVIRONMENT.items():
+        text = (environ.get(name) or "").strip()
+        try:
+            value = kind(text) if text else default
+        except ValueError:
+            raise ValueError("%s must be a %s, not %r" % (name, "whole number" if kind is int else "number", text))
+        if value < 0:
+            raise ValueError("%s must not be negative, not %r" % (name, text))
+        out[key] = value
+    out["cache"] = Path(environ.get("TRADE_CACHE_DIR") or Path(root) / ".cache" / "comtrade")
+    return out
 
 
 def codes_asked(data):
@@ -68,7 +93,7 @@ def _note(data, iso3):
     return partner_folder(data) / ("%s.failed.txt" % iso3)
 
 
-def fetch_partner(iso3, code, data, year=YEAR, codes=None, cache=None, pause=5.0, log=print):
+def fetch_partner(iso3, code, data, year=YEAR, codes=None, cache=None, pause=PAUSE, log=print):
     """Fetch one partner's US imports by code and write partners/<iso3>.csv; return the number of rows.
 
     No waiting inside: a refusal raises Refused at once, so the caller (Airflow or with_retries) decides
@@ -151,15 +176,17 @@ def with_retries(step, retries=RETRIES, delay=RETRY_DELAY, most=MAX_RETRY_DELAY,
             sleep(wait)
 
 
-def refresh(data, cache=None, year=YEAR, only=None, sleep=time.sleep, pause=5.0, log=print):
+def refresh(data, cache=None, year=YEAR, only=None, sleep=time.sleep, pause=PAUSE, log=print, retries=RETRIES,
+            retry_delay=RETRY_DELAY, max_retry_delay=MAX_RETRY_DELAY):
     """Every step in order, without Airflow. Returns the manifest entry. `only` limits the partners fetched;
-    every partner is merged, so the stored CSVs of the others are kept."""
+    every partner is merged, so the stored CSVs of the others are kept. A partner whose answers are all in
+    `cache` costs no call, so a second run over the same cache asks only for the partners still missing."""
     asked = partners(data)
     codes = codes_asked(data)
     for iso3, code in [p for p in asked if not only or p[0] in only]:
         try:
             with_retries(lambda: fetch_partner(iso3, code, data, year, codes, cache, pause, log),
-                         sleep=sleep, log=log)
+                         retries, retry_delay, max_retry_delay, sleep=sleep, log=log)
         except http.FetchError as exc:
             log("  %s left out: %s" % (iso3, exc))
     rows, got, gaps = merge(data, asked, year)

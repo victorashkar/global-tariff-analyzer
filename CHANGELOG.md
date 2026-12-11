@@ -4,6 +4,13 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The app and the trade refresh run in Docker. `docker compose up -d --build` starts the app on port 5000 and
+  Airflow on port 8080; triggering `refresh_trade` there fetches every partner, merges, records the history and
+  then runs the Spark job of covered shares and ordinary rates (a new last task, `shares`). Comtrade answers are
+  kept in a named volume, so a container that stops mid-run asks again only for what is missing. The pause and
+  retry waits can be set with `TRADE_PAUSE`, `TRADE_RETRIES`, `TRADE_RETRY_DELAY` and `TRADE_MAX_RETRY_DELAY`
+  (unset: 5 s, 6, 120 s, 1,800 s), also for `python scripts/refresh.py comtrade`. `python -m tariffatlas` takes
+  `--host`, and `scripts/smoke_test.py --base URL` checks an app that is already running.
 - The What changed page offers the dated history as a Tableau extract (`tariff_history.hyper`) and workbook
   (`tariff_history.twb`). The extract is a star schema: WITS averages, bound rates, the binding flag and the
   overhang by reporter, partner, product group and refresh date (35,349 rows), with tables of countries, product
