@@ -16,15 +16,18 @@
                                            ignored .cache/french only
     python scripts/refresh.py placebo      the same study on random days outside every event window, any such day
                                            and days matched to the market move, from that cache
-    python scripts/refresh.py history      only record the stored data in data/history/ (dbt, DuckDB)
+    python scripts/refresh.py history      only record the stored data in data/history/ (dbt, DuckDB) and write the
+                                           Tableau extract data/tableau/tariff_history.hyper from it
+    python scripts/refresh.py tableau      the same step under the name of what it leaves for Tableau users
 
 Each dataset is written with an entry in data/manifest.json: where it came from,
 when, how many records, and what could not be fetched. A failed fetch leaves the
 previous file alone and is reported; it never produces a made-up figure.
 
 After the schedule, the Federal Register or WITS is refreshed, the dbt project in warehouse/ records the
-stored data in data/history/ with the refresh dates of the manifest (see scripts/warehouse.py). That step
-needs `pip install -r warehouse/requirements.txt`.
+stored data in data/history/ with the refresh dates of the manifest (see scripts/warehouse.py), and the
+tables dbt built for Tableau are written into data/tableau/tariff_history.hyper with the Hyper API (see
+scripts/tableau_extract.py). That step needs `pip install -r warehouse/requirements.txt`.
 
 `comtrade` runs the steps of tariffatlas/trade_refresh.py in order: each partner with its own retries, then
 the merge, the manifest entry and the history. airflow/dags/refresh_trade.py runs the same steps as one
@@ -452,16 +455,21 @@ def refresh_placebo():
 
 
 def refresh_history():
-    """Record the stored data in data/history/ with dbt on DuckDB (scripts/warehouse.py). The CSV files
-    are written only after every dbt test passed, so a failure keeps the history as it was."""
-    if importlib.util.find_spec("dbt") is None:
-        raise http.FetchError("dbt-duckdb is not installed: pip install -r warehouse/requirements.txt")
+    """Record the stored data in data/history/ with dbt on DuckDB (scripts/warehouse.py), then write the Tableau
+    extract from the tables dbt built (scripts/tableau_extract.py). The CSV files are written only after every
+    dbt test passed, so a failure keeps the history and the extract as they were."""
+    for module, package in (("dbt", "dbt-duckdb"), ("tableauhyperapi", "tableauhyperapi")):
+        if importlib.util.find_spec(module) is None:
+            raise http.FetchError("%s is not installed: pip install -r warehouse/requirements.txt" % package)
+    import tableau_extract
     import warehouse
     try:
-        changes = warehouse.record()
-    except warehouse.WarehouseError as exc:
+        changes, counts = tableau_extract.build()
+    except (warehouse.WarehouseError, tableau_extract.ExtractError) as exc:
         raise http.FetchError(str(exc))
     print("  history: %d changes between the first and the last recorded date" % len(changes))
+    print("  tableau: %s, %s" % (tableau_extract.EXTRACT.relative_to(ROOT),
+                                 ", ".join("%s %d rows" % kv for kv in counts.items())))
 
 
 # Datasets whose refresh records the history afterwards. comtrade and notes have no snapshot, but the mart
@@ -472,7 +480,7 @@ STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "adcvd": refresh_adcvd,
          "rates": refresh_deposit_rates, "usmca": refresh_usmca,
          "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
-         "placebo": refresh_placebo, "history": refresh_history}
+         "placebo": refresh_placebo, "history": refresh_history, "tableau": refresh_history}
 
 
 def main(argv):
@@ -480,8 +488,10 @@ def main(argv):
     if unknown:
         raise SystemExit("unknown dataset %s; choose from %s" % (unknown, ", ".join(STEPS)))
     names = list(argv or STEPS)
-    if SNAPSHOTTED & set(names) and "history" not in names:
+    if SNAPSHOTTED & set(names) and "history" not in names and "tableau" not in names:
         names.append("history")
+    if "history" in names and "tableau" in names:
+        names.remove("tableau")
     failed = []
     for name in names:
         print("refreshing %s" % name, flush=True)

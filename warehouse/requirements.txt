@@ -2,3 +2,5 @@
 dbt-core==1.10.23
 dbt-duckdb==1.10.0
 duckdb==1.4.5
+# The Tableau Hyper API (free, Apache 2.0, runs Hyper locally; no Tableau licence): scripts/tableau_extract.py.
+tableauhyperapi==0.0.27579

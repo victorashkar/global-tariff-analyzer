@@ -1,0 +1,126 @@
+"""Write the dated tariff history into a Tableau extract (.hyper) with the Tableau Hyper API.
+
+    python scripts/tableau_extract.py        record the history (scripts/warehouse.py) and write the extract
+
+scripts/refresh.py runs this after every refresh that records the history. The tables come from the dbt
+project in warehouse/ (models/marts/tableau/), so the extract holds what dbt built and tested, not a second
+reading of the CSV files:
+
+    rates            the fact: WITS averages and bound rates by refresh date, reporter, partner and product
+                     group, with the binding flag and the overhang of the mart binding_overhang
+    countries        one row per country code the fact uses (reporter or partner), with its name
+    product_groups   one row per product group, with how WITS cuts the trade into it
+    refreshes        one row per refresh date, with the headings and ordinary lines added and ended on it
+
+All four sit in the schema "Extract" of data/tableau/tariff_history.hyper. The workbook
+data/tableau/tariff_history.twb reads them from the file beside it.
+
+The Hyper API is a free library (Apache 2.0) that runs Tableau's Hyper engine locally; it needs no Tableau
+licence or account. Tableau Desktop itself is not used here.
+"""
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "data"
+EXTRACT = DATA / "tableau" / "tariff_history.hyper"
+WORKBOOK = DATA / "tableau" / "tariff_history.twb"
+SCHEMA = "Extract"
+
+# Extract table: (dbt model, key columns). The fact first, then the dimensions.
+TABLES = {
+    "rates": ("tableau_rates", ["refresh_date", "reporter_iso3", "partner_iso3", "product_group"]),
+    "countries": ("tableau_countries", ["country_iso3"]),
+    "product_groups": ("tableau_product_groups", ["product_group"]),
+    "refreshes": ("tableau_refreshes", ["refreshed_on"]),
+}
+
+# How the fact joins its dimensions: (fact column, dimension table, dimension column).
+JOINS = [("reporter_iso3", "countries", "country_iso3"), ("partner_iso3", "countries", "country_iso3"),
+         ("product_group", "product_groups", "product_group"), ("refresh_date", "refreshes", "refreshed_on")]
+
+
+class ExtractError(RuntimeError):
+    pass
+
+
+def hyper_type(duckdb_type):
+    from tableauhyperapi import SqlType
+    types = {"VARCHAR": SqlType.text, "DATE": SqlType.date, "DOUBLE": SqlType.double, "INTEGER": SqlType.int,
+             "BIGINT": SqlType.big_int, "BOOLEAN": SqlType.bool}
+    if duckdb_type not in types:
+        raise ExtractError("no Hyper type for the DuckDB type %s" % duckdb_type)
+    return types[duckdb_type]()
+
+
+def read_tables(database):
+    """{extract table: (columns [(name, DuckDB type)], rows)} from the dbt models in the DuckDB file."""
+    import duckdb
+    out = {}
+    with duckdb.connect(str(database)) as connection:
+        for table, (model, keys) in TABLES.items():
+            columns = [(name, kind) for name, kind, *_ in connection.execute("describe main.%s" % model).fetchall()]
+            rows = connection.execute("select * from main.%s order by %s" % (model, ", ".join(keys))).fetchall()
+            out[table] = (columns, rows)
+    return out
+
+
+def hyper_process():
+    """A local Hyper server that sends no usage data and writes no log file into the working directory."""
+    from tableauhyperapi import HyperProcess, Telemetry
+    return HyperProcess(Telemetry.DO_NOT_SEND_USAGE_DATA_TO_TABLEAU, parameters={"log_config": ""})
+
+
+def write(database, path=EXTRACT):
+    """Write the four tables of the DuckDB file built by dbt into the .hyper file at path; return
+    {table: row count}. The file is written beside the old one and moved over it only when complete."""
+    from tableauhyperapi import Connection, CreateMode, Inserter, NOT_NULLABLE, NULLABLE, TableDefinition, TableName
+    tables = read_tables(database)
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle, partial = tempfile.mkstemp(suffix=".hyper", dir=str(path.parent))
+    os.close(handle)
+    os.unlink(partial)
+    counts = {}
+    try:
+        with hyper_process() as hyper:
+            with Connection(hyper.endpoint, partial, CreateMode.CREATE_AND_REPLACE) as connection:
+                connection.catalog.create_schema(SCHEMA)
+                for table, (columns, rows) in tables.items():
+                    keys = TABLES[table][1]
+                    definition = TableDefinition(TableName(SCHEMA, table), [
+                        TableDefinition.Column(name, hyper_type(kind), NOT_NULLABLE if name in keys else NULLABLE)
+                        for name, kind in columns])
+                    connection.catalog.create_table(definition)
+                    with Inserter(connection, definition) as inserter:
+                        inserter.add_rows(rows)
+                        inserter.execute()
+                    counts[table] = len(rows)
+        os.replace(partial, str(path))
+        os.chmod(str(path), 0o644)
+    finally:
+        if os.path.exists(partial):
+            os.unlink(partial)
+    return counts
+
+
+def build(path=EXTRACT, data_dir=DATA, history_dir=None):
+    """Record the stored data in the history with dbt (scripts/warehouse.py), then write the extract from the
+    tables dbt built. Returns (changes, {table: row count})."""
+    import warehouse
+    with tempfile.TemporaryDirectory() as scratch:
+        database = Path(scratch) / "history.duckdb"
+        changes = warehouse.record(data_dir=data_dir, history_dir=history_dir, database=database)
+        return changes, write(database, path)
+
+
+def main():
+    _, counts = build()
+    print("wrote %s: %s" % (EXTRACT.relative_to(ROOT), ", ".join("%s %d rows" % kv for kv in counts.items())))
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    main()

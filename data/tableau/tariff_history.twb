@@ -1,0 +1,332 @@
+<?xml version='1.0' encoding='utf-8' ?>
+
+<!-- The tariff history extract (tariff_history.hyper, in this folder) with three sheets. Written by hand for
+     this repository and checked by tests/test_tableau.py against the tables of the extract; it has not been
+     opened in Tableau Desktop. The fact table "rates" is joined to its three dimensions, so a value of a
+     dimension (a refresh's count of headings added, say) repeats on every fact row of its key: the third
+     sheet takes the MIN of those counts, which is the count itself, never their SUM. -->
+<workbook original-version='18.1' source-build='2023.3.0' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <preferences>
+    <preference name='ui.encoding.shelf.height' value='24' />
+    <preference name='ui.shelf.height' value='26' />
+  </preferences>
+  <datasources>
+    <datasource caption='Tariff history' inline='true' name='federated.tariff_history' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='tariff_history.hyper' name='hyper.tariff_history'>
+            <connection authentication='auth-none' author-locale='en_US' class='hyper' dbname='tariff_history.hyper' default-settings='hyper' schema='Extract' sslmode='' username='tableau_internal_user' />
+          </named-connection>
+        </named-connections>
+        <relation join='inner' type='join'>
+          <clause type='join'>
+            <expression op='='>
+              <expression op='[rates].[refresh_date]' />
+              <expression op='[refreshes].[refreshed_on]' />
+            </expression>
+          </clause>
+          <relation join='inner' type='join'>
+            <clause type='join'>
+              <expression op='='>
+                <expression op='[rates].[product_group]' />
+                <expression op='[product_groups].[product_group]' />
+              </expression>
+            </clause>
+            <relation join='inner' type='join'>
+              <clause type='join'>
+                <expression op='='>
+                  <expression op='[rates].[reporter_iso3]' />
+                  <expression op='[countries].[country_iso3]' />
+                </expression>
+              </clause>
+              <relation connection='hyper.tariff_history' name='rates' table='[Extract].[rates]' type='table' />
+              <relation connection='hyper.tariff_history' name='countries' table='[Extract].[countries]' type='table' />
+            </relation>
+            <relation connection='hyper.tariff_history' name='product_groups' table='[Extract].[product_groups]' type='table' />
+          </relation>
+          <relation connection='hyper.tariff_history' name='refreshes' table='[Extract].[refreshes]' type='table' />
+        </relation>
+        <cols>
+          <map key='[refresh_date]' value='[rates].[refresh_date]' />
+          <map key='[reporter_iso3]' value='[rates].[reporter_iso3]' />
+          <map key='[partner_iso3]' value='[rates].[partner_iso3]' />
+          <map key='[product_group]' value='[rates].[product_group]' />
+          <map key='[wits_year]' value='[rates].[wits_year]' />
+          <map key='[mfn_simple]' value='[rates].[mfn_simple]' />
+          <map key='[ahs_simple]' value='[rates].[ahs_simple]' />
+          <map key='[bound_year]' value='[rates].[bound_year]' />
+          <map key='[bound_simple]' value='[rates].[bound_simple]' />
+          <map key='[bound_mfn_simple]' value='[rates].[bound_mfn_simple]' />
+          <map key='[bound_lines_share]' value='[rates].[bound_lines_share]' />
+          <map key='[binding]' value='[rates].[binding]' />
+          <map key='[overhang]' value='[rates].[overhang]' />
+          <map key='[country_iso3]' value='[countries].[country_iso3]' />
+          <map key='[country_name]' value='[countries].[country_name]' />
+          <map key='[product_group (product_groups)]' value='[product_groups].[product_group]' />
+          <map key='[group_kind]' value='[product_groups].[group_kind]' />
+          <map key='[refreshed_on]' value='[refreshes].[refreshed_on]' />
+          <map key='[headings_in_schedule]' value='[refreshes].[headings_in_schedule]' />
+          <map key='[headings_added]' value='[refreshes].[headings_added]' />
+          <map key='[headings_ended]' value='[refreshes].[headings_ended]' />
+        </cols>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='Refresh date' datatype='date' name='[refresh_date]' role='dimension' type='ordinal' />
+      <column caption='Reporter' datatype='string' name='[reporter_iso3]' role='dimension' type='nominal' />
+      <column caption='Partner' datatype='string' name='[partner_iso3]' role='dimension' type='nominal' />
+      <column caption='Product group' datatype='string' name='[product_group]' role='dimension' type='nominal' />
+      <column caption='Year of the WITS table' datatype='integer' name='[wits_year]' role='dimension' type='ordinal' />
+      <column caption='Applied MFN, simple average (WITS table year)' datatype='real' name='[mfn_simple]' role='measure' type='quantitative' />
+      <column caption='Applied, preferences included, simple average' datatype='real' name='[ahs_simple]' role='measure' type='quantitative' />
+      <column caption='Year of the bound rate' datatype='integer' name='[bound_year]' role='dimension' type='ordinal' />
+      <column caption='Bound, simple average' datatype='real' name='[bound_simple]' role='measure' type='quantitative' />
+      <column caption='Applied MFN, simple average (bound year)' datatype='real' name='[bound_mfn_simple]' role='measure' type='quantitative' />
+      <column caption='Lines bound (%)' datatype='real' name='[bound_lines_share]' role='measure' type='quantitative' />
+      <column caption='Binding' datatype='string' name='[binding]' role='dimension' type='nominal' />
+      <column caption='Overhang (points)' datatype='real' name='[overhang]' role='measure' type='quantitative' />
+      <column caption='Country code' datatype='string' name='[country_iso3]' role='dimension' type='nominal' />
+      <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
+      <column caption='Product group (dimension)' datatype='string' name='[product_group (product_groups)]' role='dimension' type='nominal' />
+      <column caption='Kind of group' datatype='string' name='[group_kind]' role='dimension' type='nominal' />
+      <column caption='Refreshed on' datatype='date' name='[refreshed_on]' role='dimension' type='ordinal' />
+      <column caption='Headings in the schedule' datatype='integer' name='[headings_in_schedule]' role='measure' type='quantitative' />
+      <column caption='Headings added' datatype='integer' name='[headings_added]' role='measure' type='quantitative' />
+      <column caption='Headings ended' datatype='integer' name='[headings_ended]' role='measure' type='quantitative' />
+      <column caption='Latest refresh' datatype='boolean' name='[Calculation_latest_refresh]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='[refresh_date] = {FIXED : MAX([refresh_date])}' />
+      </column>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Overhang by country and group'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run>Binding overhang: bound minus applied simple average, latest refresh, fully bound groups only (percentage points)</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Tariff history' name='federated.tariff_history' />
+          </datasources>
+          <datasource-dependencies datasource='federated.tariff_history'>
+            <column caption='Latest refresh' datatype='boolean' name='[Calculation_latest_refresh]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='[refresh_date] = {FIXED : MAX([refresh_date])}' />
+            </column>
+            <column caption='Binding' datatype='string' name='[binding]' role='dimension' type='nominal' />
+            <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
+            <column caption='Overhang (points)' datatype='real' name='[overhang]' role='measure' type='quantitative' />
+            <column caption='Partner' datatype='string' name='[partner_iso3]' role='dimension' type='nominal' />
+            <column caption='Product group' datatype='string' name='[product_group]' role='dimension' type='nominal' />
+            <column-instance column='[Calculation_latest_refresh]' derivation='None' name='[none:Calculation_latest_refresh:nk]' pivot='key' type='nominal' />
+            <column-instance column='[binding]' derivation='None' name='[none:binding:nk]' pivot='key' type='nominal' />
+            <column-instance column='[country_name]' derivation='None' name='[none:country_name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[partner_iso3]' derivation='None' name='[none:partner_iso3:nk]' pivot='key' type='nominal' />
+            <column-instance column='[product_group]' derivation='None' name='[none:product_group:nk]' pivot='key' type='nominal' />
+            <column-instance column='[overhang]' derivation='Avg' name='[avg:overhang:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.tariff_history].[none:Calculation_latest_refresh:nk]'>
+            <groupfilter function='member' level='[none:Calculation_latest_refresh:nk]' member='true' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <filter class='categorical' column='[federated.tariff_history].[none:partner_iso3:nk]'>
+            <groupfilter function='member' level='[none:partner_iso3:nk]' member='&quot;WLD&quot;' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <filter class='categorical' column='[federated.tariff_history].[none:binding:nk]'>
+            <groupfilter function='member' level='[none:binding:nk]' member='&quot;fully bound&quot;' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <slices>
+            <column>[federated.tariff_history].[none:Calculation_latest_refresh:nk]</column>
+            <column>[federated.tariff_history].[none:partner_iso3:nk]</column>
+            <column>[federated.tariff_history].[none:binding:nk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Square' />
+            <encodings>
+              <color column='[federated.tariff_history].[avg:overhang:qk]' />
+              <text column='[federated.tariff_history].[avg:overhang:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.tariff_history].[none:country_name:nk]</rows>
+        <cols>[federated.tariff_history].[none:product_group:nk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Applied against bound over time'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run>Applied and bound simple averages by refresh date (partner: world; choose a country and a group)</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Tariff history' name='federated.tariff_history' />
+          </datasources>
+          <datasource-dependencies datasource='federated.tariff_history'>
+            <column caption='Bound, simple average' datatype='real' name='[bound_simple]' role='measure' type='quantitative' />
+            <column caption='Applied MFN, simple average (bound year)' datatype='real' name='[bound_mfn_simple]' role='measure' type='quantitative' />
+            <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
+            <column caption='Applied MFN, simple average (WITS table year)' datatype='real' name='[mfn_simple]' role='measure' type='quantitative' />
+            <column caption='Partner' datatype='string' name='[partner_iso3]' role='dimension' type='nominal' />
+            <column caption='Product group' datatype='string' name='[product_group]' role='dimension' type='nominal' />
+            <column caption='Refresh date' datatype='date' name='[refresh_date]' role='dimension' type='ordinal' />
+            <column-instance column='[bound_simple]' derivation='Avg' name='[avg:bound_simple:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[bound_mfn_simple]' derivation='Avg' name='[avg:bound_mfn_simple:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[mfn_simple]' derivation='Avg' name='[avg:mfn_simple:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[country_name]' derivation='None' name='[none:country_name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[partner_iso3]' derivation='None' name='[none:partner_iso3:nk]' pivot='key' type='nominal' />
+            <column-instance column='[product_group]' derivation='None' name='[none:product_group:nk]' pivot='key' type='nominal' />
+            <column-instance column='[refresh_date]' derivation='None' name='[none:refresh_date:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.tariff_history].[none:partner_iso3:nk]'>
+            <groupfilter function='member' level='[none:partner_iso3:nk]' member='&quot;WLD&quot;' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <filter class='categorical' column='[federated.tariff_history].[none:product_group:nk]'>
+            <groupfilter function='member' level='[none:product_group:nk]' member='&quot;All Products&quot;' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <filter class='categorical' column='[federated.tariff_history].[none:country_name:nk]'>
+            <groupfilter function='member' level='[none:country_name:nk]' member='&quot;Mexico&quot;' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <slices>
+            <column>[federated.tariff_history].[none:partner_iso3:nk]</column>
+            <column>[federated.tariff_history].[none:product_group:nk]</column>
+            <column>[federated.tariff_history].[none:country_name:nk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+          </pane>
+        </panes>
+        <rows>([federated.tariff_history].[avg:mfn_simple:qk] + ([federated.tariff_history].[avg:bound_mfn_simple:qk] + [federated.tariff_history].[avg:bound_simple:qk]))</rows>
+        <cols>[federated.tariff_history].[none:refresh_date:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Headings added or ended per refresh'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run>Chapter 99 headings added and ended on each refresh (blank on the first recorded date)</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Tariff history' name='federated.tariff_history' />
+          </datasources>
+          <datasource-dependencies datasource='federated.tariff_history'>
+            <column caption='Headings added' datatype='integer' name='[headings_added]' role='measure' type='quantitative' />
+            <column caption='Headings ended' datatype='integer' name='[headings_ended]' role='measure' type='quantitative' />
+            <column caption='Refreshed on' datatype='date' name='[refreshed_on]' role='dimension' type='ordinal' />
+            <column-instance column='[headings_added]' derivation='Min' name='[min:headings_added:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[headings_ended]' derivation='Min' name='[min:headings_ended:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[refreshed_on]' derivation='None' name='[none:refreshed_on:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>([federated.tariff_history].[min:headings_added:qk] + [federated.tariff_history].[min:headings_ended:qk])</rows>
+        <cols>[federated.tariff_history].[none:refreshed_on:ok]</cols>
+      </table>
+    </worksheet>
+  </worksheets>
+  <windows source-height='30'>
+    <window class='worksheet' maximized='true' name='Overhang by country and group'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+    </window>
+    <window class='worksheet' name='Applied against bound over time'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='right'>
+          <strip size='160'>
+            <card param='[federated.tariff_history].[none:country_name:nk]' type='filter' />
+            <card param='[federated.tariff_history].[none:product_group:nk]' type='filter' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+    </window>
+    <window class='worksheet' name='Headings added or ended per refresh'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+    </window>
+  </windows>
+</workbook>
