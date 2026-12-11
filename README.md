@@ -44,13 +44,14 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   hatched, with the reason on hover.
 - **Country page:** rates and the share of duty-free tariff lines for 16 product groups, the bound rates with the
   binding overhang (or the reason there is none, such as unbound lines), the chapter 99 headings that name the country with the document that
-  supports each status, a scenario form, uncertainty ranges and CSV exports. For Canada, Mexico, China, Germany, Vietnam,
-  India, Japan and Korea the share of each group the duty reaches is its covered share: the exemption lists of US notes
-  50 and 52 matched to their trade by code by a PySpark job. Other countries say that they use an assumed share.
+  supports each status, a scenario form, uncertainty ranges and CSV exports. For the 40 partners the US imported most
+  from in 2025 (Mexico to Ecuador, 94.4% of US imports) the share of each group the duty reaches is its covered share:
+  the exemption lists of US notes 50 and 52 matched to their trade by code by a PySpark job, and the page also shows the
+  ordinary US rate on that partner's own goods beside the all-origin average. Other countries say that they use an assumed share.
   Taiwan, which has no WITS table, gets its scenario from its trade by code, at the simple and trade-weighted
   ordinary US rate of the goods it really sells, shown twice: over the ad valorem lines only, and with the rates per
   unit turned into ad valorem equivalents from Comtrade's weights and quantities (the scenario uses the second), each
-  with its source, and the subheadings at rates per unit listed with their AVE or the reason there is none. For those nine partners the scenario can also add a live product-list duty
+  with its source, and the subheadings at rates per unit listed with their AVE or the reason there is none. For those 40 partners the scenario can also add a live product-list duty
   (section 232 metals, vehicles or parts; section 301 lists 1 to 4A on China) as a part of the scenario: its rate
   falls only on the share of each group whose codes are on the list, from a dbt mart, and the page cites the heading
   and its note. A second list can be added: the goods on both lists, found code by code by a second dbt mart, are
@@ -124,7 +125,8 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Extra US duties, headings 9903 | USITC Harmonized Tariff Schedule | `data/hts/chapter99.json` |
 | Exemption lists of US notes 50 and 52 (10,877 entries) | USITC HTS, chapter 99 PDF | `data/hts/notes_50_52.txt` |
 | USMCA product-specific rules of origin (Annex 4-B, 1,037 rules) and the exceptions to de minimis (Annex 4-A) | USTR, USMCA Chapter 4 PDF | `data/usmca/chapter4_annexes.txt` |
-| US imports by 6-digit code from nine partners, 2023, and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
+| US imports by 6-digit code from the 40 largest partners, 2023 (100,922 codes), and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
+| Each partner's codes added up against the IMF's total for it, flagged beyond 5% | the DAG's `report` task | `data/comtrade/coverage_report.csv` |
 | Antidumping and countervailing orders in force and the HTS numbers of their scopes | ITA AD/CVD case list and ITA notices in the Federal Register | `data/adcvd` |
 | Cash deposit rates of each producer and exporter under those orders (6,720 rows, 802 orders) | ITA's review results and order notices in the Federal Register | `data/adcvd/rate_notices.jsonl` |
 | US tariff actions and proposals since January 2025 | Federal Register API | `data/federal_register` |
@@ -322,19 +324,29 @@ since the tasks report to that address.
 
 What has been run here: `airflow dags test` with ten partners took 15 minutes and 78 new calls, met no refusal, and
 stored 34,502 codes with trade for nine (Canada, Mexico and China from the cache, then Germany, Vietnam, India,
-Japan, Korea and Taiwan); the US Virgin Islands have no current Comtrade code and are in `gaps.csv`. The other 224
-partners are listed there as "not fetched yet": the full run has not been made. A run triggered from
+Japan, Korea and Taiwan); the US Virgin Islands have no current Comtrade code and are in `gaps.csv`. The run of the
+40 largest partners in Docker is below. A run triggered from
 `airflow standalone` ran the same tasks through the scheduler. On macOS its log servers print `SIGSEGV` lines
 (gunicorn workers after a fork); the tasks were not affected.
 
-**The full run, unattended, in Docker (`Dockerfile`, `airflow/Dockerfile`, `docker-compose.yml`).** At the pace
-measured above (78 calls in 15 minutes, about 11.5 seconds a call with the 5-second pause), the 224 partners not
-fetched yet are at least 224 x 13 = 2,912 calls, about nine hours before any refusal. That is a run for a machine
-left on overnight, so it is packaged as two images. The app image runs `python -m tariffatlas` as a user that is
+**The 40 largest partners, unattended, in Docker (`Dockerfile`, `airflow/Dockerfile`, `docker-compose.yml`).** At the
+pace measured above (78 calls in 15 minutes, about 11.5 seconds a call with the 5-second pause), the 224 partners
+not fetched yet are at least 224 x 13 = 2,912 calls, about nine hours before any refusal. So the DAG fetches the
+largest partners first: each fetch task's `priority_weight` is its partner's place in the IMF's US imports of 2025
+(`data/imf/us_imports.csv`), Mexico highest, and a run that stops has already fetched the partners that matter
+most. `TRADE_TOP_N=40` limits a run to the 40 largest, `TRADE_PARTNERS=GBR,FRA` to those named (both: the union;
+neither: every partner, as before). The fetch tasks run in an Airflow pool, `comtrade`, of one slot, which the
+Airflow image creates before it starts (`airflow pools set comtrade 1 ...`), so no two tasks call the Comtrade
+address at once even across runs; `max_active_tasks=1` stays as a second guard. After `shares`, a `report` task
+writes `data/comtrade/coverage_report.csv`: each partner's codes added up and divided by the IMF's figure for US
+imports from it in 2023, flagged when they differ by more than 5%.
+
+The setup is two images. The app image runs `python -m tariffatlas` as a user that is
 not root, with the pinned `requirements.txt` and a read-only copy of `data/`. The Airflow image adds
 `airflow/requirements.txt`, `warehouse/requirements.txt`, `spark/requirements.txt` and a Java 17 runtime, and runs
 `airflow standalone` with `airflow/dags` mounted, so after the fetch tasks, `merge`, `manifest` and `history`, the
-DAG's last task, `shares`, runs the three Spark jobs (covered shares, ordinary rates, unit values). `data/` is mounted from the
+DAG's `shares` task runs the three Spark jobs (covered shares, ordinary rates, unit values) and `report` checks the
+totals. `data/` is mounted from the
 repository, so the results land where git sees them. Every Comtrade answer goes to a named volume
 (`comtrade-cache`); a container that stops mid-run loses nothing it got, and the next run asks only for the
 partners and batches still missing.
@@ -353,7 +365,7 @@ container stops, `docker compose up -d` starts it again, and triggering `refresh
 partners already in the cache. The throttle pause and the retry waits are environment variables with the DAG's
 values as defaults: `TRADE_PAUSE` (5 s), `TRADE_RETRIES` (6), `TRADE_RETRY_DELAY` (120 s) and
 `TRADE_MAX_RETRY_DELAY` (1,800 s), for example `TRADE_PAUSE=8 docker compose up -d`; `TRADE_PARTNERS=FRA,ITA`
-limits the fetch. When the run is over, `docker compose build app && docker compose up -d app` puts the new data
+or `TRADE_TOP_N=40` limits the fetch. When the run is over, `docker compose build app && docker compose up -d app` puts the new data
 in the app.
 
 What has been run here, on an ARM Mac with Colima: both images build (the app image is 437 MB, the Airflow image
@@ -361,8 +373,32 @@ What has been run here, on an ARM Mac with Colima: both images build (the app im
 home page, turns healthy. With the existing answers copied into the cache volume and `TRADE_PARTNERS=CAN`, a run
 triggered in the Airflow container finished its five tasks in 25 seconds: Canada's 4,581 codes came from the
 cache with no new call, the merge wrote 34,502 rows for the nine partners and listed the other 225 in `gaps.csv`,
-and `shares` wrote 144 rows for nine partners, the same as the stored file. That run was then undone. The full run
-of 224 partners has not been made, with or without Docker, so the numbers below still come from nine partners.
+and `shares` wrote 144 rows for nine partners, the same as the stored file. That run was then undone.
+
+The run of the 40 largest, on the same Mac on 11 December 2026: the 338 answers of earlier runs were copied into a
+new `comtrade-cache` volume, then
+
+```
+TRADE_TOP_N=40 AIRFLOW_UID=$(id -u) docker compose up -d airflow
+docker compose exec airflow airflow dags trigger refresh_trade
+```
+
+The run was triggered at 13:03:28 UTC and ended at 14:27:49: **1 hour 24 minutes** of wall-clock time. The 40
+fetch tasks ran in import order. Ten partners came from the cache with no call; the throttle let 18 more through
+at about a minute and a half each and answered HTTP 403 from the 28th (Austria, 13:30). The twelve partners that met
+it (Austria, Bangladesh, Costa Rica, Denmark, Ecuador, Hungary, Cambodia, Peru, Poland, Saudi Arabia, Sweden, South
+Africa) each failed four tries with waits of 2, 4, 8 and 16 minutes and all came in at the fifth, from 14:05 to
+14:27. Comtrade was asked 405 times: 357 answers, now 695 in the volume, and 48 refusals. All 40 came in; `gaps.csv`
+lists the other 194 (193 "not fetched yet", the US Virgin Islands without a code). The merge wrote 100,922 codes
+(34,502 before); then `history` took 12 seconds, `shares` 16 seconds for 637 rows of covered shares, 637 of
+ordinary rates and 21,692 unit values (14,567 with an AVE), and `report` flagged seven partners whose codes fall
+more than 5% short of the IMF total: Singapore (84.3%), the Netherlands (85.1%), Australia (88.1%), Switzerland
+(91.3%), the United Kingdom and Ireland (91.8%) and Costa Rica (93.6%). For Singapore the gap is Comtrade's chapter
+99, "commodities not specified" ($6.70 billion, where the US reports its chapters 98 and 99, such as US goods
+returned), which no code of chapters 1 to 97 asks for ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), part 13).
+The Spark output written in Docker is what the jobs write locally and agrees with the SQLite queries for all 40
+partners (the tests below). The other 194 partners, each below Ecuador's $9.0 billion of 2025, still use the
+coverage assumption.
 CI builds both images (no push), checks `docker compose config`, starts the app container and runs the smoke test
 against it.
 
@@ -391,13 +427,13 @@ group the simple and the trade-weighted average of the ad valorem rates (Free an
 percentages: their trade is counted apart and each such subheading is listed with its rate and trade in
 `data/comtrade/non_ad_valorem.csv`. The same figure is a plain SQL file over SQLite,
 `tariffatlas/sql/ordinary_rates.sql`, and a test holds the Spark output to it within 0.01 points for every group of
-the nine partners (they agree to about 1e-9). Another test works three subheadings and two groups by hand
+the 40 partners. Another test works three subheadings and two groups by hand
 ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 17). Taiwan's country scenario, diversion page and
 every-origin row now start from these averages.
 
 **Ad valorem equivalents of the rates per unit (`tariffatlas/spark/unit_values.py`).** The Comtrade reader now keeps,
 with each code's value, its net weight in kilograms and its quantity with Comtrade's unit code (items, liters,
-kilograms, dozens), rebuilt for the nine partners from the cached answers with every value unchanged. A third Spark
+kilograms, dozens), rebuilt for the first nine partners from the cached answers with every value unchanged. A third Spark
 job reads each subheading of `non_ad_valorem.csv`, splits its rate into an amount per kg, item, dozen or liter and
 the percentage of a compound rate, takes the code's net weight (for kg) or its quantity only when Comtrade's unit is
 the rate's own, and writes the unit value (trade / quantity) and the AVE (amount per unit / unit value x 100, plus the
@@ -405,7 +441,7 @@ percentage) to `data/comtrade/unit_values.csv`. A line in another unit or form k
 line whose unit value is that of a 6-digit code spread over several subheadings is flagged. `ordinary_rates.csv`
 gains the simple and trade-weighted averages with the AVEs beside the ad-valorem-only ones, and Taiwan's scenarios
 use them. `tariffatlas/sql/unit_values.sql` computes every AVE again in SQLite; the two agree within 0.01 points on
-all 6,708 lines. Tests work a rate per kilogram, per item, per dozen, per liter and a compound rate by hand, a unit
+all 21,692 lines of the 40 partners. Tests work a rate per kilogram, per item, per dozen, per liter and a compound rate by hand, a unit
 mismatch listed with its reason, and one group's averages with AVE
 ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 17, with one real line worked by hand).
 
@@ -419,12 +455,16 @@ parse the bundle and check the tasks, their order and that each entry point exis
 `spark/jobs/unit_values.py` as a plain script in local mode on a copy of the data, which writes the committed
 `unit_values.csv` again byte for byte. The bundle was written for the Databricks CLI (`databricks bundle validate`,
 `databricks bundle deploy`) but has never been validated by that CLI, deployed or run against a Databricks
-workspace, since none was used for this project.
+workspace, since none was used for this project. The job takes the partner list as a job parameter, `partners` (a
+comma list of ISO codes, the same as the DAG's `TRADE_PARTNERS`; empty for every file), which each task passes on as
+`--partners {{job.parameters.partners}}`, so a run reads only those partner files; the Terraform job in `infra/`
+declares the same parameter. Locally, `python -m tariffatlas.spark --partners GBR,FRA` does the same, and a test
+checks that the files read are the ones named.
 
-Here the three jobs wrote 144 rows of covered shares, 144 of ordinary rates (with 6,708 subheadings at rates per
-unit) and 6,708 unit values (4,446 with an AVE) for the nine stored partners in about 12 seconds. A test checks that its dollars equal the
-SQLite query `tariffatlas/sql/exempt_trade.sql` for Canada, Mexico and China to the dollar (they agree within half a
-cent for all nine), and another works a two-partner table by hand. Rerun it after the trade DAG fetches more partners.
+In the Docker run the three jobs wrote 637 rows of covered shares, 637 of ordinary rates (with 21,692 subheadings
+at rates per unit) and 21,692 unit values (14,567 with an AVE) for the 40 stored partners in 16 seconds. A test
+checks that its dollars equal the SQLite query `tariffatlas/sql/exempt_trade.sql` for Canada, Mexico and China to
+the dollar, and another works a two-partner table by hand.
 
 **The Snowflake objects and the Databricks job in Terraform (`infra/`; validated, never applied).** The Snowflake
 target and the Databricks job are only usable if a team can create the same objects with the least privileges every
@@ -621,22 +661,36 @@ that sold the US at least $5 billion in 2024:
 
 | Measure | Result |
 |---|---|
-| Model: all US imports | -8.32% |
+| Model: all US imports | -7.54% |
 | Record: all US imports, 2024 to 2025 | +4.54% |
-| Rank correlation (Spearman) of predicted and recorded % change | +0.147 (p = 0.27) |
-| Origins that gained or lost share as the model said | 33 of 58 |
+| Rank correlation (Spearman) of predicted and recorded % change | +0.219 (p = 0.10) |
+| Origins that gained or lost share as the model said | 36 of 58 |
 | The same, guessing that every origin loses share | 36 of 58 |
-| Largest misses, predicted vs recorded | Australia -14.8% vs +74.5%, Switzerland -10.4% vs +66.8%, Taiwan -1.4% vs +73.2%, Thailand -15.2% vs +44.2% |
+| Largest misses, predicted vs recorded | Australia -11.9% vs +74.5%, Taiwan -1.7% vs +73.2%, Switzerland -5.3% vs +66.8%, Thailand -12.3% vs +44.2% |
 
-Before the covered shares reached this model and Taiwan joined it, the figures were -10.03%, -0.018 (p = 0.90) and
-32 of 57. The order of origins still has no relation to what happened that chance cannot explain, and the model
-still does worse than the plain guess that every origin lost share. The comparison is not a fair test of the model, and why is itself the finding: the duties that shaped 2025
+With covered shares for nine partners the figures were -8.32%, +0.147 (p = 0.27) and 33 of 58; before the covered
+shares reached this model and Taiwan joined it, -10.03%, -0.018 (p = 0.90) and 32 of 57. Reading the exemption
+lists for the 40 largest partners moved the order closer to the record, but a correlation of +0.219 with p = 0.10
+is still within what chance gives, and the model only ties the plain guess that every origin lost share. The comparison is not a fair test of the model, and why is itself the finding: the duties that shaped 2025
 (the IEEPA duties) have ended. Their headings, still printed in the stored schedule, set rates from 10% to 50% by country;
 today's country-wide headings set 10% or 12.5% for every origin in the comparison except Brazil (25%), so they
 say little about which countries were hit harder in 2025. The model also starts from WITS trade of 2023, applies the
-exemption lists only for the nine origins whose trade by code is stored (an assumed share for the rest), and has no
+exemption lists only for the 40 origins whose trade by code is stored (an assumed share for the rest), and has no
 demand growth. A duty-based model needs the duties of the same period, by
 product, before it can be judged on recorded trade.
+
+**What the run of the 40 largest partners changes.** The 31 partners it added now read their covered shares from
+their own trade by code instead of assuming 75% of goods (`scripts/results.py`, section 7). Their country scenarios'
+central lost sales, each scenario on its own and added up, go from $142.72 billion under the flat assumption to
+$104.35 billion. The largest moves are where the lists take out most of the trade: Ireland (the duty reaches 44.7%
+of its goods: $43.7 billion of its $61.1 billion of chemicals, mostly medicines, is on the lists) from $11.60 billion to $5.90 billion, the United Kingdom (70.2%)
+from $10.05 billion to $7.95 billion, Saudi Arabia (7.4%: all $14.1 billion of
+its fuels, crude oil first, is on the lists) from $3.17 billion to $0.30
+billion. Where the duty reaches nearly everything the figure rises: Cambodia (99.1%) from $1.86 billion to $2.35
+billion, Bangladesh (99.7%) from $1.29 billion to $1.65 billion. The ordinary US rate on each partner's own goods is
+below the 2.59% all-origin average for most of them (Ireland 1.01%, the UK 1.11%) and far above it for those that
+sell clothing and shoes (Cambodia 7.08%, Bangladesh 10.88%); [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), part 13,
+explains why.
 
 **What the exemption lists change (Canada).** Canada's live duty is heading 9903.05.29, 10 points on all its goods
 except those in notes 52(b) to (g). Before the lists were read, the scenario assumed the duty reached 50% to 100% of
@@ -752,8 +806,8 @@ Then open http://127.0.0.1:5000. No key and no account are needed. Everything ex
 port 5000 is taken, add `--port 5050`.
 
 Or in Docker: `docker build -t tariff-atlas-app . && docker run --rm -p 5000:5000 tariff-atlas-app`, then the same
-address. `docker compose up -d --build` starts it beside Airflow for the trade refresh (see Approach, "The full run,
-unattended, in Docker").
+address. `docker compose up -d --build` starts it beside Airflow for the trade refresh (see Approach, "The 40 largest
+partners, unattended, in Docker").
 
 Tests: `.venv/bin/python -m pytest`. The dbt, Tableau extract and Power BI tests (`tests/test_warehouse.py`, `tests/test_tableau.py`, `tests/test_powerbi.py`) need
 `.venv/bin/pip install -r warehouse/requirements.txt`, the Snowflake compile test (`tests/test_snowflake_target.py`)
@@ -779,10 +833,13 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   only where at least 99 lines in 100 are bound and the bound average is not below the applied one; it is an
   average, so single lines can have much more or no room. It is about the MFN ceiling; whether retaliation aimed at
   one country is allowed is a separate WTO question it does not judge.
-- The exemption lists of US notes 50 and 52 are matched to trade only for the nine partners whose US imports by code
-  are stored (Canada, Mexico, China, Germany, Vietnam, India, Japan, Korea and Taiwan; Taiwan has no WITS table, so
-  its scenarios take their trade and ordinary rates from its trade by code, and it has no exports side). For every other country the share of goods covered is
-  still an assumption (50% to 100%) with no source, until the trade DAG runs for all 234 and the Spark job is run again.
+- The exemption lists of US notes 50 and 52 are matched to trade only for the 40 partners whose US imports by code
+  are stored, the 40 largest by 2025 US imports (Taiwan has no WITS table, so
+  its scenarios take their trade and ordinary rates from its trade by code, and it has no exports side). For the other 194 the share of goods covered is
+  still an assumption (50% to 100%) with no source, until the trade DAG fetches them and the Spark job is run again.
+  The trade by code is of 2023 and leaves out what the US reports under its chapters 98 and 99 (US goods returned and
+  other special entries): for Singapore that is $6.70 billion of $40.71 billion, and the covered share describes the
+  rest. `coverage_report.csv` shows how far each partner's codes are from its total.
 - Trade is stored by 6 digits and the lists name 8 or 10, so a 6-digit code's trade is split evenly over its 8-digit
   lines; 10-digit entries are applied on the worksheet but left out of the scenario. The ordinary rates from trade by
   code use the same even split, so a code whose subheadings carry different rates gets their plain average.
@@ -872,8 +929,8 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   figures are left without a stated reason. Keeping fetching apart from parsing let every parser be tested offline on
   stored copies.
 - **A model that is right on paper can still be wrong about the year.** The every-origin diversion model passes its
-  hand-worked tests, yet its ranking of 58 origins has a rank correlation of +0.147 (p = 0.27) with what the IMF
-  recorded for 2024 to 2025, and it gets 33 of 58 directions right where "every origin loses share" gets 36. The reason was the
+  hand-worked tests, yet its ranking of 58 origins has a rank correlation of +0.219 (p = 0.10) with what the IMF
+  recorded for 2024 to 2025, and it gets 36 of 58 directions right, no more than "every origin loses share". The reason was the
   input, not the formula: today's duties are not the duties that shaped 2025. I now check which period a model's
   inputs describe before reading its output.
 - **Twenty-four tests will find something, and calm days are the wrong yardstick.** On random placebo days, 61.1%
@@ -899,7 +956,7 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - **A second engine is a check on the first.** The covered shares were first computed in SQLite, one partner at a
   time. Writing the same rule as a Spark job, with the list prefixes spelled out so the join is on equality, and
   requiring the two to agree to the dollar made each one's reading of the rule testable against the other; they agree
-  within half a cent for all nine partners.
+  within half a cent for the nine partners stored then.
 - **A snapshot is only as good as its date.** dbt's snapshot stamps each period with the time dbt ran, and a
   heading that leaves the schedule is closed with that clock time too. Run a refresh's history a day late and it
   would say the schedule changed on the day of the run, not the day it was downloaded. Taking every date from the manifest instead (by overriding
@@ -920,7 +977,7 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - **A unit of quantity is a claim about the goods.** The obvious way to turn 5.25 cents per barrel into a percentage
   is to convert Comtrade's kilograms of crude into barrels, but that needs the oil's density, which differs by
   grade; the same goes for a rate per item on a code Comtrade counts in kilograms. Refusing every conversion that
-  needs a guessed factor left $139.4 billion of fuel trade without an AVE, but each of the 4,446 AVEs rests only on
+  needs a guessed factor left $139.4 billion of fuel trade without an AVE (with nine partners), but each of the 4,446 AVEs of that time rests only on
   the rate, the trade and a quantity in the rate's own unit.
 - **Customs arithmetic is order and rules, not hard maths.** The $7,985.70 owed on the sample China shipment is four
   lines, but each needs the right base (customs value, not landed cost), the right heading and its stacking rule, and
@@ -931,8 +988,8 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 1. Use the share of Canadian and Mexican imports entered free under USMCA on the diversion and every-origin pages
-   too, which still count half, and make the full run of the trade DAG for the 224 partners left, then the Spark job
-   (both now run unattended in Docker and resume from the cache), so that their scenarios use the exemption lists.
+   too, which still count half, and run the trade DAG for the 194 smaller partners left (`TRADE_TOP_N` unset, in
+   Docker, resuming from the cache), so that their scenarios use the exemption lists too.
 2. Store the 2025 duties by product and month and run the every-origin model on them, so it can be judged fairly
    against the recorded 2024 to 2025 imports instead of today's duties.
 3. Read the appendices of review results that list the companies not examined one by one, so that their deposit

@@ -811,11 +811,12 @@ have no figure: they are inside the US customs area, so their goods are not impo
 - **Direction.** An origin "loses ground" when it does worse than all imports together, which is the same as losing
   share. Count the origins where the model and the record agree.
 
-The answer is no clear relation: a rank correlation of +0.147 (p = 0.27, well within what chance gives), and 33 of
-58 directions right, fewer than the 36 a plain guess that every origin lost share would get. (Before the covered
-shares of section 15 reached the every-origin model, and before Taiwan joined it, the figures were -0.018 and 32 of
-57.) Taiwan is now the third-largest miss: the model has it losing 1.4%, because most of its machinery and
-electronics are on the lists, and it rose 73.2%. (Before its own ordinary rates of section 17 replaced the
+The answer is no clear relation: a rank correlation of +0.219 (p = 0.10, within what chance gives), and 36 of
+58 directions right, the same as the plain guess that every origin lost share. (With the covered shares of section
+15 for nine partners the figures were +0.147 and 33 of 58; before they reached the every-origin model, and before
+Taiwan joined it, -0.018 and 32 of 57. Reading the lists for the 40 largest partners moved the model closer to the
+record, but not out of reach of chance.) Taiwan is the second-largest miss: the model has it losing 1.7%, because
+most of its machinery and electronics are on the lists, and it rose 73.2%. (Before its own ordinary rates of section 17 replaced the
 all-origin averages, the model had it losing 0.8% and all imports falling 8.31% instead of 8.32%.) The model is run on the duties in force now, and those are 10% or
 12.5% for nearly every origin, while the 2025 duties that moved trade (since ended) ranged from 10% to 50% by
 country. A model is only tested fairly on the duties of the same period, and those, by product and month, are not
@@ -846,16 +847,85 @@ are some 3,000 calls.
   trigger rule "all done"). It joins the partner files into one and writes every partner without a file to
   `data/comtrade/gaps.csv` with the reason of its last try. Then `manifest` records partners asked, partners got
   and gaps, and `history` runs the dbt step of part 14.
+- **Largest partner first.** Each partner task gets a priority (Airflow's `priority_weight`) from what the US
+  imported from it in 2025 by the IMF's count (`data/imf/us_imports.csv`): Mexico ($534.9 billion) first, then
+  Canada ($383.0 billion), China, Taiwan, Vietnam, Germany, Japan, Ireland, Korea, Switzerland and so on. When only
+  one task can run, Airflow picks the waiting task with the highest priority. So if a run stops after two hours,
+  what it has fetched is the trade that matters most, not the partners whose names come first in the alphabet
+  (Aruba, Afghanistan, Angola).
+- **Choosing the partners.** `TRADE_TOP_N=40` fetches the 40 largest; `TRADE_PARTNERS=GBR,FRA` those two; both
+  together, both sets. Left blank, every partner, as before. A typo (`TRADE_PARTNERS=UK`, which is not an ISO code)
+  stops the DAG with a message before any call is made, rather than starting a run of hours that fetches nothing.
+- **A pool for the address.** An Airflow pool is a number of slots shared by every task that names it. The fetch
+  tasks all name the pool `comtrade`, which has one slot, so only one of them can be asking Comtrade at a time,
+  even if a second run is triggered by mistake or someone tests one task by hand. "One task at a time" for the
+  whole DAG (`max_active_tasks=1`) stays as a second guard, but it only knows about one run of one DAG; the pool is
+  tied to the thing that is really limited, the address.
 - **Which code is a partner?** Comtrade's own list of areas, not the ISO numbers: France is 251 (with Monaco), not
   250; Switzerland 757, not 756; India 699. Taiwan's trade is recorded under 490, "Other Asia, nes": US imports of
   laptops (847130) in 2023 are $2,092,159,370 under 490 and nothing under Taiwan's own code 158.
 
 The same steps run without Airflow (`python scripts/refresh.py comtrade`), in order and with the same waits.
 
+**Checking the codes against the total (`report`).** After the Spark step, the `report` task adds up each
+partner's codes and divides by the US imports the IMF records from that partner in the same year (2023), then
+writes `data/comtrade/coverage_report.csv`. A share near 1 says nothing big was lost; one more than 5% away is
+flagged. By hand, from the stored files: Canada's 4,581 codes add up to $409,556,773,847 and the IMF records
+$421,096,201,172, so 409.6 / 421.1 = 0.9726, 2.7% short; Germany's 4,215 codes add up to $152.7 billion of $159.7
+billion, 0.9563, 4.4% short. Neither is flagged.
+
+Seven of the 40 are flagged: Singapore (84.3%), the Netherlands (85.1%), Australia (88.1%), Switzerland (91.3%),
+the United Kingdom and Ireland (91.8% each) and Costa Rica (93.6%). The missing part has a reason, checked for
+Singapore with two more calls: Comtrade puts $6.70 billion of US imports from it in 2023 under its chapter 99,
+"commodities not specified according to kind", and $34.01 billion (the codes) plus $6.70 billion is its total of
+$40.71 billion. The US reports there the goods of its own chapters 98 and 99: US goods returned after repair or
+assembly abroad, and other special entries. No 6-digit code of chapters 1 to 97 asks for them, and no exemption
+list names them, so the covered share of those partners describes their ordinary goods only. The Netherlands has
+$6.58 billion there. Some shares are above 1 (Peru 104.7%, Cambodia 104.4%): Comtrade's total and the IMF's are
+not the same publication and need not agree to the dollar; the report shows by how much they differ rather than
+guessing why.
+
+**What the run gave.** `TRADE_TOP_N=40 docker compose up -d`, then the DAG triggered once, ran from 13:03 to 14:28
+(UTC) on 11 December 2026: 1 hour 24 minutes. The partners whose answers were already in the cache (the nine, and
+Turkey from an earlier attempt) cost no call. The throttle allowed the 18 other partners among the first 27,
+about a minute and a half each, and answered 403 at the 28th (Austria, 13:30). Twelve of the last 13 met the
+refusal; each failed four tries, waiting 2, 4, 8 and 16 minutes in between, and all twelve came in at their fifth
+try, one after the other from 14:05 to 14:27.
+Comtrade was asked 405 times: 357 answers kept in the cache volume and 48 refusals. All 40 came in; `gaps.csv`
+lists the other 194 partners, 193 "not fetched yet" and the US Virgin Islands with no Comtrade code. The stored
+trade by code went from 34,502 codes for nine partners to 100,922 for 40.
+
+### Own goods against all origins: why the two averages differ
+
+The country page of each of the 40 now shows the ordinary US rate on that partner's own goods beside the US
+average over goods from all origins. They are both trade-weighted averages of the same schedule, but they rarely
+agree, for two reasons that can be seen one at a time.
+
+1. **A different mix of product groups.** The all-origin average weights each group by what the US buys from the
+   whole world. A country that sells mostly cheap-to-enter groups gets a lower average from the same rates.
+   Ireland sells the US mostly chemicals (80.8% of its trade by code; within them, vaccines and antibodies under
+   heading 3002, medicaments 3004, hormones 2937 and heterocyclic compounds 2933, the stuff of medicines, are 83%
+   of the dollars). Keep the all-origin
+   rate of each group but weight the groups as Ireland's trade is weighted, and 2.59% falls to 1.36%.
+2. **Different goods inside each group.** Within "Chemicals" the world sells the US much besides medicines;
+   Ireland sells medicines and their ingredients, most of them free of ordinary duty. Its own chemicals pay 1.07%
+   against 1.35% for chemicals from all origins. With every group at Ireland's own rates, 1.36% becomes **1.01%**.
+
+So of the 1.58 points between 2.59% and 1.01%, 1.23 come from which groups Ireland sells and 0.35 from which goods
+inside them. Cambodia goes the other way: clothing, bags and shoes are 51% of its trade and carry some of the
+highest ordinary rates, so 2.59% rises to 6.23% at its group mix and to 7.08% at its own goods.
+
+Two cautions. These are ordinary (MFN) rates. A partner with a US trade agreement pays less: WITS gives the US
+rate actually applied to Chile's goods in 2023 as 0.00%, against 1.51% at the ordinary rates of its own goods. That
+is why the scenario of a partner with a WITS table keeps the WITS applied rates and shows the own-goods average
+beside them, while Taiwan, with no WITS table and no agreement, starts from its own-goods average. And a
+trade-weighted average leaves out what a high rate stops: goods priced out of the US market have no trade to
+count. Every figure here is in `scripts/results.py`, section 7.
+
 What it gave here: a run with ten partners took 15 minutes and met no refusal. US imports in 2023 by code are now
 stored for nine: Canada ($409.6 billion), Mexico ($469.1 billion), China ($438.0 billion), Germany ($152.7
 billion), Japan ($147.6 billion), Korea ($117.9 billion), Vietnam ($117.7 billion), Taiwan ($87.6 billion) and
-India ($85.9 billion). The full run of 234 is still to be made. It changes results: Vietnam's scenario on its
+India ($85.9 billion); the run of the 40 largest below added 31 more. It changes results: Vietnam's scenario on its
 country page used to guess the covered share and now reads it from the lists, and its exporters' lost sales go from
 about $22.3 billion (5% to 95% range $15.3 to $28.6 billion) to about $19.0 billion ($13.9 to $23.0 billion). The
 range is narrower because one guess (coverage from 50% to 100%) is replaced by data.
@@ -864,7 +934,7 @@ range is narrower because one guess (coverage from 50% to 100%) is replaced by d
 
 - **Why the run takes hours.** The throttle sets the pace, not the computer. The free address is asked politely: a
   pause of 5 seconds after every call, one partner at a time. The ten-partner run above made 78 calls in 15
-  minutes, about 11.5 seconds a call. The 224 partners still missing need at least 13 calls each (5,612 codes, 450
+  minutes, about 11.5 seconds a call; the run of the 40 largest made 405 in 84 minutes, retries included. The 224 partners still missing need at least 13 calls each (5,612 codes, 450
   to a call), so 224 x 13 = 2,912 calls, and 2,912 x 11.5 seconds is about 9.3 hours, before a single refusal and
   its waits of up to 90 minutes per partner. Asking faster only meets the refusal sooner.
 - **Why Docker.** A run of a night needs a machine that stays on and a setup that does not depend on what is
@@ -888,7 +958,9 @@ range is narrower because one guess (coverage from 50% to 100%) is replaced by d
   to the DAG.
 
 What it gave here: both containers start and answer, and a short run for Canada with its answers already in the
-volume finished in 25 seconds without calling Comtrade. The full overnight run has not been made yet.
+volume finished in 25 seconds without calling Comtrade. The run of the 40 largest partners took 1 hour 24 minutes
+with a stretch of refusals in the middle (part 13, "What the run gave"). The other 194 partners, all smaller than
+Ecuador's $9.0 billion of 2025, are still to be fetched.
 
 ## 14. What changed between two dates: snapshots
 
@@ -1528,6 +1600,9 @@ whole group, because cars and light trucks that pay the vehicle duty are claimed
 - *Why is each partner its own Airflow task?* Because the free Comtrade address refuses calls for minutes at a time.
   As separate tasks, a refused partner waits and retries on its own, the others go on, and a partner that never
   answers ends up in a list of gaps with its reason instead of stopping the refresh.
+- *Why fetch the largest partners first, and only 40?* The 40 partners the US bought most from in 2025 are 94.4%
+  of US imports by the IMF's count; the other 194 together are the rest. If a run is cut short, it should have the
+  trade that moves the results. Each further partner is smaller than Ecuador's $9.0 billion.
 - *Why keep WITS and chapter 99 apart?* Different years and different scopes. Adding them would double count or mix dates.
 - *Why does Brazil show two headings?* Two actions name all its goods. The stored text does not say whether they add up, so
   the program uses the larger and shows both.

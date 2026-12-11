@@ -8,10 +8,11 @@ its tests and its part of HOW_IT_WORKS.md.
   conditional trade as meeting the condition, and the claims of 2026 once Census publishes them as monthly files.
   The share of a group's trade off the unconditional lists of note 52, rather than of the whole group, needs those
   lists in dbt.
-- The full run of the trade DAG: US imports by code from the 224 partners not fetched yet, then the Spark job, so
-  that their scenarios and diversion pages use the exemption lists instead of the coverage assumption. The DAG,
-  the job and the Docker setup that runs them unattended and resumes from the cache are there (see Done); the run
-  itself, about nine hours at the measured pace, has not been made.
+- The rest of the trade DAG's run: US imports by code from the 194 partners outside the 40 largest (each below
+  $9.0 billion of US imports in 2025), then the Spark job, so that their scenarios and diversion pages use the
+  exemption lists too. The 40 largest took 1 hour 24 minutes with one stretch of refusals; the rest is at least
+  194 x 13 = 2,522 calls. Comtrade's chapter 99 ("commodities not specified") per partner, so that `coverage_report.csv` can
+  say how much of each gap it explains rather than only flag it.
 - The annexes of long Federal Register documents, now cut at 24,000 characters.
 - Bound rates by the 16 WITS product groups and a trade-weighted bound average. The public source gives simple
   averages for three groups only; finer bindings need the WTO's tariff data by line.
@@ -31,8 +32,9 @@ its tests and its part of HOW_IT_WORKS.md.
   arrival fees on carriers.
 
 ## 3. Models
-- The other countries without a WITS table in the every-origin scenario (Taiwan has joined). They need their US
-  imports by code from the trade DAG; the Spark job then gives them product groups.
+- The other countries without a WITS table in the every-origin scenario (Taiwan has joined). None of the 40 largest
+  partners other than Taiwan lacks one; the smaller ones need their US imports by code from the trade DAG, and the
+  Spark job then gives them product groups.
 - Ad valorem equivalents for the rates per unit still listed apart: per barrel and per proof liter (which need a
   density or an alcohol strength from a source), per kilogram of a part of the goods, and unit values by 8-digit
   subheading (from the Census Bureau's 10-digit trade) instead of one per 6-digit code.
@@ -53,6 +55,15 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+The trade DAG run in Docker for the 40 largest partners by 2025 US imports (`TRADE_TOP_N=40`): fetch tasks ordered
+by the IMF's figures with `priority_weight`, chosen with `TRADE_PARTNERS` and `TRADE_TOP_N`, run in a one-slot
+Airflow pool `comtrade` the image creates, and a `report` task after `shares` that writes `coverage_report.csv`
+(each partner's codes over its IMF total, flagged beyond 5%). The run took 1 hour 24 minutes; all 40 came in, 12 of
+them after four refused tries. The 31 new partners' country pages, diversion pages and every-origin rows read their
+own covered shares and ordinary rates. The Databricks job and its Terraform twin take the partner list as the job
+parameter `partners`. The every-origin model's rank correlation with the record went from +0.147 to +0.219 (p =
+0.10), still within chance.
+
 The share of Canadian and Mexican imports entered free under USMCA (`usmca_claimed_share`): Census's monthly import
 files (the API now wants a key) read by `sources/census.py` into US imports by 6-digit code, program indicator and
 rate provision, April to December 2025; a dbt staging model, a seed of Census's rate provision codes and a mart of

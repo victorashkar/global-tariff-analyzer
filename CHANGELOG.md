@@ -4,6 +4,19 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The 40 partners the US imported most from in 2025 (94.4% of US imports) now have US imports by 6-digit code, up
+  from nine: the United Kingdom, France, Italy, Ireland, Thailand, Switzerland, Malaysia, Brazil and 23 others leave
+  the coverage assumption. Their country pages, diversion pages and every-origin rows use the share of each product
+  group the exemption lists leave to the duty, and their country pages show the ordinary US rate on their own goods
+  beside the all-origin average. Their country scenarios' central lost sales, added up, go from $142.72 billion to
+  $104.35 billion (Ireland $11.60 to $5.90 billion, Saudi Arabia $3.17 to $0.30 billion, Cambodia $1.86 to $2.35
+  billion). The every-origin model against the 2024 to 2025 record: rank correlation +0.219 (p = 0.10, was +0.147)
+  and 36 of 58 directions right (was 33).
+- The trade DAG fetches the largest partners first (by the IMF's 2025 figures), takes `TRADE_TOP_N` beside
+  `TRADE_PARTNERS`, runs its fetch tasks in a one-slot Airflow pool `comtrade`, and ends with a `report` task
+  writing `data/comtrade/coverage_report.csv`: each partner's codes added up against the IMF's total, flagged when
+  more than 5% apart (seven are: Singapore, the Netherlands, Australia, Switzerland, the UK, Ireland, Costa Rica).
+  The Databricks job takes the same partner list as the job parameter `partners`.
 - The Canada and Mexico country pages no longer let the share of trade that meets the USMCA condition of headings
   9903.05.93 and 9903.05.94 run from none to all: each product group uses the share of its US imports entered free
   with a USMCA claim from April to December 2025 (US Census Bureau monthly import files, by 6-digit code, program
