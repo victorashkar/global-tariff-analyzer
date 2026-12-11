@@ -240,6 +240,46 @@ not be read with the reason. Amounts are rounded to the cent with half a cent go
 the two agree to the cent. The tests work the formulas out with a small evaluator written for the purpose, since
 Excel is not available where they run; the workbook was not opened in Excel itself.
 
+### The brief in PowerPoint
+
+A broker who explains a landed cost to an importer usually does it in a meeting, with slides, and the importer will
+not open a worksheet. Retyping the figures into slides takes time, invites typing errors and drops the sources. So
+both shipment pages also export a short PowerPoint deck (.pptx). It is built from the same computed shipment as the
+page and the workbook, so it cannot show a different figure. For one shipment it has:
+
+1. **A title slide**: the origin, the HTS code if one was given, the price and its terms, the quantity, the
+   transport and entry type; the entered value, the duty and fees owed and the landed cost; and the editions and
+   retrieval dates of the schedule the figures use (the HTS revision for ordinary rates, the chapter 99 headings,
+   and the fee year).
+2. **The duty stack**: a bar chart with one bar per line (ordinary duty, each chapter 99 heading, each antidumping
+   or countervailing deposit, each fee) and, beside it, a table of the same amounts with the entered value, the
+   total owed, the cost of the goods before the border and the landed cost. The chart is a real PowerPoint chart with
+   its numbers stored in it, not a picture: the broker can recolour it, relabel it or type a different figure.
+   For case A of the [worked example](WORKED_EXAMPLE_SHIPMENT.md) the bars are 2,538.00, 5,865.00, 162.53 and
+   58.65, which add up to the 8,624.18 owed.
+3. **The rule and document behind each line**, with links: 19 CFR 152.103 for the value, the HTS line, each chapter
+   99 heading with the Federal Register document and the sentence that keeps it in force, the notices the deposit
+   rates were read from, each order's scope notice, the fee notice and the fee regulations. A long list continues
+   on the next slide.
+4. **Orders and deposits**: the antidumping and countervailing orders whose scope names the code, the deposit rate
+   chosen under each and why (the company's own rate and the notice that set it, the all-others rate, or a rate
+   typed in), and how many open cases on the origin could not be read.
+
+The speaker notes say what the figures assume: US transaction value without freight and insurance, statuses as of
+the retrieval date, deposits that are estimates until Commerce reviews the entries, agreement rates not applied,
+and how each line was worked out, with the page's own notes (a first sale's saving, for example).
+
+The brief of a file of shipments sums each line over the shipments for its chart, lists each source once (a
+document that keeps eight headings running is one row naming all eight), and has slides for the orders found on
+each shipment, the deposit chosen on each, and the rows that could not be read, with the reason.
+
+If the input cannot be assessed (an empty form, a price that is not a number, an empty or unreadable file), no deck
+is made: the page comes back with the message saying what to fix.
+
+The tests open each deck with python-pptx and check every bar and table amount against the worked example to the
+cent, and that every link on the shipment page is on the sources slides. The decks were not opened in PowerPoint
+itself, which is not available where the tests run.
+
 ### Who charges each fee
 
 The duty is not the only money owed at the border, and not everything is owed by the same party or per shipment.

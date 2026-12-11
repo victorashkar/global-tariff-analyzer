@@ -37,7 +37,7 @@ checks the quote. On top of that stored data sit the customs rules a broker appl
 chapter 99 duty, deposits, fees, drawback, regional value content) and the trade models an economist uses
 (first-round price effects, three diversion methods, the optimal tariff, an event study). Every result page shows how
 it was reached, line by line, and exports it as CSV; the shipment pages also export an Excel workbook whose
-lines are live formulas. The pages:
+lines are live formulas and a PowerPoint brief for the importer. The pages:
 
 - **Map:** six measures: MFN rate, applied rate, rate on US goods, ordinary US rate, extra US country-wide duty, and
   the room a country has under its WTO bindings (bound minus applied MFN average). Countries without a figure are
@@ -66,10 +66,17 @@ lines are live formulas. The pages:
   version you kept: in your inputs, and in the stored schedule since the date of the data it was worked out on.
   Exports a CSV and an Excel workbook (.xlsx, written with openpyxl) in which each line is a formula over named,
   coloured inputs, with a Sources sheet and a Deposit rates sheet: the company cell is a dropdown of the case's
-  producers and exporters, and the deposit rate an INDEX/MATCH lookup on case and company.
+  producers and exporters, and the deposit rate an INDEX/MATCH lookup on case and company. Also exports a
+  PowerPoint brief (.pptx, written with python-pptx) for an importer who will not read a worksheet: a title slide
+  with the shipment, origin and dates of the schedule; the duty stack as a native bar chart PowerPoint can edit
+  (ordinary duty, each chapter 99 heading, AD/CVD deposits, each fee) beside a table of the same amounts; the rule
+  and Federal Register document behind each line, with links; the orders found and the deposit rate chosen; and
+  speaker notes that say what the figures assume. Input that cannot be assessed gives the page with its message.
 - **Many shipments:** upload or paste a CSV with an HTS code or a rate on each row. Rows that name the same
   `arrival` pay its APHIS fee once, on the first of them. Rows that cannot be read are listed with their reason. A synthetic sample, which gives real codes, is included.
-  Exports a CSV, or an Excel workbook with one row of formulas per shipment, a SUM totals row and the rows not read.
+  Exports a CSV, or an Excel workbook with one row of formulas per shipment, a SUM totals row and the rows not read,
+  or a PowerPoint brief of the file: each line summed over the shipments as an editable chart, each source once,
+  the orders and deposit of each shipment, and the rows not read with their reasons.
 - **Origin content:** whether a good's regional value content meets USMCA, KORUS or CAFTA-DR, by each method the
   agreement allows, with the formula and the dollars of room or shortfall. Under USMCA, give the good's HTS code and
   its non-originating materials with their codes: the page applies the product-specific rule of that code from
@@ -303,7 +310,7 @@ under Results.
 | `impact.py` | price, quantity, duty and cost formulas; simulation; sensitivity |
 | `analysis.py` | a country's scenario and the US industries it touches |
 | `spark/covered_shares.py`, `spark/ordinary_rates.py` | the PySpark job that writes each partner's covered share and the simple and trade-weighted ordinary rate of its own goods by product group |
-| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, regional value content, the USMCA tariff shift with de minimis, and which deposit rate a producer and exporter pay |
+| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, regional value content, the USMCA tariff shift with de minimis, which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
 | `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff |
 | `structure.py`, `ranking.py` | what an average hides; all countries under one question |
@@ -334,6 +341,11 @@ The Excel export of each worksheet gives the same $7,985.70 and $5,235.70 when i
 batch workbook of the 60 synthetic shipments totals $433,722.28, the figure the page prints
 (`tests/test_workbook.py`, which works the formulas out with its own small evaluator; Excel and LibreOffice were not
 available, so the files were never opened in either).
+The PowerPoint brief of each worked example in [docs/WORKED_EXAMPLE_SHIPMENT.md](docs/WORKED_EXAMPLE_SHIPMENT.md)
+(cases A, B, C, D, F and G) carries the same amounts to the cent in its chart and its table, and the brief of the 60
+synthetic shipments sums to the same $433,722.28 (`tests/test_deck.py`, which opens each file with python-pptx and
+also checks that every link on the shipment page is on its sources slides). PowerPoint and LibreOffice were not
+available here, so the decks were read back with python-pptx only, never opened in either program.
 
 Command: `.venv/bin/python benchmarks/run.py` (run on 2026-12-09, Python 3.9.6, Darwin arm64). Times depend on the computer.
 

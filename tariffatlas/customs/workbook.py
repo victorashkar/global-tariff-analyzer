@@ -405,7 +405,8 @@ class _Line:
         self.part, self.program = part, ""
 
 
-def _sources(sheet, store, result, orders, schedule, aqi):
+def source_rows(store, result, orders=(), schedule=fees.FISCAL_2027, aqi=fees.AQI_FISCAL_2027):
+    """[(item, rule or document, link)] behind each line of one shipment, for the Sources sheet and the deck."""
     entry = result.entry
     rows = [("Customs value", "Transaction value, 19 CFR 152.103; the US leaves out freight and insurance from the "
              "export port", VALUATION_RULE)]
@@ -448,7 +449,12 @@ def _sources(sheet, store, result, orders, schedule, aqi):
     rows.append(("Drawback", "99% of the duty on the share exported, 19 U.S.C. 1313; each chapter 99 duty follows "
                  "its proclamation's rule; deposits are not refunded (19 CFR 191.3(c))", drawback.LAW))
     rows += [("Note", note, "") for note in result.notes]
-    _table(sheet, ("Item", "Rule or document", "Link"), rows, (34, 110, 60))
+    return rows
+
+
+def _sources(sheet, store, result, orders, schedule, aqi):
+    _table(sheet, ("Item", "Rule or document", "Link"), source_rows(store, result, orders, schedule, aqi),
+           (34, 110, 60))
 
 
 def _table(sheet, header, rows, widths):
