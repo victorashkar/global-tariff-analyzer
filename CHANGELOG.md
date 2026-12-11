@@ -4,6 +4,14 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The Canada and Mexico country pages no longer let the share of trade that meets the USMCA condition of headings
+  9903.05.93 and 9903.05.94 run from none to all: each product group uses the share of its US imports entered free
+  with a USMCA claim from April to December 2025 (US Census Bureau monthly import files, by 6-digit code, program
+  indicator and rate provision), shown in a table with its source beside the share free under rate provision 18 or
+  19. Canada's lost sales go from $26.37 billion ($8.84 to $43.04 billion) to $11.25 billion ($8.16 to $13.74
+  billion), Mexico's from $43.11 billion to $21.14 billion. With a product list chosen, the share is that of the trade
+  off the list. The analysis CSV gains a `usmca_claimed_share` column. The dbt mart behind it is kept as
+  `data/history/usmca_claimed_share.csv`; `python scripts/refresh.py census` fetches the data again.
 - The US stocks page adds a third placebo design: each industry's placebo days come from the same decile of that
   industry's own volatility (standard deviation of daily returns over the 60 trading days ending 11 days before the
   window) as the event day they stand in for, drawn per industry. Its p-values sit beside the first two designs' in

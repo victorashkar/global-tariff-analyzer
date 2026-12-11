@@ -20,6 +20,7 @@ stored copies are committed, so the tests and the app run offline.
 | ITA notices in the Federal Register that set cash deposit rates under the orders above: for each of the 907 orders with a stored scope, the final results of its three newest administrative (or new shipper) reviews and its order notice (or final determination), cut to their rate tables, the sentence that gives the period, and the cash deposit section | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-10 | 6,720 company rows from 1,480 notices; rates for 802 orders, 105 gaps | `data/adcvd/rate_notices.jsonl`, `data/adcvd/rate_gaps.csv` |
 | Federal Register API: presidential documents naming the HTS, section 232 and section 301 notices since 20 January 2025 | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-01 | 125 | `data/federal_register/documents.jsonl` |
 | World Bank World Development Indicators: GDP and goods exports | https://api.worldbank.org/v2/ | CC BY 4.0 | 2026-12-01 | 235 | `data/worldbank/economy.csv` |
+| US Census Bureau, U.S. Imports of Merchandise (monthly IMDB files, no key): imports for consumption from Canada and Mexico by 6-digit HTS code, special program indicator and rate provision, April to December 2025 (the December 2025 file's year to date less the March 2025 file's) | https://www.census.gov/foreign-trade/data/IMDB.html (files https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2503.ZIP and IMDB2512.ZIP, both last modified 2026-06-30) | US government work | 2026-12-11 | 28,829 rows | `data/census/usmca_imports_hs6.csv` |
 | IMF International Trade in Goods (IMTS): US imports from each partner, yearly, 2022 to 2025 | https://data.imf.org/en/datasets/IMF.STA:IMTS (query: https://api.imf.org/external/sdmx/2.1/data/IMF.STA,IMTS/USA.MG_CIF_USD..A?startPeriod=2022) | IMF terms for statistical data: reuse and redistribution allowed with the citation "Source: International Monetary Fund, International Trade in Goods (IMTS)" ([terms](https://www.imf.org/en/About/copyright-and-terms)); commercial reuse needs the IMF's permission | 2026-12-03 | 819 | `data/imf/us_imports.csv` |
 | Kenneth R. French data library, 12 industry portfolios, daily returns | https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html | Returns copyright E. F. Fama and K. R. French; only computed results are stored (the raw files stay in the git-ignored `.cache/french`) | 2026-12-10 (returns through 2026-10-30) | 27 events | `data/markets/event_study.json` |
 | The same study on random placebo days (computed from the returns above, same download): 2,000 runs with seed 20250402, days from 2016 on whose window shares no day with a listed or left-out action, drawn from any such day and, under `matched`, from the same decile of absolute market return over the window as each event day, and, under `volatility_matched`, for each industry from the same decile of that industry's standard deviation of daily returns over the 60 trading days ending 11 days before the window | https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html | as above | 2026-12-11 | 2,000 runs | `data/markets/placebo.json` |
@@ -171,6 +172,68 @@ from, because the code-level figures are used only as shares inside each WITS pr
   ordinary_rates.csv give it a country scenario, a diversion page and a row in the every-origin scenario, at the
   ordinary rate of its own goods.
 
+## US imports from Canada and Mexico entered under USMCA (Census)
+
+`python scripts/refresh.py census` downloads two of Census's monthly U.S. Imports of Merchandise files (about 300 MB
+each) into the git-ignored `.cache/census`, reads the Canadian (country code 1220) and Mexican (2010) lines of their
+`IMP_DETL.TXT` (fixed width, 688 characters; layout at
+https://www.census.gov/foreign-trade/reference/products/layouts/imdb.html), adds them up by 6-digit code, program
+indicator and rate provision, and stores December's year to date less March's: April to December 2025. Values are
+imports for consumption in dollars (`value_usd`), with the dutiable value and the calculated duty beside them.
+Census's international trade API has the same rate provision (variable `RP`), but on 2026-12-11 every call without a
+key was redirected to its "missing key" page, and a key needs a sign-up, so the files are used. Canada $273.2 billion
+and Mexico $402.1 billion over the nine months, all chapters; 78.0% and 77.5% entered free with a USMCA claim (82.2%
+and 79.3% of chapters 1 to 97, the part the mart `usmca_claimed_share` uses).
+
+Why April: in January and February 2025 no Canadian or Mexican line had rate provision 19; in March, when Executive
+Orders 14231 and 14232 freed goods entered free under USMCA from the duty of heading 9903.01.10 (from March 7),
+Canada's lines at 19 came to $22.6 billion and Mexico's to $30.6 billion in that month, while those at 18 fell. Census's
+download page lists no monthly file after December 2025 (checked 2026-12-11).
+
+**Rate provision codes**, quoted from https://www.census.gov/foreign-trade/reference/rpcodes.html (which lists 17;
+the page at /reference/codes/rp.html does not). Kind is this project's: `program` marks the two codes of a free
+entry under a special program or a free chapter 99 rate. The same rows are the dbt seed
+`warehouse/seeds/rate_provisions.csv`.
+
+| Code | Kind | Census's definition |
+|---|---|---|
+| 00 | free | Articles entered into bonded warehouses or Foreign Trade Zones, duty not applicable. |
+| 10 | free | Free under specific provisions for free status prescribed in Rates of Duty columns of HTS chapters 01 to 97, inclusive; or free under certain special classification provisions in HTS chapter 98 except those referred to, by HTS number, elsewhere in this list of rate provision codes. |
+| 11 | free | Articles entered into the U.S. Virgin Islands from foreign countries for which no duty is calculated. |
+| 13 | free | Free as articles to be processed under bond for exportation, including processes which result in articles manufactured or produced in the United States (see HTS number 9813.00.0520); or free for manufacture in bonded warehouse and export. |
+| 14 | free | Free as supplies for certain vessels and aircraft. Includes equipment and repairs to vessels if duty remitted. |
+| 16 | free | Free as articles imported by or for the United States Government which otherwise would be dutiable under specific provisions in HTS chapters 01 to 97, inclusive, were it not for the following provisions for free entry in HTS chapter 98, subchapter VIII |
+| 17 | free | Free for HTS numbers 9817.00.92, 9817.00.94, or 9817.00.96. |
+| 18 | program | Free under provisions established by legislation, Presidential Proclamation, or administrative action not covered by a more specific free rate provision. Free items specified in chapter 99 of the HTS and articles claiming free entry under special programs such as the Generalized System of Preferences (GSP) are assigned rate provision code 18. |
+| 19 | program | Free under provisions for the free status prescribed in Rates of Duty columns of HTS chapter 99. |
+| 61 | dutiable | Dutiable at rates prescribed in the General Rates of Duty column of HTS chapters 01 to 97, inclusive. |
+| 62 | dutiable | Dutiable at rates prescribed in the Rates of Duty column labeled "2" of HTS chapters 01 to 97, inclusive. |
+| 64 | dutiable | Dutiable at rates prescribed in the Special Rates of Duty column in HTS chapters 01 to 97, inclusive. |
+| 69 | dutiable | Dutiable at rates prescribed in Chapter 99 of HTS. Duty reported. |
+| 70 | dutiable | Dutiable at various or special rates prescribed in Rates of Duty columns of HTS chapters 01 to 97, inclusive. No duty calculated. |
+| 79 | dutiable | Dutiable at rates prescribed in Rates of Duty columns of HTS chapter 99. No duty calculated. |
+
+**Program indicators** (country subcodes) found on Canadian and Mexican lines, quoted from
+https://www.census.gov/foreign-trade/reference/codes/csc.html. The file writes "0" as "00" and pads the letters
+with a space.
+
+| Code | Census's description |
+|---|---|
+| 0 | Country of Origin: No special programs claimed |
+| 1 | Country of Shipment: Country of Shipment, Country of Origin Unknown |
+| C | Agreement on Trade in Civil Aircraft |
+| K | Agreement on Trade in Pharmaceutical Products |
+| L | Uruguay round Concessions on Intermediate Chemicals for Dyes |
+| S | U.S. - Mexico-Canada Trade Agreement: Immediate or staged elimination of duties and barriers to trilateral trade in goods originating in the United States, Mexico, and Canada. |
+| S+ | U.S. - Mexico-Canada Trade Agreement: Designated for certain agricultural tariff rate quota (TRQs) goods, agricultural staging goods, and textile tariff preference level (TPL) goods. |
+
+A dollar counts as **entered free under USMCA** when its program is S or S+ and its rate provision is of kind free
+or program; with S or S+ and a dutiable rate provision it is **claimed but dutiable** (mostly section 232 goods).
+Taken as the issue first proposed, a free entry under a special program (18 or 19, any program) as a claim, the
+share is nearly the same overall (82.63% against 82.24% of Canada's chapters 1 to 97) but wider in some groups; both
+are kept in the mart. Chapters 98 and 99 are left out of the mart's groups. The real lines of three codes are
+stored in `tests/data/census/` and checked by hand to the dollar against the CSV (`tests/test_census.py`).
+
 ## Antidumping and countervailing orders
 
 ITA's AD/CVD search page is a web application; the list it shows comes from a public JSON address
@@ -242,6 +305,7 @@ one row per period, so a refresh no longer loses the day before.
 | `data/history/ordinary_lines.csv` | line of chapters 1 to 97 that prints a rate, and period | general, special and column 2 rate text | the `chapters` retrieval date |
 | `data/history/wits_rates.csv` | WITS reporter, partner and product group, and period; the bound rates sit on the rows whose partner is WLD, and the groups "Manufactured products" and "Primary products" have rows with only bound columns | year, the four averages, the two duty-free shares, and the bound year, bound average, share of lines bound and MFN average of the bound year | the later of the `wits` and `wits_bound` retrieval dates |
 | `data/history/scenario_list_coverage.csv` | date, product-list heading, partner and WITS product group (the dbt mart, not a snapshot: each build adds its date and replaces the rows of the same date) | partner's US imports by code, the dollars and share on the heading's list, codes named, the heading's rate and status | `as_of`, the later of the `lists` and `comtrade` retrieval dates |
+| `data/history/usmca_claimed_share.csv` | date, partner (Canada, Mexico), scope (`all`, or a list heading for the trade off that list) and WITS product group (the dbt mart, kept like the one above; 128 rows) | US imports for consumption April to December 2025, dollars entered free under USMCA, claimed but dutiable, free under rate provision 18 or 19, dutiable, the claimed share and the 18-or-19 share, codes | `as_of`, the later of the `census` and `lists` retrieval dates |
 | `data/history/list_pair_overlap.csv` | date, pair of live product-list headings (A before B), partner and WITS product group, where either list names some trade (the dbt mart, kept like the one above) | partner's US imports by code, the dollars on each list, on A only, on B only, on both and on either, the three shares, codes on both, and what a good on both pays (`on_both`: both add, A only, B only or not settled, with its points and the reason from the headings' texts) | `as_of`, as above |
 
 `valid_from` is the first refresh date of a period and `valid_to` the refresh date that ended it (blank while it
@@ -296,5 +360,7 @@ publishes single importers' entries, and the benchmark needs returns with a know
 - HTS chapters 1 to 97: 229 of 11,414 general rates are not computed (see above); their lines are still found.
 - HTS: the rate text of 65 of 637 chapter 99 headings could not be read into a number; they are listed, not used.
 - Federal Register: 21 long documents are cut at 24,000 characters, before their annexes.
+- Census: USMCA claims are stored for Canada and Mexico only, April to December 2025; claims Customs later denied
+  are still counted.
 - AD/CVD orders: 307 of 1,214 open cases cannot be found by code (see above and `data/adcvd/gaps.csv`).
 - AD/CVD deposit rates: 105 of the 907 orders have no rate read (see below and `data/adcvd/rate_gaps.csv`).

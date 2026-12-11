@@ -36,6 +36,7 @@ Written so that a business student can explain every part.
 | GDP and goods exports | World Bank | Latest year differs by country |
 | Industry returns | Ken French library | Only computed results are stored |
 | US imports by partner, 2022 to 2025 | IMF trade statistics (IMTS) | Totals only, no product detail |
+| Share of Canada's and Mexico's imports entered free under USMCA, by product group | US Census Bureau monthly import files, April to December 2025 (section 19) | Measured under the 2025 duty, applied to today's |
 
 A blank cell in WITS means "not reported". It is stored as unknown and never as zero. If a table is missing, the
 app shows the reason.
@@ -1442,7 +1443,87 @@ database names must be the ones dbt's profile uses, `READER` must have no right 
 three steps must be the bundle's. CI also asks Terraform to check the files and to plan them against pretend
 providers, which needs no account. Nothing was ever created on a real Snowflake account or Databricks workspace.
 
-## 19. Questions to expect
+## 19. USMCA claims: how much of Canada's and Mexico's trade the condition frees
+
+**What a USMCA claim is.** USMCA, the trade agreement between the United States, Mexico and Canada, lets a good
+made in the region enter the US free of duty, but only if the importer asks for it and the good really qualifies
+under the agreement's rules of origin (section 8 shows how a good is tested). Asking is called claiming: on the
+customs entry the importer writes the letter "S" (or "S+") next to the good, the special program indicator for USMCA,
+and keeps the proof of origin in case Customs asks. A Canadian good that does not qualify, or whose importer does
+not bother to claim, enters at the ordinary rate instead.
+
+**Why the share matters.** Canada's country-wide duty (heading 9903.05.29, 10 points; Mexico's is 9903.05.55)
+does not apply to "any products of Canada entered free of duty under the United States-Mexico-Canada Agreement"
+(US note 52(g), heading 9903.05.93; 52(h) and 9903.05.94 for Mexico). That is a condition, not a list (section 8,
+"three kinds of gate"), so no HTS code can say whether a good escapes the duty. Before, the scenario could only
+say that somewhere between none and all of that trade escapes it: the assumption `condition_met`, drawn from 0 to
+1 with 0.5 in the middle. It was the widest range left: one end of it lost Canada $49 billion more sales than the
+other. Whether a claim was made is recorded at the border, so the share can be counted instead of assumed.
+
+**Where the share comes from.** The US Census Bureau publishes every import line by 10-digit code, country and two
+more codes (`tariffatlas/sources/census.py`):
+
+- the **program indicator** the importer claimed (S or S+ for USMCA, C for civil aircraft, 0 for none);
+- the **rate provision**, on what terms the good entered: 10 free at the ordinary rate, 18 "articles claiming free
+  entry under special programs", 19 free under a free rate of chapter 99, 61 dutiable at the ordinary rate, 69
+  dutiable at a chapter 99 rate, and so on ([docs/DATA.md](DATA.md) quotes the whole list).
+
+A dollar counts as **entered free under USMCA** when it carries S or S+ and a free rate provision. In January and
+February 2025 no Canadian or Mexican line had rate provision 19. From March 2025, when a USMCA claim also freed a
+good from the new chapter 99 duty, Canada's lines at 19 came to $22.6 billion in that month alone and those at 18
+fell from $25.1 billion in two months to $2.5 billion: the claims moved to 19. So the share is counted from April to
+December 2025, whole months under the duty, as the December file's year-to-date figures less the March file's.
+A dbt model, `warehouse/models/marts/usmca_claimed_share.sql`, adds the dollars up by WITS product group.
+
+**One group by hand: Canada, machinery and electrical goods (HS chapters 84 and 85).** The test
+`tests/test_usmca_scenario.py` checks these figures.
+
+| April to December 2025 (Census, imports for consumption) | Dollars | Share |
+|---|---|---|
+| All US imports of the group from Canada | $29,905,844,816 | 100% |
+| Entered free with a USMCA claim | $24,444,886,602 | **81.74%** |
+| Claimed under USMCA but dutiable all the same | $607,292,267 | 2.03% |
+| Dutiable, claimed or not | $3,311,118,529 | 11.07% |
+| Free without a claim (free at the ordinary rate, goods returned and the like) | $2,149,839,685 | 7.19% |
+
+The scenario then works as before (section 4), with 0.8174 in place of the assumed 0.5. Of the group's US imports
+by code (2023), 95.06% are on no unconditional list of note 52, so the 10 points could reach at most that share:
+
+    share the duty reaches = 0.9506 - 0.8174 x (0.9506 - 0) = 0.9506 x 0.1826 = 0.1736
+    extra rate on the group = 10 points x 0.1736 = 1.74 points
+
+On $41.72 billion of the group's trade (WITS, 2023, old rate 0%), at the central elasticity 2.53 and pass-through
+0.95, buyers pay 1.65% more and buy 4.1% less: Canada loses **$1.73 billion** of sales in this group. With half the
+trade taken to meet the condition it was $4.50 billion, and the range ran from $0 (all claimed) to $8.34 billion
+(none claimed). For the whole of Canada's scenario the lost sales go from $26.37 billion ($8.84 to $43.04 billion) to
+**$11.25 billion ($8.16 to $13.74 billion)**; Mexico's from $43.11 billion ($14.43 to $70.47 billion) to
+**$21.14 billion ($15.33 to $25.80 billion)**. What is left of the range comes from the elasticity and pass-through.
+
+**Close, not exact.** The issue that asked for this took a free entry under a special program (rate provision 18 or
+19) to be a USMCA claim. For these two partners that is close, since USMCA is the only trade agreement open to them:
+over chapters 1 to 97, 82.63% of Canada's imports were free under 18 or 19 and 82.24% were free with a USMCA claim
+(Mexico 79.76% and 79.29%). It is not exact, because 18 and 19 also hold civil aircraft (indicator C) and free
+chapter 99 entries with no claim. In some groups the gap is wider: Canada's vegetables are 95.8% against 90.6%, its
+stone and glass 86.5% against 79.3%. So the scenario uses the claim indicator, and the page shows both. Four things
+still keep the figure from being exact:
+
+- The months are April to December 2025, the last Census offers as monthly files; the claim then freed goods from
+  heading 9903.01.10, under a condition in nearly the same words as today's heading 9903.05.93.
+- The share is of the group's whole trade, but it is applied to the part no unconditional list takes out; where a
+  group holds both (Canada's chemicals: potash is on list 52(b)), the share of the rest may differ.
+- The trade the scenario scales is of 2023, the claims of 2025.
+- Census counts claims as filed; a claim Customs later denies is still counted.
+
+Chapters 98 and 99 (US goods returned, repairs abroad) are left out: they are not goods by HS chapter, and $11.5
+billion of free entries without a claim there would otherwise pull down Canada's share for miscellaneous goods.
+
+**With a product list.** When the scenario adds a section 232 list (section 18), the country-wide duty, and so the
+USMCA condition, reaches only the goods off the list. The mart also gives the share on that trade, each code's
+dollars counted for the part of it the list does not name (the same split over 8-digit subheadings as the list
+itself). Off the passenger-vehicle list, 80.5% of Canada's transport equipment was claimed, against 52.7% of the
+whole group, because cars and light trucks that pay the vehicle duty are claimed but dutiable.
+
+## 20. Questions to expect
 
 - *Why is each partner its own Airflow task?* Because the free Comtrade address refuses calls for minutes at a time.
   As separate tasks, a refused partner waits and retries on its own, the others go on, and a partner that never
@@ -1480,9 +1561,13 @@ providers, which needs no account. Nothing was ever created on a real Snowflake 
   product detail and a comparison with goods that got no duty.
 - *Was the diversion model right about 2025?* Not testably. On today's duties its order of origins has no relation
   to 2025's recorded changes, but the duties of 2025 were different ones.
-- *Why is Canada's duty still uncertain after reading the lists?* Its biggest exception is a condition, not a list:
-  goods that qualify under USMCA. The schedule says what qualifies, not how much of the trade does. That share is
-  recorded at the border (the "S" claims), but not in any source this project can read without an account.
+- *Why was Canada's duty uncertain even after reading the lists?* Its biggest exception is a condition, not a list:
+  goods entered free under USMCA. The schedule says what qualifies, not how much of the trade does. The border
+  records the claims (the "S" indicator), and Census publishes them by code in its monthly import files, so the
+  share is now counted per product group (section 19).
+- *Is a free entry under a special program the same as a USMCA claim?* Nearly, for Canada and Mexico: 82.63% of
+  Canada's imports were free under rate provision 18 or 19 and 82.24% were free with a USMCA claim. The rest is
+  civil aircraft and free chapter 99 entries with no claim, so the scenario reads the claim itself.
 - *Why keep the history as CSV and not in a database?* So it lives in the repository as text, a change shows in
   a normal diff, and the app needs no database program to read it. The database (DuckDB) is only scratch space
   while dbt runs.
@@ -1491,5 +1576,6 @@ providers, which needs no account. Nothing was ever created on a real Snowflake 
 - *Why is there no overhang for India?* A quarter of its lines are unbound, so on those there is no limit at all;
   one average gap would mix bound and unbound lines. The page shows the averages and the unbound share.
 - *Why not put the steel duty on the whole Metals group?* Because a little over half of it is on the list. Charging 50 points on all of it would overstate the price change of the rest, and charging 28 points on all of it would understate the price change of the steel; the scenario keeps the two apart (section 18).
-- *What would you improve first?* The share of Canadian and Mexican trade entered under USMCA, which would turn the
-  widest remaining range into a figure.
+- *What would you improve first?* The same USMCA shares on the diversion and every-origin pages, which still
+  count half of Canada's and Mexico's conditional trade as meeting the condition, and the claims of 2026 once Census
+  publishes them as monthly files.
