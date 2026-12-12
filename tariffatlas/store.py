@@ -73,6 +73,11 @@ class Store:
         annexes = data / "usmca" / "chapter4_annexes.txt"
         if annexes.exists():
             self.book.add_origin_rules(usmca.parse(annexes.read_text(encoding="utf-8")))
+        section_c = data / "usmca" / "annex_4b_section_c.txt"
+        if section_c.exists():
+            self.book.add_origin_items(usmca.parse_section_c(section_c.read_text(encoding="utf-8")))
+        articles = data / "usmca" / "articles_4_11_4_12.txt"
+        self.usmca_articles = articles.read_text(encoding="utf-8") if articles.exists() else ""
         trade = data / "comtrade" / "us_imports_hs6.csv"
         rows = [dict(r, year=int(r["year"]), value_usd=float(r["value_usd"])) for r in _csv(trade)] if trade.exists() else []
         self.book.add_trade(rows)
@@ -270,7 +275,7 @@ class Store:
         if not entry:
             return None
         return {"source": entry["source"], "url": entry["url"], "retrieved": entry["retrieved"],
-                **self.book.origin_counts()}
+                **self.book.origin_counts(), **self.book.origin_item_counts()}
 
     def orders_citation(self):
         entry = self.manifest.get("adcvd")

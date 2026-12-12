@@ -769,6 +769,71 @@ content of not less than ...". What it finds goes into three SQLite tables (`ori
 words the grammar does not cover, such as materials described in words or "more than one of the following"; the
 page quotes them and says they must be read by hand, instead of guessing.
 
+**Party-specific tariff items.** The six-digit subheading is the last level all three countries share; below it
+each country splits goods its own way, with its own 8-digit lines. Where the agreement needed a rule finer than a
+subheading, it wrote the code with letters, such as 8427.10.aa, and put a table after the rules (Section C of
+Annex 4-B) that says which 8-digit lines of each country's schedule the letters stand for. For 8427.10.aa,
+"Rider-type, counterbalanced fork-lift trucks", that is Canada's 8427.10.10, the United States' 8427.10.40 and
+Mexico's 8427.10.01 and 8427.10.02. Section A(c) of the annex says such a rule wins: "a rule applicable to a tariff
+item shall take precedence over a rule applicable to the heading or subheading which is parent to that tariff
+item". So the page needs the table to know which rule a good has. It reads the table's 140 items from the PDF
+(`data/usmca/annex_4b_section_c.txt`, see DATA.md); when the good's US line is listed under an item, the item's rule
+is applied instead of the subheading's, and the page says so with Section A(c). An item can also appear inside a rule:
+"except from tariff item 7321.90.aa, 7321.90.bb or 7321.90.cc" means only cooking chambers (7321.90.10), top panels
+(7321.90.20) and door assemblies (7321.90.40), not every part of a stove in 7321.90, so a material is now matched on
+those lines. Two limits: the table is in the 2012 schedule, and 33 of its 236 US lines have been renumbered since,
+which the page points out; and the rules name three items the table never lists (8483.50.aa, 8529.90.cc,
+8702.90.bb), which are still matched on their whole subheading.
+
+**Accumulation.** USMCA treats the three countries as one area. Article 4.11.2: "an originating good or material of
+one or more of the Parties is considered as originating in the territory of another Party when used as a material in
+the production of a good in the territory of another Party". A mast made in Ohio that qualifies as US-originating
+counts as originating in a Mexican fork-lift truck, exactly as a Mexican-made mast would. In practice the producer
+can rely on it only with the supplier's certification of origin, so the page makes it a choice: mark a material with
+CA, MX or US as the last field of its line and tick "Accumulation". The material then takes no tariff-shift test,
+and its value moves from non-originating (VNM) to originating (VOM). Article 4.11.3 goes further (work done in the
+region on non-originating materials can count), which needs the supplier's own cost records and is not applied.
+
+**Worked by hand: an electric fork-lift truck made in Mexico.** The figures are invented; the page opens this case
+from the link "one under a Party-specific tariff item". The truck is US line 8427.10.40, sold for $30,000 (the
+transaction value); the producer's total cost is $27,000, of which $1,500 is promotion and royalties, so the net cost
+is $25,500. De minimis allows 10% of the higher of $30,000 and $27,000: $3,000. The materials:
+
+| Material | Code | US dollars | Origin |
+|---|---|---|---|
+| traction motor | 8501.52.80 | 2,400 | China |
+| mast assembly | 8431.20.00 | 3,000 | United States, with a certification |
+| lithium-ion battery | 8507.60.00 | 6,000 | Korea |
+| cast iron counterweight | 7325.99.10 | 1,200 | China |
+| solid tyres | 4012.90.10 | 600 | China |
+
+8427.10.40 is listed under 8427.10.aa, so its rule applies: "A change to tariff item 8427.10.aa from any other heading,
+except from subheading 8431.20 or 8483.40 or heading 85.01; or A change to tariff item 8427.10.aa from subheading
+8431.20 or 8483.40 or heading 85.01, whether or not there is also a change from any other heading, provided there is a
+regional value content of not less than: (a) 60 percent where the transaction value method is used; or (b) 50
+percent where the net cost method is used."
+
+| | Way 1: change of heading, with exceptions | Way 2: those codes allowed, with value content |
+|---|---|---|
+| Without accumulation (VNM $13,200) | motor (85.01) and mast (8431.20) are excepted: $5,400 = 18% of $30,000, over $3,000. Not met | (30,000 - 13,200) / 30,000 = 56.00% < 60%; (25,500 - 13,200) / 25,500 = 48.24% < 50%. Not met |
+| With accumulation (VNM $10,200) | only the motor fails: $2,400 = 8%, forgiven. Met | (30,000 - 10,200) / 30,000 = 66.00%; (25,500 - 10,200) / 25,500 = 60.00%. Met |
+
+Without accumulation the truck does not originate; with it, it does, by either way. The item matters too: an electric
+truck of the other US line, 8427.10.80, keeps the rule of subheading 8427.10, which excepts only 8431.20. There the
+motor passes, the mast alone fails at $3,000, exactly 10%, which de minimis forgives, and the truck originates even
+without accumulation. `tests/test_usmca_section_c.py` runs these cases through the page, `tests/test_origin_workbook.py` through the workbook below.
+
+**The origin workbook.** A broker who documents a USMCA claim keeps a worksheet a reviewer can recalculate. The page
+exports one (Excel, live formulas): the good's figures, de minimis and an Accumulation switch (1 or 0) as named
+inputs; one row per material with its code, value and country; one sheet per way of the rule, where each material
+gets a formula for "excepted by the rule" (its first digits against the codes the rule names, or a lookup in the
+item's US lines), "allowed", "changes classification" (`LEFT(code, 4) <> LEFT(Good_code, 4)` for a change of heading)
+and "passes"; then the value that fails, de minimis, the rule's thresholds and whether the way is met; and a Sources
+sheet with the rule, the item's row of Section C and Articles 4.11 and 4.12. Set Accumulation to 0 in the fork-lift
+workbook and the verdict turns from "meets" to "does not meet", with 56.00% and 48.24%, the figures above. What no
+formula can decide is an input the app filled in and labelled: whether Annex 4-A excludes a material, whether a
+condition in words holds, and a way the program could not read.
+
 **What the page does not do.** It trusts the code and the origin you give for each material. It does not apply
 accumulation (materials from Canada, Mexico or the US count as originating, so list only materials from outside),
 the automotive Appendix (the page says when a rule's footnote sends a vehicle part there), textile de minimis by

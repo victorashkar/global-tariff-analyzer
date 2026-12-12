@@ -1,0 +1,442 @@
+"""The USMCA origin check as an Excel workbook whose tests are live formulas, for a broker documenting a claim.
+
+A reviewer of a USMCA claim wants to recalculate it, not to trust a page. The workbook lays the check out
+the way Chapter 4 of the agreement runs it, each step a formula over named inputs (filled light yellow,
+blue type):
+
+    Origin check    the good's code, its transaction value, total cost and excluded costs, the 10% of
+                    de minimis and an Accumulation switch; one row per material listed, with its code,
+                    value and the country it originates in, if any. A material marked CA, MX or US
+                    counts as originating when Accumulation is 1 (Article 4.11.2):
+                        originating = IF(AND(Accumulation=1, party<>""), 1, 0)
+                    VNM = the materials not counted as originating, plus any value given no code;
+                    RVC by transaction value (TV - VNM) / TV and by net cost (NC - VNM) / NC, with
+                    NC = total cost - excluded costs; de minimis limit = 10% x MAX(TV, total cost).
+    Way 1, Way 2    one sheet per way the rule offers ("; or" in the annex). Per material:
+                        excepted   OR over the codes the rule excepts, as text comparisons on the
+                                   code's first digits (a Party-specific item: COUNTIF over its US
+                                   lines on the Items sheet)
+                        allowed    OR over the codes the rule lets a material come from anyway
+                        shift      the material's chapter, heading or subheading differs from the
+                                   good's: LEFT(code, n) <> LEFT(Good_code, n); for "any other tariff
+                                   item" under a Party-specific item, COUNTIF(the item's lines, code) = 0
+                        passes     IF(originating, 1, IF(excepted, 0, IF(allowed, 1, shift)))
+                    then the value that fails, de minimis (no more than the limit, no failing material
+                    Annex 4-A excludes, not a textile good), the rule's regional value content
+                    thresholds where the way asks for them (not needed when VNM is within the limit,
+                    Article 4.12.3), and whether the way is met.
+    Items           the US lines Section C of Annex 4-B gives each Party-specific item the check uses,
+                    each a named range.
+    Sources         the rule's words, Section A(a) and (c) of the annex when an item's rule applies, the
+                    item's row of Section C, Articles 4.11 and 4.12, and the Annex 4-A exclusions found.
+
+What the formulas cannot decide stays an input the app filled in, and says so: whether Annex 4-A excludes
+a material, whether a condition of the rule no code can settle holds, and a way whose words the program
+could not read (0 until a reader decides).
+"""
+from openpyxl import Workbook
+from openpyxl.styles import Alignment
+from openpyxl.workbook.defined_name import DefinedName
+
+from ..sources import usmca
+from . import tariff_shift
+from .workbook import BOLD, INPUT_LEGEND, MONEY, PERCENT, PLAIN, TITLE, _input, _name, _save, _text
+
+CHECK = "Origin check"
+ITEMS = "Items"
+SOURCES = "Sources"
+FIRST_MATERIAL_ROW = 16
+SECTION_A = ("(a) the tariff items referred to in this Annex, shown generically in this Annex by eight-digit numbers "
+             "comprised of six numeric and two alpha characters, refer to the Party-specific tariff items shown in "
+             "the table following Section B of this Annex;",
+             "(c) a rule applicable to a tariff item shall take precedence over a rule applicable to the heading or "
+             "subheading which is parent to that tariff item;")
+SHIFT_DIGITS = {"chapter": 2, "heading": 4, "subheading": 6, "tariff item": 8}
+
+
+def _quoted(value):
+    return '"%s"' % str(value).replace('"', '""')
+
+
+def _formula(cell, text, number_format=None):
+    cell.value, cell.font = text, PLAIN
+    if number_format:
+        cell.number_format = number_format
+    return cell
+
+
+def _range_test(code_cell, low, high, item_names):
+    """A formula condition: is the code in the annex's range low-high (digits, or a Party-specific item)?"""
+    if not low.isdigit():
+        if low in item_names:
+            return 'IF(LEN(%s)>=8,COUNTIF(%s,LEFT(%s,8))>0,LEFT(%s,6)=%s)' % (
+                code_cell, item_names[low], code_cell, code_cell, _quoted(low[:6]))
+        return "LEFT(%s,6)=%s" % (code_cell, _quoted(low[:6]))
+    size = len(low)
+    if low == high:
+        return "LEFT(%s,%d)=%s" % (code_cell, size, _quoted(low))
+    return "AND(LEFT(%s,%d)>=%s,LEFT(%s,%d)<=%s)" % (code_cell, size, _quoted(low), code_cell, size, _quoted(high))
+
+
+def _either(conditions):
+    if not conditions:
+        return "0"
+    return "IF(%s,1,0)" % (conditions[0] if len(conditions) == 1 else "OR(%s)" % ",".join(conditions))
+
+
+def _shift_test(alternative, rule, code_cell, good_item, item_names):
+    shift = alternative.shift
+    if shift is None:
+        return "0" if (alternative.also_from or alternative.within) else "1"
+    if shift == "group":
+        size = len(rule.first)
+        return "IF(OR(LEFT(%s,%d)<%s,LEFT(%s,%d)>%s),1,0)" % (code_cell, size, _quoted(rule.first), code_cell, size,
+                                                              _quoted(rule.last))
+    if shift == "tariff item" and good_item is not None:
+        return "IF(COUNTIF(%s,LEFT(%s,8))=0,1,0)" % (item_names[good_item.item], code_cell)
+    size = SHIFT_DIGITS[shift]
+    return "IF(LEFT(%s,%d)<>LEFT(Good_code,%d),1,0)" % (code_cell, size, size)
+
+
+def _within_test(alternative, rule, code_cell):
+    if alternative.within == "subheading":
+        return ["LEFT(%s,6)=LEFT(Good_code,6)" % code_cell]
+    if alternative.within == "heading":
+        return ["LEFT(%s,4)=LEFT(Good_code,4)" % code_cell]
+    if alternative.within == "group":
+        size = len(rule.first)
+        return ["AND(LEFT(%s,%d)>=%s,LEFT(%s,%d)<=%s)" % (code_cell, size, _quoted(rule.first), code_cell, size,
+                                                         _quoted(rule.last))]
+    return []
+
+
+def _row(sheet, row, label, note=""):
+    sheet.cell(row, 1, label).font = PLAIN
+    if note:
+        _text(sheet.cell(row, 3), note).font = PLAIN
+    return sheet.cell(row, 2)
+
+
+def origin_workbook(store, result):
+    """Bytes of the .xlsx for one origin check. result: web.origin_pages.assess(...) of a USMCA good with its code."""
+    shift = result["shift"]
+    book = Workbook()
+    check = book.active
+    check.title = CHECK
+    materials = list(result["materials"]) + list(result["accumulated"])
+    moved = sum(m.value for m in result["accumulated"])
+    costs = result["costs"]
+    lines = tariff_shift.item_lookup(store.book)
+
+    # Items the formulas look up: the good's own item and every item a way excepts or allows.
+    wanted = []
+    if shift.item is not None:
+        wanted.append(shift.item.item)
+    for rule_result in shift.rules:
+        for r in rule_result.results:
+            for low, _ in tuple(r.alternative.except_from) + tuple(r.alternative.also_from):
+                if not low.isdigit() and low not in wanted and lines(low):
+                    wanted.append(low)
+    items_sheet = book.create_sheet(ITEMS)
+    item_names = _items_sheet(book, items_sheet, store, wanted)
+
+    check.column_dimensions["A"].width = 44
+    check.column_dimensions["B"].width = 18
+    check.column_dimensions["C"].width = 70
+    rules = ", ".join(r.rule.printed for r in shift.rules) or "no rule found"
+    check["A1"] = "USMCA origin check: %s, rule %s" % (tariff_shift.dotted(shift.good), rules)
+    check["A1"].font = TITLE
+    check["A2"] = INPUT_LEGEND
+    check["A2"].font = PLAIN
+    inputs = [
+        ("Good_code", "Good's HTS code (digits)", shift.good, None, "the US line the good is classified in"),
+        ("Transaction_value", "Transaction value (TV), US dollars", costs.value, MONEY,
+         "adjusted to exclude international shipping (Article 4.12.1(a))"),
+        ("Total_cost", "Total cost, US dollars (0: not given)", costs.total_cost or 0, MONEY, "for net cost and de minimis"),
+        ("Excluded_costs", "Of which excluded from net cost", costs.excluded_costs, MONEY,
+         "sales promotion, royalties, shipping and packing, non-allowable interest"),
+        ("Originating_other", "Other originating materials (VOM), US dollars", costs.originating - moved, MONEY,
+         "originating materials not listed below"),
+        ("Unlisted_non_originating", "Non-originating materials without a code", result["unlisted"], MONEY,
+         "they cannot be shown to make a change, so they always fail the shift"),
+        ("De_minimis_percent", "De minimis (Article 4.12)", tariff_shift.DE_MINIMIS / 100, PERCENT,
+         "of the transaction value or the total cost"),
+        ("Accumulation", "Accumulation (1 or 0)", 1 if result["accumulate"] else 0, None,
+         "1: a material marked CA, MX or US counts as originating (Article 4.11.2)"),
+        ("Annex_4A_names_good", "Annex 4-A names goods of this code (1 or 0)",
+         1 if store.book.de_minimis_goods(shift.good) else 0, None,
+         "filled in by the app; then de minimis cannot save materials without a code"),
+    ]
+    row = 4
+    for name, label, value, number_format, note in inputs:
+        cell = _input(_row(check, row, label, note), value, number_format)
+        _name(book, name, check, cell.coordinate)
+        row += 1
+    textile = _formula(_row(check, row, "Textile or apparel good (1 or 0)",
+                            "chapters 50 to 63: de minimis by weight (Article 4.12.4), not applied here"),
+                       '=IF(AND(LEFT(Good_code,2)>="50",LEFT(Good_code,2)<="63"),1,0)')
+    _name(book, "Textile_good", check, textile.coordinate)
+
+    header = ("Material", "Code (digits)", "Value, US dollars", "Originates in (CA, MX, US)",
+              "Counted as originating", "Non-originating value", "Originating value", "Annex 4-A excludes (1 or 0)",
+              "Annex 4-A's words")
+    row = FIRST_MATERIAL_ROW - 1
+    for col, text in enumerate(header, 1):
+        check.cell(row, col, text).font = BOLD
+    first = FIRST_MATERIAL_ROW
+    for index, m in enumerate(materials):
+        r = first + index
+        _input(check.cell(r, 1), m.name or tariff_shift.dotted(m.code))
+        _input(check.cell(r, 2), m.code)
+        _input(check.cell(r, 3), m.value, MONEY)
+        _input(check.cell(r, 4), m.party)
+        _formula(check.cell(r, 5), '=IF(AND(Accumulation=1,D%d<>""),1,0)' % r)
+        _formula(check.cell(r, 6), "=C%d*(1-E%d)" % (r, r), MONEY)
+        _formula(check.cell(r, 7), "=C%d*E%d" % (r, r), MONEY)
+        excluded = store.book.de_minimis_exceptions(m.code, shift.good)
+        _input(check.cell(r, 8), 1 if excluded else 0)
+        _text(check.cell(r, 9), " ".join("Annex 4-A %s: %s" % (letter, quote) for letter, quote in excluded)
+              or "not excluded").font = PLAIN
+    last = first + max(len(materials), 1) - 1
+    row = last + 2
+    totals = [
+        ("Non_originating_total", "Non-originating materials (VNM)", "=SUM(F%d:F%d)+Unlisted_non_originating" % (first, last),
+         MONEY, "materials counted as originating are left out"),
+        ("Originating_total", "Originating materials (VOM)", "=Originating_other+SUM(G%d:G%d)" % (first, last), MONEY, ""),
+        ("Net_cost", "Net cost (NC)", "=IF(Total_cost>0,Total_cost-Excluded_costs,0)", MONEY, "total cost less excluded costs"),
+        ("De_minimis_limit", "De minimis limit, US dollars", "=De_minimis_percent*MAX(Transaction_value,Total_cost)", MONEY,
+         "Article 4.12.1: the higher of 10% of TV and 10% of total cost"),
+        ("RVC_transaction_value", "Regional value content, transaction value method",
+         "=(Transaction_value-Non_originating_total)/Transaction_value", PERCENT, "(TV - VNM) / TV"),
+        ("RVC_net_cost", "Regional value content, net cost method",
+         "=IF(Net_cost>0,(Net_cost-Non_originating_total)/Net_cost,0)", PERCENT, "(NC - VNM) / NC; 0 when no total cost"),
+    ]
+    for name, label, text, number_format, note in totals:
+        cell = _formula(_row(check, row, label, note), text, number_format)
+        _name(book, name, check, cell.coordinate)
+        row += 1
+
+    # One sheet per way, then the verdict of each rule on the first sheet.
+    row += 1
+    check.cell(row, 1, "Ways to qualify (any one is enough)").font = BOLD
+    row += 1
+    several = len(shift.rules) > 1
+    for rule_number, rule_result in enumerate(shift.rules, 1):
+        met_names, unread = [], []
+        for r in rule_result.results:
+            way = r.alternative.position
+            title = ("Rule %d way %d" % (rule_number, way)) if several else "Way %d" % way
+            prefix = title.replace(" ", "")
+            sheet = book.create_sheet(title)
+            met = _way_sheet(book, sheet, prefix, rule_result.rule, r, materials, first, shift, item_names, lines)
+            met_names.append(met)
+            if r.status == "unread":
+                unread.append(way)
+            _row(check, row, "%s: %s" % (title, r.alternative.text[:120]))
+            _formula(check.cell(row, 2), "=%s" % met)
+            _text(check.cell(row, 3), "1: met").font = PLAIN
+            row += 1
+        fallback = ("cannot be decided here: read way %s by hand" % ", ".join(map(str, unread))) if unread \
+            else "does not meet"
+        condition = met_names[0] + "=1" if len(met_names) == 1 else "OR(%s)" % ",".join(n + "=1" for n in met_names)
+        verdict = _formula(_row(check, row, "Verdict%s" % (" (%s)" % rule_result.rule.scope if rule_result.rule.scope else ""),
+                                "the good meets the product-specific rule %s if any way is met" % rule_result.rule.printed),
+                           '=IF(%s,"meets",%s)' % (condition, _quoted(fallback)))
+        verdict.font = BOLD
+        name = "Verdict" if not several else "Verdict_rule_%d" % rule_number
+        _name(book, name, check, verdict.coordinate)
+        row += 1
+    if not shift.rules:
+        _row(check, row, "Verdict", "No rule of Annex 4-B was found for this code; only the value content is shown.")
+        row += 1
+
+    _sources_sheet(book.create_sheet(SOURCES), store, shift, materials)
+    order = {CHECK: 0, ITEMS: 2, SOURCES: 3}
+    book._sheets.sort(key=lambda ws: order.get(ws.title, 1))
+    return _save(book)
+
+
+def _items_sheet(book, sheet, store, wanted):
+    """One block per item: its US lines in column C, each block a named range Item_<digits and letters>."""
+    for col, text in enumerate(("Tariff item", "Description (Section C)", "US line (digits)", "As printed",
+                                "Still in the stored schedule"), 1):
+        sheet.cell(1, col, text).font = BOLD
+    sheet.column_dimensions["B"].width = 60
+    names, row = {}, 2
+    for item in wanted:
+        found = store.book.origin_items(item=item)
+        if not found:
+            continue
+        entry = found[0]
+        start = row
+        for line in entry.us_lines:
+            _text(sheet.cell(row, 1), entry.printed).font = PLAIN
+            if row == start:
+                _text(sheet.cell(row, 2), entry.description).font = PLAIN
+                sheet.cell(row, 2).alignment = Alignment(wrap_text=True)
+            _text(sheet.cell(row, 3), line.line).font = PLAIN
+            _text(sheet.cell(row, 4), line.printed + (" (ex.: part of the line)" if line.partial else "")).font = PLAIN
+            _text(sheet.cell(row, 5), "yes" if line.in_schedule else "no: the table is in HS 2012").font = PLAIN
+            row += 1
+        name = "Item_%s" % item
+        book.defined_names[name] = DefinedName(name, attr_text="'%s'!$C$%d:$C$%d" % (sheet.title, start, row - 1))
+        names[item] = name
+        row += 1
+    note = sheet.cell(row + 1, 1, "Annex 4-B, Section C (Revised Tariff Items, HS 2012): the US lines each Party-specific "
+                                  "tariff item stands for. A line renumbered in the schedule since 2012 keeps its old "
+                                  "number here.")
+    note.font = PLAIN
+    return names
+
+
+def _way_sheet(book, sheet, prefix, rule, result, materials, first, shift, item_names, lines):
+    """Write one way's tests; returns the defined name of the cell that says whether it is met (1 or 0)."""
+    alternative = result.alternative
+    good_item = shift.item
+    sheet.column_dimensions["A"].width = 30
+    sheet.column_dimensions["L"].width = 80
+    sheet["A1"] = "%s of rule %s%s" % (prefix.replace("Way", "Way ").replace("Rule", "Rule "), rule.printed,
+                                        ": " + rule.scope if rule.scope else "")
+    sheet["A1"].font = TITLE
+    _text(sheet["A2"], "The rule's words: “%s”" % alternative.text).font = PLAIN
+    sheet["A2"].alignment = Alignment(wrap_text=True)
+    sheet["A3"] = ("Change asked: %s" % (alternative.shift or "none")) + (
+        "; within the good's own %s allowed" % alternative.within if alternative.within else "")
+    sheet["A3"].font = PLAIN
+    names = {}
+
+    def named(label, ref_row, value_or_formula, number_format=None, as_input=False, note=""):
+        sheet.cell(ref_row, 1, label).font = PLAIN
+        cell = sheet.cell(ref_row, 2)
+        if as_input:
+            _input(cell, value_or_formula, number_format)
+        else:
+            _formula(cell, value_or_formula, number_format)
+        if note:
+            _text(sheet.cell(ref_row, 3), note).font = PLAIN
+        name = "%s_%s" % (prefix, label.split(" (")[0].replace(" ", "_").replace(",", "").replace("-", "_"))
+        _name(book, name, sheet, cell.coordinate)
+        names[label] = name
+        return name
+
+    thresholds = [("Threshold transaction value", alternative.rvc_transaction_value),
+                  ("Threshold net cost", alternative.rvc_net_cost)]
+    row = 4
+    for label, level in thresholds:
+        if level is not None:
+            named(label, row, level / 100, PERCENT, as_input=True, note="the rule's threshold")
+            row += 1
+    caveats = [c for c in result.caveats]
+    if caveats:
+        named("Condition holds (1 or 0)", row, 1, as_input=True, note=" ".join(caveats))
+        row += 1
+
+    header = ("Material", "Code", "Non-originating value", "Counted as originating", "Excepted by the rule",
+              "Allowed by the rule", "Changes classification", "Passes", "Value that fails", "Annex 4-A excludes",
+              "Fails and excluded", "The app's reading")
+    row += 1
+    for col, text in enumerate(header, 1):
+        sheet.cell(row, col, text).font = BOLD
+    top = row + 1
+    checks = {id(c.material): c for c in result.checks}
+    for index, m in enumerate(materials):
+        r, source = top + index, first + index
+        code = "B%d" % r
+        _formula(sheet.cell(r, 1), "='%s'!A%d" % (CHECK, source))
+        _formula(sheet.cell(r, 2), "='%s'!B%d" % (CHECK, source))
+        _formula(sheet.cell(r, 3), "='%s'!F%d" % (CHECK, source), MONEY)
+        _formula(sheet.cell(r, 4), "='%s'!E%d" % (CHECK, source))
+        _formula(sheet.cell(r, 5), "=" + _either([_range_test(code, lo, hi, item_names)
+                                                    for lo, hi in alternative.except_from]))
+        _formula(sheet.cell(r, 6), "=" + _either([_range_test(code, lo, hi, item_names) for lo, hi in alternative.also_from]
+                                                   + _within_test(alternative, rule, code)))
+        _formula(sheet.cell(r, 7), "=" + _shift_test(alternative, rule, code, good_item, item_names))
+        _formula(sheet.cell(r, 8), "=IF(D%d=1,1,IF(E%d=1,0,IF(F%d=1,1,G%d)))" % (r, r, r, r))
+        _formula(sheet.cell(r, 9), "=IF(H%d=1,0,C%d)" % (r, r), MONEY)
+        _formula(sheet.cell(r, 10), "='%s'!H%d" % (CHECK, source))
+        _formula(sheet.cell(r, 11), "=IF(AND(H%d=0,J%d=1),1,0)" % (r, r))
+        reading = checks.get(id(m))
+        if reading is None and alternative.parsed:
+            reading = tariff_shift.check_material(alternative, rule, shift.good, m, lines, good_item)
+        _text(sheet.cell(r, 12), reading.reason if reading else "").font = PLAIN
+    bottom = top + max(len(materials), 1) - 1
+    row = bottom + 2
+    failing = named("Failing value", row, "=SUM(I%d:I%d)+Unlisted_non_originating" % (top, bottom), MONEY,
+                    note="materials that do not make the change, and those without a code")
+    row += 1
+    excluded = named("Failing and excluded", row, "=SUM(K%d:K%d)" % (top, bottom),
+                     note="failing materials Annex 4-A keeps de minimis from saving")
+    row += 1
+    de_minimis = named("De minimis saves", row,
+                       "=IF(AND(Textile_good=0,OR(Unlisted_non_originating=0,Annex_4A_names_good=0),%s=0,%s<=De_minimis_limit),1,0)"
+                       % (excluded, failing), note="Article 4.12.1")
+    row += 1
+    shift_met = named("Shift met", row, "=IF(OR(%s=0,%s=1),1,0)" % (failing, de_minimis),
+                      note="every material makes the change, or de minimis forgives those that do not")
+    row += 1
+    value_parts = []
+    if alternative.asks_value_content:
+        needed = named("Value content needed", row, "=IF(Non_originating_total>De_minimis_limit,1,0)",
+                       note="Article 4.12.3: not needed when all non-originating materials are within the limit")
+        row += 1
+        if alternative.rvc_transaction_value is not None:
+            value_parts.append(named("Transaction value met", row, "=IF(ROUND(RVC_transaction_value,6)>=%s,1,0)"
+                                     % names["Threshold transaction value"]))
+            row += 1
+        if alternative.rvc_net_cost is not None:
+            value_parts.append(named("Net cost met", row, "=IF(AND(Net_cost>0,ROUND(RVC_net_cost,6)>=%s),1,0)"
+                                     % names["Threshold net cost"]))
+            row += 1
+        value = named("Value content met", row, "=IF(OR(%s=0,%s),1,0)" % (needed, ",".join(p + "=1" for p in value_parts)))
+        row += 1
+    else:
+        value = None
+    if result.status == "unread" or not alternative.parsed:
+        met = named("Met (1 or 0)", row, 0, as_input=True,
+                    note="The program could not read this way (or a material's code is too short for it); a reader "
+                         "decides and types 1 if it is met.")
+        return met
+    parts = ["%s=1" % shift_met] + (["%s=1" % value] if value else []) + (
+        ["%s=1" % names["Condition holds (1 or 0)"]] if caveats else [])
+    return named("Met", row, "=IF(AND(%s),1,0)" % ",".join(parts), note="1: this way is met")
+
+
+def _sources_sheet(sheet, store, shift, materials):
+    sheet.column_dimensions["A"].width = 34
+    sheet.column_dimensions["B"].width = 110
+    sheet["A1"] = "Sources"
+    sheet["A1"].font = TITLE
+    citation = store.origin_rules_citation() or {}
+    rows = []
+    for rule_result in shift.rules:
+        rule = rule_result.rule
+        rows.append(("Rule %s%s (Annex 4-B, Section B)" % (rule.printed, ", " + rule.scope if rule.scope else ""), rule.text))
+        for r in rule_result.results:
+            rows.append(("  way %d" % r.alternative.position, r.alternative.text))
+        if rule.note:
+            rows.append(("  note in the annex", rule.note))
+    if shift.item is not None:
+        rows.append(("Annex 4-B, Section A(a)", SECTION_A[0]))
+        rows.append(("Annex 4-B, Section A(c)", SECTION_A[1]))
+        for party, label in (("canada", "Canada"), ("usa", "United States"), ("mexico", "Mexico")):
+            printed = [p + (" (ex.)" if partial else "") for who, line, p, partial in
+                       store.book.origin_item_lines(shift.item.item) if who == party]
+            rows.append(("Section C, %s, %s lines" % (shift.item.printed, label), ", ".join(printed)))
+        rows.append(("Section C, %s, description" % shift.item.printed, shift.item.description))
+    articles = getattr(store, "usmca_articles", "")
+    if articles:
+        for article, number, label in (("4.11", 2, "Article 4.11.2 (Accumulation)"),
+                                       ("4.12", 1, "Article 4.12.1 (De Minimis)"),
+                                       ("4.12", 3, "Article 4.12.3"), ("4.12", 4, "Article 4.12.4")):
+            rows.append((label, usmca.article_paragraph(articles, article, number)))
+    for m in materials:
+        for letter, quote in store.book.de_minimis_exceptions(m.code, shift.good):
+            rows.append(("Annex 4-A %s, for %s" % (letter, m.label), quote))
+    rows.append(("Source", "%s, %s, retrieved %s" % (citation.get("source", "USMCA Chapter 4"),
+                                                     citation.get("url", usmca.PDF_URL), citation.get("retrieved", ""))))
+    rows.append(("Section C as stored", "data/usmca/annex_4b_section_c.txt (the pages of the table in pypdf's layout "
+                                        "mode); Articles 4.11 and 4.12 in data/usmca/articles_4_11_4_12.txt"))
+    for index, (label, words) in enumerate(rows, 3):
+        sheet.cell(index, 1, label).font = BOLD if not label.startswith("  ") else PLAIN
+        cell = _text(sheet.cell(index, 2), words)
+        cell.font, cell.alignment = PLAIN, Alignment(wrap_text=True, vertical="top")

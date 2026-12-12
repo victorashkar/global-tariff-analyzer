@@ -18,7 +18,8 @@
     python scripts/refresh.py adcvd        Commerce's AD/CVD orders in force and the HTS codes of their scopes
     python scripts/refresh.py rates        each producer's and exporter's deposit rate under those orders, from the
                                            final results of the latest reviews and the order notices (slow)
-    python scripts/refresh.py usmca        USMCA Annexes 4-A and 4-B (product-specific rules of origin), from the Chapter 4 PDF
+    python scripts/refresh.py usmca        USMCA Annexes 4-A and 4-B (product-specific rules of origin, the table of
+                                           Party-specific tariff items) and Articles 4.11-4.12, from the Chapter 4 PDF
     python scripts/refresh.py events       the event study of 12 US industries; the raw French returns go to the
                                            ignored .cache/french only
     python scripts/refresh.py placebo      the same study on random days outside every event window, any such day,
@@ -271,18 +272,30 @@ def refresh_lists(full, release):
 
 
 def refresh_usmca():
-    """USMCA Annex 4-A and Sections A and B of Annex 4-B, cut out of the Chapter 4 PDF and stored as text."""
-    text = usmca.excerpt(usmca.pdf_text(usmca.fetch()))
+    """USMCA Chapter 4, from its PDF: Annex 4-A and Sections A and B of Annex 4-B as text, the table of Section C
+    (which national lines each Party-specific tariff item stands for) in pypdf's layout mode, and Articles 4.11
+    (Accumulation) and 4.12 (De Minimis)."""
+    data = usmca.fetch()
+    full = usmca.pdf_text(data)
+    text = usmca.excerpt(full)
     rules = usmca.parse(text)
     if len(rules) < 900:
         raise SystemExit("only %d rules read; refusing to replace the stored file" % len(rules))
-    path = DATA / "usmca" / "chapter4_annexes.txt"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    table = usmca.section_c_excerpt(data)
+    items = usmca.parse_section_c(table)
+    if len(items) < 100:
+        raise SystemExit("only %d Party-specific tariff items read; refusing to replace the stored file" % len(items))
+    folder = DATA / "usmca"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "chapter4_annexes.txt").write_text(text, encoding="utf-8")
+    (folder / "annex_4b_section_c.txt").write_text(table, encoding="utf-8")
+    (folder / "articles_4_11_4_12.txt").write_text(usmca.articles_excerpt(full), encoding="utf-8")
     alternatives = [a for rule in rules for a in rule["alternatives"]]
-    record("usmca", source="USMCA Chapter 4 (Rules of Origin), Annex 4-A and Annex 4-B Sections A and B, USTR",
-           url=usmca.PDF_URL, files=["data/usmca/chapter4_annexes.txt"], records=len(rules),
-           gaps=sum(not a["parsed"] for a in alternatives), licence="US government work")
+    record("usmca", source="USMCA Chapter 4 (Rules of Origin), Annex 4-A, Annex 4-B Sections A, B and C, and "
+                           "Articles 4.11 and 4.12, USTR",
+           url=usmca.PDF_URL, files=["data/usmca/chapter4_annexes.txt", "data/usmca/annex_4b_section_c.txt",
+                                     "data/usmca/articles_4_11_4_12.txt"], records=len(rules),
+           gaps=sum(not a["parsed"] for a in alternatives), items=len(items), licence="US government work")
 
 
 def refresh_partners():

@@ -348,3 +348,247 @@ def _printed(rule):
 
 def _level(code):
     return {5: "heading", 7: "subheading", 10: "tariff item"}[len(code)]
+
+
+# -- Section C: which national lines each Party-specific tariff item stands for -----------------------------
+
+# Section C of Annex 4-B is a table on 26 pages (4-B-182 to 4-B-207): each Party-specific tariff item of the
+# rules (1901.10.aa) with the 8-digit lines of Canada's, the United States' and Mexico's schedules (HS 2012)
+# it stands for, and a description. Its columns only survive pypdf's layout mode, which keeps each word
+# where it is printed; `section_c_excerpt` stores that text, one page after another, and `parse_section_c`
+# reads it by column: a code printed under "USA" is a US line.
+SECTION_C_TITLE = "Section C: R"            # "Section C: R evised Tariff  Items (HS 2012)" in layout mode
+APPENDIX_TITLE = "APPENDIX"
+PARTIES = ("canada", "usa", "mexico")
+ITEM = re.compile(r"^\d{4}\.\d{2}\.[a-z]{2}$")
+NATIONAL = re.compile(r"^\d{4}\.\d{2}\.\d{2}$")
+LAYOUT_PAGE_NUMBER = re.compile(r"^\s*4-\s*B-\d+\s*$")
+
+
+def section_c_excerpt(data):
+    """The layout text of the pages of Section C, from its title to the page before the Appendix. Trailing
+    spaces are cut and runs of blank lines kept as one, since a blank line ends a description's paragraph;
+    a form feed separates pages, since the columns are found again on each page. Needs pypdf."""
+    import io
+
+    from pypdf import PdfReader
+    pages, inside = [], False
+    for page in PdfReader(io.BytesIO(data)).pages:
+        text = page.extract_text(extraction_mode="layout") or ""
+        lines = [line.rstrip() for line in text.splitlines()]
+        first = next((line.strip() for line in lines if line.strip()), "")
+        if first.startswith(SECTION_C_TITLE):
+            inside = True
+        elif inside and first.startswith(APPENDIX_TITLE):
+            break
+        if inside:
+            kept = []
+            for line in lines:
+                if line or (kept and kept[-1]):
+                    kept.append(line)
+            pages.append("\n".join(kept).strip("\n"))
+    return "\n\f\n".join(pages) + "\n"
+
+
+def _segments(line):
+    """[(start, text)] of a layout line: text separated by two spaces or more is another cell."""
+    return [(m.start(), m.group(0)) for m in re.finditer(r"\S+(?: \S+)*", line)]
+
+
+def _anchors(lines):
+    """Where each column of a page starts: item, canada, usa, mexico, description. The second header line
+    prints "(HS 2012)" over each country's codes; the first prints "TARIFF" and "DESCRIPTION"."""
+    first = next(i for i, line in enumerate(lines) if "DESCRIPTION" in line)
+    second = lines[first + 1]
+    countries = [m.start() for m in re.finditer(r"\(HS 2012\)", second)]
+    if len(countries) != 3:
+        raise ValueError("Section C: a page header without three (HS 2012) columns: %r" % second)
+    return {"item": lines[first].index("TARIFF"), "canada": countries[0], "usa": countries[1],
+            "mexico": countries[2], "description": lines[first].index("DESCRIPTION") - 2}, first + 2
+
+
+def parse_section_c(text):
+    """[item] of the Section C table, in the order printed. An item: code (digits, '190110aa'), printed
+    ('1901.10.aa'), description (with the headings above it, "Parts: Of stoves ...: Cooking chambers"),
+    page (0 for the first), and for each Party a list of {line (digits), printed, partial}. partial is True for
+    a line marked "ex." (only part of it is the item); a Party's entry may instead be "see 8414.80.aa", kept
+    as {line: '', printed: 'see 8414.80.aa'}.
+
+    A code belongs to the item of its own subheading printed on its line or nearest above it on the page,
+    else to the first such item below it on the page (7407.29.aa prints its Canadian lines above its own
+    line), else to the last one before the page.
+    """
+    items, headings = [], []
+    for page_number, page in enumerate(text.split("\f")):
+        lines = page.split("\n")
+        anchors, start = _anchors(lines)
+        order = sorted(anchors.items(), key=lambda kv: kv[1])
+        cells = []                          # (line index, column, start, text)
+        for index in range(start, len(lines)):
+            line = lines[index]
+            if LAYOUT_PAGE_NUMBER.match(line):
+                continue
+            for at, words in _segments(line):
+                column = min(order, key=lambda kv: abs(kv[1] - at))[0]
+                if column == "description" or at >= anchors["description"]:
+                    column = "description"
+                cells.append((index, column, at, words))
+        page_items = []
+        for index, column, at, words in cells:
+            if column == "item" and ITEM.match(words):
+                item = {"code": digits(words), "printed": words, "description": "", "page": page_number,
+                        "line": index, **{party: [] for party in PARTIES}}
+                page_items.append(item)
+        if not page_items:
+            raise ValueError("Section C: no item on page %d" % (page_number + 1))
+        marks = {}                          # column -> "ex." or "see" waiting for the next code below it
+        for index, column, at, words in cells:
+            if column not in PARTIES:
+                continue
+            if words in ("ex.", "see"):
+                marks[column] = words
+                continue
+            mark = marks.pop(column, None)
+            if mark == "see" and ITEM.match(words):
+                owner = _owner(page_items, items, index, None)
+                owner[column].append({"line": "", "printed": "see " + words, "partial": False})
+            elif NATIONAL.match(words):
+                owner = _owner(page_items, items, index, digits(words)[:6])
+                owner[column].append({"line": digits(words), "printed": words, "partial": mark == "ex."})
+            else:
+                raise ValueError("Section C: cannot read %r under %s on page %d" % (words, column, page_number + 1))
+        headings = _describe(cells, page_items, items, headings)
+        items += page_items
+    for item in items:
+        del item["line"]
+    return items
+
+
+def _owner(page_items, before, index, subheading):
+    """The item a code printed on line `index` belongs to; see parse_section_c."""
+    same = [i for i in page_items if subheading is None or i["code"][:6] == subheading]
+    above = [i for i in same if i["line"] <= index]
+    if above:
+        return above[-1]
+    if same:
+        return same[0]
+    earlier = [i for i in before if subheading is None or i["code"][:6] == subheading]
+    if not earlier:
+        raise ValueError("Section C: no item for a code of %s" % subheading)
+    return earlier[-1]
+
+
+def _describe(cells, page_items, before, headings):
+    """Fill each item's description from the description column, and return the headings still open.
+
+    The column holds runs of lines split by blank lines. A run that ends with a colon just before an item's
+    line ("Fruit or vegetable juices, fortified with minerals or vitamins:") heads the items below it that are
+    printed further right; any other run belongs to the item above it (or below it, at the top of a page)."""
+    lines = {}
+    for index, column, at, words in cells:
+        if column == "description":
+            lines.setdefault(index, (at, []))[1].append(words)
+    starts = {i["line"]: i for i in page_items}
+    runs, run, last = [], None, None
+    for index in sorted(set(lines) | set(starts)):
+        if index in starts or run is None or index != last + 1:
+            run = {"first": index, "last": index, "indent": None, "text": [], "item": starts.get(index)}
+            runs.append(run)
+        run["last"] = index
+        if index in lines:
+            at, words = lines[index]
+            run["indent"] = at if run["indent"] is None else run["indent"]
+            run["text"].append(" ".join(words))
+        last = index
+    current = before[-1] if before else None
+    pending = []
+
+    def finish(item, headings):
+        """The item's description from the headings open above it, closing those its own words are not under."""
+        own = item.pop("_own", [])
+        indent = min((r["indent"] for r in own), default=None)
+        if indent is not None:
+            headings = [h for h in headings if h["indent"] < indent]
+        words = [" ".join(h["text"]) for h in headings] + [" ".join(r["text"]) for r in own]
+        item["description"] = re.sub(r"\s+", " ", " ".join(words)).replace(" -", "-").strip()
+        return headings
+
+    for run in runs:
+        if run["item"] is None:
+            pending.append(run)
+            continue
+        # Headings waiting above this item, then the item's own words. A heading may end on the item's own
+        # line ("... fortified with minerals or" above, "vitamins:" beside 2106.90.bb).
+        heading_here = None
+        if run["text"] and run["text"][-1].endswith(":") and pending and pending[-1]["last"] == run["first"] - 1:
+            above = pending.pop()
+            heading_here = dict(above, text=above["text"] + run["text"])
+            run = dict(run, text=[])
+        new_headings = []
+        for waiting in pending:
+            if waiting["text"] and waiting["text"][-1].endswith(":"):
+                new_headings.append(waiting)
+            elif current is not None and current["page"] == run["item"]["page"]:
+                _add(current, waiting)
+            else:
+                _add(run["item"], waiting)
+        if heading_here:
+            new_headings.append(heading_here)
+        if current is not None and "_own" in current:
+            headings = finish(current, headings)
+        for heading in new_headings:
+            headings = [h for h in headings if h["indent"] < heading["indent"]] + [heading]
+        pending = []
+        current = run["item"]
+        current["_own"] = []
+        _add(current, run)
+    for waiting in pending:
+        _add(current, waiting)
+    if current is not None and current in page_items:
+        headings = finish(current, headings)
+    return headings
+
+
+def _add(item, run):
+    if run["text"]:
+        item.setdefault("_own", []).append(run)
+
+
+# -- Articles 4.11 (Accumulation) and 4.12 (De Minimis), quoted on the origin workbook's Sources sheet ------
+
+ARTICLES = ("Article 4.11:", "Article 4.13:")
+
+
+def articles_excerpt(text):
+    """Articles 4.11 and 4.12 of the chapter's text, one paragraph per line, without page numbers and with the
+    spaces pypdf puts inside words ("non- originating", "othe rwise") where the stored text shows them."""
+    start = text.index(ARTICLES[0])
+    end = text.index(ARTICLES[1], start)
+    paragraphs, current = [], []
+    for line in text[start:end].splitlines():
+        line = re.sub(r"\s+", " ", line).strip()
+        if re.fullmatch(r"4-\d+", line):
+            continue
+        if not line:
+            if current:
+                paragraphs.append(" ".join(current))
+            current = []
+            continue
+        current.append(line)
+    if current:
+        paragraphs.append(" ".join(current))
+    out = "\n\n".join(paragraphs)
+    for split, whole in (("non- ", "non-"), ("Product- ", "Product-"), ("othe rwise", "otherwise"),
+                         ("adjust ed", "adjusted"), ("Article s", "Articles"), ("4- A", "4-A"), ("Party  when", "Party when"),
+                         ("the  territory", "the territory")):
+        out = out.replace(split, whole)
+    return out + "\n"
+
+
+def article_paragraph(text, article, number):
+    """The words of paragraph `number` of Article 4.11 or 4.12 in the stored excerpt."""
+    body = text[text.index("Article %s:" % article):]
+    following = re.search(r"\nArticle \d", body[1:])
+    body = body[:following.start() + 1] if following else body
+    match = re.search(r"(?ms)^%d\. (.*?)(?=^\d+\. |\Z)" % number, body)
+    return re.sub(r"\s+", " ", match.group(1)).strip()

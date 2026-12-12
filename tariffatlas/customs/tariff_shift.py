@@ -18,13 +18,30 @@ way the rule offers (its alternatives, joined by "or"):
 The good originates when any alternative is met. An alternative whose words the reader could not turn
 into data, or that carries a condition no code can settle (weights, processes, "of a kind for use in a
 motor vehicle"), is quoted and left to the reader.
+
+Party-specific tariff items. Some rules are printed for a tariff item with letters, such as 8427.10.aa;
+Section C of the annex lists the 8-digit lines of each Party's schedule each one stands for (for the
+United States, 8427.10.aa is 8427.10.40). When the good's US line is one of them, the item's rule is the
+good's rule, in place of its subheading's (Section A(c)). A material checked against an item named in a
+rule ("except from tariff item 7321.90.aa") is matched on those US lines; a material given with 6 digits
+only is matched on the whole subheading, which is stricter, and the result says so. A change "from any
+other tariff item" asks that the material's line is not one of the good's item.
+
+Accumulation (Article 4.11.2). A material marked as originating in one of the three countries (CA, MX or
+US) counts as originating when accumulation is applied: it takes no shift test and leaves the value of
+non-originating materials. The page moves its value from VNM to VOM before scoring; `assess` is told which
+materials those were, so the result can list them.
 """
+import re
 from dataclasses import dataclass, field
 
 from ..tariff_book import digits
 from .regional_value import qualify
 
 DE_MINIMIS = 10.0               # percent, Article 4.12.1 and 4.12.3
+PARTIES = {"CA": "Canada", "MX": "Mexico", "US": "the United States"}
+PARTY_WORDS = {"ca": "CA", "canada": "CA", "mx": "MX", "mexico": "MX", "us": "US", "usa": "US",
+               "united states": "US"}
 TEXTILE_CHAPTERS = ("50", "63")
 UNLISTED = "materials without a code"
 
@@ -38,6 +55,7 @@ class Material:
     code: str                   # digits, 6 to 10
     value: float
     name: str = ""
+    party: str = ""             # CA, MX or US: originating in that Party (Article 4.11); '' if not
 
     @property
     def label(self):
@@ -82,10 +100,19 @@ class RuleResult:
 @dataclass
 class Assessment:
     good: str
-    rules: list                 # [RuleResult], one per scope of the narrowest rule
-    item_rules: list            # [OriginRule] printed for Party-specific tariff items of the subheading
-    materials: list
+    rules: list                 # [RuleResult], one per scope of the narrowest rule (or of the good's item)
+    item_rules: list            # [OriginRule] printed for Party-specific items of the subheading, not applied
+    materials: list             # [Material] tested: the non-originating ones
     unlisted: float
+    item: object = None         # tariff_book.PartyItem whose rule applies, when the good's US line is one of its
+    items: list = field(default_factory=list)          # [PartyItem] of the good's subheading
+    accumulated: list = field(default_factory=list)    # [Material] counted as originating under Article 4.11
+    partial: bool = False       # the good's line is marked "ex." under its item: only part of it is the item
+
+    @property
+    def renumbered(self):
+        """US lines Section C gives the subheading's items that are no longer in the stored schedule."""
+        return [l for i in self.items for l in i.us_lines if l.line and not l.in_schedule]
 
     @property
     def verdict(self):
@@ -112,12 +139,22 @@ def printed_range(low, high):
     return dotted(low) if low == high else "%s to %s" % (dotted(low), dotted(high))
 
 
-def matches(code, low, high):
+def matches(code, low, high, item_lines=None):
     """Is the code inside the range, compared on the range's own length? A Party-specific tariff item
-    (1901.90.aa) is matched on its subheading, which reaches further than the item."""
+    (1901.90.aa) is matched on the US lines Section C gives it when the code has 8 digits or more and the
+    lines are known (item_lines: item -> frozenset of lines); otherwise on its subheading, which reaches
+    further than the item."""
     if not low.isdigit():
+        lines = item_lines(low) if item_lines and len(code) >= 8 else None
+        if lines:
+            return code[:8] in lines
         return code[:6] == low[:6]
     return low <= code[:len(low)] <= high
+
+
+def item_match_is_exact(code, low, item_lines):
+    """True when matches() decided a Party-specific item on its US lines, not on the whole subheading."""
+    return bool(item_lines and len(code) >= 8 and item_lines(low))
 
 
 def read_code(text, what):
@@ -128,7 +165,9 @@ def read_code(text, what):
 
 
 def read_materials(text):
-    """[Material] from lines "code, value" or "code, value, name". ShiftError names the first bad line."""
+    """[Material] from lines "code, value", "code, value, name" or "code, value, name, party", where a last field
+    CA, MX or US (or Canada, Mexico, United States) marks a material originating in that Party. ShiftError names
+    the first bad line."""
     out = []
     for number, line in enumerate((text or "").splitlines(), 1):
         if not line.strip():
@@ -143,21 +182,34 @@ def read_materials(text):
             raise ShiftError("Material line %d: the value %r is not a number." % (number, parts[1]))
         if not 0 <= value < 1e12:
             raise ShiftError("Material line %d: the value must be zero or more." % number)
-        out.append(Material(code, value, parts[2] if len(parts) > 2 else ""))
+        name, party = (parts[2] if len(parts) > 2 else ""), ""
+        tail = re.match(r"^(?:(.*?),\s*)?([A-Za-z ]+)$", name)
+        if tail and tail.group(2).strip().lower() in PARTY_WORDS:
+            name, party = (tail.group(1) or "").strip(), PARTY_WORDS[tail.group(2).strip().lower()]
+        out.append(Material(code, value, name, party))
     return out
 
 
-def check_material(alternative, rule, good, material):
-    """MaterialCheck of one material against one alternative's shift and exceptions."""
+def _item_note(code, low, item_lines):
+    if low.isdigit():
+        return ""
+    if item_match_is_exact(code, low, item_lines):
+        return " (a Party-specific tariff item: %s is one of its US lines in Section C)" % dotted(code[:8])
+    return " (a Party-specific tariff item; the whole subheading is taken, which is stricter than the item)"
+
+
+def check_material(alternative, rule, good, material, item_lines=None, good_item=None):
+    """MaterialCheck of one material against one alternative's shift and exceptions. item_lines: item ->
+    frozenset of its US lines (Section C); good_item: the PartyItem the good is classified in, if any."""
     m = material.code
     for low, high in alternative.except_from:
-        if matches(m, low, high):
-            note = (" (a Party-specific tariff item; the whole subheading is taken, which is stricter than the item)"
-                    if not low.isdigit() else "")
-            return MaterialCheck(material, False, "the rule excepts %s%s" % (printed_range(low, high), note))
+        if matches(m, low, high, item_lines):
+            return MaterialCheck(material, False, "the rule excepts %s%s" % (printed_range(low, high),
+                                                                             _item_note(m, low, item_lines)))
     for low, high in alternative.also_from:
-        if matches(m, low, high):
-            return MaterialCheck(material, True, "the rule lets a material come from %s" % printed_range(low, high))
+        if matches(m, low, high, item_lines):
+            return MaterialCheck(material, True, "the rule lets a material come from %s%s" % (
+                printed_range(low, high), _item_note(m, low, item_lines)))
     within = {"subheading": m[:6] == good[:6], "heading": m[:4] == good[:4],
               "group": matches(m, rule.first, rule.last)}
     if alternative.within and within[alternative.within]:
@@ -174,6 +226,10 @@ def check_material(alternative, rule, good, material):
             dotted(m[:len(rule.first)]), "is inside" if inside else "is outside", rule.printed))
     if shift == "tariff item" and (len(m) < 8 or len(good) < 8):
         return MaterialCheck(material, None, "a change of tariff item needs 8-digit codes for the good and the material")
+    if shift == "tariff item" and good_item is not None:
+        same = m[:8] in good_item.lines
+        return MaterialCheck(material, not same, "%s %s one of the US lines of tariff item %s in Section C" % (
+            dotted(m[:8]), "is" if same else "is not", good_item.printed))
     size = {"chapter": 2, "heading": 4, "subheading": 6, "tariff item": 8}[shift]
     same = m[:size] == good[:size]
     if same:
@@ -181,12 +237,12 @@ def check_material(alternative, rule, good, material):
     return MaterialCheck(material, True, "%s is another %s than %s" % (dotted(m[:size]), shift, dotted(good[:size])))
 
 
-def assess_alternative(book, rule, alternative, good, materials, unlisted, costs):
+def assess_alternative(book, rule, alternative, good, materials, unlisted, costs, item_lines=None, good_item=None):
     """AlternativeResult of one way to meet the rule. costs: regional_value.Costs of the good."""
     if not alternative.parsed:
         return AlternativeResult(alternative, "unread", [], [
             "The program could not turn the words of this way into a test; read it by hand."])
-    checks = [check_material(alternative, rule, good, m) for m in materials]
+    checks = [check_material(alternative, rule, good, m, item_lines, good_item) for m in materials]
     lines, caveats = [], []
     for c in checks:
         verb = ("needs no change" if alternative.shift is None and c.passes else "makes the change" if c.passes
@@ -266,14 +322,41 @@ def _de_minimis(book, good, failing, unlisted, failing_value, limit, costs, line
     return False
 
 
-def assess(book, good_text, materials, costs, unlisted=0.0):
+def item_lookup(book):
+    """item -> frozenset of its US lines, read once per item."""
+    cache = {}
+
+    def lines(item):
+        if item not in cache:
+            found = book.origin_items(item=item)
+            cache[item] = found[0].lines if found else frozenset()
+        return cache[item]
+    return lines
+
+
+def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=()):
     """Assessment of a good under the USMCA rule of its code. materials: [Material], non-originating;
-    unlisted: dollars of non-originating materials given no code."""
+    unlisted: dollars of non-originating materials given no code; accumulated: [Material] the caller counted
+    as originating under Article 4.11 (left out of materials and of the costs' VNM already).
+
+    When Section C lists the good's US line under a Party-specific tariff item that has a rule, that rule is
+    applied instead of the subheading's (Annex 4-B, Section A(c))."""
     good = read_code(good_text, "the good's code")
-    rules = book.origin_rules(good)
-    results = [RuleResult(rule, [assess_alternative(book, rule, a, good, materials, unlisted, costs)
+    item_rows = book.origin_item_rules(good)
+    applying = [(rule, partial) for rule, applies, partial in item_rows if applies]
+    item, partial = None, False
+    if applying:
+        rules = [rule for rule, _ in applying]
+        partial = any(p for _, p in applying)
+        item = next(iter(book.origin_items(item=rules[0].first)), None)
+    else:
+        rules = book.origin_rules(good)
+    lines = item_lookup(book)
+    results = [RuleResult(rule, [assess_alternative(book, rule, a, good, materials, unlisted, costs, lines, item)
                                  for a in rule.alternatives]) for rule in rules]
-    return Assessment(good, results, book.origin_item_rules(good), materials, unlisted)
+    quoted = [rule for rule, applies, _ in item_rows if not applies]
+    return Assessment(good, results, quoted, materials, unlisted, item=item, items=book.origin_items(code=good),
+                      accumulated=list(accumulated), partial=partial)
 
 
 def figure(amount):

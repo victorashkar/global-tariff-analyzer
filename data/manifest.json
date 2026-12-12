@@ -545,13 +545,16 @@
  },
  "usmca": {
   "files": [
-   "data/usmca/chapter4_annexes.txt"
+   "data/usmca/chapter4_annexes.txt",
+   "data/usmca/annex_4b_section_c.txt",
+   "data/usmca/articles_4_11_4_12.txt"
   ],
   "gaps": 178,
+  "items": 140,
   "licence": "US government work",
   "records": 1037,
   "retrieved": "2026-12-10",
-  "source": "USMCA Chapter 4 (Rules of Origin), Annex 4-A and Annex 4-B Sections A and B, USTR",
+  "source": "USMCA Chapter 4 (Rules of Origin), Annex 4-A, Annex 4-B Sections A, B and C, and Articles 4.11 and 4.12, USTR",
   "url": "https://ustr.gov/sites/default/files/files/agreements/FTA/USMCA/Text/04%20Rules%20of%20Origin.pdf"
  },
  "wits": {

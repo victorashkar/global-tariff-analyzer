@@ -4,7 +4,8 @@ and value content where the rule asks for it)."""
 from flask import Blueprint, Response, render_template, request
 
 from .. import charts
-from ..customs import tariff_shift
+from ..customs import origin_workbook, tariff_shift
+from ..customs.workbook import MIMETYPE
 from ..customs.regional_value import AGREEMENTS, METHODS, ContentError, Costs, qualify
 from .csvfile import csv_response
 from .inputs import read_number
@@ -13,12 +14,19 @@ MAX_AMOUNT = 1e12
 EXAMPLE = {"agreement": "KORUS", "value": "10000", "non_originating": "4000", "originating": "3000",
            "total_cost": "9000", "excluded_costs": "1000"}
 FIGURES = {"value": "Value of the good (adjusted or transaction value)",
-           "non_originating": "Non-originating materials (VNM), unknown origin included",
+           "non_originating": "Non-originating materials (VNM), unknown origin included, before accumulation",
            "originating": "Originating materials (VOM)", "total_cost": "Producer's total cost, for net cost",
            "excluded_costs": "Of which promotion, royalties, shipping, non-allowable interest"}
 # An invented good, worked by hand in docs/HOW_IT_WORKS.md: a boiler part of 8402.90 made in Mexico.
 SHIFT_EXAMPLE = {"agreement": "USMCA", "hts": "8402.90", "value": "10000", "total_cost": "9000", "excluded_costs": "1000",
                  "materials": "7308.90, 3000, steel structure\n8402.90, 900, boiler part"}
+# An invented good under a Party-specific tariff item, worked by hand in docs/HOW_IT_WORKS.md: an electric rider-type
+# fork-lift truck of US line 8427.10.40 (tariff item 8427.10.aa) made in Mexico, with a mast made in the United States.
+ITEM_EXAMPLE = {"agreement": "USMCA", "hts": "8427.10.40", "value": "30000", "total_cost": "27000",
+                "excluded_costs": "1500",
+                "materials": "8501.52.80, 2400, traction motor\n8431.20.00, 3000, mast assembly, US\n"
+                             "8507.60.00, 6000, lithium-ion battery\n7325.99.10, 1200, cast iron counterweight\n"
+                             "4012.90.10, 600, solid tyres"}
 VERDICTS = {"meets": "meets", "fails": "does not meet", "unchecked": "meets, if the conditions below hold,",
             "unread": "cannot be decided here for", "depends": "may or may not meet, depending on which goods of the code it is,"}
 
@@ -28,10 +36,13 @@ def field_name(method):
 
 
 def read(args):
-    """(agreement code, Costs, thresholds, materials, unlisted dollars). ValueError carries a message for the page.
+    """(agreement code, Costs, thresholds, materials, unlisted dollars, accumulated materials). ValueError carries
+    a message for the page.
 
     When materials are listed with their codes, the non-originating materials (VNM) default to their sum; a
-    larger VNM leaves the difference without a code, a smaller one is refused."""
+    larger VNM leaves the difference without a code, a smaller one is refused. With accumulation (USMCA Article
+    4.11, the box `accumulate`), a material marked CA, MX or US counts as originating: its value leaves VNM and
+    joins VOM, and it is not tested for the change of classification."""
     code = args.get("agreement", "")
     if code not in AGREEMENTS:
         raise ValueError("Choose one of the agreements: %s." % ", ".join(AGREEMENTS))
@@ -46,23 +57,31 @@ def read(args):
     elif vnm < listed - 0.005:
         raise ValueError("The materials listed add up to %s, more than the non-originating materials (VNM) "
                          "of %s." % (tariff_shift.figure(listed), tariff_shift.figure(vnm)))
-    costs = Costs(amounts["value"], vnm, amounts["originating"] or 0.0,
+    unlisted = max(vnm - listed, 0.0)
+    accumulated = [m for m in materials if m.party] if code == "USMCA" and accumulating(args) else []
+    moved = sum(m.value for m in accumulated)
+    costs = Costs(amounts["value"], vnm - moved, (amounts["originating"] or 0.0) + moved,
                   amounts["total_cost"], amounts["excluded_costs"] or 0.0)
     thresholds = {method: read_number(args.get(field_name(method)), "%s threshold" % method, 0, 100, default)
                   for method, default in AGREEMENTS[code].thresholds.items()}
-    return code, costs, thresholds, materials, max(vnm - listed, 0.0)
+    tested = [m for m in materials if m not in accumulated]
+    return code, costs, thresholds, tested, unlisted, accumulated
+
+
+def accumulating(args):
+    return args.get("accumulate", "") in ("1", "on", "yes")
 
 
 def assess(args, store=None):
     """Everything the page and the export show, or {"problem": message}."""
     try:
-        code, costs, thresholds, materials, unlisted = read(args)
+        code, costs, thresholds, materials, unlisted, accumulated = read(args)
         shift, shift_note = None, ""
         if args.get("hts", "").strip():
             if code != "USMCA":
                 shift_note = "Product-specific rules are stored for USMCA only; the code was not used."
             elif store is not None:
-                shift = tariff_shift.assess(store.book, args["hts"], materials, costs, unlisted)
+                shift = tariff_shift.assess(store.book, args["hts"], materials, costs, unlisted, accumulated)
         elif materials:
             shift_note = "Enter the good's HTS code to test the materials against the rule of origin of that code."
     except (ValueError, ContentError) as exc:
@@ -70,7 +89,8 @@ def assess(args, store=None):
     tests, skipped = qualify(costs, thresholds)
     return {"problem": None, "code": code, "agreement": AGREEMENTS[code], "costs": costs, "tests": tests,
             "skipped": skipped, "passing": [t.score.method for t in tests if t.passes], "shift": shift,
-            "shift_note": shift_note, "materials": materials, "unlisted": unlisted}
+            "shift_note": shift_note, "materials": materials, "unlisted": unlisted, "accumulated": accumulated,
+            "accumulate": accumulating(args), "marked": [m for m in materials if m.party]}
 
 
 def shift_rows(result):
@@ -100,10 +120,13 @@ def origin_pages(store=None):
         chart = "" if result["problem"] else charts.paired_bars(
             "Regional value content and the threshold of each method",
             [(t.score.method, t.score.content, t.threshold) for t in result["tests"]], ("content", "threshold"))
-        invented = example or request.args.to_dict() == SHIFT_EXAMPLE
+        given = request.args.to_dict()
+        given.pop("accumulate", None)
+        invented = example or given in (SHIFT_EXAMPLE, ITEM_EXAMPLE)
         return render_template("origin.html", result=result, args=args, example=invented, agreements=AGREEMENTS,
                                methods=METHODS, figures=FIGURES, field_name=field_name, chart=chart,
-                               shift_example=SHIFT_EXAMPLE, verdicts=VERDICTS, dotted=tariff_shift.dotted,
+                               shift_example=SHIFT_EXAMPLE, item_example=ITEM_EXAMPLE, parties=tariff_shift.PARTIES,
+                               verdicts=VERDICTS, dotted=tariff_shift.dotted,
                                rules_source=store.origin_rules_citation() if store else None)
 
     @pages.get("/export/origin.csv")
@@ -119,5 +142,17 @@ def origin_pages(store=None):
         return csv_response("regional_value_content.csv", [
             "agreement", "method", "formula", "content_percent", "threshold_percent", "passes",
             "material_counted", "margin_usd", "findings"], rows)
+
+    @pages.get("/export/origin.xlsx")
+    def export_workbook():
+        result = assess(request.args, store)
+        if result["problem"]:
+            return Response(result["problem"], status=400, mimetype="text/plain")
+        if not result["shift"]:
+            return Response("The origin workbook is for a USMCA good with its HTS code: choose USMCA and enter the "
+                            "good's code.", status=400, mimetype="text/plain")
+        name = "usmca_origin_%s.xlsx" % result["shift"].good
+        return Response(origin_workbook.origin_workbook(store, result), mimetype=MIMETYPE,
+                        headers={"Content-Disposition": 'attachment; filename="%s"' % name})
 
     return pages

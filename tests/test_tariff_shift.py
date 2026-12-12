@@ -176,7 +176,9 @@ def test_textile_goods_get_no_de_minimis_by_value(store):
 def test_a_rule_on_a_subheading_wins_over_its_heading_range(store):
     # 1901.10 has its own rule (from any other chapter) beside its tariff item 1901.10.aa.
     (rule,) = store.book.origin_rules("1901.10.00")
-    assert rule.printed == "1901.10" and [r.printed for r in store.book.origin_item_rules("190110")] == ["1901.10.aa"]
+    assert rule.printed == "1901.10"
+    # Given with 6 digits, the good may or may not be the item: its rule is listed, not applied.
+    assert [(r.printed, applies) for r, applies, _ in store.book.origin_item_rules("190110")] == [("1901.10.aa", False)]
 
 
 def test_every_annex_4a_quote_is_in_the_stored_annex():

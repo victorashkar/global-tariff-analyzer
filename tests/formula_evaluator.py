@@ -1,9 +1,10 @@
 """A small evaluator for the Excel formulas the workbook export writes, so that tests can work them out
 without Excel or LibreOffice.
 
-It reads cells, ranges (A1:B9, whole columns A:A, on another sheet as 'Chapter 99'!A:A), defined names,
-numbers, text, the operators + - * / & = <> < > <= >= and unary minus, and the functions SUM, SUMIF, MIN,
-MAX, ROUND, INT, IF, AND, OR, NOT, ISNUMBER, and INDEX with an exact MATCH. ROUND rounds halves away from zero,
+It reads cells, ranges (A1:B9, whole columns A:A, on another sheet as 'Chapter 99'!A:A), defined names (of a cell
+or of a range),
+numbers, text, the operators + - * / & = <> < > <= >= and unary minus, and the functions SUM, SUMIF, COUNTIF
+(an exact criterion), MIN, MAX, ROUND, INT, IF, AND, OR, NOT, ISNUMBER, LEFT, LEN, and INDEX with an exact MATCH. ROUND rounds halves away from zero,
 as Excel does. Anything else raises, so a formula the evaluator does not know cannot pass by accident.
 """
 import math
@@ -165,7 +166,10 @@ class Evaluator:
                 return value.upper() == "TRUE"
             if value not in self.names:
                 raise FormulaError("unknown name %r" % value)
-            return self.value(*self.names[value])
+            sheet, ref = self.names[value]
+            if ":" in ref:                          # a name for a range, such as Item_842710aa
+                return self.reference("'%s'!%s" % (sheet, ref))
+            return self.value(sheet, ref)
         if kind == "function":
             return self.call(value)
         if value == "(":
@@ -263,6 +267,14 @@ class Evaluator:
             criterion = scalar(criterion)
             return sum(number(self.value(*cell)) for test, cell in zip(where.cells, totals.cells)
                        if self.value(*test) is not None and compare("=", self.value(*test), criterion))
+        if name == "COUNTIF":
+            where, criterion = args[0], scalar(args[1])
+            return float(sum(1 for cell in where.cells if self.value(*cell) is not None
+                             and compare("=", text(self.value(*cell)), text(criterion))))
+        if name == "LEFT":
+            return text(scalar(args[0]))[:int(number(scalar(args[1]))) if len(args) > 1 else 1]
+        if name == "LEN":
+            return float(len(text(scalar(args[0]))))
         if name == "MATCH":
             wanted, where, how = scalar(args[0]), args[1], number(scalar(args[2]))
             if how != 0:
