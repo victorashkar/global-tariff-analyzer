@@ -206,6 +206,24 @@ CREATE TABLE origin_code (
 );
 CREATE INDEX origin_code_rule ON origin_code (rule_id, position);
 
+-- Annex 4-B, Section C: which 8-digit lines of each Party's schedule (HS 2012) a Party-specific tariff item of
+-- the rules stands for, as read by tariffatlas/sources/usmca.py (parse_section_c). Section A(a) of the annex
+-- sends the letters (1901.10.aa) to this table, and A(c) gives the item's rule precedence over its subheading's.
+CREATE TABLE origin_item (
+    item         TEXT PRIMARY KEY,          -- digits and letters: 190110aa
+    printed      TEXT NOT NULL,             -- 1901.10.aa
+    description  TEXT NOT NULL              -- the table's words, with the headings above them
+);
+
+CREATE TABLE origin_item_line (
+    item     TEXT NOT NULL REFERENCES origin_item (item),
+    party    TEXT NOT NULL,                 -- canada, usa or mexico
+    line     TEXT NOT NULL,                 -- 8 digits; '' for an entry "see 8414.80.aa"
+    printed  TEXT NOT NULL,                 -- as the table prints it: 1901.10.05, or see 8414.80.aa
+    partial  INTEGER NOT NULL               -- 1 for a line marked "ex.": only part of it is the item
+);
+CREATE INDEX origin_item_line_party ON origin_item_line (party, line);
+
 -- Annex 4-A: the non-originating materials de minimis (Article 4.12) cannot save, by the good they go into.
 -- Typed in from the annex (usmca_de_minimis.sql); each row quotes the subparagraph it comes from.
 -- An empty material range means any material; same_subheading = 1 limits the row to a material classified

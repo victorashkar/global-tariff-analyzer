@@ -207,6 +207,28 @@ class OriginRule:
         return dotted(self.first) + ("" if self.last == self.first else "-" + dotted(self.last))
 
 
+@dataclass(frozen=True)
+class ItemLine:
+    """A US 8-digit line the table of Annex 4-B Section C gives a Party-specific tariff item."""
+    line: str                   # digits
+    printed: str
+    partial: bool               # marked "ex.": only part of the line is the item
+    in_schedule: bool           # still a line of the stored schedule (the table is in HS 2012)
+
+
+@dataclass(frozen=True)
+class PartyItem:
+    """A Party-specific tariff item of Annex 4-B (1901.10.aa) and its US lines."""
+    item: str                   # 190110aa
+    printed: str
+    description: str
+    us_lines: list
+
+    @property
+    def lines(self):
+        return frozenset(l.line for l in self.us_lines if l.line)
+
+
 class TariffBook:
     """Lines of the schedule and their special-program rates, with the release they came from."""
 
@@ -397,8 +419,36 @@ class TariffBook:
         return [self._origin_rule(row) for row in self._rows("origin_rules_for_code.sql", code=digits(code))]
 
     def origin_item_rules(self, code):
-        """[OriginRule] printed for Party-specific tariff items of the code's subheading."""
-        return [self._origin_rule(row) for row in self._rows("origin_item_rules.sql", code=digits(code))]
+        """[(OriginRule, applies, partial)] printed for Party-specific tariff items of the code's subheading;
+        applies is True when Section C lists the code's US 8-digit line under the item (see origin_item_rules.sql)."""
+        return [(self._origin_rule(row[:11]), bool(row[11]), bool(row[12]))
+                for row in self._rows("origin_item_rules.sql", code=digits(code))]
+
+    def add_origin_items(self, items):
+        """items from sources.usmca.parse_section_c."""
+        with self.lock, self.connection:
+            self.connection.executemany("INSERT INTO origin_item VALUES (?, ?, ?)",
+                                        [(i["code"], i["printed"], i["description"]) for i in items])
+            self.connection.executemany(
+                "INSERT INTO origin_item_line VALUES (?, ?, ?, ?, ?)",
+                [(i["code"], party, line["line"], line["printed"], int(line["partial"]))
+                 for i in items for party in ("canada", "usa", "mexico") for line in i[party]])
+
+    def origin_items(self, code="", item=""):
+        """[PartyItem] of the code's subheading, or the one item named (digits and letters, '732190aa')."""
+        out = {}
+        for key, printed, description, line, line_printed, partial, in_schedule in self._rows(
+                "origin_items.sql", code=digits(code), item=item):
+            entry = out.setdefault(key, PartyItem(key, printed, description, []))
+            entry.us_lines.append(ItemLine(line, line_printed, bool(partial), bool(in_schedule)))
+        return list(out.values())
+
+    def origin_item_lines(self, item):
+        """[(party, line, printed, partial)] of one item, Canada, then the United States, then Mexico."""
+        return [row[1:] for row in self._rows("origin_item_lines.sql", item=item)]
+
+    def origin_item_counts(self):
+        return dict(zip(("items", "us_lines", "us_lines_renumbered"), self._rows("origin_item_counts.sql")[0]))
 
     def de_minimis_exceptions(self, material, good):
         """[(letter, quote)] of Annex 4-A that keep de minimis from saving this material in this good."""
