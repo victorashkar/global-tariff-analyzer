@@ -109,7 +109,8 @@ def _deposit_sheet(sheet, store, entry):
         if not case or case in ranges:
             continue
         rates, others = deposits.choices(store.book, case)
-        lines = [(r.label, r.exporter, r.producer, r.rate, "%s %s" % (
+        lines = [(r.label, r.exporter, r.producer, r.rate, "%s%s %s" % (
+                  "not examined one by one, named in the appendix of " if r.kind == "appendix" else "",
                   "review results" if r.segment == "review" else "order or determination", r.document_number),
                   r.document_date, " to ".join(p for p in (r.period_start, r.period_end) if p), r.url)
                  for r in rates if r.unit == "percent"]
@@ -131,8 +132,10 @@ def _deposit_sheet(sheet, store, entry):
                 _text(sheet.cell(row, col), value).font = PLAIN
             row += 1
         ranges[case] = "'%s'!$D$%d:$D$%d" % (DEPOSIT_SHEET, first, row - 1)
-    note = sheet.cell(row + 1, 1, "Each company's rate is from the newest stored notice that names it; a producer or "
-                                  "exporter not listed pays the rate for all others. Rates per kilogram are left out.")
+    note = sheet.cell(row + 1, 1, "Each company's rate is from the newest stored notice that names it, in its rate "
+                                  "table or in its appendix of companies not examined one by one (those pay the rate "
+                                  "the review set for them); a producer or exporter not listed pays the rate for all "
+                                  "others. Rates per kilogram are left out.")
     note.font = PLAIN
     for col, width in enumerate((30, 11, 15, 60, 40, 30, 12, 40, 11, 24, 60)):
         sheet.column_dimensions[get_column_letter(col + 1)].width = width

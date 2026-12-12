@@ -64,3 +64,30 @@ def test_a_typed_rate_stays_a_typed_rate_in_the_workbook(store):
     sheet = Evaluator(book)
     assert named(book, "Antidumping_company").value in (None, "")
     assert sheet.name("Antidumping_deposit") == result.part("deposit") == 12500.00
+
+
+ABSOLUTE = "Absolute Lumber Products Ltd."
+
+
+def test_a_company_named_only_in_an_appendix_gets_its_review_rate_in_the_workbook(store):
+    """$100,000 of lumber exported by Absolute Lumber Products, FOB, by land. Neither 2024 review examined it; item 4
+    of the antidumping appendix (2026-21296, rate for non-selected companies 10.64%) and item 5 of the countervailing
+    appendix (2026-23520, 14.08%) name it. Deposits: 10.64% x 100,000 = $10,640.00 and 14.08% x 100,000 =
+    $14,080.00. Before the appendix was read a broker had to choose All others, 6.04%: $6,040.00, $4,600.00 short."""
+    result = batch.assess_text(store, dict(QUERY, antidumping_case="A-122-857", countervailing_case="C-122-858",
+                                           antidumping_company=ABSOLUTE, countervailing_company=ABSOLUTE))
+    assert [s.amount for s in result.steps if s.part == "deposit"] == [10640.00, 14080.00]
+    book = load_workbook(io.BytesIO(workbook.shipment_workbook(store, result)))
+    rates = book["Deposit rates"]
+    rows = {(rates.cell(r, 2).value, rates.cell(r, 4).value): r for r in range(2, rates.max_row + 1)}
+    row = rows[("A-122-857", ABSOLUTE)]
+    assert rates.cell(row, 7).value == pytest.approx(0.1064)
+    assert rates.cell(row, 8).value == "not examined one by one, named in the appendix of review results 2026-21296"
+    assert named(book, "Antidumping_company").value == ABSOLUTE
+    sheet = Evaluator(book)
+    assert sheet.name("Antidumping_rate") == pytest.approx(0.1064)
+    assert sheet.name("Antidumping_deposit") == 10640.00
+    assert sheet.name("Countervailing_deposit") == 14080.00
+    assert sheet.name("Owed") == pytest.approx(result.owed, abs=1e-9)
+    sheet.set_name("Antidumping_company", "All others")
+    assert sheet.name("Antidumping_deposit") == 6040.00

@@ -361,3 +361,14 @@ def test_the_remaining_gaps_each_keep_a_reason():
     assert all(g["reason"].strip() for g in gaps)
     suspended = [g["case_number"] for g in gaps if "suspended by an agreement" in g["reason"]]
     assert "A-201-845" in suspended                 # sugar from Mexico, under a suspension agreement
+
+
+def test_the_worksheet_offers_a_company_named_in_an_appendix_and_charges_its_rate(browser):
+    """Absolute Lumber Products is in the antidumping appendix of 2026-21296 (10.64%): $10,640.00 on $100,000."""
+    html = browser.text("/shipment?" + __import__("urllib.parse").parse.urlencode(QUERY))
+    assert ('<option value="Absolute Lumber Products Ltd.">Absolute Lumber Products Ltd.: 10.64% (not examined, named '
+            'in the appendix of the review of 2026-10-19)</option>') in html
+    text = page_text(browser, antidumping_company="Absolute Lumber Products Ltd.")
+    assert "Antidumping duty cash deposit, case A-122-857 10.64% of $100,000" in text
+    assert "$10,640.00" in text
+    assert "its appendix lists this company among them" in text

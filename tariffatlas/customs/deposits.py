@@ -43,6 +43,8 @@ class Pick:
     document_title: str = ""
     document_date: str = ""
     url: str = ""
+    kind: str = ""              # the row's kind: company, or appendix (named in a review's list of companies not
+                                # examined one by one, at that review's rate for them); '' for a fall-back
 
     @property
     def usable(self):
@@ -110,7 +112,7 @@ def find(book, case_number, company):
                         "if %s is listed in that notice, that rate applies instead." % (
                             later[0].document_date, later[0].rate, row.exporter))
             return Pick(case_number, company, row.rate, row.unit, row.label, False, why,
-                        row.document_number, row.document_title, row.document_date, row.url)
+                        row.document_number, row.document_title, row.document_date, row.url, row.kind)
     others = book.all_others(case_number)
     lead = ("The" if exporter.casefold() == ALL_OTHERS.casefold() else
             "No company-specific rate is stored for %s%s under %s, so the" % (
