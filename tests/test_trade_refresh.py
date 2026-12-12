@@ -24,6 +24,7 @@ CANADA = [{"partner": "CAN", "year": "2023", "hs6": "010121", "value_usd": "3798
           {"partner": "CAN", "year": "2023", "hs6": "070999", "value_usd": "8301967", "net_wgt_kg": "4157228",
            "qty": "4157228", "qty_unit_code": "8"}]
 THROTTLED = "https://comtradeapi.un.org/... could not be read (HTTP 429)"
+REFUSED_EVERY_RETRY = "; the preview refused every retry of the run (it throttles calls from one machine)"
 
 
 def rows(path):
@@ -149,7 +150,7 @@ def test_without_airflow_every_partner_is_tried_and_the_failures_become_gaps(dat
         {"partner": "CAN", "partner_code": "124", "year": "2023", "chapter99_usd": "6702042016", "reason": ""}]
     assert rows(data / "comtrade" / "us_imports_hs6.csv") == CANADA
     assert rows(data / "comtrade" / "gaps.csv") == [
-        {"partner": "MEX", "partner_code": "484", "reason": THROTTLED},
+        {"partner": "MEX", "partner_code": "484", "reason": THROTTLED + REFUSED_EVERY_RETRY},
         {"partner": "VIR", "partner_code": "", "reason": "Comtrade's reference list has no current partner code for VIR"}]
     assert (entry["partners_asked"], entry["partners"], entry["gaps"], entry["records"], entry["codes_asked"]) == \
         (3, ["CAN"], 2, 2, 2)
@@ -292,10 +293,13 @@ def test_chapter_99_explains_part_of_each_gap_and_only_the_rest_is_flagged(tmp_p
     report = {r["partner"]: r for r in trade_refresh.coverage_report(data)}
     picked = {iso3: (r["share"], r["chapter99_usd"], r["chapter99_share_of_gap"], r["share_with_chapter99"],
                      r["flagged"], r["note"]) for iso3, r in report.items()}
-    assert picked == {"AAA": ("0.8500", "120", "0.8000", "0.9700", "no", ""),
-                      "BBB": ("0.8800", "30", "0.2500", "0.9100", "yes", ""),
+    assert picked == {"AAA": ("0.8500", "120", "0.8000", "0.9700", "no",
+                              "chapter 99 explains 80.0% of the gap; the 3.00% left is within 5%"),
+                      "BBB": ("0.8800", "30", "0.2500", "0.9100", "yes",
+                              "9.00% below the IMF total after chapter 99: part of the trade is unexplained"),
                       "CCC": ("1.0400", "5", "", "1.0450", "no", "the codes already reach the IMF total"),
-                      "DDD": ("0.9000", "300", "1.0000", "1.2000", "yes", "")}
+                      "DDD": ("0.9000", "300", "1.0000", "1.2000", "yes",
+                              "20.00% above the IMF total with chapter 99: nothing is missing; Comtrade and the IMF differ")}
 
 
 def test_a_refusal_stops_the_chapter_99_loop_and_the_retry_asks_from_the_refused_partner_on(data, tmp_path,
@@ -331,3 +335,17 @@ def test_partners_are_chosen_in_import_order_from_the_environment():
         trade_refresh.choose(asked, imports, {"TRADE_TOP_N": "0"})
     with pytest.raises(ValueError, match="XXX"):
         trade_refresh.choose(asked, imports, {"TRADE_PARTNERS": "AAA,XXX"})
+
+
+def test_a_gap_reason_names_the_batch_instead_of_quoting_its_address():
+    """A refused batch of three codes: the address (which lists every code) becomes its first and last code, and the
+    HTTP 403 is named as the throttle. A chapter 99 call is named as such; a message without an address is kept."""
+    address = comtrade.url(533, 2023, ["010121", "010129", "071334"])
+    assert trade_refresh.plain_reason(address + " could not be read (HTTP 403)") == (
+        "Comtrade's answer for the batch of 3 codes 010121 to 071334 could not be read (HTTP 403)"
+        + REFUSED_EVERY_RETRY)
+    assert trade_refresh.plain_reason(comtrade.url(533, 2023, ["99"]) + " could not be read (HTTP 429)") == (
+        "Comtrade's answer for chapter 99 could not be read (HTTP 429)" + REFUSED_EVERY_RETRY)
+    no_code = "Comtrade's reference list has no current partner code for VIR"
+    assert trade_refresh.plain_reason(no_code) == no_code
+

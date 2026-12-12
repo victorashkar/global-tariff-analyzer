@@ -19,6 +19,7 @@ import csv
 import datetime
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -65,6 +66,22 @@ class Unusable(http.FetchError):
 
 def is_throttle(message):
     return any(sign in message for sign in ("429", "403", "quota"))
+
+
+def plain_reason(message):
+    """A gap's reason in a line a reader can take in: the Comtrade address (thousands of characters, since it lists
+    every code of the batch) becomes the batch's first and last code, and a throttle is named as such. A partner whose
+    last try was refused this way is one Comtrade turned away for as long as the run kept asking, not one without
+    trade; any other message is kept as it is."""
+    found = re.search(r"https?://\S*?cmdCode=([0-9,]+)\S*", message)
+    if found:
+        codes = found.group(1).split(",")
+        batch = ("chapter %s" % codes[0] if codes == [comtrade.UNSPECIFIED] else
+                 "the batch of %d codes %s to %s" % (len(codes), codes[0], codes[-1]))
+        message = message.replace(found.group(0), "Comtrade's answer for " + batch)
+    if is_throttle(message):
+        message += "; the preview refused every retry of the run (it throttles calls from one machine)"
+    return message
 
 
 def settings(environ, root):
@@ -196,6 +213,28 @@ def gap_explained(codes_usd, imf_usd, chapter99_usd, tolerance=TOLERANCE):
     return part, whole, abs(whole - 1) > tolerance
 
 
+def explain(share, part, whole, flagged, tolerance=TOLERANCE):
+    """The report's note for a partner with a chapter 99 figure: which of three cases it is.
+
+    Below the IMF total after chapter 99 (flagged): part of the trade is unexplained, the case worth a new fetch.
+    Above it (flagged): Comtrade records more than the IMF, so nothing is missing from the download; the two
+    publications differ. Not flagged: chapter 99 closed the gap the codes left, or there was none to close."""
+    if flagged:
+        if whole < 1:
+            return ("%.2f%% below the IMF total after chapter 99: part of the trade is unexplained"
+                    % ((1 - whole) * 100))
+        return ("%.2f%% above the IMF total with chapter 99: nothing is missing; Comtrade and the IMF differ"
+                % ((whole - 1) * 100))
+    if part is None:
+        return "the codes already reach the IMF total"
+    if abs(share - 1) <= tolerance:
+        return ""
+    if part < 1:
+        return "chapter 99 explains %.1f%% of the gap; the %.2f%% left is within %d%%" % (
+            part * 100, (1 - whole) * 100, round(tolerance * 100))
+    return "chapter 99 closes the gap the codes leave"
+
+
 def coverage_report(data, year=YEAR, rank_year=RANK_YEAR, tolerance=TOLERANCE):
     """Write data/comtrade/coverage_report.csv and return its rows: for each partner in us_imports_hs6.csv, the
     dollars its Comtrade codes add up to over the IMF's figure for US imports from it in the same year.
@@ -234,8 +273,7 @@ def coverage_report(data, year=YEAR, rank_year=RANK_YEAR, tolerance=TOLERANCE):
             part, whole, flagged = gap_explained(trade[iso3], total, extra, tolerance)
             row.update(chapter99_share_of_gap="%.4f" % part if part is not None else "",
                        share_with_chapter99="%.4f" % whole, flagged="yes" if flagged else "no")
-            if part is None:
-                notes.append("the codes already reach the IMF total")
+            notes.append(explain(share, part, whole, flagged, tolerance))
         row["note"] = "; ".join(notes)
         out.append(row)
     _write(data / "comtrade" / "coverage_report.csv", out, REPORT_FIELDS)
@@ -288,7 +326,7 @@ def merge(data, asked, year=YEAR):
         path, note = folder / ("%s.csv" % iso3), _note(data, iso3)
         own = _read(path) if path.exists() else None
         if own is None or any(int(r["year"]) != year for r in own):
-            reason = (note.read_text(encoding="utf-8").strip() if note.exists()
+            reason = (plain_reason(note.read_text(encoding="utf-8").strip()) if note.exists()
                       else "not fetched yet" if own is None else "the stored answer is for another year")
             gaps.append({"partner": iso3, "partner_code": code or "", "reason": reason})
             continue
