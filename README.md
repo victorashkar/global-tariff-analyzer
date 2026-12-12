@@ -755,14 +755,15 @@ that sold the US at least $5 billion in 2024:
 
 | Measure | Result |
 |---|---|
-| Model: all US imports | -7.31% |
+| Model: all US imports | -6.66% |
 | Record: all US imports, 2024 to 2025 | +4.54% |
-| Rank correlation (Spearman) of predicted and recorded % change | -0.143 (p = 0.28) |
+| Rank correlation (Spearman) of predicted and recorded % change | -0.148 (p = 0.27) |
 | Origins that gained or lost share as the model said | 30 of 58 |
 | The same, guessing that every origin loses share | 36 of 58 |
-| Largest misses, predicted vs recorded | Australia -12.0% vs +74.5%, Taiwan -1.8% vs +73.2%, Switzerland -5.5% vs +66.8%, Thailand -12.3% vs +44.2% |
+| Largest misses, predicted vs recorded | Australia -12.7% vs +74.5%, Taiwan -2.2% vs +73.2%, Switzerland -5.9% vs +66.8%, Thailand -12.8% vs +44.2% |
 
-These figures use covered shares for 84 partners. The three added last (Angola, Bahrain and Malta) sold the US less
+These figures use covered shares for 84 partners and, for Canada and Mexico, the share of each group's trade off
+note 52's lists claimed under USMCA in place of half; with half they were -7.31%, -0.143 (p = 0.28) and 30 of 58. The three added last (Angola, Bahrain and Malta) sold the US less
 than $5 billion each, so they change only the model's total for all imports (-7.32% with 81). With the 40 largest alone they were -7.54%, +0.219 (p = 0.10)
 and 36 of 58; with nine partners, -8.32%, +0.147 (p = 0.27) and 33 of 58; before the covered shares reached this
 model and Taiwan joined it, -10.03%, -0.018 (p = 0.90) and 32 of 57. Reading the lists for 41 more partners turned
@@ -1079,7 +1080,7 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   figures are left without a stated reason. Keeping fetching apart from parsing let every parser be tested offline on
   stored copies.
 - **A model that is right on paper can still be wrong about the year.** The every-origin diversion model passes its
-  hand-worked tests, yet its ranking of 58 origins has a rank correlation of -0.143 (p = 0.28) with what the IMF
+  hand-worked tests, yet its ranking of 58 origins has a rank correlation of -0.148 (p = 0.27) with what the IMF
   recorded for 2024 to 2025, and it gets 30 of 58 directions right, fewer than "every origin loses share" (36). The reason was the
   input, not the formula: today's duties are not the duties that shaped 2025. I now check which period a model's
   inputs describe before reading its output.

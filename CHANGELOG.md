@@ -9,6 +9,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   months used; their CSV exports carry the share and the months. Canada's CES loss on its diversion page falls from
   $25.68 billion to $12.62 billion and Mexico's from $40.88 billion to $23.96 billion; with every origin at once
   Canada goes from -$12.09 billion to +$0.84 billion and all US imports from -$231.75 billion to -$210.98 billion.
+  The model-against-record check moves from -7.31% and a rank correlation of -0.143 to -6.66% and -0.148.
 - The USMCA claims now run from April 2025 to October 2026 (Census's monthly files of 2026 were published after all),
   stored one file per month in `data/census/usmca_monthly/`; `scripts/refresh.py census` reads only months not stored
   yet. The nine months of 2025 add up exactly to the April-to-December file they replace. In dbt,

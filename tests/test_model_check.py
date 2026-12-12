@@ -71,16 +71,16 @@ def test_the_stored_data_gives_the_readme_figures(store):
     assert check["n"] == 58                         # Taiwan joined the every-origin model through its trade by code
     assert check["hits"] == 30                      # 84 partners on covered shares (81 with 99, 36 with 40, 33 with 9)
     assert sum(p["record_says_lost"] for p in check["pairs"]) == 36
-    assert round(check["spearman"], 3) == -0.143
-    assert round(check["p"], 2) == 0.28
-    assert round(check["model_pct"], 2) == -7.31 and round(check["record_pct"], 2) == 4.54
+    assert round(check["spearman"], 3) == -0.148    # -0.143 (p 0.28) and -7.31% with half the USMCA condition met
+    assert round(check["p"], 2) == 0.27
+    assert round(check["model_pct"], 2) == -6.66 and round(check["record_pct"], 2) == 4.54
 
 
 def test_the_results_script_prints_them():
     out = subprocess.run([sys.executable, str(ROOT / "scripts" / "results.py")], capture_output=True, text=True,
                          check=True).stdout
     assert "Gained or lost ground as the model said: 30 of 58" in out
-    assert "Spearman rank correlation, predicted vs recorded % change: -0.143 (p = 0.28)" in out
+    assert "Spearman rank correlation, predicted vs recorded % change: -0.148 (p = 0.27)" in out
     assert "Partners with trade by code: 119 (9 before); every-origin rows on covered shares: 84" in out
     assert "flagged beyond 5%: IRL 91.8%, CHE 91.3%, GBR 91.8%, SGP 84.3%, NLD 85.1%, AUS 88.1%, CRI 93.6%" in out
     assert "after Holm 0, after Benjamini-Hochberg 0" in out

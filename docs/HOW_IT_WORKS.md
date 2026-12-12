@@ -1033,15 +1033,17 @@ have no figure: they are inside the US customs area, so their goods are not impo
 - **Direction.** An origin "loses ground" when it does worse than all imports together, which is the same as losing
   share. Count the origins where the model and the record agree.
 
-The answer is no clear relation: a rank correlation of -0.143 (p = 0.28, within what chance gives), and 30 of
+The answer is no clear relation: a rank correlation of -0.148 (p = 0.27, within what chance gives), and 30 of
 58 directions right, fewer than the plain guess that every origin lost share (36). These use the covered shares of
-section 15 for 84 partners. (With 81, before Angola, Bahrain and Malta, which each sold the US less than $5
+section 15 for 84 partners and, for Canada and Mexico, the share claimed under USMCA of section 19. (With half the
+trade on the USMCA condition taken to meet it, as before, the correlation was -0.143 (p = 0.28) and the directions the
+same. With 81, before Angola, Bahrain and Malta, which each sold the US less than $5
 billion, the figures were the same. With the 40 largest alone the figures were +0.219 and 36 of 58; with nine partners,
 +0.147 and 33 of 58; before the covered shares reached the every-origin model, and before Taiwan joined it, -0.018
 and 32 of 57. The 41 partners added last turned ten origins the other way: the lists take out so much of the trade
 of Venezuela, Guyana, Nigeria and Iraq (crude oil, on the lists) and of Slovenia, Portugal, Honduras and Guatemala
 that the model has them falling less than all imports, yet all eight lost share; Argentina and Slovakia turned the
-right way. 36 - 8 + 2 = 30. None of the four figures is out of reach of chance.) Taiwan is the second-largest miss: the model has it losing 1.8%, because
+right way. 36 - 8 + 2 = 30. None of the four figures is out of reach of chance.) Taiwan is the second-largest miss: the model has it losing 2.2% (1.8% with half the USMCA condition met), because
 most of its machinery and electronics are on the lists, and it rose 73.2%. (Before its own ordinary rates of section 17 replaced the
 all-origin averages, the model had it losing 0.8% and all imports falling 8.31% instead of 8.32%.) The model is run on the duties in force now, and those are 10% or
 12.5% for nearly every origin, while the 2025 duties that moved trade (since ended) ranged from 10% to 50% by
