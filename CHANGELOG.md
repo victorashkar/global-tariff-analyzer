@@ -4,6 +4,17 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Every partner Comtrade has a code for is now stored: the last 65 it had refused (Ukraine, Kenya, Panama, Estonia,
+  Cyprus, Cuba and 59 more) are merged, so US imports by code cover 217 partners with trade (154,337 codes, was
+  145,199) and gaps.csv lists only the US Virgin Islands, which have no Comtrade code. A refused partner's reason now
+  names the batch and the throttle instead of quoting the whole address. Each partner's Comtrade chapter 99
+  ("commodities not specified") is stored, and the coverage report fills its chapter 99 columns and says in a note
+  whether chapter 99 closes a gap: it closes the gap of 34 of the 42 partners more than 5% short on their codes
+  (Singapore, Ireland, the Netherlands, Hong Kong ...), none is short after it, and the 57 still flagged are all
+  above the IMF total. Estonia and Cyprus move to their own covered shares (86 partners), which moves the
+  every-origin scenario's change in all imports from -$210.98 billion to -$210.97 billion; the model check is
+  unchanged (rank correlation -0.148, p = 0.27). The Databricks bundle and its Terraform twin take a partner list as
+  the job parameter's default, and docker compose caps dbt's DuckDB at 2,500 MB so the history step fits a 6 GB VM.
 - The country page offers five more product lists: drones of US note 43 (9903.08.21, 100 points on 16 codes;
   9903.08.22, 25 points on drones without thermal imaging), and, on a stated condition, parts certified for US truck
   production (9903.74.09), intermodal chassis and ship-to-shore cranes (both shown from 10 January 2027). A list on a

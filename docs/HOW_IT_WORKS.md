@@ -1077,7 +1077,8 @@ have no figure: they are inside the US customs area, so their goods are not impo
 
 The answer is no clear relation: a rank correlation of -0.148 (p = 0.27, within what chance gives), and 30 of
 58 directions right, fewer than the plain guess that every origin lost share (36). These use the covered shares of
-section 15 for 84 partners and, for Canada and Mexico, the share claimed under USMCA of section 19. (With half the
+section 15 for 86 partners (rerun on 12 December 2026 with the last 63 partners with trade: the same figures, since
+each of them sold the US less than $5 billion in 2024) and, for Canada and Mexico, the share claimed under USMCA of section 19. (With half the
 trade on the USMCA condition taken to meet it, as before, the correlation was -0.143 (p = 0.28) and the directions the
 same. With 81, before Angola, Bahrain and Malta, which each sold the US less than $5
 billion, the figures were the same. With the 40 largest alone the figures were +0.219 and 36 of 58; with nine partners,
@@ -1144,16 +1145,11 @@ flagged. By hand, from the stored files: Canada's 4,581 codes add up to $409,556
 $421,096,201,172, so 409.6 / 421.1 = 0.9726, 2.7% short; Germany's 4,215 codes add up to $152.7 billion of $159.7
 billion, 0.9563, 4.4% short. Neither is flagged.
 
-Seven of the 40 are flagged: Singapore (84.3%), the Netherlands (85.1%), Australia (88.1%), Switzerland (91.3%),
-the United Kingdom and Ireland (91.8% each) and Costa Rica (93.6%). The missing part has a reason, checked for
-Singapore with two more calls: Comtrade puts $6.70 billion of US imports from it in 2023 under its chapter 99,
-"commodities not specified according to kind", and $34.01 billion (the codes) plus $6.70 billion is its total of
-$40.71 billion. The US reports there the goods of its own chapters 98 and 99: US goods returned after repair or
-assembly abroad, and other special entries. No 6-digit code of chapters 1 to 97 asks for them, and no exemption
-list names them, so the covered share of those partners describes their ordinary goods only. The Netherlands has
-$6.58 billion there. Some shares are above 1 (Peru 104.7%, Cambodia 104.4%): Comtrade's total and the IMF's are
-not the same publication and need not agree to the dollar; the report shows by how much they differ rather than
-guessing why.
+On the codes alone, seven of the 40 would be flagged: Singapore (84.3%), the Netherlands (85.1%), Australia (88.1%),
+Switzerland (91.3%), the United Kingdom and Ireland (91.8% each) and Costa Rica (93.6%). The missing part has a
+reason, Comtrade's chapter 99 (next section), and once it is added none of the seven is flagged. Some shares are above
+1 (Peru 104.7%, Cambodia 104.4%): Comtrade's total and the IMF's are not the same publication and need not agree to
+the dollar; the report shows by how much they differ rather than guessing why.
 
 ### Chapter 99 of Comtrade: trade that is real but not classified
 
@@ -1191,7 +1187,30 @@ pass the IMF total there is no gap to explain and the column is blank.
 
 Singapore, from the stored files: codes $34,008,174,624, IMF $40,339,687,760, a gap of $6,331,513,136. Comtrade's
 chapter 99 for it is $6,702,042,016, more than the gap, so it explains all of it, and $40,710,216,640 / $40,339,687,760
-= 1.0092: within 5%, no longer flagged.
+= 1.0092: within 5%, not flagged.
+
+Australia is the case where chapter 99 explains only part (a test does this sum from the stored files): codes
+$14,061,321,262, IMF $15,955,150,097, a gap of $1,893,828,835. Chapter 99 holds $1,251,791,368, which is
+1,251,791,368 / 1,893,828,835 = 66.1% of the gap. The codes and chapter 99 together are $15,313,112,630, 0.9598 of
+the IMF total: 4.0% short, within 5%, so Australia is not flagged, and its note says that chapter 99 explains 66.1%
+of the gap and the 4.02% left is within 5%.
+
+**What the report says now (12 December 2026).** Every one of the 233 partners with a file has a chapter 99 figure
+(`data/comtrade/chapter99.csv`). Of the 217 with trade, the note of each row puts it in one of these cases:
+
+| Case | Partners | What it means for an analyst |
+|---|---|---|
+| The codes alone are within 5% (or already pass the IMF total) | 112 | nothing to explain |
+| More than 5% short on codes, and chapter 99 closes the gap | 34 (Singapore, the Netherlands, Ireland, Hong Kong ...) | not missing data: the goods are there, only unclassified |
+| Below the IMF total even with chapter 99 | 0 | the case that would mean a batch is missing; no partner is in it |
+| Above the IMF total by more than 5% with chapter 99 | 57 (Chile, Turkey, Peru, Fiji ...) | flagged, but nothing is missing: Comtrade counts more than the IMF does |
+| No IMF figure for 2023 | 14 (Andorra, the Cayman Islands ...) | cannot be judged |
+
+So the 42 partners whose codes fall more than 5% short were two different things: for 34, chapter 99 is the whole
+answer, and the other 8 (Panama, French Polynesia, Turkmenistan, Bhutan, Seychelles, South Sudan, Anguilla and
+Suriname) overshoot the IMF total once chapter 99 is added (Panama: 71.6% on codes, 105.0% with chapter 99). None
+is short after chapter 99, so the download is complete; what stays flagged is the two publications counting
+differently (the report does not guess why), and a reader can see that from the note without opening the data.
 
 **What the run gave.** `TRADE_TOP_N=40 docker compose up -d`, then the DAG triggered once, ran from 13:03 to 14:28
 (UTC) on 11 December 2026: 1 hour 24 minutes. The partners whose answers were already in the cache (the nine, and
@@ -1202,6 +1221,16 @@ try, one after the other from 14:05 to 14:27.
 Comtrade was asked 405 times: 357 answers kept in the cache volume and 48 refusals. All 40 came in; `gaps.csv`
 lists the other 194 partners, 193 "not fetched yet" and the US Virgin Islands with no Comtrade code. The stored
 trade by code went from 34,502 codes for nine partners to 100,922 for 40.
+
+**The last run (12 December 2026).** The run over every partner and its retries had left 66 partners in `gaps.csv`.
+Their answers had in fact come in during the long run started on 11 December at 22:04 UTC (between 00:36 and 11:15
+UTC the next day, after many refusals) and were in the cache volume, but had not been merged. The DAG was triggered
+at 13:52 UTC with `TRADE_PARTNERS` set to those 66: the 65 fetch tasks read their answers from the volume without a
+call in about a minute, `chapter_99` asked for each partner's chapter 99 total in 8 minutes 51 seconds (57 new
+calls, no refusal), and after a stop to fix the dbt step's memory (README), `history`, `shares` and `report` ran in
+42 seconds. It ended at 14:11, 19 minutes after the trigger. `gaps.csv` now lists only the US Virgin Islands; 217
+partners have trade by code (154,337 codes), and 16 answered with none (Puerto Rico among them: it is inside the US
+customs territory, so the US records no imports from it).
 
 ### Own goods against all origins: why the two averages differ
 
@@ -1709,14 +1738,14 @@ $218,863, so $48.31 a kg and an AVE of 1.03 + 19.7 = 20.73%) and one per proof l
 AVE of 2.32%). Crude oil now has one too: Mexico's 2709.00.10 at 5.25 cents a barrel, 92,832,201 barrels for
 $5,714,116,157, is $61.55 a barrel and an AVE of **0.085%**.
 
-**What it gives** (154 partners, the subheadings of `non_ad_valorem.csv`). Of 35,891 lines ($327.9 billion of trade
-at Comtrade's split), 10,051 get an AVE by subheading ($267.5 billion): 7,398 per kilogram, 1,156 per liter, 922 per
-item, 363 per barrel ($198.0 billion of fuels), 121 per dozen, 90 per proof liter and one of two amounts. The AVE by
-code reached more lines (24,748) but fewer dollars ($79.8 billion), because it had no barrels. 18,557 lines ($41.4
+**What it gives** (217 partners, the subheadings of `non_ad_valorem.csv`). Of 39,354 lines ($328.7 billion of trade
+at Comtrade's split), 10,582 get an AVE by subheading ($267.8 billion): 7,797 per kilogram, 1,260 per liter, 937 per
+item, 368 per barrel ($198.0 billion of fuels), 123 per dozen, 96 per proof liter and one of two amounts. The AVE by
+code reached more lines (27,370) but fewer dollars ($80.3 billion), because it had no barrels. 20,978 lines ($41.7
 billion) have no Census imports from that partner in 2025: Comtrade's even split gives every subheading of a code a
-share, but many were not bought at all. 7,193 lines are rates in another form and 90 are counted in pieces instead of
-items. Where both levels give an AVE (8,551 lines), they differ by more than a point on 1,949 and by more than five
-on 603. On the stored data every barrel and proof-liter line Census counts is in barrels or proof liters, so no line
+share, but many were not bought at all. 7,704 lines are rates in another form and 90 are counted in pieces instead of
+items. Where both levels give an AVE (9,016 lines), they differ by more than a point on 2,045 and by more than five
+on 630. On the stored data every barrel and proof-liter line Census counts is in barrels or proof liters, so no line
 needed a density or a strength; the rule is tested on a small schedule.
 
 The averages go into `ordinary_rates.csv` as four more columns (`ave_hts8_usd`, `ave_hts8_lines`,
@@ -1725,7 +1754,7 @@ weights, so the two sets differ only by the AVEs and the lines that have one. Fo
 average with AVE is 7.54% by code and **5.91%** by subheading (62 lines instead of 129). The country page shows both
 and says which level each comes from; the scenarios still use the averages by code, because the Census AVEs cover
 fewer of Taiwan's lines (194 of 587 against 344). `tariffatlas/sql/unit_values_hts8.sql` computes the same AVEs in
-SQLite, and a test holds Spark and SQLite to 0.01 points on every line (they agree on all 10,051).
+SQLite, and a test holds Spark and SQLite to 0.01 points on every line (they agree on all 10,582).
 
 **Limits.** Census's year is 2025 and Comtrade's trade weights are 2023, so a subheading's AVE describes 2025 prices.
 Census values are customs values; lines with value but no quantity (Census estimates low-value shipments without
@@ -2136,7 +2165,7 @@ Canada's loss in the group goes from $535,367,929 to $61,906,570 and the others'
 $22,322,269. Over all its groups Canada's CES loss falls from $25.68 billion to $12.62 billion and Mexico's from
 $40.88 billion to $23.96 billion. With every origin under its own duty at once, Canada goes from losing $12.09
 billion to gaining $0.84 billion: so little of its trade still pays that its goods are now cheap next to its rivals'.
-Mexico loses $2.84 billion instead of $19.76 billion, and all US imports fall by $210.98 billion instead of $231.75
+Mexico loses $2.84 billion instead of $19.76 billion, and all US imports fall by $210.97 billion instead of $231.75
 billion. Both pages name the months used, and their CSV exports carry the share and the months per row. Fuels are the
 one group left on the assumption: all of Canada's and Mexico's fuels are on 52(b), so nothing is left to measure, and
 the assumption applies to a covered share of zero. (The country page still uses each group's whole share; moving it
