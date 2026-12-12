@@ -4,7 +4,8 @@ and value content where the rule asks for it)."""
 from flask import Blueprint, Response, render_template, request
 
 from .. import charts
-from ..customs import tariff_shift
+from ..customs import origin_workbook, tariff_shift
+from ..customs.workbook import MIMETYPE
 from ..customs.regional_value import AGREEMENTS, METHODS, ContentError, Costs, qualify
 from .csvfile import csv_response
 from .inputs import read_number
@@ -141,5 +142,17 @@ def origin_pages(store=None):
         return csv_response("regional_value_content.csv", [
             "agreement", "method", "formula", "content_percent", "threshold_percent", "passes",
             "material_counted", "margin_usd", "findings"], rows)
+
+    @pages.get("/export/origin.xlsx")
+    def export_workbook():
+        result = assess(request.args, store)
+        if result["problem"]:
+            return Response(result["problem"], status=400, mimetype="text/plain")
+        if not result["shift"]:
+            return Response("The origin workbook is for a USMCA good with its HTS code: choose USMCA and enter the "
+                            "good's code.", status=400, mimetype="text/plain")
+        name = "usmca_origin_%s.xlsx" % result["shift"].good
+        return Response(origin_workbook.origin_workbook(store, result), mimetype=MIMETYPE,
+                        headers={"Content-Disposition": 'attachment; filename="%s"' % name})
 
     return pages
