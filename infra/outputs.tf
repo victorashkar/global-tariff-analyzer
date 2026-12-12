@@ -49,5 +49,6 @@ output "bundle_vars" {
     spark_version = var.databricks_spark_version
     node_type_id  = var.databricks_node_type_id
     num_workers   = var.databricks_num_workers
+    partners      = var.databricks_partners
   }
 }

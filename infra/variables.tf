@@ -45,6 +45,17 @@ variable "databricks_num_workers" {
   }
 }
 
+variable "databricks_partners" {
+  description = "Default of the job parameter partners: ISO codes joined by commas (ABW,AFG,AZE), empty for every partner file. The twin of the bundle's variable partners."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = can(regex("^([A-Z]{3}(,[A-Z]{3})*)?$", var.databricks_partners))
+    error_message = "databricks_partners must be empty or three-letter ISO codes in capitals joined by commas, with no spaces."
+  }
+}
+
 variable "databricks_base_path" {
   description = "Folder laid out like data/ that the four tasks read and write (--base): a Unity Catalog volume, as in databricks.yml."
   type        = string

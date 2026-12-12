@@ -12,7 +12,7 @@ resources:
       max_concurrent_runs: 1
       parameters:
         - name: partners
-          default: ""
+          default: ${var.partners}
       job_clusters:
         - job_cluster_key: spark
           new_cluster:

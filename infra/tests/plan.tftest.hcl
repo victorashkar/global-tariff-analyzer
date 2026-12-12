@@ -54,6 +54,28 @@ run "defaults" {
   }
 }
 
+run "the_refetched_partners" {
+  command = plan
+
+  # The 66 partners gaps.csv listed before the run of 12 December 2026, as the job parameter's default.
+  variables {
+    databricks_partners = "ABW,AFG,AZE,BDI,BEN,BLR,BLZ,BMU,BRB,BWA,CUB,CUW,CYP,DJI,EST,ETH,FLK,FRO,GEO,GNQ,GRD,GRL,KEN,KGZ,KNA,LBR,LCA,LSO,MDA,MDG,MHL,MKD,MMR,MNE,MNG,MOZ,MWI,NCL,PAN,PCN,PNG,PRI,PYF,RWA,SDN,SEN,SGS,SHN,SLE,SMR,SPM,SUR,SWZ,SYR,TCA,TGO,TKM,TLS,UKR,UZB,VGB,VIR,VUT,WLF,WSM,YEM"
+  }
+
+  assert {
+    condition     = databricks_job.trade_by_code.parameter[0].default == var.databricks_partners && length(split(",", databricks_job.trade_by_code.parameter[0].default)) == 66
+    error_message = "The job parameter partners takes the 66-partner list unchanged."
+  }
+}
+
+run "partners_with_spaces_refused" {
+  command = plan
+  variables {
+    databricks_partners = "GBR, FRA"
+  }
+  expect_failures = [var.databricks_partners]
+}
+
 run "a_bigger_cluster" {
   command = plan
 
