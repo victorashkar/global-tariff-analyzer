@@ -4,6 +4,14 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Rates per unit now also get an ad valorem equivalent from each 8-digit subheading's own unit value, from the US
+  Census Bureau's 2025 imports by 10-digit number with their quantities and units (`scripts/refresh.py census_units`,
+  21,431 rows for 179 partners), by a fourth Spark job, `unit_values_hts8.py`, which is also the fourth task of the
+  Databricks bundle and of the Terraform job. Rates per barrel, per proof liter and of two amounts are converted:
+  9,757 of 33,558 listed lines get an AVE this way ($266.2 billion of trade, $196.9 billion of it fuels per barrel),
+  and Mexican crude at 5.25 cents a barrel is 0.085%. `ordinary_rates.csv` and its export gain four columns of
+  averages with these AVEs, and the country page shows the AVE by code (6-digit, Comtrade) and by subheading (8-digit,
+  Census) side by side, line by line, saying which is which; the scenarios still use the averages by code.
 - The 59 partners with trade that the run over every partner brought in are merged: US imports by
   code now cover 99 partners (139,555 codes, was 100,922 for 40), gaps.csv lists 134 partners (133 refused by Comtrade,
   the US Virgin Islands without a code) and the coverage report 99, 19 of them flagged. The Spark jobs write covered

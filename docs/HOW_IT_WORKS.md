@@ -1622,10 +1622,69 @@ dear goods (seeds for sowing, at fractions of a cent per kilogram on seed worth 
 dear goods gives each the same unit value. Comtrade estimates some net weights. An AVE describes 2023 prices: if
 prices fall, the same cents per kilogram is a higher percentage.
 
-**Running it on Databricks.** The three Spark jobs (covered shares, ordinary rates, unit values) each take
-`--base`, a folder laid out like `data/`; locally it is `data/` and `python -m tariffatlas.spark` runs the three in
-one Spark session in local mode. `databricks.yml` and `resources/trade_by_code_job.yml` are a Databricks asset
-bundle: one job of three tasks in that order on one job cluster, each a small file of `spark/jobs/` that takes the
+### The same AVE from each subheading's own price (Census, 8 digits)
+
+An ad valorem equivalent is only as good as the unit value under it. Comtrade gives one unit value per 6-digit code,
+so every 8-digit subheading below the code is divided by the same price, even when the subheadings are cheap and dear
+versions of the good (bulk and bottled spirits, table wine and fortified wine). The US Census Bureau publishes the
+same imports at 10 digits, with the quantity in the unit the schedule names for each line (kilograms, number, dozens,
+liters, **proof liters**, **barrels**). The fourth Spark job, `tariffatlas/spark/unit_values_hts8.py`, uses them:
+
+1. `python scripts/refresh.py census_units` reads the December 2025 monthly file (`IMP_DETL.TXT` with each line's
+   quantities 1 and 2, `CONCORD.TXT` for their units, `COUNTRY.TXT` for the country) and keeps, for every country,
+   the 10-digit lines under the 1,236 subheadings whose rate is not a percentage, summed over districts and programs:
+   21,431 rows for 179 partners, all of 2025 (`data/census/imports_hts10_units.csv`).
+2. The job adds those lines up to the 8-digit subheading (the first 8 digits of the 10-digit number), but only the
+   lines that have a quantity in the rate's unit. A barrel is 42 US gallons, so liters can become barrels by that
+   definition; kilograms cannot (that needs the oil's density) and liters cannot become proof liters (that needs the
+   alcohol strength). The stored files state neither, so such a line would be listed with that reason.
+3. Unit value and AVE as before, from the subheading's own value and quantity. A rate of two amounts, such as grape
+   must at 4.4 cents per liter + 31.4 cents per proof liter, is charged on both of Census's quantities.
+
+**One line by hand** (Mexico, `tests/test_unit_values_hts8.py`). Subheading 2204.21.80, wine over 14% alcohol in
+containers of 2 liters or less, pays **16.9 cents per liter**. Census has two 10-digit lines under it: 2204218030,
+372,829 liters for $972,349, and 2204218060, 2,683 liters for $48,923.
+
+- Value and quantity: $972,349 + $48,923 = $1,021,272 for 372,829 + 2,683 = 375,512 liters.
+- Unit value: 1,021,272 / 375,512 = **$2.7197 a liter**.
+- AVE: 0.169 / 2.7197 x 100 = **6.21%**: the duty is about 6 cents on every dollar of this wine.
+- From the whole 6-digit code 2204.21 (all wine in small containers, $5,980,002 for 574,679 liters in Comtrade, so
+  $10.41 a liter) the same 16.9 cents was **1.62%**. The dearer table wines of the code hid how heavy the duty is on
+  the cheap fortified wine of this subheading.
+
+The same test works a rate per kilogram (Mexican men's shirts of 6205.30.15 at 49.6 cents/kg + 19.7%: 4,530 kg for
+$218,863, so $48.31 a kg and an AVE of 1.03 + 19.7 = 20.73%) and one per proof liter (Mexican ethyl alcohol under
+80% of 2208.90.80 at 21.1 cents per proof liter: 842,092 proof liters for $7,664,090, so $9.10 a proof liter and an
+AVE of 2.32%). Crude oil now has one too: Mexico's 2709.00.10 at 5.25 cents a barrel, 92,832,201 barrels for
+$5,714,116,157, is $61.55 a barrel and an AVE of **0.085%**.
+
+**What it gives** (99 partners, the subheadings of `non_ad_valorem.csv`). Of 33,558 lines ($326.1 billion of trade
+at Comtrade's split), 9,757 get an AVE by subheading ($266.2 billion): 7,178 per kilogram, 1,107 per liter, 915 per
+item, 351 per barrel ($196.9 billion of fuels), 119 per dozen, 86 per proof liter and one of two amounts. The AVE by
+code reached more lines (23,106) but fewer dollars ($79.5 billion), because it had no barrels. 16,985 lines ($40.9
+billion) have no Census imports from that partner in 2025: Comtrade's even split gives every subheading of a code a
+share, but many were not bought at all. 6,726 lines are rates in another form and 90 are counted in pieces instead of
+items. Where both levels give an AVE (8,300 lines), they differ by more than a point on 1,910 and by more than five
+on 594. On the stored data every barrel and proof-liter line Census counts is in barrels or proof liters, so no line
+needed a density or a strength; the rule is tested on a small schedule.
+
+The averages go into `ordinary_rates.csv` as four more columns (`ave_hts8_usd`, `ave_hts8_lines`,
+`simple_average_with_ave_hts8`, `weighted_average_with_ave_hts8`) by the same formulas, with the same Comtrade trade
+weights, so the two sets differ only by the AVEs and the lines that have one. For Taiwan's food products the weighted
+average with AVE is 7.54% by code and **5.91%** by subheading (62 lines instead of 129). The country page shows both
+and says which level each comes from; the scenarios still use the averages by code, because the Census AVEs cover
+fewer of Taiwan's lines (194 of 587 against 344). `tariffatlas/sql/unit_values_hts8.sql` computes the same AVEs in
+SQLite, and a test holds Spark and SQLite to 0.01 points on every line (they agree on all 9,757).
+
+**Limits.** Census's year is 2025 and Comtrade's trade weights are 2023, so a subheading's AVE describes 2025 prices.
+Census values are customs values; lines with value but no quantity (Census estimates low-value shipments without
+one) are left out of the unit value.
+
+**Running it on Databricks.** The four Spark jobs (covered shares, ordinary rates, unit values by code, unit values
+by subheading) each take `--base`, a folder laid out like `data/`; locally it is `data/` and
+`python -m tariffatlas.spark` runs the four in one Spark session in local mode. `databricks.yml` and
+`resources/trade_by_code_job.yml` are a Databricks asset bundle: one job of four tasks in that order on one job
+cluster, each a small file of `spark/jobs/` that takes the
 cluster's Spark session and points `--base` at a Unity Catalog volume. The bundle was written and is checked by
 tests (its tasks, their order, that each entry point exists and runs in local mode), but it has never been deployed
 to a Databricks workspace.
@@ -1822,12 +1881,12 @@ uses, may read that room and build tables in the next two (`STAGING` for cleaned
 tables). `READER`, the key Tableau and Power BI use, may only look at `MARTS`: it can select and nothing else. The
 warehouse is the smallest size (XSMALL, 1 credit per hour of running), switches itself off after 60 idle seconds, and a
 "resource monitor" switches it off for the rest of the month once 10 credits are used, so a forgotten query cannot run
-up a bill. The same file sets up the Databricks job: the three Spark steps in order on a small cluster (one worker by
+up a bill. The same file sets up the Databricks job: the four Spark steps in order on a small cluster (one worker by
 default; a variable changes it).
 
 A test reads the Terraform files and compares them with the dbt project: the rooms must be dbt's layers, the key and
 database names must be the ones dbt's profile uses, `READER` must have no right but select and usage, and the job's
-three steps must be the bundle's. CI also asks Terraform to check the files and to plan them against pretend
+four steps must be the bundle's. CI also asks Terraform to check the files and to plan them against pretend
 providers, which needs no account. Nothing was ever created on a real Snowflake account or Databricks workspace.
 
 ## 19. USMCA claims: how much of Canada's and Mexico's trade the condition frees
@@ -1924,9 +1983,10 @@ whole group, because cars and light trucks that pay the vehicle duty are claimed
 - *Why is Taiwan's rate missing?* WITS files Taiwan's trade under "Other Asia, nes" and publishes no tariff average there. Its trade with
   the US is still shown, from the IMF, on its country page and the "US imports" page, and its imports by code put it
   in the every-origin scenario (section 15) at the ordinary rate of its own goods (section 17).
-- *Why does crude oil have no ad valorem equivalent?* Its rate is in cents per barrel and Comtrade counts it in
-  kilograms. Turning kilograms into barrels needs the oil's density, which differs by grade; the program would be
-  guessing, so the line is listed with the reason instead (section 17).
+- *Why does crude oil have no ad valorem equivalent by code?* Its rate is in cents per barrel and Comtrade counts it
+  in kilograms. Turning kilograms into barrels needs the oil's density, which differs by grade; the program would be
+  guessing, so the line is listed with the reason instead. Census counts it in barrels, so the AVE by subheading has
+  one: about 0.09% for Mexican crude (section 17).
 - *Why do the ranking in dollars and in share of GDP differ?* A large trader loses more dollars, and a country that depends
   on sales to the US loses more of its income.
 - *Could you import goods with the shipment page?* No. It shows the arithmetic. A broker decides the classification.
