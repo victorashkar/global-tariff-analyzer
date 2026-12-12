@@ -19,7 +19,8 @@
 -- committed CSV and fails on any difference).
 --
 -- A heading that names countries (the Section 301 lists name China) reaches only those partners; one that
--- names none reaches every partner. The heading's status and rate come from stg_headings.
+-- names none reaches every partner, and one that names "EU" each member nation (macro reaches). The heading's
+-- status and rate come from stg_headings.
 --
 -- needs_statement: the list's note gives a condition no code can show (certified truck parts, intermodal chassis,
 -- ship-to-shore cranes; stg_lists.statement), so the share is of the trade the condition could reach, and a
@@ -40,7 +41,7 @@ reach as (
     select l.*, p.partner, p.year
     from lists as l
     cross join partners as p
-    where coalesce(l.countries, '') = '' or {{ has_word('l.countries', 'p.partner') }}
+    where {{ reaches('l.countries', 'p.partner') }}
 ),
 
 -- The share of each code a list names: the weights of the units it names (int_list_units).

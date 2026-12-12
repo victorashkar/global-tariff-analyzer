@@ -15,7 +15,21 @@
 -- stacking_rules, each with the Federal Register sentence it rests on): where the seed has the pair, its on_both
 -- holds, whatever the headings' text and notes would give. Proclamation 10984, clause (12), has a part on both the
 -- truck parts list (9903.74.08) and the car parts list (9903.94.05) declared under one of the two duties; read
--- from the notes alone, the pair would have added both.
+-- from the notes alone, the pair would have added both. Clause (9) gives passenger vehicles against trucks
+-- (9903.94.01 and 9903.74.01) the same: a vehicle of 8704.60.00 pays the duty of its kind.
+--
+-- A cap is a rule of order. Heading 9903.08.24 holds a drone of the EU (and of Japan, Korea, Switzerland,
+-- Liechtenstein and Taiwan) at "no higher than 15 percent ad valorem, including any duty rate under Column 1"
+-- (Proclamation 11055, clause (4); note 43(d): the column 1 rate plus this heading's total 15). Applied after an
+-- addition the cap would swallow it (15% in all); applied before, the addition comes on top (15% + 25). The
+-- proclamation's clause (3) adds the drone duty to any other duty, so the seed says 'cap, then add':
+--
+--   on_both = 'cap, then add'   a good on both pays max(column 1, cap_points) + after_cap_points, in points
+--                               above its column 1 rate max(0, cap_points - column 1) + after_cap_points
+--
+-- The column 1 rate is the good's own, which the mart does not hold, so on_both_points is blank there and
+-- cap_points (A's, the cap) and after_cap_points (B's) say how to work it out; the app and the Power BI measure
+-- put in the column 1 rate.
 --
 -- Otherwise the mart reads it from the headings' own text and from the notes. A heading
 -- that begins "Except as provided (for) in headings ..." or "Except for products described in headings ..."
@@ -38,18 +52,19 @@
 -- on_both_points: A's plus B's for 'both add', the one heading's for 'A only' and 'B only', and for 'one of the
 -- two' the points both headings share (25 for truck and car parts), blank where they differ.
 --
--- A list a user has to state a condition for (stg_lists.statement: certified truck parts, chassis, cranes) is
--- not paired: a scenario takes it as its one list.
+-- A list a user has to state a condition for (stg_lists.statement: certified truck parts, chassis, cranes, the
+-- certified drones of note 43(d)) is paired only where a proclamation's rule in the seed settles the pair (the
+-- EU's and the UK's certified drones against the car parts list); otherwise a scenario takes it as its one list.
 with live as (
     select
         l.heading, l.list_key, l.note, l.subdivision, l.what,
         h.rate_kind, h.points, h.countries, h.program_id, h.status, h.description, l.not_subject_to,
-        l.exclusive_with,
+        l.exclusive_with, l.needs_statement,
         {{ regex_group('h.description',
                        '^Except[a-z ]* headings? ([0-9][0-9., ]*((and|or) [0-9][0-9., ]*)*)', 1) }} as excepted
     from {{ ref('stg_lists') }} as l
     join {{ ref('stg_headings') }} as h on h.htsno = l.heading
-    where h.status = 'in force' and not l.needs_statement
+    where h.status = 'in force'
 ),
 
 pairs as (
@@ -72,6 +87,7 @@ pairs as (
     from live as a
     join live as b on a.heading < b.heading
     left join {{ ref('stacking_rules') }} as r on r.heading_a = a.heading and r.heading_b = b.heading
+    where not (a.needs_statement or b.needs_statement) or r.on_both is not null
 ),
 
 partners as (
@@ -82,8 +98,8 @@ reach as (
     select p.*, t.partner, t.year
     from pairs as p
     cross join partners as t
-    where (coalesce(p.countries_a, '') = '' or {{ has_word('p.countries_a', 't.partner') }})
-      and (coalesce(p.countries_b, '') = '' or {{ has_word('p.countries_b', 't.partner') }})
+    where {{ reaches('p.countries_a', 't.partner') }}
+      and {{ reaches('p.countries_b', 't.partner') }}
 ),
 
 -- One row per pair and unit either list names, with whether each names it. A unit's weight does not depend on
@@ -193,6 +209,8 @@ select
         when 'B only' then points_b
         when 'one of the two' then case when points_a = points_b then points_a end
     end as on_both_points,
+    case when on_both = 'cap, then add' then points_a end as cap_points,
+    case when on_both = 'cap, then add' then points_b end as after_cap_points,
     case
         when rule_on_both is not null then 'a proclamation sets it: ' || rule_basis
         when on_both = 'one of the two'

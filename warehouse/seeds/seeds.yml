@@ -31,8 +31,9 @@ seeds:
     description: >
       What a good on two product lists pays where a proclamation says it and the headings' text and notes do not
       (or say otherwise): one row per pair of headings (A before B in number), with what the good pays on both
-      (on_both, as in list_pair_overlap: 'both add', 'A only', 'B only' or 'one of the two', the duty of one heading
-      only, chosen by a fact the code does not show), the Federal Register document, its clause and the sentence
+      (on_both, as in list_pair_overlap: 'both add', 'A only', 'B only', 'one of the two', the duty of one heading
+      only, chosen by a fact the code does not show, or 'cap, then add', where A is a cap that counts the column 1
+      rate, applied before B's points are added), the Federal Register document, its clause and the sentence
       quoted word for word from the stored text of that document (data/federal_register/documents.jsonl; the test
       stacking_rules_quote_their_document holds every quote to it). list_pair_overlap reads these rows before the
       headings' exceptions.
@@ -52,7 +53,7 @@ seeds:
           - not_null
           - accepted_values:
               arguments:
-                values: ['both add', 'A only', 'B only', 'one of the two']
+                values: ['both add', 'A only', 'B only', 'one of the two', 'cap, then add']
       - name: document_number
         description: A document of the stored Federal Register collection.
         data_tests:

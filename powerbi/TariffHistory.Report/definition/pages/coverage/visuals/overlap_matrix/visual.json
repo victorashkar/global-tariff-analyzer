@@ -5,7 +5,7 @@
     "x": 16,
     "y": 488,
     "z": 0,
-    "width": 1248,
+    "width": 1032,
     "height": 216,
     "tabOrder": 0
   },
@@ -87,6 +87,19 @@
                 }
               },
               "queryRef": "list_pair_overlap.Overlap share of list A (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "list_pair_overlap"
+                    }
+                  },
+                  "Property": "Duty on two lists (points)"
+                }
+              },
+              "queryRef": "list_pair_overlap.Duty on two lists (points)"
             }
           ]
         }

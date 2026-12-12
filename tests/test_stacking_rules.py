@@ -62,15 +62,25 @@ def test_every_rule_quotes_a_stored_document_word_for_word(rules, documents):
 
 
 def test_every_rule_pairs_two_live_stored_lists_in_number_order(rules):
-    lists = {r["heading"] for r in read_csv(DATA / "hts" / "lists.csv") if not r["statement"]}
+    """A list on a stated condition is paired only through a rule: the certified drones of note 43(d)."""
+    stored = read_csv(DATA / "hts" / "lists.csv")
+    lists = {r["heading"] for r in stored}
+    stated = {r["heading"] for r in stored if r["statement"]}
     headings = {h["htsno"]: h for h in json.loads((DATA / "hts" / "chapter99.json").read_text())["headings"]}
     for rule in rules:
         assert rule["heading_a"] < rule["heading_b"]
         assert {rule["heading_a"], rule["heading_b"]} <= lists
-        assert rule["on_both"] in ("both add", "A only", "B only", "one of the two")
+        assert {rule["heading_a"], rule["heading_b"]} & stated <= {"9903.08.23", "9903.08.24"}
+        assert rule["on_both"] in ("both add", "A only", "B only", "one of the two", "cap, then add")
         if rule["on_both"] == "one of the two":
             # The rule gives one duty, not which: it settles the amount only where both rates are the same.
             assert headings[rule["heading_a"]]["points"] == headings[rule["heading_b"]]["points"]
+        if rule["on_both"] == "cap, then add":
+            # A is the cap, printed as a total ("15%"); B an addition ("The duty provided in the applicable subheading
+            # + 25%").
+            assert (headings[rule["heading_a"]]["kind"], headings[rule["heading_b"]]["kind"]) == ("total", "additive")
+    assert [(r["heading_a"], r["heading_b"]) for r in rules if r["on_both"] == "cap, then add"] == [
+        ("9903.08.24", "9903.94.05")]
     assert len({(r["heading_a"], r["heading_b"]) for r in rules}) == len(rules)
 
 

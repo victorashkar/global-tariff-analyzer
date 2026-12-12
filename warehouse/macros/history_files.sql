@@ -151,7 +151,8 @@
                           'imports_usd': 'double', 'list_a_usd': 'double', 'list_b_usd': 'double',
                           'a_only_usd': 'double', 'b_only_usd': 'double', 'both_usd': 'double',
                           'union_usd': 'double', 'a_only_share': 'double', 'b_only_share': 'double',
-                          'both_share': 'double', 'codes_on_both': 'bigint', 'on_both_points': 'double'}) }}
+                          'both_share': 'double', 'codes_on_both': 'bigint', 'on_both_points': 'double',
+                          'cap_points': 'double', 'after_cap_points': 'double'}) }}
     {{ export_dated_mart('usmca_claimed_share', 'partner, scope, product_group',
                          {'as_of': 'date', 'imports_usd': 'double', 'claimed_usd': 'double',
                           'claimed_dutiable_usd': 'double', 'program_free_usd': 'double', 'dutiable_usd': 'double',

@@ -3030,6 +3030,24 @@ kg, except those for systems for retail delivery use, agricultural use, or sale 
 (4) Unmanned aircraft without thermal imaging:
 8806.91.008806.23.008806.22.008806.21.00
 8806.93.008806.92.00
+== 43e 9903.08.23 note 43(d) ==
+(d) Headings 9903.08.23 and 9903.08.24 apply to articles provided for in subdivision (c) of this note if substantially all the
+critical components and technology are the product of the United States, Japan, the Republic of Korea, Taiwan, Switzerland,
+Liechtenstein, a member nation of the European Union or the United Kingdom. Heading 9903.08.23 applies to such articles
+that are the product of the United Kingdom.
+Heading 9903.08.24 applies to such articles that are the product of Japan, Liechtenstein, South Korea, Switzerland, Taiwan
+or of a member nation of the European Union. For articles provided for in heading 9903.08.24 with a column 1 rate of duty
+of less than 15 percent, the sum of the column 1 rate of duty and the additional ad valorem rate of duty pursuant to heading
+9903.08.24 will total 15 percent ad valorem.
+== 43f 9903.08.24 note 43(d) ==
+(d) Headings 9903.08.23 and 9903.08.24 apply to articles provided for in subdivision (c) of this note if substantially all the
+critical components and technology are the product of the United States, Japan, the Republic of Korea, Taiwan, Switzerland,
+Liechtenstein, a member nation of the European Union or the United Kingdom. Heading 9903.08.23 applies to such articles
+that are the product of the United Kingdom.
+Heading 9903.08.24 applies to such articles that are the product of Japan, Liechtenstein, South Korea, Switzerland, Taiwan
+or of a member nation of the European Union. For articles provided for in heading 9903.08.24 with a column 1 rate of duty
+of less than 15 percent, the sum of the column 1 rate of duty and the additional ad valorem rate of duty pursuant to heading
+9903.08.24 will total 15 percent ad valorem.
 == 38j 9903.74.09 note 38(j) ==
 (j) Heading 9903.74.09 applies to parts of medium- and heavy-duty vehicles when certified by the importer of record that
 such parts will be used for medium- or heavy-duty vehicle production or repair activity in the United States. Heading
@@ -3105,7 +3123,7 @@ for which the applicable column 1 tariff rate is less than the additional duties
 the column 1 duty rate and the additional ad valorem rate of duty shall be the rate of duty provided by heading 9903.04.60.
 For articles for which the applicable column 1 tariff rate is greater than the additional duties provided by heading 9903.04.60,
 then no additional duty is due pursuant to heading 9903.04.60.
-== condition 43c 43d note 43(a) ==
+== condition 43c 43d 43e 43f note 43(a) ==
 (a) Except for heading 9903.08.20, headings 9903.08.21–9903.08.26 provide the ordinary customs duty treatment of unmanned
 aircraft systems, including their parts and components, as provided for in subdivision (c) of this note. These headings are
 mutually exclusive, such that an imported article will be subject to no more than one of these headings.

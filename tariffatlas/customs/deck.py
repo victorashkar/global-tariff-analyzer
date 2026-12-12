@@ -48,6 +48,8 @@ def line_label(step):
     if step.part == "duty":
         return "Ordinary duty"
     if step.part == "chapter 99":
+        if step.layer.cap is not None:
+            return "Heading %s, cap of %g%% with column 1" % (step.layer.heading["htsno"], step.layer.cap)
         return "Heading %s" % step.layer.heading["htsno"]
     if step.part == "deposit":
         return "%s deposit" % step.label.split(" ")[0]

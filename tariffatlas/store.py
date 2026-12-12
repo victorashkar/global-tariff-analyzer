@@ -8,7 +8,7 @@ from functools import cached_property, lru_cache
 from . import binding, history, programs
 from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
-from .paths import DATA
+from .paths import DATA, STACKING_RULES
 from .sources import adcvd, census, comtrade, deposit_rates, notes, usmca, wits
 
 US = "USA"
@@ -207,7 +207,8 @@ class Store:
     def list_overlap(self, iso3, first, second):
         """Two lists at once for one partner, from the dbt mart list_pair_overlap, with the mart's A and B turned
         into the order the lists were chosen in: {first, second, as_of, on_both ('both add', 'first only',
-        'second only', 'one of the two' or 'not settled'), on_both_basis, on_both_document (the Federal Register
+        'second only', 'one of the two', 'cap, then add' (the mart's A is a cap counting the column 1 rate, its
+        B added after it) or 'not settled'), on_both_basis, on_both_document (the Federal Register
         document of a proclamation's rule, the seed stacking_rules; '' when the headings' text settles it), groups: {product group: {imports_usd, first_only_usd,
         second_only_usd, both_usd, first_only_share, second_only_share, both_share, codes_on_both}}}. None when
         the mart has no row for the pair (one list does not reach the partner, or neither names its trade)."""
@@ -219,6 +220,7 @@ class Store:
         side = {"a": "second" if swap else "first", "b": "first" if swap else "second"}
         row = next(iter(groups.values()))
         rule = {"both add": "both add", "not settled": "not settled", "one of the two": "one of the two",
+                "cap, then add": "cap, then add",
                 "A only": side["a"] + " only", "B only": side["b"] + " only"}[row["on_both"]]
         return {"first": first, "second": second, "as_of": row["as_of"], "on_both": rule,
                 "on_both_basis": row["on_both_basis"], "on_both_document": row.get("on_both_document") or "",
@@ -388,6 +390,31 @@ class Store:
         note's sentence that narrows it (condition) and the headings its goods are not subject to."""
         path = self.data / "hts" / "lists.csv"
         return {r["heading"]: r for r in _csv(path)} if path.exists() else {}
+
+    @cached_property
+    def stacking_rules(self):
+        """[row of warehouse/seeds/stacking_rules.csv]: what a good on two lists pays where a proclamation sets it,
+        each row with its Federal Register document, clause and quoted sentence (the dbt seed list_pair_overlap
+        reads; a dbt test finds every quote in its stored document). [] without the file."""
+        return _csv(STACKING_RULES) if STACKING_RULES.exists() else []
+
+    def caps(self):
+        """{cap heading: [rule rows 'cap, then add']}: headings whose rate is a cap that counts the column 1 rate and
+        comes before the additions of the other headings the rules name (9903.08.24 against the car parts list)."""
+        out = defaultdict(list)
+        for rule in self.stacking_rules:
+            if rule["on_both"] == "cap, then add":
+                out[rule["heading_a"]].append(rule)
+        return dict(out)
+
+    @cached_property
+    def list_entries(self):
+        """{heading: [hts_prefix]}: the codes of each product list as data/hts/list_codes.csv stores them."""
+        path = self.data / "hts" / "list_codes.csv"
+        out = defaultdict(list)
+        for r in (_csv(path) if path.exists() else []):
+            out[r["heading"]].append(r["hts_prefix"])
+        return dict(out)
 
     def list_citation(self):
         entry = self.manifest.get("lists", {})

@@ -210,8 +210,11 @@ def list_pair(store, iso3, first, second):
 def both_points(pair, first_points, second_points):
     """Points a good on both lists pays, by the pair's rule. 'one of the two': one heading's points, the same
     either way for truck and car parts (25); where the two differ (drones with or without thermal imaging) the
-    code cannot tell which, so the larger, as for 'not settled'."""
+    code cannot tell which, so the larger, as for 'not settled'. 'cap, then add': the points are those above the
+    ordinary rate (impact.effective_extra), so the cap's are already max(0, cap - ordinary) and the other's come
+    on top of them."""
     return {"both add": first_points + second_points, "first only": first_points, "second only": second_points,
+            "cap, then add": first_points + second_points,
             "one of the two": max(first_points, second_points),
             "not settled": max(first_points, second_points)}[pair["on_both"]]
 

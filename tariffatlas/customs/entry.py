@@ -178,7 +178,10 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
     for layer in stacking.layers(store, entry.origin, percent, entry.product_lists, entry.exception,
                                  entry.two_headings, code):
         heading = layer.heading
-        steps.append(Step("chapter 99", "%s, %s" % (heading["htsno"], heading["program"]["name"]), layer.why,
+        label = "%s, %s" % (heading["htsno"], heading["program"]["name"])
+        if layer.cap is not None:
+            label += ", cap of %g%% with column 1" % layer.cap
+        steps.append(Step("chapter 99", label, layer.why,
                           fees.cents(value * layer.points / 100), heading["url"], heading["program"]["id"],
                           layer=layer))
     for name in ("antidumping", "countervailing"):

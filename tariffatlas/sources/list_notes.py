@@ -30,6 +30,10 @@ and three whose note gives a condition the user has to state, since no code can 
     note 31(k)(i)      9903.91.12  intermodal chassis of China under three codes (from January 10, 2027)
     note 31(l)(i)      9903.91.14  ship-to-shore gantry cranes of 8426.19.00 of China, or with Chinese parts or
                                    owners (from January 10, 2027)
+    note 43(d)         9903.08.23  drones of the United Kingdom (10%) and 9903.08.24 of the EU, Japan, Korea,
+                       9903.08.24  Switzerland, Liechtenstein and Taiwan (15% with the column 1 rate), when their
+                                   critical components and technology are certified to come from those countries
+                                   or the US; their codes are those of subdivision (c) (SAME_CODES)
 
 The notes print most lists as rows of codes run together without spaces, in one to five columns:
 "7216.21.007216.10.0072157214" is 7216.21.00, 7216.10.00, 7215 and 7214. A code may have 4, 6, 8 or 10
@@ -45,12 +49,14 @@ read it.
 
 Note 43(a) says its headings 9903.08.21 to 9903.08.26 are "mutually exclusive": a drone pays one of them, and
 which one turns on a fact the code does not show (thermal imaging, the maker's country and certification).
-`exclusive` reads that sentence.
+`exclusive` reads that sentence. Note 43(d) prints no code: headings 9903.08.23 and 9903.08.24 "apply to articles
+provided for in subdivision (c) of this note if substantially all the critical components and technology are the
+product of" the US or the partners it names, so their lists are the codes of (c)(1) to (4), each once, and the
+user states the certification before a scenario takes them.
 
 Left out, and said so wherever the lists are used: list 3's products described in words (note 20(g)), the
 exclusions USTR granted product by product (note 20(vvv) and (www)), the conditions some older lists carry (a
-metal share of at least 15% by weight outside chapters 72, 73, 74 and 76), and the drone headings of a country
-and a certification (9903.08.23 and 9903.08.24, note 43(d)).
+metal share of at least 15% by weight outside chapters 72, 73, 74 and 76).
 """
 import re
 
@@ -111,6 +117,11 @@ LISTS = (
      "(c) Headings 9903.08.21", "(4) Unmanned aircraft without thermal imaging:"),
     ("43d", "9903.08.22", "43", "(c)(4)", "Unmanned aircraft without thermal imaging",
      "(4) Unmanned aircraft without thermal imaging:", "(d) Headings 9903.08.23 and 9903.08.24 apply"),
+    ("43e", "9903.08.23", "43", "(d)", "Unmanned aircraft of the United Kingdom, certified (10%)",
+     "(d) Headings 9903.08.23 and 9903.08.24 apply", "50."),
+    ("43f", "9903.08.24", "43", "(d)",
+     "Unmanned aircraft of the EU, Japan, Korea, Switzerland, Liechtenstein or Taiwan, certified (15% with column 1)",
+     "(d) Headings 9903.08.23 and 9903.08.24 apply", "50."),
     ("38j", "9903.74.09", "38", "(j)", "Parts of medium- and heavy-duty vehicles certified for US production or repair",
      "(j) Heading 9903.74.09 applies", "(k) Heading 9903.74.10 applies"),
     ("31k", "9903.91.12", "31", "(k)(i)", "Products of China, intermodal chassis and their parts (from January 10, 2027)",
@@ -126,7 +137,10 @@ PROSE = frozenset(["31e", "31h", "31i", "31k", "31l"])
 # only when the user states the condition (the note's first sentence, `statements`). 38(j) names no code at all:
 # it reaches every chapter but those it names ("articles classifiable in HTSUS chapters 72, 73 or 76") and
 # leaves out the codes of the lists it names (`excludes`).
-STATED = frozenset(["38j", "31k", "31l"])
+STATED = frozenset(["38j", "31k", "31l", "43e", "43f"])
+# Lists whose note names no code of its own but the codes of other lists: note 43(d) applies headings 9903.08.23
+# and 9903.08.24 "to articles provided for in subdivision (c) of this note", the lists 43c and 43d read before them.
+SAME_CODES = {"43e": ("43c", "43d"), "43f": ("43c", "43d")}
 # Sub-lists with their own title line, kept in title: note 16's metals, note 43's kinds of drone.
 TITLED = {"16c": re.compile(r"^\((?:i|ii|iii|iv|v)\) [A-Z]"), "43c": re.compile(r"^\([1-3]\) [A-Z]")}
 
@@ -139,7 +153,7 @@ CONDITIONS = (
     (("38i",), "38", "(l) Heading 9903.74.11 applies", "39."),
     (("39b",), "39", "To be included within the definition", "For the purposes of this note, total processing"),
     (("40c",), "40", "(d) Heading 9903.04.60 applies", "(e) Heading 9903.04.61 applies"),
-    (("43c", "43d"), "43", "(a) Except for heading 9903.08.20", "(b) For imported articles provided"),
+    (("43c", "43d", "43e", "43f"), "43", "(a) Except for heading 9903.08.20", "(b) For imported articles provided"),
 )
 
 # The paragraph that ends "... except that entries of <these goods> shall not be subject to:" followed by the
@@ -248,7 +262,8 @@ def parse(text):
     """Rows (list_key, heading, note, subdivision, title, entry, hts_prefix, quote) of the stored excerpt.
 
     entry is the code as printed, hts_prefix its digits; quote is the sentence that introduces the list, up to
-    the first list row (for a list named in words, PROSE, or by a condition, STATED, the whole subdivision).
+    the first list row (for a list named in words, PROSE, or by a condition, STATED, the whole subdivision). A
+    list of SAME_CODES gives each code of the lists it names once, in their order, with the title it has there.
     Within note 16 the sub-list titles ("(iii) Articles of steel:") and within note 43 the kinds of drone ("(3)
     Unmanned aircraft with thermal imaging:") are kept in title. A list of every chapter but some (38(j)) gives
     one row per chapter, its entry the chapter's two digits."""
@@ -268,6 +283,16 @@ def parse(text):
         words = _flat(section)
         if current[0] in PROSE:
             add([c for c in IN_WORDS.findall(words) if not c.startswith("9903.")], words)
+        elif current[0] in SAME_CODES:
+            seen = {}
+            for row in rows:
+                if row["list_key"] in SAME_CODES[current[0]]:
+                    seen.setdefault(row["entry"], row["title"])
+            if not seen:
+                raise ListError("%s takes the codes of %s, which are not read before it"
+                                % (current[0], " and ".join(SAME_CODES[current[0]])))
+            for entry, named in seen.items():
+                add([entry], words, named)
         elif current[0] in STATED:
             out = _chapters_out(words)
             add(["%02d" % n for n in range(1, LAST_CHAPTER + 1) if n not in out], words,

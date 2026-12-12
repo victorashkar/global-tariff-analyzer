@@ -193,22 +193,26 @@ def test_without_a_list_part_the_effects_are_those_of_before():
 
 
 def test_the_stored_mart_offers_the_live_lists_that_reach_each_partner(store):
-    # Twenty-six of the 29 lists reach China; 9903.91.04 (disposable face masks) ended on January 1, 2026, and the
-    # chassis and cranes (9903.91.12 and .14) start on January 10, 2027.
+    # Twenty-six of the 31 lists reach China (the certified drones of note 43(d), 9903.08.23 and .24, name other
+    # countries); 9903.91.04 (disposable face masks) ended on January 1, 2026, and the chassis and cranes
+    # (9903.91.12 and .14) start on January 10, 2027.
     assert [p["heading"] for p in store.list_parts("CHN")] == [
         "9903.04.60", "9903.08.21", "9903.08.22", "9903.74.01", "9903.74.02", "9903.74.08", "9903.74.09",
         "9903.76.01", "9903.76.02", "9903.76.03", "9903.79.01", "9903.82.02", "9903.88.01", "9903.88.02", "9903.88.03", "9903.88.15", "9903.91.01",
         "9903.91.02", "9903.91.03", "9903.91.05", "9903.91.06", "9903.91.07", "9903.91.08", "9903.91.11",
         "9903.94.01", "9903.94.05"]
-    # The section 301 lists name China only.
+    # The section 301 lists name China only; Germany, an EU member, is reached by the certified drones of 9903.08.24
+    # (note 43(d) names "the European Union"), and the United Kingdom by 9903.08.23 instead.
     assert [p["heading"] for p in store.list_parts("DEU")] == [
-        "9903.04.60", "9903.08.21", "9903.08.22", "9903.74.01", "9903.74.02", "9903.74.08", "9903.74.09",
+        "9903.04.60", "9903.08.21", "9903.08.22", "9903.08.24", "9903.74.01", "9903.74.02", "9903.74.08", "9903.74.09",
         "9903.76.01", "9903.76.02", "9903.76.03", "9903.79.01", "9903.82.02", "9903.94.01", "9903.94.05"]
-    # Only certified truck parts wait for the user to state the note's condition.
-    assert [p["heading"] for p in store.list_parts("DEU") if p["statement"]] == ["9903.74.09"]
+    # Only the certified drones and certified truck parts wait for the user to state the note's condition.
+    assert [p["heading"] for p in store.list_parts("DEU") if p["statement"]] == ["9903.08.24", "9903.74.09"]
+    assert "9903.08.23" in [p["heading"] for p in store.list_parts("GBR")]
+    assert "9903.08.24" not in [p["heading"] for p in store.list_parts("GBR")]
     # Puerto Rico's Comtrade file is the header alone (inside the US customs territory): no trade, no list part.
     assert store.list_parts("PRI") == []
-    # Estonia came in with the run of 12 December 2026: 12 lists are offered for it, Germany's 14 but 9903.08.22 and
+    # Estonia came in with the run of 12 December 2026: 13 lists are offered for it, Germany's 15 but 9903.08.22 and
     # 9903.74.02, and the metals list names $2,390,043 of its trade.
     estonia = {p["heading"]: p for p in store.list_parts("EST")}
     assert {p["heading"] for p in store.list_parts("DEU")} - set(estonia) == {"9903.08.22", "9903.74.02"}

@@ -1,0 +1,24 @@
+/// The What-if parameter of the two-lists measure: the column 1 rate of the goods, from 0 to 30 percent in steps of
+/// 0.1, chosen with a slicer. A cap that counts the column 1 rate (9903.08.24, 15%) leaves max(0, cap - column 1)
+/// above it, so the duty on a pair with a cap depends on it.
+table 'Column 1 rate'
+
+	/// The column 1 rate chosen on the slicer, in percent; 0 when none or several are chosen.
+	measure 'Column 1 rate (%)' = SELECTEDVALUE ( 'Column 1 rate'[Column 1 rate], 0 )
+		formatString: 0.0
+		displayFolder: Two lists
+
+	column 'Column 1 rate'
+		dataType: double
+		formatString: 0.0
+		summarizeBy: none
+		sourceColumn: [Value]
+
+		extendedProperty ParameterMetadata =
+				{
+				  "version": 0
+				}
+
+	partition 'Column 1 rate' = calculated
+		mode: import
+		source = GENERATESERIES ( 0, 30, 0.1 )
