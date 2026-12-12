@@ -65,7 +65,8 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   country-wide duty, and the worksheet quotes the note and the list entry), the antidumping and countervailing
   orders on the origin whose scope names the code (case number, order date, a link to the notice; the case is
   filled in), each producer's and exporter's cash deposit rate under that case from the latest review results or
-  the order, to choose from (a company with none of its own gets the all-others rate, and the worksheet says so),
+  the order, to choose from, including the companies a review did not examine one by one, by name from its appendix,
+  at the rate it set for them (a company with none of its own gets the all-others rate, and the worksheet says so),
   fees for a formal or informal
   entry (with the surcharge on a formal entry filed on paper), the arrival fees of the vessel (a lower APHIS fee for
   Great Lakes and Cascadia trips), barge or bulk carrier from Canada or Mexico, aircraft, truck, railroad car or
@@ -135,10 +136,10 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Extra US duties, headings 9903 | USITC Harmonized Tariff Schedule | `data/hts/chapter99.json` |
 | Exemption lists of US notes 50 and 52 (10,877 entries) | USITC HTS, chapter 99 PDF | `data/hts/notes_50_52.txt` |
 | USMCA product-specific rules of origin (Annex 4-B, 1,037 rules) and the exceptions to de minimis (Annex 4-A) | USTR, USMCA Chapter 4 PDF | `data/usmca/chapter4_annexes.txt` |
-| US imports by 6-digit code from 120 partners, the 40 largest among them, 2023 (143,845 codes), and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
+| US imports by 6-digit code from 145 partners, the 40 largest among them, 2023 (144,870 codes), and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
 | Each partner's codes added up against the IMF's total for it, flagged beyond 5% | the DAG's `report` task | `data/comtrade/coverage_report.csv` |
 | Antidumping and countervailing orders in force and the HTS numbers of their scopes | ITA AD/CVD case list and ITA notices in the Federal Register | `data/adcvd` |
-| Cash deposit rates of each producer and exporter under those orders (6,720 rows, 802 orders) | ITA's review results and order notices in the Federal Register | `data/adcvd/rate_notices.jsonl` |
+| Cash deposit rates of each producer and exporter under those orders (6,703 rows, 857 orders), and the 3,042 companies the appendices of 83 review results list as not examined one by one | ITA's review results and order notices in the Federal Register | `data/adcvd/rate_notices.jsonl` |
 | US tariff actions and proposals since January 2025 | Federal Register API | `data/federal_register` |
 | GDP, goods exports | World Bank indicators | `data/worldbank` |
 | US imports by partner, 2022 to 2025 | IMF International Trade in Goods (IMTS) | `data/imf` |
@@ -495,9 +496,9 @@ an alcohol strength; such a line is listed with that reason), and writes each su
 6-digit AVE beside it, to `data/comtrade/unit_values_hts8.csv`. Rates per barrel and per proof liter, and grape
 must's 4.4¢/liter + 31.4¢/pf. liter, now get an AVE. `ordinary_rates.csv` gains four columns of averages with these
 AVEs beside the others, and the country page shows both levels and says which each comes from; the scenarios still
-use the averages by code. Of 35,537 listed lines, 10,033 get an AVE by subheading ($267.5 billion of trade, $198.0
-billion of it fuels per barrel); 18,293 have no Census imports from that partner in 2025.
-`tariffatlas/sql/unit_values_hts8.sql` gives the same AVEs in SQLite; the two agree within 0.01 points on all 10,033.
+use the averages by code. Of 35,836 listed lines, 10,049 get an AVE by subheading ($267.5 billion of trade, $198.0
+billion of it fuels per barrel); 18,530 have no Census imports from that partner in 2025.
+`tariffatlas/sql/unit_values_hts8.sql` gives the same AVEs in SQLite; the two agree within 0.01 points on all 10,049.
 Tests work a rate per kilogram, per liter and per proof liter by hand from the stored Census quantities (Mexico),
 read 34 real Census lines, and work barrels, liters to barrels, a rate of two amounts and the density and strength
 reasons on a small schedule ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 17).
@@ -575,13 +576,14 @@ against a real tenant).** A kept version lives in the shipment page's link, whic
 its files in SharePoint and asks each week which of them the latest proclamation has changed.
 `scripts/sharepoint_library.py publish "<page link>" --entry-date YYYY-MM-DD` uploads a kept version's Excel workbook
 and PowerPoint brief to a document library through Microsoft Graph (one PUT up to 4 MB, an upload session in pieces
-of 3,276,800 bytes above it) and sets ten library columns on each file: entry date, origin, HTS code, total duty and
+of 3,276,800 bytes above it) and sets eleven library columns on each file: entry date, origin, HTS code, total duty and
 fees, schedule date, the kept version's id (12 hex digits of SHA-256 of the sorted inputs and the schedule date), the
-kept inputs, which file it is, and *Changed since kept* and *What changed*. `scripts/sharepoint_library.py changed`
+kept inputs, which file it is, *Changed since kept*, *What changed*, and *Exporter and producer* (the companies chosen
+for the deposits, a Text column so that a view can filter the kept versions by company). `scripts/sharepoint_library.py changed`
 reads the library back page by page, works every kept version out again on today's stored data and marks it
 *Changed* when its total differs or when the stored history records a change since its schedule date that can move
 it (the same check as the shipment page's), writing the two columns only where they differ. `sharepoint/provisioning.xml`
-is a PnP provisioning template of the library, its ten columns and two views (all versions; changed only), and
+is a PnP provisioning template of the library, its eleven columns and two views (all versions; changed only), and
 `sharepoint/changed-since-kept.column-format.json` is the column formatting that colours *Changed* red and
 *Not changed* green with the reason on hover (the template carries the same JSON as the column's formatter).
 The app signs in as an Entra ID app registration with a certificate (client credentials with a signed client
@@ -592,7 +594,8 @@ is set, the shipment page links to the library beside "Keep this version". What 
 `tests/test_sharepoint.py` runs the publisher and the reader against a fake Graph transport that records each
 request's URL, method, headers and body: the upload session of a 5,000,000-byte file (pieces 0-3276799 and
 3276800-4999999, no bearer token on the session's address), the columns of case A of the
-[worked example](docs/WORKED_EXAMPLE_SHIPMENT.md) with code 7326.90.86 (total 8,624.18), the *Changed* flag of a
+[worked example](docs/WORKED_EXAMPLE_SHIPMENT.md) with code 7326.90.86 (total 8,624.18), the *Exporter and producer*
+of a lumber version (Absolute Lumber Products Ltd., once for both orders), the *Changed* flag of a
 version kept before a heading change in a history written for the test, that the template's columns are exactly the
 fields the code writes, and the client assertion signed by a certificate made in the test and checked with its
 public key. This code has never been run against a real SharePoint tenant or Microsoft Graph: no tenant, app
@@ -975,7 +978,7 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   one country is allowed is a separate WTO question it does not judge.
 - The exemption lists of US notes 50 and 52 are matched to trade only for the 84 partners whose US imports by code
   are stored and that a live country-wide heading names, the 40 largest by 2025 US imports among them (Taiwan has no WITS table, so
-  its scenarios take their trade and ordinary rates from its trade by code, and it has no exports side). For the 114 not fetched the share of goods covered is
+  its scenarios take their trade and ordinary rates from its trade by code, and it has no exports side). For the 89 not fetched the share of goods covered is
   still an assumption (50% to 100%) with no source, until the trade DAG fetches them and the Spark jobs are run again.
   The trade by code is of 2023 and leaves out what the US reports under its chapters 98 and 99 (US goods returned and
   other special entries): for Singapore that is $6.70 billion of $40.71 billion, and the covered share describes the
@@ -1022,9 +1025,9 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - The shipment pages do not classify goods. You give the HTS code (or type the ordinary rate), choose the product lists and
   say who exported and made goods under an order. Orders are found only by the HTS numbers their scope names, which
   guide but do not decide; open cases whose scope could not be read (listed on the worksheet for the origin) are not
-  found. Deposit rates are read for 802 of the 907 orders found; the names of companies a review did not examine one
-  by one sit in an appendix that is not read (the worksheet warns when such a later rate may apply), and rates per
-  kilogram are shown, not counted. APHIS's and CBP's fees on air and cruise passengers are listed on the
+  found. Deposit rates are read for 857 of the 907 orders found; the companies a review did not examine one by one are
+  offered by name where its appendix numbers them (83 notices), and 32 notices whose list is printed otherwise are not
+  read (the worksheet warns when such a later rate may apply); rates per kilogram are shown, not counted. APHIS's and CBP's fees on air and cruise passengers are listed on the
   Fees sheet but never charged to an entry, since the ticket carries them. Whether a vessel qualifies for the Great
   Lakes and Cascadia fee or an exemption (a ferry's route, an aircraft's seats and catering), and which arrival of
   the year it is, is yours to say; a vessel that arrives sometimes as a barge and sometimes as a ship shares one
@@ -1075,6 +1078,11 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   but a court can order an old review recalculated and the amended results appear years later. Ranking notices by
   the end of the period they cover, not the day they were printed, keeps such an amendment from replacing a newer
   review's rate; a test with a made-up order checks it.
+- **A company not examined is not "all others".** Most exporters under an order are never examined one by one, but a
+  review that covered them gives them its own rate and names them only in an appendix. Reading that appendix and
+  joining each name to the notice's rate in SQL moved Canfor's countervailing deposit from 12.12% (its 2023 rate) to
+  14.08% (the 2024 review's rate for companies not examined, item 36 of its appendix), and offers 1,843 such names,
+  1,522 of them at a rate different from the order's all-others rate.
 - **Say when a figure is missing, and why.** The rate parser in `sources/hts.py` marks text it does not understand as
   `unread` instead of guessing a number (65 of 637 headings today). The store does the same for countries: 0 missing
   figures are left without a stated reason. Keeping fetching apart from parsing let every parser be tested offline on
@@ -1149,8 +1157,8 @@ Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
    (`TRADE_TOP_N` unset, in Docker, resuming from the cache), so that their scenarios use the exemption lists too.
 2. Store the 2025 duties by product and month and run the every-origin model on them, so it can be judged fairly
    against the recorded 2024 to 2025 imports instead of today's duties.
-3. Read the appendices of review results that list the companies not examined one by one, so that their deposit
-   rate is offered by name, and the 105 orders whose rates are not read yet.
+3. Read the 32 lists of companies not examined that are printed without numbers or as exporter and producer pairs,
+   and the 50 orders whose rates are not read yet (15 of them from notices covering several countries).
 4. Teach the rate parser the 65 headings it reads as `unread`, and read the annexes cut off at 24,000 characters.
 5. Run the event study on the 49-industry files, so that cars, steel and drugs are industries of their own.
 6. Write a new question set for the question box before fixing any of its recorded misses.

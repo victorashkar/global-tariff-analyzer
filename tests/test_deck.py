@@ -328,3 +328,19 @@ def test_the_file_brief_of_three_barge_arrivals_charts_the_limit(store):
     assert totals["Duty and fees owed"] == round(sum(a.result.owed for a in assessed), 2)
     notes = titled(presentation.slides, "Duty and fees")[0].notes_slide.notes_text_frame.text
     assert "CBP barge and bulk carrier fee on lakes barge arrivals: paid by the barge's or bulk carrier's operator" in notes
+
+
+def test_a_company_named_only_in_an_appendix_gives_the_same_deposits_in_the_brief(client):
+    """Absolute Lumber Products, named in the appendices of companies not examined of both 2024 lumber reviews:
+    10.64% and 14.08% of $100,000, $10,640.00 and $14,080.00 (see test_deposit_workbook)."""
+    query = LUMBER.replace("West+Fraser+Mills+Ltd.", "Absolute+Lumber+Products+Ltd.")
+    presentation = opened(client.get("/export/shipment.pptx?" + query).data)
+    (slide,) = titled(presentation.slides, "Antidumping and countervailing orders")
+    _, chosen = tables_of(slide)
+    assert [row[:3] for row in chosen[1:]] == [["Antidumping", "A-122-857", "10.64%"],
+                                              ["Countervailing", "C-122-858", "14.08%"]]
+    assert chosen[1][3] == ("the rate Federal Register notice 2026-21296 sets for the companies the review did not "
+                            "examine one by one, whose appendix names Absolute Lumber Products Ltd.")
+    assert "2026-23520" in chosen[2][3]
+    bars, table = stack(presentation)
+    assert bars["Antidumping deposit"] == 10640.00 and bars["Countervailing deposit"] == 14080.00

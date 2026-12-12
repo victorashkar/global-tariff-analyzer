@@ -14,10 +14,10 @@ stored copies are committed, so the tests and the app run offline.
 | USITC Harmonized Tariff Schedule, 2026 Revision 24, chapter 99 PDF: the text of US notes 50 and 52 (the goods lists of the exceptions to the country-wide headings 9903.05.01 and 9903.05.20 to 9903.05.84) | https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099 | US government work | 2026-12-10 | 10,877 list entries | `data/hts/notes_50_52.txt`, `data/hts/note52_lists.csv` (note 52's 8,751 entries as parsed, for dbt) |
 | The same chapter 99 PDF (Revision 24), downloaded again: the code lists behind 24 product-list headings, US note 16(c)(i) to (v) (heading 9903.82.02, section 232 metals), note 33(b) and (g) (9903.94.01 and 9903.94.05, section 232 vehicles and parts), note 20(b), (d), (f) and (s)(i) (9903.88.01, .02, .03 and .15, section 301 lists 1 to 4A on China), notes 37 to 40 (section 232 wood, trucks, chips, patented medicines) and note 31(b) to (j) (the 2024 section 301 increases on China), each with the sentence that introduces it, the sentence that narrows it where the note has one, and the headings its goods are not subject to (see "Product lists" below) | https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099 | US government work | 2026-12-11 | 11,214 codes as printed (9903.04.60 149, 9903.74.01 25, 9903.74.02 10, 9903.74.08 182, 9903.76.01 15, 9903.76.02 4, 9903.76.03 3, 9903.79.01 3, 9903.82.02 280, 9903.88.01 856, 9903.88.02 283, 9903.88.03 5906, 9903.88.15 2958, 9903.91.01 348, .02 2, .03 10, .04 1, .05 18, .06 5, .07 5, .08 1, .11 3, 9903.94.01 17, 9903.94.05 130) | `data/hts/notes_lists.txt` (the excerpt), `data/hts/lists.csv` (one row per list), `data/hts/list_codes.csv` (one row per code) |
 | USMCA Chapter 4 (Rules of Origin) PDF, USTR: the text of Annex 4-A (exceptions to de minimis) and Sections A and B of Annex 4-B (product-specific rules of origin), without page numbers and the vehicle footnote | https://ustr.gov/sites/default/files/files/agreements/FTA/USMCA/Text/04%20Rules%20of%20Origin.pdf | US government work | 2026-12-10 | 1,037 rules with 1,417 ways to qualify; 178 ways kept as text only | `data/usmca/chapter4_annexes.txt` |
-| UN Comtrade, public preview API (no key): US imports in 2023 by 6-digit HS code from the partners fetched so far (120 of 234: the 40 largest and 80 more), one file per partner and the partners not got with their reasons | https://comtradeapi.un.org/public/v1/preview/C/A/HS | UN Comtrade terms of use; cite UN Comtrade | 2026-12-11 (Canada, Mexico and China first on 2026-12-09, six more on 2026-12-10) | 100,922 | `data/comtrade/us_imports_hs6.csv`, `data/comtrade/gaps.csv`, `data/comtrade/partners/`, `data/comtrade/coverage_report.csv` |
+| UN Comtrade, public preview API (no key): US imports in 2023 by 6-digit HS code from the partners fetched so far (145 of 234: the 40 largest and 105 more), one file per partner and the partners not got with their reasons | https://comtradeapi.un.org/public/v1/preview/C/A/HS | UN Comtrade terms of use; cite UN Comtrade | 2026-12-12 (Canada, Mexico and China first on 2026-12-09, six more on 2026-12-10, most of the rest on 2026-12-11) | 144,870 | `data/comtrade/us_imports_hs6.csv`, `data/comtrade/gaps.csv`, `data/comtrade/partners/`, `data/comtrade/coverage_report.csv` |
 | UN Comtrade reference list of partner areas: Comtrade's code for each place of the map but the US | https://comtradeapi.un.org/files/v1/app/reference/partnerAreas.json | UN Comtrade terms of use; cite UN Comtrade | 2026-12-10 | 234 (1 without a current code) | `data/comtrade/partner_codes.csv` |
 | ITA AD/CVD case list (the data behind the AD/CVD search at https://access.trade.gov/adcvd): every case with its number, status, country and product; and, for each open case, the newest ITA notice in the Federal Register that prints the order's scope (case numbers, scope text and background paragraph kept) | https://accessmanagement-apim.azure-api.net/api/public/cases and https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-09 | 907 orders with HTS numbers, from 416 notices | `data/adcvd/cases.json`, `data/adcvd/notices.jsonl`, `data/adcvd/gaps.csv` |
-| ITA notices in the Federal Register that set cash deposit rates under the orders above: for each of the 907 orders with a stored scope, the final results of its three newest administrative (or new shipper) reviews and its order notice (or final determination), cut to their rate tables, the sentence that gives the period, and the cash deposit section | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-10 | 6,720 company rows from 1,480 notices; rates for 802 orders, 105 gaps | `data/adcvd/rate_notices.jsonl`, `data/adcvd/rate_gaps.csv` |
+| ITA notices in the Federal Register that set cash deposit rates under the orders above: for each of the 907 orders with a stored scope, the final results of its three newest administrative (or new shipper) reviews and its order notice (or final determination), cut to their rate tables, the sentence that gives the period, the cash deposit section and the appendix that lists the companies not examined one by one | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-10 | 6,703 company rows from 1,480 notices; rates for 857 orders, 50 gaps; 3,042 companies from the appendices of 83 notices | `data/adcvd/rate_notices.jsonl`, `data/adcvd/rate_gaps.csv` |
 | Federal Register API: presidential documents naming the HTS, section 232 and section 301 notices since 20 January 2025 | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-01 | 125 | `data/federal_register/documents.jsonl` |
 | World Bank World Development Indicators: GDP and goods exports | https://api.worldbank.org/v2/ | CC BY 4.0 | 2026-12-01 | 235 | `data/worldbank/economy.csv` |
 | US Census Bureau, U.S. Imports of Merchandise (monthly IMDB files, no key): imports for consumption from Canada and Mexico by 6-digit HTS code, special program indicator and rate provision, one file per month from April 2025 to October 2026 (each month its file's year to date less the file before it; January alone) | https://www.census.gov/foreign-trade/data/IMDB.html (files https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2503.ZIP to IMDB2512.ZIP and https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2601.ZIP to IMDB2610.ZIP) | US government work | 2026-12-11 | 293,731 rows in 19 files | `data/census/usmca_monthly/2025-04.csv`, `data/census/usmca_monthly/2025-05.csv`, `data/census/usmca_monthly/2025-06.csv`, `data/census/usmca_monthly/2025-07.csv`, `data/census/usmca_monthly/2025-08.csv`, `data/census/usmca_monthly/2025-09.csv`, `data/census/usmca_monthly/2025-10.csv`, `data/census/usmca_monthly/2025-11.csv`, `data/census/usmca_monthly/2025-12.csv`, `data/census/usmca_monthly/2026-01.csv`, `data/census/usmca_monthly/2026-02.csv`, `data/census/usmca_monthly/2026-03.csv`, `data/census/usmca_monthly/2026-04.csv`, `data/census/usmca_monthly/2026-05.csv`, `data/census/usmca_monthly/2026-06.csv`, `data/census/usmca_monthly/2026-07.csv`, `data/census/usmca_monthly/2026-08.csv`, `data/census/usmca_monthly/2026-09.csv`, `data/census/usmca_monthly/2026-10.csv` |
@@ -123,8 +123,8 @@ preview API for every 6-digit code of the stored chapters 1 to 97 (5,612 codes, 
 joins them in `data/comtrade/us_imports_hs6.csv`. The year is 2023, the year of the WITS tables the scenario starts
 from, because the code-level figures are used only as shares inside each WITS product group. Stored: the 40
 partners the US imported most from in 2025 by the IMF's count, from Mexico to Ecuador, and 60 more that came in with
-the run over every partner and 20 more when the refused ones were asked again, 143,845 codes in all (139,555
-before those 20, 100,922 for the 40). Aland came in with no US imports at all, so
+the run over every partner, 20 more when the refused ones were asked again and 25 more on the next retries,
+144,870 codes in all (143,845 before those 25, 139,555 before the 20, 100,922 for the 40). Aland came in with no US imports at all, so
 its file holds only the header. The
 codes and dollars of each, set against the IMF's total for 2023, are in `data/comtrade/coverage_report.csv` (below).
 The nine fetched first:
@@ -149,8 +149,8 @@ The nine fetched first:
   then run on the stored files without calling Comtrade.
 - The preview refuses calls after a few in a row (HTTP 429, then 403 for some minutes). Each partner is retried with a
   doubling wait, and each answer is kept under `.cache/comtrade` (not committed), so a stopped run starts where it was.
-- `data/comtrade/gaps.csv` lists the 114 partners without a file and why: the US Virgin Islands have no current
-  Comtrade code (their only one, 850, ended in 1980), and for 113 Comtrade refused the last retry (HTTP 403); the
+- `data/comtrade/gaps.csv` lists the 89 partners without a file and why: the US Virgin Islands have no current
+  Comtrade code (their only one, 850, ended in 1980), and for 88 Comtrade refused the last retry (HTTP 403); the
   reason gives the call refused.
 - `data/comtrade/coverage_report.csv` is computed by the DAG's `report` task: per partner, its rank by 2025 US
   imports (IMF), the codes with trade, their dollars, the IMF's figure for 2023, the share (dollars by code over
@@ -177,31 +177,31 @@ The nine fetched first:
 - `data/comtrade/covered_shares.csv` is computed, not downloaded: `python -m tariffatlas.spark` (PySpark, local mode;
   three jobs in order) adds each partner's trade by code up to the 16 WITS product groups with the dollars on the lists of US
   notes 50 and 52 for its country-wide heading and the covered share; 1,306 rows for the 84 partners with a live
-  country-wide heading (35 of the 119 with trade, such as Laos, have none), written on 2026-12-11. Columns: partner, year, heading, product_group, imports_usd, listed_usd (on a list the code alone
+  country-wide heading (60 of the 144 with trade, such as Laos, have none), written on 2026-12-12. Columns: partner, year, heading, product_group, imports_usd, listed_usd (on a list the code alone
   decides), conditional_usd (on a list with a condition only), covered_share, covered_share_if_conditions_met.
 - `data/comtrade/ordinary_rates.csv` and `data/comtrade/non_ad_valorem.csv` are computed by the second job, from
-  the trade by code and the ordinary (column 1 general) rates of HTS chapters 1 to 97, written on 2026-12-11. One row
-  per partner and product group (1,779 rows, 119 partners): imports_usd, ad_valorem_usd (on subheadings whose rate is Free or a plain
+  the trade by code and the ordinary (column 1 general) rates of HTS chapters 1 to 97, written on 2026-12-12. One row
+  per partner and product group (2,024 rows, 144 partners): imports_usd, ad_valorem_usd (on subheadings whose rate is Free or a plain
   percentage), other_usd (specific, compound or other rates, not averaged), unmatched_usd (codes with no line),
   ad_valorem_lines, other_lines, simple_average and weighted_average (percent; blank in a group with no ad valorem
   subheading), then ave_usd, ave_lines, simple_average_with_ave and weighted_average_with_ave, filled in by the third
   job (the trade and lines at rates per unit with an ad valorem equivalent, and both averages over the ad valorem and
-  AVE lines). `non_ad_valorem.csv` lists the 35,537 partner subheadings behind other_usd with their rate text and
+  AVE lines). `non_ad_valorem.csv` lists the 35,836 partner subheadings behind other_usd with their rate text and
   trade. Each code's trade is split evenly over its 8-digit subheadings.
 - `data/comtrade/unit_values.csv` is computed by the third job (`tariffatlas/spark/unit_values.py`), written on
-  2026-12-11: one row per line of `non_ad_valorem.csv` (35,537), with hs6_trade_usd, the rate's unit (kg, each, doz.,
+  2026-12-12: one row per line of `non_ad_valorem.csv` (35,836), with hs6_trade_usd, the rate's unit (kg, each, doz.,
   liter), hs6_quantity (the code's net weight, or its quantity in that unit), unit_value_usd, specific_usd (dollars
   per unit), ad_valorem_part, ave (percent), subheadings (of the 6-digit code), spread (yes when the code has more
-  than one) and reason (why there is no AVE; blank when there is one). 24,512 rows have an AVE.
+  than one) and reason (why there is no AVE; blank when there is one). 24,722 rows have an AVE.
 - `data/comtrade/unit_values_hts8.csv` is computed by the fourth job (`tariffatlas/spark/unit_values_hts8.py`) from
-  `data/census/imports_hts10_units.csv`: one row per line of `non_ad_valorem.csv` (35,537), with census_year (2025),
+  `data/census/imports_hts10_units.csv`: one row per line of `non_ad_valorem.csv` (35,836), with census_year (2025),
   census_lines, census_value_usd and census_units (the subheading's 10-digit lines from that partner), value_usd and
   quantity of the lines that have a quantity in the rate's unit (kg, each, doz., liter, bbl, pf.liter), unit_value_usd,
   specific_usd, second_unit, second_quantity and second_specific_usd (a rate of two amounts), ad_valorem_part, ave,
-  ave_hs6 (the AVE by 6-digit code of `unit_values.csv`, for comparison) and reason. 10,033 rows have an AVE. It also
+  ave_hs6 (the AVE by 6-digit code of `unit_values.csv`, for comparison) and reason. 10,049 rows have an AVE. It also
   fills four more columns of `ordinary_rates.csv`: ave_hts8_usd, ave_hts8_lines, simple_average_with_ave_hts8 and
   weighted_average_with_ave_hts8.
-- The 114 partners without trade by code, and the 35 with trade but no live country-wide heading, still use the flat
+- The 89 partners without trade by code, and the 60 with trade but no live country-wide heading, still use the flat
   coverage assumption; the first until they are fetched and the jobs are run again.
   Taiwan's trade by code is stored, but WITS has no US table for it; its rows of covered_shares.csv and
   ordinary_rates.csv give it a country scenario, a diversion page and a row in the every-origin scenario, at the
@@ -313,18 +313,25 @@ the first background paragraph are stored, 1,866 KB. The run takes about two hou
 same search as above, kept in `.cache/adcvd/search`), and downloads the final results of the three newest reviews
 and the order notice; when there is no order notice in the online text, the final determination. Of each notice
 only the rate tables as printed (fixed-width text, so that columns can be told apart, with the words just above
-each table), the sentence giving the period of review or investigation, and the cash deposit section are kept,
-3.9 MB for 1,480 notices. The run took about 25 minutes with two processes on 2026-12-10; nothing failed.
+each table, back to the previous table), the sentence giving the period of review or investigation, the cash
+deposit section and any appendix that lists the companies not examined one by one are kept, 5.8 MB for 1,480
+notices. The run took about 25 minutes with two processes on 2026-12-10; nothing failed. On 2026-12-12 the excerpts
+were cut again from the same downloaded texts (kept in `.cache/adcvd`, nothing fetched), to add the appendices and a
+longer text above each table; the retrieval date stays 2026-12-10.
 
-- 802 orders have a rate read: 373 from at least one review, 429 from the order notice only. 762 have a rate for
+- 857 orders have a rate read: 373 from at least one review, 484 from the order notice only. 830 have a rate for
   all others (the all-others rate, or the country-wide rate of China, Vietnam, Russia and the other non-market
-  economies). 247 of the 291 orders on China have rates.
-- 6,720 company rows; 2,638 of them, under 112 orders, are exporter and producer pairs. 16 rows under 5 orders
+  economies). 268 of the 291 orders on China have rates.
+- 6,703 company rows; 2,535 of them, under 112 orders, are exporter and producer pairs. 16 rows under 5 orders
   are in dollars per kilogram (frozen fish fillets from Vietnam, garlic from China); they are shown, not counted.
-- 105 orders are listed in `data/adcvd/rate_gaps.csv`: 9 have no review result and no order notice in the online
-  text (the Federal Register's online text starts in 1994), and 96 have notices from which no rate is read. In those
-  checked by hand, the notice set orders on several countries and the reader could not tell which table was the
-  order's, or the notice printed no table (a suspension agreement, such as sugar from Mexico, has no rates).
+- 115 notices print a rate for the companies not selected for individual examination. 83 of them, under 43 orders,
+  number those companies in an appendix the reader splits: 3,042 items, 3,372 names (an item naming several
+  companies, separated by semicolons, gives a row for each). The other 32 print the list without numbers, as exporter
+  and producer pairs, or not at all.
+- 50 orders are listed in `data/adcvd/rate_gaps.csv`, each with its reason: 9 have no review result and no order
+  notice in the online text (the Federal Register's online text starts in 1994), 24 have notices that print no rate
+  table and state no all-others rate, 15 have notices on several countries whose rows could not be tied to the
+  order's country, and 2 are suspended by an agreement (sugar from Mexico, uranium from Russia), which sets no rates.
 - A notice published on 2026-12-10, the CTL plate review from Korea, is the newest stored; the oldest is from 1995.
 
 ## Typed by hand
@@ -453,4 +460,4 @@ publishes single importers' entries, and the benchmark needs returns with a know
 - Census: USMCA claims are stored for Canada and Mexico only, April 2025 to October 2026; claims Customs later
   denied are still counted.
 - AD/CVD orders: 307 of 1,214 open cases cannot be found by code (see above and `data/adcvd/gaps.csv`).
-- AD/CVD deposit rates: 105 of the 907 orders have no rate read (see below and `data/adcvd/rate_gaps.csv`).
+- AD/CVD deposit rates: 50 of the 907 orders have no rate read (see below and `data/adcvd/rate_gaps.csv`).

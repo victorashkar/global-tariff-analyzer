@@ -14,6 +14,7 @@ from tariffatlas.tariff_book import TariffBook, company_key
 HERE = Path(__file__).resolve().parent / "data"
 PLATE = HERE / "fr_2026-25015_ctl_plate_korea_review.txt"
 MDI = HERE / "fr_2026-12771_mdi_china_order.txt"
+ROD = HERE / "fr_2026-23272_threaded_rod_india_review.txt"
 POSCO = "POSCO, POSCO International Corporation; POSCO Mobility Solution; Taechang Steel Co., Ltd.; and Winsteel Co., Ltd."
 
 
@@ -55,11 +56,72 @@ def test_the_mdi_order_from_china_read_by_hand():
     assert deposit_rates.segment_of(title) == "investigation"
 
 
-def test_both_notices_are_stored_as_read():
-    stored = {json.loads(line)["document_number"]: json.loads(line)
-              for line in (DATA / "adcvd" / "rate_notices.jsonl").read_text(encoding="utf-8").splitlines()}
-    for number, path in (("2026-25015", PLATE), ("2026-12771", MDI)):
-        assert stored[number]["tables"] == deposit_rates.excerpt(path.read_text(encoding="utf-8"))["tables"]
+def test_the_stored_notices_are_stored_as_read():
+    for number, path in (("2026-25015", PLATE), ("2026-12771", MDI), ("2026-23272", ROD)):
+        found = deposit_rates.excerpt(path.read_text(encoding="utf-8"))
+        assert STORED[number]["tables"] == found["tables"]
+        assert STORED[number]["appendix"] == found["appendix"]
+
+
+STORED = {json.loads(line)["document_number"]: json.loads(line)
+          for line in (DATA / "adcvd" / "rate_notices.jsonl").read_text(encoding="utf-8").splitlines()}
+
+
+# -- the appendix of companies not selected for individual examination, counted by hand ------------------------
+def test_the_threaded_rod_review_appendix_read_by_hand():
+    """Document 2026-23272 (16 November 2026), final results of the 2024-2025 review of A-533-887, threaded rod from
+    India. The table gives Nishant 0.00, Shree Luxmi Fasteners and The Emerging Impex 1.69, and a "Review-Specific
+    Rate for Non-Examined Companies" of 1.69 (footnote: "See Appendix"). The appendix, "Non-Examined Companies
+    Receiving a Review-Specific Rate", numbers 14 companies, from Aadi Shree Fastener Industries to Xcel Exports."""
+    found = deposit_rates.excerpt(ROD.read_text(encoding="utf-8"))
+    assert [a["heading"] for a in found["appendix"]] == ["Non-Examined Companies Receiving a Review-Specific Rate"]
+    names = deposit_rates.appendix_names(found["appendix"][0]["text"])
+    assert len(names) == 14
+    assert names[0] == "Aadi Shree Fastener Industries" and names[-1] == "Xcel Exports"
+    assert names[12] == "United Overseas Bolts & Nuts PVT LT"
+    assert rows(ROD)[-1] == {"exporter": deposit_rates.NON_SELECTED_LABEL, "producer": "", "rate": 1.69,
+                             "unit": "percent", "kind": "non-selected", "section": ""}
+
+
+@pytest.mark.parametrize("number,count,first,last", [
+    # 2026-18087, rectangular pipe from Mexico, 2024-2025 review: five companies, each "S.A. de C.V."
+    ("2026-18087", 5, "Buffalo Tube S.A. de C.V.", "Regiomontana de Perfiles y Tubos S.A. de C.V."),
+    # 2026-22630, circular welded pipe from Korea: six companies
+    ("2026-22630", 6, "Aju Besteel", "SeAH Steel Corporation"),
+    # 2026-23520, softwood lumber from Canada, CVD, amended 2024 results: 215 items, the first wrapped over two lines
+    ("2026-23520", 215, "0752615 B.C Ltd; Fraserview Remanufacturing Inc, dba Fraserview Cedar Products",
+     "Woodtone Specialties Inc.")])
+def test_stored_appendices_counted_by_hand(number, count, first, last):
+    names = deposit_rates.appendix_names(STORED[number]["appendix"][0]["text"])
+    assert (len(names), names[0], names[-1]) == (count, first, last)
+
+
+def test_an_item_with_several_names_gives_a_row_for_each_and_one_position():
+    notices = [{"case_number": "C-122-858", "document_number": "2026-23520"}]
+    found = [a for a in deposit_rates.appendix_companies([STORED["2026-23520"]], notices) if a["position"] == 36]
+    assert [a["company"] for a in found] == ["Canadian Forest Products, Ltd.", "Canfor Corporation",
+                                             "Canfor Wood Products Marketing, Ltd."]
+    assert {a["listed_as"] for a in found} == {"Canadian Forest Products, Ltd.; Canfor Corporation; Canfor Wood "
+                                               "Products Marketing, Ltd."}
+
+
+def test_appendices_that_are_not_lists_of_companies_not_selected_are_left_out():
+    lines = ["", "Appendix I", "", "List of Topics Discussed in the Issues and Decision Memorandum", "", "I. Summary",
+             "", "Appendix II", "", "Companies Determined To Be Part of the China-Wide Entity", "", "1. Alpha Co.",
+             "", "Appendix III", "", "Non-Selected Companies Under Review", "", "1. Beta Co., Ltd.", "2. Gamma",
+             "Trading Co.", "", "[FR Doc. 2026-00001 Filed 1-1-26; 8:45 am]"]
+    found = deposit_rates.appendices(lines)
+    assert [a["heading"] for a in found] == ["Non-Selected Companies Under Review"]
+    assert deposit_rates.appendix_names(found[0]["text"]) == ["Beta Co., Ltd.", "Gamma Trading Co."]
+
+
+def test_the_query_gives_an_appendix_company_the_rate_of_its_notice(store):
+    """deposit_rates_for_case.sql joins each name to the notice's row for the companies not selected."""
+    found = {r.exporter: r for r in store.book.deposit_rates("A-533-887")}
+    assert (found["Babu Exports"].rate, found["Babu Exports"].kind, found["Babu Exports"].document_number) == (
+        1.69, "appendix", "2026-23272")
+    assert sum(1 for r in store.book.deposit_rates("A-533-887") if r.document_number == "2026-23272"
+               and r.kind == "appendix") == 14
 
 
 # -- table layouts ------------------------------------------------------------
@@ -206,13 +268,24 @@ def test_a_single_column_rate_follows_the_producer_when_the_exporter_has_none(st
     assert "the producer's rate" in pick.why
 
 
-def test_a_company_left_out_of_a_later_review_is_warned_about_the_non_selected_rate(store):
-    """Canfor's own countervailing rate is 12.12% from the 2023 review. The 2024 review examined Resolute and West
-    Fraser only and set 14.08% for the companies not selected, whose names are in an appendix the reader does not
-    read; so the worksheet gives 12.12% and says that 14.08% applies if Canfor is on that list."""
-    pick = deposits.find(store.book, "C-122-858", "Canfor Corporation")
-    assert (pick.rate, pick.document_number) == (12.12, "2025-15306")
-    assert "A later review (published 2026-11-19) set 14.08% for the companies it did not examine" in pick.why
+def test_a_company_in_the_appendix_of_a_later_review_pays_that_reviews_rate_for_companies_not_selected(store):
+    """Canfor's own countervailing rate is 12.12% from the 2023 review (2025-15306). The 2024 review examined
+    Resolute and West Fraser only; its amended final results (2026-23520, 19 November 2026) set 14.08% for the
+    companies not selected and list them in an appendix, where item 36 reads "Canadian Forest Products, Ltd.;
+    Canfor Corporation; Canfor Wood Products Marketing, Ltd.". So Canfor pays 14.08%, under either name."""
+    for name in ("Canfor Corporation", "Canadian Forest Products, Ltd."):
+        pick = deposits.find(store.book, "C-122-858", name)
+        assert (pick.rate, pick.document_number, pick.fallback) == (14.08, "2026-23520", False)
+        assert "did not examine one by one (its appendix lists this company among them)" in pick.why
+        assert "A later review" not in pick.why
+
+
+def test_a_company_not_on_a_read_appendix_keeps_its_own_rate_without_a_warning(store):
+    """Resolute was examined in the 2024 countervailing review and has its own rate there; it is not warned about
+    the rate for the companies not selected, since that notice's list was read and does not name it."""
+    pick = deposits.find(store.book, "C-122-858", "Resolute FP Canada Inc.")
+    assert not pick.fallback and pick.document_number in ("2026-21286", "2026-23520")
+    assert "A later review" not in pick.why
 
 
 QUERY = {"origin": "CAN", "hts": "4407.11.00.42", "price": "100000", "terms": "FOB", "transport": "land"}
@@ -241,3 +314,61 @@ def test_the_worksheet_uses_the_chosen_company_and_says_so_when_it_falls_back(br
     assert "$6,040.00" in fallback
     typed = page_text(browser, antidumping_company="Canfor Corporation", antidumping="5")
     assert "The rate typed in is used instead." in typed and "$5,000.00" in typed
+
+
+# -- orders whose rates were not read before --------------------------------------------------------------------
+LINE_PIPE = """\
+                                                              Dumping
+                                     Exporter/ Producer       margins
+                                                             (percent)
+--------------------
+Korea.............................  Hyundai HYSCO.......            6.23
+                                    SeAH Steel                      2.53
+                                     Corporation.
+                                    All Others..........            4.38"""
+
+
+def test_a_country_printed_before_the_first_company_starts_its_section():
+    """From the welded line pipe orders on Korea and Turkey (2015-30506): the country sits in the first row with
+    a dot leader. Read without the notice's countries, "Korea" was taken for a company paying 6.23%."""
+    places = deposit_rates.places_of(["South Korea", "Turkey"])
+    assert [(r["section"], r["exporter"], r["rate"]) for r in deposit_rates.rows_of(LINE_PIPE, places)] == [
+        ("Korea", "Hyundai HYSCO", 6.23), ("Korea", "SeAH Steel Corporation.", 2.53), ("Korea", "All others", 4.38)]
+
+
+def test_an_antidumping_table_adjusted_for_subsidy_offsets_is_not_read_for_the_countervailing_order(store):
+    """The steel cylinder orders on India (2024-13040) print an antidumping table whose deposit column is "adjusted
+    for subsidy offsets", then the countervailing table. All others pay 4.13% under A-533-912 and 2.38% under
+    C-533-913; both orders were gaps, because the word "subsidy" sent the first table to the wrong order."""
+    assert store.book.all_others("A-533-912").rate == 4.13
+    assert store.book.all_others("C-533-913").rate == 2.38
+
+
+def test_a_table_cut_by_a_page_break_keeps_its_rows(store):
+    """The PC strand orders (2021-11760) print seven countries in one table; a page break falls inside the rows
+    of Indonesia: P.T. Kingdom Indah 5.76%, PT. Bumi Steel Indonesia 72.28%, all others 5.76%."""
+    found = {r.exporter: r.rate for r in store.book.deposit_rates("A-560-837")}
+    assert found["P.T. Kingdom Indah"] == 5.76
+    assert found["PT. Bumi Steel Indonesia aka PT. Bumi Nindyyacipta"] == 72.28
+    assert store.book.all_others("A-560-837").rate == 5.76
+
+
+def test_the_remaining_gaps_each_keep_a_reason():
+    import csv
+    with (DATA / "adcvd" / "rate_gaps.csv").open(encoding="utf-8") as handle:
+        gaps = list(csv.DictReader(handle))
+    assert len(gaps) == 50                         # 105 before the appendix and multi-country reading
+    assert all(g["reason"].strip() for g in gaps)
+    suspended = [g["case_number"] for g in gaps if "suspended by an agreement" in g["reason"]]
+    assert "A-201-845" in suspended                 # sugar from Mexico, under a suspension agreement
+
+
+def test_the_worksheet_offers_a_company_named_in_an_appendix_and_charges_its_rate(browser):
+    """Absolute Lumber Products is in the antidumping appendix of 2026-21296 (10.64%): $10,640.00 on $100,000."""
+    html = browser.text("/shipment?" + __import__("urllib.parse").parse.urlencode(QUERY))
+    assert ('<option value="Absolute Lumber Products Ltd.">Absolute Lumber Products Ltd.: 10.64% (not examined, named '
+            'in the appendix of the review of 2026-10-19)</option>') in html
+    text = page_text(browser, antidumping_company="Absolute Lumber Products Ltd.")
+    assert "Antidumping duty cash deposit, case A-122-857 10.64% of $100,000" in text
+    assert "$10,640.00" in text
+    assert "its appendix lists this company among them" in text

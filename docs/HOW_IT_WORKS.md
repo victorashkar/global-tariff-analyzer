@@ -200,10 +200,11 @@ stored on the server.
 files on a shared drive, and the question it asks every week is which of those files the latest proclamation has
 changed. So a kept version can also be published to a SharePoint document library
 (`scripts/sharepoint_library.py publish`). The library holds two files per kept version, its Excel workbook and its
-PowerPoint brief, and on each file ten columns a broker can sort and filter: the entry date, the origin, the HTS
+PowerPoint brief, and on each file eleven columns a broker can sort and filter: the entry date, the origin, the HTS
 code, the total of duty and fees, the **schedule date** (the date of the stored tariff schedule the figures were
-worked out on), the kept version's id, the kept inputs themselves, which of the two files it is, and two columns
-the program fills in later, **Changed since kept** and **What changed**. The inputs are there so that the program
+worked out on), the kept version's id, the kept inputs themselves, which of the two files it is, two columns
+the program fills in later, **Changed since kept** and **What changed**, and the **exporter and producer** chosen
+for the deposits (each once, antidumping first), so that a team can find every kept version of one supplier. The inputs are there so that the program
 can read the library back (`scripts/sharepoint_library.py changed`), work every kept version out again on today's
 stored schedule, and mark it *Changed* when the total is different, or when the stored history records, since its
 schedule date, a change to its own HTS line, to a chapter 99 heading on its worksheet or to any heading that names
@@ -571,18 +572,57 @@ not by the day a notice was printed: when a court orders an old review recalcula
 published years later but do not replace the rate of a newer review. The query `deposit_rates_for_case.sql`
 numbers each company's rows by the end of their period, then by publication date, and keeps the first.
 
+**Why a company not examined gets a rate of its own, different from all others.** A review can cover hundreds of
+companies: everyone who asked for one, and everyone the domestic industry named. Commerce cannot audit them all, so
+it picks the largest exporters ("mandatory respondents"), works out their margins from their own sales, and gives
+every other company under review one rate, usually the average of the examined companies' margins weighted by their
+sales (zero, de minimis and adverse margins left out). The notice prints that rate in its table under a label such as
+"Review-Specific Rate for Non-Examined Companies" and lists the companies in an appendix. Those companies were
+covered by the review all the same, so rule 1 above applies to them: they pay that rate from the day the results are
+published, not the all-others rate of the original investigation, which only a company never reviewed pays. The two
+can be far apart. A small sawmill listed in the 2024 lumber reviews, such as Absolute Lumber Products (item 4 of the
+antidumping appendix, item 5 of the countervailing one), pays 10.64% and 14.08%. Choosing "All others" for the
+antidumping order instead would deposit 6.04%: on $100,000 of lumber, $6,040.00 instead of $10,640.00, $4,600.00 too
+little on every such entry, which CBP collects with interest at liquidation. And a company the review examined in an
+earlier year but not this one moves to the new rate: Canfor's countervailing rate was 12.12% from the 2023 review;
+the 2024 review did not examine it, and its appendix lists "Canadian Forest Products, Ltd.; Canfor Corporation;
+Canfor Wood Products Marketing, Ltd." (item 36), so Canfor now pays 14.08%.
+
+**How the appendix is read.** The reader keeps every appendix whose heading says it lists companies not selected or
+not examined one by one, or receiving a separate rate (not the list of topics, the scope, the companies found part
+of the China-wide entity, or those whose review was rescinded), and splits it at its numbered items; a name wrapped
+over two lines is joined. One item may give one company several names, separated by semicolons (affiliates collapsed
+into one entity, or a company with its trade names): each name gets a row, so the company can be found by any of
+them, and the item is counted once. In SQLite, `deposit_appendix_company` holds one row per name and notice, with the
+item's number and the item as printed; `deposit_rates_for_case.sql` joins each name to the same notice's row for the
+companies not selected and ranks it with the companies' own rows, newest first, so the newest segment that names a
+company wins whether it named it in the table or in the appendix. 83 notices under 43 orders have such a list read:
+3,042 items, 3,372 names. A notice that covers several countries is skipped, so that a name is never put under the
+wrong order. Each of the three lists checked by hand was counted item by item against the notice: threaded rod from
+India (2026-23272) 14 companies, rectangular pipe from Mexico (2026-18087) 5, softwood lumber from Canada,
+countervailing (2026-23520) 215.
+
 **Where the rates come from.** `python scripts/refresh.py rates` searches the Federal Register for each of the 907
 orders the worksheet can find, and keeps the final results of its three newest reviews and the order notice: only
-their rate tables, the sentence that gives the period and the cash deposit section. The tables are printed as
+their rate tables, the sentence that gives the period, the cash deposit section and the appendix of companies not
+examined. The tables are printed as
 fixed-width text, with names wrapped over several lines and dot leaders; the reader splits columns where the rows
 start their text (the column heads are centred, so they cannot say), reads a cash deposit column instead of the
 margin when an order nets export subsidies off it, and keeps each row under the country it is printed beneath when
-one notice sets orders on several countries. In SQLite, `deposit_notice` has one row per case and notice (segment,
-period, the all-others rate it states) and `deposit_rate` one row per company and notice. 802 orders have rates
-(6,720 company rows from 1,480 notices); 762 have a rate for all others.
+one notice sets orders on several countries: a country line above the rows, a country before the first company
+("Korea......  Hyundai HYSCO"), a country in the column head ("Exporter/Producer from Brazil"), or, failing these,
+the last country named in the text above the table. A table whose head names a dumping margin is antidumping even
+when its deposit column is "adjusted for subsidy offsets"; before that rule, the antidumping table of a notice that
+set both orders was also read for the countervailing order, and 21 countervailing orders on China took the
+China-wide antidumping rate as their rate for all others. In SQLite, `deposit_notice` has one row per case and
+notice (segment, period, the all-others rate it states) and `deposit_rate` one row per company and notice. 857 orders
+have rates (6,703 company rows from 1,480 notices); 830 have a rate for all others.
 
 **Choosing on the worksheet.** Under the case number there is a list of the case's companies with each rate and the
-date of the notice that set it, and "Any other producer or exporter", the all-others rate. A file of shipments can
+date of the notice that set it (a company from an appendix is marked "not examined, named in the appendix of the
+review of" that date), and "Any other producer or exporter", the all-others rate. The workbook's Deposit rates sheet
+has the same rows, its "Set by" column saying which come from an appendix, and the dropdown on the Worksheet offers
+them all. A file of shipments can
 give the same choice in the columns `antidumping_company` and `countervailing_company`, as `Exporter` or
 `Exporter | Producer`. A name not in the list gets the all-others rate, and the worksheet says so: "No
 company-specific rate is stored for ... so the all-others rate applies". A typed rate always wins.
@@ -592,13 +632,15 @@ company-specific rate is stored for ... so the all-others rate applies". A typed
 November 2026), $15,310.00. Deposits: $20,020.00. Choose "All others" for the antidumping order instead and it
 becomes 6.04%, $6,040.00. A test checks these figures in the app and in the workbook's formulas.
 
-**What is left out.** A review that examines only a few companies gives the rest a "non-selected" rate and lists
-their names in an appendix, which is not read. So when a company's own rate is older than such a rate, the worksheet
-says that the later one applies if the company is on that list. Canfor's countervailing rate is the case: 12.12%
-from the 2023 review, but the 2024 review set 14.08% for the companies it did not examine. A company that changed its
-name between notices shows twice, each row with its date. Rates in dollars per kilogram (frozen fish fillets from
-Vietnam, garlic from China) are shown but not counted, since the worksheet's deposit is a share of value. 105 orders
-have no rate read (`data/adcvd/rate_gaps.csv`). The rates are deposits: the duty owed is set later, by the review of
+**What is left out.** 32 notices print a rate for the companies not examined but no list the reader can split: the
+names are printed without numbers, as exporter and producer pairs, or in the text. When a company's own rate is
+older than such a rate, the worksheet says that the later one applies if the company is on that notice's list. A
+company spelt differently in two notices ("Mangal Steel Enterprise Limited" and "Mangal Steel Enterprises Limited")
+shows twice, each row with its date. Rates in dollars per kilogram (frozen fish fillets from
+Vietnam, garlic from China) are shown but not counted, since the worksheet's deposit is a share of value. 50 orders
+have no rate read (`data/adcvd/rate_gaps.csv`, each with its reason: 24 whose stored notices print no rate table and
+state no all-others rate, 15 whose notice covers several countries without saying which rows are whose, 9 with no
+notice in the Federal Register's online text, 2 suspended by an agreement). The rates are deposits: the duty owed is set later, by the review of
 the period the goods entered in.
 
 ### Exemption lists: why a duty does not apply
@@ -1662,13 +1704,13 @@ $218,863, so $48.31 a kg and an AVE of 1.03 + 19.7 = 20.73%) and one per proof l
 AVE of 2.32%). Crude oil now has one too: Mexico's 2709.00.10 at 5.25 cents a barrel, 92,832,201 barrels for
 $5,714,116,157, is $61.55 a barrel and an AVE of **0.085%**.
 
-**What it gives** (119 partners, the subheadings of `non_ad_valorem.csv`). Of 35,537 lines ($327.9 billion of trade
-at Comtrade's split), 10,033 get an AVE by subheading ($267.5 billion): 7,386 per kilogram, 1,152 per liter, 922 per
-item, 362 per barrel ($198.0 billion of fuels), 121 per dozen, 89 per proof liter and one of two amounts. The AVE by
-code reached more lines (24,512) but fewer dollars ($79.8 billion), because it had no barrels. 18,293 lines ($41.4
+**What it gives** (144 partners, the subheadings of `non_ad_valorem.csv`). Of 35,836 lines ($327.9 billion of trade
+at Comtrade's split), 10,049 get an AVE by subheading ($267.5 billion): 7,397 per kilogram, 1,156 per liter, 922 per
+item, 363 per barrel ($198.0 billion of fuels), 121 per dozen, 89 per proof liter and one of two amounts. The AVE by
+code reached more lines (24,722) but fewer dollars ($79.8 billion), because it had no barrels. 18,530 lines ($41.4
 billion) have no Census imports from that partner in 2025: Comtrade's even split gives every subheading of a code a
-share, but many were not bought at all. 7,121 lines are rates in another form and 90 are counted in pieces instead of
-items. Where both levels give an AVE (8,536 lines), they differ by more than a point on 1,947 and by more than five
+share, but many were not bought at all. 7,167 lines are rates in another form and 90 are counted in pieces instead of
+items. Where both levels give an AVE (8,550 lines), they differ by more than a point on 1,949 and by more than five
 on 603. On the stored data every barrel and proof-liter line Census counts is in barrels or proof liters, so no line
 needed a density or a strength; the rule is tested on a small schedule.
 
@@ -1678,7 +1720,7 @@ weights, so the two sets differ only by the AVEs and the lines that have one. Fo
 average with AVE is 7.54% by code and **5.91%** by subheading (62 lines instead of 129). The country page shows both
 and says which level each comes from; the scenarios still use the averages by code, because the Census AVEs cover
 fewer of Taiwan's lines (194 of 587 against 344). `tariffatlas/sql/unit_values_hts8.sql` computes the same AVEs in
-SQLite, and a test holds Spark and SQLite to 0.01 points on every line (they agree on all 10,033).
+SQLite, and a test holds Spark and SQLite to 0.01 points on every line (they agree on all 10,049).
 
 **Limits.** Census's year is 2025 and Comtrade's trade weights are 2023, so a subheading's AVE describes 2025 prices.
 Census values are customs values; lines with value but no quantity (Census estimates low-value shipments without

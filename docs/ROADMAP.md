@@ -18,8 +18,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - Partner measures against the US from WTO notifications.
 
 ## 2. Shipments
-- The names of the companies a review did not examine one by one, from the appendix of its final results, so that
-  their deposit rate is offered by name; and the rates of the 105 orders not read yet. The scopes of orders whose
+- The 32 lists of companies not examined that the reader does not split (printed without numbers, as exporter and
+  producer pairs, or in the text), and the rates of the 50 orders not read yet: 24 whose stored notices print no rate
+  table, 15 from notices covering several countries that do not say which rows are whose. The scopes of orders whose
   notices predate the Federal Register's online text.
 - The conditions some proclamations set on drawback when the stored text states one (listed headings only). A rule
   that refuses drawback on goods under an order is applied, but no stored proclamation states one yet.
@@ -56,6 +57,16 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Deposit rates of companies not examined one by one: the appendix of each stored final results notice that lists the
+companies not selected for individual examination is kept in `rate_notices.jsonl` and split at its numbered items
+into `deposit_appendix_company` (3,042 items, 3,372 names, from 83 notices under 43 orders), joined to the notice's
+rate for those companies in `deposit_rates_for_case.sql`; counts checked by hand on threaded rod from India (14),
+rectangular pipe from Mexico (5) and softwood lumber, countervailing (215). The reader now also ties rows to their
+country in notices on several countries and no longer reads antidumping tables "adjusted for subsidy offsets" for
+the countervailing order: orders with no rate fell from 105 to 50, each with its reason. The worksheet, the
+workbook's Deposit rates sheet and dropdown and the brief offer the names, tested to the cent with Absolute Lumber
+Products ($10,640.00 and $14,080.00 on $100,000); the SharePoint template has an 11th column, the exporter and
+producer chosen (written by the code, never applied to a tenant).
 USMCA claims by month and off note 52's lists: Census's monthly files from April 2025 to October 2026 are stored one
 per month (`data/census/usmca_monthly/`, the nine of 2025 equal to the April-to-December file they replace, line by
 line); the dbt model `usmca_claims_monthly` is incremental by month on the key year, month, partner and code
@@ -70,7 +81,7 @@ by 10-digit number with both quantities and their units under the 1,236 subheadi
 December file); a fourth Spark job, `tariffatlas/spark/unit_values_hts8.py`, adds them up to each subheading and gives
 it its own unit value and AVE, rates per barrel, per proof liter and of two amounts included (barrels also from
 liters; kilograms and liters without a stated density or strength are listed with that reason), and adds four columns
-of averages to `ordinary_rates.csv`. `unit_values_hts8.sql` agrees within 0.01 points on all 10,033 AVEs; three Mexican
+of averages to `ordinary_rates.csv`. `unit_values_hts8.sql` agrees within 0.01 points on all 10,049 AVEs; three Mexican
 subheadings are worked by hand from the Census quantities; the task is the fourth of the Databricks bundle and of the
 Terraform job, with its dependency and parameters tested; the country page shows both levels.
 CBP's fees on barges, bulk carriers and private craft, and the exemptions of each arrival fee: the barge or bulk

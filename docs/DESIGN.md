@@ -96,8 +96,8 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    computed entry. The map is vendored D3, so
    nothing is loaded from the internet except the News tab. A kept version lives in the page's link; for a team,
    `customs/sharepoint.py` (run by `scripts/sharepoint_library.py`) publishes its workbook and brief to a SharePoint
-   document library through Microsoft Graph with ten columns (entry date, origin, HTS code, total, schedule date,
-   version id, the kept inputs, the file, and the two the review sets), and reads the library back to mark the
+   document library through Microsoft Graph with eleven columns (entry date, origin, HTS code, total, schedule date,
+   version id, the kept inputs, the file, the two the review sets, and the exporter and producer chosen), and reads the library back to mark the
    versions whose total today's stored data changes or whose schedule date precedes a recorded change that can move
    them (`versions.schedule_changes`, shared with the shipment page). Graph is reached through one `send(method,
    url, headers, body)` function, so tests replace it with a recorder; the library's columns and views are a PnP

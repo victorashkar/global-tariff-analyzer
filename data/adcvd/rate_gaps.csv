@@ -1,106 +1,51 @@
 case_number,reason
-A-201-845,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-307-820,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-351-503,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-351-602,no stored review result or order notice prints a rate table or an all-others rate that could be read
+A-201-845,the order is suspended by an agreement; its stored notices set no cash deposit rates by company and state no all-others rate
+A-351-503,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+A-351-602,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
 A-351-809,no final results of a review and no order notice in the Federal Register's online text
-A-351-832,no stored review result or order notice prints a rate table or an all-others rate that could be read
 A-357-818,no final results of a review and no order notice in the Federal Register's online text
-A-475-843,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-489-822,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-489-837,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-489-853,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-520-808,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-520-809,no stored review result or order notice prints a rate table or an all-others rate that could be read
+A-520-808,"the stored notices print rate tables, but no row of them could be tied to United Arab Emirates (a notice covering several countries that does not say which rows are whose, or a table laid out differently)"
 A-533-806,no final results of a review and no order notice in the Federal Register's online text
-A-533-912,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-533-915,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-533-924,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-533-930,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-533-936,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-533-938,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-552-803,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-552-825,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-552-827,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-552-834,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-552-845,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-560-815,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-560-830,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-560-837,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-560-842,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-002,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-084,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-090,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-095,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-108,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-124,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-131,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-135,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-141,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-145,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-147,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-154,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-168,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-172,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-176,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-180,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-182,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-186,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-188,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-192,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-196,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-198,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-207,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-209,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-215,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-219,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-803,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-814,no stored review result or order notice prints a rate table or an all-others rate that could be read
+A-533-915,"the stored notices print rate tables, but no row of them could be tied to India (a notice covering several countries that does not say which rows are whose, or a table laid out differently)"
+A-552-803,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+A-552-825,"the stored notices print rate tables, but no row of them could be tied to Vietnam (a notice covering several countries that does not say which rows are whose, or a table laid out differently)"
+A-552-827,"the stored notices print rate tables, but no row of them could be tied to Vietnam (a notice covering several countries that does not say which rows are whose, or a table laid out differently)"
+A-552-845,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+A-560-830,"the stored notices print rate tables, but no row of them could be tied to Indonesia (a notice covering several countries that does not say which rows are whose, or a table laid out differently)"
+A-570-002,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+A-570-108,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+A-570-135,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+A-570-145,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+A-570-182,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+A-570-186,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+A-570-188,"the stored notices print rate tables, but no row of them could be tied to People's Republic of China (a notice covering several countries that does not say which rows are whose, or a table laid out differently)"
+A-570-196,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+A-570-803,"the stored notices print rate tables, but no row of them could be tied to People's Republic of China (a notice covering several countries that does not say which rows are whose, or a table laid out differently)"
+A-570-814,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
 A-570-826,no final results of a review and no order notice in the Federal Register's online text
-A-570-827,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-570-860,no stored review result or order notice prints a rate table or an all-others rate that could be read
+A-570-827,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+A-570-860,"the stored notices print rate tables, but no row of them could be tied to People's Republic of China (a notice covering several countries that does not say which rows are whose, or a table laid out differently)"
 A-570-935,no final results of a review and no order notice in the Federal Register's online text
-A-570-996,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-580-916,no stored review result or order notice prints a rate table or an all-others rate that could be read
+A-570-996,"the stored notices print rate tables, but no row of them could be tied to People's Republic of China (a notice covering several countries that does not say which rows are whose, or a table laid out differently)"
+A-580-916,"the stored notices print rate tables, but no row of them could be tied to South Korea (a notice covering several countries that does not say which rows are whose, or a table laid out differently)"
 A-583-605,no final results of a review and no order notice in the Federal Register's online text
-A-583-803,no stored review result or order notice prints a rate table or an all-others rate that could be read
+A-583-803,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
 A-583-820,no final results of a review and no order notice in the Federal Register's online text
-A-583-861,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-588-602,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-588-704,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-588-815,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-588-875,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-588-876,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-588-883,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-723-001,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-791-826,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-791-827,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-821-802,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-822-804,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-823-809,no stored review result or order notice prints a rate table or an all-others rate that could be read
-A-841-804,no stored review result or order notice prints a rate table or an all-others rate that could be read
+A-588-602,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+A-588-704,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+A-588-815,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+A-791-827,"the stored notices print rate tables, but no row of them could be tied to South Africa (a notice covering several countries that does not say which rows are whose, or a table laid out differently)"
+A-821-802,the order is suspended by an agreement; its stored notices set no cash deposit rates by company and state no all-others rate
 C-351-504,no final results of a review and no order notice in the Federal Register's online text
-C-351-844,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-351-846,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-357-821,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-475-833,no stored review result or order notice prints a rate table or an all-others rate that could be read
+C-475-833,"the stored notices print rate tables, but no row of them could be tied to Italy (a notice covering several countries that does not say which rows are whose, or a table laid out differently)"
 C-533-807,no final results of a review and no order notice in the Federal Register's online text
-C-533-866,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-533-911,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-533-923,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-552-846,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-560-831,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-570-027,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-570-059,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-570-061,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-570-109,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-570-161,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-570-183,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-570-187,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-570-197,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-570-923,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-570-931,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-570-997,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-580-917,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-583-852,no stored review result or order notice prints a rate table or an all-others rate that could be read
-C-583-877,no stored review result or order notice prints a rate table or an all-others rate that could be read
+C-552-846,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+C-560-831,"the stored notices print rate tables, but no row of them could be tied to Indonesia (a notice covering several countries that does not say which rows are whose, or a table laid out differently)"
+C-570-027,"the stored notices print rate tables, but no row of them could be tied to People's Republic of China (a notice covering several countries that does not say which rows are whose, or a table laid out differently)"
+C-570-061,"the stored notices print rate tables, but no row of them could be tied to People's Republic of China (a notice covering several countries that does not say which rows are whose, or a table laid out differently)"
+C-570-109,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+C-570-183,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+C-570-187,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+C-570-197,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+C-570-923,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"
+C-570-931,"no stored review result or order notice prints a rate table, and none states an all-others rate in its cash deposit section"

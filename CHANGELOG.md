@@ -4,6 +4,24 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The 25 partners that came in on the next retries of Comtrade's refused partners (Anguilla, Bhutan, Iran, Mali,
+  Niger, the Palestinian territories, Tajikistan and 18 more) are merged: US imports by code now cover 144 partners
+  with trade (144,870 codes, was 143,845), gaps.csv lists 89 (88 refused, the US Virgin Islands without a code) and
+  the coverage report 144, 39 of them flagged (no chapter 99 figure is stored for the new ones, so they are judged on
+  their codes alone). The Spark jobs write ordinary rates for 144 partners (2,024 rows) and 35,836 unit values, 24,722
+  with an AVE by code and 10,049 by subheading; covered shares are unchanged (84 partners), since none of the 25 is
+  named by a live country-wide heading.
+- The deposit rate of a company a review did not examine one by one is now offered by name: the appendix of each
+  stored final results notice that lists those companies is read (3,042 companies from 83 notices under 43 orders)
+  and each name gets the rate that review set for them, not the all-others rate. On the shipment worksheet, the
+  workbook's Deposit rates sheet and dropdown and the brief, Absolute Lumber Products now deposits 10.64% and 14.08%
+  on lumber ($10,640.00 and $14,080.00 on $100,000; All others was 6.04%), and Canfor's countervailing rate moves from
+  12.12% to 14.08%, since the 2024 review lists it. The SharePoint library template gains an 11th column, the exporter
+  and producer chosen, so that kept versions can be filtered by company.
+- Deposit rates are read for 857 of the 907 orders (was 802); the 50 left in `data/adcvd/rate_gaps.csv` each give
+  their reason. 21 countervailing orders on China no longer show the China-wide antidumping rate as their rate for
+  all others, and rows printed under another country of a notice no longer appear under the wrong order.
+
 - The diversion and every-origin pages for Canada and Mexico now count as meeting the USMCA condition each group's
   share of the trade off the unconditional lists of US note 52 that was claimed, instead of half, and name the
   months used; their CSV exports carry the share and the months. Canada's CES loss on its diversion page falls from

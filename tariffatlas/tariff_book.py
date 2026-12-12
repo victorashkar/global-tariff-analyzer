@@ -120,7 +120,8 @@ class DepositRate:
     company_key: str
     rate: float                 # percent, or US dollars per kilogram
     unit: str
-    kind: str                   # company or non-selected
+    kind: str                   # company; appendix (named in the list of companies a review did not examine one by
+                                # one, at that review's rate for them); or non-selected (that rate, under its label)
     segment: str                # review or investigation
     period_start: str
     period_end: str
@@ -316,8 +317,8 @@ class TariffBook:
             self.connection.executemany("INSERT OR IGNORE INTO adcvd_code VALUES (?, ?, ?)",
                                         [(o["case_number"], code, printed) for o in orders for printed, code in o["codes"]])
 
-    def add_deposit_rates(self, notices, rates):
-        """notices and rates from sources.deposit_rates.parse."""
+    def add_deposit_rates(self, notices, rates, appendix=()):
+        """notices and rates from sources.deposit_rates.parse; appendix from sources.deposit_rates.appendix_companies."""
         rows = []
         for rate in rates:
             key = company_key(rate["exporter"]) + ("|" + company_key(rate["producer"]) if rate["producer"] else "")
@@ -330,6 +331,15 @@ class TariffBook:
             self.connection.executemany(
                 "INSERT OR IGNORE INTO deposit_rate VALUES (:case_number, :document_number, :exporter, :producer, "
                 ":company_key, :rate, :unit, :kind)", rows)
+            self.connection.executemany(
+                "INSERT INTO deposit_appendix_company VALUES (:case_number, :document_number, :position, :company, "
+                ":company_key, :listed_as, :heading)", appendix)
+
+    def appendix_notices(self, case_number):
+        """The notices under one order whose appendix of companies not selected was read, by document number."""
+        with self.lock:
+            return {row[0] for row in self.connection.execute(
+                "SELECT DISTINCT document_number FROM deposit_appendix_company WHERE case_number = ?", (case_number,))}
 
     def deposit_rates(self, case_number):
         """[DepositRate] of every company named under one order, each from the newest notice naming it."""
@@ -341,7 +351,8 @@ class TariffBook:
         return AllOthers(*found[0]) if found else None
 
     def deposit_counts(self):
-        return dict(zip(("cases", "notices", "rates", "cases_with_all_others"), self._rows("deposit_counts.sql")[0]))
+        return dict(zip(("cases", "notices", "rates", "cases_with_all_others", "appendix_companies"),
+                        self._rows("deposit_counts.sql")[0]))
 
     def orders_for(self, code, iso3):
         """[Order] on goods of this origin whose scope names an HTS number matching the code by prefix."""

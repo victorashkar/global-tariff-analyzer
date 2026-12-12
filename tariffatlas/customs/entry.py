@@ -24,6 +24,9 @@ def deposit_basis(entry, name):
         if pick.company.casefold() == "all others":
             return "the " + basis
         return "the %s, because %s has no company-specific rate stored" % (basis, pick.company)
+    if pick.kind == "appendix":
+        return ("the rate Federal Register notice %s sets for the companies the review did not examine one by one, "
+                "whose appendix names %s" % (pick.document_number, pick.found_as))
     return "the rate of %s in Federal Register notice %s" % (pick.found_as, pick.document_number)
 
 

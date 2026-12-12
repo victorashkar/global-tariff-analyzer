@@ -219,7 +219,7 @@ class Store:
             notices = [json.loads(line) for line in stored.read_text(encoding="utf-8").splitlines() if line]
             countries = {o["case_number"]: o["country"] for o in orders}
             found, rates, self.deposit_gaps = deposit_rates.parse(notices, countries)
-            self.book.add_deposit_rates(found, rates)
+            self.book.add_deposit_rates(found, rates, deposit_rates.appendix_companies(notices, found))
         return gaps
 
     def orders_for(self, code, iso3):
