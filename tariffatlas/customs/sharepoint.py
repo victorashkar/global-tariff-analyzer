@@ -48,7 +48,9 @@ COLUMNS = (
     ("Document", "Document", "Choice"),
     ("ChangedSinceKept", "Changed since kept", "Choice"),
     ("ChangeNote", "What changed", "Note"),
+    ("DepositCompany", "Exporter and producer", "Text"),
 )
+TEXT_LIMIT = 255            # a SharePoint Text column holds at most 255 characters
 CHOICES = {"Document": tuple(DOCUMENTS.values()), "ChangedSinceKept": (NOT_CHANGED, CHANGED)}
 
 
@@ -196,7 +198,20 @@ def column_values(version, result, entry_date, document):
     return {"EntryDate": entry_date.isoformat(), "Origin": result.entry.origin, "HTSCode": code,
             "TotalDuty": round(result.owed, 2), "ScheduleDate": version.kept_on.isoformat(),
             "KeptVersionId": version.id, "KeptLink": version.query, "Document": document,
-            "ChangedSinceKept": NOT_CHANGED, "ChangeNote": ""}
+            "ChangedSinceKept": NOT_CHANGED, "ChangeNote": "", "DepositCompany": deposit_company(result)}
+
+
+def deposit_company(result):
+    """The exporter and producer chosen for the deposits of a kept version, as the worksheet names them ('Exporter'
+    or 'Exporter | Producer'), each once, antidumping first: a Text column, so that a team can filter the kept
+    versions by company. '' when none was chosen (no order, or a rate typed with no company)."""
+    chosen = []
+    for kind in ("antidumping", "countervailing"):
+        pick = getattr(result.entry, kind + "_pick", None)
+        if pick is not None and pick.company and pick.company not in chosen:
+            chosen.append(pick.company)
+    text = "; ".join(chosen)
+    return text if len(text) <= TEXT_LIMIT else text[:TEXT_LIMIT - 3] + "..."
 
 
 def file_names(version, result):

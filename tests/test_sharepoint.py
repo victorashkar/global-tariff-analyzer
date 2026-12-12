@@ -182,7 +182,7 @@ def test_the_worked_example_is_published_with_its_column_values(store):
         ("PATCH", GRAPH + "/drives/drive-1/items/item-2/listItem/fields")]
     expected = {"EntryDate": "2026-12-14", "Origin": "CHN", "HTSCode": "7326.90.86", "TotalDuty": 8624.18,
                 "ScheduleDate": "2026-12-09", "KeptVersionId": version_id, "KeptLink": CASE_A,
-                "Document": "Excel workbook", "ChangedSinceKept": "Not changed", "ChangeNote": ""}
+                "Document": "Excel workbook", "ChangedSinceKept": "Not changed", "ChangeNote": "", "DepositCompany": ""}
     workbook_columns, deck_columns = (r.json() for r in graph.sent("PATCH"))
     assert workbook_columns == expected
     assert deck_columns == {**expected, "Document": "PowerPoint brief"}
@@ -190,6 +190,24 @@ def test_the_worked_example_is_published_with_its_column_values(store):
     assert openpyxl.load_workbook(io.BytesIO(workbook_bytes)).sheetnames[0] == "Worksheet"
     assert "8,624.18" in "".join(shape.text_frame.text for shape in pptx.Presentation(io.BytesIO(deck_bytes)).slides[0].shapes
                                  if shape.has_text_frame)
+
+
+LUMBER = ("origin=CAN&hts=4407.11.00.42&price=100000&terms=FOB&transport=land&antidumping_case=A-122-857"
+          "&countervailing_case=C-122-858&antidumping_company=Absolute+Lumber+Products+Ltd."
+          "&countervailing_company=Absolute+Lumber+Products+Ltd.")
+
+
+def test_the_exporter_and_producer_chosen_is_written_so_that_versions_can_be_filtered_by_company(store):
+    """Absolute Lumber Products is named in the appendix of companies not examined of both 2024 lumber reviews; the
+    kept version's two files carry it once in the 11th column, the one the template adds."""
+    graph = FakeGraph()
+    library(graph).publish(store, sharepoint.KeptVersion(LUMBER, DEC9), datetime.date(2026, 12, 14))
+    written = [r.json() for r in graph.sent("PATCH")]
+    assert [w["DepositCompany"] for w in written] == ["Absolute Lumber Products Ltd."] * 2
+    assert len(written[0]) == len(sharepoint.COLUMNS) == 11
+    other = sharepoint.KeptVersion(LUMBER.replace("countervailing_company=Absolute+Lumber+Products+Ltd.",
+                                                  "countervailing_company=Canfor+Corporation"), DEC9).assess(store)
+    assert sharepoint.deposit_company(other) == "Absolute Lumber Products Ltd.; Canfor Corporation"
 
 
 def test_the_version_id_ignores_the_order_and_blanks_of_the_link():
@@ -268,7 +286,7 @@ def test_a_version_kept_before_a_stored_heading_change_is_flagged_changed(made_s
     lists = [r for r in graph.requests if "/list/items" in r.url]
     assert [r.url for r in lists] == [
         GRAPH + "/drives/drive-1/list/items?$expand=fields($select=EntryDate,Origin,HTSCode,TotalDuty,ScheduleDate,"
-        "KeptVersionId,KeptLink,Document,ChangedSinceKept,ChangeNote,FileLeafRef)&$top=200",
+        "KeptVersionId,KeptLink,Document,ChangedSinceKept,ChangeNote,DepositCompany,FileLeafRef)&$top=200",
         GRAPH + "/drives/drive-1/list/items?$skiptoken=2"]
     assert [(r.url.split("/items/")[1].split("/")[0], r.json()) for r in graph.sent("PATCH")] == [
         ("item-1", {"ChangedSinceKept": "Changed", "ChangeNote": "Recorded since 2026-01-05: 9903.05.30 new status."}),
@@ -307,6 +325,8 @@ FORMAT = ROOT / "sharepoint" / "changed-since-kept.column-format.json"
 
 
 def test_the_provisioning_template_has_exactly_the_columns_the_code_writes(store):
+    """Eleven columns, the last the exporter and producer chosen (a Text column of at most 255 characters, so that
+    a view can filter on it), in both views."""
     template = ET.parse(TEMPLATE).getroot()
     fields = template.find(".//%sSiteFields" % PNP).findall("Field")
     assert [(f.get("Name"), f.get("DisplayName"), f.get("Type")) for f in fields] == list(sharepoint.COLUMNS)
@@ -322,6 +342,9 @@ def test_the_provisioning_template_has_exactly_the_columns_the_code_writes(store
     assert {"ChangedSinceKept", "ChangeNote"} <= names        # what review writes back
     for view in template.iter("View"):
         assert {r.get("Name") for r in view.find("ViewFields")} - {"DocIcon", "LinkFilename"} <= names
+        assert "DepositCompany" in {r.get("Name") for r in view.find("ViewFields")}
+    company = [f for f in fields if f.get("Name") == "DepositCompany"][0]
+    assert (len(fields), company.get("MaxLength")) == (11, str(sharepoint.TEXT_LIMIT))
 
 
 def test_the_column_formatting_colours_the_two_flags_and_is_the_one_in_the_template():

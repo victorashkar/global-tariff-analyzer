@@ -29,6 +29,7 @@
           </CHOICES>
         </Field>
         <Field ID="{eab4ba5f-8d2f-410e-b250-a1a1fb00d5f8}" Name="ChangeNote" StaticName="ChangeNote" DisplayName="What changed" Type="Note" NumLines="4" RichText="FALSE" UnlimitedLengthInDocumentLibrary="TRUE" Group="Kept shipment versions" Description="Set by the review: what changed, in one line." />
+        <Field ID="{e5045b7f-39a4-4809-bba9-3507fe57a4ad}" Name="DepositCompany" StaticName="DepositCompany" DisplayName="Exporter and producer" Type="Text" MaxLength="255" Group="Kept shipment versions" Description="The exporter and producer chosen for the AD/CVD deposits, as the worksheet names them (Exporter | Producer), each once; blank when none was chosen. Filter the kept versions by company here." />
       </pnp:SiteFields>
       <pnp:Lists>
         <pnp:ListInstance Title="Kept shipment versions" Description="Excel workbooks and PowerPoint briefs of kept shipment versions, with the stored schedule each was worked out on." TemplateType="101" Url="KeptShipmentVersions" EnableVersioning="true" MaxVersionLimit="50" OnQuickLaunch="true" RemoveExistingContentTypes="false">
@@ -43,6 +44,7 @@
                 <FieldRef Name="EntryDate" />
                 <FieldRef Name="ScheduleDate" />
                 <FieldRef Name="TotalDuty" />
+                <FieldRef Name="DepositCompany" />
                 <FieldRef Name="Document" />
                 <FieldRef Name="ChangeNote" />
               </ViewFields>
@@ -59,6 +61,7 @@
                 <FieldRef Name="EntryDate" />
                 <FieldRef Name="ScheduleDate" />
                 <FieldRef Name="TotalDuty" />
+                <FieldRef Name="DepositCompany" />
                 <FieldRef Name="Document" />
                 <FieldRef Name="ChangeNote" />
               </ViewFields>
@@ -77,6 +80,7 @@
             <pnp:FieldRef ID="d1ad6a03-e156-4c0e-a1ab-f120d09cb318" Name="Document" />
             <pnp:FieldRef ID="a523a2b2-8c2b-4608-844a-fd75cca22cf1" Name="ChangedSinceKept" />
             <pnp:FieldRef ID="eab4ba5f-8d2f-410e-b250-a1a1fb00d5f8" Name="ChangeNote" />
+            <pnp:FieldRef ID="e5045b7f-39a4-4809-bba9-3507fe57a4ad" Name="DepositCompany" />
           </pnp:FieldRefs>
         </pnp:ListInstance>
       </pnp:Lists>
