@@ -97,13 +97,14 @@ def usmca_scope(part, second):
 
 def with_claims(cover, claims, scope):
     """cover (code_coverage) with each group's USMCA claims added where the mart has the group: claimed_share
-    replaces the condition_met assumption for that group (impact.group_coverage)."""
+    replaces the condition_met assumption for that group (impact.group_coverage). claimed_months: the months of
+    Census imports the share is of."""
     out = {}
     for group, shares in cover.items():
         row = claims.get(group)
         out[group] = shares if row is None else dict(
             shares, claimed_share=row["claimed_share"], claimed_usd=row["claimed_usd"],
-            claimed_base_usd=row["imports_usd"], claimed_scope=scope)
+            claimed_base_usd=row["imports_usd"], claimed_scope=scope, claimed_months=row.get("months", ""))
     return out
 
 
@@ -247,11 +248,26 @@ def groups_from_code_trade(store, iso3, kind, points, excepted=None, cover=None,
     return groups, skipped
 
 
+# The trade the diversion pages read the USMCA claims on: each group's trade off the unconditional lists of US
+# note 52 (scope 'note52' of the dbt mart usmca_claimed_share). The covered share is the trade those lists leave,
+# and the condition of 52(g) and (h) decides only whether that trade pays, so the share that meets it is the share
+# of that same trade claimed: claimed off the lists / imports off the lists. The whole group's claimed share would
+# also count claims on listed goods, which owe no country-wide duty either way.
+CLAIMS_OFF_LISTS = "note52"
+
+
 def inbound_groups(store, iso3, kind, points, excepted=None):
     """(groups, skipped, source) of US imports from one partner, with the covered shares of its country-wide
     heading where the Spark job wrote them. source is "WITS" when the partner's WITS table has rates, "trade by
-    code" when it has none but covered shares exist, and None (with no groups) when it has neither."""
+    code" when it has none but covered shares exist, and None (with no groups) when it has neither.
+
+    For Canada and Mexico each group with trade off note 52's unconditional lists also carries claimed_share, the
+    share of that trade entered free under USMCA (CLAIMS_OFF_LISTS), which replaces the assumed share meeting the
+    condition (impact.group_coverage); a group the mart has no such trade for keeps the assumption."""
     cover = code_coverage(store, iso3, default_heading(store, iso3))
+    claims = store.usmca_claimed(iso3, CLAIMS_OFF_LISTS)
+    if cover and claims:
+        cover = with_claims(cover, claims, CLAIMS_OFF_LISTS)
     table = store.table(US, iso3)
     if table is not None and table.has_rates:
         return build_groups(table, kind, points, excepted, cover) + ("WITS",)

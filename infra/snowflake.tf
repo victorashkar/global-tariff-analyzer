@@ -15,6 +15,11 @@ locals {
   stage       = "TARIFF_FILES"
   csv_format  = "TARIFF_CSV"
   json_format = "TARIFF_JSON"
+  # The table the monthly Census files land in, one COPY INTO per new file (dbt run-operation load_census_months),
+  # and its file format. The dbt source census_monthly reads it; the incremental model usmca_claims_monthly takes
+  # in only the months it does not hold.
+  census_table  = "CENSUS_MONTHLY"
+  census_format = "TARIFF_CENSUS_CSV"
 
   loader_role      = "LOADER"
   transformer_role = "TRANSFORMER"
@@ -88,6 +93,82 @@ resource "snowflake_file_format" "json" {
   name              = local.json_format
   format_type       = "JSON"
   strip_outer_array = true
+}
+
+# The monthly Census files (data/census/usmca_monthly/YYYY-MM.csv, put in the stage under census/usmca_monthly/).
+# Unlike the other stored files, which LOADER replaces whole on each load, this table only grows: each COPY INTO
+# adds the files it has not loaded before (Snowflake keeps which files a table has loaded), so a new month's file is
+# the only one read. Its columns are typed, and the format refuses a line with too many or too few fields or a
+# blank number, so a file of another layout stops the load instead of landing as text.
+resource "snowflake_file_format" "census_csv" {
+  database                       = snowflake_database.tariff_history.name
+  schema                         = snowflake_schema.layer["RAW"].name
+  name                           = local.census_format
+  format_type                    = "CSV"
+  skip_header                    = 1
+  field_optionally_enclosed_by   = "\""
+  error_on_column_count_mismatch = true
+  empty_field_as_null            = false
+  null_if                        = []
+  encoding                       = "UTF8"
+}
+
+resource "snowflake_table" "census_monthly" {
+  database = snowflake_database.tariff_history.name
+  schema   = snowflake_schema.layer["RAW"].name
+  name     = local.census_table
+  comment  = "US imports from Canada and Mexico by month, 6-digit code, program indicator and rate provision (Census)."
+
+  column {
+    name     = "YEAR"
+    type     = "NUMBER(4,0)"
+    nullable = false
+  }
+  column {
+    name     = "MONTH"
+    type     = "NUMBER(2,0)"
+    nullable = false
+  }
+  column {
+    name     = "PARTNER"
+    type     = "VARCHAR(3)"
+    nullable = false
+  }
+  column {
+    name     = "HS6"
+    type     = "VARCHAR(6)"
+    nullable = false
+  }
+  column {
+    name     = "PROGRAM"
+    type     = "VARCHAR(2)"
+    nullable = false
+  }
+  column {
+    name     = "RATE_PROVISION"
+    type     = "VARCHAR(2)"
+    nullable = false
+  }
+  column {
+    name     = "KIND"
+    type     = "VARCHAR(10)"
+    nullable = false
+  }
+  column {
+    name     = "VALUE_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+  column {
+    name     = "DUTIABLE_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+  column {
+    name     = "DUTY_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
 }
 
 # Roles. Each is granted to SYSADMIN, so that administrators see what the roles create; users are granted the
@@ -169,6 +250,18 @@ resource "snowflake_grant_privileges_to_account_role" "loader_stage" {
   depends_on = [snowflake_stage.tariff_files]
 }
 
+# LOADER appends the monthly files to the Census table: INSERT (what COPY INTO needs) and SELECT, nothing that
+# deletes or replaces it.
+resource "snowflake_grant_privileges_to_account_role" "loader_census" {
+  account_role_name = snowflake_account_role.loader.name
+  privileges        = ["INSERT", "SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.census_table}\""
+  }
+  depends_on = [snowflake_table.census_monthly]
+}
+
 # TRANSFORMER: reads RAW and the stage (restore_history copies data/history/*.csv from it into STAGING) ...
 resource "snowflake_grant_privileges_to_account_role" "transformer_raw" {
   account_role_name = snowflake_account_role.transformer.name
@@ -213,11 +306,27 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_stage" {
   depends_on = [snowflake_stage.tariff_files]
 }
 
-# Both loading roles use both file formats.
+# The incremental model usmca_claims_monthly reads the Census table it grows from: SELECT on that one table, granted
+# by name so that it holds whatever the order in which Terraform creates the table and the grants on all and future
+# tables of RAW. That is all the model needs beyond what every model has: it is built in MARTS, where TRANSFORMER
+# creates tables and owns them, so it may merge into its own table and drop the temporary view dbt merges from.
+# No INSERT, UPDATE or DELETE on RAW: dbt never writes there.
+resource "snowflake_grant_privileges_to_account_role" "transformer_census" {
+  account_role_name = snowflake_account_role.transformer.name
+  privileges        = ["SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.census_table}\""
+  }
+  depends_on = [snowflake_table.census_monthly]
+}
+
+# Both loading roles use both file formats; only LOADER loads the monthly Census files, so only it uses their format.
 resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
   for_each = {
     loader_csv       = [snowflake_account_role.loader.name, local.csv_format]
     loader_json      = [snowflake_account_role.loader.name, local.json_format]
+    loader_census    = [snowflake_account_role.loader.name, local.census_format]
     transformer_csv  = [snowflake_account_role.transformer.name, local.csv_format]
     transformer_json = [snowflake_account_role.transformer.name, local.json_format]
   }
@@ -228,7 +337,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     object_type = "FILE FORMAT"
     object_name = "\"${local.database}\".\"RAW\".\"${each.value[1]}\""
   }
-  depends_on = [snowflake_file_format.csv, snowflake_file_format.json]
+  depends_on = [snowflake_file_format.csv, snowflake_file_format.json, snowflake_file_format.census_csv]
 }
 
 # ... and builds STAGING and MARTS. It owns what it creates there, so it can replace its own tables and views.

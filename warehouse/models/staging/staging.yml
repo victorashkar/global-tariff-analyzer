@@ -111,12 +111,20 @@ models:
         data_tests: [unique, not_null]
   - name: stg_census_imports
     description: >
-      US imports for consumption from Canada and Mexico by 6-digit code, program indicator and rate provision,
-      April to December 2025 (Census, data/census/usmca_imports_hs6.csv). Every rate provision must be one of
-      Census's list, so that each dollar has a kind.
+      US imports for consumption from Canada and Mexico by month, 6-digit code, program indicator and rate
+      provision, from April 2025 (Census, data/census/usmca_monthly/YYYY-MM.csv). Every rate provision must be one
+      of Census's list, so that each dollar has a kind.
     data_tests:
-      - unique_together: {arguments: {columns: [partner, hs6, program, rate_provision]}}
+      - unique_together: {arguments: {columns: [year, month, partner, hs6, program, rate_provision]}}
     columns:
+      - name: year
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 2025, high: 2100}}
+      - name: month
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 1, high: 12}}
       - name: partner
         data_tests:
           - not_null
@@ -127,3 +135,20 @@ models:
         data_tests: [not_null]
       - name: kind
         data_tests: [not_null]
+  - name: stg_note52_lists
+    description: >
+      The unconditional lists of US note 52 (data/hts/note52_lists.csv): each code whose entry alone lifts a
+      country-wide duty of headings 9903.05.20 to 9903.05.84, with the headings it lifts. The lists with a
+      condition, and the USMCA condition on every code of Canada and Mexico, are left out.
+    data_tests:
+      - unique_together: {arguments: {columns: [heading, hts_prefix]}}
+    columns:
+      - name: hts_prefix
+        data_tests: [not_null]
+      - name: lifts
+        data_tests: [not_null]
+      - name: digits
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [2, 4, 6, 8, 10]

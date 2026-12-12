@@ -4,10 +4,10 @@ What a trade-compliance analyst or customs broker would still need, most useful 
 its tests and its part of HOW_IT_WORKS.md.
 
 ## 1. Data the results wait for
-- The USMCA claimed shares on the diversion and every-origin pages, which still count half of Canada's and Mexico's
-  conditional trade as meeting the condition, and the claims of 2026 once Census publishes them as monthly files.
-  The share of a group's trade off the unconditional lists of note 52, rather than of the whole group, needs those
-  lists in dbt.
+- The USMCA claimed share off note 52's unconditional lists on the country page too (it still applies the whole
+  group's share to the trade the lists leave), with the share off both lists when a scenario has two product lists,
+  and more weight on recent months: Canada's claims fell from 84.4% of its trade in December 2025 to 69.4% in
+  October 2026, and the share now pools all 19 months.
 - The rest of the trade DAG's run: US imports by code from the 133 partners Comtrade refused (gaps.csv), then the
   Spark jobs, so that their scenarios and diversion pages use the exemption lists too. The 40 largest took 1 hour 24
   minutes with one stretch of refusals; the run over every partner brought in 60 more before the refusals stopped it. Comtrade's chapter 99 ("commodities not specified") per partner, so that `coverage_report.csv` can
@@ -56,6 +56,15 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+USMCA claims by month and off note 52's lists: Census's monthly files from April 2025 to October 2026 are stored one
+per month (`data/census/usmca_monthly/`, the nine of 2025 equal to the April-to-December file they replace, line by
+line); the dbt model `usmca_claims_monthly` is incremental by month on the key year, month, partner and code
+(delete+insert on DuckDB, merge on Snowflake, through a dispatched macro), tested by building two hand-made months one
+after the other, twice, to the same mart as one build; note 52's unconditional lists are the staging model
+`stg_note52_lists` and the mart's scope `note52` is each group's trade off them; the diversion and every-origin pages
+take the share claimed there for Canada and Mexico instead of half, with Canada's stone and glass worked by hand; and
+Terraform adds `RAW.CENSUS_MONTHLY`, its file format and the grants (LOADER inserts, TRANSFORMER selects), covered by
+`terraform test`. Never run on Snowflake or applied.
 Ad valorem equivalents by 8-digit subheading: `scripts/refresh.py census_units` stores every country's 2025 imports
 by 10-digit number with both quantities and their units under the 1,236 subheadings at a rate per unit (Census,
 December file); a fourth Spark job, `tariffatlas/spark/unit_values_hts8.py`, adds them up to each subheading and gives

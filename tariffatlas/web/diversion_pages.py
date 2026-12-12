@@ -58,12 +58,15 @@ def diversion_pages(store):
             result = trade_shift.every_origin(store, **model_settings(request.args))
         except ValueError as exc:
             return Response(str(exc), status=400, mimetype="text/plain")
+        claims = result["usmca"]
         rows = [[r["iso3"], store.name(r["iso3"]), r["heading"]["htsno"] if r["heading"] else "", round(r["before"]),
-                 round(r["change"]), r["source"], r["covered_from"]] for r in result["rows"]]
+                 round(r["change"]), r["source"], r["covered_from"],
+                 claims[r["iso3"]]["months"] if r["iso3"] in claims else ""] for r in result["rows"]]
         rows.append(["", "origins without a usable rate, pooled", "", round(result["rest"]["before"]),
-                     round(result["rest"]["change"]), "", ""])
+                     round(result["rest"]["change"]), "", "", ""])
         return csv_response("diversion_every_origin.csv", ["iso3", "origin", "heading", "imports_before_usd",
-                                                           "change_usd", "imports_from", "covered_share_from"], rows)
+                                                           "change_usd", "imports_from", "covered_share_from",
+                                                           "usmca_claims_months"], rows)
 
     def country_or_404(iso3):
         place = store.find_country(iso3)
@@ -94,13 +97,15 @@ def diversion_pages(store):
             return Response(str(exc), status=400, mimetype="text/plain")
         if result["problem"]:
             return Response(result["problem"], status=404, mimetype="text/plain")
+        months = result["usmca"]["months"] if result["usmca"] else ""
         rows = [[g["group"], round(g["imports"]), round(g["share"], 4), round(g["extra"] * 100, 4), method,
                  round(g[method]["target"]), round(g[method]["rest"]), g[method]["capped"], result["basis"],
-                 result["rest_points"]]
+                 result["rest_points"], "" if g["claimed_share"] is None else g["claimed_share"],
+                 months if g["claimed_share"] is not None else ""]
                 for g in result["groups"] for method in diversion.METHODS]
         return csv_response("diversion_%s.csv" % iso3, [
             "product_group", "imports_usd", "share_of_us_imports", "extra_points_after_coverage", "method",
             "change_for_country_usd", "change_for_others_usd", "capped", "scenario",
-            "extra_points_on_others"], rows)
+            "extra_points_on_others", "usmca_claimed_share_off_note52", "usmca_claims_months"], rows)
 
     return pages

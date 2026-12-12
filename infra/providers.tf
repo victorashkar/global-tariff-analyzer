@@ -4,8 +4,8 @@
 # SNOWFLAKE_PRIVATE_KEY), with SNOWFLAKE_ROLE=ACCOUNTADMIN: only ACCOUNTADMIN may create a resource monitor.
 # Unset SNOWFLAKE_ROLE again before running dbt, whose profile then defaults to TRANSFORMER.
 provider "snowflake" {
-  # The stage and file format resources are preview features in provider 1.0.5 and must be turned on by name.
-  preview_features_enabled = ["snowflake_stage_resource", "snowflake_file_format_resource"]
+  # The stage, file format and table resources are preview features in provider 1.0.5 and must be turned on by name.
+  preview_features_enabled = ["snowflake_stage_resource", "snowflake_file_format_resource", "snowflake_table_resource"]
 }
 
 # Databricks: DATABRICKS_HOST and DATABRICKS_TOKEN (or DATABRICKS_CLIENT_ID and DATABRICKS_CLIENT_SECRET).

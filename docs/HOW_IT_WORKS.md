@@ -108,8 +108,9 @@ product is simply dearer.
 
 **Every origin at once.** CES works with any number of sellers: each one's sales change by its own cost factor against the
 cost of the whole product. One page applies every country's live US duty to its own goods at the same time. For the
-nine origins with covered shares (section 15) the duty reaches each group's covered share, with half the trade on
-lists that have a condition counted as meeting it; for the others it reaches the assumed share (75% unless you
+origins with covered shares (section 15) the duty reaches each group's covered share, with half the trade on
+lists that have a condition counted as meeting it, except for Canada and Mexico, whose trade under the USMCA
+condition meets it in the share Census recorded as claimed (section 19); for the others it reaches the assumed share (75% unless you
 change it). China, Japan and Mexico lose the most dollars; countries without a country-wide duty gain a little,
 because their goods become cheaper than their rivals'. Taiwan, which has no WITS table, takes part through its
 imports by code (section 15), at the ordinary rate of its own goods (section 17). Splitting a seller in two with the same duty changes nothing, and a test checks that. [Worked by hand](WORKED_EXAMPLE_DIVERSION.md).
@@ -1032,15 +1033,17 @@ have no figure: they are inside the US customs area, so their goods are not impo
 - **Direction.** An origin "loses ground" when it does worse than all imports together, which is the same as losing
   share. Count the origins where the model and the record agree.
 
-The answer is no clear relation: a rank correlation of -0.143 (p = 0.28, within what chance gives), and 30 of
+The answer is no clear relation: a rank correlation of -0.148 (p = 0.27, within what chance gives), and 30 of
 58 directions right, fewer than the plain guess that every origin lost share (36). These use the covered shares of
-section 15 for 84 partners. (With 81, before Angola, Bahrain and Malta, which each sold the US less than $5
+section 15 for 84 partners and, for Canada and Mexico, the share claimed under USMCA of section 19. (With half the
+trade on the USMCA condition taken to meet it, as before, the correlation was -0.143 (p = 0.28) and the directions the
+same. With 81, before Angola, Bahrain and Malta, which each sold the US less than $5
 billion, the figures were the same. With the 40 largest alone the figures were +0.219 and 36 of 58; with nine partners,
 +0.147 and 33 of 58; before the covered shares reached the every-origin model, and before Taiwan joined it, -0.018
 and 32 of 57. The 41 partners added last turned ten origins the other way: the lists take out so much of the trade
 of Venezuela, Guyana, Nigeria and Iraq (crude oil, on the lists) and of Slovenia, Portugal, Honduras and Guatemala
 that the model has them falling less than all imports, yet all eight lost share; Argentina and Slovakia turned the
-right way. 36 - 8 + 2 = 30. None of the four figures is out of reach of chance.) Taiwan is the second-largest miss: the model has it losing 1.8%, because
+right way. 36 - 8 + 2 = 30. None of the four figures is out of reach of chance.) Taiwan is the second-largest miss: the model has it losing 2.2% (1.8% with half the USMCA condition met), because
 most of its machinery and electronics are on the lists, and it rose 73.2%. (Before its own ordinary rates of section 17 replaced the
 all-origin averages, the model had it losing 0.8% and all imports falling 8.31% instead of 8.32%.) The model is run on the duties in force now, and those are 10% or
 12.5% for nearly every origin, while the 2025 duties that moved trade (since ended) ranged from 10% to 50% by
@@ -1897,7 +1900,10 @@ made in the region enter the US free of duty, but only if the importer asks for 
 under the agreement's rules of origin (section 8 shows how a good is tested). Asking is called claiming: on the
 customs entry the importer writes the letter "S" (or "S+") next to the good, the special program indicator for USMCA,
 and keeps the proof of origin in case Customs asks. A Canadian good that does not qualify, or whose importer does
-not bother to claim, enters at the ordinary rate instead.
+not bother to claim, enters at the ordinary rate instead. In plain words, a claim is the importer saying "this good
+was made in North America under the agreement's rules, so let it in free", on the form, good by good. Since 2025 a
+claim saves more than the ordinary duty: it also lifts Canada's or Mexico's extra country-wide duty from the good.
+Nothing about the good itself changes; only the paperwork decides whether it pays.
 
 **Why the share matters.** Canada's country-wide duty (heading 9903.05.29, 10 points; Mexico's is 9903.05.55)
 does not apply to "any products of Canada entered free of duty under the United States-Mexico-Canada Agreement"
@@ -1918,47 +1924,60 @@ more codes (`tariffatlas/sources/census.py`):
 A dollar counts as **entered free under USMCA** when it carries S or S+ and a free rate provision. In January and
 February 2025 no Canadian or Mexican line had rate provision 19. From March 2025, when a USMCA claim also freed a
 good from the new chapter 99 duty, Canada's lines at 19 came to $22.6 billion in that month alone and those at 18
-fell from $25.1 billion in two months to $2.5 billion: the claims moved to 19. So the share is counted from April to
-December 2025, whole months under the duty, as the December file's year-to-date figures less the March file's.
-A dbt model, `warehouse/models/marts/usmca_claimed_share.sql`, adds the dollars up by WITS product group.
+fell from $25.1 billion in two months to $2.5 billion: the claims moved to 19. So the share is counted from April
+2025, the first whole month under the duty, to the latest month Census has published: October 2026 when this was
+written, 19 months. Each month is stored as its own file (`data/census/usmca_monthly/2026-10.csv`): that month's
+file's year-to-date figures less the file before it (January stands alone, since its year to date is the month).
+Added up, the nine months of 2025 give exactly the April-to-December figures stored before, all 28,829 lines of
+partner, code, program and rate provision to the dollar. A dbt model, `warehouse/models/marts/usmca_claimed_share.sql`,
+adds the dollars up by WITS product group.
+
+The months do not all look alike. Of Canada's imports in chapters 1 to 97, 81.8% was claimed in April 2025 and 84.4%
+in December 2025, then 80.3% in January 2026, 70.4% in June and 69.4% in October; Mexico went from 78.9% to 81.8% and
+back down to 71.0%. The share used is over all 19 months together, so it sits between the two: 76.9% for Canada
+and 76.3% for Mexico over every group. A later version could weight recent months more; this one says which months
+it counted on every page that uses it.
 
 **One group by hand: Canada, machinery and electrical goods (HS chapters 84 and 85).** The test
 `tests/test_usmca_scenario.py` checks these figures.
 
-| April to December 2025 (Census, imports for consumption) | Dollars | Share |
+| April 2025 to October 2026 (Census, imports for consumption) | Dollars | Share |
 |---|---|---|
-| All US imports of the group from Canada | $29,905,844,816 | 100% |
-| Entered free with a USMCA claim | $24,444,886,602 | **81.74%** |
-| Claimed under USMCA but dutiable all the same | $607,292,267 | 2.03% |
-| Dutiable, claimed or not | $3,311,118,529 | 11.07% |
-| Free without a claim (free at the ordinary rate, goods returned and the like) | $2,149,839,685 | 7.19% |
+| All US imports of the group from Canada | $66,816,682,889 | 100% |
+| Entered free with a USMCA claim | $50,341,089,022 | **75.34%** |
+| Claimed under USMCA but dutiable all the same | $4,049,689,163 | 6.06% |
+| Dutiable, claimed or not | $9,828,255,691 | 14.71% |
+| Free without a claim (free at the ordinary rate, goods returned and the like) | $6,647,338,176 | 9.95% |
 
-The scenario then works as before (section 4), with 0.8174 in place of the assumed 0.5. Of the group's US imports
+The scenario then works as before (section 4), with 0.7534 in place of the assumed 0.5. Of the group's US imports
 by code (2023), 95.06% are on no unconditional list of note 52, so the 10 points could reach at most that share:
 
-    share the duty reaches = 0.9506 - 0.8174 x (0.9506 - 0) = 0.9506 x 0.1826 = 0.1736
-    extra rate on the group = 10 points x 0.1736 = 1.74 points
+    share the duty reaches = 0.9506 - 0.7534 x (0.9506 - 0) = 0.9506 x 0.2466 = 0.2344
+    extra rate on the group = 10 points x 0.2344 = 2.34 points
 
 On $41.72 billion of the group's trade (WITS, 2023, old rate 0%), at the central elasticity 2.53 and pass-through
-0.95, buyers pay 1.65% more and buy 4.1% less: Canada loses **$1.73 billion** of sales in this group. With half the
+0.95, buyers pay 2.23% more and buy 5.4% less: Canada loses **$2.31 billion** of sales in this group. With half the
 trade taken to meet the condition it was $4.50 billion, and the range ran from $0 (all claimed) to $8.34 billion
 (none claimed). For the whole of Canada's scenario the lost sales go from $26.37 billion ($8.84 to $43.04 billion) to
-**$11.25 billion ($8.16 to $13.74 billion)**; Mexico's from $43.11 billion ($14.43 to $70.47 billion) to
-**$21.14 billion ($15.33 to $25.80 billion)**. What is left of the range comes from the elasticity and pass-through.
+**$13.08 billion ($9.49 to $15.96 billion)**; Mexico's from $43.11 billion ($14.43 to $70.47 billion) to
+**$24.16 billion ($17.54 to $29.45 billion)**. What is left of the range comes from the elasticity and pass-through.
+(With April to December 2025 alone the two were $11.25 and $21.14 billion: the lower claims of 2026 leave more
+trade under the duty.)
 
 **Close, not exact.** The issue that asked for this took a free entry under a special program (rate provision 18 or
 19) to be a USMCA claim. For these two partners that is close, since USMCA is the only trade agreement open to them:
-over chapters 1 to 97, 82.63% of Canada's imports were free under 18 or 19 and 82.24% were free with a USMCA claim
-(Mexico 79.76% and 79.29%). It is not exact, because 18 and 19 also hold civil aircraft (indicator C) and free
-chapter 99 entries with no claim. In some groups the gap is wider: Canada's vegetables are 95.8% against 90.6%, its
-stone and glass 86.5% against 79.3%. So the scenario uses the claim indicator, and the page shows both. Four things
-still keep the figure from being exact:
+over chapters 1 to 97 and April 2025 to October 2026, 78.14% of Canada's imports were free under 18 or 19 and 76.89%
+were free with a USMCA claim (Mexico 79.40% and 76.31%). It is not exact, because 18 and 19 also hold civil aircraft
+(indicator C) and free chapter 99 entries with no claim. In some groups the gap is wider: Canada's vegetables are
+96.9% against 88.9%, its stone and glass 91.5% against 87.9%. So the scenario uses the claim indicator, and the page
+shows both. Four things still keep the figure from being exact:
 
-- The months are April to December 2025, the last Census offers as monthly files; the claim then freed goods from
-  heading 9903.01.10, under a condition in nearly the same words as today's heading 9903.05.93.
-- The share is of the group's whole trade, but it is applied to the part no unconditional list takes out; where a
-  group holds both (Canada's chemicals: potash is on list 52(b)), the share of the rest may differ.
-- The trade the scenario scales is of 2023, the claims of 2025.
+- The months run from April 2025 to October 2026. In 2025 the claim freed goods from heading 9903.01.10, under a
+  condition in nearly the same words as today's heading 9903.05.93; the share fell through 2026 (above).
+- On the country page the share is of the group's whole trade, but it is applied to the part no unconditional list
+  takes out; where a group holds both, the share of the rest differs (below). The diversion pages use the share of
+  the rest.
+- The trade the scenario scales is of 2023, the claims of 2025 and 2026.
 - Census counts claims as filed; a claim Customs later denies is still counted.
 
 Chapters 98 and 99 (US goods returned, repairs abroad) are left out: they are not goods by HS chapter, and $11.5
@@ -1967,8 +1986,73 @@ billion of free entries without a claim there would otherwise pull down Canada's
 **With a product list.** When the scenario adds a section 232 list (section 18), the country-wide duty, and so the
 USMCA condition, reaches only the goods off the list. The mart also gives the share on that trade, each code's
 dollars counted for the part of it the list does not name (the same split over 8-digit subheadings as the list
-itself). Off the passenger-vehicle list, 80.5% of Canada's transport equipment was claimed, against 52.7% of the
+itself). Off the passenger-vehicle list, 74.1% of Canada's transport equipment was claimed, against 48.3% of the
 whole group, because cars and light trucks that pay the vehicle duty are claimed but dutiable.
+
+### Why the share off note 52's lists is the right one
+
+Note 52(b) lists goods, by code, that no country-wide duty reaches at all: crude oil and natural gas, potash, gold,
+many ores and foods (863 entries reach Canada and Mexico; the staging model `stg_note52_lists` holds every
+unconditional entry of note 52, read from the stored text of the note). For those goods a USMCA claim changes
+nothing: they owe no country-wide duty whether claimed or not. The claim matters only for the rest, and the covered
+share (section 15) already is that rest. So the question the model needs answered is: **of the trade the lists leave
+under the duty, how much was claimed?** Not: of all the trade, how much was claimed.
+
+The two answers differ wherever a group mixes listed and unlisted goods that are claimed at different rates.
+Canada's stone and glass, by hand (Census, April 2025 to October 2026; `tests/test_diversion_usmca.py` checks it):
+
+| Stone and Glass, Canada | Imports | Claimed | Share claimed |
+|---|---|---|---|
+| The whole group | $15,544,401,566 | $13,659,479,081 | 87.87% |
+| Off note 52's unconditional lists | $6,369,576,528.50 | $6,010,529,366.50 | **94.36%** |
+
+More than half the group is on 52(b): unwrought gold above all ($4.27 billion, 70.0% of it claimed), then
+semi-manufactured gold and silver. About a sixth of the listed trade was not claimed, and it did not need to be.
+Taking the whole group's 87.87% would count that unclaimed gold as trade that failed the condition and pays the duty,
+which it does not. Off the lists, 94.36% was claimed, so only 5.64% of the rest pays. The dbt model
+`int_note52_code_shares` gives each 6-digit code the share of its 8-digit subheadings 52(b) names (the same rule as
+the covered share, so that both are measured on the same lists), and the mart keeps each code's dollars times one
+minus that share as the scope `note52`. Canada's metals show the opposite case: 51.26% of the whole group was claimed
+but 25.21% off the lists. The listed goods (refined copper, aluminum and iron scrap, unwrought nickel and zinc) were
+claimed almost entirely; of the $26.67 billion off the lists, $15.81 billion was claimed but dutiable all the same,
+mostly steel and aluminum products under section 232. (Metals are left out of a country-wide scenario anyway, since
+the schedule excepts them; the example shows that the two shares can differ either way.)
+
+### The diversion and every-origin pages
+
+Both pages now take the share that meets the USMCA condition from the scope `note52`, group by group, for Canada and
+Mexico, instead of half. For Canada's stone and glass on the diversion page:
+
+    share the duty reaches, half met   0.3454 x (1 - 0.5)    = 0.1727   extra 1.73 points
+    share the duty reaches, claims     0.3454 x (1 - 0.9436) = 0.0195   extra 0.19 points
+
+With two-level CES (section 5; Canada's $13.22 billion at 0% against $98.27 billion from the others at 1.60%),
+Canada's loss in the group goes from $535,367,929 to $61,906,570 and the others' gain from $194,670,028 to
+$22,322,269. Over all its groups Canada's CES loss falls from $25.68 billion to $12.62 billion and Mexico's from
+$40.88 billion to $23.96 billion. With every origin under its own duty at once, Canada goes from losing $12.09
+billion to gaining $0.84 billion: so little of its trade still pays that its goods are now cheap next to its rivals'.
+Mexico loses $2.84 billion instead of $19.76 billion, and all US imports fall by $210.98 billion instead of $231.75
+billion. Both pages name the months used, and their CSV exports carry the share and the months per row. Fuels are the
+one group left on the assumption: all of Canada's and Mexico's fuels are on 52(b), so nothing is left to measure, and
+the assumption applies to a covered share of zero. (The country page still uses each group's whole share; moving it
+to the share off the lists is the next step in [ROADMAP.md](ROADMAP.md).)
+
+### A new month without rebuilding the old ones
+
+Census publishes one file a month. Each brings one new month and leaves the others as they were, so rebuilding all
+of them each time would be wasted work, and on a paid warehouse wasted money. The dbt model
+`usmca_claims_monthly` is **incremental**: it keeps one row per year, month, partner and 6-digit code (its unique
+key), and each run adds only the months it does not hold yet. October 2026's file adds October 2026; 2025 is not read
+again. If Census revises a month (it does once a year), `census_reload_from` takes that month and every later one in
+again, and the unique key makes the new rows replace the old ones instead of being added twice. A test builds two
+hand-made months, April and then May, twice in a row, and gets the same table and the same mart, to the dollar, as
+one build of both (`tests/test_usmca_claimed_share.py`). If a month's stored file changes after the model took it in,
+a dbt test (every stored dollar must be in the model once) stops the build rather than let the two disagree in silence.
+On the laptop DuckDB starts empty each time, so the model takes in every month; on Snowflake the table stays between
+runs. There the monthly files land in a table of their own, `RAW.CENSUS_MONTHLY`, created by Terraform with typed
+columns and only ever added to (`COPY INTO` skips files it has loaded before); LOADER may add rows to it and nothing
+more, and TRANSFORMER, the role dbt runs as, may only read it. This was compiled for Snowflake in CI and planned in
+Terraform against mocked providers; it has never run on a Snowflake account.
 
 ## 20. Questions to expect
 
@@ -2027,6 +2111,8 @@ whole group, because cars and light trucks that pay the vehicle duty are claimed
 - *Why is there no overhang for India?* A quarter of its lines are unbound, so on those there is no limit at all;
   one average gap would mix bound and unbound lines. The page shows the averages and the unbound share.
 - *Why not put the steel duty on the whole Metals group?* Because a little over half of it is on the list. Charging 50 points on all of it would overstate the price change of the rest, and charging 28 points on all of it would understate the price change of the steel; the scenario keeps the two apart (section 18).
-- *What would you improve first?* The same USMCA shares on the diversion and every-origin pages, which still
-  count half of Canada's and Mexico's conditional trade as meeting the condition, and the claims of 2026 once Census
-  publishes them as monthly files.
+- *What would you improve first?* The country page's USMCA share read off note 52's lists, as the diversion pages
+  now read it, and more weight on recent months, since claims fell through 2026.
+- *Why the share of the trade off the lists and not of the whole group?* Goods on note 52's lists owe no
+  country-wide duty, claimed or not, so counting them would mistake goods that never needed a claim for goods that
+  failed one (section 19).

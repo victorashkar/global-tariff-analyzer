@@ -124,7 +124,7 @@ def test_the_schemas_are_the_dbt_layers():
     macros = (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
     assert "{{ var('snowflake_raw_schema') }}.tariff_{{ format }}" in macros
     formats = resources("snowflake_file_format")
-    assert {resolve(f["name"]) for f in formats.values()} == {"TARIFF_CSV", "TARIFF_JSON"}
+    assert {resolve(f["name"]) for f in formats.values()} == {"TARIFF_CSV", "TARIFF_JSON", "TARIFF_CENSUS_CSV"}
 
 
 def test_the_role_warehouse_database_and_schema_are_the_profile_defaults():
@@ -302,3 +302,39 @@ def test_the_terraform_job_takes_the_list_of_the_194_smaller_partners_unchanged(
         argv = [a.replace("{{job.parameters.partners}}", value).replace("${var.databricks_base_path}", "/v")
                 for a in python["parameters"]]
         assert arguments(argv)[1] == sorted(smaller_partners())
+
+
+def test_the_census_table_has_the_columns_of_the_monthly_files_in_their_order():
+    import csv
+    table = resources("snowflake_table")["census_monthly"]
+    assert resolve(table["name"]) == "CENSUS_MONTHLY"
+    assert table["schema"] == '${snowflake_schema.layer["RAW"].name}'
+    columns = [c["name"].lower() for c in table["column"]]
+    for path in sorted((ROOT / "data" / "census" / "usmca_monthly").glob("*.csv")):
+        with path.open() as handle:
+            assert next(csv.reader(handle)) == columns, path.name
+    macro = (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+    listed = re.search(r"macro snowflake_census_columns\(\) %}\s*{{ return\(\[(.*?)\]\) }}", macro, re.S).group(1)
+    assert re.findall(r"'(\w+)'", listed) == columns
+
+
+def test_the_census_format_is_the_one_dbt_names_and_refuses_a_line_of_another_layout():
+    census = resources("snowflake_file_format")["census_csv"]
+    assert resolve(census["name"]) == "TARIFF_CENSUS_CSV" and census["skip_header"] == 1
+    assert census["error_on_column_count_mismatch"] is True
+    assert "snowflake_file_format('census_csv')" in (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+
+
+def test_transformer_gets_only_select_on_the_census_table_and_loader_only_adds_to_it():
+    granted = resources("snowflake_grant_privileges_to_account_role")
+    transformer, loader = granted["transformer_census"], granted["loader_census"]
+    assert transformer["account_role_name"] == "${snowflake_account_role.transformer.name}"
+    assert transformer["privileges"] == ["SELECT"]
+    assert loader["account_role_name"] == "${snowflake_account_role.loader.name}"
+    assert set(loader["privileges"]) == {"INSERT", "SELECT"}
+    for grant in (transformer, loader):
+        target = grant["on_schema_object"][0]
+        assert target["object_type"] == "TABLE" and resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."CENSUS_MONTHLY"'
+    # No role may delete from, update or truncate the table: it only grows.
+    for name, body in granted.items():
+        assert not set(body.get("privileges", [])) & {"DELETE", "UPDATE", "TRUNCATE", "OWNERSHIP"}, name
