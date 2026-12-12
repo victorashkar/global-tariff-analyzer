@@ -1106,6 +1106,44 @@ $6.58 billion there. Some shares are above 1 (Peru 104.7%, Cambodia 104.4%): Com
 not the same publication and need not agree to the dollar; the report shows by how much they differ rather than
 guessing why.
 
+### Chapter 99 of Comtrade: trade that is real but not classified
+
+The Harmonized System (HS), the code book every customs office shares, has chapters 1 to 97 for goods. Chapters 98
+and 99 are left to each country for its own special entries. The US uses its chapter 98 for things such as US goods
+coming back home, goods sent abroad for repair or assembly and returned, and personal belongings, and its chapter 99
+for the extra duties of part 3 (those are always declared beside a code of chapters 1 to 97, so the goods keep
+their product code). When the US reports its trade to the UN, what has no code of chapters 1 to 97 goes
+into one bucket that Comtrade calls chapter 99, "commodities not specified according to kind". It is real trade: the
+goods crossed the border and were paid for, and the IMF's total for the partner counts them. They are only not
+sorted into a product.
+
+That matters for the coverage report, because the refresh asks Comtrade only for the 6-digit codes of chapters 1
+to 97. A partner whose codes add up to less than its IMF total can be short for two very different reasons:
+
+1. **Something was not downloaded**: a batch went missing, or the partner never came in. Then the figures are
+   wrong and the refresh should run again.
+2. **The goods are there but unclassified**: they sit in chapter 99, which no code asks for. Then nothing is
+   missing; the covered share describes the ordinary goods only, which is what the exemption lists can name.
+
+So the DAG's `chapter_99` task asks Comtrade for each partner's chapter 99 total (one call a partner, in the same
+one-slot pool and answer cache as the fetch tasks, with the same retries), and the report says how much of each
+gap it accounts for. By hand, with round numbers (the test does the same):
+
+| Partner | Codes | IMF total | Gap | Chapter 99 | Share of the gap it explains | Codes + chapter 99 over IMF | Flagged |
+|---|---|---|---|---|---|---|---|
+| A | 850 | 1,000 | 150 | 120 | 120 / 150 = 0.80 | 970 / 1,000 = 0.97 | no |
+| B | 880 | 1,000 | 120 | 30 | 30 / 120 = 0.25 | 910 / 1,000 = 0.91 | yes |
+
+A was flagged before (85%, 15% short); chapter 99 explains four fifths of its gap and the 3% left is within the
+5% tolerance, so it is no longer flagged. B keeps its flag: three quarters of its gap is not chapter 99, so
+something else is missing or the two publications differ, and that is worth a look. Where chapter 99 is bigger than
+the gap it explains all of it (1.00), and the codes plus chapter 99 then pass the IMF total; where the codes already
+pass the IMF total there is no gap to explain and the column is blank.
+
+Singapore, from the stored files: codes $34,008,174,624, IMF $40,339,687,760, a gap of $6,331,513,136. Comtrade's
+chapter 99 for it is $6,702,042,016, more than the gap, so it explains all of it, and $40,710,216,640 / $40,339,687,760
+= 1.0092: within 5%, no longer flagged.
+
 **What the run gave.** `TRADE_TOP_N=40 docker compose up -d`, then the DAG triggered once, ran from 13:03 to 14:28
 (UTC) on 11 December 2026: 1 hour 24 minutes. The partners whose answers were already in the cache (the nine, and
 Turkey from an earlier attempt) cost no call. The throttle allowed the 18 other partners among the first 27,
