@@ -195,7 +195,7 @@ def test_the_stored_mart_offers_the_live_lists_that_reach_each_partner(store):
     assert [p["heading"] for p in store.list_parts("DEU")] == [
         "9903.04.60", "9903.74.01", "9903.74.02", "9903.74.08", "9903.76.01", "9903.76.02", "9903.76.03",
         "9903.79.01", "9903.82.02", "9903.94.01", "9903.94.05"]
-    assert store.list_parts("BHR") == []                      # no trade by code stored (a gap)
+    assert store.list_parts("EST") == []                      # no trade by code stored (a gap)
 
 
 def test_section_232_goods_do_not_also_pay_the_country_wide_duty_but_section_301_goods_do(store):

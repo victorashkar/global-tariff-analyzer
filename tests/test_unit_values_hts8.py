@@ -160,14 +160,14 @@ def test_the_reader_adds_up_districts_and_programs_to_the_stored_10_digit_rows(t
 
 
 def test_the_stored_file_covers_the_partners_with_trade_by_code_that_sold_such_goods():
-    """Of the 100 partners with a Comtrade file, four have no row: Census has no country code for the Aland Islands
+    """Of the 120 partners with a Comtrade file, four have no row: Census has no country code for the Aland Islands
     (ALA), and Antigua and Barbuda, the Central African Republic and the French Southern Territories have one but
     sold the US none of the 1,236 subheadings at a rate per unit in 2025."""
     from tariffatlas.spark import partner_files
     partners = {p.stem for p in partner_files(DATA / "comtrade" / "partners")}
     stored = stored_rows()
     assert len(stored) == 21431 and {r["year"] for r in stored} == {"2025"}
-    assert len(partners) == 100 and partners - {r["partner"] for r in stored} == {"ALA", "ATF", "ATG", "CAF"}
+    assert len(partners) == 120 and partners - {r["partner"] for r in stored} == {"ALA", "ATF", "ATG", "CAF"}
     assert "ALAND ISLANDS" not in census.CENSUS_NAMES and census.CENSUS_NAMES["CENTRAL AFRICAN REPUBLIC"] == "CAF"
 
 
@@ -292,7 +292,7 @@ def stored(spark, store):  # noqa: F811
 
 def test_the_spark_job_and_the_sql_query_give_the_same_aves_on_every_line(stored, store):
     partners = sorted({r.partner for r in stored})
-    assert len(partners) == 99
+    assert len(partners) == 119
     converted = 0
     for partner in partners:
         spark_rows = {r.subheading.replace(".", ""): r for r in stored if r.partner == partner}
@@ -304,7 +304,7 @@ def test_the_spark_job_and_the_sql_query_give_the_same_aves_on_every_line(stored
             if r.ave is not None:
                 assert abs(r.ave - other) < 0.01, (partner, code)
                 converted += 1
-    assert converted == sum(1 for r in stored if r.ave is not None) == 9757
+    assert converted == sum(1 for r in stored if r.ave is not None) == 10033
 
 
 # -- The committed files ------------------------------------------------------
@@ -347,7 +347,7 @@ def test_the_entry_point_runs_as_a_plain_script_in_local_mode(tmp_path):
     done = subprocess.run([sys.executable, str(ROOT / "spark" / "jobs" / "unit_values_hts8.py"), "--base",
                            str(tmp_path)], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=600)
     assert done.returncode == 0, done.stderr[-2000:]
-    assert "9757 with an AVE from Census's 10-digit quantities" in done.stdout
+    assert "10033 with an AVE from Census's 10-digit quantities" in done.stdout
     for name in ("unit_values_hts8.csv", "ordinary_rates.csv"):
         assert filecmp.cmp(tmp_path / "comtrade" / name, DATA / "comtrade" / name, shallow=False), name
 

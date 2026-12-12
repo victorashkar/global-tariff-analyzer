@@ -1034,7 +1034,8 @@ have no figure: they are inside the US customs area, so their goods are not impo
 
 The answer is no clear relation: a rank correlation of -0.143 (p = 0.28, within what chance gives), and 30 of
 58 directions right, fewer than the plain guess that every origin lost share (36). These use the covered shares of
-section 15 for 81 partners. (With the 40 largest alone the figures were +0.219 and 36 of 58; with nine partners,
+section 15 for 84 partners. (With 81, before Angola, Bahrain and Malta, which each sold the US less than $5
+billion, the figures were the same. With the 40 largest alone the figures were +0.219 and 36 of 58; with nine partners,
 +0.147 and 33 of 58; before the covered shares reached the every-origin model, and before Taiwan joined it, -0.018
 and 32 of 57. The 41 partners added last turned ten origins the other way: the lists take out so much of the trade
 of Venezuela, Guyana, Nigeria and Iraq (crude oil, on the lists) and of Slovenia, Portugal, Honduras and Guatemala
@@ -1658,14 +1659,14 @@ $218,863, so $48.31 a kg and an AVE of 1.03 + 19.7 = 20.73%) and one per proof l
 AVE of 2.32%). Crude oil now has one too: Mexico's 2709.00.10 at 5.25 cents a barrel, 92,832,201 barrels for
 $5,714,116,157, is $61.55 a barrel and an AVE of **0.085%**.
 
-**What it gives** (99 partners, the subheadings of `non_ad_valorem.csv`). Of 33,558 lines ($326.1 billion of trade
-at Comtrade's split), 9,757 get an AVE by subheading ($266.2 billion): 7,178 per kilogram, 1,107 per liter, 915 per
-item, 351 per barrel ($196.9 billion of fuels), 119 per dozen, 86 per proof liter and one of two amounts. The AVE by
-code reached more lines (23,106) but fewer dollars ($79.5 billion), because it had no barrels. 16,985 lines ($40.9
+**What it gives** (119 partners, the subheadings of `non_ad_valorem.csv`). Of 35,537 lines ($327.9 billion of trade
+at Comtrade's split), 10,033 get an AVE by subheading ($267.5 billion): 7,386 per kilogram, 1,152 per liter, 922 per
+item, 362 per barrel ($198.0 billion of fuels), 121 per dozen, 89 per proof liter and one of two amounts. The AVE by
+code reached more lines (24,512) but fewer dollars ($79.8 billion), because it had no barrels. 18,293 lines ($41.4
 billion) have no Census imports from that partner in 2025: Comtrade's even split gives every subheading of a code a
-share, but many were not bought at all. 6,726 lines are rates in another form and 90 are counted in pieces instead of
-items. Where both levels give an AVE (8,300 lines), they differ by more than a point on 1,910 and by more than five
-on 594. On the stored data every barrel and proof-liter line Census counts is in barrels or proof liters, so no line
+share, but many were not bought at all. 7,121 lines are rates in another form and 90 are counted in pieces instead of
+items. Where both levels give an AVE (8,536 lines), they differ by more than a point on 1,947 and by more than five
+on 603. On the stored data every barrel and proof-liter line Census counts is in barrels or proof liters, so no line
 needed a density or a strength; the rule is tested on a small schedule.
 
 The averages go into `ordinary_rates.csv` as four more columns (`ave_hts8_usd`, `ave_hts8_lines`,
@@ -1674,7 +1675,7 @@ weights, so the two sets differ only by the AVEs and the lines that have one. Fo
 average with AVE is 7.54% by code and **5.91%** by subheading (62 lines instead of 129). The country page shows both
 and says which level each comes from; the scenarios still use the averages by code, because the Census AVEs cover
 fewer of Taiwan's lines (194 of 587 against 344). `tariffatlas/sql/unit_values_hts8.sql` computes the same AVEs in
-SQLite, and a test holds Spark and SQLite to 0.01 points on every line (they agree on all 9,757).
+SQLite, and a test holds Spark and SQLite to 0.01 points on every line (they agree on all 10,033).
 
 **Limits.** Census's year is 2025 and Comtrade's trade weights are 2023, so a subheading's AVE describes 2025 prices.
 Census values are customs values; lines with value but no quantity (Census estimates low-value shipments without
