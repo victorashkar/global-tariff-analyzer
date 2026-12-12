@@ -1,4 +1,4 @@
--- Dimension of the Tableau extract: every product group of the two facts, with how WITS cuts the trade into it.
+-- Dimension of the Tableau extract: every product group of the three facts, with how WITS cuts the trade into it.
 --   HS chapters          the 16 groups of whole HS chapters (seed wits_groups), with their first and last chapter
 --   stage of processing  raw materials, intermediate, consumer and capital goods (UNCTAD's stages of processing)
 --   all products         every line
@@ -8,6 +8,8 @@ with used as (
     select product_group from {{ ref('tableau_rates') }}
     union
     select product_group from {{ ref('scenario_list_coverage') }}
+    union
+    select product_group from {{ ref('tableau_usmca_claims') }}
 )
 
 select

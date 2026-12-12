@@ -35,7 +35,7 @@ def plain(value):
 
 
 def read_extract(path):
-    """{table: [dict per row]} of the six tables in the schema Extract, read with the Hyper API."""
+    """{table: [dict per row]} of the tables in the schema Extract, read with the Hyper API."""
     from tableauhyperapi import Connection, TableName
     import tableau_extract
     out = {}
@@ -147,7 +147,8 @@ def test_every_fact_row_joins_to_its_dimensions(built):
     assert unmatched(built["path"]) == {
         ("rates", "reporter_iso3"): 0, ("rates", "partner_iso3"): 0, ("rates", "product_group"): 0,
         ("rates", "refresh_date"): 0, ("list_coverage", "heading"): 0, ("list_coverage", "partner_iso3"): 0,
-        ("list_coverage", "product_group"): 0}
+        ("list_coverage", "product_group"): 0, ("usmca_claims", "partner_iso3"): 0,
+        ("usmca_claims", "product_group"): 0}
 
 
 def test_the_list_dimension_reads_back_from_the_extract_with_each_new_list(built):
@@ -257,7 +258,8 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
     columns = extract_columns()
     root = ElementTree.parse(str(WORKBOOK)).getroot()
     sources = root.findall("datasources/datasource")
-    assert [d.get("name") for d in sources] == ["federated.tariff_history", "federated.list_coverage"]
+    assert [d.get("name") for d in sources] == ["federated.tariff_history", "federated.list_coverage",
+                                                "federated.usmca_claims"]
     fields, used_tables = {}, set()
     for datasource in sources:
         connection = datasource.find("connection/named-connections/named-connection/connection")
@@ -281,13 +283,13 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
             if column.find("calculation") is not None:
                 assert set(bracketed(column.find("calculation").get("formula"))) <= mapped, name
         fields[datasource.get("name")] = mapped | calculated
-    # Between them the two data sources read every table of the extract.
+    # Between them the three data sources read every table of the extract.
     assert sorted(used_tables) == sorted(columns)
     # The sheets: every field on a shelf, in a filter, an encoding or a column instance is one of those.
     sheets = root.findall("worksheets/worksheet")
     assert [s.get("name") for s in sheets] == ["Overhang by country and group", "Applied against bound over time",
                                                "Headings added or ended per refresh",
-                                               "Share of trade on each product list"]
+                                               "Share of trade on each product list", "USMCA claimed share by month"]
     for sheet in sheets:
         used = [i.get("column") for i in sheet.iter("column-instance")]
         used += [c.get("name") for c in sheet.iter("column") if c.get("name")]
@@ -305,6 +307,89 @@ def test_the_overhang_sheet_shows_only_fully_bound_groups_against_the_world():
                  if s.get("name") == "Overhang by country and group")
     members = {f.get("column").split(":")[1]: f.find("groupfilter").get("member") for f in sheet.iter("filter")}
     assert members == {"Calculation_latest_refresh": "true", "partner_iso3": '"WLD"', "binding": '"fully bound"'}
+
+
+# The third fact: USMCA claims by month.
+
+def census_month(year, month, partner):
+    """(imports, dollars entered free under USMCA) of one stored Census month in chapters 1 to 97, added up in
+    plain Python: program S or S+ and a rate provision that is not dutiable (the seed rate_provisions)."""
+    kinds = {r["rate_provision"]: r["kind"] for r in read_csv(DATA.parent / "warehouse" / "seeds" / "rate_provisions.csv")}
+    imports = claimed = 0.0
+    for r in read_csv(DATA / "census" / "usmca_monthly" / ("%d-%02d.csv" % (year, month))):
+        if r["partner"] == partner and r["hs6"][:2] <= "97":
+            imports += float(r["value_usd"])
+            if r["program"] in ("S", "S+") and kinds[r["rate_provision"]] != "dutiable":
+                claimed += float(r["value_usd"])
+    return imports, claimed
+
+
+def claims_by_month(built, partner, scope="all"):
+    """{month: (imports, claimed)} of the fact over every product group."""
+    out = {}
+    for f in built["tables"]["usmca_claims"]:
+        if (f["partner_iso3"], f["scope"]) == (partner, scope):
+            imports, claimed = out.get(f["month"], (0.0, 0.0))
+            out[f["month"]] = (imports + f["imports_usd"], claimed + f["claimed_usd"])
+    return out
+
+
+def test_the_usmca_fact_holds_every_month_of_both_partners(built):
+    facts = built["tables"]["usmca_claims"]
+    months = sorted({f["month"] for f in facts})
+    assert (months[0], months[-1], len(months)) == (day("2025-04-01"), day("2026-10-01"), 19)
+    # 16 groups on the whole trade; off note 52's lists, the groups usmca_claimed_share has (one per partner is
+    # on the lists whole), every month each.
+    pooled = read_csv(HISTORY / "usmca_claimed_share.csv")
+    groups = sum(r["scope"] in ("all", "note52") and r["as_of"] == "2026-12-11" for r in pooled)
+    assert groups == 2 * 16 + 2 * 15
+    assert len(facts) == built["counts"]["usmca_claims"] == groups * 19
+    assert all(0 <= f["claimed_share"] <= 1 and f["claimed_usd"] <= f["imports_usd"] + 0.01 for f in facts)
+
+
+def test_canadas_claimed_share_by_month_matches_the_stored_census_files(built):
+    """The figures of the issue: Canada's claims were 84.4% of its trade in December 2025 and 69.4% in October
+    2026. Each month of the fact, over every group, is the stored file's sum to the cent per group."""
+    monthly = claims_by_month(built, "CAN")
+    for (year, month), share in (((2025, 12), 0.844), ((2026, 10), 0.694)):
+        imports, claimed = census_month(year, month, "CAN")
+        got = monthly[datetime.date(year, month, 1)]
+        assert got[0] == pytest.approx(imports, abs=0.01 * 16) and got[1] == pytest.approx(claimed, abs=0.01 * 16)
+        assert round(got[1] / got[0], 3) == share
+    mexico = claims_by_month(built, "MEX")[datetime.date(2026, 10, 1)]
+    assert round(mexico[1] / mexico[0], 3) == 0.710
+
+
+def test_the_usmca_fact_adds_up_to_the_windows_kept_in_the_history(built):
+    """data/history/usmca_claimed_share_recent.csv: per partner, scope and group, the window 'all months' is the
+    fact's 19 months added up and 'latest 12 months' its last 12; latest_month_share is October 2026's share."""
+    recent = [r for r in read_csv(HISTORY / "usmca_claimed_share_recent.csv") if r["scope"] in ("all", "note52")]
+    assert recent
+    facts = built["tables"]["usmca_claims"]
+    last12 = sorted({f["month"] for f in facts})[-12:]
+    for row in recent:
+        if row["window_name"] == "weighted":
+            continue
+        mine = [f for f in facts if (f["partner_iso3"], f["scope"], f["product_group"]) ==
+                (row["partner"], row["scope"], row["product_group"])
+                and (row["window_name"] == "all months" or f["month"] in last12)]
+        assert sum(f["imports_usd"] for f in mine) == pytest.approx(float(row["imports_usd"]), abs=0.01 * 19)
+        assert sum(f["claimed_usd"] for f in mine) == pytest.approx(float(row["claimed_usd"]), abs=0.01 * 19)
+        october = next(f for f in mine if f["month"] == day("2026-10-01"))
+        if row["latest_month_share"]:
+            assert october["claimed_share"] == pytest.approx(float(row["latest_month_share"]), abs=1e-8)
+
+
+def test_the_claims_sheet_shows_the_whole_trade_by_month_and_country():
+    sheet = next(s for s in ElementTree.parse(str(WORKBOOK)).getroot().findall("worksheets/worksheet")
+                 if s.get("name") == "USMCA claimed share by month")
+    members = {f.get("column").split(":")[1]: f.find("groupfilter").get("member") for f in sheet.iter("filter")}
+    assert members == {"scope": '"all"'}
+    assert sheet.find("table/cols").text == "[federated.usmca_claims].[none:month:qk]"
+    assert sheet.find("table/rows").text == "[federated.usmca_claims].[usr:Calculation_claimed_share:qk]"
+    assert sheet.find(".//encodings/color").get("column") == "[federated.usmca_claims].[none:country_name:nk]"
+    formula = sheet.find(".//column[@name='[Calculation_claimed_share]']/calculation").get("formula")
+    assert formula == "SUM([claimed_usd]) / SUM([imports_usd])"
 
 
 # The app.

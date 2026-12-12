@@ -15,8 +15,11 @@ reading of the CSV files:
                      imports and the dollars the list names (the mart scenario_list_coverage of this build)
     lists            one row per product-list heading: its note, rate, status, number of codes, the note's
                      sentence that narrows it and the headings its goods are not subject to
+    usmca_claims     the third fact: US imports from Canada and Mexico by month, scope (the whole trade, or the
+                     trade off note 52's unconditional lists) and product group, with the dollars entered free
+                     under USMCA (the model tableau_usmca_claims, from the Census files of data/census/)
 
-All six sit in the schema "Extract" of data/tableau/tariff_history.hyper. The workbook
+All seven sit in the schema "Extract" of data/tableau/tariff_history.hyper. The workbook
 data/tableau/tariff_history.twb reads them from the file beside it.
 
 The Hyper API is a free library (Apache 2.0) that runs Tableau's Hyper engine locally; it needs no Tableau
@@ -41,6 +44,7 @@ TABLES = {
     "refreshes": ("tableau_refreshes", ["refreshed_on"]),
     "list_coverage": ("tableau_list_coverage", ["heading", "partner_iso3", "product_group"]),
     "lists": ("tableau_lists", ["heading"]),
+    "usmca_claims": ("tableau_usmca_claims", ["month", "partner_iso3", "scope", "product_group"]),
 }
 
 # How each fact joins its dimensions: (fact table, fact column, dimension table, dimension column).
@@ -49,7 +53,9 @@ JOINS = [("rates", "reporter_iso3", "countries", "country_iso3"), ("rates", "par
          ("rates", "refresh_date", "refreshes", "refreshed_on"),
          ("list_coverage", "heading", "lists", "heading"),
          ("list_coverage", "partner_iso3", "countries", "country_iso3"),
-         ("list_coverage", "product_group", "product_groups", "product_group")]
+         ("list_coverage", "product_group", "product_groups", "product_group"),
+         ("usmca_claims", "partner_iso3", "countries", "country_iso3"),
+         ("usmca_claims", "product_group", "product_groups", "product_group")]
 
 
 class ExtractError(RuntimeError):
@@ -84,7 +90,7 @@ def hyper_process():
 
 
 def write(database, path=EXTRACT):
-    """Write the six tables of the DuckDB file built by dbt into the .hyper file at path; return
+    """Write the tables of TABLES from the DuckDB file built by dbt into the .hyper file at path; return
     {table: row count}. The file is written beside the old one and moved over it only when complete."""
     from tableauhyperapi import Connection, CreateMode, Inserter, NOT_NULLABLE, NULLABLE, TableDefinition, TableName
     tables = read_tables(database)

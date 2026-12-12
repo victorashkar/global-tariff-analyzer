@@ -1,7 +1,7 @@
 version: 2
 
-# The star schema that scripts/tableau_extract.py writes into data/tableau/tariff_history.hyper: two facts
-# (tableau_rates and tableau_list_coverage) and four dimensions (tableau_countries, tableau_product_groups,
+# The star schema that scripts/tableau_extract.py writes into data/tableau/tariff_history.hyper: three facts
+# (tableau_rates, tableau_list_coverage and tableau_usmca_claims) and four dimensions (tableau_countries, tableau_product_groups,
 # tableau_refreshes, and tableau_lists, which the Power BI model also reads).
 models:
   - name: tableau_rates
@@ -35,6 +35,29 @@ models:
       - name: overhang
         data_tests:
           - within_range: {arguments: {low: 0, high: 1000}}
+  - name: tableau_usmca_claims
+    description: >
+      US imports from Canada and Mexico by month, scope ('all', 'note52') and WITS product group, with the
+      dollars entered free under USMCA and their share (int_usmca_claims_by_month).
+    data_tests:
+      - unique_together: {arguments: {columns: [month, partner_iso3, scope, product_group]}}
+    columns:
+      - name: month
+        data_tests: [not_null]
+      - name: partner_iso3
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_countries'), field: country_iso3}}
+      - name: product_group
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_product_groups'), field: product_group}}
+      - name: scope
+        data_tests:
+          - accepted_values: {arguments: {values: ['all', 'note52']}}
+      - name: claimed_usd
+        data_tests:
+          - not_above: {arguments: {ceiling: imports_usd}}
   - name: tableau_countries
     columns:
       - name: country_iso3
