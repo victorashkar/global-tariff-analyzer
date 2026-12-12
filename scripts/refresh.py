@@ -11,6 +11,9 @@
     python scripts/refresh.py census       US imports from Canada and Mexico by 6-digit code, program claimed and
                                            rate provision, April to December 2025, from two monthly Census files
                                            of about 300 MB each (kept in the ignored .cache/census)
+    python scripts/refresh.py census_units the value and quantities (with their units) of US imports of every
+                                           10-digit line under a subheading with a rate per unit, from every
+                                           country, all of 2025, from the December Census file (same cache)
     python scripts/refresh.py adcvd        Commerce's AD/CVD orders in force and the HTS codes of their scopes
     python scripts/refresh.py rates        each producer's and exporter's deposit rate under those orders, from the
                                            final results of the latest reviews and the order notices (slow)
@@ -314,6 +317,35 @@ def refresh_census():
         print("  census: %s $%.1fB, entered free under USMCA %.1f%%" % (partner, total / 1e9, 100 * claimed / total))
 
 
+def refresh_census_units():
+    """US imports for consumption in 2025 (the December file's year to date) by country and 10-digit number, with
+    both quantities and their units, for the 10-digit lines under every 8-digit subheading whose ordinary rate is
+    not ad valorem: what tariffatlas/spark/unit_values_hts8.py turns into a unit value per subheading."""
+    from tariffatlas.store import Store
+    from tariffatlas.spark.ordinary_rates import AD_VALOREM
+    import re
+    archive = census.fetch(census.UNITS_YEAR, census.UNITS_MONTH, CACHE / "census")
+    subheadings = {code[:8] for code, rate in Store().book.rate_lines()
+                   if rate.strip() != "Free" and not re.match(AD_VALOREM, rate.strip())}
+    names = {r["name"].upper(): r["iso3"] for r in read_csv(DATA / "countries.csv")}
+    for r in read_csv(DATA / "comtrade" / "partner_codes.csv"):
+        names.setdefault(r["comtrade_name"].upper(), r["iso3"])
+    countries_by_code = census.country_codes(census.zipped_lines(archive, census.COUNTRIES), names)
+    units = census.concordance(census.zipped_lines(archive, census.CONCORD))
+    rows = census.unit_lines(census.detail_lines(archive), units, countries_by_code, subheadings)
+    path = DATA / "census" / "imports_hts10_units.csv"
+    write_csv(path, rows, census.UNIT_FIELDNAMES)
+    record("census_units", source="US Census Bureau, U.S. Imports of Merchandise (IMDB), imports for consumption "
+                                  "by country and 10-digit HTS number with quantities 1 and 2 and their units",
+           url=census.PAGE, files=["data/census/imports_hts10_units.csv"], records=len(rows),
+           year=census.UNITS_YEAR, months="%d-01 to %d-12" % (census.UNITS_YEAR, census.UNITS_YEAR),
+           monthly_files=[census.monthly_url(census.UNITS_YEAR, census.UNITS_MONTH)], layout=census.LAYOUT,
+           subheadings=len(subheadings), countries=len(set(countries_by_code.values())),
+           licence="US government work")
+    print("  census_units: %d rows, %d partners, %d subheadings asked for" % (
+        len(rows), len({r["partner"] for r in rows}), len(subheadings)))
+
+
 def refresh_adcvd(log=print):
     """ITA's AD/CVD case list and, for each open case, the Federal Register notice that prints its scope.
     Gaps are the open cases the lookup cannot find, each with its reason, kept in data/adcvd/gaps.csv."""
@@ -569,7 +601,7 @@ def refresh_history():
 SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes", "census"}
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
-         "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "adcvd": refresh_adcvd,
+         "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "census_units": refresh_census_units, "adcvd": refresh_adcvd,
          "rates": refresh_deposit_rates, "usmca": refresh_usmca,
          "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "placebo": refresh_placebo, "history": refresh_history, "tableau": refresh_history}

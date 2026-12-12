@@ -34,8 +34,18 @@ run "defaults" {
   }
 
   assert {
-    condition     = [for t in databricks_job.trade_by_code.task : t.task_key] == ["covered_shares", "ordinary_rates", "unit_values"]
-    error_message = "Three tasks in the bundle's order."
+    condition     = [for t in databricks_job.trade_by_code.task : t.task_key] == ["covered_shares", "ordinary_rates", "unit_values", "unit_values_hts8"]
+    error_message = "Four tasks in the bundle's order."
+  }
+
+  assert {
+    condition     = [for d in databricks_job.trade_by_code.task[3].depends_on : d.task_key] == ["unit_values"]
+    error_message = "unit_values_hts8 runs after unit_values, which writes ordinary_rates.csv before it."
+  }
+
+  assert {
+    condition     = databricks_job.trade_by_code.task[3].spark_python_task[0].python_file == "spark/jobs/unit_values_hts8.py" && join(" ", databricks_job.trade_by_code.task[3].spark_python_task[0].parameters) == "--base /Volumes/main/tariffatlas/data --partners {{job.parameters.partners}}"
+    error_message = "unit_values_hts8 runs its entry point with the base path and the partner list."
   }
 
   assert {

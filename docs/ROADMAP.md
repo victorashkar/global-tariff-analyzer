@@ -32,9 +32,10 @@ its tests and its part of HOW_IT_WORKS.md.
 - The other countries without a WITS table in the every-origin scenario (Taiwan has joined). None of the 40 largest
   partners other than Taiwan lacks one; the smaller ones need their US imports by code from the trade DAG, and the
   Spark job then gives them product groups.
-- Ad valorem equivalents for the rates per unit still listed apart: per barrel and per proof liter (which need a
-  density or an alcohol strength from a source), per kilogram of a part of the goods, and unit values by 8-digit
-  subheading (from the Census Bureau's 10-digit trade) instead of one per 6-digit code.
+- Ad valorem equivalents for the rates per unit still listed apart: per kilogram of a part of the goods (Census
+  reports some in content kilograms), per pair, square meter, gross or thousand (Census counts many of those lines in
+  that unit, so the 8-digit job could take them), and the scenarios starting from the averages with AVE by
+  subheading once their coverage is close to that of the averages by code.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
@@ -55,6 +56,14 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Ad valorem equivalents by 8-digit subheading: `scripts/refresh.py census_units` stores every country's 2025 imports
+by 10-digit number with both quantities and their units under the 1,236 subheadings at a rate per unit (Census,
+December file); a fourth Spark job, `tariffatlas/spark/unit_values_hts8.py`, adds them up to each subheading and gives
+it its own unit value and AVE, rates per barrel, per proof liter and of two amounts included (barrels also from
+liters; kilograms and liters without a stated density or strength are listed with that reason), and adds four columns
+of averages to `ordinary_rates.csv`. `unit_values_hts8.sql` agrees within 0.01 points on all 10,033 AVEs; three Mexican
+subheadings are worked by hand from the Census quantities; the task is the fourth of the Databricks bundle and of the
+Terraform job, with its dependency and parameters tested; the country page shows both levels.
 CBP's fees on barges, bulk carriers and private craft, and the exemptions of each arrival fee: the barge or bulk
 carrier from Canada or Mexico ($152.15 an arrival up to $2,074.83 a year) and the private vessel or aircraft
 ($38.04 once a calendar year), with every fee of 19 CFR 24.22 now read from Table 1 of CBP Dec. 26-14 stored in

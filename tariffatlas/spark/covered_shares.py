@@ -1,7 +1,8 @@
 """Covered share of every partner's US imports by WITS product group, as a PySpark job in local mode.
 
     python -m tariffatlas.spark.covered_shares [--base DIR]    writes DIR/comtrade/covered_shares.csv (DIR: data/)
-    python -m tariffatlas.spark                                 this job, then ordinary_rates and unit_values
+    python -m tariffatlas.spark                                 this job, then ordinary_rates, unit_values and
+                                                                unit_values_hts8
 
 Reads the per-partner Comtrade files (data/comtrade/partners/*.csv: US imports by 6-digit HS code), the
 8-digit subheadings of the schedule and the goods lists of US notes 50 and 52, and writes for each partner

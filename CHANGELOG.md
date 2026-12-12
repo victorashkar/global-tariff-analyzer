@@ -4,6 +4,21 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The 20 partners that came in when Comtrade's refused partners were asked again are merged: US imports by code now
+  cover 119 partners with trade (143,845 codes, was 139,555), gaps.csv lists 114 (113 refused, the US Virgin Islands
+  without a code) and the coverage report 119, 25 of them flagged. The Spark jobs write covered shares for 84 partners
+  (1,306 rows; Angola, Bahrain and Malta added), ordinary rates for 119 (1,779 rows) and 35,537 unit values, 24,512
+  with an AVE by code and 10,033 by subheading. The every-origin comparison is unchanged (30 of 58, -0.143) because
+  the three new origins each sold the US less than $5 billion in 2024; the model's total moves from -7.32% to -7.31%.
+  The tests that named Bahrain or Malta as a country without trade by code now use Estonia and Cyprus.
+- Rates per unit now also get an ad valorem equivalent from each 8-digit subheading's own unit value, from the US
+  Census Bureau's 2025 imports by 10-digit number with their quantities and units (`scripts/refresh.py census_units`,
+  21,431 rows for 179 partners), by a fourth Spark job, `unit_values_hts8.py`, which is also the fourth task of the
+  Databricks bundle and of the Terraform job. Rates per barrel, per proof liter and of two amounts are converted:
+  10,033 of 35,537 listed lines get an AVE this way ($267.5 billion of trade, $198.0 billion of it fuels per barrel),
+  and Mexican crude at 5.25 cents a barrel is 0.085%. `ordinary_rates.csv` and its export gain four columns of
+  averages with these AVEs, and the country page shows the AVE by code (6-digit, Comtrade) and by subheading (8-digit,
+  Census) side by side, line by line, saying which is which; the scenarios still use the averages by code.
 - The 59 partners with trade that the run over every partner brought in are merged: US imports by
   code now cover 99 partners (139,555 codes, was 100,922 for 40), gaps.csv lists 134 partners (133 refused by Comtrade,
   the US Virgin Islands without a code) and the coverage report 99, 19 of them flagged. The Spark jobs write covered

@@ -44,8 +44,8 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   hatched, with the reason on hover.
 - **Country page:** rates and the share of duty-free tariff lines for 16 product groups, the bound rates with the
   binding overhang (or the reason there is none, such as unbound lines), the chapter 99 headings that name the country with the document that
-  supports each status, a scenario form, uncertainty ranges and CSV exports. For the 81 partners with a covered share
-  (the 40 the US imported most from in 2025, Mexico to Ecuador, 94.4% of US imports, and 41 smaller ones) the share of each group the duty reaches is its covered share:
+  supports each status, a scenario form, uncertainty ranges and CSV exports. For the 84 partners with a covered share
+  (the 40 the US imported most from in 2025, Mexico to Ecuador, 94.4% of US imports, and 44 smaller ones) the share of each group the duty reaches is its covered share:
   the exemption lists of US notes 50 and 52 matched to their trade by code by a PySpark job, and the page also shows the
   ordinary US rate on that partner's own goods beside the all-origin average. Other countries say that they use an assumed share.
   Taiwan, which has no WITS table, gets its scenario from its trade by code, at the simple and trade-weighted
@@ -135,7 +135,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Extra US duties, headings 9903 | USITC Harmonized Tariff Schedule | `data/hts/chapter99.json` |
 | Exemption lists of US notes 50 and 52 (10,877 entries) | USITC HTS, chapter 99 PDF | `data/hts/notes_50_52.txt` |
 | USMCA product-specific rules of origin (Annex 4-B, 1,037 rules) and the exceptions to de minimis (Annex 4-A) | USTR, USMCA Chapter 4 PDF | `data/usmca/chapter4_annexes.txt` |
-| US imports by 6-digit code from 100 partners, the 40 largest among them, 2023 (139,555 codes), and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
+| US imports by 6-digit code from 120 partners, the 40 largest among them, 2023 (143,845 codes), and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
 | Each partner's codes added up against the IMF's total for it, flagged beyond 5% | the DAG's `report` task | `data/comtrade/coverage_report.csv` |
 | Antidumping and countervailing orders in force and the HTS numbers of their scopes | ITA AD/CVD case list and ITA notices in the Federal Register | `data/adcvd` |
 | Cash deposit rates of each producer and exporter under those orders (6,720 rows, 802 orders) | ITA's review results and order notices in the Federal Register | `data/adcvd/rate_notices.jsonl` |
@@ -146,6 +146,8 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Covered share of each partner's US imports by product group | computed from the two rows above by a PySpark job | `data/comtrade/covered_shares.csv` |
 | Ordinary US rate on each partner's own goods by product group, simple and trade-weighted, without and with the ad valorem equivalents of rates per unit, and the subheadings at rates per unit | computed from the ordinary rates and the trade by code (with its net weights and quantities) by two more PySpark jobs | `data/comtrade/ordinary_rates.csv`, `non_ad_valorem.csv` |
 | Unit value and ad valorem equivalent (AVE) of each subheading at a rate per unit, or the reason there is none | computed by the PySpark job `unit_values.py` | `data/comtrade/unit_values.csv` |
+| US imports of 2025 by country and 10-digit HTS number, with both quantities and their units, under the 1,236 subheadings at a rate per unit (21,431 rows, 179 partners) | US Census Bureau, December 2025 U.S. Imports of Merchandise file | `data/census/imports_hts10_units.csv` |
+| The same AVE from each 8-digit subheading's own unit value in those Census quantities, rates per barrel and per proof liter included, or the reason there is none | computed by the PySpark job `unit_values_hts8.py` | `data/comtrade/unit_values_hts8.csv` |
 | Event-study and placebo-date results | computed from the Kenneth R. French data library | `data/markets` |
 | Code lists of 24 product-list headings (US notes 16, 20, 31, 33 and 37 to 40 to chapter 99, 11,214 codes), each note's narrowing sentence and the headings its goods are not subject to | USITC chapter 99 PDF | `data/hts/lists.csv`, `list_codes.csv` |
 | Dated history of the headings, ordinary rates, WITS averages, duty-free shares and bound rates | written from the files above by dbt | `data/history` |
@@ -169,6 +171,7 @@ Download everything again (the WITS part takes a while because requests are spac
 .venv/bin/python scripts/refresh.py partners       # Comtrade's code for each partner
 .venv/bin/python scripts/refresh.py comtrade       # US imports by code from every partner; the keyless API throttles, so it is slow
 .venv/bin/python scripts/refresh.py census         # US imports from Canada and Mexico by code, program and rate provision (two ~300 MB files)
+.venv/bin/python scripts/refresh.py census_units   # every country's 2025 imports by 10-digit number with quantities and units (the December file)
 .venv/bin/python scripts/refresh.py adcvd          # AD/CVD orders: one Federal Register search per open case (about 2 hours)
 .venv/bin/python scripts/refresh.py rates          # deposit rates of each producer and exporter under those orders (slow)
 .venv/bin/python scripts/refresh.py usmca          # USMCA Annexes 4-A and 4-B, from the Chapter 4 PDF (needs pypdf)
@@ -368,7 +371,7 @@ The setup is two images. The app image runs `python -m tariffatlas` as a user th
 not root, with the pinned `requirements.txt` and a read-only copy of `data/`. The Airflow image adds
 `airflow/requirements.txt`, `warehouse/requirements.txt`, `spark/requirements.txt` and a Java 17 runtime, and runs
 `airflow standalone` with `airflow/dags` mounted, so after the fetch tasks, `merge`, `manifest` and `history`, the
-DAG's `shares` task runs the three Spark jobs (covered shares, ordinary rates, unit values) and `report` checks the
+DAG's `shares` task runs the four Spark jobs (covered shares, ordinary rates, unit values by code and by subheading) and `report` checks the
 totals. `data/` is mounted from the
 repository, so the results land where git sees them. Every Comtrade answer goes to a named volume
 (`comtrade-cache`); a container that stops mid-run loses nothing it got, and the next run asks only for the
@@ -438,7 +441,7 @@ local mode inside Python (no cluster, no account) and needs Java 17 or 21:
 
 ```
 .venv/bin/pip install -r spark/requirements.txt
-JAVA_HOME=/path/to/jdk-17 .venv/bin/python -m tariffatlas.spark                       # the three jobs in order
+JAVA_HOME=/path/to/jdk-17 .venv/bin/python -m tariffatlas.spark                       # the four jobs in order
 JAVA_HOME=/path/to/jdk-17 .venv/bin/python -m tariffatlas.spark.unit_values --base data  # one job, on any folder like data/
 ```
 
@@ -468,15 +471,34 @@ all 21,692 lines of the 40 partners. Tests work a rate per kilogram, per item, p
 mismatch listed with its reason, and one group's averages with AVE
 ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 17, with one real line worked by hand).
 
-**The three jobs as a Databricks job (`databricks.yml`, `resources/trade_by_code_job.yml`).** Each job takes
+**Ad valorem equivalents by 8-digit subheading (`tariffatlas/spark/unit_values_hts8.py`).** Comtrade's unit value is
+one per 6-digit code, so cheap and dear subheadings below it share it. `scripts/refresh.py census_units` reads the
+December 2025 Census file at 10 digits with both quantities and their units (kilograms, number, dozens, liters,
+proof liters, barrels) and keeps every country's lines under the subheadings at a rate per unit. A fourth Spark job
+adds them up to each subheading, counting only the lines with a quantity in the rate's unit (barrels also from liters,
+42 US gallons each; never from kilograms, which would need a density, nor proof liters from liters, which would need
+an alcohol strength; such a line is listed with that reason), and writes each subheading's unit value and AVE, the
+6-digit AVE beside it, to `data/comtrade/unit_values_hts8.csv`. Rates per barrel and per proof liter, and grape
+must's 4.4¢/liter + 31.4¢/pf. liter, now get an AVE. `ordinary_rates.csv` gains four columns of averages with these
+AVEs beside the others, and the country page shows both levels and says which each comes from; the scenarios still
+use the averages by code. Of 35,537 listed lines, 10,033 get an AVE by subheading ($267.5 billion of trade, $198.0
+billion of it fuels per barrel); 18,293 have no Census imports from that partner in 2025.
+`tariffatlas/sql/unit_values_hts8.sql` gives the same AVEs in SQLite; the two agree within 0.01 points on all 10,033.
+Tests work a rate per kilogram, per liter and per proof liter by hand from the stored Census quantities (Mexico),
+read 34 real Census lines, and work barrels, liters to barrels, a rate of two amounts and the density and strength
+reasons on a small schedule ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 17).
+
+**The four jobs as a Databricks job (`databricks.yml`, `resources/trade_by_code_job.yml`).** Each job takes
 `--base`, a folder laid out like `data/`, so the same code reads and writes the same CSVs on another file system.
-The Databricks asset bundle defines one job of three tasks in order (covered_shares, ordinary_rates, unit_values)
+The Databricks asset bundle defines one job of four tasks in order (covered_shares, ordinary_rates, unit_values,
+unit_values_hts8, which also reads `census/imports_hts10_units.csv` under the base path)
 on one job cluster (Databricks Runtime 17.3, Spark 4), each task a file of `spark/jobs/` that takes the cluster's
 Spark session and passes `--base` pointing at a Unity Catalog volume (`/Volumes/main/tariffatlas/data` by default).
 The app has no Databricks code path; locally the jobs still run in Spark's local mode. What was run here: tests
 parse the bundle and check the tasks, their order and that each entry point exists and calls its job, and run
-`spark/jobs/unit_values.py` as a plain script in local mode on a copy of the data, which writes the committed
-`unit_values.csv` again byte for byte. The bundle was written for the Databricks CLI (`databricks bundle validate`,
+`spark/jobs/unit_values.py` and `spark/jobs/unit_values_hts8.py` as plain scripts in local mode on a copy of the
+data, which write the committed `unit_values.csv`, `unit_values_hts8.csv` and `ordinary_rates.csv` again byte for
+byte. The bundle was written for the Databricks CLI (`databricks bundle validate`,
 `databricks bundle deploy`) but has never been validated by that CLI, deployed or run against a Databricks
 workspace, since none was used for this project. The job takes the partner list as a job parameter, `partners` (a
 comma list of ISO codes, the same as the DAG's `TRADE_PARTNERS`; empty for every file), which each task passes on as
@@ -503,7 +525,7 @@ time. `infra/` is Terraform with two providers at exact versions (`Snowflake-Lab
 | Role `LOADER` | usage on the warehouse, database and `RAW`, create table in `RAW`, read and write on the stage | `load_stored_files` |
 | Role `TRANSFORMER` | the same usage, select on the tables of `RAW`, read on the stage, create table and view in `STAGING` and `MARTS` | dbt (the profile's default role) |
 | Role `READER` | usage on the warehouse, database and `MARTS`, select on its tables and views (now and future) | Tableau and Power BI |
-| Databricks job | `tariffatlas trade by code`: the bundle's three tasks in order on one job cluster of `databricks_num_workers` workers (1) of `databricks_node_type_id` (`m5d.large`), Runtime 17.3, checked out from this repository | the same job as `databricks.yml`, for a team that keeps jobs in Terraform; use one or the other |
+| Databricks job | `tariffatlas trade by code`: the bundle's four tasks in order on one job cluster of `databricks_num_workers` workers (1) of `databricks_node_type_id` (`m5d.large`), Runtime 17.3, checked out from this repository | the same job as `databricks.yml`, for a team that keeps jobs in Terraform; use one or the other |
 
 No credential is in the configuration: each provider reads its own environment variables (`SNOWFLAKE_*` with
 `SNOWFLAKE_ROLE=ACCOUNTADMIN`, since only that role may create a resource monitor; `DATABRICKS_HOST` and
@@ -520,7 +542,7 @@ credits a month (a monitor acts shortly after a threshold is crossed, not to the
 files the load reads, 11.5 MB here, billed as storage. The database and roles cost nothing by themselves. The Databricks job costs only while it runs: a driver and one worker of m5d.large,
 billed in Databricks units at the Jobs Compute rate plus the cloud provider's price of two instances. The dollar
 price of a credit or a Databricks unit depends on the edition, cloud, region and contract, so none is given here; the
-job's run time on Databricks has never been measured (locally the three jobs take about 12 seconds, above).
+job's run time on Databricks has never been measured (locally the four jobs take about 19 seconds for the 99 stored partners, Spark's start included).
 
 What was run here: `terraform fmt -check`, `terraform init -backend=false` and `terraform validate`, which download
 the providers and sign in nowhere, and `terraform test` (`infra/tests/plan.tftest.hcl`), which plans against mocked
@@ -582,7 +604,7 @@ flowchart LR
   W & H & F & B & I & K & U --> R["scripts/refresh.py<br>tariffatlas/sources/"]
   C --> AF["airflow/dags/refresh_trade.py<br>trade_refresh.py<br>one retrying task per partner<br>Docker, cache volume"]
   AF --> D
-  D --> SP["spark/covered_shares.py<br>spark/ordinary_rates.py<br>spark/unit_values.py<br>PySpark, local mode or a Databricks bundle<br>covered share, ordinary rate and AVE by group"]
+  D --> SP["spark/covered_shares.py<br>spark/ordinary_rates.py<br>spark/unit_values.py<br>spark/unit_values_hts8.py<br>PySpark, local mode or a Databricks bundle<br>covered share, ordinary rate and AVE by group"]
   SP --> D
   R --> AF
   R --> E["events.py<br>event study"]
@@ -624,9 +646,9 @@ under Results.
 | `tariff_book.py`, `sql/` | chapters 1 to 97, the exemption lists of notes 50 and 52, US imports by code, the AD/CVD orders with their scope's HTS numbers and the deposit rate of each company and notice (the newest per company by a window query), and the USMCA rules of origin with their ways to qualify, codes and de minimis exceptions, in an in-memory SQLite database; schema and every query are plain `.sql` files |
 | `impact.py` | price, quantity, duty and cost formulas; simulation; sensitivity |
 | `analysis.py` | a country's scenario and the US industries it touches |
-| `spark/covered_shares.py`, `spark/ordinary_rates.py`, `spark/unit_values.py` | the PySpark jobs that write each partner's covered share, the simple and trade-weighted ordinary rate of its own goods by product group, and the ad valorem equivalents of its rates per unit; each takes `--base` |
+| `spark/covered_shares.py`, `spark/ordinary_rates.py`, `spark/unit_values.py`, `spark/unit_values_hts8.py` | the PySpark jobs that write each partner's covered share, the simple and trade-weighted ordinary rate of its own goods by product group, and the ad valorem equivalents of its rates per unit from each 6-digit code's and each 8-digit subheading's unit value; each takes `--base` |
 | `unit_rates.py` | the parts of a rate per unit (amount per kg, item, dozen or liter and a percentage) and which Comtrade unit may measure each |
-| `../databricks.yml`, `../resources/`, `../spark/jobs/` | the Databricks asset bundle: the three jobs as one job of three tasks on a job cluster (never deployed) |
+| `../databricks.yml`, `../resources/`, `../spark/jobs/` | the Databricks asset bundle: the four jobs as one job of four tasks on a job cluster (never deployed) |
 | `../infra/` | Terraform: the Snowflake database, schemas, warehouse, resource monitor, stage and roles, and the Databricks job (validated, never applied) |
 | `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, the SharePoint library of kept versions (`sharepoint.py`), regional value content, the USMCA tariff shift with de minimis, which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
@@ -717,14 +739,15 @@ that sold the US at least $5 billion in 2024:
 
 | Measure | Result |
 |---|---|
-| Model: all US imports | -7.32% |
+| Model: all US imports | -7.31% |
 | Record: all US imports, 2024 to 2025 | +4.54% |
 | Rank correlation (Spearman) of predicted and recorded % change | -0.143 (p = 0.28) |
 | Origins that gained or lost share as the model said | 30 of 58 |
 | The same, guessing that every origin loses share | 36 of 58 |
 | Largest misses, predicted vs recorded | Australia -12.0% vs +74.5%, Taiwan -1.8% vs +73.2%, Switzerland -5.5% vs +66.8%, Thailand -12.3% vs +44.2% |
 
-These figures use covered shares for 81 partners. With the 40 largest alone they were -7.54%, +0.219 (p = 0.10)
+These figures use covered shares for 84 partners. The three added last (Angola, Bahrain and Malta) sold the US less
+than $5 billion each, so they change only the model's total for all imports (-7.32% with 81). With the 40 largest alone they were -7.54%, +0.219 (p = 0.10)
 and 36 of 58; with nine partners, -8.32%, +0.147 (p = 0.27) and 33 of 58; before the covered shares reached this
 model and Taiwan joined it, -10.03%, -0.018 (p = 0.90) and 32 of 57. Reading the lists for 41 more partners turned
 ten of the 58 the other way. For eight of them the lists take out enough of the trade that the model now has them
@@ -735,7 +758,7 @@ than the plain guess that every origin lost share (36 of 58). The comparison is 
 (the IEEPA duties) have ended. Their headings, still printed in the stored schedule, set rates from 10% to 50% by country;
 today's country-wide headings set 10% or 12.5% for every origin in the comparison except Brazil (25%), so they
 say little about which countries were hit harder in 2025. The model also starts from WITS trade of 2023, applies the
-exemption lists only for the 81 origins with covered shares from their trade by code (an assumed share for the rest), and has no
+exemption lists only for the 84 origins with covered shares from their trade by code (an assumed share for the rest), and has no
 demand growth. A duty-based model needs the duties of the same period, by
 product, before it can be judged on recorded trade.
 
@@ -884,7 +907,7 @@ Tests: `.venv/bin/python -m pytest`. The dbt, Tableau extract and Power BI tests
 `.venv/bin/pip install -r warehouse/requirements.txt`, the Snowflake compile test (`tests/test_snowflake_target.py`)
 `-r warehouse/requirements-snowflake.txt` as well, the Airflow tests (`tests/test_airflow_dag.py`)
 `-r airflow/requirements.txt` and the Spark and Databricks bundle tests (`tests/test_covered_shares.py`, `tests/test_ordinary_rates.py`,
-`tests/test_unit_values.py`, `tests/test_databricks_bundle.py`) `-r spark/requirements.txt` and
+`tests/test_unit_values.py`, `tests/test_unit_values_hts8.py`, `tests/test_databricks_bundle.py`) `-r spark/requirements.txt` and
 Java 17 or 21 (`JAVA_HOME`), and the Terraform test (`tests/test_infra.py`) `-r infra/requirements.txt`; each is
 skipped without it, and CI installs them all (there, a Spark test without Java fails instead of skipping). With
 Terraform 1.7 or later: `cd infra && terraform init -backend=false && terraform validate && terraform test` (no
@@ -910,9 +933,9 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   only where at least 99 lines in 100 are bound and the bound average is not below the applied one; it is an
   average, so single lines can have much more or no room. It is about the MFN ceiling; whether retaliation aimed at
   one country is allowed is a separate WTO question it does not judge.
-- The exemption lists of US notes 50 and 52 are matched to trade only for the 81 partners whose US imports by code
+- The exemption lists of US notes 50 and 52 are matched to trade only for the 84 partners whose US imports by code
   are stored and that a live country-wide heading names, the 40 largest by 2025 US imports among them (Taiwan has no WITS table, so
-  its scenarios take their trade and ordinary rates from its trade by code, and it has no exports side). For the 134 not fetched the share of goods covered is
+  its scenarios take their trade and ordinary rates from its trade by code, and it has no exports side). For the 114 not fetched the share of goods covered is
   still an assumption (50% to 100%) with no source, until the trade DAG fetches them and the Spark jobs are run again.
   The trade by code is of 2023 and leaves out what the US reports under its chapters 98 and 99 (US goods returned and
   other special entries): for Singapore that is $6.70 billion of $40.71 billion, and the covered share describes the

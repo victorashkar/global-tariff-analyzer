@@ -1,5 +1,5 @@
 # The Databricks job of resources/trade_by_code_job.yml, for a team that keeps its jobs in Terraform rather than
-# deploying the asset bundle: the same three tasks in the same order on one job cluster, each a file of
+# deploying the asset bundle: the same four tasks in the same order on one job cluster, each a file of
 # spark/jobs/ with --base on a Unity Catalog volume. Use one of the two, not both, or the workspace has two jobs.
 #
 # The bundle uploads the repository; here the job checks out git_url at git_branch instead, so the tasks import
@@ -63,6 +63,21 @@ resource "databricks_job" "trade_by_code" {
     spark_python_task {
       source      = "GIT"
       python_file = "spark/jobs/unit_values.py"
+      parameters  = ["--base", var.databricks_base_path, "--partners", "{{job.parameters.partners}}"]
+    }
+  }
+
+  # Last, because it rewrites ordinary_rates.csv after unit_values: AVEs from each 8-digit subheading's own unit
+  # value in Census's 10-digit quantities (it also reads census/imports_hts10_units.csv under the base path).
+  task {
+    task_key        = "unit_values_hts8"
+    job_cluster_key = "spark"
+    depends_on {
+      task_key = "unit_values"
+    }
+    spark_python_task {
+      source      = "GIT"
+      python_file = "spark/jobs/unit_values_hts8.py"
       parameters  = ["--base", var.databricks_base_path, "--partners", "{{job.parameters.partners}}"]
     }
   }

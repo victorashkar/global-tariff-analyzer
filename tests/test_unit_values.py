@@ -175,7 +175,7 @@ def stored(spark, store):  # noqa: F811
 def test_the_spark_job_and_the_sql_query_give_the_same_aves(stored, store):
     """Every listed subheading of every stored partner: an AVE in both or in neither, within 0.01 points."""
     partners = sorted({r.partner for r in stored})
-    assert len(partners) == 99
+    assert len(partners) == 119
     converted = 0
     for partner in partners:
         spark_rows = {r.subheading: r for r in stored if r.partner == partner}
@@ -194,7 +194,8 @@ def test_the_spark_job_and_the_sql_query_give_the_same_aves(stored, store):
 
 def test_the_jobs_write_the_committed_files_under_another_base(spark, store, tmp_path):  # noqa: F811
     """ordinary_rates then unit_values, reading and writing a copy of data/comtrade under --base, give the
-    committed ordinary_rates.csv (with its AVE columns) and unit_values.csv."""
+    committed ordinary_rates.csv (with its AVE columns; the four by subheading are the next job's, see
+    test_unit_values_hts8.py) and unit_values.csv."""
     from tariffatlas.paths import DATA
     from tariffatlas.spark import base_path, ordinary_rates, unit_values
     shutil.copytree(DATA / "comtrade" / "partners", tmp_path / "comtrade" / "partners")
@@ -210,6 +211,8 @@ def test_the_jobs_write_the_committed_files_under_another_base(spark, store, tmp
         assert len(fresh) == len(committed) and list(fresh[0]) == list(committed[0]), name
         for a, b in zip(fresh, committed):
             for k in a:
+                if "hts8" in k:
+                    continue
                 try:
                     assert float(a[k]) == pytest.approx(float(b[k]), abs=0.011), (name, k)
                 except ValueError:

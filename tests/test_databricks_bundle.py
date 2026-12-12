@@ -1,4 +1,4 @@
-"""The Databricks asset bundle, read as YAML: one job of three tasks in order on one job cluster, each running an
+"""The Databricks asset bundle, read as YAML: one job of four tasks in order on one job cluster, each running an
 entry point that exists and calls a job of tariffatlas/spark/ with the base path. It is never deployed here; the
 last test runs one entry point as a plain script in local mode instead."""
 import ast
@@ -31,12 +31,13 @@ def bundle():
     return main, jobs
 
 
-def test_one_job_of_three_tasks_in_order_on_one_job_cluster():
+def test_one_job_of_four_tasks_in_order_on_one_job_cluster():
     main, jobs = bundle()
     assert main["bundle"]["name"] == "tariffatlas" and list(jobs) == ["trade_by_code"]
     job, _ = jobs["trade_by_code"]
     tasks = job["tasks"]
-    assert [t["task_key"] for t in tasks] == list(JOBS) == ["covered_shares", "ordinary_rates", "unit_values"]
+    assert [t["task_key"] for t in tasks] == list(JOBS) == ["covered_shares", "ordinary_rates", "unit_values",
+                                                            "unit_values_hts8"]
     assert "depends_on" not in tasks[0]
     for before, task in zip(tasks, tasks[1:]):
         assert task["depends_on"] == [{"task_key": before["task_key"]}]
@@ -77,6 +78,18 @@ def test_the_job_takes_the_partner_list_as_a_parameter_and_the_jobs_read_only_th
     assert [p.name for p in partner_files(tmp_path, arguments(["--partners", "can"])[1])] == ["CAN.csv"]
 
 
+def test_the_fourth_task_waits_for_unit_values_and_takes_the_same_parameters():
+    """unit_values_hts8 rewrites ordinary_rates.csv after unit_values has, so it must wait for that task alone."""
+    _, jobs = bundle()
+    job, folder = jobs["trade_by_code"]
+    task = job["tasks"][3]
+    assert task["task_key"] == "unit_values_hts8" and task["depends_on"] == [{"task_key": "unit_values"}]
+    assert (folder / task["spark_python_task"]["python_file"]).resolve() == ROOT / "spark" / "jobs" / \
+        "unit_values_hts8.py"
+    assert task["spark_python_task"]["parameters"] == ["--base", "${var.base_path}", "--partners",
+                                                       "{{job.parameters.partners}}"]
+
+
 def test_every_variable_used_is_declared():
     main, jobs = bundle()
     text = BUNDLE.read_text(encoding="utf-8") + "".join(
@@ -111,7 +124,7 @@ def test_an_entry_point_runs_as_a_plain_script_in_local_mode(tmp_path):
     done = subprocess.run([sys.executable, str(ROOT / "spark" / "jobs" / "unit_values.py"), "--base", str(tmp_path)],
                           cwd=tmp_path, env=env, capture_output=True, text=True, timeout=600)
     assert done.returncode == 0, done.stderr[-2000:]
-    assert "23106 with an AVE" in done.stdout
+    assert "24512 with an AVE" in done.stdout
     assert filecmp.cmp(tmp_path / "comtrade" / "unit_values.csv", DATA / "comtrade" / "unit_values.csv", shallow=False)
 
 
