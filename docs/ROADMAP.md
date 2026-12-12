@@ -29,10 +29,8 @@ its tests and its part of HOW_IT_WORKS.md.
 - Why Comtrade counts more than the IMF for the 57 partners `coverage_report.csv` still flags (all above the IMF
   total once chapter 99 is added, from 105.0% for Panama to 138.2% for Fiji): the IMF's notes on its US figures by
   partner, read against Comtrade's, so the note can give the reason instead of "the two differ".
-- Ad valorem equivalents for the rates per unit still listed apart: per kilogram of a part of the goods (Census
-  reports some in content kilograms), per pair, square meter, gross or thousand (Census counts many of those lines in
-  that unit, so the 8-digit job could take them), and the scenarios starting from the averages with AVE by
-  subheading once their coverage is close to that of the averages by code.
+- Ad valorem equivalents for the rates per unit still listed apart: per kilogram on drained weight or on the
+  container, on two metal contents, per ton, and the watch rates on the case, strap and battery.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
@@ -52,6 +50,16 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Ad valorem equivalents per pair, square meter, gross, thousand and kilogram of content (12 December 2026): the
+8-digit job reads rates per pair (pairs or dozen pairs), square meter, gross (or items / 144), line per gross,
+thousand (or items / 1,000), and per kilogram of a metal content, of total sugars or of clean wool from Census's
+CKG, KTS and CYK quantities; a content Census gives only as net weight, or two metals in one rate, keeps its reason.
+11,100 lines have an AVE by subheading (was 10,582), Spark and SQLite agree within 0.01 points on all, and a pair, a
+square meter and a kilogram of molybdenum are worked by hand from the stored Census quantities. `ordinary_rates.csv`
+gains the coverage of both levels and `scenario_basis`: a scenario from trade by code starts from the averages by
+subheading where they cover at least as much trade as those by code, less one point (2,319 of 2,802 rows). The
+Databricks task and the Terraform job keep their parameters.
+
 The rest of the trade DAG's run and chapter 99 (12 December 2026): the last 65 partners Comtrade had refused were
 merged by a run of `refresh_trade` in Docker with `TRADE_PARTNERS` set to the 66 of gaps.csv (19 minutes; their
 answers were in the cache volume from the run of the night before), then the Spark jobs and the report. 233 of 234

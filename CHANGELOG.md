@@ -4,6 +4,13 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Footwear, float glass, pencils, buttons, bulbs, pins and ores taxed per kilogram of their metal content now have an
+  ad valorem equivalent by subheading, from Census's pairs, square meters, gross, thousands and content kilograms:
+  11,100 subheading lines have one (was 10,582). China's footwear averages 13.35% with them, against 10.93% by code;
+  Brazil's 6402.99.80 shoes at $9.74 a pair pay $2.85 a pair, 29.24%. The country page shows how much of each group's
+  trade each level of averages covers and which one the scenario starts from: the averages by subheading where they
+  cover at least as much as those by code, less one point. `ordinary_rates.csv` and its export gain those three
+  columns.
 - Every partner Comtrade has a code for is now stored: the last 65 it had refused (Ukraine, Kenya, Panama, Estonia,
   Cyprus, Cuba and 59 more) are merged, so US imports by code cover 217 partners with trade (154,337 codes, was
   145,199) and gaps.csv lists only the US Virgin Islands, which have no Comtrade code. A refused partner's reason now

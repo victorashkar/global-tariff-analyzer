@@ -255,7 +255,8 @@ CREATE TABLE census_line (
 );
 
 -- The parts of each ordinary rate text as unit_rates.census_rate_parts reads them: one or two amounts per unit
--- (kg, each, doz., liter, bbl, pf.liter) and the ad valorem part; unit1 is NULL, with the reason, otherwise.
+-- (kg, each, doz., liter, bbl, pf.liter, pr., m2, gross, line/gross, thousand, kg content, kg sugars, clean kg)
+-- and the ad valorem part; unit1 is NULL, with the reason, otherwise.
 CREATE TABLE census_rate_part (
     rate_text   TEXT PRIMARY KEY,
     unit1       TEXT,

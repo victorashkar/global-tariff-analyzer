@@ -209,11 +209,14 @@ The nine fetched first:
 - `data/comtrade/unit_values_hts8.csv` is computed by the fourth job (`tariffatlas/spark/unit_values_hts8.py`) from
   `data/census/imports_hts10_units.csv`: one row per line of `non_ad_valorem.csv` (39,354), with census_year (2025),
   census_lines, census_value_usd and census_units (the subheading's 10-digit lines from that partner), value_usd and
-  quantity of the lines that have a quantity in the rate's unit (kg, each, doz., liter, bbl, pf.liter), unit_value_usd,
+  quantity of the lines that have a quantity in the rate's unit (kg, each, doz., liter, bbl, pf.liter, pr., m2, gross,
+  line/gross, thousand, kg content, kg sugars, clean kg), unit_value_usd,
   specific_usd, second_unit, second_quantity and second_specific_usd (a rate of two amounts), ad_valorem_part, ave,
-  ave_hs6 (the AVE by 6-digit code of `unit_values.csv`, for comparison) and reason. 10,582 rows have an AVE. It also
-  fills four more columns of `ordinary_rates.csv`: ave_hts8_usd, ave_hts8_lines, simple_average_with_ave_hts8 and
-  weighted_average_with_ave_hts8.
+  ave_hs6 (the AVE by 6-digit code of `unit_values.csv`, for comparison) and reason. 11,100 rows have an AVE. It also
+  fills seven more columns of `ordinary_rates.csv`: ave_hts8_usd, ave_hts8_lines, simple_average_with_ave_hts8,
+  weighted_average_with_ave_hts8, covered_share_with_ave and covered_share_with_ave_hts8 (percent of the group's
+  imports at an ad valorem rate or with an AVE by code, by subheading) and scenario_basis (`subheading` or `code`, the
+  averages a scenario from trade by code starts from; blank where neither exists).
 - The 17 partners without trade by code (the US Virgin Islands, which have no Comtrade code, and 16 with an empty
   file) and the 131 with trade but no live country-wide heading use the flat coverage assumption; for the 131 no
   extra duty applies, so it changes nothing.

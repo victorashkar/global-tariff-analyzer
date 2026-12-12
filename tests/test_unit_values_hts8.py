@@ -22,8 +22,8 @@ from test_ordinary_rates import RELEASE, java_runs, line, spark  # noqa: F401  (
 SAMPLES = ROOT / "tests" / "data" / "census" / "units"
 STORED = DATA / "census" / "imports_hts10_units.csv"
 
-GROUPS = [("01", "05", "Animal"), ("06", "15", "Vegetable"), ("16", "24", "Food Products"), ("27", "27", "Fuels"),
-          ("64", "67", "Footwear")]
+GROUPS = [("01", "05", "Animal"), ("06", "15", "Vegetable"), ("16", "24", "Food Products"), ("25", "26", "Minerals"),
+          ("27", "27", "Fuels"), ("64", "67", "Footwear"), ("68", "71", "Stone and Glass"), ("90", "99", "Miscellaneous")]
 SCHEDULE = [line("0409.00.00", "1.9¢/kg"),
             line("0709.99.05", "30.9¢/kg + 14.9%"), line("0709.99.10", "11.3%"),
             line("2204.30.00", "4.4¢/liter + 31.4¢/pf. liter"),
@@ -31,11 +31,16 @@ SCHEDULE = [line("0409.00.00", "1.9¢/kg"),
             line("2208.90.80", "21.1¢/pf.liter"),
             line("2709.00.10", "5.25¢/bbl"), line("2709.00.20", "10.5¢/bbl"),
             line("2710.19.30", "84¢/bbl"),
-            line("6403.99.60", "90¢/pr. + 20%")]
+            line("2603.00.00", "1.7¢/kg on lead content"),
+            line("2613.10.00", "12.8¢/kg on molybdenum content + 1.8%"),
+            line("6403.99.60", "90¢/pr. + 20%"),
+            line("7005.29.18", "14.5¢/m2"),
+            line("9609.10.00", "14¢/gross + 4.3%")]
 # Comtrade: partner, year, hs6, value (the trade weights, split evenly over each code's subheadings).
 TRADE = [("AAA", 2023, "040900", 900.0), ("AAA", 2023, "070999", 600.0), ("AAA", 2023, "220430", 500.0),
          ("AAA", 2023, "220710", 400.0), ("AAA", 2023, "220890", 1000.0), ("AAA", 2023, "270900", 2000.0),
-         ("AAA", 2023, "271019", 300.0), ("AAA", 2023, "640399", 600.0)]
+         ("AAA", 2023, "271019", 300.0), ("AAA", 2023, "640399", 600.0), ("AAA", 2023, "260300", 100.0),
+         ("AAA", 2023, "261310", 300.0), ("AAA", 2023, "700529", 200.0), ("AAA", 2023, "960910", 400.0)]
 # Census: partner, year, 10-digit number, unit 1, quantity 1, unit 2, quantity 2, value.
 CENSUS = [("AAA", 2025, "0709990500", "KG", 400.0, "", 0.0, 1000.0),
           ("AAA", 2025, "0709990590", "KG", 0.0, "", 0.0, 500.0),      # no quantity: left out of the unit value
@@ -48,6 +53,11 @@ CENSUS = [("AAA", 2025, "0709990500", "KG", 400.0, "", 0.0, 1000.0),
           ("AAA", 2025, "2709002090", "L", 158987.294928, "", 0.0, 70000.0),
           ("AAA", 2025, "2710193080", "KG", 5000.0, "", 0.0, 4000.0),
           ("AAA", 2025, "6403996075", "PRS", 100.0, "", 0.0, 2000.0),
+          ("AAA", 2025, "6403996090", "DPR", 5.0, "", 0.0, 1200.0),       # 5 dozen pairs = 60 pairs
+          ("AAA", 2025, "2603000010", "KG", 800.0, "", 0.0, 1600.0),      # net kg only: no lead content
+          ("AAA", 2025, "2613100000", "KG", 1000.0, "CKG", 500.0, 10000.0),
+          ("AAA", 2025, "7005291810", "M2", 400.0, "", 0.0, 1000.0),
+          ("AAA", 2025, "9609100000", "NO", 14400.0, "", 0.0, 1000.0),    # 14,400 pencils = 100 gross
           ("BBB", 2025, "2208908010", "PFL", 1.0, "", 0.0, 1000000.0)]  # another partner: never mixed in
 
 # Worked by hand. Over the 10-digit lines of the subheading that have a quantity in the rate's unit:
@@ -63,14 +73,24 @@ CENSUS = [("AAA", 2025, "0709990500", "KG", 400.0, "", 0.0, 1000.0),
 #   2709.00.10  5.25¢/bbl          1,000 barrels for $60,000: $60 a barrel; 0.0525 / 60 x 100 = 0.0875%
 #   2709.00.20  10.5¢/bbl          158,987.294928 liters = 1,000 barrels of 158.987294928 liters (42 US gallons):
 #                                  $70 a barrel; 0.105 / 70 x 100 = 0.15%
+#   2613.10.00  12.8¢/kg on molybdenum content + 1.8%   1,000 kg of ore holding 500 content kg (CKG) for $10,000:
+#                                  $20 a kg of molybdenum; 0.128 / 20 x 100 + 1.8 = 0.64 + 1.8 = 2.44%
+#                                  (per net kg it would have been 0.128 / 10 x 100 + 1.8 = 3.08%: the wrong base)
+#   6403.99.60  90¢/pr. + 20%      100 pairs for $2,000 and 5 dozen pairs (60 pairs) for $1,200: 160 pairs for
+#                                  $3,200, $20 a pair; 0.90 / 20 x 100 + 20 = 4.5 + 20 = 24.5%
+#   7005.29.18  14.5¢/m2           400 square meters for $1,000: $2.50 a m2; 0.145 / 2.5 x 100 = 5.8%
+#   9609.10.00  14¢/gross + 4.3%   14,400 pencils counted by number = 100 gross (144 each) for $1,000:
+#                                  $10 a gross; 0.14 / 10 x 100 + 4.3 = 1.4 + 4.3 = 5.7%
 HAND = {"07099905": (2.5, 27.26), "22043000": (2.0, 5.34), "22089080": (8.0, 2.6375), "27090010": (60.0, 0.0875),
-        "27090020": (70.0, 0.15)}
+        "27090020": (70.0, 0.15), "26131000": (20.0, 2.44), "64039960": (20.0, 24.5), "70052918": (2.5, 5.8),
+        "96091000": (10.0, 5.7)}
 WHY = {"04090000": "Census records no imports of this subheading from this partner in 2025",
        "22071030": "the rate is per proof liter but Census reports this subheading in L; the stored files state no "
                    "alcohol strength to turn liters into proof liters",
        "27101930": "the rate is per barrel but Census reports this subheading in KG; the stored files state no "
                    "density to turn kilograms into barrels",
-       "64039960": unit_rates.NOT_PER_CENSUS_UNIT}
+       "26030000": "the rate is per kilogram of a metal content but Census reports this subheading in KG; the stored "
+                   "files state no metal content to turn kilograms into content kilograms"}
 # The group averages with AVE by subheading, by hand (the trade weights are Comtrade's):
 #
 # Vegetable: 0709.99.10 11.3% ($300) and 0709.99.05's AVE 27.26% ($300):
@@ -80,10 +100,13 @@ WHY = {"04090000": "Census records no imports of this subheading from this partn
 #   = 3.538333%
 # Fuels: 2709.00.10 0.0875% ($1,000) and 2709.00.20 0.15% ($1,000); 2710.19.30 none:
 #   simple = weighted = (0.0875 + 0.15) / 2 = 0.11875%
-# Animal and Footwear: no AVE and no ad valorem line, so no average.
+# Minerals: 2613.10.00 2.44% ($300); 2603.00.00 none: simple = weighted = 2.44%
+# Footwear 24.5% ($600), Stone and Glass 5.8% ($200), Miscellaneous 5.7% ($400): one AVE each.
+# Animal: no AVE and no ad valorem line, so no average.
 AVERAGES = {"Animal": (None, None, 0.0, 0), "Vegetable": (19.28, 19.28, 300.0, 1),
-            "Food Products": (3.98875, 3.538333, 1500.0, 2), "Fuels": (0.11875, 0.11875, 2000.0, 2),
-            "Footwear": (None, None, 0.0, 0)}
+            "Food Products": (3.98875, 3.538333, 1500.0, 2), "Minerals": (2.44, 2.44, 300.0, 1),
+            "Fuels": (0.11875, 0.11875, 2000.0, 2), "Footwear": (24.5, 24.5, 600.0, 1),
+            "Stone and Glass": (5.8, 5.8, 200.0, 1), "Miscellaneous": (5.7, 5.7, 400.0, 1)}
 
 
 # -- The rate's parts and Census's units ---------------------------------------
@@ -93,8 +116,14 @@ AVERAGES = {"Animal": (None, None, 0.0, 0), "Vegetable": (19.28, 19.28, 300.0, 1
     ("4.4¢/liter + 31.4¢/pf. liter", [("liter", 0.044), ("pf.liter", 0.314)], 0.0),
     ("3.1¢/liter + 22.1¢/pf. liter on ethyl alcohol content", [("liter", 0.031), ("pf.liter", 0.221)], 0.0),
     ("$1.035/kg + 17%", [("kg", 1.035)], 17.0), ("2¢ each + 5.1%", [("each", 0.02)], 5.1),
-    ("2.8¢/doz.", [("doz.", 0.028)], 0.0), ("0.2¢/liter", [("liter", 0.002)], 0.0)])
-def test_rates_per_barrel_proof_liter_and_of_two_amounts_are_read(text, parts, percent):
+    ("2.8¢/doz.", [("doz.", 0.028)], 0.0), ("0.2¢/liter", [("liter", 0.002)], 0.0),
+    ("90¢/pr. + 37.5%", [("pr.", 0.9)], 37.5), ("14.5¢/m2 + 0.4%", [("m2", 0.145)], 0.4),
+    ("14¢/gross + 4.3%", [("gross", 0.14)], 4.3), ("0.3¢/line/ gross + 4.6%", [("line/gross", 0.003)], 4.6),
+    ("20¢/thousand + 3.5%", [("thousand", 0.2)], 3.5), ("10¢/1,000 pins + 3.5%", [("thousand", 0.1)], 3.5),
+    ("$1.34/1000", [("thousand", 1.34)], 0.0), ("1.7¢/kg on lead content", [("kg content", 0.017)], 0.0),
+    ("14.8¢/kg on magnesium content + 3.5%", [("kg content", 0.148)], 3.5),
+    ("0.01¢/kg of total sugars", [("kg sugars", 0.0001)], 0.0), ("18.7¢/clean kg", [("clean kg", 0.187)], 0.0)])
+def test_rates_per_barrel_proof_liter_pair_area_count_content_and_of_two_amounts_are_read(text, parts, percent):
     found = unit_rates.census_rate_parts(text)
     assert found["reason"] == "" and found["ad_valorem"] == percent
     assert [u for u, _ in found["parts"]] == [u for u, _ in parts]
@@ -102,7 +131,10 @@ def test_rates_per_barrel_proof_liter_and_of_two_amounts_are_read(text, parts, p
 
 
 @pytest.mark.parametrize("text, reason", [
-    ("90¢/pr. + 20%", unit_rates.NOT_PER_CENSUS_UNIT), ("3.7¢/kg on drained weight", unit_rates.CENSUS_PART_REASON),
+    ("$1.24/t", unit_rates.NOT_PER_CENSUS_UNIT), ("3.7¢/kg on drained weight", unit_rates.CENSUS_PART_REASON),
+    ("5¢/kg on contents and container", unit_rates.CENSUS_PART_REASON),
+    ("2.5% on the value of the lead content", unit_rates.NOT_PER_CENSUS_UNIT),
+    ("0.7¢/kg on copper content + 0.7¢/kg on lead content", unit_rates.TWO_CONTENTS % "copper and lead"),
     ("13.5¢/kg + 6.3% + 1.9¢/article", unit_rates.NOT_PER_CENSUS_UNIT),
     ("The rate applicable to the natural juice in heading 2009", unit_rates.NOT_PER_CENSUS_UNIT)])
 def test_other_forms_are_not_converted_and_say_why(text, reason):
@@ -116,6 +148,11 @@ def test_a_census_unit_measures_a_rate_only_by_a_fixed_number():
     assert unit_rates.census_factor("doz.", "NO", "") == (1, pytest.approx(1 / 12))
     assert unit_rates.census_factor("pf.liter", "L", "") == (None, None)
     assert unit_rates.census_reason("each", ["PCS"]) == "the rate is per item but Census reports this subheading in PCS"
+    assert unit_rates.census_factor("pr.", "DPR", "KG") == (1, 12.0)
+    assert unit_rates.census_factor("gross", "NO", "") == (1, pytest.approx(1 / 144))
+    assert unit_rates.census_factor("thousand", "NO", "") == (1, pytest.approx(0.001))
+    assert unit_rates.census_factor("kg content", "KG", "CKG") == (2, 1.0)
+    assert unit_rates.census_factor("kg content", "KG", "") == (None, None)  # net kg is not the metal's kg
 
 
 # -- The reader, on real lines of the December 2025 file ----------------------
@@ -208,6 +245,8 @@ def test_the_spark_job_gives_the_hand_computed_aves(by_hand):
         1500.0, 1000.0, 2)
     assert (found["22043000"].quantity, found["22043000"].second_quantity) == (1000.0, 200.0)
     assert found["27090020"].quantity == pytest.approx(1000.0)
+    assert (found["64039960"].quantity, found["64039960"].census_lines) == (160.0, 2)
+    assert found["96091000"].quantity == pytest.approx(100.0) and found["26131000"].quantity == 500.0
 
 
 def test_lines_without_an_ave_keep_the_reason(by_hand):
@@ -285,6 +324,77 @@ def test_a_rate_of_two_amounts_on_the_stored_data():
     assert round((0.044 * 71588 + 0.314 * 1516) / 98443 * 100, 4) == 3.6832 == round(float(row["ave"]), 4)
 
 
+def test_a_pair_a_square_meter_and_a_kg_of_content_worked_by_hand_from_the_census_quantities():
+    """From data/census/imports_hts10_units.csv, 2025:
+
+    Brazil, 6402.99.80 footwear with outer soles and uppers of rubber or plastics, 90¢/pr. + 20%: 6402998061
+      4,596 pairs for $43,846 and 6402998091 2,315 pairs for $23,466: 6,911 pairs for $67,312, $9.7398 a pair;
+      AVE = 0.90 / 9.7398 x 100 + 20 = 9.2404 + 20 = 29.2404%. One pair at that value owes $0.90 + 20% x $9.7398
+      = $0.90 + $1.9480 = $2.85. Comtrade's 6-digit code 6402.99 has no pairs, so there was no AVE before.
+    China, 7005.21.10 float glass, colored, under 10 mm, 14.5¢/m2 + 0.4%: 7005211010 837,844 m2 for $3,585,905 and
+      7005211030 28,688 m2 for $154,976: 866,532 m2 for $3,740,881, $4.3171 a m2;
+      AVE = 0.145 / 4.3171 x 100 + 0.4 = 3.3588 + 0.4 = 3.7588%.
+    Canada, 2613.10.00 roasted molybdenum ores, 12.8¢/kg on molybdenum content + 1.8%: one line, 65,318 kg (KG)
+      holding 40,498 kg of molybdenum (CKG) for $1,339,188: $33.0680 a kg of molybdenum;
+      AVE = 0.128 / 33.0680 x 100 + 1.8 = 0.3871 + 1.8 = 2.1871%. Read per net kg ($20.5026) it would be 2.4243%."""
+    rows = {(r["partner"], r["hts10"]): r for r in stored_rows()}
+    shoes = [rows["BRA", "6402998061"], rows["BRA", "6402998091"]]
+    assert [(r["unit1"], r["quantity1"], r["value_usd"]) for r in shoes] == [("PRS", "4596", "43846"),
+                                                                            ("PRS", "2315", "23466")]
+    glass = [rows["CHN", "7005211010"], rows["CHN", "7005211030"]]
+    assert [(r["unit1"], r["quantity1"], r["value_usd"]) for r in glass] == [("M2", "837844", "3585905"),
+                                                                            ("M2", "28688", "154976")]
+    ore = rows["CAN", "2613100000"]
+    assert (ore["unit1"], ore["quantity1"], ore["unit2"], ore["quantity2"], ore["value_usd"]) == (
+        "KG", "65318", "CKG", "40498", "1339188")
+    assert round(67312 / 6911, 4) == 9.7398 and round(0.90 / (67312 / 6911) * 100 + 20, 4) == 29.2404
+    assert round(0.90 + 0.20 * 67312 / 6911, 2) == 2.85
+    assert round(3740881 / 866532, 4) == 4.3171 and round(0.145 / (3740881 / 866532) * 100 + 0.4, 4) == 3.7588
+    assert round(1339188 / 40498, 4) == 33.0680 and round(0.128 / (1339188 / 40498) * 100 + 1.8, 4) == 2.1871
+    assert round(0.128 / (1339188 / 65318) * 100 + 1.8, 4) == 2.4243  # $20.5026 a net kg: the wrong base
+    with (DATA / "comtrade" / "unit_values_hts8.csv").open(newline="", encoding="utf-8") as handle:
+        job = {(r["partner"], r["subheading"]): r for r in csv.DictReader(handle)}
+    for key, unit, ave, quantity in ((("BRA", "6402.99.80"), "pr.", 29.2404, "6911.000"),
+                                     (("CHN", "7005.21.10"), "m2", 3.7588, "866532.000"),
+                                     (("CAN", "2613.10.00"), "kg content", 2.1871, "40498.000")):
+        assert (job[key]["unit"], round(float(job[key]["ave"]), 4), job[key]["quantity"]) == (unit, ave, quantity)
+    assert job["BRA", "6402.99.80"]["ave_hs6"] == ""
+
+
+def test_the_scenario_basis_by_hand(spark):  # noqa: F811
+    """Three groups whose ad valorem trade is $900 of $1,000. Their averages by code cover $900 + $50 = 95%;
+    by subheading, A's $50 (95%, equal), B's $41 (94.1%, 0.9 points less: within the 1-point tolerance) and C's $30
+    (93%, 2 points less: not). A and B start from the averages by subheading, C from those by code."""
+    from tariffatlas.spark import ordinary_rates, unit_values_hts8
+    assert unit_values_hts8.SCENARIO_TOLERANCE == 1.0
+    row = dict.fromkeys(ordinary_rates.FIELDS)
+    rows = [dict(row, partner="AAA", year=2023, product_group=g, imports_usd=1000.0, ad_valorem_usd=900.0,
+                 other_usd=100.0, unmatched_usd=0.0, ad_valorem_lines=9, other_lines=1, simple_average=2.0,
+                 weighted_average=2.0, ave_usd=50.0, ave_lines=1, simple_average_with_ave=3.0,
+                 weighted_average_with_ave=3.0) for g in "ABC"]
+    averages = spark.createDataFrame([tuple(r[f] for f in ordinary_rates.FIELDS) for r in rows], ordinary_rates.SCHEMA)
+    values = spark.createDataFrame([("AAA", 2023, "A", 50.0, 12.0), ("AAA", 2023, "B", 41.0, 12.0),
+                                    ("AAA", 2023, "C", 30.0, 12.0)],
+                                   "partner string, year int, product_group string, trade_usd double, ave double")
+    got = {r.product_group: (round(r.covered_share_with_ave, 6), round(r.covered_share_with_ave_hts8, 6),
+                             r.scenario_basis) for r in unit_values_hts8.with_ave_hts8(averages, values).collect()}
+    assert got == {"A": (95.0, 95.0, "subheading"), "B": (95.0, 94.1, "subheading"), "C": (95.0, 93.0, "code")}
+
+
+def test_the_stored_scenario_basis_follows_the_rule():
+    with (DATA / "comtrade" / "ordinary_rates.csv").open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    counts = {}
+    for r in rows:
+        counts[r["scenario_basis"]] = counts.get(r["scenario_basis"], 0) + 1
+        if r["weighted_average_with_ave_hts8"] and float(r["covered_share_with_ave_hts8"]) >= float(
+                r["covered_share_with_ave"]) - 1.0:
+            assert r["scenario_basis"] == "subheading", r
+        elif r["weighted_average_with_ave"]:
+            assert r["scenario_basis"] == "code", r
+    assert counts == {"subheading": 2319, "code": 480, "": 3}
+
+
 # -- Spark against SQLite on every stored line --------------------------------
 
 @pytest.fixture(scope="module")
@@ -316,7 +426,7 @@ def test_the_spark_job_and_the_sql_query_give_the_same_aves_on_every_line(stored
             if r.ave is not None:
                 assert abs(r.ave - other) < 0.01, (partner, code)
                 converted += 1
-    assert converted == sum(1 for r in stored if r.ave is not None) == 10582
+    assert converted == sum(1 for r in stored if r.ave is not None) == 11100
 
 
 # -- The committed files ------------------------------------------------------
@@ -359,7 +469,7 @@ def test_the_entry_point_runs_as_a_plain_script_in_local_mode(tmp_path):
     done = subprocess.run([sys.executable, str(ROOT / "spark" / "jobs" / "unit_values_hts8.py"), "--base",
                            str(tmp_path)], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=600)
     assert done.returncode == 0, done.stderr[-2000:]
-    assert "10582 with an AVE from Census's 10-digit quantities" in done.stdout
+    assert "11100 with an AVE from Census's 10-digit quantities" in done.stdout
     for name in ("unit_values_hts8.csv", "ordinary_rates.csv"):
         assert filecmp.cmp(tmp_path / "comtrade" / name, DATA / "comtrade" / name, shallow=False), name
 
@@ -376,4 +486,28 @@ def test_the_country_page_says_which_level_each_ave_comes_from(browser, store):
     assert "%.2f%%" % food["weighted_average_with_ave_hts8"] in html
     assert "the stored files state no" in html or "Census records no imports" in html
     exported = browser.text("/export/ordinary/MEX.csv").splitlines()[0]
-    assert "simple_average_with_ave_hts8_pct,weighted_average_with_ave_hts8_pct" in exported
+    assert "simple_average_with_ave_hts8_pct,weighted_average_with_ave_hts8_pct,covered_share_with_ave_pct," \
+           "covered_share_with_ave_hts8_pct,scenario_basis" in exported
+
+
+def test_the_taiwan_page_says_which_averages_its_scenario_used_and_why(browser, store):
+    """Taiwan's scenario runs on its trade by code. Food products keep the averages by code (by subheading they cover
+    78.1% of the group's trade against 92.7%), footwear takes those by subheading (97.1% against 96.0%)."""
+    own = store.ordinary_rates("TWN")
+    assert (own["Food Products"]["scenario_basis"], own["Footwear"]["scenario_basis"]) == ("code", "subheading")
+    assert round(own["Footwear"]["weighted_average_with_ave_hts8"], 2) == 5.22
+    html = browser.text("/country/TWN")
+    for words in ("Scenario starts from", "Covered, by code", "Covered, by subheading",
+                  "AVE by code: by subheading covers 78.1%, more than 1 point under the 92.7% by code",
+                  "AVE by subheading: covers 97.1%, at least the 96.0% by code",
+                  "less 1 point; otherwise those by code", "own trade by code, with AVE by subheading",
+                  "own trade by code, with AVE by code"):
+        assert words in html, words
+
+
+def test_a_file_without_the_scenario_columns_falls_back_to_the_averages_by_code():
+    from tariffatlas import analysis
+    assert analysis.ordinary_basis({"scenario_basis": "subheading", "weighted_average_with_ave": 3.0}) == "subheading"
+    assert analysis.ordinary_basis({"scenario_basis": "", "weighted_average_with_ave": 3.0}) == "code"
+    assert analysis.ordinary_basis({"weighted_average_with_ave": None, "weighted_average": 2.0}) == "ad valorem"
+    assert analysis.ordinary_basis({}) == "ad valorem"

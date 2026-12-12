@@ -227,6 +227,23 @@ def build_groups(table, kind, points, excepted=None, cover=None, part=None, seco
     return groups, skipped
 
 
+# The columns of ordinary_rates.csv each basis reads: (simple average, weighted average, trade with an AVE).
+AVERAGE_COLUMNS = {"subheading": ("simple_average_with_ave_hts8", "weighted_average_with_ave_hts8", "ave_hts8_usd"),
+                   "code": ("simple_average_with_ave", "weighted_average_with_ave", "ave_usd"),
+                   "ad valorem": ("simple_average", "weighted_average", None)}
+
+
+def ordinary_basis(rates):
+    """Which averages of one group's row of ordinary_rates.csv a scenario starts from: its scenario_basis
+    ('subheading' or 'code', written by unit_values_hts8.py), else 'code' when the averages with AVE by code exist,
+    else 'ad valorem'."""
+    if not rates:
+        return "ad valorem"
+    if rates.get("scenario_basis") in ("subheading", "code"):
+        return rates["scenario_basis"]
+    return "code" if rates.get("weighted_average_with_ave") is not None else "ad valorem"
+
+
 def groups_from_code_trade(store, iso3, kind, points, excepted=None, cover=None, part=None, second=None,
                            pair=None):
     """(groups, skipped) for a partner with no usable WITS table, from its trade by code.
@@ -235,16 +252,19 @@ def groups_from_code_trade(store, iso3, kind, points, excepted=None, cover=None,
     (covered_shares.csv). WITS has no tariff average for the partner, so its old rate is the ordinary US rate
     weighted by its own imports over the 8-digit subheadings it sells (ordinary_rates.csv, written by
     tariffatlas/spark/ordinary_rates.py): right for a partner with no US trade agreement, such as Taiwan, whose
-    goods pay the ordinary (MFN) rate. Rates per unit join that average as ad valorem equivalents from Comtrade's
-    net weight or quantity (unit_values.py); those it cannot convert are left out, not guessed. Before the AVE
-    columns exist the ad-valorem-only average is used. A group with neither is skipped."""
+    goods pay the ordinary (MFN) rate. Rates per unit join that average as ad valorem equivalents; those it cannot
+    convert are left out, not guessed. Each group starts from the averages ordinary_rates.csv names in
+    scenario_basis (unit_values_hts8.py): those with AVE by 8-digit subheading, from Census's unit values, when they
+    cover at least as much of the group's trade as those with AVE by 6-digit code, less SCENARIO_TOLERANCE points;
+    otherwise those with AVE by code (Comtrade's unit values). Before those columns exist the averages with AVE by
+    code are used, and before those the ad-valorem-only average. A group with none is skipped."""
     excepted, cover = excepted or {}, cover or {}
     own = store.ordinary_rates(iso3)
     groups, skipped = [], []
     for row in store.table(US, WORLD).products():
         shares, rates = cover.get(row["group"]), own.get(row["group"])
-        with_ave = bool(rates) and rates.get("weighted_average_with_ave") is not None
-        rate = (rates["weighted_average_with_ave"] if with_ave else rates["weighted_average"]) if rates else None
+        basis = ordinary_basis(rates)
+        rate = rates[AVERAGE_COLUMNS[basis][1]] if rates else None
         listed = list_fields(part, row["group"], rate, second, pair) if rate is not None else {}
         if row["group"] in excepted and not listed:
             skipped.append((row["group"], excepted[row["group"]]))
@@ -254,12 +274,13 @@ def groups_from_code_trade(store, iso3, kind, points, excepted=None, cover=None,
             skipped.append((row["group"], "no ordinary ad valorem rate or AVE on its trade by code"))
         else:
             extra = 0.0 if row["group"] in excepted else impact.effective_extra(points, kind, rate)
+            converted = rates.get(AVERAGE_COLUMNS[basis][2]) or 0.0
             groups.append({"group": row["group"], "imports": shares["code_trade"], "old_rate": rate / 100,
                            "extra_rate": extra / 100, "extra_points": extra, "measure": "own trade by code",
-                           "simple_rate": rates["simple_average_with_ave" if with_ave else "simple_average"],
-                           "with_ave": with_ave,
-                           "other_share": (rates["other_usd"] - (rates.get("ave_usd") or 0.0) if with_ave
-                                           else rates["other_usd"]) / rates["imports_usd"], **shares, **listed})
+                           "simple_rate": rates[AVERAGE_COLUMNS[basis][0]],
+                           "with_ave": basis != "ad valorem", "ave_basis": basis,
+                           "other_share": (rates["other_usd"] - converted) / rates["imports_usd"], **shares,
+                           **listed})
     return groups, skipped
 
 

@@ -148,7 +148,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Ordinary US rate on each partner's own goods by product group, simple and trade-weighted, without and with the ad valorem equivalents of rates per unit, and the subheadings at rates per unit | computed from the ordinary rates and the trade by code (with its net weights and quantities) by two more PySpark jobs | `data/comtrade/ordinary_rates.csv`, `non_ad_valorem.csv` |
 | Unit value and ad valorem equivalent (AVE) of each subheading at a rate per unit, or the reason there is none | computed by the PySpark job `unit_values.py` | `data/comtrade/unit_values.csv` |
 | US imports of 2025 by country and 10-digit HTS number, with both quantities and their units, under the 1,236 subheadings at a rate per unit (21,431 rows, 179 partners) | US Census Bureau, December 2025 U.S. Imports of Merchandise file | `data/census/imports_hts10_units.csv` |
-| The same AVE from each 8-digit subheading's own unit value in those Census quantities, rates per barrel and per proof liter included, or the reason there is none | computed by the PySpark job `unit_values_hts8.py` | `data/comtrade/unit_values_hts8.csv` |
+| The same AVE from each 8-digit subheading's own unit value in those Census quantities, rates per barrel, proof liter, pair, square meter, gross, thousand and kilogram of a content included, or the reason there is none | computed by the PySpark job `unit_values_hts8.py` | `data/comtrade/unit_values_hts8.csv` |
 | Event-study and placebo-date results | computed from the Kenneth R. French data library | `data/markets` |
 | Code lists of 29 product-list headings (US notes 16, 20, 31, 33, 37 to 40 and 43 to chapter 99, 11,334 codes), each note's narrowing sentence, the headings its goods are not subject to, and for three of them the condition a user must state | USITC chapter 99 PDF | `data/hts/lists.csv`, `list_codes.csv` |
 | Stacking rules a proclamation sets beyond the schedule's text, each with its quoted Federal Register sentence (5 pairs) | Federal Register documents stored in `data/federal_register/documents.jsonl` | `warehouse/seeds/stacking_rules.csv` |
@@ -528,14 +528,21 @@ adds them up to each subheading, counting only the lines with a quantity in the 
 42 US gallons each; never from kilograms, which would need a density, nor proof liters from liters, which would need
 an alcohol strength; such a line is listed with that reason), and writes each subheading's unit value and AVE, the
 6-digit AVE beside it, to `data/comtrade/unit_values_hts8.csv`. Rates per barrel and per proof liter, and grape
-must's 4.4¢/liter + 31.4¢/pf. liter, now get an AVE. `ordinary_rates.csv` gains four columns of averages with these
-AVEs beside the others, and the country page shows both levels and says which each comes from; the scenarios still
-use the averages by code. Of 39,354 listed lines, 10,582 get an AVE by subheading ($267.8 billion of trade, $198.0
-billion of it fuels per barrel); 20,978 have no Census imports from that partner in 2025.
-`tariffatlas/sql/unit_values_hts8.sql` gives the same AVEs in SQLite; the two agree within 0.01 points on all 10,582.
-Tests work a rate per kilogram, per liter and per proof liter by hand from the stored Census quantities (Mexico),
-read 34 real Census lines, and work barrels, liters to barrels, a rate of two amounts and the density and strength
-reasons on a small schedule ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 17).
+must's 4.4¢/liter + 31.4¢/pf. liter, now get an AVE, and so do rates per pair (footwear, 90¢/pr. + 20%), per square
+meter (float glass), per gross or line per gross (pencils, buttons), per thousand (bulbs, pins) and per kilogram of
+a content where Census counts content kilograms (molybdenum, tungsten, lead, magnesium), of total sugars or of clean
+wool; a rate on two metal contents, or a content Census gives only as net weight, keeps its reason.
+`ordinary_rates.csv` gains four columns of averages with these AVEs beside the others, and three more: the share of
+each group's trade the averages by code and by subheading cover, and `scenario_basis`, the one a scenario from trade
+by code starts from (by subheading when it covers at least as much as by code, less one percentage point; 2,319 of
+2,802 rows). The country page shows both levels, both coverages and which average it used and why. Of 39,354 listed
+lines, 11,100 get an AVE by subheading ($271.6 billion of trade, $198.0 billion of it fuels per barrel; 232 lines per
+pair, $2.03 billion, at a trade-weighted AVE of 41.46%); 22,906 have no Census imports from that partner in 2025.
+`tariffatlas/sql/unit_values_hts8.sql` gives the same AVEs in SQLite; the two agree within 0.01 points on all 11,100.
+Tests work a rate per kilogram, per liter, per proof liter, per pair, per square meter and per kilogram of
+molybdenum content by hand from the stored Census quantities (Mexico, Brazil, China, Canada), read 34 real Census
+lines, and work barrels, liters to barrels, dozen pairs, items to gross, a rate of two amounts, the scenario
+tolerance and the density, strength and content reasons on a small schedule ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 17).
 
 **The four jobs as a Databricks job (`databricks.yml`, `resources/trade_by_code_job.yml`).** Each job takes
 `--base`, a folder laid out like `data/`, so the same code reads and writes the same CSVs on another file system.

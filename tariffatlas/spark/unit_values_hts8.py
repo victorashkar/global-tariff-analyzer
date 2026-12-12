@@ -11,21 +11,27 @@ share one price. This job gives each listed subheading (non_ad_valorem.csv) its 
    subheading by its first 8 digits;
 2. each part of the rate is measured by the Census unit that counts it (tariffatlas/unit_rates.py, CENSUS_UNITS:
    kg from KG, items from NO, dozens from DOZ or NO / 12, liters from L, barrels from BBL or L, proof liters from
-   PFL); a 10-digit line counts when every part has a quantity above zero;
+   PFL, pairs from PRS or DPR x 12, square meters from M2, gross from GRS or NO / 144, lines per gross from GRL,
+   thousands from THS or NO / 1,000, kg of a metal content from CKG, kg of total sugars from KTS, clean kg of wool
+   from CYK); a 10-digit line counts when every part has a quantity above zero;
 3. over the lines that count, unit value = value / quantity and
 
        AVE = (amount per unit x quantity [+ second amount x its quantity]) / value x 100 + the ad valorem part,
 
    which for a rate of one amount is amount per unit / unit value x 100 + the percentage, as in unit_values.py.
 
-A rate in another form (per pair, per kg of sugar content), a subheading the partner sold none of in 2025, or one
-whose lines Census counts in another unit gets no AVE and keeps the reason; for a rate per barrel counted in kg,
-or per proof liter counted only in liters, the reason says that the stored files state no density or alcohol
-strength. The trade weights stay Comtrade's (the same split as ordinary_rates.py), so the new averages differ from
-the 6-digit ones only by the AVEs. ordinary_rates.csv gets four more columns, from the group totals:
+A rate in another form (per kg on drained weight, on the container, on two metal contents, per ton, on the case of a
+watch), a subheading the partner sold none of in 2025, or one whose lines Census counts in another unit gets no AVE
+and keeps the reason; for a rate per barrel counted in kg, per proof liter counted only in liters, or per kg of a
+content counted only in net kg, the reason says that the stored files state no density, alcohol strength or content.
+The trade weights stay Comtrade's (the same split as ordinary_rates.py), so the new averages differ from the 6-digit
+ones only by the AVEs. ordinary_rates.csv gets four more columns, from the group totals:
 
     simple with AVE by subheading    = (simple x ad valorem lines + sum of AVEs) / (ad valorem lines + AVE lines)
     weighted with AVE by subheading  = (weighted x ad valorem trade + sum(trade x AVE)) / (ad valorem trade + AVE trade)
+
+and three after them: the share of the group's imports each pair of averages covers and scenario_basis, which of
+the two a country scenario starts from (with_ave_hts8, SCENARIO_TOLERANCE).
 
 tariffatlas/sql/unit_values_hts8.sql computes the same AVEs in SQLite; the tests hold the two within 0.01 points.
 """
@@ -143,9 +149,19 @@ def unit_values_hts8(spark, listed, census, hs6=None):
     return out.orderBy("order").select(*FIELDS)
 
 
+SCENARIO_TOLERANCE = unit_rates.SCENARIO_TOLERANCE
+
+
 def with_ave_hts8(averages, values):
     """The rows of ordinary_rates.csv (DataFrame of ordinary_rates.FIELDS) with the four columns of AVEs by
-    subheading filled in: the trade and lines with such an AVE, and both averages over ad valorem and AVE lines."""
+    subheading filled in (the trade and lines with such an AVE, and both averages over ad valorem and AVE lines),
+    then the share of the group's imports each pair of averages covers and the one a scenario starts from:
+
+        covered_share_with_ave       = (ad valorem trade + trade with an AVE by code) / imports x 100
+        covered_share_with_ave_hts8  = (ad valorem trade + trade with an AVE by subheading) / imports x 100
+        scenario_basis               = 'subheading' when the averages by subheading exist and cover at least
+                                       covered_share_with_ave - SCENARIO_TOLERANCE; else 'code' when those by code
+                                       exist; '' when neither does"""
     from pyspark.sql import functions as F
 
     from . import ordinary_rates
@@ -153,7 +169,8 @@ def with_ave_hts8(averages, values):
         F.sum("trade_usd").alias("ave_hts8_usd"), F.count(F.lit(1)).alias("ave_hts8_lines"),
         F.sum("ave").alias("ave_sum"), F.sum(F.col("trade_usd") * F.col("ave")).alias("ave_trade"))
     base = averages.drop("ave_hts8_usd", "ave_hts8_lines", "simple_average_with_ave_hts8",
-                         "weighted_average_with_ave_hts8")
+                         "weighted_average_with_ave_hts8", "covered_share_with_ave", "covered_share_with_ave_hts8",
+                         "scenario_basis")
     joined = (base.withColumn("order", F.monotonically_increasing_id())
               .join(done, ["partner", "year", "product_group"], "left")
               .fillna(0, ["ave_hts8_lines"]).fillna(0.0, ["ave_hts8_usd", "ave_sum", "ave_trade"]))
@@ -161,8 +178,18 @@ def with_ave_hts8(averages, values):
     trade = F.col("ad_valorem_usd") + F.col("ave_hts8_usd")
     simple = F.coalesce(F.col("simple_average"), F.lit(0.0)) * F.col("ad_valorem_lines") + F.col("ave_sum")
     weighted = F.coalesce(F.col("weighted_average"), F.lit(0.0)) * F.col("ad_valorem_usd") + F.col("ave_trade")
+    imports = F.col("imports_usd")
+    by_code = (F.col("ad_valorem_usd") + F.coalesce(F.col("ave_usd"), F.lit(0.0))) / imports * 100
+    by_subheading = (F.col("ad_valorem_usd") + F.col("ave_hts8_usd")) / imports * 100
+    subheading = (F.col("weighted_average_with_ave_hts8").isNotNull()
+                  & (F.col("covered_share_with_ave_hts8")
+                     >= F.col("covered_share_with_ave") - F.lit(SCENARIO_TOLERANCE)))
     return (joined.withColumn("simple_average_with_ave_hts8", F.when(lines > 0, simple / lines))
             .withColumn("weighted_average_with_ave_hts8", F.when(trade > 0, weighted / trade))
+            .withColumn("covered_share_with_ave", F.when(imports > 0, by_code))
+            .withColumn("covered_share_with_ave_hts8", F.when(imports > 0, by_subheading))
+            .withColumn("scenario_basis", F.when(subheading, F.lit("subheading"))
+                        .when(F.col("weighted_average_with_ave").isNotNull(), F.lit("code")).otherwise(F.lit("")))
             .orderBy("order").select(*ordinary_rates.FIELDS))
 
 

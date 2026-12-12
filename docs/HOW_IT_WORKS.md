@@ -1708,7 +1708,8 @@ An ad valorem equivalent is only as good as the unit value under it. Comtrade gi
 so every 8-digit subheading below the code is divided by the same price, even when the subheadings are cheap and dear
 versions of the good (bulk and bottled spirits, table wine and fortified wine). The US Census Bureau publishes the
 same imports at 10 digits, with the quantity in the unit the schedule names for each line (kilograms, number, dozens,
-liters, **proof liters**, **barrels**). The fourth Spark job, `tariffatlas/spark/unit_values_hts8.py`, uses them:
+liters, **proof liters**, **barrels**, **pairs**, **square meters**, **gross**, **thousands**, **content kilograms**).
+The fourth Spark job, `tariffatlas/spark/unit_values_hts8.py`, uses them:
 
 1. `python scripts/refresh.py census_units` reads the December 2025 monthly file (`IMP_DETL.TXT` with each line's
    quantities 1 and 2, `CONCORD.TXT` for their units, `COUNTRY.TXT` for the country) and keeps, for every country,
@@ -1717,7 +1718,10 @@ liters, **proof liters**, **barrels**). The fourth Spark job, `tariffatlas/spark
 2. The job adds those lines up to the 8-digit subheading (the first 8 digits of the 10-digit number), but only the
    lines that have a quantity in the rate's unit. A barrel is 42 US gallons, so liters can become barrels by that
    definition; kilograms cannot (that needs the oil's density) and liters cannot become proof liters (that needs the
-   alcohol strength). The stored files state neither, so such a line would be listed with that reason.
+   alcohol strength). The stored files state neither, so such a line would be listed with that reason. The same
+   rule covers the other units: pairs from Census's pairs (or dozen pairs x 12), square meters from square meters,
+   gross from gross (or items / 144), thousands from thousands (or items / 1,000), and a kilogram of a metal content
+   only from Census's content kilograms, never from the net weight of the ore.
 3. Unit value and AVE as before, from the subheading's own value and quantity. A rate of two amounts, such as grape
    must at 4.4 cents per liter + 31.4 cents per proof liter, is charged on both of Census's quantities.
 
@@ -1738,23 +1742,80 @@ $218,863, so $48.31 a kg and an AVE of 1.03 + 19.7 = 20.73%) and one per proof l
 AVE of 2.32%). Crude oil now has one too: Mexico's 2709.00.10 at 5.25 cents a barrel, 92,832,201 barrels for
 $5,714,116,157, is $61.55 a barrel and an AVE of **0.085%**.
 
+### A shoe, a square meter of glass and a kilogram of molybdenum
+
+Some of the highest ordinary US rates are written per pair, per square meter, per gross, per thousand or per kilogram
+of what the goods contain. Footwear with rubber or plastic uppers pays 90 cents a pair **plus** 20% or 37.5% of the
+value. Comtrade counts shoes in kilograms, so the AVE by code could not convert them and the averages left them out,
+exactly where the duty is largest. Census counts them in pairs, so the AVE by subheading can.
+
+**A shoe, worked to the cent** (Brazil, 6402.99.80, other footwear with outer soles and uppers of rubber or plastics,
+**90¢/pr. + 20%**; `tests/test_unit_values_hts8.py`). Census has two 10-digit lines from Brazil in 2025: 6402998061,
+4,596 pairs for $43,846, and 6402998091, 2,315 pairs for $23,466.
+
+- Value and quantity: $43,846 + $23,466 = $67,312 for 4,596 + 2,315 = 6,911 pairs.
+- Unit value: 67,312 / 6,911 = **$9.7398 a pair**, call it $9.74.
+- Duty on one pair: the specific part is **$0.90**; the ad valorem part is 20% of $9.7398 = **$1.9480**, about $1.95.
+  Together **$2.85** a pair (0.90 + 1.9480 = 2.8480).
+- AVE: duty / value = 2.8480 / 9.7398 = **29.24%**, or with the formula 0.90 / 9.7398 x 100 + 20 = 9.24 + 20.
+  The 90 cents alone adds more than 9 points on top of the 20% for a pair at this price; on a $40 pair it would add
+  2.25 points. A fixed amount per unit weighs most on cheap goods.
+- On the whole line: 0.90 x 6,911 + 0.20 x 67,312 = $6,219.90 + $13,462.40 = $19,682.30 of duty on $67,312, the
+  same 29.24%.
+
+**A square meter** (China, 7005.21.10, colored float glass under 10 mm, **14.5¢/m2 + 0.4%**): 837,844 + 28,688 =
+866,532 m2 for $3,585,905 + $154,976 = $3,740,881, so $4.3171 a square meter and an AVE of 0.145 / 4.3171 x 100 +
+0.4 = 3.36 + 0.4 = **3.76%**. On the stored data every subheading per square meter that Census reports is float glass
+(7005); none of the carpets and textiles in the schedule is written per square meter on the lines these partners sold.
+
+**A kilogram of content** (Canada, 2613.10.00, roasted molybdenum ores, **12.8¢/kg on molybdenum content + 1.8%**).
+Census reports 65,318 kg of ore holding **40,498 content kilograms** of molybdenum, for $1,339,188. The duty is on
+the molybdenum, so the unit value is per kilogram of it: 1,339,188 / 40,498 = $33.07, and the AVE 0.128 / 33.07 x 100
++ 1.8 = 0.39 + 1.8 = **2.19%**. Dividing by the net weight instead ($20.50 a kg of ore) would give 2.42%, a duty
+charged on ore that is not molybdenum. Where Census gives only the net weight of such a line, or a rate names two
+metals (0.7¢/kg on copper content + 0.7¢/kg on lead content, with one content quantity per line), the line gets no
+AVE and says why. Raw cane sugar of 1703 is converted from Census's kilograms of total sugars, and wool of 5101 and
+5102 from its clean yield kilograms. No rate per kilogram of butterfat is among the lines these partners sold.
+
 **What it gives** (217 partners, the subheadings of `non_ad_valorem.csv`). Of 39,354 lines ($328.7 billion of trade
-at Comtrade's split), 10,582 get an AVE by subheading ($267.8 billion): 7,797 per kilogram, 1,260 per liter, 937 per
-item, 368 per barrel ($198.0 billion of fuels), 123 per dozen, 96 per proof liter and one of two amounts. The AVE by
-code reached more lines (27,370) but fewer dollars ($80.3 billion), because it had no barrels. 20,978 lines ($41.7
+at Comtrade's split), 11,100 get an AVE by subheading ($271.6 billion): 7,797 per kilogram, 1,260 per liter, 937 per
+item, 368 per barrel ($198.0 billion of fuels), 232 per pair ($2.03 billion), 123 per dozen, 96 per proof liter,
+84 per gross, 55 per square meter, 50 per kilogram of a metal content, 34 per thousand, 28 per kilogram of sugars,
+25 per line per gross, 10 per clean kilogram and one of two amounts. The 518 in the new units ($3.80 billion) had no
+AVE by code at all. Weighted by trade, the AVE of the 232 footwear lines per pair is **41.46%**. The AVE by code
+reached more lines (27,370) but fewer dollars ($80.3 billion), because it had no barrels. 22,906 lines ($42.5
 billion) have no Census imports from that partner in 2025: Comtrade's even split gives every subheading of a code a
-share, but many were not bought at all. 7,704 lines are rates in another form and 90 are counted in pieces instead of
-items. Where both levels give an AVE (9,016 lines), they differ by more than a point on 2,045 and by more than five
-on 630. On the stored data every barrel and proof-liter line Census counts is in barrels or proof liters, so no line
-needed a density or a strength; the rule is tested on a small schedule.
+share, but many were not bought at all. 5,258 lines are rates in another form (per kg on drained weight or on the
+container, on a watch's case, two metal contents, sugars Census counts only in kilograms) and 90 are counted in pieces
+instead of items. Where both levels give an AVE (9,016 lines), they differ by more than a point on 2,045 and by more
+than five on 630. On the stored data every barrel and proof-liter line Census counts is in barrels or proof liters,
+so no line needed a density or a strength; the rule is tested on a small schedule.
 
 The averages go into `ordinary_rates.csv` as four more columns (`ave_hts8_usd`, `ave_hts8_lines`,
 `simple_average_with_ave_hts8`, `weighted_average_with_ave_hts8`) by the same formulas, with the same Comtrade trade
-weights, so the two sets differ only by the AVEs and the lines that have one. For Taiwan's food products the weighted
-average with AVE is 7.54% by code and **5.91%** by subheading (62 lines instead of 129). The country page shows both
-and says which level each comes from; the scenarios still use the averages by code, because the Census AVEs cover
-fewer of Taiwan's lines (194 of 587 against 344). `tariffatlas/sql/unit_values_hts8.sql` computes the same AVEs in
-SQLite, and a test holds Spark and SQLite to 0.01 points on every line (they agree on all 10,582).
+weights, so the two sets differ only by the AVEs and the lines that have one. Footwear shows the difference: China's
+weighted average with AVE is 10.93% by code and **13.35%** by subheading, Vietnam's 12.01% and **14.40%**, because the
+per-pair lines now count. `tariffatlas/sql/unit_values_hts8.sql` computes the same AVEs in SQLite, and a test holds
+Spark and SQLite to 0.01 points on every line (they agree on all 11,100).
+
+**Which averages a scenario starts from.** A finer unit value is better, but only if it covers about as much of the
+trade. Three more columns say how much each covers and which one is used:
+
+    covered_share_with_ave       = (ad valorem trade + trade with an AVE by code) / imports x 100
+    covered_share_with_ave_hts8  = (ad valorem trade + trade with an AVE by subheading) / imports x 100
+    scenario_basis               = subheading, when the averages by subheading exist and cover at least
+                                   covered_share_with_ave - 1 point; otherwise code
+
+The tolerance is one percentage point of the group's trade (`unit_rates.SCENARIO_TOLERANCE`). Of 2,802 partner and
+group rows, 2,319 start from the averages by subheading, 480 keep those by code and 3 have neither. For Taiwan, the one
+partner whose country scenario runs on its trade by code, food products keep the code averages (7.54%: the
+subheading ones cover 78.1% of the group's trade against 92.7%) and so do vegetable products (90.0% covered
+against 100.0%); footwear takes the subheading average, **5.22%** instead of 4.94% (97.1% covered against 96.0%), and fuels
+2.22% instead of 4.33% (63.4% covered against 30.7%: Census counts Taiwan's fuels in barrels, Comtrade only in
+kilograms). Taiwan's lost sales in the scenario barely move, $5.3312 billion against $5.3312 billion by code
+($0.06 million less): fuels owe no country-wide duty, footwear is a small group for Taiwan, and the groups that weigh
+most (machinery, transport) have no rate per unit worth counting. The country page shows both coverages and, in the
+column "Scenario starts from", which average it used and why.
 
 **Limits.** Census's year is 2025 and Comtrade's trade weights are 2023, so a subheading's AVE describes 2025 prices.
 Census values are customs values; lines with value but no quantity (Census estimates low-value shipments without
@@ -2206,6 +2267,10 @@ Terraform against mocked providers; it has never run on a Snowflake account.
   in kilograms. Turning kilograms into barrels needs the oil's density, which differs by grade; the program would be
   guessing, so the line is listed with the reason instead. Census counts it in barrels, so the AVE by subheading has
   one: about 0.09% for Mexican crude (section 17).
+- *Why does a cheap shoe pay a higher rate than a dear one?* Rubber and plastic footwear pays 90 cents a pair plus a
+  percentage. The 90 cents is the same on a $5 pair and a $50 pair, so as a share of the price it is 18 points on the
+  first and under 2 on the second. Brazil's pairs of 6402.99.80 at $9.74 pay $2.85 each, 29.24% of the value
+  (section 17).
 - *Why do the ranking in dollars and in share of GDP differ?* A large trader loses more dollars, and a country that depends
   on sales to the US loses more of its income.
 - *Could you import goods with the shipment page?* No. It shows the arithmetic. A broker decides the classification.

@@ -34,12 +34,14 @@ OTHER_OUT = DATA / "comtrade" / "non_ad_valorem.csv"
 FIELDS = ("partner", "year", "product_group", "imports_usd", "ad_valorem_usd", "other_usd", "unmatched_usd",
           "ad_valorem_lines", "other_lines", "simple_average", "weighted_average",
           "ave_usd", "ave_lines", "simple_average_with_ave", "weighted_average_with_ave",
-          "ave_hts8_usd", "ave_hts8_lines", "simple_average_with_ave_hts8", "weighted_average_with_ave_hts8")
+          "ave_hts8_usd", "ave_hts8_lines", "simple_average_with_ave_hts8", "weighted_average_with_ave_hts8",
+          "covered_share_with_ave", "covered_share_with_ave_hts8", "scenario_basis")
 SCHEMA = ("partner string, year int, product_group string, imports_usd double, ad_valorem_usd double, "
           "other_usd double, unmatched_usd double, ad_valorem_lines int, other_lines int, simple_average double, "
           "weighted_average double, ave_usd double, ave_lines int, simple_average_with_ave double, "
           "weighted_average_with_ave double, ave_hts8_usd double, ave_hts8_lines int, "
-          "simple_average_with_ave_hts8 double, weighted_average_with_ave_hts8 double")
+          "simple_average_with_ave_hts8 double, weighted_average_with_ave_hts8 double, "
+          "covered_share_with_ave double, covered_share_with_ave_hts8 double, scenario_basis string")
 OTHER_FIELDS = ("partner", "year", "product_group", "subheading", "rate", "trade_usd")
 AD_VALOREM = r"^[0-9]+(\.[0-9]+)?%$"
 
@@ -96,7 +98,9 @@ def ordinary_rates(trade, lines, groups):
         *[F.lit(None).cast(kind).alias(name) for name, kind in (
             ("ave_usd", "double"), ("ave_lines", "int"), ("simple_average_with_ave", "double"),
             ("weighted_average_with_ave", "double"), ("ave_hts8_usd", "double"), ("ave_hts8_lines", "int"),
-            ("simple_average_with_ave_hts8", "double"), ("weighted_average_with_ave_hts8", "double"))])
+            ("simple_average_with_ave_hts8", "double"), ("weighted_average_with_ave_hts8", "double"),
+            ("covered_share_with_ave", "double"), ("covered_share_with_ave_hts8", "double"),
+            ("scenario_basis", "string"))])
         .orderBy("partner", "first_chapter").select(*FIELDS))
     listed = (rows.where(other)
               .select("partner", "year", "product_group", "first_chapter", F.col("sub8").alias("subheading"),
@@ -121,7 +125,7 @@ def _number(value, pattern):
 def write(averages, listed, rates_path=RATES_OUT, other_path=OTHER_OUT):
     """Write collected Rows as two small CSVs in a fixed order. Averages are in percent; a group with no ad
     valorem subheading has them blank, and so are the AVE columns until unit_values.py and unit_values_hts8.py fill
-    them in.
+    them in (the covered shares and scenario_basis come last, from unit_values_hts8.py).
     listed None writes the averages only."""
     rates_path.parent.mkdir(parents=True, exist_ok=True)
     with rates_path.open("w", newline="", encoding="utf-8") as handle:
@@ -135,7 +139,9 @@ def write(averages, listed, rates_path=RATES_OUT, other_path=OTHER_OUT):
                           _number(r.simple_average_with_ave, "%.6f"), _number(r.weighted_average_with_ave, "%.6f"),
                           _number(r.ave_hts8_usd, "%.2f"), _number(r.ave_hts8_lines, "%d"),
                           _number(r.simple_average_with_ave_hts8, "%.6f"),
-                          _number(r.weighted_average_with_ave_hts8, "%.6f")])
+                          _number(r.weighted_average_with_ave_hts8, "%.6f"),
+                          _number(r.covered_share_with_ave, "%.6f"), _number(r.covered_share_with_ave_hts8, "%.6f"),
+                          r.scenario_basis or ""])
     if listed is None:
         return
     with other_path.open("w", newline="", encoding="utf-8") as handle:

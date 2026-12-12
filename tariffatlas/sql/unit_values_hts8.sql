@@ -3,8 +3,8 @@
 --
 -- The subheadings are those of unit_values.sql (the rates that are not ad valorem, with the same even split of each
 -- 6-digit code's trade). Each 10-digit Census line of the subheading, from the same partner, counts when every part
--- of the rate has a quantity above zero in a Census unit that measures it (census_unit; quantity 1 first). Over the
--- lines that count:
+-- of the rate has a quantity above zero in a Census unit that measures it (census_unit; quantity 1 first: pairs
+-- from PRS or DPR, square meters from M2, kg of a metal content from CKG, and so on). Over the lines that count:
 --
 --     unit value  = value / quantity in the rate's (first) unit
 --     AVE         = (dollars per unit x quantity [+ second dollars per unit x its quantity]) / value x 100

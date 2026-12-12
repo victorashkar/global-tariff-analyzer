@@ -216,8 +216,8 @@ def test_the_jobs_write_the_committed_files_under_another_base(spark, store, tmp
         assert len(fresh) == len(committed) and list(fresh[0]) == list(committed[0]), name
         for a, b in zip(fresh, committed):
             for k in a:
-                if "hts8" in k:
-                    continue
+                if "hts8" in k or k in ("covered_share_with_ave", "scenario_basis"):
+                    continue  # written by unit_values_hts8.py, which this test does not run
                 try:
                     assert float(a[k]) == pytest.approx(float(b[k]), abs=0.011), (name, k)
                 except ValueError:
