@@ -4,6 +4,19 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The diversion and every-origin pages for Canada and Mexico now count as meeting the USMCA condition each group's
+  share of the trade off the unconditional lists of US note 52 that was claimed, instead of half, and name the
+  months used; their CSV exports carry the share and the months. Canada's CES loss on its diversion page falls from
+  $25.68 billion to $12.62 billion and Mexico's from $40.88 billion to $23.96 billion; with every origin at once
+  Canada goes from -$12.09 billion to +$0.84 billion and all US imports from -$231.75 billion to -$210.98 billion.
+- The USMCA claims now run from April 2025 to October 2026 (Census's monthly files of 2026 were published after all),
+  stored one file per month in `data/census/usmca_monthly/`; `scripts/refresh.py census` reads only months not stored
+  yet. The nine months of 2025 add up exactly to the April-to-December file they replace. In dbt,
+  `usmca_claims_monthly` is incremental by month (unique key year, month, partner, code; delete+insert on DuckDB,
+  merge on Snowflake), note 52's unconditional lists are the staging model `stg_note52_lists`, and the mart
+  `usmca_claimed_share` gains the scope `note52`. Claims fell through 2026, so the country scenarios' central loss
+  moves from $11.25 to $13.08 billion for Canada and from $21.14 to $24.16 billion for Mexico. Terraform adds
+  `RAW.CENSUS_MONTHLY`, its file format and the grants on it (LOADER inserts, TRANSFORMER selects); never applied.
 - The 20 partners that came in when Comtrade's refused partners were asked again are merged: US imports by code now
   cover 119 partners with trade (143,845 codes, was 139,555), gaps.csv lists 114 (113 refused, the US Virgin Islands
   without a code) and the coverage report 119, 25 of them flagged. The Spark jobs write covered shares for 84 partners
