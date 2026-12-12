@@ -16,6 +16,8 @@ from tariffatlas.sources import comtrade, http
 TESTS = Path(__file__).resolve().parent
 ANSWER = (TESTS / "data" / "comtrade_answer.json").read_text()
 AREAS = (TESTS / "data" / "comtrade_partner_areas.json").read_text()
+# A real chapter 99 answer (US imports from Singapore in 2023: $6,702,042,016), given here for any partner.
+CHAPTER99 = (TESTS / "data" / "comtrade_chapter99_answer.json").read_text()
 # The stored answer's two codes, with the net weight in kg and the quantity in Comtrade's unit (5 items, 8 kg).
 CANADA = [{"partner": "CAN", "year": "2023", "hs6": "010121", "value_usd": "3798129", "net_wgt_kg": "48389.854",
            "qty": "797", "qty_unit_code": "5"},
@@ -54,7 +56,7 @@ class Comtrade:
         if self.refusals.get(code, 0):
             self.refusals[code] -= 1
             raise http.FetchError(THROTTLED)
-        return ANSWER
+        return CHAPTER99 if address.endswith("cmdCode=99") else ANSWER
 
 
 def test_partner_codes_follow_the_codes_trade_is_recorded_under():
@@ -137,11 +139,14 @@ def test_a_retry_only_asks_for_the_batches_still_missing(data, tmp_path, monkeyp
 
 def test_without_airflow_every_partner_is_tried_and_the_failures_become_gaps(data, tmp_path, monkeypatch):
     """CAN is refused once, MEX every time, VIR has no code. MEX: 1 try + 6 retries = 7 calls and six waits
-    of 120 + 240 + 480 + 960 + 1,800 + 1,800 = 5,400 s; CAN: 2 calls and one wait of 120 s; VIR: no call."""
+    of 120 + 240 + 480 + 960 + 1,800 + 1,800 = 5,400 s; CAN: 2 calls and one wait of 120 s; VIR: no call. Then
+    chapter 99 for the one partner that came in, CAN: 1 call. 10 calls."""
     fake, slept = Comtrade({124: 1, 484: 99}), []
     monkeypatch.setattr(http, "get_text", fake)
     entry = trade_refresh.refresh(data, cache=tmp_path / "c", sleep=slept.append, pause=0, log=lambda *a: None)
-    assert len(fake.calls) == 9 and sum(slept) == 120 + 5400
+    assert len(fake.calls) == 10 and sum(slept) == 120 + 5400
+    assert rows(data / "comtrade" / "chapter99.csv") == [
+        {"partner": "CAN", "partner_code": "124", "year": "2023", "chapter99_usd": "6702042016", "reason": ""}]
     assert rows(data / "comtrade" / "us_imports_hs6.csv") == CANADA
     assert rows(data / "comtrade" / "gaps.csv") == [
         {"partner": "MEX", "partner_code": "484", "reason": THROTTLED},
@@ -158,7 +163,8 @@ def test_fetching_some_partners_keeps_the_stored_answers_of_the_others(data, tmp
     fake = Comtrade({})
     monkeypatch.setattr(http, "get_text", fake)
     entry = trade_refresh.refresh(data, cache=tmp_path / "c", only={"CAN"}, pause=0, log=lambda *a: None)
-    assert len(fake.calls) == 1 and entry["partners"] == ["CAN", "MEX"] and entry["partners_asked"] == 3
+    # Canada's codes, then chapter 99 for both partners with a file: 3 calls.
+    assert len(fake.calls) == 3 and entry["partners"] == ["CAN", "MEX"] and entry["partners_asked"] == 3
     assert rows(data / "comtrade" / "gaps.csv") == [{"partner": "VIR", "partner_code": "", "reason": "not fetched yet"}]
 
 
@@ -180,6 +186,7 @@ def test_the_merge_refuses_to_replace_the_file_when_no_partner_came(data):
 
 ASKED = "https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=842&period=2023&partnerCode=%d" \
         "&flowCode=M&cmdCode=010121,070999"
+UNSPECIFIED = ASKED.replace("010121,070999", "99")
 
 
 def test_a_second_run_over_the_same_cache_asks_only_for_the_partner_that_failed(data, tmp_path, monkeypatch):
@@ -187,20 +194,22 @@ def test_a_second_run_over_the_same_cache_asks_only_for_the_partner_that_failed(
     volume). Two stored codes are one batch, so a partner is one address.
 
     First run: CAN answers at once (1 call); MEX is refused on every try, 1 + 6 retries = 7 calls; VIR has no
-    code and makes no call. Second run, with Comtrade answering again: CAN's answer is in the cache, so the only
-    call is MEX's, once. 8 calls, then 1."""
+    code and makes no call; then chapter 99 for CAN, the one partner in, 1 call. Second run, with Comtrade
+    answering again: CAN's codes and its chapter 99 are in the cache, so the only calls are MEX's codes and MEX's
+    chapter 99, once each. 9 calls, then 2."""
     cache, quiet = tmp_path / "volume", (lambda *a: None)
     first = Comtrade({484: 99})
     monkeypatch.setattr(http, "get_text", first)
     trade_refresh.refresh(data, cache=cache, sleep=quiet, pause=0, log=quiet)
-    assert first.calls == [ASKED % 124] + [ASKED % 484] * 7
+    assert first.calls == [ASKED % 124] + [ASKED % 484] * 7 + [UNSPECIFIED % 124]
     assert [r["partner"] for r in rows(data / "comtrade" / "gaps.csv")] == ["MEX", "VIR"]
-    assert len(list(cache.glob("*.json"))) == 1
+    assert len(list(cache.glob("*.json"))) == 2
 
     second = Comtrade({})
     monkeypatch.setattr(http, "get_text", second)
     entry = trade_refresh.refresh(data, cache=cache, sleep=quiet, pause=0, log=quiet)
-    assert second.calls == [ASKED % 484]
+    assert second.calls == [ASKED % 484, UNSPECIFIED % 484]
+    assert [r["partner"] for r in rows(data / "comtrade" / "chapter99.csv")] == ["CAN", "MEX"]
     assert (entry["partners"], entry["gaps"]) == (["CAN", "MEX"], 1)
     assert rows(data / "comtrade" / "gaps.csv") == [
         {"partner": "VIR", "partner_code": "", "reason": "Comtrade's reference list has no current partner code for VIR"}]
@@ -247,11 +256,65 @@ def test_the_coverage_report_sets_each_partners_codes_against_its_imf_total(tmp_
     report = trade_refresh.coverage_report(data)
     assert [{k: str(v) for k, v in r.items()} for r in report] == rows(data / "comtrade" / "coverage_report.csv") == [
         {"rank": "2", "partner": "CAN", "year": "2023", "codes": "4581", "comtrade_usd": "409556773847",
-         "imf_usd": "421096201172", "share": "0.9726", "flagged": "no", "note": ""},
+         "imf_usd": "421096201172", "share": "0.9726", "chapter99_usd": "", "chapter99_share_of_gap": "",
+         "share_with_chapter99": "", "flagged": "no", "note": "no chapter 99 figure; flagged on the codes alone"},
         {"rank": "6", "partner": "DEU", "year": "2023", "codes": "4215", "comtrade_usd": "152742297716",
-         "imf_usd": "159720263738", "share": "0.9563", "flagged": "no", "note": ""}]
+         "imf_usd": "159720263738", "share": "0.9563", "chapter99_usd": "", "chapter99_share_of_gap": "",
+         "share_with_chapter99": "", "flagged": "no", "note": "no chapter 99 figure; flagged on the codes alone"}]
     tighter = trade_refresh.coverage_report(data, tolerance=0.03)
     assert [(r["partner"], r["flagged"]) for r in tighter] == [("CAN", "no"), ("DEU", "yes")]
+
+
+def test_chapter_99_explains_part_of_each_gap_and_only_the_rest_is_flagged(tmp_path):
+    """Two partners built by hand, in dollars.
+
+    AAA: codes 500 + 350 = 850, IMF total 1,000, chapter 99 120. Codes alone 850 / 1,000 = 0.85, 15% short, which
+    used to be flagged. The gap is 1,000 - 850 = 150, of which chapter 99 accounts for 120 / 150 = 0.80; with it,
+    (850 + 120) / 1,000 = 0.97, 3% short: not flagged.
+    BBB: codes 880, IMF total 1,000, chapter 99 30. Gap 120, chapter 99 explains 30 / 120 = 0.25; with it,
+    910 / 1,000 = 0.91, 9% short: still flagged.
+    CCC: codes 1,040 over an IMF total of 1,000, chapter 99 5: no gap to explain; 1,045 / 1,000 = 1.045 is
+    within 5% of 1, so not flagged.
+    DDD: chapter 99 of 300 is more than its gap of 1,000 - 900 = 100: it explains all of it (1.0000), and the
+    1,200 / 1,000 = 1.20 together is flagged, the other way."""
+    data = tmp_path / "data"
+    (data / "comtrade").mkdir(parents=True)
+    (data / "imf").mkdir()
+    (data / "imf" / "us_imports.csv").write_text(
+        "partner,year,imports_usd\nAAA,2023,1000\nBBB,2023,1000\nCCC,2023,1000\nDDD,2023,1000\n"
+        "AAA,2025,40\nBBB,2025,30\nCCC,2025,20\nDDD,2025,10\n")
+    (data / "comtrade" / "us_imports_hs6.csv").write_text(
+        "partner,year,hs6,value_usd\nAAA,2023,010121,500\nAAA,2023,070999,350\nBBB,2023,010121,880\n"
+        "CCC,2023,010121,1040\nDDD,2023,010121,900\n")
+    (data / "comtrade" / "chapter99.csv").write_text(
+        "partner,partner_code,year,chapter99_usd,reason\nAAA,1,2023,120,\nBBB,2,2023,30,\nCCC,3,2023,5,\n"
+        "DDD,4,2023,300,\n")
+    report = {r["partner"]: r for r in trade_refresh.coverage_report(data)}
+    picked = {iso3: (r["share"], r["chapter99_usd"], r["chapter99_share_of_gap"], r["share_with_chapter99"],
+                     r["flagged"], r["note"]) for iso3, r in report.items()}
+    assert picked == {"AAA": ("0.8500", "120", "0.8000", "0.9700", "no", ""),
+                      "BBB": ("0.8800", "30", "0.2500", "0.9100", "yes", ""),
+                      "CCC": ("1.0400", "5", "", "1.0450", "no", "the codes already reach the IMF total"),
+                      "DDD": ("0.9000", "300", "1.0000", "1.2000", "yes", "")}
+
+
+def test_a_refusal_stops_the_chapter_99_loop_and_the_retry_asks_from_the_refused_partner_on(data, tmp_path,
+                                                                                              monkeypatch):
+    """Three partners asked in this order: MEX answers, CAN is refused once, VIR has no code. Try 1: MEX (1 call),
+    CAN refused (1 call), so the file says CAN refused and VIR not fetched yet, and Refused is raised. Try 2: MEX
+    from the cache, CAN answers (1 call), VIR gets its reason without a call. 3 calls in all."""
+    fake, cache = Comtrade({124: 1}), tmp_path / "c"
+    monkeypatch.setattr(http, "get_text", fake)
+    asked = [("MEX", 484), ("CAN", 124), ("VIR", None)]
+    with pytest.raises(trade_refresh.Refused):
+        trade_refresh.fetch_chapter99(data, asked, cache=cache, pause=0, log=lambda *a: None)
+    assert [(r["partner"], r["chapter99_usd"], r["reason"]) for r in rows(data / "comtrade" / "chapter99.csv")] == [
+        ("MEX", "6702042016", ""), ("CAN", "", THROTTLED), ("VIR", "", "not fetched yet")]
+    trade_refresh.fetch_chapter99(data, asked, cache=cache, pause=0, log=lambda *a: None)
+    assert fake.calls == [UNSPECIFIED % 484, UNSPECIFIED % 124, UNSPECIFIED % 124]
+    assert [(r["partner"], r["chapter99_usd"], r["reason"]) for r in rows(data / "comtrade" / "chapter99.csv")] == [
+        ("MEX", "6702042016", ""), ("CAN", "6702042016", ""),
+        ("VIR", "", "Comtrade's reference list has no current partner code for VIR")]
 
 
 def test_partners_are_chosen_in_import_order_from_the_environment():

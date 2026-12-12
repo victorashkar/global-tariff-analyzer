@@ -1,41 +1,100 @@
-rank,partner,year,codes,comtrade_usd,imf_usd,share,flagged,note
-1,MEX,2023,3978,469138086335,475606741986,0.9864,no,
-2,CAN,2023,4581,409556773847,421096201172,0.9726,no,
-3,CHN,2023,4647,437963601747,427229201376,1.0251,no,
-4,TWN,2023,3223,87591051148,87751716497,0.9982,no,
-5,VNM,2023,2601,117675984632,114438687697,1.0283,no,
-6,DEU,2023,4215,152742297716,159720263738,0.9563,no,
-7,JPN,2023,3886,147566034300,147340360867,1.0015,no,
-8,IRL,2023,1663,75581691681,82290320614,0.9185,yes,
-9,KOR,2023,3438,117908699641,116234769173,1.0144,no,
-10,CHE,2023,2741,47860166407,52443423826,0.9126,yes,
-11,IND,2023,3933,85929639857,83767700736,1.0258,no,
-12,THA,2023,2632,57912518579,56373813495,1.0273,no,
-13,ITA,2023,4004,72938623316,72942324478,0.9999,no,
-14,FRA,2023,3787,54949347738,57765058952,0.9513,no,
-15,GBR,2023,3955,58987685078,64285475555,0.9176,yes,
-16,MYS,2023,2013,45362547354,46146680265,0.9830,no,
-17,BRA,2023,2816,38326095885,39122337799,0.9796,no,
-18,SGP,2023,1616,34008174624,40339687760,0.8430,yes,
-19,NLD,2023,3237,32735509552,38447042647,0.8514,yes,
-20,IDN,2023,2054,27879778014,26806556475,1.0400,no,
-21,AUS,2023,2420,14061321262,15955150097,0.8813,yes,
-22,BEL,2023,2744,21994152065,23027322589,0.9551,no,
-23,ESP,2023,3468,22999851598,23120314352,0.9948,no,
-24,ISR,2023,2129,20305115343,20820489590,0.9752,no,
-25,CHL,2023,1081,16168648984,15541991547,1.0403,no,
-26,COL,2023,1752,16285149772,16158550580,1.0078,no,
-27,PHL,2023,1545,13176117276,13268778517,0.9930,no,
-28,AUT,2023,2460,18993597241,19139189268,0.9924,no,
-29,ZAF,2023,1611,14011392822,13970716560,1.0029,no,
-30,TUR,2023,2934,15950441551,15498460115,1.0292,no,
-31,SWE,2023,2354,18423516821,18403233469,1.0011,no,
-32,KHM,2023,761,12087229158,11577594672,1.0440,no,
-33,POL,2023,2603,13006253653,13174329629,0.9872,no,
-34,CRI,2023,940,9789096981,10458918837,0.9360,yes,
-35,DNK,2023,2126,11609786997,11634032485,0.9979,no,
-36,HUN,2023,1599,10575864889,10832090163,0.9763,no,
-37,PER,2023,1272,9145238178,8734908621,1.0470,no,
-38,SAU,2023,537,16302265593,15877024953,1.0268,no,
-39,BGD,2023,681,8583447243,8281521892,1.0365,no,
-40,ECU,2023,885,8897270753,8600410182,1.0345,no,
+rank,partner,year,codes,comtrade_usd,imf_usd,share,chapter99_usd,chapter99_share_of_gap,share_with_chapter99,flagged,note
+1,MEX,2023,3978,469138086335,475606741986,0.9864,,,,no,no chapter 99 figure; flagged on the codes alone
+2,CAN,2023,4581,409556773847,421096201172,0.9726,,,,no,no chapter 99 figure; flagged on the codes alone
+3,CHN,2023,4647,437963601747,427229201376,1.0251,,,,no,no chapter 99 figure; flagged on the codes alone
+4,TWN,2023,3223,87591051148,87751716497,0.9982,,,,no,no chapter 99 figure; flagged on the codes alone
+5,VNM,2023,2601,117675984632,114438687697,1.0283,,,,no,no chapter 99 figure; flagged on the codes alone
+6,DEU,2023,4215,152742297716,159720263738,0.9563,,,,no,no chapter 99 figure; flagged on the codes alone
+7,JPN,2023,3886,147566034300,147340360867,1.0015,,,,no,no chapter 99 figure; flagged on the codes alone
+8,IRL,2023,1663,75581691681,82290320614,0.9185,,,,yes,no chapter 99 figure; flagged on the codes alone
+9,KOR,2023,3438,117908699641,116234769173,1.0144,,,,no,no chapter 99 figure; flagged on the codes alone
+10,CHE,2023,2741,47860166407,52443423826,0.9126,,,,yes,no chapter 99 figure; flagged on the codes alone
+11,IND,2023,3933,85929639857,83767700736,1.0258,,,,no,no chapter 99 figure; flagged on the codes alone
+12,THA,2023,2632,57912518579,56373813495,1.0273,,,,no,no chapter 99 figure; flagged on the codes alone
+13,ITA,2023,4004,72938623316,72942324478,0.9999,,,,no,no chapter 99 figure; flagged on the codes alone
+14,FRA,2023,3787,54949347738,57765058952,0.9513,,,,no,no chapter 99 figure; flagged on the codes alone
+15,GBR,2023,3955,58987685078,64285475555,0.9176,,,,yes,no chapter 99 figure; flagged on the codes alone
+16,MYS,2023,2013,45362547354,46146680265,0.9830,,,,no,no chapter 99 figure; flagged on the codes alone
+17,BRA,2023,2816,38326095885,39122337799,0.9796,,,,no,no chapter 99 figure; flagged on the codes alone
+18,SGP,2023,1616,34008174624,40339687760,0.8430,,,,yes,no chapter 99 figure; flagged on the codes alone
+19,NLD,2023,3237,32735509552,38447042647,0.8514,,,,yes,no chapter 99 figure; flagged on the codes alone
+20,IDN,2023,2054,27879778014,26806556475,1.0400,,,,no,no chapter 99 figure; flagged on the codes alone
+21,AUS,2023,2420,14061321262,15955150097,0.8813,,,,yes,no chapter 99 figure; flagged on the codes alone
+22,BEL,2023,2744,21994152065,23027322589,0.9551,,,,no,no chapter 99 figure; flagged on the codes alone
+23,ESP,2023,3468,22999851598,23120314352,0.9948,,,,no,no chapter 99 figure; flagged on the codes alone
+24,ISR,2023,2129,20305115343,20820489590,0.9752,,,,no,no chapter 99 figure; flagged on the codes alone
+25,CHL,2023,1081,16168648984,15541991547,1.0403,,,,no,no chapter 99 figure; flagged on the codes alone
+26,COL,2023,1752,16285149772,16158550580,1.0078,,,,no,no chapter 99 figure; flagged on the codes alone
+27,PHL,2023,1545,13176117276,13268778517,0.9930,,,,no,no chapter 99 figure; flagged on the codes alone
+28,AUT,2023,2460,18993597241,19139189268,0.9924,,,,no,no chapter 99 figure; flagged on the codes alone
+29,ZAF,2023,1611,14011392822,13970716560,1.0029,,,,no,no chapter 99 figure; flagged on the codes alone
+30,TUR,2023,2934,15950441551,15498460115,1.0292,,,,no,no chapter 99 figure; flagged on the codes alone
+31,SWE,2023,2354,18423516821,18403233469,1.0011,,,,no,no chapter 99 figure; flagged on the codes alone
+32,KHM,2023,761,12087229158,11577594672,1.0440,,,,no,no chapter 99 figure; flagged on the codes alone
+33,POL,2023,2603,13006253653,13174329629,0.9872,,,,no,no chapter 99 figure; flagged on the codes alone
+34,CRI,2023,940,9789096981,10458918837,0.9360,,,,yes,no chapter 99 figure; flagged on the codes alone
+35,DNK,2023,2126,11609786997,11634032485,0.9979,,,,no,no chapter 99 figure; flagged on the codes alone
+36,HUN,2023,1599,10575864889,10832090163,0.9763,,,,no,no chapter 99 figure; flagged on the codes alone
+37,PER,2023,1272,9145238178,8734908621,1.0470,,,,no,no chapter 99 figure; flagged on the codes alone
+38,SAU,2023,537,16302265593,15877024953,1.0268,,,,no,no chapter 99 figure; flagged on the codes alone
+39,BGD,2023,681,8583447243,8281521892,1.0365,,,,no,no chapter 99 figure; flagged on the codes alone
+40,ECU,2023,885,8897270753,8600410182,1.0345,,,,no,no chapter 99 figure; flagged on the codes alone
+41,ARG,2023,1130,6560138107,6438256099,1.0189,,,,no,no chapter 99 figure; flagged on the codes alone
+42,CZE,2023,2144,7332470522,7496655051,0.9781,,,,no,no chapter 99 figure; flagged on the codes alone
+43,FIN,2023,1649,7490864960,7372709486,1.0160,,,,no,no chapter 99 figure; flagged on the codes alone
+44,ARE,2023,1330,5548632788,6578569462,0.8434,,,,yes,no chapter 99 figure; flagged on the codes alone
+45,DOM,2023,1259,6955221798,7058740964,0.9853,,,,no,no chapter 99 figure; flagged on the codes alone
+46,NOR,2023,1419,6022814746,6118134780,0.9844,,,,no,no chapter 99 figure; flagged on the codes alone
+47,SVK,2023,1232,8367102539,8313960553,1.0064,,,,no,no chapter 99 figure; flagged on the codes alone
+48,PRT,2023,1965,6605822350,6507364547,1.0151,,,,no,no chapter 99 figure; flagged on the codes alone
+49,IRQ,2023,109,8921971355,8495337744,1.0502,,,,yes,no chapter 99 figure; flagged on the codes alone
+50,NZL,2023,1472,5402468883,5550540910,0.9733,,,,no,no chapter 99 figure; flagged on the codes alone
+51,HND,2023,649,5772712686,5564171869,1.0375,,,,no,no chapter 99 figure; flagged on the codes alone
+52,PAK,2023,1251,5130108519,4887216093,1.0497,,,,no,no chapter 99 figure; flagged on the codes alone
+53,GTM,2023,833,5242215982,4839763875,1.0832,,,,yes,no chapter 99 figure; flagged on the codes alone
+54,HKG,2023,1947,2319020708,4183699878,0.5543,,,,yes,no chapter 99 figure; flagged on the codes alone
+55,GUY,2023,198,3245335452,3271894369,0.9919,,,,no,no chapter 99 figure; flagged on the codes alone
+56,NGA,2023,436,5817892447,5696147925,1.0214,,,,no,no chapter 99 figure; flagged on the codes alone
+57,NIC,2023,411,4882038236,4744419458,1.0290,,,,no,no chapter 99 figure; flagged on the codes alone
+58,KAZ,2023,264,2296486930,2233442078,1.0282,,,,no,no chapter 99 figure; flagged on the codes alone
+59,ROU,2023,1385,4010884498,3998905511,1.0030,,,,no,no chapter 99 figure; flagged on the codes alone
+60,RUS,2023,605,4872581814,4565767899,1.0672,,,,yes,no chapter 99 figure; flagged on the codes alone
+61,VEN,2023,270,3813353324,3593645785,1.0611,,,,yes,no chapter 99 figure; flagged on the codes alone
+62,SVN,2023,1224,3929308520,3909304661,1.0051,,,,no,no chapter 99 figure; flagged on the codes alone
+63,LKA,2023,751,2944785760,2843054964,1.0358,,,,no,no chapter 99 figure; flagged on the codes alone
+64,JOR,2023,584,2935941173,2914505965,1.0074,,,,no,no chapter 99 figure; flagged on the codes alone
+65,EGY,2023,913,2486069122,2390733256,1.0399,,,,no,no chapter 99 figure; flagged on the codes alone
+66,TTO,2023,323,3259781049,3158588884,1.0320,,,,no,no chapter 99 figure; flagged on the codes alone
+67,BHS,2023,162,898485707,1825256696,0.4923,,,,yes,no chapter 99 figure; flagged on the codes alone
+68,SLV,2023,673,2385810849,2455378477,0.9717,,,,no,no chapter 99 figure; flagged on the codes alone
+69,GRC,2023,1352,2127203978,2057099883,1.0341,,,,no,no chapter 99 figure; flagged on the codes alone
+70,DZA,2023,83,3139910744,3043448004,1.0317,,,,no,no chapter 99 figure; flagged on the codes alone
+71,LAO,2023,174,306122501,305439399,1.0022,,,,no,no chapter 99 figure; flagged on the codes alone
+72,QAT,2023,156,2047090132,2047567845,0.9998,,,,no,no chapter 99 figure; flagged on the codes alone
+73,COD,2023,69,277143129,275143757,1.0073,,,,no,no chapter 99 figure; flagged on the codes alone
+74,CIV,2023,120,996834640,948291764,1.0512,,,,yes,no chapter 99 figure; flagged on the codes alone
+75,LTU,2023,1216,2164789562,2108819277,1.0265,,,,no,no chapter 99 figure; flagged on the codes alone
+76,MAR,2023,864,1671813286,1697003721,0.9852,,,,no,no chapter 99 figure; flagged on the codes alone
+77,URY,2023,402,884259847,874541843,1.0111,,,,no,no chapter 99 figure; flagged on the codes alone
+78,BGR,2023,1316,1525905155,1571606046,0.9709,,,,no,no chapter 99 figure; flagged on the codes alone
+80,KWT,2023,136,1689586337,1718223684,0.9833,,,,no,no chapter 99 figure; flagged on the codes alone
+81,LBY,2023,13,1568119718,1536174943,1.0208,,,,no,no chapter 99 figure; flagged on the codes alone
+83,GHA,2023,369,1728863747,1672063493,1.0340,,,,no,no chapter 99 figure; flagged on the codes alone
+84,OMN,2023,193,1646925638,1650969607,0.9976,,,,no,no chapter 99 figure; flagged on the codes alone
+87,TUN,2023,705,873710828,861408958,1.0143,,,,no,no chapter 99 figure; flagged on the codes alone
+89,LUX,2023,500,608171826,690129448,0.8812,,,,yes,no chapter 99 figure; flagged on the codes alone
+90,HRV,2023,834,918584180,901204195,1.0193,,,,no,no chapter 99 figure; flagged on the codes alone
+91,SRB,2023,869,853200659,731262705,1.1667,,,,yes,no chapter 99 figure; flagged on the codes alone
+98,LVA,2023,909,633049482,620488506,1.0202,,,,no,no chapter 99 figure; flagged on the codes alone
+99,GAB,2023,66,83751340,80256290,1.0435,,,,no,no chapter 99 figure; flagged on the codes alone
+103,JAM,2023,294,384702264,389637919,0.9873,,,,no,no chapter 99 figure; flagged on the codes alone
+116,MUS,2023,264,292342470,286920309,1.0189,,,,no,no chapter 99 figure; flagged on the codes alone
+122,NPL,2023,425,139903353,134561236,1.0397,,,,no,no chapter 99 figure; flagged on the codes alone
+131,ZWE,2023,96,118586730,114929062,1.0318,,,,no,no chapter 99 figure; flagged on the codes alone
+136,ARM,2023,369,133895674,132634755,1.0095,,,,no,no chapter 99 figure; flagged on the codes alone
+162,TCD,2023,14,86322729,84297524,1.0240,,,,no,no chapter 99 figure; flagged on the codes alone
+166,ATG,2023,65,10872373,12971620,0.8382,,,,yes,no chapter 99 figure; flagged on the codes alone
+170,GIN,2023,116,12935647,13273426,0.9746,,,,no,no chapter 99 figure; flagged on the codes alone
+189,CAF,2023,25,1987938,2087836,0.9522,,,,no,no chapter 99 figure; flagged on the codes alone
+193,SOM,2023,17,1537330,3179525,0.4835,,,,yes,no chapter 99 figure; flagged on the codes alone
+,ATF,2023,14,4554975,,,,,,,the IMF has no figure for 2023

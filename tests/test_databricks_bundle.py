@@ -111,5 +111,35 @@ def test_an_entry_point_runs_as_a_plain_script_in_local_mode(tmp_path):
     done = subprocess.run([sys.executable, str(ROOT / "spark" / "jobs" / "unit_values.py"), "--base", str(tmp_path)],
                           cwd=tmp_path, env=env, capture_output=True, text=True, timeout=600)
     assert done.returncode == 0, done.stderr[-2000:]
-    assert "14567 with an AVE" in done.stdout
+    assert "23106 with an AVE" in done.stdout
     assert filecmp.cmp(tmp_path / "comtrade" / "unit_values.csv", DATA / "comtrade" / "unit_values.csv", shallow=False)
+
+
+def smaller_partners():
+    """The 194 partners of data/comtrade/partner_codes.csv outside the 40 largest by 2025 US imports (the IMF's
+    figures; a partner without one counts as smaller), as the Airflow run of every partner fetched them."""
+    import csv
+    with (DATA / "imf" / "us_imports.csv").open(newline="", encoding="utf-8") as handle:
+        figures = [r for r in csv.DictReader(handle) if r["year"] == "2025" and r["partner"] != "WLD"]
+    largest = {r["partner"] for r in sorted(figures, key=lambda r: -int(r["imports_usd"]))[:40]}
+    with (DATA / "comtrade" / "partner_codes.csv").open(newline="", encoding="utf-8") as handle:
+        return [r["iso3"] for r in csv.DictReader(handle) if r["iso3"] not in largest]
+
+
+def test_the_job_parameter_takes_the_list_of_the_194_smaller_partners_unchanged(tmp_path):
+    """The list of the run of every partner, 194 codes joined by commas (194 x 3 letters + 193 commas = 775
+    characters), put where Databricks puts the parameter, reaches every task as the same 194 partners, and the
+    jobs then read exactly the files of those of them that are stored."""
+    from tariffatlas.spark import arguments, partner_files
+    smaller = smaller_partners()
+    value = ",".join(smaller)
+    assert len(smaller) == 194 and len(value) == 775
+    _, jobs = bundle()
+    job, _ = jobs["trade_by_code"]
+    for task in job["tasks"]:
+        argv = [a.replace("{{job.parameters.partners}}", value) for a in task["spark_python_task"]["parameters"]]
+        assert argv[-1] == value
+        base, chosen = arguments([a.replace("${var.base_path}", str(tmp_path)) for a in argv])
+        assert base == tmp_path and chosen == sorted(smaller)
+    stored = partner_files(DATA / "comtrade" / "partners", sorted(smaller))
+    assert {p.stem for p in stored} == {p.stem for p in partner_files(DATA / "comtrade" / "partners")} & set(smaller)

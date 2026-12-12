@@ -4,6 +4,14 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The 59 partners with trade that the run over every partner brought in are merged: US imports by
+  code now cover 99 partners (139,555 codes, was 100,922 for 40), gaps.csv lists 134 partners (133 refused by Comtrade,
+  the US Virgin Islands without a code) and the coverage report 99, 19 of them flagged. The Spark jobs write covered
+  shares for 81 partners (1,267 rows), ordinary rates for 99 (1,500 rows) and 33,558 unit values (23,106 with an AVE),
+  and the history and the Tableau extract carry the new partners. The every-origin model against the 2024 to 2025
+  record: rank correlation -0.143 (p = 0.28, was +0.219) and 30 of 58 directions right (was 36): the lists take out
+  most of the oil of Venezuela, Guyana, Nigeria and Iraq, so the model now has them doing better than all imports, and
+  they did worse.
 - A shipment can bear the arrival fees of a barge or bulk carrier from Canada or Mexico (`barge`, or `lakes barge`
   on the Great Lakes or Cascadia), which pays CBP $152.15 an arrival up to $2,074.83 a year instead of a ship's
   $604.47, and of a private vessel or aircraft, which pays CBP $38.04 once a calendar year. A new choice, "Arrival

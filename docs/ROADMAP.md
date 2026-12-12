@@ -8,10 +8,9 @@ its tests and its part of HOW_IT_WORKS.md.
   conditional trade as meeting the condition, and the claims of 2026 once Census publishes them as monthly files.
   The share of a group's trade off the unconditional lists of note 52, rather than of the whole group, needs those
   lists in dbt.
-- The rest of the trade DAG's run: US imports by code from the 194 partners outside the 40 largest (each below
-  $9.0 billion of US imports in 2025), then the Spark job, so that their scenarios and diversion pages use the
-  exemption lists too. The 40 largest took 1 hour 24 minutes with one stretch of refusals; the rest is at least
-  194 x 13 = 2,522 calls. Comtrade's chapter 99 ("commodities not specified") per partner, so that `coverage_report.csv` can
+- The rest of the trade DAG's run: US imports by code from the 133 partners Comtrade refused (gaps.csv), then the
+  Spark jobs, so that their scenarios and diversion pages use the exemption lists too. The 40 largest took 1 hour 24
+  minutes with one stretch of refusals; the run over every partner brought in 60 more before the refusals stopped it. Comtrade's chapter 99 ("commodities not specified") per partner, so that `coverage_report.csv` can
   say how much of each gap it explains rather than only flag it.
 - The annexes of long Federal Register documents, now cut at 24,000 characters.
 - Bound rates by the 16 WITS product groups and a trade-weighted bound average. The public source gives simple

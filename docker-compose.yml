@@ -34,11 +34,14 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     environment:
-      # Blank keeps the DAG's own values: 5 s between calls, 6 retries waiting 120 s doubling to 1,800 s.
-      TRADE_PAUSE: ${TRADE_PAUSE:-}
-      TRADE_RETRIES: ${TRADE_RETRIES:-}
-      TRADE_RETRY_DELAY: ${TRADE_RETRY_DELAY:-}
-      TRADE_MAX_RETRY_DELAY: ${TRADE_MAX_RETRY_DELAY:-}
+      # Tuned for an unattended run of every partner (the DAG's own values, for a short run, are 5 s between calls
+      # and 6 retries waiting 120 s doubling to 1,800 s, 90 minutes in all): 8 s between calls, and 10 retries
+      # waiting 5, 10, 20, 40 and then 60 minutes six times, 7 hours 15 minutes in all, so that a partner outlasts
+      # several of the preview's stretches of HTTP 403 rather than one. Set any of them to override.
+      TRADE_PAUSE: ${TRADE_PAUSE:-8}
+      TRADE_RETRIES: ${TRADE_RETRIES:-10}
+      TRADE_RETRY_DELAY: ${TRADE_RETRY_DELAY:-300}
+      TRADE_MAX_RETRY_DELAY: ${TRADE_MAX_RETRY_DELAY:-3600}
       # Blank fetches every partner; CAN,MEX fetches only those (the merge keeps the stored files of the others);
       # TRADE_TOP_N=40 the 40 largest by 2025 US imports. Either way the largest partner goes first.
       TRADE_PARTNERS: ${TRADE_PARTNERS:-}

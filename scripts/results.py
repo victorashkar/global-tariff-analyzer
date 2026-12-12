@@ -279,12 +279,12 @@ def own_rate(own):
 
 
 def new_partners_section(store):
-    """The partners that came in with the run of the 40 largest: how much of their IMF total the codes cover,
+    """The partners that came in with the runs of the trade DAG: how much of their IMF total the codes cover,
     the share of their trade the country-wide duty reaches, their scenario with and without it, and the
     ordinary rate on their own goods against the all-origin average, split into the mix of groups and the mix
     inside groups."""
     import csv
-    print("7. Partners that left the coverage assumption with the run of the 40 largest (UN Comtrade 2023)")
+    print("7. Partners that left the coverage assumption with the runs of the trade DAG (UN Comtrade 2023)")
     with (DATA / "comtrade" / "coverage_report.csv").open(newline="", encoding="utf-8") as handle:
         report = {r["partner"]: r for r in csv.DictReader(handle)}
     world = store.table(analysis.US, analysis.WORLD)

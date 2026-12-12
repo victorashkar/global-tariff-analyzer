@@ -271,3 +271,20 @@ def test_the_job_cluster_is_sized_by_variables_with_the_bundles_defaults():
         assert TF["variable"][variable]["default"] == main["variables"][bundle_variable]["default"], attribute
     assert TF["variable"]["databricks_base_path"]["default"] == main["variables"]["base_path"]["default"]
     assert TF["output"]["bundle_vars"]["value"]["num_workers"] == "${var.databricks_num_workers}"
+
+
+def test_the_terraform_job_takes_the_list_of_the_194_smaller_partners_unchanged():
+    """The Terraform twin of the bundle's job: its `partners` parameter has no validation or default that could cut
+    a long list, and each task passes it on as the bundle does, so the 775-character list of the 194 smaller
+    partners reaches every task as the same 194 codes (tests/test_databricks_bundle.py works the list out)."""
+    from tariffatlas.spark import arguments
+    from tests.test_databricks_bundle import smaller_partners
+    job = resources("databricks_job")["trade_by_code"]
+    (parameter,) = job["parameter"]
+    assert set(parameter) == {"name", "default"} and parameter["default"] == ""
+    value = ",".join(smaller_partners())
+    for task in job["task"]:
+        (python,) = task["spark_python_task"]
+        argv = [a.replace("{{job.parameters.partners}}", value).replace("${var.databricks_base_path}", "/v")
+                for a in python["parameters"]]
+        assert arguments(argv)[1] == sorted(smaller_partners())

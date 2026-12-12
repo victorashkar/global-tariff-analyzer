@@ -58,3 +58,31 @@ def test_a_code_without_weight_or_unit_keeps_them_unknown():
     answer["data"] = [dict(answer["data"][0], netWgt=None, qty=None, qtyUnitCode=None)]
     assert comtrade.records(json.dumps(answer))[0] == {"hs6": "010121", "value_usd": 3798129.0, "net_wgt_kg": None,
                                                         "qty": None, "qty_unit_code": -1}
+
+
+# tests/data/comtrade_chapter99_answer.json is a real answer, unchanged: US imports from Singapore (702) in 2023
+# under Comtrade's chapter 99, "commodities not specified according to kind". Its one row reads primaryValue
+# 6702042016.0, cmdCode "99", customsCode C00, motCode 0, partner2Code 0.
+CHAPTER99 = Path(__file__).resolve().parent / "data" / "comtrade_chapter99_answer.json"
+
+
+def test_the_chapter_99_answer_gives_its_total_in_dollars():
+    assert comtrade.chapter_total(CHAPTER99.read_text()) == 6702042016.0
+
+
+def test_no_row_for_chapter_99_is_no_such_trade_and_a_breakdown_is_not_added():
+    answer = json.loads(CHAPTER99.read_text())
+    answer["data"].append(dict(answer["data"][0], motCode=2100, primaryValue=1.0))
+    assert comtrade.chapter_total(json.dumps(answer)) == 6702042016.0
+    assert comtrade.chapter_total('{"elapsedTime": "0.01 secs", "count": 0, "data": [], "error": ""}') == 0.0
+    with pytest.raises(http.FetchError):
+        comtrade.chapter_total('{"statusCode": 403, "message": "Out of call volume quota."}')
+
+
+def test_chapter_99_is_one_cached_call_per_partner(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(http, "get_text", lambda address, **kw: calls.append(address) or CHAPTER99.read_text())
+    for _ in range(2):
+        assert comtrade.fetch_unspecified(702, 2023, pause=0, cache=tmp_path) == 6702042016.0
+    assert calls == ["https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=842&period=2023"
+                     "&partnerCode=702&flowCode=M&cmdCode=99"]

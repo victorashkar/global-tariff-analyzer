@@ -7,6 +7,8 @@ steps that know nothing of any scheduler:
     fetch_partner   one partner: its CSV under data/comtrade/partners/, or a note saying why not
     merge           every partner CSV into data/comtrade/us_imports_hs6.csv, the others into gaps.csv
     record_manifest the manifest entry: partners asked, partners got, gaps with their reasons
+    fetch_chapter99 each partner's total in Comtrade's chapter 99 (goods not specified), one call each
+    coverage_report each partner's codes against its IMF total, and how much of the gap chapter 99 explains
 
 airflow/dags/refresh_trade.py runs fetch_partner as one Airflow task per partner, so a refused partner is
 retried on its own with a growing wait while the others go on. scripts/refresh.py runs the same steps in
@@ -43,7 +45,14 @@ RANK_YEAR = 2025
 # A partner's Comtrade codes are checked against its IMF total of the same year; a share further than this from
 # 1 is flagged in coverage_report.csv.
 TOLERANCE = 0.05
-REPORT_FIELDS = ["rank", "partner", "year", "codes", "comtrade_usd", "imf_usd", "share", "flagged", "note"]
+# The report's columns. `share` is the codes alone over the IMF total; chapter99_usd is what Comtrade puts in its
+# chapter 99 ("commodities not specified according to kind") for the partner, which no code of chapters 1 to 97 asks
+# for; chapter99_share_of_gap is the part of the shortfall (IMF total minus the codes) that chapter 99 accounts for,
+# at most all of it; share_with_chapter99 is the codes and chapter 99 together over the IMF total, and `flagged`
+# is set on that, so only the part chapter 99 does not explain is flagged.
+REPORT_FIELDS = ["rank", "partner", "year", "codes", "comtrade_usd", "imf_usd", "share", "chapter99_usd",
+                 "chapter99_share_of_gap", "share_with_chapter99", "flagged", "note"]
+CHAPTER99_FIELDS = ["partner", "partner_code", "year", "chapter99_usd", "reason"]
 
 
 class Refused(http.FetchError):
@@ -133,32 +142,102 @@ def choose(asked, imports, environ):
     return [p for p in order if p[0] in first | named]
 
 
+def chapter99_path(data):
+    return data / "comtrade" / "chapter99.csv"
+
+
+def fetch_chapter99(data, asked, year=YEAR, cache=None, pause=PAUSE, log=print):
+    """Ask Comtrade for each partner's chapter 99 total, one call a partner, and write data/comtrade/chapter99.csv;
+    return its rows. `asked` is [(iso3, code)], in the order to ask (largest first).
+
+    A refusal stops the loop at once: the file is written with the partners got so far, the refused one with the
+    refusal as its reason and the rest "not fetched yet", and Refused is raised so that the caller (Airflow or
+    with_retries) tries again later. The answers already got are in `cache`, so the next try asks only from the
+    refused partner on. A partner without a code, or an answer that waiting will not change, gets its reason and
+    the loop goes on."""
+    out, refused = [], None
+    for iso3, code in asked:
+        row = {"partner": iso3, "partner_code": code or "", "year": year, "chapter99_usd": "", "reason": ""}
+        out.append(row)
+        if refused is not None:
+            row["reason"] = "not fetched yet"
+            continue
+        if code is None:
+            row["reason"] = "Comtrade's reference list has no current partner code for %s" % iso3
+            continue
+        try:
+            row["chapter99_usd"] = "%.0f" % comtrade.fetch_unspecified(code, year, pause=pause, log=log, cache=cache)
+        except http.FetchError as exc:
+            row["reason"] = str(exc)
+            if is_throttle(str(exc)):
+                refused = Refused(str(exc))
+    _write(chapter99_path(data), out, CHAPTER99_FIELDS)
+    if refused is not None:
+        raise refused
+    return out
+
+
+def chapter99(data, year=YEAR):
+    """{iso3: chapter 99 dollars} of chapter99.csv for `year`, the partners with an answer only."""
+    path = chapter99_path(data)
+    return {r["partner"]: float(r["chapter99_usd"]) for r in (_read(path) if path.exists() else [])
+            if int(r["year"]) == year and r["chapter99_usd"] != ""}
+
+
+def gap_explained(codes_usd, imf_usd, chapter99_usd, tolerance=TOLERANCE):
+    """(chapter 99's share of the gap or None, codes and chapter 99 over the IMF total, flagged) for one partner.
+
+    The gap is the IMF total minus the codes. Chapter 99 accounts for min(chapter 99, gap) / gap of it; where the
+    codes already reach the IMF total there is no gap to explain (None). The flag is on what is left once chapter
+    99 is added: (codes + chapter 99) / IMF total further than `tolerance` from 1."""
+    gap = imf_usd - codes_usd
+    part = min(chapter99_usd, gap) / gap if gap > 0 else None
+    whole = (codes_usd + chapter99_usd) / imf_usd
+    return part, whole, abs(whole - 1) > tolerance
+
+
 def coverage_report(data, year=YEAR, rank_year=RANK_YEAR, tolerance=TOLERANCE):
     """Write data/comtrade/coverage_report.csv and return its rows: for each partner in us_imports_hs6.csv, the
     dollars its Comtrade codes add up to over the IMF's figure for US imports from it in the same year.
 
     The codes asked are the 6-digit codes of HTS chapters 1 to 97, so goods entered under chapter 98 (US goods
-    returned, repairs) are not among them, and a share below 1 is expected where they are large. A share further
-    than `tolerance` from 1 is flagged. Rows are in the order of the partners' imports in `rank_year`, and `rank`
-    is the partner's place among every IMF partner that year (blank without a figure)."""
+    returned, repairs) are not among them; Comtrade has them in its chapter 99, read from chapter99.csv. The share
+    of the gap chapter 99 explains is given (gap_explained), and a partner is flagged when the codes and chapter
+    99 together are further than `tolerance` from the IMF total; without a chapter 99 figure, when the codes alone
+    are, with a note saying so. Rows are in the order of the partners' imports in `rank_year`, and `rank` is the
+    partner's place among every IMF partner that year (blank without a figure)."""
     trade, codes = {}, {}
     path = data / "comtrade" / "us_imports_hs6.csv"
     for r in (_read(path) if path.exists() else []):
         if int(r["year"]) == year:
             trade[r["partner"]] = trade.get(r["partner"], 0.0) + float(r["value_usd"])
             codes[r["partner"]] = codes.get(r["partner"], 0) + 1
-    imf, ranking = recorded(data, year), recorded(data, rank_year)
+    imf, ranking, unspecified = recorded(data, year), recorded(data, rank_year), chapter99(data, year)
     order = [iso3 for iso3, _ in ranked([(p, None) for p in trade], ranking)]
     place = {iso3: n + 1 for n, (iso3, _) in enumerate(ranked([(p, None) for p in ranking], ranking))}
     out = []
     for iso3 in order:
-        total = imf.get(iso3)
+        total, extra = imf.get(iso3), unspecified.get(iso3)
         share = trade[iso3] / total if total else None
-        out.append({"rank": place.get(iso3, ""), "partner": iso3, "year": year, "codes": codes[iso3],
-                    "comtrade_usd": "%.0f" % trade[iso3], "imf_usd": "%.0f" % total if total else "",
-                    "share": "%.4f" % share if share is not None else "",
-                    "flagged": "" if share is None else "yes" if abs(share - 1) > tolerance else "no",
-                    "note": "" if share is not None else "the IMF has no figure for %d" % year})
+        row = {"rank": place.get(iso3, ""), "partner": iso3, "year": year, "codes": codes[iso3],
+               "comtrade_usd": "%.0f" % trade[iso3], "imf_usd": "%.0f" % total if total else "",
+               "share": "%.4f" % share if share is not None else "",
+               "chapter99_usd": "%.0f" % extra if extra is not None else "", "chapter99_share_of_gap": "",
+               "share_with_chapter99": "", "flagged": "", "note": ""}
+        notes = []
+        if share is None:
+            notes.append("the IMF has no figure for %d" % year)
+        elif extra is None:
+            row["flagged"] = "yes" if abs(share - 1) > tolerance else "no"
+            notes.append("no chapter 99 figure; flagged on the codes alone")
+        else:
+            part, whole, flagged = gap_explained(trade[iso3], total, extra, tolerance)
+            row.update(chapter99_share_of_gap="%.4f" % part if part is not None else "",
+                       share_with_chapter99="%.4f" % whole, flagged="yes" if flagged else "no")
+            if part is None:
+                notes.append("the codes already reach the IMF total")
+        row["note"] = "; ".join(notes)
+        out.append(row)
     _write(data / "comtrade" / "coverage_report.csv", out, REPORT_FIELDS)
     return out
 
@@ -270,8 +349,20 @@ def refresh(data, cache=None, year=YEAR, only=None, sleep=time.sleep, pause=PAUS
             log("  %s left out: %s" % (iso3, exc))
     rows, got, gaps = merge(data, asked, year)
     entry = record_manifest(data, asked, got, gaps, rows, len(codes), year)
+    try:
+        with_retries(lambda: fetch_chapter99(data, got_in_order(asked, got, data=data), year, cache, pause, log),
+                     retries, retry_delay, max_retry_delay, sleep=sleep, log=log)
+    except http.FetchError as exc:
+        log("  chapter 99 incomplete: %s" % exc)
     coverage_report(data, year)
     return entry
+
+
+def got_in_order(asked, got, imports=None, data=None):
+    """The partners of `asked` ([(iso3, code)]) that are in `got`, largest US imports first (`imports`, or the
+    IMF figures of RANK_YEAR in `data`)."""
+    imports = imports if imports is not None else recorded(data, RANK_YEAR) if data is not None else {}
+    return [p for p in ranked(asked, imports) if p[0] in set(got)]
 
 
 def _amount(value):
