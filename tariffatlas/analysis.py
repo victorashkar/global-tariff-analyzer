@@ -88,11 +88,23 @@ def code_coverage(store, iso3, heading):
             for group, row in store.covered_shares(iso3, heading["htsno"]).items()}
 
 
+# The window of months the country page reads the USMCA claimed share over (the dbt mart
+# usmca_claimed_share_recent): one full year, the latest 12 months held. Claims have moved a lot since 2025
+# (Canada's fell from 84.4% of its trade in December 2025 to 69.4% in October 2026), so pooling every month gives
+# old months as much say as the latest; a full year still counts each calendar month once. The page also shows
+# the lost sales under every month pooled and under the weighted window, each with the share it used.
+SCENARIO_WINDOW = "latest 12 months"
+USMCA_WINDOWS = ("all months", "latest 12 months", "weighted")
+
+
 def usmca_scope(part, second):
-    """Which trade of the mart usmca_claimed_share the scenario's USMCA condition is read on: the trade off the
-    list when one product list is chosen (the country-wide duty reaches only the rest), else 'all'. With two lists
-    the rest is the trade off both, which the mart does not give; the whole group is used and the page says so."""
-    return part["heading"] if part and not second else "all"
+    """Which trade of the mart usmca_claimed_share_recent the scenario's USMCA condition is read on: the trade
+    the country-wide duty can reach and the condition can lift. With no product list, the trade off note 52's
+    unconditional lists (CLAIMS_OFF_LISTS: goods on them owe no country-wide duty, claimed or not); with one list,
+    the trade off that list; with two, the trade off both ('A+B', the lower heading first)."""
+    if part and second:
+        return "+".join(sorted((part["heading"], second["heading"])))
+    return part["heading"] if part else CLAIMS_OFF_LISTS
 
 
 def with_claims(cover, claims, scope):
@@ -108,10 +120,35 @@ def with_claims(cover, claims, scope):
     return out
 
 
+def usmca_windows(store, iso3, inbound, kind, points, excepted, cover, part, second, pair, scope):
+    """[{window, months, weighting, claimed_usd, imports_usd, share, lost_sales, used}] for each window of
+    USMCA_WINDOWS: the central lost sales of the import side with every group's claimed share read over that window
+    of months, on the same scope, and the share over the groups the scenario reaches with a claimed share (claimed
+    dollars over imports, both as the mart weighs them). used is true for SCENARIO_WINDOW, the one the page's
+    figures use. A window the mart has no row for is left out."""
+    out = []
+    for window in USMCA_WINDOWS:
+        claims = store.usmca_recent(iso3, scope, window)
+        if not claims:
+            continue
+        groups, _ = build_groups(inbound, kind, points, excepted, with_claims(cover, claims, scope), part, second,
+                                 pair)
+        rows = [claims[g["group"]] for g in groups if "claimed_share" in g]
+        claimed, imports = sum(r["claimed_usd"] for r in rows), sum(r["imports_usd"] for r in rows)
+        first = next(iter(claims.values()))
+        out.append({"window": window, "months": first["months"], "weighting": first["weighting"],
+                    "claimed_usd": claimed, "imports_usd": imports, "share": claimed / imports if imports else None,
+                    "lost_sales": impact.central(groups, import_ranges(groups))["lost_sales"],
+                    "used": window == SCENARIO_WINDOW})
+    return out
+
+
 def import_ranges(groups):
     """The assumptions of the import side: impact.US_IMPORTS, less condition_met when every group with code-level
-    shares has its own claimed share (Canada and Mexico), so that no range is drawn or shown for it."""
-    coded = [g for g in groups if "cover_high" in g]
+    shares has its own claimed share (Canada and Mexico), so that no range is drawn or shown for it. A group whose
+    covered share is the same whether or not the conditions are met (Fuels, which note 52's lists take whole) needs
+    none: the condition changes nothing there."""
+    coded = [g for g in groups if "cover_high" in g and g["cover_high"] != g["cover_low"]]
     if coded and all("claimed_share" in g for g in coded):
         return {k: r for k, r in impact.US_IMPORTS.items() if k != "condition_met"}
     return impact.US_IMPORTS
@@ -378,7 +415,8 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=
            "other_headings": [h for h in store.country_wide(iso3) if h is not heading],
            "retaliation": retaliation, "imports": None, "exports": None, "problems": [],
            "disclaimer": DISCLAIMER, "exposure_share_gdp": None, "lost_share_gdp": None,
-           "code_level": None, "coverage_basis": None, "rates_from": None, "usmca": None, "usmca_scope": None}
+           "code_level": None, "coverage_basis": None, "rates_from": None, "usmca": None, "usmca_scope": None,
+           "usmca_windows": None}
     if iso3 == US:
         out["problems"].append("The United States does not charge tariffs on itself.")
         return dict(out, industries=[])
@@ -389,10 +427,13 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=
         out.update(coverage_basis=listed_by, rates_from="WITS")
         cover = code_coverage(store, iso3, listed_by)
         out["code_level"] = next(iter(cover.values()))["code_year"] if cover else None
-        claims = store.usmca_claimed(iso3, usmca_scope(part, second))
+        scope = usmca_scope(part, second)
+        claims = store.usmca_recent(iso3, scope, SCENARIO_WINDOW)
         if cover and claims:
-            cover = with_claims(cover, claims, usmca_scope(part, second))
-            out.update(usmca=store.usmca_citation(), usmca_scope=usmca_scope(part, second))
+            out.update(usmca=store.usmca_citation(SCENARIO_WINDOW, iso3), usmca_scope=scope,
+                       usmca_windows=usmca_windows(store, iso3, inbound, kind, points, excepted_groups(heading),
+                                                   cover, part, second, pair, scope))
+            cover = with_claims(cover, claims, scope)
         groups, skipped = build_groups(inbound, kind, points, excepted_groups(heading), cover, part, second, pair)
         out["imports"] = dict(run(groups, import_ranges(groups), draws), skipped=skipped,
                               citation=store.citation(inbound))

@@ -86,6 +86,7 @@ class Store:
         self.list_coverage, self.list_coverage_date = self._load_list_coverage(data)
         self.list_overlaps = self._load_list_overlaps(data)
         self.usmca_claims, self.usmca_claims_date = self._load_usmca_claims(data)
+        self.usmca_windows = self._load_usmca_windows(data)
         self.ordinary = defaultdict(dict)
         rates = data / "comtrade" / "ordinary_rates.csv"
         for row in _csv(rates) if rates.exists() else []:
@@ -162,6 +163,27 @@ class Store:
                 out[r["partner"]][r["scope"]][r["product_group"]] = dict(
                     r, codes_claimed=int(r["codes_claimed"]), codes=int(r["codes"]), **{f: float(r[f]) for f in money})
         return out, newest
+
+    @staticmethod
+    def _load_usmca_windows(data):
+        """{partner: {window: {scope: {product group: row}}}} of the newest date in
+        data/history/usmca_claimed_share_recent.csv, the dbt mart of the USMCA claimed share by window of months
+        ('all months', 'latest 12 months', 'weighted'); {} without it."""
+        path = data / "history" / "usmca_claimed_share_recent.csv"
+        rows = _csv(path) if path.exists() else []
+        if not rows:
+            return {}
+        newest = max(r["as_of"] for r in rows)
+        money = ("imports_usd", "claimed_usd", "claimed_dutiable_usd", "program_free_usd", "dutiable_usd",
+                 "claimed_share", "program_free_share")
+        shares = ("min_month_share", "max_month_share", "latest_month_share")
+        out = defaultdict(lambda: defaultdict(lambda: defaultdict(dict)))
+        for r in rows:
+            if r["as_of"] == newest:
+                out[r["partner"]][r["window_name"]][r["scope"]][r["product_group"]] = dict(
+                    r, months_taken=int(r["months_taken"]), **{f: float(r[f]) for f in money},
+                    **{f: float(r[f]) if r[f] else None for f in shares})
+        return out
 
     @staticmethod
     def _load_list_overlaps(data):
@@ -383,15 +405,35 @@ class Store:
         heading, the trade off that list. {} for another partner, or a scope the mart has no row for."""
         return self.usmca_claims.get(iso3, {}).get(scope, {})
 
-    def usmca_citation(self):
+    def usmca_recent(self, iso3, scope, window):
+        """{product group: row} of the mart usmca_claimed_share_recent for one partner, scope and window of months
+        ('all months', 'latest 12 months', 'weighted'); each row has the columns of usmca_claimed (the dollars are
+        weighted sums in 'weighted') and months, weighting, months_taken, min_month_share, max_month_share and
+        latest_month_share. scope is 'all', 'note52', a list heading or two headings joined by '+' (the lower
+        first): the trade off both. {} for another partner, scope or window."""
+        return self.usmca_windows.get(iso3, {}).get(window, {}).get(scope, {})
+
+    def usmca_citation(self, window=None, iso3=None):
+        """The source of the claimed shares (the pooled mart usmca_claimed_share); with a window of
+        usmca_claimed_share_recent and a partner, that window's months, weighting and file."""
         entry = self.manifest.get("census", {})
-        return {"source": "US Census Bureau, US imports for consumption by HTS code, special program claimed and rate "
+        out = {"source": "US Census Bureau, US imports for consumption by HTS code, special program claimed and rate "
                           "provision (monthly U.S. Imports of Merchandise files), added up by WITS product group by "
                           "the dbt mart usmca_claimed_share",
                 "url": entry.get("url", census.PAGE), "period": entry.get("months", ""),
                 "codes_url": census.CODES_PAGE, "programs_url": census.PROGRAMS_PAGE,
                 "as_of": self.usmca_claims_date or "", "retrieved": entry.get("retrieved", ""),
-                "note": census.USMCA_NOTE}
+                "note": census.USMCA_NOTE, "file": "data/history/usmca_claimed_share.csv",
+                "window": None, "weighting": None, "all_months": entry.get("months", "")}
+        if window is None:
+            return out
+        row = next((r for scopes in self.usmca_windows.get(iso3, {}).get(window, {}).values()
+                    for r in scopes.values()), None) if iso3 else None
+        if row is None:
+            return out
+        return dict(out, source=out["source"].replace("usmca_claimed_share", "usmca_claimed_share_recent"),
+                    period=row["months"], as_of=row["as_of"], file="data/history/usmca_claimed_share_recent.csv",
+                    window=window, weighting=row["weighting"])
 
     def ordinary_rates(self, iso3):
         """{product group: {year, imports_usd, ad_valorem_usd, other_usd, unmatched_usd, ad_valorem_lines,
