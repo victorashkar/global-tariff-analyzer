@@ -37,6 +37,24 @@
   "url": "https://www.census.gov/foreign-trade/data/IMDB.html",
   "year": 2025
  },
+ "census_units": {
+  "countries": 223,
+  "files": [
+   "data/census/imports_hts10_units.csv"
+  ],
+  "layout": "https://www.census.gov/foreign-trade/reference/products/layouts/imdb.html",
+  "licence": "US government work",
+  "monthly_files": [
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2512.ZIP"
+  ],
+  "months": "2025-01 to 2025-12",
+  "records": 21431,
+  "retrieved": "2026-12-11",
+  "source": "US Census Bureau, U.S. Imports of Merchandise (IMDB), imports for consumption by country and 10-digit HTS number with quantities 1 and 2 and their units",
+  "subheadings": 1236,
+  "url": "https://www.census.gov/foreign-trade/data/IMDB.html",
+  "year": 2025
+ },
  "chapters": {
   "files": [
    "data/hts/chapters.jsonl"

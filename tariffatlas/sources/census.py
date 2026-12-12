@@ -48,8 +48,8 @@ YEAR, EARLIER, LATER = 2025, 3, 12
 
 # Positions of IMP_DETL.TXT (record length 688), counted from 1 as the layout prints them.
 FIELDS = {"commodity": (1, 10), "cty_code": (11, 14), "cty_subco": (15, 16), "rate_prov": (21, 22),
-          "year": (23, 26), "month": (27, 28), "con_val_yr": (404, 418), "dut_val_yr": (419, 433),
-          "cal_dut_yr": (434, 448)}
+          "year": (23, 26), "month": (27, 28), "con_qy1_yr": (374, 388), "con_qy2_yr": (389, 403),
+          "con_val_yr": (404, 418), "dut_val_yr": (419, 433), "cal_dut_yr": (434, 448)}
 
 # Each rate provision code: its kind and Census's definition, quoted from CODES_PAGE. "program" marks the two
 # codes the issue took as preferential entries; both are free.
@@ -137,13 +137,7 @@ def fetch(year, month, cache):
 
 def detail_lines(archive):
     """The lines of IMP_DETL.TXT in a monthly zip (a path or a file object), one at a time, as text."""
-    with zipfile.ZipFile(archive) as zipped:
-        name = next((n for n in zipped.namelist() if n.upper() == DETAIL), None)
-        if name is None:
-            raise CensusError("the monthly file has no %s" % DETAIL)
-        with zipped.open(name) as handle:
-            for raw in handle:
-                yield raw.decode("latin-1").rstrip("\r\n")
+    return zipped_lines(archive, DETAIL)
 
 
 def field(line, name):
@@ -213,3 +207,101 @@ def period(later, earlier=None):
         rows.append(dict(partner=partner, hs6=hs6, program=claimed, rate_provision=provision,
                          kind=RATE_PROVISIONS[provision][0], **values))
     return rows
+
+
+# -- Quantities and units of quantity, by 10-digit line ---------------------------------------------------------
+#
+# Each line of IMP_DETL.TXT also gives the year-to-date quantity of the goods in up to two units (con_qy1_yr and
+# con_qy2_yr), and CONCORD.TXT, in the same zip, names those units for every 10-digit number (CONCORD_FIELDS, from
+# the layout Documentation/CONCORD.LAY): KG kilograms, NO number, DOZ dozens, L liters, PFL proof liters, BBL
+# barrels, and others. COUNTRY.TXT names each country code. `unit_lines` sums the lines of chosen 8-digit
+# subheadings over districts, programs and rate provisions to one row per country and 10-digit number, which
+# tariffatlas/spark/unit_values_hts8.py adds up to 8-digit subheadings to give each its own unit value. The year
+# stored is all of UNITS_YEAR: the December file's year to date.
+UNITS_YEAR, UNITS_MONTH = 2025, 12
+CONCORD = "CONCORD.TXT"
+COUNTRIES = "COUNTRY.TXT"
+CONCORD_FIELDS = {"commodity": (1, 10), "unit_qy1": (211, 213), "unit_qy2": (214, 216)}
+COUNTRY_FIELDS = {"cty_code": (1, 4), "cty_name": (12, 61)}
+UNIT_FIELDNAMES = ["partner", "year", "hts10", "unit1", "quantity1", "unit2", "quantity2", "value_usd"]
+
+# Census country names that are not written as data/countries.csv or Comtrade write them (Schedule C, COUNTRY.TXT),
+# with the ISO code of the same territory. Gaza and the West Bank are both PSE, so their lines are added up.
+CENSUS_NAMES = {
+    "ST PIERRE AND MIQUELON": "SPM", "TURKS AND CAICOS ISLANDS": "TCA", "CAYMAN ISLANDS": "CYM",
+    "DOMINICAN REPUBLIC": "DOM", "BRITISH VIRGIN ISLANDS": "VGB", "ST KITTS AND NEVIS": "KNA", "ST LUCIA": "LCA",
+    "ST VINCENT AND THE GRENADINES": "VCT", "CURACAO": "CUW", "FALKLAND ISLANDS (ISLAS MALVINAS)": "FLK",
+    "FAROE ISLANDS": "FRO", "CZECH REPUBLIC": "CZE", "VATICAN CITY": "VAT", "BOSNIA AND HERZEGOVINA": "BIH",
+    "GAZA STRIP ADMINISTERED BY ISRAEL": "PSE", "WEST BANK ADMINISTERED BY ISRAEL": "PSE", "BURMA": "MMR",
+    "MACAU": "MAC", "KOREA, NORTH": "PRK", "KOREA, SOUTH": "KOR", "HEARD AND MCDONALD ISLANDS": "HMD",
+    "COOK ISLANDS": "COK", "SOLOMON ISLANDS": "SLB", "PITCAIRN ISLANDS": "PCN", "WALLIS AND FUTUNA": "WLF",
+    "MARSHALL ISLANDS": "MHL", "COTE D'IVOIRE": "CIV", "CENTRAL AFRICAN REPUBLIC": "CAF", "ST HELENA": "SHN",
+    "DEMOCRATIC REPUBLIC OF THE CONGO": "COD", "BRITISH INDIAN OCEAN TERRITORIES": "IOT",
+    "FRENCH SOUTHERN AND ANTARCTIC LANDS": "ATF", "NORTHERN MARIANA ISLANDS": "MNP"}
+
+
+def zipped_lines(archive, wanted):
+    """The lines of one text file of a monthly zip (its name in any case), one at a time."""
+    with zipfile.ZipFile(archive) as zipped:
+        name = next((n for n in zipped.namelist() if n.upper() == wanted), None)
+        if name is None:
+            raise CensusError("the monthly file has no %s" % wanted)
+        with zipped.open(name) as handle:
+            for raw in handle:
+                yield raw.decode("latin-1").rstrip("\r\n")
+
+
+def _cut(line, fields, name):
+    first, last = fields[name]
+    return line[first - 1:last].strip()
+
+
+def concordance(lines):
+    """{10-digit number: (unit of quantity 1, unit of quantity 2)} from CONCORD.TXT; '' where there is none."""
+    out = {}
+    for line in lines:
+        code = _cut(line, CONCORD_FIELDS, "commodity")
+        if len(code) == 10 and code.isdigit():
+            out[code] = (_cut(line, CONCORD_FIELDS, "unit_qy1"), _cut(line, CONCORD_FIELDS, "unit_qy2"))
+    return out
+
+
+def country_codes(lines, names):
+    """{Census country code: ISO3} from COUNTRY.TXT, by the name: `names` ({upper-case name: iso3}, from
+    data/countries.csv and Comtrade's partner list), then CENSUS_NAMES. A country found in neither is left out."""
+    out = {}
+    for line in lines:
+        code, name = _cut(line, COUNTRY_FIELDS, "cty_code"), _cut(line, COUNTRY_FIELDS, "cty_name")
+        iso3 = names.get(name) or CENSUS_NAMES.get(name)
+        if code.isdigit() and iso3:
+            out[code] = iso3
+    return out
+
+
+def unit_lines(lines, units, countries, subheadings, year=UNITS_YEAR, month=UNITS_MONTH):
+    """[row of UNIT_FIELDNAMES]: the year-to-date value and quantities of every 10-digit line whose 8-digit
+    subheading is in `subheadings`, from each country of `countries` ({Census code: iso3}), added up over districts,
+    programs and rate provisions. `units` is concordance(); a line of another year or month, a short line, or a
+    number the concordance does not name raises CensusError. Sorted by partner and number."""
+    sums = {}
+    for number, line in enumerate(lines, 1):
+        if not line.strip() or line[:8] not in subheadings:
+            continue
+        iso3 = countries.get(field(line, "cty_code"))
+        if iso3 is None:
+            continue
+        if len(line) < FIELDS["con_val_yr"][1]:
+            raise CensusError("line %d of %s has %d characters, fewer than the layout" % (number, DETAIL, len(line)))
+        if (int(field(line, "year")), int(field(line, "month"))) != (year, month):
+            raise CensusError("line %d is of %s-%s, not %d-%02d" % (number, field(line, "year"), field(line, "month"),
+                                                                    year, month))
+        code = field(line, "commodity")
+        if code not in units:
+            raise CensusError("line %d has number %s, which CONCORD.TXT does not name" % (number, code))
+        row = sums.setdefault((iso3, code), [0, 0, 0])
+        row[0] += int(field(line, "con_qy1_yr"))
+        row[1] += int(field(line, "con_qy2_yr"))
+        row[2] += int(field(line, "con_val_yr"))
+    return [{"partner": iso3, "year": year, "hts10": code, "unit1": units[code][0], "quantity1": q1,
+             "unit2": units[code][1], "quantity2": q2, "value_usd": value}
+            for (iso3, code), (q1, q2, value) in sorted(sums.items()) if value or q1 or q2]
