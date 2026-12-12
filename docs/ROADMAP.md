@@ -40,10 +40,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
-- The product lists not read yet as scenario parts (drones of note 43; the truck parts certified for US production
-  under 9903.74.09, and the intermodal chassis and cranes of note 31 from January 2027, whose notes give a condition
-  instead of codes), three lists at once, the stacking rules a proclamation sets beyond the headings' text and notes
-  (truck parts against car parts first),
+- Three lists at once; more stacking rules a proclamation sets (passenger vehicles against trucks, the order of a
+  cap such as the drones' 15% for the EU against an addition); the drone headings of a country and a certification
+  (9903.08.23 and .24); a share for a list on a stated condition instead of all or nothing;
   the same parts on the diversion pages, and the partners' own headings for a list (Japan, the EU, Korea, the UK) at their own rate.
 - Passenger vehicles and wood products taken out of country-wide scenarios, when finer trade data allow it.
 
@@ -57,6 +56,14 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+The product lists given by a code list in note 43 or by a condition, and the stacking rules a proclamation sets:
+note 43's drone lists (9903.08.21, 16 codes; 9903.08.22, 6) read from the chapter 99 PDF with the note's "mutually
+exclusive" headings; certified truck parts (9903.74.09, every chapter but 72, 73 and 76, less the codes of notes 38(i)
+and 33(g)), intermodal chassis (9903.91.12) and ship-to-shore cranes (9903.91.14) as lists a scenario takes only on a
+stated condition (29 lists, 11,334 codes, counts tested against the stored text). A dbt seed of stacking rules, each
+quoting its stored Federal Register document, read by `list_pair_overlap` before the headings' exceptions: truck
+parts against car parts now pay one 25-point duty, checked by hand on Malta's brakes. The Tableau and Power BI list
+dimensions gain the new lists and the Power BI model a measure of the duty on two lists that follows the rule.
 Deposit rates of companies not examined one by one: the appendix of each stored final results notice that lists the
 companies not selected for individual examination is kept in `rate_notices.jsonl` and split at its numbered items
 into `deposit_appendix_company` (3,042 items, 3,372 names, from 83 notices under 43 orders), joined to the notice's

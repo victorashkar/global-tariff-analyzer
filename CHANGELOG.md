@@ -4,6 +4,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The country page offers five more product lists: drones of US note 43 (9903.08.21, 100 points on 16 codes;
+  9903.08.22, 25 points on drones without thermal imaging), and, on a stated condition, parts certified for US truck
+  production (9903.74.09), intermodal chassis and ship-to-shore cranes (both shown from 10 January 2027). A list on a
+  stated condition is charged only when you tick that the goods meet it. Two lists at once now follow a
+  proclamation's stacking rule where one is stored: a part on both the truck parts and car parts lists pays one
+  25-point duty (Proclamation 10984, clause (12)) instead of 50, so Malta's $5,222,089.50 of brakes on both owe
+  $1,305,522.38 instead of $2,611,044.75, and Mexico's $52.21 billion on both owe $13.05 billion instead of $26.11
+  billion. Drones with and without thermal imaging pay one of their two duties. The Tableau extract and the Power BI
+  model carry the new lists, and Power BI gains a measure of the duty on two lists.
 - The 25 partners that came in on the next retries of Comtrade's refused partners (Anguilla, Bhutan, Iran, Mali,
   Niger, the Palestinian territories, Tajikistan and 18 more) are merged: US imports by code now cover 144 partners
   with trade (144,870 codes, was 143,845), gaps.csv lists 89 (88 refused, the US Virgin Islands without a code) and

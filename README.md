@@ -150,7 +150,8 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | US imports of 2025 by country and 10-digit HTS number, with both quantities and their units, under the 1,236 subheadings at a rate per unit (21,431 rows, 179 partners) | US Census Bureau, December 2025 U.S. Imports of Merchandise file | `data/census/imports_hts10_units.csv` |
 | The same AVE from each 8-digit subheading's own unit value in those Census quantities, rates per barrel and per proof liter included, or the reason there is none | computed by the PySpark job `unit_values_hts8.py` | `data/comtrade/unit_values_hts8.csv` |
 | Event-study and placebo-date results | computed from the Kenneth R. French data library | `data/markets` |
-| Code lists of 24 product-list headings (US notes 16, 20, 31, 33 and 37 to 40 to chapter 99, 11,214 codes), each note's narrowing sentence and the headings its goods are not subject to | USITC chapter 99 PDF | `data/hts/lists.csv`, `list_codes.csv` |
+| Code lists of 29 product-list headings (US notes 16, 20, 31, 33, 37 to 40 and 43 to chapter 99, 11,334 codes), each note's narrowing sentence, the headings its goods are not subject to, and for three of them the condition a user must state | USITC chapter 99 PDF | `data/hts/lists.csv`, `list_codes.csv` |
+| Stacking rules a proclamation sets beyond the schedule's text, each with its quoted Federal Register sentence (5 pairs) | Federal Register documents stored in `data/federal_register/documents.jsonl` | `warehouse/seeds/stacking_rules.csv` |
 | Dated history of the headings, ordinary rates, WITS averages, duty-free shares and bound rates | written from the files above by dbt | `data/history` |
 | Share of each partner's US imports by group on each product list, dated | the dbt mart `scenario_list_coverage` | `data/history/scenario_list_coverage.csv` |
 | Dollars on list A only, on list B only and on both, per pair of live lists, partner and group, dated | the dbt mart `list_pair_overlap` | `data/history/list_pair_overlap.csv` |
@@ -195,11 +196,12 @@ each country's bound minus applied average by group, with a flag where lines are
 schedule (`stg_tariff_lines`), with the 16 WITS groups as a dbt seed: the dollars and the share of each group the list
 really names, per partner. It is kept as `data/history/scenario_list_coverage.csv` with the date of its inputs, a new
 date added beside the old ones. The split of a 6-digit code's trade over its subheadings and statistical lines is one
-model, `int_list_units`, which the mart `list_pair_overlap` reads as well: for each pair of live lists (253 pairs of
-the 23 in force), partner and group, the dollars on list A only, on B only and on both, compared unit by unit, and what a
+model, `int_list_units`, which the mart `list_pair_overlap` reads as well: for each pair of live lists (300 pairs of
+the 25 in force that a scenario can pair), partner and group, the dollars on list A only, on B only and on both, compared unit by unit, and what a
 good on both pays as the headings and their notes settle it (both rates added, unless one heading's "Except as
 provided in headings ..." names the other or one list's note says its goods "shall not be subject to" the other's
-heading). Its 2026-12-11 rows number 8,282, 428 of them with trade on both lists; China has $4.97 billion of metals
+heading; a proclamation's rule from the seed `stacking_rules` comes first). Its 2026-12-11 rows number 22,950, 963
+of them with trade on both lists; China has $4.97 billion of metals
 on both the metals list and section 301 list 3 (both add), Mexico $564,203,628 of steel springs on both the metals
 and car-parts lists (car-parts duty only, note 33(f)). `int_list_units` takes a subheading from every 8- or 10-digit
 line of the schedule; until December 2026 it took only 8-digit rows and missed the 8,052 subheadings printed as their
@@ -292,7 +294,7 @@ country and group, applied against bound over time, headings added or ended per 
 partner's imports on each product list in force. The What changed page links to both files.
 `tests/test_tableau.py` reads the extract back with the Hyper API and checks its row counts against
 `data/history/*.csv`, that every row of both facts joins to its dimensions, that the `lists` dimension read back
-holds each of the 24 lists with its code count and condition as stored, two overhangs worked by hand (Mexico's
+holds each of the 29 lists with its code count, condition and stated condition as stored, two overhangs worked by hand (Mexico's
 manufactured products 34.97 - 6.12 = 28.85 points; Brazil's all products 31.47 - 13.50 = 17.97) and that the
 committed extract is the one the committed history gives; it checks that the workbook names only tables and
 columns the extract has. Tableau Desktop was not available here: the workbook was written by hand as XML and has
@@ -306,14 +308,16 @@ day from the first to the last refresh), the marts `scenario_list_coverage` and 
 for a scenario duty (0 to 100 points) and a table to pick the earlier of two refresh dates. Ten relationships, each
 many to one onto a key dbt tests unique: country (by reporter; the partner link is inactive), product group, refresh
 and date to the fact, country and group to the two list marts, and the list dimension (key `heading`) to
-`scenario_list_coverage`. Sixteen DAX measures, among them: `Covered share
+`scenario_list_coverage`. Seventeen DAX measures, among them: `Covered share
 (%)`, dollars on the list over dollars imported (never an average of shares); `Overhang (points)`, bound minus
 applied, blank where the mart's binding flag is not "fully bound"; `Listed duty change (points)` and `Heading behind
 the change`, between two refresh dates; `Overlap share of imports (%)` for two lists at once, which reads the pair
-from the two lists ticked on a list slicer (so any of the 253 pairs works with no measure per list); and the What-if
-measures. The pages: a map of the overhang, coverage by group and list with the What-if and list slicers and the
+from the two lists ticked on a list slicer (so any of the 300 pairs works with no measure per list); `Duty on two
+lists (points)`, the trade-weighted duty on the trade on either list, with the goods on both charged by the pair's
+rule (a proclamation's where the seed `stacking_rules` has one; a test holds it to the app's three slices within
+0.01 points for Canada, Mexico and Malta); and the What-if measures. The pages: a map of the overhang, coverage by group and list with the What-if and list slicers and the
 overlap of two lists, and what changed between two refresh dates. The model reads `data/powerbi/*.csv` (written by
-`scripts/warehouse.py` on every history build: 35,349 fact rows, 220 countries, 23 groups, 3 refreshes, 24 lists,
+`scripts/warehouse.py` on every history build: 35,349 fact rows, 220 countries, 23 groups, 3 refreshes, 29 lists,
 10 days)
 and the two marts in `data/history/` from the folder in its `DataFolder` parameter; with `DataSource` set to
 `Snowflake` it reads the same tables from the `MARTS` schema with the `READER` role of `infra/`, where the two list
@@ -992,15 +996,19 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - A list with a condition (civil aircraft, pharmaceutical use, named articles, USMCA) cannot be settled by code. The
   worksheet asks the importer to claim it; the scenario lets the share that qualifies run from none to all, except
   for Canada and Mexico (next point).
-- 24 product lists are read (section 232 metals, passenger vehicles and their parts, wood, trucks, truck parts, buses,
-  chips and patented medicines; section 301 lists 1, 2, 3 and 4A and the 2024 increases on China), one or two at a
-  time as parts of a scenario, and only on the country page. Drones (note 43) are not read; truck parts certified for
-  US production (9903.74.09), intermodal chassis and ship-to-shore cranes (both from 10 January 2027) are listed, not
-  modelled, because their notes name goods by a condition. Two lists can be taken at once, with their
-  overlap computed code by code, but not three, and what a good on both pays comes from the two headings' texts and
-  the notes' "shall not be subject to" lists only: a stacking rule written elsewhere (in a proclamation) is not read,
-  and where the schedule is silent both duties add (Mexico's $52.21 billion on both the truck-parts and car-parts
-  lists is counted at 50 points, probably too high). The share on a list is an
+- 29 product lists are read (section 232 metals, passenger vehicles and their parts, wood, trucks, truck parts, buses,
+  chips, patented medicines and drones; section 301 lists 1, 2, 3 and 4A and the 2024 increases on China), one or two
+  at a time as parts of a scenario, and only on the country page. Three of them are given by a condition instead of
+  codes (truck parts certified for US production, 9903.74.09; intermodal chassis and ship-to-shore cranes, both from
+  10 January 2027): a scenario takes one only when the user ticks that the goods meet it, then charges every good the
+  condition could reach (for certified truck parts, nearly all trade outside chapters 72, 73 and 76), and never pairs
+  it with a second list. The drone headings of a country and a certification (9903.08.23 and .24) are not read. Two
+  lists can be taken at once, with their overlap computed code by code, but not three. What a good on both pays
+  comes first from a proclamation where the seed `stacking_rules` quotes one (five pairs; truck parts against car
+  parts, Proclamation 10984 clause (12), now one 25-point duty on Mexico's $52.21 billion on both lists instead of
+  50 points), then from the headings' texts and the notes; that clause names declaring a part under one duty or the
+  other, which is read as the rule for a part on both lists. Elsewhere, where the schedule is silent, both duties add.
+  The share on a list is an
   upper bound: USTR's product exclusions, non-passenger vehicles under a listed code, parts not for passenger
   vehicles, goods under 15% metal by weight, the US content of USMCA vehicles, chips outside the technical bands of
   note 39, generic medicines and cabinets that are not wooden are not taken off (the page quotes each condition). Partners with their
