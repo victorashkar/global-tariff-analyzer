@@ -118,7 +118,7 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
 - **What changed:** two dates in, and out come the chapter 99 headings added, ended, re-rated, with a new status
   (linked to the Federal Register document the status quotes) or naming other countries, and the ordinary lines
   whose rate text changed, from the dated history of each refresh. Exports CSV. The page also offers the whole
-  history as a Tableau extract (.hyper) with a workbook of three sheets, and as a Power BI project (text files,
+  history as a Tableau extract (.hyper) with a workbook of five sheets, and as a Power BI project (text files,
   never opened in Power BI) with the CSV files it reads.
 - **Sources and gaps:** every dataset, its retrieval date, and every missing table with its reason.
 
@@ -156,7 +156,8 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Share of each partner's US imports by group on each product list, dated | the dbt mart `scenario_list_coverage` | `data/history/scenario_list_coverage.csv` |
 | Dollars on list A only, on list B only and on both, per pair of live lists, partner and group, dated | the dbt mart `list_pair_overlap` | `data/history/list_pair_overlap.csv` |
 | Share of Canada's and Mexico's imports by group entered free under USMCA, on all trade, off the unconditional lists of US note 52 and off each product list, dated | the dbt mart `usmca_claimed_share`, over the incremental model `usmca_claims_monthly` | `data/history/usmca_claimed_share.csv` |
-| The dated WITS averages, bound rates and overhang as a Tableau extract (a star schema), and a workbook | written from the history by dbt and the Tableau Hyper API | `data/tableau/tariff_history.hyper`, `tariff_history.twb` |
+| The same share over every month, the latest 12 months and weighted to recent months (half-life 6 months), also off both lists of each pair, with the lowest and highest month of each window, dated | the dbt mart `usmca_claimed_share_recent` | `data/history/usmca_claimed_share_recent.csv` |
+| The dated WITS averages, bound rates and overhang, list coverage and the monthly USMCA claims as a Tableau extract (a star schema), and a workbook | written from the history by dbt and the Tableau Hyper API | `data/tableau/tariff_history.hyper`, `tariff_history.twb` |
 | The same star schema, its list dimension and a date table as CSV, for the Power BI model in `powerbi/` | written from the history by dbt (`scripts/warehouse.py`) | `data/powerbi` |
 
 Links, licences and retrieval dates are in [docs/DATA.md](docs/DATA.md); `data/manifest.json` records the link, date, record count and gaps of each. `data/programs.json` gives each tariff action a
@@ -251,7 +252,28 @@ the shares between 0 and 1 and the claimed dollars, and claimed plus dutiable, a
 the groups keep every dollar of chapters 1 to 97 and the monthly model every stored dollar of each month once. It is
 kept as `data/history/usmca_claimed_share.csv` (414 rows), compiles for Snowflake through the same macros, the
 Canada and Mexico scenarios read it in place of the `condition_met` range, and the diversion and every-origin pages
-read the share off note 52's lists. `tests/test_census.py` reads the real lines of three codes, stored in
+read the share off note 52's lists.
+
+**The claimed share over recent months (`usmca_claimed_share_recent`).** Canada's claims fell from 84.4% of its
+trade in December 2025 to 69.4% in October 2026, so a share pooling all 19 months overstates how much of today's
+trade escapes the duty. This mart reads the share over three windows of months: every month (weight 1, the pooled
+share; a dbt test holds it to `usmca_claimed_share` to the cent), the latest 12 months (weight 1; what the country
+page uses), and every month weighted 0.5 ^ (months before the latest / 6), a half-life of six months, the rule
+written out in the column `weighting`. Each code's months are weighed first, then codes are added up by scope and
+group, in `decimal(38, 6)` so the sums are exact in any order and the build fits the 2,500 MB DuckDB of docker
+compose. The scopes come from one model, `int_usmca_scopes`, shared with the pooled mart, which adds the trade off both
+lists of each of the 78 pairs of live lists (`9903.82.02+9903.94.05`), each unit taken out once on the split of
+`int_list_units`. `int_usmca_claims_by_month` adds the monthly figures up for the whole trade and the trade off note
+52's lists, giving each window's lowest and highest monthly share; a dbt test holds every window's share between
+them and between 0 and 1. The month arithmetic (`make_date` and `date_diff('month', ...)` on DuckDB,
+`date_from_parts` and `datediff(month, ...)` on Snowflake) is in the dispatched macros of
+`warehouse/macros/month_windows.sql`. Kept as `data/history/usmca_claimed_share_recent.csv` (9,054 rows).
+`tests/test_usmca_recent_share.py` works Canada's wood out by hand from the 19 stored Census files: 85.68% over
+every month, 78.44% over the latest 12, 79.78% weighted. The country page reads the latest 12 months off note 52's
+lists (off the list with one product list, off both with two) and shows Canada's lost sales under all three, each
+with the share it used. Every model built locally on DuckDB; the Snowflake SQL was only compiled.
+
+`tests/test_census.py` reads the real lines of three codes, stored in
 `tests/data/census/`, and checks them by hand to the dollar against the 2025 months added up;
 `tests/test_usmca_claimed_share.py` builds two hand-made months with dbt, checks the mart by hand, and builds them
 month by month, twice, into a kept DuckDB file to get the same table and mart as one build, to the dollar
@@ -281,20 +303,24 @@ export of the history (`export_history`) stays a DuckDB step.
 
 **The history in Tableau (`data/tableau/`).** The same step writes the history into a Tableau extract,
 `data/tableau/tariff_history.hyper`, with Tableau's Hyper API (`scripts/tableau_extract.py`; the `tableauhyperapi`
-package is free, Apache 2.0, and runs the Hyper engine on this computer with no Tableau licence or account). Six
+package is free, Apache 2.0, and runs the Hyper engine on this computer with no Tableau licence or account). Seven
 dbt models in `warehouse/models/marts/tableau/` shape it as a small star schema: a fact table `rates` with the WITS
 averages, bound rates, binding flag and overhang of each reporter, partner and product group on each refresh date
-(35,349 rows), a second fact `list_coverage` with the dollars on each product list by partner and group (31,619),
-and dimension tables `countries` (220), `product_groups` (23), `refreshes` (3, with the headings
+(35,349 rows), a second fact `list_coverage` with the dollars on each product list by partner and group (42,254),
+a third fact `usmca_claims` with US imports from Canada and Mexico and the dollars entered free under USMCA by month,
+product group and scope, whole trade or off note 52's lists (1,178 rows: 19 months), and dimension tables `countries` (220), `product_groups` (23), `refreshes` (3, with the headings
 and ordinary lines in the schedule, added and ended on each) and `lists` (29: note, legal basis, rate, status, number
 of codes, the note's condition and the headings its goods are not subject to). The overhang uses the same dbt macro as the mart
 `binding_overhang`, and a dbt test holds the fact's latest date to that mart. `data/tableau/tariff_history.twb`,
-kept in the repository, joins each fact to its dimensions (two data sources) and has four sheets: overhang by
-country and group, applied against bound over time, headings added or ended per refresh, and the share of each
-partner's imports on each product list in force. The What changed page links to both files.
+kept in the repository, joins each fact to its dimensions (three data sources) and has five sheets: overhang by
+country and group, applied against bound over time, headings added or ended per refresh, the share of each
+partner's imports on each product list in force, and Canada's and Mexico's USMCA claimed share by month (summed
+claimed dollars over summed imports, whole trade). The What changed page links to both files.
 `tests/test_tableau.py` reads the extract back with the Hyper API and checks its row counts against
 `data/history/*.csv`, that every row of both facts joins to its dimensions, that the `lists` dimension read back
-holds each of the 29 lists with its code count, condition and stated condition as stored, two overhangs worked by hand (Mexico's
+holds each of the 29 lists with its code count, condition and stated condition as stored, that the monthly
+claims add up to the stored Census months (Canada 84.4% in December 2025 and 69.4% in October 2026) and to the
+windows kept in `data/history/usmca_claimed_share_recent.csv`, two overhangs worked by hand (Mexico's
 manufactured products 34.97 - 6.12 = 28.85 points; Brazil's all products 31.47 - 13.50 = 17.97) and that the
 committed extract is the one the committed history gives; it checks that the workbook names only tables and
 columns the extract has. Tableau Desktop was not available here: the workbook was written by hand as XML and has
@@ -722,7 +748,7 @@ under Results.
 | `recorded.py` | recorded US imports by partner: change and share between two years |
 | `model_check.py` | the every-origin model against recorded imports: rank correlation and direction |
 | `history.py` | the dated history in `data/history/`: the state on a date and the changes between two dates, in plain Python |
-| `../warehouse/` | the dbt project that writes that history: staging models, two seeds, three snapshots, the `changes_between`, `binding_overhang`, `scenario_list_coverage`, `list_pair_overlap` and `usmca_claimed_share` models, the incremental `usmca_claims_monthly`, the four Tableau models, macros with a DuckDB and a Snowflake version, tests |
+| `../warehouse/` | the dbt project that writes that history: staging models, two seeds, three snapshots, the `changes_between`, `binding_overhang`, `scenario_list_coverage`, `list_pair_overlap`, `usmca_claimed_share` and `usmca_claimed_share_recent` models, the incremental `usmca_claims_monthly`, the Tableau models, macros with a DuckDB and a Snowflake version, tests |
 | `../scripts/tableau_extract.py` | writes the Tableau models into `data/tableau/tariff_history.hyper` with the Hyper API |
 | `../powerbi/` | the Power BI project: the model in TMDL with its DAX measures and M queries (CSV or Snowflake), and a report of three pages (never opened in Power BI) |
 | `binding.py` | the binding overhang and its flags, the same rules as the dbt mart |
@@ -871,11 +897,21 @@ share in place of the assumption that half the conditional trade is claimed:
 | US imports side, 4,000 draws | Lost sales: central (5% to 95%) |
 |---|---|
 | Canada, half of the USMCA condition met, as before | $26.37 billion ($8.84 to $43.04 billion) |
-| Canada, each group's share entered free under USMCA | $13.08 billion ($9.49 to $15.96 billion) |
+| Canada, each group's whole share entered free under USMCA, every month (the page before) | $13.08 billion ($9.49 to $15.96 billion) |
+| Canada, each group's share off note 52's lists, latest 12 months (the page now) | $13.67 billion ($9.92 to $16.67 billion) |
 | Mexico, half of the USMCA condition met, as before | $43.11 billion ($14.43 to $70.47 billion) |
-| Mexico, each group's share entered free under USMCA | $24.16 billion ($17.54 to $29.45 billion) |
+| Mexico, each group's whole share entered free under USMCA, every month (the page before) | $24.16 billion ($17.54 to $29.45 billion) |
+| Mexico, each group's share off note 52's lists, latest 12 months (the page now) | $27.26 billion ($19.80 to $33.20 billion) |
 
-With April to December 2025 alone they were $11.25 and $21.14 billion. The band is about a fifth as wide as before;
+Off note 52's lists, the share and the lost sales under each window of months (central):
+
+| Months | Canada: claimed share, lost sales | Mexico: claimed share, lost sales |
+|---|---|---|
+| Every month, April 2025 to October 2026 | 76.93%, $12.93 billion | 70.93%, $25.68 billion |
+| Latest 12 months, November 2025 to October 2026 (used) | 75.55%, $13.67 billion | 69.20%, $27.26 billion |
+| Weighted, half-life 6 months | 74.11%, $14.40 billion | 68.79%, $27.46 billion |
+
+With April to December 2025 alone the whole-group figures were $11.25 and $21.14 billion. The band is about a fifth as wide as before;
 what is left is the elasticity and pass-through. Taking a free entry under a special program (rate provision 18 or
 19) as a claim instead would give nearly the same overall share (78.14% against 76.89% of Canada's chapters 1 to 97),
 but not in every group (vegetables 96.9% against 88.9%), because those codes also hold civil aircraft and free

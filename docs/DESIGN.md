@@ -55,15 +55,18 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    Mexico's US imports entered free with a USMCA claim (Census, by code, program indicator and rate provision,
    read by `sources/census.py` from the monthly import files, one stored file per month from April 2025), on all
    trade, off the unconditional lists of US note 52 (`stg_note52_lists`, `int_note52_code_shares`) and off each
-   product list on the same split; their country scenarios use it in place of the assumed share that meets the
-   USMCA condition, and the diversion and every-origin pages use the share off note 52's lists. It reads
+   product list on the same split; the diversion and every-origin pages use its share off note 52's lists. The mart
+   `usmca_claimed_share_recent` reads the same scopes, plus the trade off both lists of each pair, over the latest
+   12 months and weighted to recent months (the windows in `macros/month_windows.sql`); the Canada and Mexico country
+   scenarios use its latest 12 months off note 52's lists (off the chosen list or lists) in place of the assumed share
+   that meets the USMCA condition, and show the lost sales under every window. It reads
    `usmca_claims_monthly`, an incremental model keyed on year, month, partner and code, so a new month's file adds
    that month and leaves the earlier ones alone (delete+insert on DuckDB, merge on Snowflake, chosen by a dispatched
    macro); on Snowflake the monthly files land in a RAW table that Terraform creates, appended by one COPY INTO. The macros of
    `macros/portable.sql` write the SQL that differs for DuckDB and for
-   Snowflake, the project's second target, which CI compiles but which has never run against Snowflake. Four more models shape the history as a
-   star schema (a fact of rates by country, group and refresh date; dimensions of country, product group and
-   refresh), which `scripts/tableau_extract.py` writes into a Tableau extract with the Hyper API, beside a
+   Snowflake, the project's second target, which CI compiles but which has never run against Snowflake. More models shape the history as a
+   star schema (a fact of rates by country, group and refresh date, a fact of list coverage and a fact of USMCA
+   claims by month; dimensions of country, product group, refresh and list), which `scripts/tableau_extract.py` writes into a Tableau extract with the Hyper API, beside a
    hand-written workbook (`data/tableau/`). The same star, a date table (`powerbi_dates`) and the two list marts
    are the Power BI project in `powerbi/` (a PBIP saved as TMDL and PBIR text), which reads them as CSV from
    `data/powerbi/` and `data/history/` or from Snowflake's MARTS schema by a parameter; its DAX measures divide

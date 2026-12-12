@@ -1375,12 +1375,19 @@ same rows have no bound rate at all, because bound rates were first stored on 10
 blank rather than carry today's figure back in time. The overhang follows exactly the rules of section 16: the
 same piece of dbt code decides it for the mart and for the extract, and a test checks the two agree.
 
-A **workbook** (`data/tableau/tariff_history.twb`) sits beside the extract with four sheets: the overhang of each
+A **workbook** (`data/tableau/tariff_history.twb`) sits beside the extract with five sheets: the overhang of each
 country by group, applied against bound averages over time for one country, headings added or ended per
-refresh, and the share of each partner's imports on each product list in force. That last sheet reads a second
+refresh, the share of each partner's imports on each product list in force, and the USMCA claimed share by month.
+The fourth sheet reads a second
 fact table in the extract, `list_coverage` (dollars on each list by partner and group), joined to a dimension of the
 29 lists, `lists` (note, legal basis, rate, status, number of codes, the note's condition if it has one, and
-whether a scenario takes the list only on a stated condition). Because the dimension rows repeat on every fact row they join, the third sheet takes the smallest value of
+whether a scenario takes the list only on a stated condition). A fifth sheet draws Canada's and Mexico's USMCA
+claimed share month by month (section 19) from a third fact, `usmca_claims`: one row per month, partner, product group
+and trade measured (the whole group, or the part off note 52's lists), with the imports and the dollars entered free
+under USMCA. The sheet divides the summed claimed dollars by the summed imports, so a country's share in a month is
+its dollars over its dollars, not an average of sixteen groups' shares, in which tiny footwear would count as much as
+machinery. A test adds the fact's December 2025 back up from the stored Census file (Canada 84.4%) and its months up
+to the windows kept in the history. Because the dimension rows repeat on every fact row they join, the third sheet takes the smallest value of
 each refresh's count (which is the count itself) rather than adding them up. Tableau Desktop was not available
 here: the workbook is written by hand and a test checks that every field it names is in the extract, but it has
 never been opened in Tableau.
@@ -2129,9 +2136,9 @@ adds the dollars up by WITS product group.
 
 The months do not all look alike. Of Canada's imports in chapters 1 to 97, 81.8% was claimed in April 2025 and 84.4%
 in December 2025, then 80.3% in January 2026, 70.4% in June and 69.4% in October; Mexico went from 78.9% to 81.8% and
-back down to 71.0%. The share used is over all 19 months together, so it sits between the two: 76.9% for Canada
-and 76.3% for Mexico over every group. A later version could weight recent months more; this one says which months
-it counted on every page that uses it.
+back down to 71.0%. Over all 19 months together the share sits between the two: 76.9% for Canada and 76.3% for
+Mexico over every group. The country page now uses the latest 12 months instead (below, "Why recent months
+matter"); every page says which months it counted.
 
 **One group by hand: Canada, machinery and electrical goods (HS chapters 84 and 85).** The test
 `tests/test_usmca_scenario.py` checks these figures.
@@ -2144,20 +2151,24 @@ it counted on every page that uses it.
 | Dutiable, claimed or not | $9,828,255,691 | 14.71% |
 | Free without a claim (free at the ordinary rate, goods returned and the like) | $6,647,338,176 | 9.95% |
 
-The scenario then works as before (section 4), with 0.7534 in place of the assumed 0.5. Of the group's US imports
-by code (2023), 95.06% are on no unconditional list of note 52, so the 10 points could reach at most that share:
+The table is the whole group over every month. The country page reads the share on the trade off note 52's
+unconditional lists (next section but one) and over the latest 12 months held, November 2025 to October 2026:
+$30,350,851,470 claimed of $41,752,204,560, **72.69%** (over all 19 months the same trade was 75.34% claimed, the
+whole group's figure being 75.34% too). The scenario then works as before (section 4), with 0.7269 in place of the
+assumed 0.5. Of the group's US imports by code (2023), 95.06% are on no unconditional list of note 52, so the 10
+points could reach at most that share:
 
-    share the duty reaches = 0.9506 - 0.7534 x (0.9506 - 0) = 0.9506 x 0.2466 = 0.2344
-    extra rate on the group = 10 points x 0.2344 = 2.34 points
+    share the duty reaches = 0.9506 - 0.7269 x (0.9506 - 0) = 0.9506 x 0.2731 = 0.2596
+    extra rate on the group = 10 points x 0.2596 = 2.60 points
 
 On $41.72 billion of the group's trade (WITS, 2023, old rate 0%), at the central elasticity 2.53 and pass-through
-0.95, buyers pay 2.23% more and buy 5.4% less: Canada loses **$2.31 billion** of sales in this group. With half the
-trade taken to meet the condition it was $4.50 billion, and the range ran from $0 (all claimed) to $8.34 billion
-(none claimed). For the whole of Canada's scenario the lost sales go from $26.37 billion ($8.84 to $43.04 billion) to
-**$13.08 billion ($9.49 to $15.96 billion)**; Mexico's from $43.11 billion ($14.43 to $70.47 billion) to
-**$24.16 billion ($17.54 to $29.45 billion)**. What is left of the range comes from the elasticity and pass-through.
-(With April to December 2025 alone the two were $11.25 and $21.14 billion: the lower claims of 2026 leave more
-trade under the duty.)
+0.95, Canada loses **$2.54 billion** of sales in this group. With half the trade taken to meet the condition it was
+$4.50 billion, and the range ran from $0 (all claimed) to $8.34 billion (none claimed). For the whole of Canada's
+scenario the lost sales go from $26.37 billion ($8.84 to $43.04 billion) under the assumption to **$13.67 billion
+($9.92 to $16.67 billion)**; Mexico's from $43.11 billion ($14.43 to $70.47 billion) to **$27.26 billion ($19.80 to
+$33.20 billion)**. What is left of the range comes from the elasticity and pass-through. (With each group's whole
+share over all 19 months, as the page did before, Canada's figure was $13.08 billion and Mexico's $24.16 billion;
+with April to December 2025 alone, $11.25 and $21.14 billion.)
 
 **Close, not exact.** The issue that asked for this took a free entry under a special program (rate provision 18 or
 19) to be a USMCA claim. For these two partners that is close, since USMCA is the only trade agreement open to them:
@@ -2169,9 +2180,8 @@ shows both. Four things still keep the figure from being exact:
 
 - The months run from April 2025 to October 2026. In 2025 the claim freed goods from heading 9903.01.10, under a
   condition in nearly the same words as today's heading 9903.05.93; the share fell through 2026 (above).
-- On the country page the share is of the group's whole trade, but it is applied to the part no unconditional list
-  takes out; where a group holds both, the share of the rest differs (below). The diversion pages use the share of
-  the rest.
+- The share is of the trade off note 52's lists, and that trade is measured by splitting each 6-digit code evenly
+  over its 8-digit subheadings, as the covered share is; Census gives claims by code, not by subheading.
 - The trade the scenario scales is of 2023, the claims of 2025 and 2026.
 - Census counts claims as filed; a claim Customs later denies is still counted.
 
@@ -2182,7 +2192,61 @@ billion of free entries without a claim there would otherwise pull down Canada's
 USMCA condition, reaches only the goods off the list. The mart also gives the share on that trade, each code's
 dollars counted for the part of it the list does not name (the same split over 8-digit subheadings as the list
 itself). Off the passenger-vehicle list, 74.1% of Canada's transport equipment was claimed, against 48.3% of the
-whole group, because cars and light trucks that pay the vehicle duty are claimed but dutiable.
+whole group, because cars and light trucks that pay the vehicle duty are claimed but dutiable (every month held;
+the page reads the latest 12, 71.1%). With two lists the duty reaches only the goods on neither, so the share is read
+on that trade: the scope `9903.82.02+9903.94.05` (steel and car parts) counts each code's dollars for the part of
+it that neither list names, unit by unit on the split `list_pair_overlap` uses, so a good on both lists is taken
+out once. Each of the 78 pairs of lists in force that reach Canada and Mexico has its scope.
+
+### Why recent months matter
+
+A share is only as good as the months it is counted over. Canada's claims were 84.4% of its trade in December 2025
+and 69.4% in October 2026. Two things moved them. Some goods became dutiable even with a claim: from October 2025
+Canada's sawn wood (heading 4407, on the softwood lumber list of 9903.76.01) entered claimed but dutiable, $135
+million in October 2025 against $27 thousand in September, because a USMCA claim does not lift a section 232 duty.
+Meanwhile Canada's imports grew from $27.3 billion in April 2025 to $33.3 billion in October 2026, so the later,
+less claimed months also carry more dollars. A share that pools all 19 months gives the high months of 2025 as much say as the latest
+ones, so it says more of today's trade escapes the duty than really does, and the duty, and the sales lost, come out
+too low.
+
+The dbt mart `usmca_claimed_share_recent` reads the share three ways (the weights sit in one dbt macro,
+`warehouse/macros/month_windows.sql`):
+
+- **every month held**, each month weight 1: the pooled share, as before;
+- **the latest 12 months**, each weight 1, the months before weight 0. This is the one the country page uses. A
+  whole year counts each calendar month once, so a seasonal swing cannot tilt it, and it is easy to explain: last year's claims over last year's imports;
+- **weighted**, every month with weight 0.5 raised to (months before the latest / 6): the latest month 1, six months
+  back 0.5, a year back 0.25. Of the 19 months' weight, 56% falls on the latest six. It leans hardest on the present,
+  but also on whatever happened in the last few months alone.
+
+In each case the share is the weighted claimed dollars over the weighted imports, which is the same as averaging the
+monthly shares with each month weighted by its weight times its imports. So it can never fall below the lowest
+month it takes in or rise above the highest; a dbt test checks that for every partner, scope and group.
+
+**By hand: Canada's wood (chapters 44 to 49), the whole group.** From the 19 stored Census files
+(`tests/test_usmca_recent_share.py` repeats the sums in plain Python):
+
+| Months | Claimed | Imports | Share |
+|---|---|---|---|
+| April 2025 to October 2026 (19) | $24,033,698,780 | $28,049,195,431 | 85.68% |
+| November 2025 to October 2026 (12) | $13,705,106,301 | $17,471,607,745 | **78.44%** |
+| Weighted, half-life 6 months | $9,633,759,203.91 | $12,074,653,373.47 | 79.78% |
+
+The monthly shares run from 99.3% (November 2025) down to 70.6% (September 2026); October 2026 was 71.7%.
+
+**What it changes for Canada.** The page shows Canada's lost sales under each way of counting, with the claimed
+share each used (claimed over imports off note 52's lists, in the groups the scenario reaches with a share):
+
+| Months the share is read over | Claimed share | Canada's lost sales (central) |
+|---|---|---|
+| Every month held, April 2025 to October 2026 | 76.93% | $12.93 billion |
+| **The latest 12 months, November 2025 to October 2026 (used)** | **75.55%** | **$13.67 billion** |
+| Weighted, half-life 6 months | 74.11% | $14.40 billion |
+
+For Mexico the same three are 70.93%, 69.20% and 68.79%, and $25.68, $27.26 and $27.46 billion. The lower the share
+claimed, the more trade pays the 10 points, and the more sales are lost. The windows differ by
+$1.5 billion for Canada; the choice of months is now a stated part of the figure rather than a hidden one. The
+diversion and every-origin pages still pool every month (next section); [ROADMAP.md](ROADMAP.md) has moving them.
 
 ### Why the share off note 52's lists is the right one
 
@@ -2229,8 +2293,8 @@ billion to gaining $0.84 billion: so little of its trade still pays that its goo
 Mexico loses $2.84 billion instead of $19.76 billion, and all US imports fall by $210.97 billion instead of $231.75
 billion. Both pages name the months used, and their CSV exports carry the share and the months per row. Fuels are the
 one group left on the assumption: all of Canada's and Mexico's fuels are on 52(b), so nothing is left to measure, and
-the assumption applies to a covered share of zero. (The country page still uses each group's whole share; moving it
-to the share off the lists is the next step in [ROADMAP.md](ROADMAP.md).)
+the assumption applies to a covered share of zero. The country page reads the same scope over the latest 12 months
+(above); these two pages still read every month held.
 
 ### A new month without rebuilding the old ones
 

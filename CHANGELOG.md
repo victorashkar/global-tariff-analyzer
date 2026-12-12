@@ -4,6 +4,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Canada's and Mexico's country pages read the share entered free under USMCA over the latest 12 months (November
+  2025 to October 2026) and on the trade off note 52's unconditional lists (off the chosen list, or off both lists
+  when two are chosen), instead of each group's whole share over all 19 months. Canada's central lost sales are
+  $13.67 billion (was $13.08 billion), Mexico's $27.26 billion (was $24.16 billion). A table beside the claims shows
+  the lost sales over every month ($12.93 billion for Canada, 76.93% claimed), the latest 12 months ($13.67 billion,
+  75.55%) and weighted to recent months with a half-life of six months ($14.40 billion, 74.11%). The analysis CSV
+  gains the scope and months of each group's share. New dbt mart `usmca_claimed_share_recent`
+  (`data/history/usmca_claimed_share_recent.csv`); the Tableau extract gains the monthly claims as a third fact and
+  the workbook a sheet of the claimed share by month.
 - Footwear, float glass, pencils, buttons, bulbs, pins and ores taxed per kilogram of their metal content now have an
   ad valorem equivalent by subheading, from Census's pairs, square meters, gross, thousands and content kilograms:
   11,100 subheading lines have one (was 10,582). China's footwear averages 13.35% with them, against 10.93% by code;

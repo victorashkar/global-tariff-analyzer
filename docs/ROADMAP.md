@@ -4,10 +4,8 @@ What a trade-compliance analyst or customs broker would still need, most useful 
 its tests and its part of HOW_IT_WORKS.md.
 
 ## 1. Data the results wait for
-- The USMCA claimed share off note 52's unconditional lists on the country page too (it still applies the whole
-  group's share to the trade the lists leave), with the share off both lists when a scenario has two product lists,
-  and more weight on recent months: Canada's claims fell from 84.4% of its trade in December 2025 to 69.4% in
-  October 2026, and the share now pools all 19 months.
+- The latest 12 months of USMCA claims on the diversion and every-origin pages too (they still pool all 19 months
+  off note 52's lists), and in the Power BI model (the monthly claims are in the Tableau star only).
 - The annexes of long Federal Register documents, now cut at 24,000 characters.
 - Bound rates by the 16 WITS product groups and a trade-weighted bound average. The public source gives simple
   averages for three groups only; finer bindings need the WTO's tariff data by line.
@@ -50,6 +48,15 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+USMCA claimed share over recent months, off note 52's lists on the country page (12 December 2026): the dbt mart
+`usmca_claimed_share_recent` reads the share over every month, the latest 12 months and every month weighted 0.5 ^
+(months before the latest / 6), on the scopes of `usmca_claimed_share` plus the trade off both lists of each of the
+78 pairs; dispatched date macros compile it for Snowflake, and a dbt test keeps each window between its lowest and
+highest month. The country page reads the latest 12 months off note 52's lists (off the list, or both lists, with
+product lists): Canada's central lost sales are $13.67 billion (75.55% claimed), against $12.93 billion over every
+month (76.93%) and $14.40 billion weighted (74.11%); the page had shown $13.08 billion on each group's whole share.
+The monthly claims are a third fact of the Tableau star, with a sheet of Canada's and Mexico's share by month.
+
 Ad valorem equivalents per pair, square meter, gross, thousand and kilogram of content (12 December 2026): the
 8-digit job reads rates per pair (pairs or dozen pairs), square meter, gross (or items / 144), line per gross,
 thousand (or items / 1,000), and per kilogram of a metal content, of total sugars or of clean wool from Census's
