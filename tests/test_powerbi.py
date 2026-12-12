@@ -523,7 +523,7 @@ def test_with_one_coverage_date_recorded_there_is_no_change_to_show(rules, store
     the refresh before it (2026-12-09) has no coverage recorded, so the change is BLANK for every heading and
     group of Canada, Mexico and China, and no heading is named."""
     assert {r["as_of"] for r in rules.coverage} == {datetime.date(2026, 12, 10), datetime.date(2026, 12, 11)}
-    assert len({r["partner"] for r in rules.coverage if r["as_of"] == datetime.date(2026, 12, 11)}) == 119
+    assert len({r["partner"] for r in rules.coverage if r["as_of"] == datetime.date(2026, 12, 11)}) == 144
     assert rules.refresh_dates()[-2:] == [datetime.date(2026, 12, 9), datetime.date(2026, 12, 10)]
     for iso3 in PARTNERS:
         view = rules.view(rules.coverage, partner={iso3})

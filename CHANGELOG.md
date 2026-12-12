@@ -4,6 +4,13 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The 25 partners that came in on the next retries of Comtrade's refused partners (Anguilla, Bhutan, Iran, Mali,
+  Niger, the Palestinian territories, Tajikistan and 18 more) are merged: US imports by code now cover 144 partners
+  with trade (144,870 codes, was 143,845), gaps.csv lists 89 (88 refused, the US Virgin Islands without a code) and
+  the coverage report 144, 39 of them flagged (no chapter 99 figure is stored for the new ones, so they are judged on
+  their codes alone). The Spark jobs write ordinary rates for 144 partners (2,024 rows) and 35,836 unit values, 24,722
+  with an AVE by code and 10,049 by subheading; covered shares are unchanged (84 partners), since none of the 25 is
+  named by a live country-wide heading.
 - The deposit rate of a company a review did not examine one by one is now offered by name: the appendix of each
   stored final results notice that lists those companies is read (3,042 companies from 83 notices under 43 orders)
   and each name gets the rate that review set for them, not the all-others rate. On the shipment worksheet, the

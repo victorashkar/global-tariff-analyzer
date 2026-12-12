@@ -136,7 +136,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Extra US duties, headings 9903 | USITC Harmonized Tariff Schedule | `data/hts/chapter99.json` |
 | Exemption lists of US notes 50 and 52 (10,877 entries) | USITC HTS, chapter 99 PDF | `data/hts/notes_50_52.txt` |
 | USMCA product-specific rules of origin (Annex 4-B, 1,037 rules) and the exceptions to de minimis (Annex 4-A) | USTR, USMCA Chapter 4 PDF | `data/usmca/chapter4_annexes.txt` |
-| US imports by 6-digit code from 120 partners, the 40 largest among them, 2023 (143,845 codes), and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
+| US imports by 6-digit code from 145 partners, the 40 largest among them, 2023 (144,870 codes), and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
 | Each partner's codes added up against the IMF's total for it, flagged beyond 5% | the DAG's `report` task | `data/comtrade/coverage_report.csv` |
 | Antidumping and countervailing orders in force and the HTS numbers of their scopes | ITA AD/CVD case list and ITA notices in the Federal Register | `data/adcvd` |
 | Cash deposit rates of each producer and exporter under those orders (6,703 rows, 857 orders), and the 3,042 companies the appendices of 83 review results list as not examined one by one | ITA's review results and order notices in the Federal Register | `data/adcvd/rate_notices.jsonl` |
@@ -496,9 +496,9 @@ an alcohol strength; such a line is listed with that reason), and writes each su
 6-digit AVE beside it, to `data/comtrade/unit_values_hts8.csv`. Rates per barrel and per proof liter, and grape
 must's 4.4¢/liter + 31.4¢/pf. liter, now get an AVE. `ordinary_rates.csv` gains four columns of averages with these
 AVEs beside the others, and the country page shows both levels and says which each comes from; the scenarios still
-use the averages by code. Of 35,537 listed lines, 10,033 get an AVE by subheading ($267.5 billion of trade, $198.0
-billion of it fuels per barrel); 18,293 have no Census imports from that partner in 2025.
-`tariffatlas/sql/unit_values_hts8.sql` gives the same AVEs in SQLite; the two agree within 0.01 points on all 10,033.
+use the averages by code. Of 35,836 listed lines, 10,049 get an AVE by subheading ($267.5 billion of trade, $198.0
+billion of it fuels per barrel); 18,530 have no Census imports from that partner in 2025.
+`tariffatlas/sql/unit_values_hts8.sql` gives the same AVEs in SQLite; the two agree within 0.01 points on all 10,049.
 Tests work a rate per kilogram, per liter and per proof liter by hand from the stored Census quantities (Mexico),
 read 34 real Census lines, and work barrels, liters to barrels, a rate of two amounts and the density and strength
 reasons on a small schedule ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 17).
@@ -978,7 +978,7 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   one country is allowed is a separate WTO question it does not judge.
 - The exemption lists of US notes 50 and 52 are matched to trade only for the 84 partners whose US imports by code
   are stored and that a live country-wide heading names, the 40 largest by 2025 US imports among them (Taiwan has no WITS table, so
-  its scenarios take their trade and ordinary rates from its trade by code, and it has no exports side). For the 114 not fetched the share of goods covered is
+  its scenarios take their trade and ordinary rates from its trade by code, and it has no exports side). For the 89 not fetched the share of goods covered is
   still an assumption (50% to 100%) with no source, until the trade DAG fetches them and the Spark jobs are run again.
   The trade by code is of 2023 and leaves out what the US reports under its chapters 98 and 99 (US goods returned and
   other special entries): for Singapore that is $6.70 billion of $40.71 billion, and the covered share describes the

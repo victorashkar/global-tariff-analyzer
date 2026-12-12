@@ -18,6 +18,23 @@ AGO,2023,Fuels,2710.99.21,10.5¢/bbl,21222.67
 AGO,2023,Fuels,2710.99.31,84¢/bbl,21222.67
 AGO,2023,Fuels,2710.99.39,1.3¢/kg + 5.7%,21222.67
 AGO,2023,Fuels,2710.99.45,10.5¢/bbl,21222.67
+AIA,2023,Food Products,2204.22.20,8.4¢/liter,36106.00
+AIA,2023,Food Products,2204.22.40,22.4¢/liter,36106.00
+AIA,2023,Food Products,2204.22.60,14¢/liter,36106.00
+AIA,2023,Food Products,2204.22.80,22.4¢/liter,36106.00
+AIA,2023,Food Products,2204.21.20,19.8¢/liter,5543.80
+AIA,2023,Food Products,2204.21.30,6.3¢/liter,5543.80
+AIA,2023,Food Products,2204.21.50,6.3¢/liter,5543.80
+AIA,2023,Food Products,2204.21.60,5.3¢/liter,5543.80
+AIA,2023,Food Products,2204.21.80,16.9¢/liter,5543.80
+AIA,2023,Textiles and Clothing,5407.61.11,19.4¢/kg + 18%,379.17
+AIA,2023,Textiles and Clothing,5407.61.19,19.4¢/kg + 18%,379.17
+AIA,2023,Textiles and Clothing,5407.61.21,12.2¢/kg + 11.3%,379.17
+AIA,2023,Textiles and Clothing,5407.61.29,12.2¢/kg + 11.3%,379.17
+AIA,2023,Textiles and Clothing,6206.40.25,56.3¢/kg + 14.3%,186.00
+AIA,2023,Footwear,6404.19.79,90¢/pr. + 37.5%,4067.95
+AIA,2023,Footwear,6404.19.89,90¢/pr. + 20%,4067.95
+AIA,2023,Metals,8205.59.70,1.5¢/kg + 3.5%,2081.00
 ALB,2023,Animal,0406.90.12,$1.227/kg,23211.06
 ALB,2023,Animal,0406.90.18,$1.803/kg,23211.06
 ALB,2023,Animal,0406.90.32,$2.146/kg,23211.06
@@ -2818,6 +2835,22 @@ BEL,2023,Miscellaneous,9209.92.40,"10¢/1,000 pins + 3.5%",1014.25
 BEL,2023,Miscellaneous,9614.00.25,0.4¢ each + 3.2%,588.67
 BEL,2023,Miscellaneous,9614.00.28,0.3¢ each + 3.2%,588.67
 BEL,2023,Miscellaneous,9614.00.98,0.5¢ each + 3%,588.67
+BFA,2023,Vegetable,0804.50.40,6.6¢/kg,612033.00
+BFA,2023,Vegetable,0804.50.60,6.6¢/kg,612033.00
+BFA,2023,Vegetable,0804.50.80,1.5¢/kg,612033.00
+BFA,2023,Vegetable,0910.12.00,1¢/kg,7430.00
+BFA,2023,Vegetable,1209.91.10,5.9¢/kg,396.83
+BFA,2023,Vegetable,1209.91.50,0.68¢/kg,396.83
+BFA,2023,Vegetable,1209.91.80,1.5¢/kg,396.83
+BFA,2023,Textiles and Clothing,6203.19.20,52.9¢/kg + 21%,252.00
+BFA,2023,Footwear,6505.00.08,13.5¢/kg + 6.3% + 1.9¢/article,6699.15
+BFA,2023,Footwear,6505.00.30,25.4¢/kg + 7.7%,6699.15
+BFA,2023,Footwear,6505.00.40,31¢/kg + 7.9%,6699.15
+BFA,2023,Footwear,6505.00.60,20¢/kg + 7%,6699.15
+BFA,2023,Footwear,6505.00.80,18.7¢/kg + 6.8%,6699.15
+BFA,2023,Footwear,6505.00.90,20.7¢/kg + 7.5%,6699.15
+BFA,2023,Footwear,6504.00.60,94¢/doz. + 4.6%,3036.67
+BFA,2023,Mach and Elec,8483.40.70,25¢ each + 3.9%,4221.67
 BGD,2023,Animal,0405.90.20,$1.865/kg + 8.5%,36872.00
 BGD,2023,Animal,0409.00.00,1.9¢/kg,9795.00
 BGD,2023,Animal,0405.10.05,12.3¢/kg,3790.00
@@ -4493,6 +4526,8 @@ BRN,2023,Textiles and Clothing,6202.40.40,43.4¢/kg + 19.7%,4343.46
 BRN,2023,Textiles and Clothing,6202.40.65,43.4¢/kg + 19.7%,4343.46
 BRN,2023,Textiles and Clothing,6103.33.10,38.6¢/kg + 10%,1816.00
 BRN,2023,Textiles and Clothing,6209.90.05,31.8¢/kg + 14.4%,669.67
+BTN,2023,Food Products,2201.10.00,0.26¢/liter,11985.00
+BTN,2023,Miscellaneous,9029.20.60,16¢ each + 2.5%,1059.33
 CAF,2023,Vegetable,0712.39.11,1.3¢/kg + 1.8%,11890.00
 CAF,2023,Vegetable,0712.39.21,1.9¢/kg + 2.6%,11890.00
 CAN,2023,Animal,0102.29.40,1¢/kg,616713345.50
@@ -8048,6 +8083,36 @@ COL,2023,Miscellaneous,9102.29.45,"93¢ each + 4.8% on the case + 11.2% on the s
 COL,2023,Miscellaneous,9102.29.50,"93¢ each + 4.8% on the case + 2.2% on the strap, band or bracelet",243.15
 COL,2023,Miscellaneous,9102.29.55,"$1.55 each + 4.2% on the case + 9.9% on the strap, band or bracelet",243.15
 COL,2023,Miscellaneous,9102.29.60,"$1.75 each + 4.8% on the case + 2.2% on the strap, band or bracelet",243.15
+COM,2023,Textiles and Clothing,6202.40.15,43.5¢/kg + 19.7%,343.69
+COM,2023,Textiles and Clothing,6202.40.40,43.4¢/kg + 19.7%,343.69
+COM,2023,Textiles and Clothing,6202.40.65,43.4¢/kg + 19.7%,343.69
+CPV,2023,Vegetable,1102.20.00,0.3¢/kg,38115.00
+CPV,2023,Vegetable,1509.90.20,5¢/kg on contents and container,3515.00
+CPV,2023,Vegetable,1509.90.40,3.4¢/kg,3515.00
+CPV,2023,Food Products,1604.14.40,1.1¢/kg,171257.57
+CPV,2023,Food Products,2208.40.20,23.7¢/pf.liter,155299.50
+CPV,2023,Food Products,2208.40.60,23.7¢/pf.liter,155299.50
+CPV,2023,Food Products,2009.89.40,0.64¢/liter,14794.20
+CPV,2023,Food Products,2009.89.65,0.5¢/liter,14794.20
+CPV,2023,Food Products,2009.89.70,0.5¢/liter,14794.20
+CPV,2023,Food Products,2009.89.80,0.2¢/liter,14794.20
+CPV,2023,Food Products,2009.49.20,4.2¢/liter,1998.00
+CPV,2023,Food Products,2009.49.40,1¢/liter,1998.00
+CPV,2023,Fuels,2710.99.05,5.25¢/bbl,1301.22
+CPV,2023,Fuels,2710.99.10,10.5¢/bbl,1301.22
+CPV,2023,Fuels,2710.99.16,52.5¢/bbl,1301.22
+CPV,2023,Fuels,2710.99.21,10.5¢/bbl,1301.22
+CPV,2023,Fuels,2710.99.31,84¢/bbl,1301.22
+CPV,2023,Fuels,2710.99.39,1.3¢/kg + 5.7%,1301.22
+CPV,2023,Fuels,2710.99.45,10.5¢/bbl,1301.22
+CPV,2023,Textiles and Clothing,6101.30.15,38.6¢/kg + 10%,137.33
+CPV,2023,Metals,8215.99.01,0.9¢ each + 15.8%,496.92
+CPV,2023,Metals,8215.99.05,0.5¢ each + 8.5%,496.92
+CPV,2023,Metals,8215.99.10,0.5¢ each + 6.3%,496.92
+CPV,2023,Metals,8215.99.15,0.4¢ each + 4.8%,496.92
+CPV,2023,Metals,8215.99.20,0.5¢ each + 3.2%,496.92
+CPV,2023,Metals,8215.99.24,0.3¢ each + 4.5%,496.92
+CPV,2023,Metals,8215.99.26,0.2¢ each + 3.1%,496.92
 CRI,2023,Animal,0202.30.06,4.4¢/kg,4105518.29
 CRI,2023,Animal,0202.30.50,4.4¢/kg,4105518.29
 CRI,2023,Animal,0201.30.06,4.4¢/kg,1688496.29
@@ -9487,6 +9552,8 @@ DEU,2023,Miscellaneous,9109.10.50,3.9% on the movement + 5.3% on the battery,472
 DEU,2023,Miscellaneous,9109.10.60,20¢ each + 3.5% on the battery,472.00
 DEU,2023,Miscellaneous,9109.10.70,12¢ each + 5.1% on the movement + 4.2% on the battery,472.00
 DEU,2023,Miscellaneous,9109.10.80,30¢ each + 4.3% on the movement + 3.5% on the battery,472.00
+DMA,2023,Footwear,6404.19.79,90¢/pr. + 37.5%,26.77
+DMA,2023,Footwear,6404.19.89,90¢/pr. + 20%,26.77
 DNK,2023,Animal,0203.29.20,1.4¢/kg,50066256.00
 DNK,2023,Animal,0404.10.15,$1.035/kg + 8.5%,3525425.12
 DNK,2023,Animal,0404.10.20,0.34¢/liter,3525425.12
@@ -13214,6 +13281,15 @@ FRA,2023,Miscellaneous,9105.19.20,60¢ each + 6.9% on the case,547.40
 FRA,2023,Miscellaneous,9105.19.30,43¢ each + 2.8¢/jewel over 7 + 3.7% on the case,547.40
 FRA,2023,Miscellaneous,9105.19.40,15¢ each + 6.4%,547.40
 FRA,2023,Miscellaneous,9105.19.50,23¢ each + 3.2%,547.40
+FSM,2023,Vegetable,0709.93.20,1.5¢/kg,1928.33
+FSM,2023,Textiles and Clothing,6103.31.00,38.6¢/kg + 10%,2138.00
+FSM,2023,Textiles and Clothing,6209.90.05,31.8¢/kg + 14.4%,148.17
+FSM,2023,Textiles and Clothing,6201.40.15,49.7¢/kg + 19.7%,129.23
+FSM,2023,Textiles and Clothing,6201.40.40,49.5¢/kg + 19.6%,129.23
+FSM,2023,Textiles and Clothing,6201.40.65,49.5¢/kg + 19.6%,129.23
+FSM,2023,Textiles and Clothing,6201.20.11,41¢/kg + 16.3%,85.80
+FSM,2023,Textiles and Clothing,6201.20.29,49.7¢/kg + 19.7%,85.80
+FSM,2023,Textiles and Clothing,6201.20.40,49.7¢/kg + 19.7%,85.80
 GAB,2023,Vegetable,1211.90.60,6.6¢/kg,765.20
 GAB,2023,Wood,4411.14.20,1.9¢/kg + 1.5%,679.20
 GAB,2023,Textiles and Clothing,6204.33.40,46.3¢/kg + 21%,561.00
@@ -14197,6 +14273,19 @@ GIN,2023,Miscellaneous,9102.11.50,"80¢ each + 6% on the case + 14% on the strap
 GIN,2023,Miscellaneous,9102.11.65,"76¢ each + 8.5% on the case + 14% on the strap, band or bracelet + 5.3% on the battery",505.75
 GIN,2023,Miscellaneous,9102.11.70,"80¢ each + 6% on the case + 2.8% on the strap, band or bracelet + 5.3% on the battery",505.75
 GIN,2023,Miscellaneous,9102.11.95,"76¢ each + 8.5% on the case + 2.8% on the strap, band or bracelet + 5.3% on the battery",505.75
+GMB,2023,Vegetable,0813.40.15,3.5¢/kg,2110.29
+GMB,2023,Vegetable,0813.40.20,1.4¢/kg,2110.29
+GMB,2023,Vegetable,0813.40.30,10.6¢/kg,2110.29
+GMB,2023,Vegetable,0813.40.40,1.4¢/kg,2110.29
+GMB,2023,Vegetable,0710.80.20,5.7¢/kg + 8%,240.36
+GMB,2023,Vegetable,0710.80.40,2.9¢/kg,240.36
+GMB,2023,Vegetable,0710.80.45,2.1¢/kg,240.36
+GMB,2023,Vegetable,0710.80.50,2.1¢/kg,240.36
+GMB,2023,Food Products,2005.51.20,1.5¢/kg on entire contents of container,3454.50
+GMB,2023,Food Products,2005.51.40,2.1¢/kg on entire contents of container,3454.50
+GMB,2023,Food Products,2008.99.05,0.9¢/kg,152.91
+GMB,2023,Food Products,2008.99.10,10.6¢/kg,152.91
+GMB,2023,Food Products,2008.99.40,1.5¢/kg,152.91
 GRC,2023,Animal,0409.00.00,1.9¢/kg,3226253.00
 GRC,2023,Animal,0406.90.12,$1.227/kg,1471913.82
 GRC,2023,Animal,0406.90.18,$1.803/kg,1471913.82
@@ -17993,6 +18082,9 @@ IRL,2023,Miscellaneous,9301.90.30,"4.7% on the value of the rifle + 20% on the v
 IRL,2023,Miscellaneous,9105.99.10,17¢ each + 2.5% + 1¢/jewel,379.17
 IRL,2023,Miscellaneous,9105.99.50,7.5¢ each + 3.2%,379.17
 IRL,2023,Miscellaneous,9105.99.60,23¢ each + 3.2%,379.17
+IRN,2023,Vegetable,0709.59.91,8.8¢/kg + 20%,1231.00
+IRN,2023,Food Products,2207.10.30,18.9¢/pf.liter,1332.00
+IRN,2023,Stone and Glass,6804.22.10,5¢/kg + 2%,5020.33
 IRQ,2023,Vegetable,1515.50.00,0.68¢/kg,59257.00
 IRQ,2023,Vegetable,0802.92.10,1¢/kg,14978.00
 IRQ,2023,Vegetable,0802.92.90,5¢/kg,14978.00
@@ -23317,6 +23409,7 @@ MAR,2023,Miscellaneous,9104.00.50,20¢ each + 4.6% on the case + 3.5% on the bat
 MAR,2023,Miscellaneous,9104.00.60,19¢ each + 4.5% on the case,5073.44
 MAR,2023,Miscellaneous,9615.19.20,9.7¢/gross + 1.3%,1780.00
 MAR,2023,Miscellaneous,9615.19.40,28.8¢/gross + 4.6%,1780.00
+MDV,2023,Food Products,1604.14.40,1.1¢/kg,46784.86
 MEX,2023,Animal,0102.29.40,1¢/kg,561779995.50
 MEX,2023,Animal,0201.30.06,4.4¢/kg,147507821.86
 MEX,2023,Animal,0201.30.50,4.4¢/kg,147507821.86
@@ -24212,6 +24305,18 @@ MEX,2023,Miscellaneous,9105.91.80,30¢ each + 6.9% on the case + 5.3% on the bat
 MEX,2023,Miscellaneous,9606.29.20,0.3¢/line/ gross + 4.5%,937.67
 MEX,2023,Miscellaneous,9606.29.40,0.18¢/line/ gross + 2.5%,937.67
 MEX,2023,Miscellaneous,9507.30.40,24¢ each,671.25
+MLI,2023,Vegetable,1209.30.00,1¢/kg,12970.00
+MLI,2023,Vegetable,1008.29.00,0.32¢/kg,8180.00
+MLI,2023,Vegetable,1005.90.20,0.05¢/kg,2591.00
+MLI,2023,Vegetable,1005.90.40,0.25¢/kg,2591.00
+MLI,2023,Textiles and Clothing,6102.10.00,55.9¢/kg + 16.4%,1075.00
+MLI,2023,Footwear,6505.00.08,13.5¢/kg + 6.3% + 1.9¢/article,61.38
+MLI,2023,Footwear,6505.00.30,25.4¢/kg + 7.7%,61.38
+MLI,2023,Footwear,6505.00.40,31¢/kg + 7.9%,61.38
+MLI,2023,Footwear,6505.00.60,20¢/kg + 7%,61.38
+MLI,2023,Footwear,6505.00.80,18.7¢/kg + 6.8%,61.38
+MLI,2023,Footwear,6505.00.90,20.7¢/kg + 7.5%,61.38
+MLI,2023,Mach and Elec,8483.40.70,25¢ each + 3.9%,13229.17
 MLT,2023,Vegetable,1209.30.00,1¢/kg,82418.00
 MLT,2023,Vegetable,1209.91.10,5.9¢/kg,3728.17
 MLT,2023,Vegetable,1209.91.50,0.68¢/kg,3728.17
@@ -24279,6 +24384,15 @@ MLT,2023,Miscellaneous,9102.21.30,"$1.75 each + 4.8% on the case + 11.2% on the 
 MLT,2023,Miscellaneous,9102.21.50,"$1.75 each + 4.8% on the case + 2.2% on the strap, band or bracelet",728.67
 MLT,2023,Miscellaneous,9102.21.70,"$1.53 each + 4.2% on the case + 9.8% on the strap, band or bracelet",728.67
 MLT,2023,Miscellaneous,9102.21.90,"$1.53 each + 4.2% on the case + 2% on the strap, band or bracelet",728.67
+MRT,2023,Textiles and Clothing,5810.92.10,See additional U.S. note 2,845.50
+MRT,2023,Textiles and Clothing,5810.92.90,See additional U.S. note 3,845.50
+MRT,2023,Textiles and Clothing,6204.33.40,46.3¢/kg + 21%,64.75
+MRT,2023,Textiles and Clothing,6202.40.15,43.5¢/kg + 19.7%,48.00
+MRT,2023,Textiles and Clothing,6202.40.40,43.4¢/kg + 19.7%,48.00
+MRT,2023,Textiles and Clothing,6202.40.65,43.4¢/kg + 19.7%,48.00
+MSR,2023,Vegetable,0904.21.20,3¢/kg,45847.50
+MSR,2023,Vegetable,0904.21.40,5¢/kg,45847.50
+MSR,2023,Vegetable,0904.21.60,2.5¢/kg,45847.50
 MUS,2023,Vegetable,0806.10.20,$1.13/m3,18697.00
 MUS,2023,Vegetable,0806.10.60,$1.80/m3,18697.00
 MUS,2023,Food Products,1604.14.40,1.1¢/kg,4900792.43
@@ -24766,6 +24880,22 @@ NAM,2023,Textiles and Clothing,6203.43.70,49.6¢/kg + 19.7%,64.92
 NAM,2023,Footwear,6402.19.50,76¢/pr. + 32%,152.50
 NAM,2023,Footwear,6402.19.70,76¢/pr. + 17%,152.50
 NAM,2023,Mach and Elec,8483.40.70,25¢ each + 3.9%,12874.67
+NER,2023,Fuels,2710.19.06,5.25¢/bbl,8412.09
+NER,2023,Fuels,2710.19.11,10.5¢/bbl,8412.09
+NER,2023,Fuels,2710.19.16,52.5¢/bbl,8412.09
+NER,2023,Fuels,2710.19.24,52.5¢/bbl,8412.09
+NER,2023,Fuels,2710.19.25,52.5¢/bbl,8412.09
+NER,2023,Fuels,2710.19.26,10.5¢/bbl,8412.09
+NER,2023,Fuels,2710.19.30,84¢/bbl,8412.09
+NER,2023,Fuels,2710.19.40,1.3¢/kg + 5.7%,8412.09
+NER,2023,Fuels,2710.19.45,10.5¢/bbl,8412.09
+NER,2023,Textiles and Clothing,5407.52.05,18.9¢/kg + 17.6%,1644.00
+NER,2023,Footwear,6505.00.08,13.5¢/kg + 6.3% + 1.9¢/article,32.08
+NER,2023,Footwear,6505.00.30,25.4¢/kg + 7.7%,32.08
+NER,2023,Footwear,6505.00.40,31¢/kg + 7.9%,32.08
+NER,2023,Footwear,6505.00.60,20¢/kg + 7%,32.08
+NER,2023,Footwear,6505.00.80,18.7¢/kg + 6.8%,32.08
+NER,2023,Footwear,6505.00.90,20.7¢/kg + 7.5%,32.08
 NGA,2023,Animal,0409.00.00,1.9¢/kg,64748.00
 NGA,2023,Animal,0403.20.50,$1.035/kg + 17%,770.00
 NGA,2023,Vegetable,1211.90.60,6.6¢/kg,6265131.00
@@ -28169,6 +28299,7 @@ PHL,2023,Miscellaneous,9104.00.40,30¢ each + 4.3%,265.89
 PHL,2023,Miscellaneous,9104.00.45,2.6% on the movement and case + 3.5% on the battery,265.89
 PHL,2023,Miscellaneous,9104.00.50,20¢ each + 4.6% on the case + 3.5% on the battery,265.89
 PHL,2023,Miscellaneous,9104.00.60,19¢ each + 4.5% on the case,265.89
+PLW,2023,Textiles and Clothing,6104.33.10,56.4¢/kg + 16.5%,894.00
 POL,2023,Animal,0203.29.20,1.4¢/kg,14213502.00
 POL,2023,Animal,0409.00.00,1.9¢/kg,2191567.00
 POL,2023,Animal,0210.19.00,1.4¢/kg,1561176.00
@@ -29399,6 +29530,114 @@ PRY,2023,Miscellaneous,9102.29.45,"93¢ each + 4.8% on the case + 11.2% on the s
 PRY,2023,Miscellaneous,9102.29.50,"93¢ each + 4.8% on the case + 2.2% on the strap, band or bracelet",308.31
 PRY,2023,Miscellaneous,9102.29.55,"$1.55 each + 4.2% on the case + 9.9% on the strap, band or bracelet",308.31
 PRY,2023,Miscellaneous,9102.29.60,"$1.75 each + 4.8% on the case + 2.2% on the strap, band or bracelet",308.31
+PSE,2023,Animal,0403.20.50,$1.035/kg + 17%,2426.50
+PSE,2023,Animal,0406.90.12,$1.227/kg,858.46
+PSE,2023,Animal,0406.90.18,$1.803/kg,858.46
+PSE,2023,Animal,0406.90.32,$2.146/kg,858.46
+PSE,2023,Animal,0406.90.37,$2.146/kg,858.46
+PSE,2023,Animal,0406.90.42,$2.146/kg,858.46
+PSE,2023,Animal,0406.90.48,$1.877/kg,858.46
+PSE,2023,Animal,0406.90.54,$1.055/kg,858.46
+PSE,2023,Animal,0406.90.68,$2.146/kg,858.46
+PSE,2023,Animal,0406.90.74,$2.269/kg,858.46
+PSE,2023,Animal,0406.90.78,$1.227/kg,858.46
+PSE,2023,Animal,0406.90.84,$1.055/kg,858.46
+PSE,2023,Animal,0406.90.88,$1.803/kg,858.46
+PSE,2023,Animal,0406.90.92,$1.386/kg,858.46
+PSE,2023,Animal,0406.90.94,$1.128/kg,858.46
+PSE,2023,Animal,0406.90.97,$1.509/kg,858.46
+PSE,2023,Vegetable,1509.90.20,5¢/kg on contents and container,248162.50
+PSE,2023,Vegetable,1509.90.40,3.4¢/kg,248162.50
+PSE,2023,Vegetable,1509.20.20,5¢/kg on contents and container,216743.50
+PSE,2023,Vegetable,1509.20.90,3.4¢/kg,216743.50
+PSE,2023,Vegetable,0804.10.20,13.2¢/kg,108289.50
+PSE,2023,Vegetable,0804.10.40,1¢/kg,108289.50
+PSE,2023,Vegetable,0804.10.60,2.8¢/kg,108289.50
+PSE,2023,Vegetable,0712.90.15,5.5¢/kg,74390.91
+PSE,2023,Vegetable,0712.90.20,2.5¢/kg,74390.91
+PSE,2023,Vegetable,0712.90.30,2.3¢/kg,74390.91
+PSE,2023,Vegetable,1211.90.60,6.6¢/kg,2617.80
+PSE,2023,Vegetable,1517.90.45,11¢/kg,1193.83
+PSE,2023,Vegetable,1517.90.50,11¢/kg,1193.83
+PSE,2023,Vegetable,1517.90.60,34.2¢/kg,1193.83
+PSE,2023,Vegetable,1517.90.90,8.8¢/kg,1193.83
+PSE,2023,Food Products,2008.19.20,11.3¢/kg,4700.67
+PSE,2023,Food Products,2008.19.25,9.9¢/kg,4700.67
+PSE,2023,Food Products,2008.19.30,1¢/kg,4700.67
+PSE,2023,Food Products,2008.19.40,32.6¢/kg,4700.67
+PSE,2023,Food Products,1806.90.08,37.2¢/kg + 6%,3673.47
+PSE,2023,Food Products,1806.90.10,52.8¢/kg + 6%,3673.47
+PSE,2023,Food Products,1806.90.18,37.2¢/kg + 6%,3673.47
+PSE,2023,Food Products,1806.90.20,52.8¢/kg + 6%,3673.47
+PSE,2023,Food Products,1806.90.28,37.2¢/kg + 6%,3673.47
+PSE,2023,Food Products,1806.90.30,52.8¢/kg + 6%,3673.47
+PSE,2023,Food Products,1806.90.39,37.2¢/kg + 6%,3673.47
+PSE,2023,Food Products,1806.90.49,37.2¢/kg + 6%,3673.47
+PSE,2023,Food Products,1806.90.59,37.2¢/kg + 6%,3673.47
+PSE,2023,Food Products,2005.99.85,0.8¢/kg on entire contents of container,2763.56
+PSE,2023,Food Products,2009.21.20,4.5¢/ liter,1919.00
+PSE,2023,Food Products,2009.21.40,7.9¢/liter,1919.00
+PSE,2023,Food Products,2009.89.40,0.64¢/liter,1565.00
+PSE,2023,Food Products,2009.89.65,0.5¢/liter,1565.00
+PSE,2023,Food Products,2009.89.70,0.5¢/liter,1565.00
+PSE,2023,Food Products,2009.89.80,0.2¢/liter,1565.00
+PSE,2023,Food Products,2005.70.02,5.4¢/kg on drained weight,1558.56
+PSE,2023,Food Products,2005.70.04,3.7¢/kg on drained weight,1558.56
+PSE,2023,Food Products,2005.70.06,3.7¢/kg on drained weight,1558.56
+PSE,2023,Food Products,2005.70.08,3.7¢/kg on drained weight,1558.56
+PSE,2023,Food Products,2005.70.12,3.7¢/kg on drained weight,1558.56
+PSE,2023,Food Products,2005.70.16,5.4¢/kg on drained weight,1558.56
+PSE,2023,Food Products,2005.70.18,6.9¢/kg on drained weight,1558.56
+PSE,2023,Food Products,2005.70.23,6.9¢/kg on drained weight,1558.56
+PSE,2023,Food Products,2005.70.25,8.6¢/kg on drained weight,1558.56
+PSE,2023,Food Products,2005.70.50,9.3¢/kg on drained weight,1558.56
+PSE,2023,Food Products,2005.70.60,10.1¢/kg on drained weight,1558.56
+PSE,2023,Food Products,2005.70.70,9.9¢/kg on drained weight,1558.56
+PSE,2023,Food Products,2005.70.75,4.3¢/kg on drained weight,1558.56
+PSE,2023,Food Products,2005.70.91,5.5¢/kg on drained weight,1558.56
+PSE,2023,Food Products,2005.70.93,8.8¢/kg on drained weight,1558.56
+PSE,2023,Food Products,2005.70.97,8.8¢/kg on drained weight,1558.56
+PSE,2023,Food Products,2103.90.78,30.5¢/kg + 6.4%,1052.14
+PSE,2023,Food Products,1704.90.58,40¢/kg +10.4%,821.91
+PSE,2023,Food Products,1704.90.68,40¢/kg + 10.4%,821.91
+PSE,2023,Food Products,1704.90.78,40¢/kg + 10.4%,821.91
+PSE,2023,Food Products,2001.90.42,4.9¢/kg,772.62
+PSE,2023,Food Products,2001.90.45,1.5¢/kg,772.62
+PSE,2023,Food Products,2001.90.50,7¢/kg,772.62
+PSE,2023,Food Products,1806.32.06,37.2¢/kg + 4.3%,592.62
+PSE,2023,Food Products,1806.32.08,52.8¢/kg + 4.3%,592.62
+PSE,2023,Food Products,1806.32.16,37.2¢/kg + 4.3%,592.62
+PSE,2023,Food Products,1806.32.18,52.8¢/kg + 4.3%,592.62
+PSE,2023,Food Products,1806.32.70,37.2¢/kg + 6%,592.62
+PSE,2023,Food Products,1806.32.80,52.8¢/kg + 6%,592.62
+PSE,2023,Food Products,2106.90.03,2.9¢/kg,306.60
+PSE,2023,Food Products,2106.90.06,2.9¢/kg,306.60
+PSE,2023,Food Products,2106.90.09,86.2¢/kg,306.60
+PSE,2023,Food Products,2106.90.12,4.2¢/kg + 1.9%,306.60
+PSE,2023,Food Products,2106.90.15,8.4¢/kg + 1.9%,306.60
+PSE,2023,Food Products,2106.90.18,17¢/kg + 1.9%,306.60
+PSE,2023,Food Products,2106.90.22,15.4¢/kg,306.60
+PSE,2023,Food Products,2106.90.24,15.4¢/kg,306.60
+PSE,2023,Food Products,2106.90.26,$1.996/kg,306.60
+PSE,2023,Food Products,2106.90.28,13.1¢/kg,306.60
+PSE,2023,Food Products,2106.90.32,15.4¢/kg,306.60
+PSE,2023,Food Products,2106.90.34,15.4¢/kg,306.60
+PSE,2023,Food Products,2106.90.36,$1.996/kg,306.60
+PSE,2023,Food Products,2106.90.38,13.1¢/kg,306.60
+PSE,2023,Food Products,2106.90.42,3.6606¢/kg of total sugars,306.60
+PSE,2023,Food Products,2106.90.44,3.6606¢/kg of total sugars,306.60
+PSE,2023,Food Products,2106.90.46,35.74¢/kg,306.60
+PSE,2023,Food Products,2106.90.48,7.85¢/liter,306.60
+PSE,2023,Food Products,2106.90.52,The rate applicable to the natural juice in heading 2009,306.60
+PSE,2023,Food Products,2106.90.54,The rate applicable to the natural juice in heading 2009,306.60
+PSE,2023,Food Products,2106.90.66,70.4¢/kg + 8.5%,306.60
+PSE,2023,Food Products,2106.90.72,70.4¢/kg + 8.5%,306.60
+PSE,2023,Food Products,2106.90.76,70.4¢/kg + 8.5%,306.60
+PSE,2023,Food Products,2106.90.80,70.4¢/kg + 8.5%,306.60
+PSE,2023,Food Products,2106.90.87,28.8¢/kg + 8.5%,306.60
+PSE,2023,Food Products,2106.90.91,28.8¢/kg + 8.5%,306.60
+PSE,2023,Food Products,2106.90.94,28.8¢/kg + 8.5%,306.60
+PSE,2023,Food Products,2106.90.97,28.8¢/kg + 8.5%,306.60
 QAT,2023,Vegetable,0701.90.10,0.5¢/kg,4157.00
 QAT,2023,Vegetable,0701.90.50,0.5¢/kg,4157.00
 QAT,2023,Fuels,2710.19.06,5.25¢/bbl,106768299.00
@@ -30455,6 +30694,11 @@ SGP,2023,Miscellaneous,9101.29.20,"61¢ each + 4.4% on the case and strap, band 
 SGP,2023,Miscellaneous,9101.29.30,"$2.28 each + 5% on the case and strap, band or bracelet",273.12
 SGP,2023,Miscellaneous,9101.29.40,"$1.92 each + 5% on the case and strap, band or bracelet",273.12
 SGP,2023,Miscellaneous,9101.29.50,"90¢ each + 4.4% on the case and strap, band or bracelet",273.12
+SLB,2023,Vegetable,1211.90.60,6.6¢/kg,78600.40
+SLB,2023,Vegetable,1212.99.30,1.5¢/kg,3330.00
+SLB,2023,Textiles and Clothing,6201.20.11,41¢/kg + 16.3%,198.80
+SLB,2023,Textiles and Clothing,6201.20.29,49.7¢/kg + 19.7%,198.80
+SLB,2023,Textiles and Clothing,6201.20.40,49.7¢/kg + 19.7%,198.80
 SLV,2023,Animal,0406.90.12,$1.227/kg,53112.96
 SLV,2023,Animal,0406.90.18,$1.803/kg,53112.96
 SLV,2023,Animal,0406.90.32,$2.146/kg,53112.96
@@ -31049,6 +31293,20 @@ SRB,2023,Miscellaneous,9105.19.40,15¢ each + 6.4%,1779.80
 SRB,2023,Miscellaneous,9105.19.50,23¢ each + 3.2%,1779.80
 SRB,2023,Miscellaneous,9620.00.15,The rate applicable to the article of which it is an accessory,1369.50
 SRB,2023,Miscellaneous,9620.00.30,The rate applicable to the article of which it is an accessory,1369.50
+SSD,2023,Vegetable,1211.90.60,6.6¢/kg,4733.80
+SSD,2023,Food Products,2403.99.21,24.7¢/kg,3971.50
+SSD,2023,Food Products,2403.99.31,24.7¢/kg,3971.50
+SSD,2023,Food Products,2403.99.60,24.7¢/kg,3971.50
+STP,2023,Food Products,1806.90.08,37.2¢/kg + 6%,2493.53
+STP,2023,Food Products,1806.90.10,52.8¢/kg + 6%,2493.53
+STP,2023,Food Products,1806.90.18,37.2¢/kg + 6%,2493.53
+STP,2023,Food Products,1806.90.20,52.8¢/kg + 6%,2493.53
+STP,2023,Food Products,1806.90.28,37.2¢/kg + 6%,2493.53
+STP,2023,Food Products,1806.90.30,52.8¢/kg + 6%,2493.53
+STP,2023,Food Products,1806.90.39,37.2¢/kg + 6%,2493.53
+STP,2023,Food Products,1806.90.49,37.2¢/kg + 6%,2493.53
+STP,2023,Food Products,1806.90.59,37.2¢/kg + 6%,2493.53
+STP,2023,Mach and Elec,8483.40.70,25¢ each + 3.9%,345.00
 SVK,2023,Vegetable,1108.12.00,0.54¢/kg,417200.00
 SVK,2023,Vegetable,0602.90.50,1.4¢/kg,212443.33
 SVK,2023,Vegetable,1512.19.00,1.7¢/kg + 3.4%,44621.00
@@ -31832,6 +32090,18 @@ SXM,2023,Footwear,6505.00.40,31¢/kg + 7.9%,26.38
 SXM,2023,Footwear,6505.00.60,20¢/kg + 7%,26.38
 SXM,2023,Footwear,6505.00.80,18.7¢/kg + 6.8%,26.38
 SXM,2023,Footwear,6505.00.90,20.7¢/kg + 7.5%,26.38
+SYC,2023,Vegetable,1404.90.10,0.5¢/kg,1268.00
+SYC,2023,Vegetable,1404.90.20,$4.95/t,1268.00
+SYC,2023,Food Products,1701.99.05,3.6606¢/kg less 0.020668¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 3.143854¢/kg,4474.00
+SYC,2023,Food Products,1701.99.10,3.6606¢/kg less 0.020668¢/kg for each degree under 100 degrees (and fractions of a degree in proportion) but not less than 3.143854¢/kg,4474.00
+SYC,2023,Food Products,1701.99.50,35.74¢/kg,4474.00
+SYC,2023,Food Products,1901.90.10,3.2¢/liter,235.62
+SYC,2023,Food Products,1901.90.28,0.37¢/kg,235.62
+SYC,2023,Food Products,1901.90.36,$1.128/kg,235.62
+SYC,2023,Food Products,1901.90.62,$1.035/kg +13.6%,235.62
+SYC,2023,Food Products,1901.90.65,$1.035/kg + 13.6%,235.62
+SYC,2023,Food Products,1901.90.68,23.7¢/kg + 8.5%,235.62
+SYC,2023,Food Products,1901.90.71,23.7¢/kg + 8.5%,235.62
 TCD,2023,Fuels,2709.00.10,5.25¢/bbl,41847399.50
 TCD,2023,Fuels,2709.00.20,10.5¢/bbl,41847399.50
 THA,2023,Animal,0409.00.00,1.9¢/kg,5588465.00
@@ -32388,6 +32658,21 @@ THA,2023,Miscellaneous,9108.90.70,90¢ each,570.27
 THA,2023,Miscellaneous,9108.90.80,$1.44 each,570.27
 THA,2023,Miscellaneous,9108.90.90,$1.50 each,570.27
 THA,2023,Miscellaneous,9108.90.95,$1.72 each,570.27
+TJK,2023,Vegetable,0813.10.00,1.8¢/kg,58873.00
+TJK,2023,Vegetable,1515.11.00,6.3¢/kg,11401.00
+TJK,2023,Vegetable,0813.40.15,3.5¢/kg,2200.57
+TJK,2023,Vegetable,0813.40.20,1.4¢/kg,2200.57
+TJK,2023,Vegetable,0813.40.30,10.6¢/kg,2200.57
+TJK,2023,Vegetable,0813.40.40,1.4¢/kg,2200.57
+TJK,2023,Food Products,2103.90.78,30.5¢/kg + 6.4%,1701.29
+TJK,2023,Food Products,2008.99.05,0.9¢/kg,311.70
+TJK,2023,Food Products,2008.99.10,10.6¢/kg,311.70
+TJK,2023,Food Products,2008.99.40,1.5¢/kg,311.70
+TON,2023,Vegetable,1211.90.60,6.6¢/kg,72084.80
+TON,2023,Vegetable,1212.99.30,1.5¢/kg,6970.00
+TON,2023,Textiles and Clothing,6201.40.15,49.7¢/kg + 19.7%,114.23
+TON,2023,Textiles and Clothing,6201.40.40,49.5¢/kg + 19.6%,114.23
+TON,2023,Textiles and Clothing,6201.40.65,49.5¢/kg + 19.6%,114.23
 TTO,2023,Vegetable,0709.60.20,4.4¢/kg,120345.00
 TTO,2023,Vegetable,0709.60.40,4.7¢/kg,120345.00
 TTO,2023,Vegetable,1517.10.00,12.3¢/kg,66159.00
@@ -34371,6 +34656,20 @@ URY,2023,Miscellaneous,9102.11.50,"80¢ each + 6% on the case + 14% on the strap
 URY,2023,Miscellaneous,9102.11.65,"76¢ each + 8.5% on the case + 14% on the strap, band or bracelet + 5.3% on the battery",1274.12
 URY,2023,Miscellaneous,9102.11.70,"80¢ each + 6% on the case + 2.8% on the strap, band or bracelet + 5.3% on the battery",1274.12
 URY,2023,Miscellaneous,9102.11.95,"76¢ each + 8.5% on the case + 2.8% on the strap, band or bracelet + 5.3% on the battery",1274.12
+VCT,2023,Food Products,2208.40.20,23.7¢/pf.liter,27217.75
+VCT,2023,Food Products,2208.40.60,23.7¢/pf.liter,27217.75
+VCT,2023,Food Products,2202.10.00,0.2¢/liter,9976.00
+VCT,2023,Food Products,2208.90.80,21.1¢/pf.liter,235.11
+VCT,2023,Textiles and Clothing,6203.43.09,49.6¢/kg + 19.7%,50.00
+VCT,2023,Textiles and Clothing,6203.43.70,49.6¢/kg + 19.7%,50.00
+VCT,2023,Footwear,6402.99.16,90¢/pr. + 37.5%,1482.20
+VCT,2023,Footwear,6402.99.19,90¢/pr. + 20%,1482.20
+VCT,2023,Footwear,6402.99.79,90¢/pr. + 37.5%,1482.20
+VCT,2023,Footwear,6402.99.80,90¢/pr. + 20%,1482.20
+VCT,2023,Footwear,6402.19.50,76¢/pr. + 32%,1296.50
+VCT,2023,Footwear,6402.19.70,76¢/pr. + 17%,1296.50
+VCT,2023,Footwear,6404.19.79,90¢/pr. + 37.5%,324.73
+VCT,2023,Footwear,6404.19.89,90¢/pr. + 20%,324.73
 VEN,2023,Animal,0402.21.02,3.3¢/kg,14520.22
 VEN,2023,Animal,0402.21.05,3.3¢/kg,14520.22
 VEN,2023,Animal,0402.21.25,86.5¢/kg,14520.22
