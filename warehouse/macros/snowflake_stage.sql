@@ -13,6 +13,7 @@
     Then, in order:
 
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_stored_files --target snowflake   tables of schema raw
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months --target snowflake  new months only
         dbt run-operation restore_history --target snowflake     the snapshot tables from history/*.csv
         dbt build --target snowflake                             (both as TRANSFORMER, the profile's default)
 
@@ -48,10 +49,38 @@
          'columns': ['partner', 'year', 'hs6', 'value_usd', 'net_wgt_kg', 'qty', 'qty_unit_code']},
         {'table': 'countries', 'path': 'countries.csv', 'format': 'csv',
          'columns': ['iso3', 'numeric', 'name', 'wits_code', 'wits_year']},
-        {'table': 'census', 'path': 'census/usmca_imports_hs6.csv', 'format': 'csv',
-         'columns': ['partner', 'hs6', 'program', 'rate_provision', 'kind', 'value_usd', 'dutiable_usd',
-                     'duty_usd']}
+        {'table': 'note52_lists', 'path': 'hts/note52_lists.csv', 'format': 'csv',
+         'columns': ['subdivision', 'heading', 'lifts', 'hts_prefix', 'entry', 'condition_text']}
     ]) }}
+{% endmacro %}
+
+
+{#- The monthly Census files are not in that list: they land in the table raw.census_monthly, which
+    infra/snowflake.tf creates with typed columns and which only grows. One COPY INTO reads the folder
+    census/usmca_monthly/ of the stage; Snowflake keeps which files a table has loaded and skips them, so only a new
+    month's file is read. Its columns, in the order of the files' header (tests/test_snowflake_target.py checks
+    them against the files and infra/snowflake.tf). -#}
+{% macro snowflake_census_columns() %}
+    {{ return(['year', 'month', 'partner', 'hs6', 'program', 'rate_provision', 'kind', 'value_usd', 'dutiable_usd',
+               'duty_usd']) }}
+{% endmacro %}
+
+
+{% macro snowflake_census_load() %}
+    {{ return('copy into ' ~ target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.census_monthly ('
+              ~ snowflake_census_columns() | join(', ') ~ ') from ' ~ snowflake_stage_path('census/usmca_monthly/')
+              ~ " file_format = (format_name = '" ~ snowflake_file_format('census_csv') ~ "')"
+              ~ " pattern = '.*[0-9]{4}-[0-9]{2}[.]csv' on_error = abort_statement") }}
+{% endmacro %}
+
+
+{#- Run by LOADER after `put file://data/census/usmca_monthly/*.csv @raw.tariff_files/census/usmca_monthly/`. -#}
+{% macro load_census_months() %}
+    {%- if target.type != 'snowflake' -%}
+        {{ exceptions.raise_compiler_error('load_census_months is for the snowflake target; DuckDB reads data/ in place') }}
+    {%- endif -%}
+    {%- set result = run_query(snowflake_census_load()) -%}
+    {{ log('loaded ' ~ (result.rows | length) ~ ' new monthly Census files into raw.census_monthly', info=true) }}
 {% endmacro %}
 
 
@@ -118,6 +147,7 @@
     target: `dbt run-operation show_snowflake_load`. -#}
 {% macro show_snowflake_load() %}
     {%- for sql in snowflake_load_statements() -%}{{ print(sql ~ ';') }}{%- endfor -%}
+    {{ print(snowflake_census_load() ~ ';') }}
     {%- for table, spec in history_tables().items() -%}
         {%- for sql in snowflake_copy_into(target.schema ~ '.' ~ table ~ '_csv', 'history/' ~ spec.file, 'csv',
                                            spec.columns) -%}

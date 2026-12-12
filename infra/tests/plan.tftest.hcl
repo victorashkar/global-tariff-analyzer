@@ -99,3 +99,49 @@ run "spark_3_runtime_refused" {
   }
   expect_failures = [var.databricks_spark_version]
 }
+
+# The table the monthly Census files land in, its file format and the grants on it: LOADER may only add rows,
+# TRANSFORMER (the incremental model usmca_claims_monthly) may only read them.
+run "census_months" {
+  command = plan
+
+  assert {
+    condition     = snowflake_table.census_monthly.name == "CENSUS_MONTHLY" && snowflake_table.census_monthly.schema == "RAW"
+    error_message = "The monthly Census files land in RAW.CENSUS_MONTHLY."
+  }
+
+  assert {
+    condition     = join(",", [for c in snowflake_table.census_monthly.column : c.name]) == "YEAR,MONTH,PARTNER,HS6,PROGRAM,RATE_PROVISION,KIND,VALUE_USD,DUTIABLE_USD,DUTY_USD"
+    error_message = "The columns are those of data/census/usmca_monthly/*.csv, in its order (COPY INTO loads by position)."
+  }
+
+  assert {
+    condition     = alltrue([for c in snowflake_table.census_monthly.column : !c.nullable]) && snowflake_table.census_monthly.column[3].type == "VARCHAR(6)"
+    error_message = "No column may be null, and the code is text so that its leading zero stays."
+  }
+
+  assert {
+    condition     = snowflake_file_format.census_csv.name == "TARIFF_CENSUS_CSV" && snowflake_file_format.census_csv.skip_header == 1 && snowflake_file_format.census_csv.error_on_column_count_mismatch == true
+    error_message = "The monthly files skip their header and a line of another layout stops the load."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_census.account_role_name == "TRANSFORMER" && toset(snowflake_grant_privileges_to_account_role.transformer_census.privileges) == toset(["SELECT"])
+    error_message = "TRANSFORMER only reads the Census table."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_census.on_schema_object[0].object_type == "TABLE" && snowflake_grant_privileges_to_account_role.transformer_census.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"CENSUS_MONTHLY\""
+    error_message = "The grant names the one table."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.loader_census.account_role_name == "LOADER" && toset(snowflake_grant_privileges_to_account_role.loader_census.privileges) == toset(["INSERT", "SELECT"])
+    error_message = "LOADER adds rows to the Census table and nothing more."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.file_format_usage["loader_census"].account_role_name == "LOADER" && !contains(keys(snowflake_grant_privileges_to_account_role.file_format_usage), "transformer_census")
+    error_message = "Only LOADER uses the monthly files' format."
+  }
+}

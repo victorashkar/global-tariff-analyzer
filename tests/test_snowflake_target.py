@@ -53,6 +53,11 @@ def compiled(tmp_path_factory, monkeypatch_module):
     return target / "compiled" / "tariff_history"
 
 
+def compiled_manifest(compiled):
+    import json
+    return json.loads((compiled.parent.parent / "manifest.json").read_text())
+
+
 @pytest.fixture(scope="module")
 def monkeypatch_module():
     patch = pytest.MonkeyPatch()
@@ -146,7 +151,7 @@ def test_copy_into_loads_each_stored_csv_by_the_position_of_its_header(capsys, t
     statements = show_load(capsys, tmp_path, monkeypatch)
     files = {"wits": "wits/tariffs.csv", "wits_bound": "wits/bound.csv", "lists": "hts/lists.csv",
              "list_codes": "hts/list_codes.csv", "code_trade": "comtrade/us_imports_hs6.csv",
-             "countries": "countries.csv", "census": "census/usmca_imports_hs6.csv"}
+             "countries": "countries.csv", "note52_lists": "hts/note52_lists.csv"}
     for table, path in files.items():
         with (DATA / path).open() as handle:
             header = next(csv.reader(handle))
@@ -154,3 +159,47 @@ def test_copy_into_loads_each_stored_csv_by_the_position_of_its_header(capsys, t
         assert [c.strip('"') for c in re.findall(r'("?\w+"?) varchar', create)] == header, table
         assert any(re.match(r"copy into \w+\.raw\.%s from @raw\.tariff_files/%s " % (table, path), s)
                    for s in statements)
+
+
+def test_the_monthly_model_compiles_for_snowflake_as_an_incremental_merge_on_its_unique_key(compiled):
+    """The incremental config resolved on the snowflake target: month_strategy (macros/portable.sql) dispatches to
+    merge there (delete+insert on DuckDB), on the key of year, month, partner and code."""
+    node = compiled_manifest(compiled)["nodes"]["model.tariff_history.usmca_claims_monthly"]
+    config = node["config"]
+    assert config["materialized"] == "incremental" and config["incremental_strategy"] == "merge"
+    assert config["unique_key"] == ["year", "month", "partner", "hs6"] and config["on_schema_change"] == "fail"
+    sql = (compiled / "models" / "marts" / "usmca_claims_monthly.sql").read_text()
+    assert re.search(r"from dummy\.staging\.stg_census_imports\b", sql)
+    census = (compiled / "models" / "staging" / "stg_census_imports.sql").read_text()
+    assert re.search(r"from dummy\.raw\.census_monthly\b", census)
+    mart = (compiled / "models" / "marts" / "usmca_claimed_share.sql").read_text()
+    assert re.search(r"from dummy\.marts\.usmca_claims_monthly\b", mart)
+    assert re.search(r"join dummy\.staging\.int_note52_code_shares\b", mart)
+
+
+def test_the_same_model_is_a_delete_and_insert_on_duckdb():
+    from dbt.cli.main import dbtRunner
+    result = dbtRunner().invoke(["parse", "--project-dir", str(WAREHOUSE), "--profiles-dir", str(WAREHOUSE),
+                                 "--quiet"])
+    assert result.success
+    import json
+    manifest = json.loads((WAREHOUSE / "target" / "manifest.json").read_text())
+    config = manifest["nodes"]["model.tariff_history.usmca_claims_monthly"]["config"]
+    assert config["incremental_strategy"] == "delete+insert"
+
+
+def test_the_monthly_census_files_are_appended_by_one_copy_into_with_the_columns_of_their_header(
+        capsys, tmp_path, monkeypatch):
+    statements = show_load(capsys, tmp_path, monkeypatch)
+    copy = next(s for s in statements if s.startswith("copy into ") and ".raw.census_monthly (" in s)
+    months = sorted((DATA / "census" / "usmca_monthly").glob("*.csv"))
+    assert months
+    for path in months:
+        with path.open() as handle:
+            header = next(csv.reader(handle))
+        assert re.search(r"census_monthly \(([^)]*)\)", copy).group(1).split(", ") == header, path.name
+    assert "from @raw.tariff_files/census/usmca_monthly/ " in copy
+    assert "format_name = '" in copy and ".raw.tariff_census_csv'" in copy
+    assert "pattern = '.*[0-9]{4}-[0-9]{2}[.]csv'" in copy
+    # It adds to the table infra/ creates: nothing replaces it.
+    assert not any(re.match(r"create or replace table \w+\.raw\.census_monthly\b", s) for s in statements)
