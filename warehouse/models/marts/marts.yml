@@ -128,7 +128,19 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: ['both add', 'A only', 'B only', 'one of the two', 'not settled']
+                values: ['both add', 'A only', 'B only', 'one of the two', 'cap, then add', 'not settled']
+      - name: cap_points
+        description: >
+          For 'cap, then add': heading A's cap, which counts the column 1 rate (15 for 9903.08.24); blank otherwise.
+          A good on both pays max(0, cap_points - its column 1 rate) + after_cap_points above its column 1 duty.
+        data_tests:
+          - not_null:
+              config: {where: "on_both = 'cap, then add'"}
+      - name: after_cap_points
+        description: For 'cap, then add', heading B's points, added after the cap; blank otherwise.
+        data_tests:
+          - not_null:
+              config: {where: "on_both = 'cap, then add'"}
       - name: on_both_document
         description: >
           The Federal Register document of the seed stacking_rules that settles the pair, blank where the headings'
