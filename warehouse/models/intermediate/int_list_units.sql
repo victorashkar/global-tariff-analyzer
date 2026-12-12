@@ -7,9 +7,13 @@
 --   a subheading               that has no statistical line    weight 1 / subheadings of the code
 --   the 6-digit code itself    when it has no subheading in chapters 1 to 97                       weight 1
 --
--- The weights of one code add up to 1. A list names a unit when one of its entries of 4, 6 or 8 digits is a
+-- The weights of one code add up to 1. A list names a unit when one of its entries of 2, 4, 6 or 8 digits is a
 -- prefix of the unit's subheading (every line of it), when an entry of 10 digits is the unit, or, for a code
--- with no subheading, when an entry of 4 or 6 digits is its prefix. One row per heading and unit it names.
+-- with no subheading, when an entry of 2, 4 or 6 digits is its prefix. One row per heading and unit it names.
+--
+-- A list whose note leaves out the codes of other lists (note 38(j): certified truck parts are not "articles
+-- classifiable in the provisions of subdivision (i) of this note" nor of note 33(g); stg_lists.excludes) does
+-- not name the units those lists name.
 --
 -- A code's share on one list is the sum of the weights the list names (scenario_list_coverage); on two lists
 -- at once, the sum of the weights both name (list_pair_overlap). Because two lists are compared unit by unit,
@@ -62,9 +66,10 @@ units as (
     where c.hs6 not in (select hs6 from subheadings)
 ),
 
--- Every prefix a list entry of 4, 6 or 8 digits could have, written out so that the join is on equality.
+-- Every prefix a list entry of 2, 4, 6 or 8 digits could have, written out so that the join is on equality.
 sub_prefixes as (
-    select sub8, substr(sub8, 1, 4) as prefix from subheadings
+    select sub8, substr(sub8, 1, 2) as prefix from subheadings
+    union all select sub8, substr(sub8, 1, 4) from subheadings
     union all select sub8, substr(sub8, 1, 6) from subheadings
     union all select sub8, sub8 from subheadings
 ),
@@ -88,6 +93,15 @@ named as (
     from units as u
     join {{ ref('stg_list_codes') }} as c on c.digits <= 6 and c.hts_prefix = substr(u.hs6, 1, c.digits)
     where u.sub8 is null
+),
+
+left_out as (
+    select l.heading, e.unit
+    from {{ ref('stg_lists') }} as l
+    join named as e on {{ has_word('l.excludes', 'e.heading') }}
+    where l.excludes <> ''
 )
 
-select heading, hs6, sub8, unit, weight from named
+select n.heading, n.hs6, n.sub8, n.unit, n.weight
+from named as n
+where not exists (select 1 from left_out as o where o.heading = n.heading and o.unit = n.unit)

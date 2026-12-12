@@ -184,7 +184,10 @@ def test_the_list_dimension_is_keyed_on_heading_and_filters_the_coverage_mart_on
     assert {name: r for name, r in model.relationships.items() if "tableau_lists" in r["toColumn"]} == {
         "coverage_list": {"fromColumn": "scenario_list_coverage.heading", "toColumn": "tableau_lists.heading"}}
     rows = read_csv(csv_file(lists))
-    assert len(rows) == 24 and len({r["heading"] for r in rows}) == 24
+    assert len(rows) == 29 and len({r["heading"] for r in rows}) == 29
+    assert {r["heading"] for r in rows if r["needs_statement"] == "true"} == {"9903.74.09", "9903.91.12", "9903.91.14"}
+    drones = next(r for r in rows if r["heading"] == "9903.08.21")
+    assert (drones["note"], drones["codes"], drones["points"], drones["needs_statement"]) == ("43", "16", "100.0", "false")
     chips = next(r for r in rows if r["heading"] == "9903.79.01")
     assert (chips["note"], chips["codes"], chips["has_condition"], chips["points"]) == ("39", "3", "true", "25.0")
     # No measure is written for one list: the overlap measures read the two headings picked on the dimension.
@@ -273,10 +276,13 @@ class Rules:
     tableau_refreshes (None: none chosen) and `since` the one chosen in 'Compare from'."""
 
     def __init__(self, coverage, overlap, rates, refreshes):
-        self.coverage = [dict(r, as_of=day(r["as_of"]), points=float(r["points"]), imports_usd=float(r["imports_usd"]),
+        self.coverage = [dict(r, as_of=day(r["as_of"]), points=number(r["points"]) or 0.0,
+                              imports_usd=float(r["imports_usd"]),
                               covered_usd=float(r["covered_usd"])) for r in coverage]
-        self.overlap = [dict(r, as_of=day(r["as_of"]), **{k: float(r[k]) for k in
-                                                          ("imports_usd", "list_a_usd", "both_usd")}) for r in overlap]
+        self.overlap = [dict(r, as_of=day(r["as_of"]), on_both_points=number(r["on_both_points"]),
+                             **{k: float(r[k]) for k in ("imports_usd", "list_a_usd", "both_usd", "a_only_usd",
+                                                         "b_only_usd", "union_usd", "points_a", "points_b")})
+                        for r in overlap]
         self.rates = [dict(r, refresh_date=day(r["refresh_date"]), bound_simple=number(r["bound_simple"]),
                            bound_mfn_simple=number(r["bound_mfn_simple"])) for r in rates]
         self.refreshes = [dict(r, refreshed_on=day(r["refreshed_on"]), headings_added=number(r["headings_added"]),
@@ -377,6 +383,23 @@ class Rules:
         both, base = self.summed(view, "both_usd", self.overlap_date(end)), self.summed(view, of, self.overlap_date(end))
         return both / base * 100 if both is not None and base else None
 
+    def duty_two_lists(self, view, end=None, picked=None):
+        """'Duty on two lists (points)': over the rows of one pair on the overlap date, A only at A's points, B only
+        at B's, both at on_both_points (COALESCE to the larger of the two), summed, over the dollars on either list."""
+        if picked is not None and len(set(picked)) == 2:
+            a, b = sorted(set(picked))
+            view = [r for r in view if (r["heading_a"], r["heading_b"]) == (a, b)]
+        elif not (self.one(view, "heading_a") and self.one(view, "heading_b")):
+            return None
+        rows = [r for r in view if r["as_of"] == self.overlap_date(end)]
+        union = sum(r["union_usd"] for r in rows)
+        if not rows or not union:
+            return None
+        both = [r["on_both_points"] if r["on_both_points"] is not None else max(r["points_a"], r["points_b"])
+                for r in rows]
+        return sum(r["a_only_usd"] * r["points_a"] + r["b_only_usd"] * r["points_b"] + r["both_usd"] * p
+                   for r, p in zip(rows, both)) / union
+
     # tableau_rates and tableau_refreshes
 
     def overhang(self, view):
@@ -400,6 +423,7 @@ MEASURES = {
     "Scenario duty (points)": Rules.scenario_duty, "Scenario duty, trade-weighted (points)": Rules.scenario_trade_weighted,
     "Scenario duty on listed trade (USD)": Rules.scenario_usd, "Overlap date": Rules.overlap_date,
     "Overlap share of imports (%)": Rules.overlap_share, "Overlap share of list A (%)": Rules.overlap_share,
+    "Duty on two lists (points)": Rules.duty_two_lists,
     "Overhang (points)": Rules.overhang, "Headings added": Rules.headings, "Headings ended": Rules.headings,
 }
 
@@ -441,7 +465,7 @@ def test_covered_share_matches_the_app_for_canada_mexico_and_china_by_group(rule
             app = sum(g["covered_usd"] for g in part["groups"].values()) / \
                 sum(g["imports_usd"] for g in part["groups"].values()) * 100
             assert rules.covered_share(whole) == pytest.approx(app, abs=CLOSE)
-    assert compared == 45 * 16          # 11 live headings reach Canada, 11 Mexico, 23 China; each over 16 groups
+    assert compared == 54 * 16          # 14 live headings reach Canada, 14 Mexico, 26 China; each over 16 groups
 
 
 def test_listed_duty_and_the_scenario_duty_match_the_apps_scenario_by_group(rules, store):
@@ -451,8 +475,8 @@ def test_listed_duty_and_the_scenario_duty_match_the_apps_scenario_by_group(rule
     compared = 0
     for iso3 in PARTNERS:
         for heading in [p["heading"] for p in store.list_parts(iso3)]:
-            own = analysis.list_part(store, iso3, heading)
-            typed = analysis.list_part(store, iso3, heading, heading_points=40)
+            own = analysis.list_part(store, iso3, heading, stated=True)
+            typed = analysis.list_part(store, iso3, heading, heading_points=40, stated=True)
             for group in own["groups"]:
                 view = rules.view(rules.coverage, partner={iso3}, product_group={group}, heading={heading})
                 fields = analysis.list_fields(own, group, None)
@@ -463,7 +487,7 @@ def test_listed_duty_and_the_scenario_duty_match_the_apps_scenario_by_group(rule
                 assert rules.scenario_trade_weighted(view, 40) == pytest.approx(app, abs=CLOSE)
                 assert rules.scenario_usd(view, 40) == pytest.approx(own["groups"][group]["covered_usd"] * 0.40, abs=0.01)
                 compared += 1
-    assert compared == 45 * 16
+    assert compared == 54 * 16
 
 
 def test_overlap_shares_match_the_app_for_canada_mexico_and_china_by_group(rules, store):
@@ -480,7 +504,37 @@ def test_overlap_shares_match_the_app_for_canada_mexico_and_china_by_group(rules
                     assert rules.overlap_share(view, "list_a_usd") == pytest.approx(row["both_usd"] / on_a * 100,
                                                                                     abs=CLOSE)
                 compared += 1
-    assert compared == 186 + 186 + 1505    # the mart's rows of 2026-12-11 for Canada, Mexico and China
+    assert compared == 250 + 250 + 1703    # the mart's rows of 2026-12-11 for Canada, Mexico and China
+
+
+def test_the_duty_on_two_lists_follows_the_proclamations_rule_and_matches_the_app_by_group(rules, store, model):
+    """Truck parts against car parts (Proclamation 10984, clause (12)): goods on both lists pay 25 points, not 50.
+    The measure's trade-weighted duty over the trade on either list matches the app's three slices per group."""
+    from tariffatlas import analysis
+    dax = model.tables["list_pair_overlap"].measures["Duty on two lists (points)"]["expression"]
+    assert "COALESCE (" in dax and "list_pair_overlap[on_both_points]" in dax
+    checked = 0
+    for iso3 in ("CAN", "MEX", "MLT"):
+        first = analysis.list_part(store, iso3, "9903.74.08")
+        second = analysis.list_part(store, iso3, "9903.94.05")
+        pair = analysis.list_pair(store, iso3, first, second)
+        assert pair["on_both"] == "one of the two"
+        for group in pair["groups"]:
+            app = analysis.list_fields(first, group, 0.0, second, pair)
+            if not app:
+                continue
+            want = sum(share * rate * 100 for share, rate, _ in app["list_slices"]) / app["list_share"]
+            view = rules.view(rules.overlap, partner={iso3}, product_group={group})
+            got = rules.duty_two_lists(view, picked=["9903.94.05", "9903.74.08"])
+            assert got == pytest.approx(want, abs=CLOSE), (iso3, group)
+            checked += 1
+    assert checked >= 6
+    # Malta, Transportation, worked out by hand in tests/test_stacking_rules.py: $1,740,696.50 on the car parts
+    # list only at 25 points and $5,222,089.50 on both at 25 (50 before the rule), over $6,962,786 on either list.
+    malta = rules.view(rules.overlap, partner={"MLT"}, product_group={"Transportation"})
+    assert rules.duty_two_lists(malta, picked=["9903.74.08", "9903.94.05"]) == pytest.approx(25.0, abs=CLOSE)
+    before = (1740696.50 * 25 + 5222089.50 * 50) / 6962786.0
+    assert before == pytest.approx(43.75, abs=CLOSE)
 
 
 def test_overhang_matches_the_app_for_canada_mexico_and_china_by_group(rules, store):
@@ -620,7 +674,7 @@ def test_an_average_of_shares_would_be_a_different_and_wrong_figure(rules):
 def test_measures_with_more_than_one_heading_or_pair_in_view_are_blank(rules):
     """Each heading's rows repeat its group's imports, so adding two headings would count the imports twice."""
     view = rules.view(rules.coverage, partner={"CAN"}, product_group={"Metals"})
-    assert len({r["heading"] for r in view}) == 11
+    assert len({r["heading"] for r in view}) == 15
     assert rules.covered_share(view) is None and rules.listed_duty(view) is None and rules.imports(view) is None
     assert rules.overlap_share(rules.view(rules.overlap, partner={"CAN"})) is None
 

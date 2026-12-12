@@ -124,9 +124,13 @@ def covered(group, coverage):
     return coverage, "assumed"
 
 
-def list_part(store, iso3, heading, heading_points=None, country_wide=None):
+def list_part(store, iso3, heading, heading_points=None, country_wide=None, stated=False):
     """The product-list part of a scenario: the live list heading chosen, its rate and, per group, the share of
     the partner's trade its list names (store.list_parts, from the dbt mart scenario_list_coverage).
+
+    A list whose note gives a condition no code can show (part["statement"]: parts certified for US truck
+    production, 9903.74.09) is taken only when the user states it (stated); its share is then of every good the
+    condition could reach.
 
     points: the heading's own rate unless heading_points is given. stacks: whether the country-wide duty is also
     charged on the listed goods. The section 232 lists are kept out of the country-wide actions by the exception
@@ -135,22 +139,30 @@ def list_part(store, iso3, heading, heading_points=None, country_wide=None):
     if part is None:
         raise ValueError("No live product list in the stored data reaches %s under heading %s."
                          % (store.name(iso3), heading))
+    if part.get("statement") and not stated:
+        raise ValueError("Heading %s applies only to goods the user states meet its note: \"%s\" Tick the box to "
+                         "state it, or choose another list." % (heading, part["statement"]))
     points = part["points"] if heading_points is None else heading_points
     if points < 0 or points > 1000:
         raise ValueError("The list duty must be between 0 and 1000 points.")
     wide = country_wide["program"]["id"] if country_wide else None
     stacks = not (part["program_id"] in EXCEPTED_LISTS and wide in SECTION_232_EXCEPTION)
-    return dict(part, points=points, stacks=stacks, typed=heading_points is not None)
+    return dict(part, points=points, stacks=stacks, typed=heading_points is not None,
+                stated=bool(part.get("statement")))
 
 
 def list_pair(store, iso3, first, second):
     """Two product-list parts at once: the second part, chosen with list_part, beside the first, and their
     overlap (store.list_overlap, from the dbt mart list_pair_overlap). The pair carries what a good on both
-    lists pays: both rates added, or the rate of one heading alone when the other's text excepts it or its own
-    note says its goods are not subject to the other; where the texts and notes do not settle it, the larger
-    rate, said so on the page."""
+    lists pays: a proclamation's rule where one sets it (the seed stacking_rules; truck parts against car parts),
+    else both rates added, or the rate of one heading alone when the other's text excepts it or its own note says
+    its goods are not subject to the other, or one of the two when the note makes them mutually exclusive; where
+    nothing settles it, the larger rate, said so on the page. A list taken on a stated condition is not paired."""
     if second["heading"] == first["heading"]:
         raise ValueError("Choose two different product lists.")
+    if first.get("stated") or second.get("stated"):
+        raise ValueError("A list taken on a stated condition (heading %s) is offered as the scenario's only list."
+                         % (first["heading"] if first.get("stated") else second["heading"]))
     overlap = store.list_overlap(iso3, first["heading"], second["heading"])
     if overlap is None:
         raise ValueError("The stored data has no trade of %s on either list of headings %s and %s."
@@ -159,8 +171,11 @@ def list_pair(store, iso3, first, second):
 
 
 def both_points(pair, first_points, second_points):
-    """Points a good on both lists pays, by the pair's rule."""
+    """Points a good on both lists pays, by the pair's rule. 'one of the two': one heading's points, the same
+    either way for truck and car parts (25); where the two differ (drones with or without thermal imaging) the
+    code cannot tell which, so the larger, as for 'not settled'."""
     return {"both add": first_points + second_points, "first only": first_points, "second only": second_points,
+            "one of the two": max(first_points, second_points),
             "not settled": max(first_points, second_points)}[pair["on_both"]]
 
 
@@ -325,14 +340,15 @@ def exposure_by_industry(import_run, export_run):
 
 
 def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=None, list_points=None,
-            second_list=None):
+            second_list=None, list_stated=False):
     """Scenario for one country. points=None uses the live country-wide heading. list_heading adds a
     product-list part: that heading's duty (list_points, or the heading's own rate) on the listed share of
     each group only. second_list adds a second list at its heading's own rate: the trade on both lists pays the
-    two duties as the headings' texts and notes combine them (list_pair)."""
+    two duties as a proclamation or the headings' texts and notes combine them (list_pair). list_stated: the user
+    states the condition of a list whose note gives one no code can show (store.list_parts' statement)."""
     heading, kind, points, basis = starting_duty(store, iso3, points)
     wide = default_heading(store, iso3)
-    part = list_part(store, iso3, list_heading, list_points, wide) if list_heading and iso3 != US else None
+    part = list_part(store, iso3, list_heading, list_points, wide, list_stated) if list_heading and iso3 != US else None
     second = list_part(store, iso3, second_list, None, wide) if part and second_list else None
     pair = list_pair(store, iso3, part, second) if second else None
     out = {"iso3": iso3, "kind": kind, "points": points, "basis": basis, "heading": heading,

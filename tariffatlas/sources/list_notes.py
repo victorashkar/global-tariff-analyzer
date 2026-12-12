@@ -2,7 +2,7 @@
 
 A product-list heading does not name its goods itself. Heading 9903.82.02 says "articles of aluminum, of
 steel or of copper ... as provided for in subdivisions (c)(i)-(v) of U.S. note 16"; the codes are in the note.
-Twenty-two such lists are read here, each tied to the heading that charges its duty:
+Twenty-nine such lists are read here, each tied to the heading that charges its duty:
 
     note 16(c)(i)-(v)  9903.82.02  Section 232: articles of aluminum, steel and copper and their derivatives
     note 33(b)         9903.94.01  Section 232: passenger vehicles and light trucks
@@ -20,6 +20,16 @@ Twenty-two such lists are read here, each tied to the heading that charges its d
     note 39(b)         9903.79.01  Section 232: semiconductor articles (with technical parameters)
     note 40(c)         9903.04.60  Section 232: patented pharmaceutical articles
     note 31(b)-(j)     9903.91.01-.08 and .11  Section 301, China, the 2024 increases (nine headings)
+    note 43(c)(1)-(3)  9903.08.21  Section 232: drones, docking stations, heavy-drone parts (100%)
+    note 43(c)(4)      9903.08.22  Section 232: drones without thermal imaging (25%)
+
+and three whose note gives a condition the user has to state, since no code can show it (STATED):
+
+    note 38(j)         9903.74.09  parts of any code certified for US truck production or repair, outside
+                                   chapters 72, 73 and 76 and the codes of notes 38(i) and 33(g)
+    note 31(k)(i)      9903.91.12  intermodal chassis of China under three codes (from January 10, 2027)
+    note 31(l)(i)      9903.91.14  ship-to-shore gantry cranes of 8426.19.00 of China, or with Chinese parts or
+                                   owners (from January 10, 2027)
 
 The notes print most lists as rows of codes run together without spaces, in one to five columns:
 "7216.21.007216.10.0072157214" is 7216.21.00, 7216.10.00, 7215 and 7214. A code may have 4, 6, 8 or 10
@@ -33,10 +43,14 @@ has one (CONDITIONS) and the paragraph that says which other duties a list's goo
 (STACKING); that excerpt is stored (data/hts/notes_lists.txt) and `parse`, `conditions` and `not_subject_to`
 read it.
 
+Note 43(a) says its headings 9903.08.21 to 9903.08.26 are "mutually exclusive": a drone pays one of them, and
+which one turns on a fact the code does not show (thermal imaging, the maker's country and certification).
+`exclusive` reads that sentence.
+
 Left out, and said so wherever the lists are used: list 3's products described in words (note 20(g)), the
 exclusions USTR granted product by product (note 20(vvv) and (www)), the conditions some older lists carry (a
-metal share of at least 15% by weight outside chapters 72, 73, 74 and 76), and the headings whose note names
-goods by a condition the codes cannot show or that had not started on the schedule's date (UNREAD).
+metal share of at least 15% by weight outside chapters 72, 73, 74 and 76), and the drone headings of a country
+and a certification (9903.08.23 and 9903.08.24, note 43(d)).
 """
 import re
 
@@ -92,10 +106,29 @@ LISTS = (
      "(i) Heading 9903.91.08 applies", "(j) Heading 9903.91.11 applies"),
     ("31j", "9903.91.11", "31", "(j)", "Products of China, 2024 increase, 25% (tungsten)",
      "(j) Heading 9903.91.11 applies", "(k)"),
+    ("43c", "9903.08.21", "43", "(c)(1)-(3)",
+     "Unmanned aircraft, docking stations, parts of heavy drones and drones with thermal imaging",
+     "(c) Headings 9903.08.21", "(4) Unmanned aircraft without thermal imaging:"),
+    ("43d", "9903.08.22", "43", "(c)(4)", "Unmanned aircraft without thermal imaging",
+     "(4) Unmanned aircraft without thermal imaging:", "(d) Headings 9903.08.23 and 9903.08.24 apply"),
+    ("38j", "9903.74.09", "38", "(j)", "Parts of medium- and heavy-duty vehicles certified for US production or repair",
+     "(j) Heading 9903.74.09 applies", "(k) Heading 9903.74.10 applies"),
+    ("31k", "9903.91.12", "31", "(k)(i)", "Products of China, intermodal chassis and their parts (from January 10, 2027)",
+     "(i) Heading 9903.91.12 applies", "(ii) Heading 9903.91.13 applies"),
+    ("31l", "9903.91.14", "31", "(l)(i)",
+     "Ship-to-shore gantry cranes of China, or with Chinese parts or owners (from January 10, 2027)",
+     "(i) Heading 9903.91.14 applies", "(ii) A ship-to-shore gantry crane of a country"),
 )
 # Lists whose codes are named inside a sentence rather than printed as rows: every code in the section counts,
 # except the chapter 99 heading the sentence names.
-PROSE = frozenset(["31e", "31h", "31i"])
+PROSE = frozenset(["31e", "31h", "31i", "31k", "31l"])
+# Lists whose note gives a condition instead of (or besides) codes, which no code can show: a scenario takes one
+# only when the user states the condition (the note's first sentence, `statements`). 38(j) names no code at all:
+# it reaches every chapter but those it names ("articles classifiable in HTSUS chapters 72, 73 or 76") and
+# leaves out the codes of the lists it names (`excludes`).
+STATED = frozenset(["38j", "31k", "31l"])
+# Sub-lists with their own title line, kept in title: note 16's metals, note 43's kinds of drone.
+TITLED = {"16c": re.compile(r"^\((?:i|ii|iii|iv|v)\) [A-Z]"), "43c": re.compile(r"^\([1-3]\) [A-Z]")}
 
 # The sentence of a note that narrows a list: goods on the codes that the heading does not charge, or charges
 # only when a fact the code cannot show is true. (list keys, note, first line starts with, the line after it)
@@ -106,6 +139,7 @@ CONDITIONS = (
     (("38i",), "38", "(l) Heading 9903.74.11 applies", "39."),
     (("39b",), "39", "To be included within the definition", "For the purposes of this note, total processing"),
     (("40c",), "40", "(d) Heading 9903.04.60 applies", "(e) Heading 9903.04.61 applies"),
+    (("43c", "43d"), "43", "(a) Except for heading 9903.08.20", "(b) For imported articles provided"),
 )
 
 # The paragraph that ends "... except that entries of <these goods> shall not be subject to:" followed by the
@@ -118,19 +152,9 @@ STACKING = (
     (("39b",), "39", "(a) Except as provided for in headings 9903.79.02", "(b) For the purposes of this note"),
 )
 
-# Product-list headings of the same actions that are not read as code lists, with why. Each is listed in
-# DATA.md and HOW_IT_WORKS.md; none is guessed.
-UNREAD = (
-    ("9903.74.09", "38(j)", "parts of any code certified by the importer for use in US truck production or repair; "
-                            "a condition on the use, not a code list"),
-    ("9903.91.12", "31(k)", "intermodal chassis and their parts under three codes, described in words; not started "
-                            "on the schedule's date (January 10, 2027) and its rate is not a single number"),
-    ("9903.91.14", "31(l)", "ship-to-shore gantry cranes of 8426.19.00 described in words, also of other countries "
-                            "with Chinese parts or owners; not started on the schedule's date (January 10, 2027)"),
-)
-
 NOTE_START = {"16": r"16\. \(a\)", "20": r"20\. \(a\)", "31": r"31\. \(a\)", "33": r"33\. \(a\)",
-              "37": r"37\.$", "38": r"38\.$", "39": r"39\.$", "40": r"40\.$"}
+              "37": r"37\.$", "38": r"38\.$", "39": r"39\.$", "40": r"40\.$",
+              "43": r"43\.$"}
 MARK = re.compile(r"^== (\w+) (9903\.\d\d\.\d\d) note (\d+)(\S+) ==$")
 SIDE_MARK = re.compile(r"^== (condition|stacking) ([\w ]+) note (\d+)(\S+) ==$")
 CODE_ROW = re.compile(r"^[\d.]+$")
@@ -138,6 +162,11 @@ NUMBERED = re.compile(r"^\(\d+\) (\d{4}\.\d\d\.\d\d(?:\d\d)?)$")
 IN_WORDS = re.compile(r"\b\d{4}\.\d\d\.\d\d(?:\d\d)?\b")
 TOKEN = re.compile(r"\d{4}(?:\.\d\d(?:\.\d\d(?:\d\d)?)?)?")
 HEADING_RANGE = re.compile(r"(9903\.\d\d)\.(\d\d)(?:\s*[–-]\s*9903\.\d\d\.(\d\d))?")
+CHAPTERS_OUT = re.compile(r"articles classifiable in HTSUS chapters ([\d, ]+(?:or|and) \d+)")
+LISTS_OUT = re.compile(r"provisions of subdivision \((\w+)\) of (?:U\.S\. note (\d+)|this note)")
+EXCLUSIVE = re.compile(r"headings (9903\.\d\d)\.(\d\d)\s*[–-]\s*9903\.\d\d\.(\d\d) provide.*mutually exclusive")
+FIRST_SENTENCE = re.compile(r"^(.*?\.)(?= [A-Z]|$)")
+LAST_CHAPTER = 97
 
 
 class ListError(ValueError):
@@ -207,25 +236,42 @@ def _flat(lines):
     return re.sub(r"\s+", " ", " ".join(lines)).strip()
 
 
+def _chapters_out(words):
+    """The chapters a list of every chapter leaves out, from "articles classifiable in HTSUS chapters 72, 73 or 76"."""
+    found = CHAPTERS_OUT.search(words)
+    if not found:
+        raise ListError("no chapters named in %r" % words[:80])
+    return {int(n) for n in re.findall(r"\d+", found.group(1))}
+
+
 def parse(text):
     """Rows (list_key, heading, note, subdivision, title, entry, hts_prefix, quote) of the stored excerpt.
 
     entry is the code as printed, hts_prefix its digits; quote is the sentence that introduces the list, up to
-    the first list row (for a list named in words, PROSE, the whole subdivision). Within note 16 the sub-list
-    titles ("(iii) Articles of steel:") are kept in title."""
+    the first list row (for a list named in words, PROSE, or by a condition, STATED, the whole subdivision).
+    Within note 16 the sub-list titles ("(iii) Articles of steel:") and within note 43 the kinds of drone ("(3)
+    Unmanned aircraft with thermal imaging:") are kept in title. A list of every chapter but some (38(j)) gives
+    one row per chapter, its entry the chapter's two digits."""
     titles = {key: what for key, _, _, _, what, _, _ in LISTS}
     rows, current, lead, title, section = [], None, [], "", []
 
-    def add(entries, quote):
+    def add(entries, quote, named=None):
         key, heading, note, sub = current
         for entry in entries:
             rows.append(dict(list_key=key, heading=heading, note=note, subdivision=sub,
-                             title=title or titles[key], entry=entry, hts_prefix=entry.replace(".", ""),
+                             title=named or title or titles[key], entry=entry, hts_prefix=entry.replace(".", ""),
                              quote=quote))
 
     def close():
-        if current is not None and current[0] in PROSE:
-            add([c for c in IN_WORDS.findall(" ".join(section)) if not c.startswith("9903.")], _flat(section))
+        if current is None:
+            return
+        words = _flat(section)
+        if current[0] in PROSE:
+            add([c for c in IN_WORDS.findall(words) if not c.startswith("9903.")], words)
+        elif current[0] in STATED:
+            out = _chapters_out(words)
+            add(["%02d" % n for n in range(1, LAST_CHAPTER + 1) if n not in out], words,
+                "Any chapter but %s" % ", ".join(str(n) for n in sorted(out)))
 
     for line in text.splitlines():
         mark = MARK.match(line)
@@ -235,15 +281,17 @@ def parse(text):
             continue
         if current is None:
             continue
-        if current[0] in PROSE:
+        if current[0] in PROSE or current[0] in STATED:
             section.append(line)
             continue
         numbered = NUMBERED.match(line)
         if CODE_ROW.match(line) or numbered:
             quote = _flat(lead).split(" [Compiler")[0]
             add([numbered.group(1)] if numbered else split_codes(line), quote)
-        elif current[0] == "16c" and re.match(r"^\((?:i|ii|iii|iv|v)\) [A-Z]", line):
+        elif current[0] in TITLED and TITLED[current[0]].match(line):
             title = line.rstrip(":")
+        elif current[0] in TITLED and title and not (rows and rows[-1]["title"] == title):
+            title = (title + " " + line).rstrip(":")      # a title printed over two lines, before its codes
         elif not any(r["list_key"] == current[0] for r in rows[-1:]):
             lead.append(line)
     close()
@@ -283,4 +331,46 @@ def not_subject_to(text):
         for prefix, low, high in HEADING_RANGE.findall(words.split("shall not be subject to:", 1)[1]):
             named += ["%s.%02d" % (prefix, n) for n in range(int(low), int(high or low) + 1)]
         out[key] = sorted(set(named))
+    return out
+
+
+def exclusive(text):
+    """{list key: [headings]}: the headings a list's heading is mutually exclusive with, from a condition that says
+    "headings A–B provide ... These headings are mutually exclusive" (note 43(a)); the list's own heading is left
+    out. A good on two such lists pays one of the two duties, never both."""
+    heading = {key: h for key, h, *_ in LISTS}
+    out = {}
+    for key, words in conditions(text).items():
+        found = EXCLUSIVE.search(words)
+        if found:
+            prefix, low, high = found.groups()
+            out[key] = ["%s.%02d" % (prefix, n) for n in range(int(low), int(high) + 1)
+                        if "%s.%02d" % (prefix, n) != heading[key]]
+    return out
+
+
+def statements(text):
+    """{list key: the sentence the user must state}: the first sentence of each list of STATED."""
+    out = {}
+    for row in parse(text):
+        if row["list_key"] in STATED and row["list_key"] not in out:
+            out[row["list_key"]] = FIRST_SENTENCE.match(row["quote"]).group(1)
+    return out
+
+
+def excludes(text):
+    """{list key: [headings]}: for a list of STATED, the headings of the lists whose codes its note leaves out
+    ("articles classifiable in the provisions of subdivision (i) of this note" and "... of subdivision (g) of U.S.
+    note 33"). The trade those lists name is taken off it."""
+    by_place = {(note, sub.split(")")[0] + ")"): heading for _, heading, note, sub, *_ in LISTS}
+    out = {}
+    for row in parse(text):
+        if row["list_key"] in STATED and row["list_key"] not in out:
+            named = []
+            for sub, note in LISTS_OUT.findall(row["quote"]):
+                place = (note or row["note"], "(%s)" % sub)
+                if place not in by_place:
+                    raise ListError("%s names subdivision %s of note %s, which is not read" % (row["list_key"], *place[::-1]))
+                named.append(by_place[place])
+            out[row["list_key"]] = sorted(set(named))
     return out

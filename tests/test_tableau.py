@@ -151,12 +151,12 @@ def test_every_fact_row_joins_to_its_dimensions(built):
 
 
 def test_the_list_dimension_reads_back_from_the_extract_with_each_new_list(built):
-    """The 24 product lists of data/hts/lists.csv, one row each, with the codes counted in list_codes.csv and the
+    """The 29 product lists of data/hts/lists.csv, one row each, with the codes counted in list_codes.csv and the
     rate of the heading; the second fact holds the mart scenario_list_coverage of the build, row for row."""
     lists = {r["heading"]: r for r in built["tables"]["lists"]}
     stored = read_csv(DATA / "hts" / "lists.csv")
     codes = read_csv(DATA / "hts" / "list_codes.csv")
-    assert sorted(lists) == sorted(r["heading"] for r in stored) and len(lists) == 24
+    assert sorted(lists) == sorted(r["heading"] for r in stored) and len(lists) == 29
     for row in stored:
         got = lists[row["heading"]]
         assert (got["list_key"], got["note"], got["what"]) == (row["list_key"], row["note"], row["what"])
@@ -168,6 +168,15 @@ def test_the_list_dimension_reads_back_from_the_extract_with_each_new_list(built
         ("Section 301", 100.0, "CHN")
     assert (lists["9903.91.04"]["status"], lists["9903.79.01"]["has_condition"]) == ("ended", True)
     assert "9903.82.02" in lists["9903.74.08"]["not_subject_to"].split()
+    # The lists added in December 2026: drones of note 43, and three lists a scenario takes on a stated condition.
+    assert (lists["9903.08.21"]["codes"], lists["9903.08.21"]["points"], lists["9903.08.21"]["needs_statement"]) == \
+        (16, 100.0, False)
+    assert (lists["9903.08.22"]["codes"], lists["9903.08.22"]["points"]) == (6, 25.0)
+    assert {h for h, r in lists.items() if r["needs_statement"]} == {"9903.74.09", "9903.91.12", "9903.91.14"}
+    assert (lists["9903.74.09"]["codes"], lists["9903.74.09"]["status"]) == (94, "in force")
+    assert (lists["9903.91.12"]["codes"], lists["9903.91.12"]["status"], lists["9903.91.12"]["countries"]) == \
+        (3, "not started", "CHN")
+    assert lists["9903.91.14"]["statement"].startswith("(i) Heading 9903.91.14 applies to ship-to-shore gantry cranes")
     coverage = [r for r in read_csv(HISTORY / "scenario_list_coverage.csv") if r["as_of"] == "2026-12-11"]
     facts = {(r["heading"], r["partner_iso3"], r["product_group"]): r for r in built["tables"]["list_coverage"]}
     assert len(facts) == len(coverage) == built["counts"]["list_coverage"]

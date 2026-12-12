@@ -204,7 +204,8 @@ def refresh_chapters():
            release=release, licence="US government work")
 
 
-LIST_FIELDS = ["list_key", "heading", "note", "subdivision", "what", "quote", "condition", "not_subject_to"]
+LIST_FIELDS = ["list_key", "heading", "note", "subdivision", "what", "quote", "condition", "not_subject_to",
+               "exclusive_with", "excludes", "statement"]
 LIST_CODE_FIELDS = ["list_key", "heading", "title", "entry", "hts_prefix"]
 
 
@@ -232,14 +233,19 @@ def write_note52_lists(rows):
 
 
 def refresh_lists(full, release):
-    """The code lists behind the product-list headings (notes 16, 20, 31, 33 and 37 to 40; sources/list_notes.py):
-    the excerpt as text, one row per list (with the sentence that narrows it and the headings its goods are not
-    subject to) and one row per code as CSV for the dbt project (the models stg_lists and stg_list_codes)."""
+    """The code lists behind the product-list headings (notes 16, 20, 31, 33, 37 to 40 and 43; sources/list_notes.py):
+    the excerpt as text, one row per list (with the sentence that narrows it, the headings its goods are not
+    subject to, the headings it is mutually exclusive with, the lists whose codes it leaves out and, for a list
+    the user has to state a condition for, that condition) and one row per code as CSV for the dbt project (the
+    models stg_lists and stg_list_codes)."""
     try:
         text = list_notes.excerpt(full)
         rows = list_notes.parse(text)
         narrowed = list_notes.conditions(text)
         apart = list_notes.not_subject_to(text)
+        alone = list_notes.exclusive(text)
+        without = list_notes.excludes(text)
+        stated = list_notes.statements(text)
     except list_notes.ListError as exc:
         raise http.FetchError("the product lists could not be read: %s" % exc)
     found = {r["list_key"] for r in rows}
@@ -249,14 +255,17 @@ def refresh_lists(full, release):
     lists = {r["list_key"]: dict(list_key=r["list_key"], heading=r["heading"], note=r["note"],
                                  subdivision=r["subdivision"], what=what[r["list_key"]], quote=r["quote"],
                                  condition=narrowed.get(r["list_key"], ""),
-                                 not_subject_to=" ".join(apart.get(r["list_key"], [])))
+                                 not_subject_to=" ".join(apart.get(r["list_key"], [])),
+                                 exclusive_with=" ".join(alone.get(r["list_key"], [])),
+                                 excludes=" ".join(without.get(r["list_key"], [])),
+                                 statement=stated.get(r["list_key"], ""))
              for r in rows}
     (DATA / "hts" / "notes_lists.txt").write_text(text, encoding="utf-8")
     write_csv(DATA / "hts" / "lists.csv", list(lists.values()), LIST_FIELDS)
     write_csv(DATA / "hts" / "list_codes.csv", [{k: r[k] for k in LIST_CODE_FIELDS} for r in rows], LIST_CODE_FIELDS)
     record("lists", source="USITC Harmonized Tariff Schedule, %s, chapter 99, code lists of US notes 16(c), 20(b), "
-                           "(d), (f) and (s), 31(b) to (j), 33(b) and (g), 37(b), (d) and (f), 38(b), (c) and (i), "
-                           "39(b) and 40(c)" % release["description"],
+                           "(d), (f) and (s), 31(b) to (l), 33(b) and (g), 37(b), (d) and (f), 38(b), (c), (i) and "
+                           "(j), 39(b), 40(c) and 43(c)" % release["description"],
            url=notes.PDF_URL, files=["data/hts/notes_lists.txt", "data/hts/lists.csv", "data/hts/list_codes.csv"], records=len(rows),
            release=release, licence="US government work")
 

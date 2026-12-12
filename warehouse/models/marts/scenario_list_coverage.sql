@@ -20,9 +20,13 @@
 --
 -- A heading that names countries (the Section 301 lists name China) reaches only those partners; one that
 -- names none reaches every partner. The heading's status and rate come from stg_headings.
+--
+-- needs_statement: the list's note gives a condition no code can show (certified truck parts, intermodal chassis,
+-- ship-to-shore cranes; stg_lists.statement), so the share is of the trade the condition could reach, and a
+-- scenario takes the list only when the user states the condition.
 with lists as (
     select
-        l.list_key, l.heading, l.note, l.subdivision, l.what,
+        l.list_key, l.heading, l.note, l.subdivision, l.what, l.needs_statement,
         h.rate_kind, h.points, h.countries, h.program_id, h.program_name, h.status
     from {{ ref('stg_lists') }} as l
     join {{ ref('stg_headings') }} as h on h.htsno = l.heading
@@ -55,7 +59,7 @@ as_of as (
 grouped as (
     select
         r.heading, r.list_key, r.note, r.subdivision, r.what, r.program_id, r.program_name, r.status,
-        r.rate_kind, r.points, r.partner, r.year, g.product_group, g.first_chapter,
+        r.rate_kind, r.points, r.needs_statement, r.partner, r.year, g.product_group, g.first_chapter,
         {{ ordered_sum('t.value_usd', 't.hs6') }} as imports_usd,
         {{ ordered_sum('t.value_usd * coalesce(s.share, 0)', 't.hs6') }} as covered_usd,
         count(distinct case when s.share > 0 then t.hs6 end) as codes_named
@@ -73,7 +77,8 @@ select
     round(imports_usd, 2) as imports_usd,
     round(covered_usd, 2) as covered_usd,
     round(case when imports_usd > 0 then covered_usd / imports_usd end, 9) as covered_share,
-    codes_named
+    codes_named,
+    needs_statement
 from grouped
 cross join as_of as a
 where imports_usd > 0

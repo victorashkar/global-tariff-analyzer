@@ -29,6 +29,7 @@ goods are not subject to, so on the overlap both add: 50 + 25 = 75 points. (The 
 """
 import csv
 import json
+import shutil
 
 import pytest
 
@@ -36,6 +37,8 @@ pytest.importorskip("dbt.cli.main")
 import warehouse                                               # noqa: E402  (scripts/warehouse.py)
 
 from tariffatlas.paths import DATA                              # noqa: E402
+
+STORED_DOCUMENTS = DATA / "federal_register" / "documents.jsonl"
 
 DAY = "2026-03-02"
 PROGRAMS = [
@@ -83,6 +86,9 @@ def write_refresh(folder, metals=METALS, parts=PARTS, parts_apart=""):
     (folder / "census" / "usmca_monthly" / "2025-04.csv").write_text("year,month,partner,hs6,program,rate_provision,kind,value_usd,dutiable_usd,duty_usd\n")
     (folder / "hts" / "note52_lists.csv").write_text("subdivision,heading,lifts,hts_prefix,entry,condition_text\n")
     (folder / "programs.json").write_text(json.dumps(PROGRAMS))
+    # The seed stacking_rules quotes stored Federal Register documents; the build reads them from here.
+    (folder / "federal_register").mkdir(exist_ok=True)
+    shutil.copy(STORED_DOCUMENTS, folder / "federal_register" / "documents.jsonl")
     (folder / "countries.csv").write_text("iso3,numeric,name,wits_code,wits_year\n")
     (folder / "hts" / "chapter99.json").write_text(json.dumps({"release": {"name": "test"},
                                                                "headings": [metals, parts]}))
@@ -91,9 +97,9 @@ def write_refresh(folder, metals=METALS, parts=PARTS, parts_apart=""):
                     "general": "Free" if len(code) == 10 else "", "special": "", "other": ""}) + "\n"
         for code in LINES))
     (folder / "hts" / "lists.csv").write_text(
-        "list_key,heading,note,subdivision,what,quote,condition,not_subject_to\n"
-        "16c,9903.82.02,16,(c)(i)-(v),Articles of steel,Headings 9903.82.02 apply to the following lists.,,\n"
-        "33g,9903.94.05,33,(g),Parts of passenger vehicles,Heading 9903.94.05 applies to parts.,,%s\n" % parts_apart)
+        "list_key,heading,note,subdivision,what,quote,condition,not_subject_to,exclusive_with,excludes,statement\n"
+        "16c,9903.82.02,16,(c)(i)-(v),Articles of steel,Headings 9903.82.02 apply to the following lists.,,,,,\n"
+        "33g,9903.94.05,33,(g),Parts of passenger vehicles,Heading 9903.94.05 applies to parts.,,%s,,,\n" % parts_apart)
     (folder / "hts" / "list_codes.csv").write_text("list_key,heading,title,entry,hts_prefix\n" + "".join(
         "%s,%s,%s,%s,%s\n" % (key, heading, title, entry, entry.replace(".", ""))
         for key, heading, title, entry in CODES))

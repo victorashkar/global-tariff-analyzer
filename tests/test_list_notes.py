@@ -1,5 +1,5 @@
-"""Reading the code lists of US notes 16, 20, 31, 33 and 37 to 40 (tariffatlas/sources/list_notes.py), on rows as the chapter 99
-PDF prints them and on the stored excerpt."""
+"""Reading the code lists of US notes 16, 20, 31, 33, 37 to 40 and 43 (tariffatlas/sources/list_notes.py), on rows as the
+chapter 99 PDF prints them and on the stored excerpt."""
 import csv
 
 import pytest
@@ -96,6 +96,11 @@ PRINTED = {
     "31h": 5,     # 6307.90.9842 or .9844, .9850, .9870 or .9875, in three sentences
     "31i": 1,     # 4015.12.10, in the sentence
     "31j": 3,     # (1) to (3), tungsten of heading 8101
+    "43c": 16,    # (1) 6 codes in two rows (4 and 2), (2) 4 in one row, (3) 6 in two rows (4 and 2)
+    "43d": 6,     # (4) the same 6 codes of 8806 as (3): drones without thermal imaging
+    "31k": 3,     # 8716.39.0090, 8716.90.30, 8716.90.50, in the sentence of (k)(i)
+    "31l": 1,     # 8426.19.00, in the sentence of (l)(i)
+    "38j": 94,    # no code printed: chapters 1 to 97 but "chapters 72, 73 or 76"
 }
 
 
@@ -123,7 +128,7 @@ def test_numbered_rows_and_codes_named_in_a_sentence_are_read_as_written():
 
 def test_the_conditions_are_the_notes_own_sentences():
     found = list_notes.conditions(STORED)
-    assert sorted(found) == ["33b", "37f", "38b", "38i", "39b", "40c"]
+    assert sorted(found) == ["33b", "37f", "38b", "38i", "39b", "40c", "43c", "43d"]
     assert found["39b"].startswith("To be included within the definition of semiconductor articles, the imported "
                                    "products must be a logic integrated circuit")
     assert "total processing performance greater than 14,000 and less than 17,500" in found["39b"]
@@ -148,7 +153,50 @@ def test_the_headings_a_lists_goods_are_not_subject_to_come_from_its_note():
     assert all(stored[key] == apart.get(key, []) for key in stored)
 
 
-def test_the_unread_headings_are_not_among_the_lists():
-    read = {heading for _, heading, *_ in list_notes.LISTS}
-    assert [heading for heading, *_ in list_notes.UNREAD] == ["9903.74.09", "9903.91.12", "9903.91.14"]
-    assert not read & {heading for heading, *_ in list_notes.UNREAD}
+def test_the_drone_lists_are_read_with_the_kind_of_drone_of_each_code():
+    rows = list_notes.parse(STORED)
+    drones = [(r["entry"], r["title"][:3]) for r in rows if r["list_key"] == "43c"]
+    # (1) docking stations and parts, (2) parts of drones over 25 kg, (3) drones with thermal imaging.
+    assert [entry for entry, kind in drones if kind == "(1)"] == [
+        "8806.29.00", "8806.24.00", "8537.10.9170", "8504.40.9580", "8806.99.00", "8806.94.00"]
+    assert [entry for entry, kind in drones if kind == "(2)"] == ["8807.90.90", "8807.30.00", "8807.20.00", "8807.10.00"]
+    title = next(r["title"] for r in rows if r["list_key"] == "43c" and r["entry"] == "8807.10.00")
+    assert title.endswith("of more than 25 kg, except those for systems for retail delivery use, agricultural use, "
+                          "or sale to the Department of War")              # a title printed over two lines
+    thermal = [entry for entry, kind in drones if kind == "(3)"]
+    assert thermal == [r["entry"] for r in rows if r["list_key"] == "43d"]  # (3) and (4) print the same codes
+    assert {r["heading"] for r in rows if r["list_key"] in ("43c", "43d")} == {"9903.08.21", "9903.08.22"}
+
+
+def test_note_43_makes_its_headings_mutually_exclusive():
+    alone = list_notes.exclusive(STORED)
+    assert sorted(alone) == ["43c", "43d"]
+    assert "9903.08.22" in alone["43c"] and "9903.08.21" not in alone["43c"]
+    assert alone["43d"] == ["9903.08.21", "9903.08.23", "9903.08.24", "9903.08.25", "9903.08.26"]
+    assert "These headings are mutually exclusive" in list_notes.conditions(STORED)["43c"]
+
+
+def test_the_lists_given_by_a_condition_carry_the_sentence_to_state_and_what_they_leave_out():
+    said = list_notes.statements(STORED)
+    assert sorted(said) == ["31k", "31l", "38j"]
+    assert said["38j"] == ("(j) Heading 9903.74.09 applies to parts of medium- and heavy-duty vehicles when certified "
+                           "by the importer of record that such parts will be used for medium- or heavy-duty vehicle "
+                           "production or repair activity in the United States.")
+    assert said["31k"].endswith("in statistical reporting number 8716.39.0090 or in subheadings 8716.90.30 or "
+                                "8716.90.50.")
+    assert "(2) products of countries other than China that contain components" in said["31l"]
+    # Note 38(j)(ii) and (iii): not the codes of note 38(i) (9903.74.08) nor of note 33(g) (9903.94.05).
+    assert list_notes.excludes(STORED) == {"38j": ["9903.74.08", "9903.94.05"], "31k": [], "31l": []}
+    chapters = [r["entry"] for r in list_notes.parse(STORED) if r["list_key"] == "38j"]
+    assert chapters[:3] == ["01", "02", "03"] and chapters[-1] == "97"
+    assert not {"72", "73", "76"} & set(chapters) and {"71", "74", "75", "77"} <= set(chapters)
+
+
+def test_the_stored_lists_csv_carries_the_new_columns():
+    with (DATA / "hts" / "lists.csv").open(newline="", encoding="utf-8") as handle:
+        lists = {r["list_key"]: r for r in csv.DictReader(handle)}
+    assert len(lists) == 29
+    assert {key for key, r in lists.items() if r["statement"]} == {"31k", "31l", "38j"}
+    assert lists["38j"]["excludes"].split() == ["9903.74.08", "9903.94.05"]
+    assert "9903.08.22" in lists["43c"]["exclusive_with"].split()
+    assert sum(1 for key in lists if not lists[key]["statement"]) == 26

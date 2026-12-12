@@ -11,7 +11,13 @@
 -- Shares are of the group's imports. A pair appears for a partner only when both headings reach it (the
 -- section 301 lists name China) and only for the groups where either list names some trade.
 --
--- What a good on both lists pays: the mart reads it from the headings' own text and from the notes. A heading
+-- What a good on both lists pays. First, a rule a proclamation sets beyond the schedule's text (the seed
+-- stacking_rules, each with the Federal Register sentence it rests on): where the seed has the pair, its on_both
+-- holds, whatever the headings' text and notes would give. Proclamation 10984, clause (12), has a part on both the
+-- truck parts list (9903.74.08) and the car parts list (9903.94.05) declared under one of the two duties; read
+-- from the notes alone, the pair would have added both.
+--
+-- Otherwise the mart reads it from the headings' own text and from the notes. A heading
 -- that begins "Except as provided (for) in headings ..." or "Except for products described in headings ..."
 -- does not apply to goods of the headings it names; and a note that ends "... except that entries of <these
 -- goods> shall not be subject to:" lists the headings whose duties the goods of its list do not pay
@@ -21,21 +27,29 @@
 --                                         on_both = 'A only'    only A's duty is charged on the overlap
 --   A names B among its exceptions, or B's note says its goods are not subject to A
 --                                         on_both = 'B only'
+--   the note says the two headings are mutually exclusive (note 43(a), stg_lists.exclusive_with)
+--                                         on_both = 'one of the two'   one duty only, which one turning on a
+--                                                               fact the code does not show (thermal imaging)
 --   neither                               on_both = 'both add'  both are additive headings ("the duty provided
 --                                                               in the applicable subheading + X%"), so the
 --                                                               overlap pays A's points plus B's
 --   both directions, or a heading that is not additive          on_both = 'not settled'
 --
--- Nothing else is read: a rule set outside the schedule's text (in a proclamation, say) is not seen here.
+-- on_both_points: A's plus B's for 'both add', the one heading's for 'A only' and 'B only', and for 'one of the
+-- two' the points both headings share (25 for truck and car parts), blank where they differ.
+--
+-- A list a user has to state a condition for (stg_lists.statement: certified truck parts, chassis, cranes) is
+-- not paired: a scenario takes it as its one list.
 with live as (
     select
         l.heading, l.list_key, l.note, l.subdivision, l.what,
         h.rate_kind, h.points, h.countries, h.program_id, h.status, h.description, l.not_subject_to,
+        l.exclusive_with,
         {{ regex_group('h.description',
                        '^Except[a-z ]* headings? ([0-9][0-9., ]*((and|or) [0-9][0-9., ]*)*)', 1) }} as excepted
     from {{ ref('stg_lists') }} as l
     join {{ ref('stg_headings') }} as h on h.htsno = l.heading
-    where h.status = 'in force'
+    where h.status = 'in force' and not l.needs_statement
 ),
 
 pairs as (
@@ -49,9 +63,15 @@ pairs as (
         coalesce(a.excepted like '%' || b.heading || '%', false) as a_excepts_b,
         coalesce(b.excepted like '%' || a.heading || '%', false) as b_excepts_a,
         {{ has_word('a.not_subject_to', 'b.heading') }} as a_not_subject_to_b,
-        {{ has_word('b.not_subject_to', 'a.heading') }} as b_not_subject_to_a
+        {{ has_word('b.not_subject_to', 'a.heading') }} as b_not_subject_to_a,
+        {{ has_word('a.exclusive_with', 'b.heading') }} or {{ has_word('b.exclusive_with', 'a.heading') }}
+            as exclusive,
+        r.on_both as rule_on_both,
+        coalesce(r.document_number, '') as rule_document,
+        r.citation || ', ' || r.clause || ': "' || r.quote || '"' as rule_basis
     from live as a
     join live as b on a.heading < b.heading
+    left join {{ ref('stacking_rules') }} as r on r.heading_a = a.heading and r.heading_b = b.heading
 ),
 
 partners as (
@@ -127,6 +147,7 @@ grouped as (
     select
         r.heading_a, r.heading_b, r.what_a, r.what_b, r.program_a, r.program_b, r.rate_kind_a, r.rate_kind_b,
         r.points_a, r.points_b, r.a_excepts_b, r.b_excepts_a, r.a_not_subject_to_b, r.b_not_subject_to_a,
+        r.exclusive, r.rule_on_both, r.rule_document, r.rule_basis,
         r.partner, r.year, i.product_group, i.first_chapter, i.imports_usd,
         p.list_a_usd, p.list_b_usd, p.both_usd, p.union_usd, p.codes_on_both
     from reach as r
@@ -139,7 +160,9 @@ ruled as (
     select
         *,
         case
+            when rule_on_both is not null then rule_on_both
             when (b_excepts_a or a_not_subject_to_b) and (a_excepts_b or b_not_subject_to_a) then 'not settled'
+            when exclusive then 'one of the two'
             when b_excepts_a or a_not_subject_to_b then 'A only'
             when a_excepts_b or b_not_subject_to_a then 'B only'
             when rate_kind_a = 'additive' and rate_kind_b = 'additive' then 'both add'
@@ -168,19 +191,25 @@ select
         when 'both add' then points_a + points_b
         when 'A only' then points_a
         when 'B only' then points_b
+        when 'one of the two' then case when points_a = points_b then points_a end
     end as on_both_points,
-    case on_both
-        when 'both add' then 'neither heading''s text or note excepts the other; both add their points to the subheading''s duty'
-        when 'A only' then case when b_excepts_a
+    case
+        when rule_on_both is not null then 'a proclamation sets it: ' || rule_basis
+        when on_both = 'one of the two'
+            then 'the note says headings ' || heading_a || ' and ' || heading_b || ' are mutually exclusive: a good '
+                 || 'pays one of the two, by a fact its code does not show'
+        when on_both = 'both add' then 'neither heading''s text or note excepts the other; both add their points to the subheading''s duty'
+        when on_both = 'A only' then case when b_excepts_a
                                 then 'heading ' || heading_b || ' excepts heading ' || heading_a || ' in its own text'
                                 else 'the note of heading ' || heading_a || ' says its goods are not subject to heading '
                                      || heading_b end
-        when 'B only' then case when a_excepts_b
+        when on_both = 'B only' then case when a_excepts_b
                                 then 'heading ' || heading_a || ' excepts heading ' || heading_b || ' in its own text'
                                 else 'the note of heading ' || heading_b || ' says its goods are not subject to heading '
                                      || heading_a end
         else 'the two headings'' texts do not settle it'
-    end as on_both_basis
+    end as on_both_basis,
+    rule_document as on_both_document
 from ruled
 cross join as_of as a
 where imports_usd > 0 and union_usd > 0

@@ -3015,6 +3015,67 @@ daylight time on January 1, 2025:
 (1) 8101.94.00
 (2) 8101.99.10
 (3) 8101.99.80
+== 43c 9903.08.21 note 43(c)(1)-(3) ==
+(c) Headings 9903.08.21–9903.08.26 apply to articles described below and provided for in the following HTSUS numbers:
+(1) Unmanned aircraft, docking stations for unmanned aircraft or parts for such docking stations:
+8806.29.008806.24.008537.10.91708504.40.9580
+8806.99.008806.94.00
+(2) Parts or components for use in or with an unmanned aircraft system with a maximum take-off weight of more than 25
+kg, except those for systems for retail delivery use, agricultural use, or sale to the Department of War:
+8807.90.908807.30.008807.20.008807.10.00
+(3) Unmanned aircraft with thermal imaging:
+8806.91.008806.23.008806.22.008806.21.00
+8806.93.008806.92.00
+== 43d 9903.08.22 note 43(c)(4) ==
+(4) Unmanned aircraft without thermal imaging:
+8806.91.008806.23.008806.22.008806.21.00
+8806.93.008806.92.00
+== 38j 9903.74.09 note 38(j) ==
+(j) Heading 9903.74.09 applies to parts of medium- and heavy-duty vehicles when certified by the importer of record that
+such parts will be used for medium- or heavy-duty vehicle production or repair activity in the United States. Heading
+9903.74.09 does not apply to the following:
+(i) articles classifiable in HTSUS chapters 72, 73 or 76;
+(ii) articles classifiable in the provisions of subdivision (i) of this note; or
+(iii) articles classifiable in the provisions of subdivision (g) of U.S. note 33 to this subchapter.
+== 31k 9903.91.12 note 31(k)(i) ==
+(i) Heading 9903.91.12 applies to intermodal chassis, subassemblies thereof, and parts thereof, of China, provided for
+in statistical reporting number 8716.39.0090 or in subheadings 8716.90.30 or 8716.90.50. For purposes of heading
+9903.91.12, intermodal chassis, subassemblies thereof, and parts thereof are described as follows:
+The articles consist of chassis and subassemblies thereof, whether finished or unfinished, whether assembled or
+unassembled, whether coated or uncoated, regardless of the number of axles, for carriage of containers, or other payloads
+(including self-supporting payloads) for road, marine and/or rail transport. Chassis are typically, but are not limited to,
+rectangular framed trailers with a suspension and axle system, wheels and tires, brakes, a lighting and electrical system,
+a coupling for towing behind a truck tractor, and a locking system or systems to secure the shipping container or containers
+to the chassis using twist-locks, slide pins or similar attachment devices to engage the corner fittings on the container
+or other payload.
+The articles include, but are not limited to, the following subassemblies:
+(a) Chassis frames, or sections of chassis frames, including kingpin assemblies, bolsters consisting of transverse
+beams with locking or support mechanisms, goosenecks, drop assemblies, extension mechanisms and/ or
+rear impact guards;
+(b) Running gear assemblies or axle assemblies for connection to the chassis frame, whether fixed in nature or
+capable of sliding fore and aft or lifting up and lowering down, which may or may not include suspension(s)
+(mechanical or pneumatic), wheel end components, slack adjusters, axles, brake chambers, locking pins,
+and tires and wheels;
+(c) Landing gear assemblies, for connection to the chassis frame, capable of supporting the chassis when it is
+not engaged to a tractor; and
+(d) Assemblies that connect to the chassis frame or a section of the chassis frame, such as, but not limited to,
+pintle hooks or B-trains (which include a fifth wheel), which are capable of connecting a chassis to a converter
+dolly or another chassis. Importation of any of these subassemblies, whether assembled or unassembled,
+constitutes an unfinished chassis for purposes of this note.
+The articles also include chassis, whether finished or unfinished, entered with or for further assembly with components
+such as, but not limited to: Hub and drum assemblies, brake assemblies (either drum or disc), axles, brake chambers,
+suspensions and suspension components, wheel end components, landing gear legs, spoke or disc wheels, tires, brake
+control systems, electrical harnesses and lighting systems.
+== 31l 9903.91.14 note 31(l)(i) ==
+(i) Heading 9903.91.14 applies to ship-to-shore gantry cranes, configured as a high- or low-profile steel superstructure
+and designed to unload intermodal containers from vessels with coupling devices for containers, including spreaders
+or twist-locks, provided for in subheading 8426.19.00, that are: (1) products of China; (2) products of countries other
+than China that contain components, assemblies or subassemblies, of China, as specified in subdivision (l)(ii) of this
+note; or (3) products that are manufactured by a company or other entity that is owned or controlled by a Chinese
+person or legal entity.
+Heading 9903.91.14 shall not apply to entries under headings 9903.91.09 (as long as it is operative), 9903.91.15 or
+9903.91.16. Notwithstanding U.S. note 1 to this subchapter, products of China that are subject to the additional duties
+imposed by heading 9903.91.14 shall also be subject to the additional duties imposed by heading 9903.92.10.
 == condition 33b note 33(c) ==
 (c) Heading 9903.94.02 applies to:
 (i) all entries of articles classifiable under provisions of the HTSUS enumerated in subdivision (b) of this note, but that
@@ -3044,6 +3105,10 @@ for which the applicable column 1 tariff rate is less than the additional duties
 the column 1 duty rate and the additional ad valorem rate of duty shall be the rate of duty provided by heading 9903.04.60.
 For articles for which the applicable column 1 tariff rate is greater than the additional duties provided by heading 9903.04.60,
 then no additional duty is due pursuant to heading 9903.04.60.
+== condition 43c 43d note 43(a) ==
+(a) Except for heading 9903.08.20, headings 9903.08.21–9903.08.26 provide the ordinary customs duty treatment of unmanned
+aircraft systems, including their parts and components, as provided for in subdivision (c) of this note. These headings are
+mutually exclusive, such that an imported article will be subject to no more than one of these headings.
 == stacking 33b note 33(a) ==
 33. (a) Except as provided for in headings 9903.94.02, 9903.94.03, 9903.94.04, 9903.94.31, 9903.94.40, 9903.94.41, 9903.94.50,
 9903.94.51, 9903.94.60, and 9903.94.61, heading 9903.94.01 provides the ordinary customs duty treatment applicable

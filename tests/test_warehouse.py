@@ -8,6 +8,7 @@ warehouse/requirements.txt installed (CI installs it).
 """
 import csv
 import json
+import shutil
 
 import pytest
 
@@ -16,6 +17,8 @@ import warehouse                                               # noqa: E402  (sc
 
 from tariffatlas.history import History                         # noqa: E402
 from tariffatlas.paths import DATA                              # noqa: E402
+
+STORED_DOCUMENTS = DATA / "federal_register" / "documents.jsonl"
 
 PROGRAMS = [
     {"id": "test-ended", "name": "An action that has ended", "ranges": [["9903.01.01", "9903.01.99"]],
@@ -44,13 +47,16 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     manifest["census"] = {"files": [], "retrieved": dates["comtrade"], "months": "2025-04 to 2025-12"}
     (folder / "manifest.json").write_text(json.dumps(manifest))
     (folder / "programs.json").write_text(json.dumps(PROGRAMS))
+    # The seed stacking_rules quotes stored Federal Register documents; the build reads them from here.
+    (folder / "federal_register").mkdir(exist_ok=True)
+    shutil.copy(STORED_DOCUMENTS, folder / "federal_register" / "documents.jsonl")
     # The registry names the countries of the Tableau dimension tableau_countries (tests/test_tableau.py).
     (folder / "countries.csv").write_text("iso3,numeric,name,wits_code,wits_year\nVNM,704,Vietnam,VNM,2023\n")
     (folder / "hts" / "chapter99.json").write_text(json.dumps({"release": {"name": "test"}, "headings": headings}))
     (folder / "hts" / "chapters.jsonl").write_text("".join(json.dumps(r) + "\n" for r in lines))
     # No product lists and no trade by code: the mart scenario_list_coverage is built empty (tests/test_list_coverage.py
     # builds it on a list of its own).
-    (folder / "hts" / "lists.csv").write_text("list_key,heading,note,subdivision,what,quote,condition,not_subject_to\n")
+    (folder / "hts" / "lists.csv").write_text("list_key,heading,note,subdivision,what,quote,condition,not_subject_to,exclusive_with,excludes,statement\n")
     (folder / "hts" / "list_codes.csv").write_text("list_key,heading,title,entry,hts_prefix\n")
     (folder / "comtrade").mkdir()
     (folder / "comtrade" / "us_imports_hs6.csv").write_text("partner,year,hs6,value_usd\n")

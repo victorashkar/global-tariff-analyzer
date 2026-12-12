@@ -1,5 +1,6 @@
 -- One row per code a list names under its heading (data/hts/list_codes.csv). The notes print codes of 4, 6,
--- 8 or 10 digits; hts_prefix holds the digits only. A code printed on two sub-lists of one note (7614.10.10 is
+-- 8 or 10 digits; hts_prefix holds the digits only. A list of every chapter but some (note 38(j)) has one row of
+-- 2 digits per chapter. A code printed on two sub-lists of one note (7614.10.10 is
 -- both a derivative aluminum and a derivative steel article in note 16) is kept once, with both titles, so
 -- that its trade is not counted twice.
 select

@@ -78,6 +78,44 @@ table list_pair_overlap
 		formatString: 0.00
 		displayFolder: Two lists
 
+	/// Duty on the trade on either list of one pair, in points, trade-weighted: list A only at A's points, list B only
+	/// at B's, and the goods on both at the pair's on_both_points, the rule of the mart (a proclamation's, the seed
+	/// stacking_rules, before the headings' text and notes); where on_both_points is blank ('not settled', or 'one of
+	/// the two' at different rates) the larger of the two, as the app does. Dollars times points summed, then divided
+	/// by the dollars on either list. The pair is chosen as for 'Overlap share of imports (%)'.
+	measure 'Duty on two lists (points)' =
+			VAR AsOf = [Overlap date]
+			VAR Picked = VALUES ( tableau_lists[heading] )
+			VAR ByList = COUNTROWS ( Picked ) = 2
+			VAR HeadingA = IF ( ByList, MIN ( tableau_lists[heading] ), SELECTEDVALUE ( list_pair_overlap[heading_a] ) )
+			VAR HeadingB = IF ( ByList, MAX ( tableau_lists[heading] ), SELECTEDVALUE ( list_pair_overlap[heading_b] ) )
+			VAR Rows =
+				CALCULATETABLE (
+					list_pair_overlap,
+					list_pair_overlap[as_of] = AsOf,
+					list_pair_overlap[heading_a] = HeadingA,
+					list_pair_overlap[heading_b] = HeadingB
+				)
+			RETURN
+				IF (
+					NOT ISBLANK ( HeadingA ) && NOT ISBLANK ( HeadingB ),
+					DIVIDE (
+						SUMX (
+							Rows,
+							list_pair_overlap[a_only_usd] * list_pair_overlap[points_a]
+								+ list_pair_overlap[b_only_usd] * list_pair_overlap[points_b]
+								+ list_pair_overlap[both_usd]
+									* COALESCE (
+										list_pair_overlap[on_both_points],
+										MAX ( list_pair_overlap[points_a], list_pair_overlap[points_b] )
+									)
+						),
+						SUMX ( Rows, list_pair_overlap[union_usd] )
+					)
+				)
+		formatString: 0.00
+		displayFolder: Two lists
+
 	column as_of
 		dataType: dateTime
 		formatString: yyyy-mm-dd
@@ -209,6 +247,13 @@ table list_pair_overlap
 		summarizeBy: none
 		sourceColumn: on_both_basis
 
+	/// The Federal Register document of the proclamation that settles the pair (seed stacking_rules), blank where
+	/// the headings' text and notes settle it.
+	column on_both_document
+		dataType: string
+		summarizeBy: none
+		sourceColumn: on_both_document
+
 	partition list_pair_overlap = m
 		mode: import
 		source =
@@ -216,6 +261,6 @@ table list_pair_overlap
 				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "history\list_pair_overlap.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
 				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "LIST_PAIR_OVERLAP", Kind = "Table"]}[Data], Text.Lower),
 				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
-				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"heading_a", type text}, {"heading_b", type text}, {"what_a", type text}, {"what_b", type text}, {"program_a", type text}, {"program_b", type text}, {"points_a", type number}, {"points_b", type number}, {"partner", type text}, {"year", Int64.Type}, {"product_group", type text}, {"imports_usd", type number}, {"list_a_usd", type number}, {"list_b_usd", type number}, {"a_only_usd", type number}, {"b_only_usd", type number}, {"both_usd", type number}, {"union_usd", type number}, {"a_only_share", type number}, {"b_only_share", type number}, {"both_share", type number}, {"codes_on_both", Int64.Type}, {"on_both", type text}, {"on_both_points", type number}, {"on_both_basis", type text}}, "en-US")
+				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"heading_a", type text}, {"heading_b", type text}, {"what_a", type text}, {"what_b", type text}, {"program_a", type text}, {"program_b", type text}, {"points_a", type number}, {"points_b", type number}, {"partner", type text}, {"year", Int64.Type}, {"product_group", type text}, {"imports_usd", type number}, {"list_a_usd", type number}, {"list_b_usd", type number}, {"a_only_usd", type number}, {"b_only_usd", type number}, {"both_usd", type number}, {"union_usd", type number}, {"a_only_share", type number}, {"b_only_share", type number}, {"both_share", type number}, {"codes_on_both", Int64.Type}, {"on_both", type text}, {"on_both_points", type number}, {"on_both_basis", type text}, {"on_both_document", type text}}, "en-US")
 				in
 				    Typed

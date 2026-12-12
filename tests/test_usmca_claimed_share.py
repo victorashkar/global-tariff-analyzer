@@ -49,11 +49,16 @@ build of both months to the dollar.
 """
 import csv
 import json
+import shutil
 
 import pytest
 
 pytest.importorskip("dbt.cli.main")
 import warehouse                                               # noqa: E402  (scripts/warehouse.py)
+
+from tariffatlas.paths import DATA                              # noqa: E402
+
+STORED_DOCUMENTS = DATA / "federal_register" / "documents.jsonl"
 
 DAY = "2026-03-02"
 HEADINGS = [
@@ -101,14 +106,17 @@ def write_refresh(folder, months=MONTHS):
     manifest["census"] = {"files": [], "retrieved": DAY}
     (folder / "manifest.json").write_text(json.dumps(manifest))
     (folder / "programs.json").write_text(json.dumps(PROGRAMS))
+    # The seed stacking_rules quotes stored Federal Register documents; the build reads them from here.
+    (folder / "federal_register").mkdir(exist_ok=True)
+    shutil.copy(STORED_DOCUMENTS, folder / "federal_register" / "documents.jsonl")
     (folder / "countries.csv").write_text("iso3,numeric,name,wits_code,wits_year\n")
     (folder / "hts" / "chapter99.json").write_text(json.dumps({"release": {"name": "test"}, "headings": HEADINGS}))
     (folder / "hts" / "chapters.jsonl").write_text("".join(
         json.dumps({"htsno": code, "indent": 1, "description": "Line " + code, "units": [], "general": "Free",
                     "special": "", "other": ""}) + "\n" for code in LINES))
     (folder / "hts" / "lists.csv").write_text(
-        "list_key,heading,note,subdivision,what,quote,condition,not_subject_to\n"
-        "16c,9903.82.02,16,(c)(i)-(v),Articles of steel,Headings 9903.82.02 apply to the following lists.,,\n")
+        "list_key,heading,note,subdivision,what,quote,condition,not_subject_to,exclusive_with,excludes,statement\n"
+        "16c,9903.82.02,16,(c)(i)-(v),Articles of steel,Headings 9903.82.02 apply to the following lists.,,,,,\n")
     (folder / "hts" / "list_codes.csv").write_text(
         "list_key,heading,title,entry,hts_prefix\n16c,9903.82.02,(iv) Derivative steel articles,7306.30.10,73063010\n")
     (folder / "hts" / "note52_lists.csv").write_text(
