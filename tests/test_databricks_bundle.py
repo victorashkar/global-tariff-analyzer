@@ -67,7 +67,10 @@ def test_the_job_takes_the_partner_list_as_a_parameter_and_the_jobs_read_only_th
     from tariffatlas.spark import arguments, partner_files
     _, jobs = bundle()
     job, _ = jobs["trade_by_code"]
-    assert job["parameters"] == [{"name": "partners", "default": ""}]
+    main, _ = bundle()
+    # The default is the bundle variable `partners`, itself empty: every file unless a deploy passes a list.
+    assert job["parameters"] == [{"name": "partners", "default": "${var.partners}"}]
+    assert main["variables"]["partners"]["default"] == ""
     # Databricks puts the parameter's value in place of {{job.parameters.partners}}: empty, or a list.
     assert arguments(["--base", str(tmp_path), "--partners", ""]) == (tmp_path, None)
     assert arguments(["--base", str(tmp_path), "--partners", "gbr, FRA"]) == (tmp_path, ["FRA", "GBR"])
@@ -124,7 +127,7 @@ def test_an_entry_point_runs_as_a_plain_script_in_local_mode(tmp_path):
     done = subprocess.run([sys.executable, str(ROOT / "spark" / "jobs" / "unit_values.py"), "--base", str(tmp_path)],
                           cwd=tmp_path, env=env, capture_output=True, text=True, timeout=600)
     assert done.returncode == 0, done.stderr[-2000:]
-    assert "24748 with an AVE" in done.stdout
+    assert "27370 with an AVE" in done.stdout
     assert filecmp.cmp(tmp_path / "comtrade" / "unit_values.csv", DATA / "comtrade" / "unit_values.csv", shallow=False)
 
 
@@ -156,3 +159,36 @@ def test_the_job_parameter_takes_the_list_of_the_194_smaller_partners_unchanged(
         assert base == tmp_path and chosen == sorted(smaller)
     stored = partner_files(DATA / "comtrade" / "partners", sorted(smaller))
     assert {p.stem for p in stored} == {p.stem for p in partner_files(DATA / "comtrade" / "partners")} & set(smaller)
+
+
+# The 66 partners gaps.csv listed before the run of 12 December 2026 (65 refused, VIR without a Comtrade code), the
+# list that run's TRADE_PARTNERS and a Databricks run over the same partners take.
+REFETCHED = ("ABW,AFG,AZE,BDI,BEN,BLR,BLZ,BMU,BRB,BWA,CUB,CUW,CYP,DJI,EST,ETH,FLK,FRO,GEO,GNQ,GRD,GRL,KEN,KGZ,KNA,"
+             "LBR,LCA,LSO,MDA,MDG,MHL,MKD,MMR,MNE,MNG,MOZ,MWI,NCL,PAN,PCN,PNG,PRI,PYF,RWA,SDN,SEN,SGS,SHN,SLE,SMR,"
+             "SPM,SUR,SWZ,SYR,TCA,TGO,TKM,TLS,UKR,UZB,VGB,VIR,VUT,WLF,WSM,YEM")
+
+
+def test_the_job_parameter_takes_the_66_refetched_partners_and_reads_the_65_now_stored(tmp_path):
+    """66 codes joined by commas (66 x 3 + 65 = 263 characters) as the bundle variable's value reach every task as
+    the same 66; 65 of them now have a stored file, VIR has none (no Comtrade code), so the jobs read 65 files."""
+    from tariffatlas.spark import arguments, partner_files
+    assert len(REFETCHED) == 263 and len(REFETCHED.split(",")) == 66
+    _, jobs = bundle()
+    job, _ = jobs["trade_by_code"]
+    value = job["parameters"][0]["default"].replace("${var.partners}", REFETCHED)
+    for task in job["tasks"]:
+        argv = [a.replace("{{job.parameters.partners}}", value).replace("${var.base_path}", str(tmp_path))
+                for a in task["spark_python_task"]["parameters"]]
+        assert arguments(argv) == (tmp_path, sorted(REFETCHED.split(",")))
+    stored = partner_files(DATA / "comtrade" / "partners", REFETCHED.split(","))
+    assert len(stored) == 65 and "VIR" not in {p.stem for p in stored}
+
+
+def test_the_terraform_twin_takes_the_same_list():
+    """infra/ sets the parameter's default from var.databricks_partners, whose validation takes the 263-character
+    list as it is; terraform test plans it (infra/tests/plan.tftest.hcl, run in CI)."""
+    tf = (ROOT / "infra" / "databricks.tf").read_text(encoding="utf-8")
+    assert re.search(r'name\s*=\s*"partners"\s*\n\s*default\s*=\s*var\.databricks_partners', tf)
+    test = (ROOT / "infra" / "tests" / "plan.tftest.hcl").read_text(encoding="utf-8")
+    assert 'databricks_partners = "%s"' % REFETCHED in test
+    assert re.fullmatch(r"([A-Z]{3}(,[A-Z]{3})*)?", REFETCHED)

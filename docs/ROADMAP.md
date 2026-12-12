@@ -8,10 +8,6 @@ its tests and its part of HOW_IT_WORKS.md.
   group's share to the trade the lists leave), with the share off both lists when a scenario has two product lists,
   and more weight on recent months: Canada's claims fell from 84.4% of its trade in December 2025 to 69.4% in
   October 2026, and the share now pools all 19 months.
-- The rest of the trade DAG's run: US imports by code from the 133 partners Comtrade refused (gaps.csv), then the
-  Spark jobs, so that their scenarios and diversion pages use the exemption lists too. The 40 largest took 1 hour 24
-  minutes with one stretch of refusals; the run over every partner brought in 60 more before the refusals stopped it. Comtrade's chapter 99 ("commodities not specified") per partner, so that `coverage_report.csv` can
-  say how much of each gap it explains rather than only flag it.
 - The annexes of long Federal Register documents, now cut at 24,000 characters.
 - Bound rates by the 16 WITS product groups and a trade-weighted bound average. The public source gives simple
   averages for three groups only; finer bindings need the WTO's tariff data by line.
@@ -30,9 +26,9 @@ its tests and its part of HOW_IT_WORKS.md.
   CAFTA-DR by code.
 
 ## 3. Models
-- The other countries without a WITS table in the every-origin scenario (Taiwan has joined). None of the 40 largest
-  partners other than Taiwan lacks one; the smaller ones need their US imports by code from the trade DAG, and the
-  Spark job then gives them product groups.
+- Why Comtrade counts more than the IMF for the 57 partners `coverage_report.csv` still flags (all above the IMF
+  total once chapter 99 is added, from 105.0% for Panama to 138.2% for Fiji): the IMF's notes on its US figures by
+  partner, read against Comtrade's, so the note can give the reason instead of "the two differ".
 - Ad valorem equivalents for the rates per unit still listed apart: per kilogram of a part of the goods (Census
   reports some in content kilograms), per pair, square meter, gross or thousand (Census counts many of those lines in
   that unit, so the 8-digit job could take them), and the scenarios starting from the averages with AVE by
@@ -56,6 +52,22 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+The rest of the trade DAG's run and chapter 99 (12 December 2026): the last 65 partners Comtrade had refused were
+merged by a run of `refresh_trade` in Docker with `TRADE_PARTNERS` set to the 66 of gaps.csv (19 minutes; their
+answers were in the cache volume from the run of the night before), then the Spark jobs and the report. 233 of 234
+partners have a file, 217 with trade (154,337 codes); gaps.csv lists only the US Virgin Islands, which have no
+Comtrade code, and a refused partner's reason now names the batch and the throttle instead of quoting a
+3,294-character address. A `chapter_99` task asks Comtrade's chapter 99 for every partner (data/comtrade/chapter99.csv),
+and `coverage_report.csv` fills `chapter99_usd`, `chapter99_share_of_gap` and `share_with_chapter99`, with a note
+naming the case: chapter 99 closes the gap of 34 of the 42 partners more than 5% short on codes, none is short
+after it, and the 57 still flagged are all above the IMF total. A test works Australia's gap by hand (66.1% explained,
+4.02% left). Every partner with trade but Taiwan has a WITS table, so the smaller ones join the every-origin scenario
+on their own product groups; Estonia and Cyprus also on their covered shares (86 partners). The model check is
+unchanged (58 origins, -0.148, p = 0.27). The bundle variable `partners` and Terraform's `databricks_partners` set
+the job parameter's default, and a terraform test plans it with the 66-partner list. The dbt mart
+scenario_list_coverage was rewritten to build under 2 GB (it needed more than 3.5 GB with 217 partners), with the
+same output to the cent.
+
 The product lists given by a code list in note 43 or by a condition, and the stacking rules a proclamation sets:
 note 43's drone lists (9903.08.21, 16 codes; 9903.08.22, 6) read from the chapter 99 PDF with the note's "mutually
 exclusive" headings; certified truck parts (9903.74.09, every chapter but 72, 73 and 76, less the codes of notes 38(i)

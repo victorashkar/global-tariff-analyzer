@@ -30,6 +30,9 @@ variables:
   node_type_id:
     description: Instance type of the driver and workers (an AWS type; change it on Azure or GCP).
     default: m5d.large
+  partners:
+    description: Default of the job parameter `partners`, a comma list of ISO codes (empty for every partner file). A deploy can pass the long list of a refetch, such as the 66 partners of gaps.csv (--var partners=ABW,AFG,...).
+    default: ""
   num_workers:
     description: Workers of the job cluster. Ten partners fit on one; the full 234 are about 160,000 rows.
     default: 1

@@ -56,18 +56,41 @@ as_of as (
     from {{ source('stored', 'manifest') }}
 ),
 
+-- The sums are split so that no ordered sum holds more than it needs: an ordered sum keeps every value of its group
+-- until it is done, and summing every code of every partner once per list needed more than 3.5 GB once 217
+-- partners were stored. A group's imports do not depend on the list, so they are summed once per partner and group;
+-- the covered dollars are summed over the codes the list names only. The codes it does not name add 0.0, and adding
+-- 0.0 leaves a floating-point sum unchanged, so the result is the same to the cent as one sum over every code.
+imports as (
+    select
+        t.partner, t.year, g.product_group, g.first_chapter,
+        {{ ordered_sum('t.value_usd', 't.hs6') }} as imports_usd
+    from {{ ref('stg_code_trade') }} as t
+    join {{ ref('wits_groups') }} as g on substr(t.hs6, 1, 2) between g.first_chapter and g.last_chapter
+    group by t.partner, t.year, g.product_group, g.first_chapter
+),
+
+named as (
+    select
+        r.heading, r.partner, r.year, g.product_group,
+        {{ ordered_sum('t.value_usd * s.share', 't.hs6') }} as covered_usd,
+        count(distinct case when s.share > 0 then t.hs6 end) as codes_named
+    from (select distinct heading, partner, year from reach) as r
+    join code_shares as s on s.heading = r.heading
+    join {{ ref('stg_code_trade') }} as t on t.partner = r.partner and t.year = r.year and t.hs6 = s.hs6
+    join {{ ref('wits_groups') }} as g on substr(t.hs6, 1, 2) between g.first_chapter and g.last_chapter
+    group by r.heading, r.partner, r.year, g.product_group
+),
+
 grouped as (
     select
         r.heading, r.list_key, r.note, r.subdivision, r.what, r.program_id, r.program_name, r.status,
-        r.rate_kind, r.points, r.needs_statement, r.partner, r.year, g.product_group, g.first_chapter,
-        {{ ordered_sum('t.value_usd', 't.hs6') }} as imports_usd,
-        {{ ordered_sum('t.value_usd * coalesce(s.share, 0)', 't.hs6') }} as covered_usd,
-        count(distinct case when s.share > 0 then t.hs6 end) as codes_named
+        r.rate_kind, r.points, r.needs_statement, r.partner, r.year, i.product_group, i.first_chapter,
+        i.imports_usd, coalesce(n.covered_usd, 0.0) as covered_usd, coalesce(n.codes_named, 0) as codes_named
     from reach as r
-    join {{ ref('stg_code_trade') }} as t on t.partner = r.partner and t.year = r.year
-    join {{ ref('wits_groups') }} as g on substr(t.hs6, 1, 2) between g.first_chapter and g.last_chapter
-    left join code_shares as s on s.heading = r.heading and s.hs6 = t.hs6
-    group by all
+    join imports as i on i.partner = r.partner and i.year = r.year
+    left join named as n
+        on n.heading = r.heading and n.partner = r.partner and n.year = r.year and n.product_group = i.product_group
 )
 
 select

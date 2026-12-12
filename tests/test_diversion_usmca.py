@@ -126,7 +126,7 @@ def test_the_every_origin_page_gives_canada_and_mexico_the_same_reach_and_cites_
     # than most origins', and it gains from buyers turning away from the others.
     assert (round(was["CAN"] / 1e9, 2), round(change["CAN"] / 1e9, 2)) == (-12.09, 0.84)
     assert (round(was["MEX"] / 1e9, 2), round(change["MEX"] / 1e9, 2)) == (-19.76, -2.84)
-    assert (round(before["change"] / 1e9, 2), round(result["change"] / 1e9, 2)) == (-231.75, -210.98)
+    assert (round(before["change"] / 1e9, 2), round(result["change"] / 1e9, 2)) == (-231.75, -210.97)
 
 
 def test_the_pages_and_exports_name_the_claimed_share_and_the_months(browser):

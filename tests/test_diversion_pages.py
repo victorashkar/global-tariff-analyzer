@@ -1,5 +1,6 @@
 import pytest
 
+from tests.conftest import without_trade_by_code
 from tariffatlas import trade_shift
 
 
@@ -75,8 +76,11 @@ def test_the_every_origin_page_lists_losers_gainers_and_its_limits(browser):
 
 
 def test_a_partner_without_covered_shares_keeps_the_assumption_and_says_so(browser, store):
-    # Estonia's trade by code is not stored (gaps.csv: Comtrade refused it); it is the largest such origin by 2025
-    # US imports with a live country-wide heading (9903.05.39, the EU's).
+    # Estonia (9903.05.39, the EU's heading) has covered shares since the run of 12 December 2026; removed, its pages
+    # fall back to the coverage assumption and say so.
+    assert "EST" in store.covered_partners()
+    assert "No covered share is stored for Estonia" not in browser.text("/diversion/EST")
+    browser, store = without_trade_by_code("EST")
     assert "EST" not in store.covered_partners()
     html = browser.text("/diversion/EST")
     assert "No covered share is stored for Estonia" in html and "75% of goods in every group, an assumption" in html
@@ -100,5 +104,9 @@ def test_the_every_origin_export_adds_up(browser, store):
     assert next(r for r in rows if r["iso3"] == "CHN")["heading"].startswith("9903.")
     taiwan = next(r for r in rows if r["iso3"] == "TWN")
     assert (taiwan["imports_from"], taiwan["covered_share_from"]) == ("trade by code", "trade by code")
-    assert next(r for r in rows if r["iso3"] == "EST")["covered_share_from"] == "assumed"
+    # Estonia joined with its trade by code on 12 December 2026. Every origin still "assumed" has no live
+    # country-wide heading (Iran, for one), so no duty reaches it and the assumed share changes nothing.
+    assert next(r for r in rows if r["iso3"] == "EST")["covered_share_from"] == "trade by code"
+    assert all(not r["heading"] for r in rows if r["covered_share_from"] == "assumed")
+    assert next(r for r in rows if r["iso3"] == "IRN")["covered_share_from"] == "assumed"
     assert next(r for r in rows if r["iso3"] == "BRA")["covered_share_from"] == "trade by code"

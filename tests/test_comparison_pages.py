@@ -1,5 +1,7 @@
 import pytest
 
+from tests.conftest import without_trade_by_code
+
 
 def test_ranking_opens_and_counts_every_country(browser, store):
     html = browser.text("/ranking")
@@ -44,7 +46,9 @@ def test_countries_with_their_own_exceptions_are_marked(browser):
     canada = browser.text("/country/CAN")
     assert "9903.05.93" in canada and "the share of each group entered free under USMCA, one figure per group" in canada
     assert "assume half of that trade meets it" not in canada
-    assert "can be much too large" in browser.text("/country/CYP")       # 9903.05.97, no trade by code (a gap)
+    # 9903.05.97 is Cyprus's own exception heading; with its trade by code removed, the lists cannot be matched.
+    assert "can be much too large" not in browser.text("/country/CYP")
+    assert "can be much too large" in without_trade_by_code("CYP")[0].text("/country/CYP")
     assert "can be much too large" not in browser.text("/country/CHN")
     marked = {r["iso3"]: r["own_exceptions"] for r in browser.rows("/export/ranking.csv")}
     assert marked["MEX"] == "9903.05.94" and marked["CHN"] == ""

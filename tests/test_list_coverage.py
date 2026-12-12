@@ -206,7 +206,13 @@ def test_the_stored_mart_offers_the_live_lists_that_reach_each_partner(store):
         "9903.76.01", "9903.76.02", "9903.76.03", "9903.79.01", "9903.82.02", "9903.94.01", "9903.94.05"]
     # Only certified truck parts wait for the user to state the note's condition.
     assert [p["heading"] for p in store.list_parts("DEU") if p["statement"]] == ["9903.74.09"]
-    assert store.list_parts("EST") == []                      # no trade by code stored (a gap)
+    # Puerto Rico's Comtrade file is the header alone (inside the US customs territory): no trade, no list part.
+    assert store.list_parts("PRI") == []
+    # Estonia came in with the run of 12 December 2026: 12 lists are offered for it, Germany's 14 but 9903.08.22 and
+    # 9903.74.02, and the metals list names $2,390,043 of its trade.
+    estonia = {p["heading"]: p for p in store.list_parts("EST")}
+    assert {p["heading"] for p in store.list_parts("DEU")} - set(estonia) == {"9903.08.22", "9903.74.02"}
+    assert round(sum(g["covered_usd"] for g in estonia["9903.82.02"]["groups"].values())) == 2390043
 
 
 def test_section_232_goods_do_not_also_pay_the_country_wide_duty_but_section_301_goods_do(store):

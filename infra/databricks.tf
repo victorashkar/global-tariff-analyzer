@@ -9,9 +9,10 @@ resource "databricks_job" "trade_by_code" {
   max_concurrent_runs = 1
 
   # The partners the tasks read, as the bundle's job parameter: a comma list of ISO codes, empty for every file.
+  # Its default is var.databricks_partners, the twin of the bundle's variable `partners`.
   parameter {
     name    = "partners"
-    default = ""
+    default = var.databricks_partners
   }
 
   git_source {

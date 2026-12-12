@@ -47,3 +47,16 @@ def client():
 @pytest.fixture(scope="session")
 def browser(client):
     return Browser(client)
+
+
+def without_trade_by_code(*partners):
+    """A browser over the committed data with the covered shares of `partners` removed, as before their trade by code
+    was fetched: since the run of 12 December 2026 every partner with a live country-wide heading has covered
+    shares, so the pages that fall back to the coverage assumption are checked this way."""
+    from tariffatlas.store import Store
+    store = Store()
+    for key in [k for k in store.covered if k[0] in partners]:
+        del store.covered[key]
+    app = create_app(store=store, news=NewsDesk(fetch=offline), environ={})
+    app.testing = True
+    return Browser(app.test_client()), store

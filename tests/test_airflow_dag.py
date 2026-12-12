@@ -215,7 +215,9 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
         {"partner": "CAN", "year": "2023", "hs6": "070999", "value_usd": "8301967",
          "net_wgt_kg": "4157228", "qty": "4157228", "qty_unit_code": "8"}]
     assert rows(data / "comtrade" / "gaps.csv") == [
-        {"partner": "MEX", "partner_code": "484", "reason": THROTTLED},
+        # Refused at all 7 tries, so the reason says the preview turned it away, not that it has no trade.
+        {"partner": "MEX", "partner_code": "484", "reason": THROTTLED + "; the preview refused every retry of the run "
+                                                                       "(it throttles calls from one machine)"},
         {"partner": "VIR", "partner_code": "", "reason": "Comtrade's reference list has no current partner code for VIR"}]
     # No IMF figures in this copy of data/, so the report has Canada's two codes and says why there is no share.
     assert rows(data / "comtrade" / "coverage_report.csv") == [
