@@ -221,3 +221,37 @@ CREATE TABLE unit_quantity (
     per            REAL NOT NULL,
     PRIMARY KEY (unit, qty_unit_code)
 );
+
+-- US imports for consumption by partner and 10-digit HTS number in one year (US Census Bureau, IMP_DETL.TXT of the
+-- December file, year to date), with quantities 1 and 2 in the units CONCORD.TXT names for the number ('' none).
+CREATE TABLE census_line (
+    partner    TEXT NOT NULL,               -- iso3
+    year       INTEGER NOT NULL,
+    hts10      TEXT NOT NULL,
+    unit1      TEXT NOT NULL,
+    quantity1  REAL NOT NULL,
+    unit2      TEXT NOT NULL,
+    quantity2  REAL NOT NULL,
+    value_usd  REAL NOT NULL,
+    PRIMARY KEY (partner, year, hts10)
+);
+
+-- The parts of each ordinary rate text as unit_rates.census_rate_parts reads them: one or two amounts per unit
+-- (kg, each, doz., liter, bbl, pf.liter) and the ad valorem part; unit1 is NULL, with the reason, otherwise.
+CREATE TABLE census_rate_part (
+    rate_text   TEXT PRIMARY KEY,
+    unit1       TEXT,
+    usd1        REAL,
+    unit2       TEXT,
+    usd2        REAL,
+    ad_valorem  REAL,
+    reason      TEXT NOT NULL
+);
+
+-- Which Census units measure a rate's unit, and how many units of the rate one of them is (unit_rates.CENSUS_UNITS).
+CREATE TABLE census_unit (
+    unit         TEXT NOT NULL,
+    census_unit  TEXT NOT NULL,
+    factor       REAL NOT NULL,
+    PRIMARY KEY (unit, census_unit)
+);

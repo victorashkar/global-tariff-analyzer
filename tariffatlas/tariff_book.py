@@ -232,6 +232,16 @@ class TariffBook:
             self.connection.executemany(
                 "INSERT INTO unit_quantity VALUES (?, ?, ?)",
                 [(unit, code, per) for unit, codes in unit_rates.UNITS.items() for code, per in codes.items()])
+            # The same for Census's 10-digit quantities, for unit_values_hts8.sql.
+            census_parts = []
+            for text in sorted(texts):
+                p = unit_rates.census_rate_parts(text)
+                (u1, d1), (u2, d2) = (p["parts"] + [(None, None), (None, None)])[:2]
+                census_parts.append((text, u1, d1, u2, d2, p["ad_valorem"], p["reason"]))
+            self.connection.executemany("INSERT INTO census_rate_part VALUES (?, ?, ?, ?, ?, ?, ?)", census_parts)
+            self.connection.executemany(
+                "INSERT INTO census_unit VALUES (?, ?, ?)",
+                [(unit, code, f) for unit, codes in unit_rates.CENSUS_UNITS.items() for code, f in codes.items()])
 
     @classmethod
     def load(cls, path, release):
@@ -287,6 +297,15 @@ class TariffBook:
                 "INSERT INTO code_trade VALUES (?, ?, ?, ?, ?, ?, ?)",
                 [(r["partner"], r["year"], r["hs6"], r["value_usd"], amount(r, "net_wgt_kg", float),
                   amount(r, "qty", float), amount(r, "qty_unit_code", int)) for r in rows])
+
+    def add_census_lines(self, rows):
+        """rows: {partner, year, hts10, unit1, quantity1, unit2, quantity2, value_usd} of
+        data/census/imports_hts10_units.csv (a blank unit is '')."""
+        with self.lock, self.connection:
+            self.connection.executemany(
+                "INSERT INTO census_line VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                [(r["partner"], int(r["year"]), r["hts10"], r["unit1"] or "", float(r["quantity1"] or 0),
+                  r["unit2"] or "", float(r["quantity2"] or 0), float(r["value_usd"])) for r in rows])
 
     def add_orders(self, orders):
         """orders from sources.adcvd.parse."""
@@ -411,6 +430,12 @@ class TariffBook:
         value, AVE, subheadings of the code)] of each subheading at a rate that is not ad valorem; see
         unit_values.sql. Quantity, unit value and AVE are None where the rate or Comtrade's unit does not allow one."""
         return self._rows("unit_values.sql", partner=partner, year=year)
+
+    def unit_values_hts8(self, partner, year):
+        """[(product group, subheading, rate text, trade, Census value of the lines counted, quantity in the rate's
+        unit, unit value, AVE)] of each subheading at a rate that is not ad valorem, from its own Census 10-digit
+        lines; see unit_values_hts8.sql. The last four are None where no line counts or the rate allows none."""
+        return self._rows("unit_values_hts8.sql", partner=partner, year=year)
 
     def rate_lines(self):
         """[(code, general rate text)] of the line that prints each 8-digit subheading's rate; see rate_lines.sql."""

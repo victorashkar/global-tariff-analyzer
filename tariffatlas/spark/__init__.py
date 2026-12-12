@@ -1,10 +1,11 @@
-"""Jobs that run on Apache Spark: covered_shares, ordinary_rates and unit_values, in that order.
+"""Jobs that run on Apache Spark: covered_shares, ordinary_rates, unit_values and unit_values_hts8, in that order.
 
 Each reads and writes the CSVs under one base folder, the same layout as data/ (comtrade/partners/*.csv in,
-comtrade/*.csv out). Locally the base is data/; the Databricks bundle (databricks.yml) passes a Unity Catalog
-volume with --base. The tariff schedule itself is always read from the repository's data/hts.
+comtrade/*.csv out; unit_values_hts8 also reads census/imports_hts10_units.csv). Locally the base is data/; the
+Databricks bundle (databricks.yml) passes a Unity Catalog volume with --base. The tariff schedule itself is always
+read from the repository's data/hts.
 
-    python -m tariffatlas.spark [--base DIR] [--partners GBR,FRA]   the three jobs in one Spark session
+    python -m tariffatlas.spark [--base DIR] [--partners GBR,FRA]   the four jobs in one Spark session
     python -m tariffatlas.spark.<job> [--base DIR] [--partners ...]  one job, as a Databricks task runs it
 
 --partners limits the jobs to those partner files (the Databricks job passes its `partners` parameter, the
@@ -16,7 +17,7 @@ from pathlib import Path
 
 from ..paths import DATA
 
-JOBS = ("covered_shares", "ordinary_rates", "unit_values")
+JOBS = ("covered_shares", "ordinary_rates", "unit_values", "unit_values_hts8")
 # Set this instead of --base to move every job's files at once.
 BASE_VARIABLE = "TARIFFATLAS_JOB_BASE"
 
@@ -49,7 +50,7 @@ def comtrade_folder(base):
 
 
 def run_all(argv=(), log=print):
-    """The three jobs in order in one Spark session, as the Airflow DAG's last task and scripts run them."""
+    """The four jobs in order in one Spark session, as the Airflow DAG's last task and scripts run them."""
     from importlib import import_module
 
     from ..store import Store

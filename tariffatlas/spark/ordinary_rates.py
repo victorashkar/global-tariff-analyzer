@@ -17,7 +17,8 @@ point per group:
   percentage without the quantity and the price, which Comtrade's stored rows do not give, so it is not guessed:
   its trade is counted apart and each such subheading is listed in non_ad_valorem.csv with its rate and trade.
   The next job, unit_values.py, turns those it can into ad valorem equivalents from Comtrade's quantities and fills
-  in the four AVE columns (left blank here).
+  in the four AVE columns (left blank here); the last, unit_values_hts8.py, fills in four more from the unit value
+  of each 8-digit subheading in Census's 10-digit quantities.
 
     simple average    = (sum of the ad valorem rates) / (number of ad valorem subheadings)
     weighted average  = sum(trade x rate) / sum(trade), over the same subheadings
@@ -32,11 +33,13 @@ RATES_OUT = DATA / "comtrade" / "ordinary_rates.csv"
 OTHER_OUT = DATA / "comtrade" / "non_ad_valorem.csv"
 FIELDS = ("partner", "year", "product_group", "imports_usd", "ad_valorem_usd", "other_usd", "unmatched_usd",
           "ad_valorem_lines", "other_lines", "simple_average", "weighted_average",
-          "ave_usd", "ave_lines", "simple_average_with_ave", "weighted_average_with_ave")
+          "ave_usd", "ave_lines", "simple_average_with_ave", "weighted_average_with_ave",
+          "ave_hts8_usd", "ave_hts8_lines", "simple_average_with_ave_hts8", "weighted_average_with_ave_hts8")
 SCHEMA = ("partner string, year int, product_group string, imports_usd double, ad_valorem_usd double, "
           "other_usd double, unmatched_usd double, ad_valorem_lines int, other_lines int, simple_average double, "
           "weighted_average double, ave_usd double, ave_lines int, simple_average_with_ave double, "
-          "weighted_average_with_ave double")
+          "weighted_average_with_ave double, ave_hts8_usd double, ave_hts8_lines int, "
+          "simple_average_with_ave_hts8 double, weighted_average_with_ave_hts8 double")
 OTHER_FIELDS = ("partner", "year", "product_group", "subheading", "rate", "trade_usd")
 AD_VALOREM = r"^[0-9]+(\.[0-9]+)?%$"
 
@@ -92,7 +95,8 @@ def ordinary_rates(trade, lines, groups):
         .alias("weighted_average"),
         *[F.lit(None).cast(kind).alias(name) for name, kind in (
             ("ave_usd", "double"), ("ave_lines", "int"), ("simple_average_with_ave", "double"),
-            ("weighted_average_with_ave", "double"))])
+            ("weighted_average_with_ave", "double"), ("ave_hts8_usd", "double"), ("ave_hts8_lines", "int"),
+            ("simple_average_with_ave_hts8", "double"), ("weighted_average_with_ave_hts8", "double"))])
         .orderBy("partner", "first_chapter").select(*FIELDS))
     listed = (rows.where(other)
               .select("partner", "year", "product_group", "first_chapter", F.col("sub8").alias("subheading"),
@@ -116,7 +120,8 @@ def _number(value, pattern):
 
 def write(averages, listed, rates_path=RATES_OUT, other_path=OTHER_OUT):
     """Write collected Rows as two small CSVs in a fixed order. Averages are in percent; a group with no ad
-    valorem subheading has them blank, and so are the AVE columns until unit_values.py fills them in.
+    valorem subheading has them blank, and so are the AVE columns until unit_values.py and unit_values_hts8.py fill
+    them in.
     listed None writes the averages only."""
     rates_path.parent.mkdir(parents=True, exist_ok=True)
     with rates_path.open("w", newline="", encoding="utf-8") as handle:
@@ -127,7 +132,10 @@ def write(averages, listed, rates_path=RATES_OUT, other_path=OTHER_OUT):
                           "%.2f" % r.other_usd, "%.2f" % r.unmatched_usd, r.ad_valorem_lines, r.other_lines,
                           _number(r.simple_average, "%.6f"), _number(r.weighted_average, "%.6f"),
                           _number(r.ave_usd, "%.2f"), _number(r.ave_lines, "%d"),
-                          _number(r.simple_average_with_ave, "%.6f"), _number(r.weighted_average_with_ave, "%.6f")])
+                          _number(r.simple_average_with_ave, "%.6f"), _number(r.weighted_average_with_ave, "%.6f"),
+                          _number(r.ave_hts8_usd, "%.2f"), _number(r.ave_hts8_lines, "%d"),
+                          _number(r.simple_average_with_ave_hts8, "%.6f"),
+                          _number(r.weighted_average_with_ave_hts8, "%.6f")])
     if listed is None:
         return
     with other_path.open("w", newline="", encoding="utf-8") as handle:
