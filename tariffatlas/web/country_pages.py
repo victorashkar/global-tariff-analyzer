@@ -53,8 +53,9 @@ def country_pages(store):
         heading = (request.args.get("list") or "").strip() or None
         list_points = read_points(request.args.get("list_points")) if heading else None
         second = (request.args.get("list2") or "").strip() or None
+        stated = request.args.get("stated") == "1"
         return analysis.analyse(store, iso3, points, retaliation, list_heading=heading, list_points=list_points,
-                                second_list=second)
+                                second_list=second, list_stated=stated)
 
     @pages.get("/country/<iso3>")
     def country(iso3):

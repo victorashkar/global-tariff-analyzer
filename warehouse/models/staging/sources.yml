@@ -77,3 +77,10 @@ sources:
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/hts/note52_lists.csv', header = true, all_varchar = true)
+      - name: documents
+        description: >
+          data/federal_register/documents.jsonl, the Federal Register documents the store quotes, one per line, with
+          their text (cut at a paragraph end after 24,000 characters, text_truncated).
+        meta:
+          external_location: >-
+            read_json('{{ var('data_dir') }}/federal_register/documents.jsonl', format = 'newline_delimited')

@@ -286,6 +286,10 @@ ALB,2023,Metals,8211.94.50,1¢ each + 5.4%,3843.00,,0,,,,each,,,0.01,,,,,,,Censu
 ALB,2023,Miscellaneous,9614.00.25,0.4¢ each + 3.2%,21816.17,2025,1,98943,NO,98943,each,9000.000,10.993667,0.004,,,,3.2,3.236385,,
 ALB,2023,Miscellaneous,9614.00.28,0.3¢ each + 3.2%,21816.17,,0,,,,each,,,0.003,,,,,,,Census records no imports of this subheading from this partner in 2025
 ALB,2023,Miscellaneous,9614.00.98,0.5¢ each + 3%,21816.17,,0,,,,each,,,0.005,,,,,,,Census records no imports of this subheading from this partner in 2025
+AND,2023,Food Products,1604.14.40,1.1¢/kg,1017.43,,0,,,,kg,,,0.011,,,,,,0.069348,Census records no imports of this subheading from this partner in 2025
+AND,2023,Textiles and Clothing,6202.20.11,41¢/kg + 16.3%,77.20,,0,,,,kg,,,0.41,,,,,,16.406218,Census records no imports of this subheading from this partner in 2025
+AND,2023,Textiles and Clothing,6202.20.29,36¢/kg + 16.3%,77.20,,0,,,,kg,,,0.36,,,,,,16.393264,Census records no imports of this subheading from this partner in 2025
+AND,2023,Textiles and Clothing,6202.20.40,36¢/kg + 16.3%,77.20,,0,,,,kg,,,0.36,,,,,,16.393264,Census records no imports of this subheading from this partner in 2025
 ARE,2023,Animal,0409.00.00,1.9¢/kg,592519.00,2025,3,2665290,KG,2665290,kg,1309618.000,2.035166,0.019,,,,0,0.933585,0.642994,
 ARE,2023,Animal,0402.21.02,3.3¢/kg,57532.44,,0,,,,kg,,,0.033,,,,,,0.036480,Census records no imports of this subheading from this partner in 2025
 ARE,2023,Animal,0402.21.05,3.3¢/kg,57532.44,,0,,,,kg,,,0.033,,,,,,0.036480,Census records no imports of this subheading from this partner in 2025
@@ -7577,6 +7581,13 @@ COG,2023,Miscellaneous,9102.29.45,"93¢ each + 4.8% on the case + 11.2% on the s
 COG,2023,Miscellaneous,9102.29.50,"93¢ each + 4.8% on the case + 2.2% on the strap, band or bracelet",178.38,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
 COG,2023,Miscellaneous,9102.29.55,"$1.55 each + 4.2% on the case + 9.9% on the strap, band or bracelet",178.38,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
 COG,2023,Miscellaneous,9102.29.60,"$1.75 each + 4.8% on the case + 2.2% on the strap, band or bracelet",178.38,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+COK,2023,Food Products,2204.21.20,19.8¢/liter,8389.60,,0,,,,liter,,,0.198,,,,,,7.117956,Census records no imports of this subheading from this partner in 2025
+COK,2023,Food Products,2204.21.30,6.3¢/liter,8389.60,,0,,,,liter,,,0.063,,,,,,2.264804,Census records no imports of this subheading from this partner in 2025
+COK,2023,Food Products,2204.21.50,6.3¢/liter,8389.60,,0,,,,liter,,,0.063,,,,,,2.264804,Census records no imports of this subheading from this partner in 2025
+COK,2023,Food Products,2204.21.60,5.3¢/liter,8389.60,,0,,,,liter,,,0.053,,,,,,1.905311,Census records no imports of this subheading from this partner in 2025
+COK,2023,Food Products,2204.21.80,16.9¢/liter,8389.60,,0,,,,liter,,,0.169,,,,,,6.075427,Census records no imports of this subheading from this partner in 2025
+COK,2023,Textiles and Clothing,6205.30.15,49.6¢/kg + 19.7%,344.33,,0,,,,kg,,,0.496,,,,,,19.892062,Census records no imports of this subheading from this partner in 2025
+COK,2023,Textiles and Clothing,6205.30.20,29.1¢/kg + 25.9%,344.33,,0,,,,kg,,,0.291,,,,,,26.012682,Census records no imports of this subheading from this partner in 2025
 COL,2023,Animal,0406.10.08,$1.509/kg,140376.48,,0,,,,kg,,,1.509,,,,,,13.598888,Census records no imports of this subheading from this partner in 2025
 COL,2023,Animal,0406.10.18,$2.269/kg,140376.48,,0,,,,kg,,,2.269,,,,,,20.447898,Census records no imports of this subheading from this partner in 2025
 COL,2023,Animal,0406.10.28,$1.227/kg,140376.48,,0,,,,kg,,,1.227,,,,,,11.057545,Census records no imports of this subheading from this partner in 2025
@@ -8428,6 +8439,44 @@ CRI,2023,Miscellaneous,9603.29.40,0.2¢ each + 7%,16106.00,,0,,,,each,,,0.002,,,
 CRI,2023,Miscellaneous,9603.29.80,0.3¢ each + 3.6%,16106.00,,0,,,,each,,,0.003,,,,,,3.632150,Census records no imports of this subheading from this partner in 2025
 CRI,2023,Miscellaneous,9620.00.15,The rate applicable to the article of which it is an accessory,7279.90,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
 CRI,2023,Miscellaneous,9620.00.30,The rate applicable to the article of which it is an accessory,7279.90,2025,1,8415,NO,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Vegetable,1209.30.00,1¢/kg,128129.00,2025,1,127447,KG,127447,kg,20.000,6372.350000,0.01,,,,0,0.000157,0.000187,
+CYM,2023,Vegetable,1209.91.10,5.9¢/kg,29654.83,,0,,,,kg,,,0.059,,,,,,0.177004,Census records no imports of this subheading from this partner in 2025
+CYM,2023,Vegetable,1209.91.50,0.68¢/kg,29654.83,,0,,,,kg,,,0.0068,,,,,,0.020400,Census records no imports of this subheading from this partner in 2025
+CYM,2023,Vegetable,1209.91.80,1.5¢/kg,29654.83,,0,,,,kg,,,0.015,,,,,,0.045001,Census records no imports of this subheading from this partner in 2025
+CYM,2023,Food Products,2208.40.20,23.7¢/pf.liter,6750.00,2025,1,9553,PFL,9553,pf.liter,928.000,10.294181,0.237,,,,0,2.302272,,
+CYM,2023,Food Products,2208.40.60,23.7¢/pf.liter,6750.00,,0,,,,pf.liter,,,0.237,,,,,,,Census records no imports of this subheading from this partner in 2025
+CYM,2023,Food Products,2402.10.30,$1.89/kg + 4.7%,6412.00,,0,,,,kg,,,1.89,,,,,,6.517686,Census records no imports of this subheading from this partner in 2025
+CYM,2023,Food Products,2402.10.60,57¢/kg + 1.4%,6412.00,,0,,,,kg,,,0.57,,,,,,1.948191,Census records no imports of this subheading from this partner in 2025
+CYM,2023,Food Products,2402.10.80,57¢/kg + 1.4%,6412.00,,0,,,,kg,,,0.57,,,,,,1.948191,Census records no imports of this subheading from this partner in 2025
+CYM,2023,Footwear,6505.00.08,13.5¢/kg + 6.3% + 1.9¢/article,40.00,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Footwear,6505.00.30,25.4¢/kg + 7.7%,40.00,,0,,,,kg,,,0.254,,,,,,7.895385,Census records no imports of this subheading from this partner in 2025
+CYM,2023,Footwear,6505.00.40,31¢/kg + 7.9%,40.00,,0,,,,kg,,,0.31,,,,,,8.138462,Census records no imports of this subheading from this partner in 2025
+CYM,2023,Footwear,6505.00.60,20¢/kg + 7%,40.00,,0,,,,kg,,,0.2,,,,,,7.153846,Census records no imports of this subheading from this partner in 2025
+CYM,2023,Footwear,6505.00.80,18.7¢/kg + 6.8%,40.00,,0,,,,kg,,,0.187,,,,,,6.943846,Census records no imports of this subheading from this partner in 2025
+CYM,2023,Footwear,6505.00.90,20.7¢/kg + 7.5%,40.00,,0,,,,kg,,,0.207,,,,,,7.659231,Census records no imports of this subheading from this partner in 2025
+CYM,2023,Footwear,6402.99.16,90¢/pr. + 37.5%,22.05,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Footwear,6402.99.19,90¢/pr. + 20%,22.05,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Footwear,6402.99.79,90¢/pr. + 37.5%,22.05,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Footwear,6402.99.80,90¢/pr. + 20%,22.05,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.21.10,"75¢ each + 6% on the case + 14% on the strap, band or bracelet",5441.67,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.21.25,"75¢ each + 6% on the case + 2.8% on the strap, band or bracelet",5441.67,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.21.30,"$1.75 each + 4.8% on the case + 11.2% on the strap, band or bracelet",5441.67,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.21.50,"$1.75 each + 4.8% on the case + 2.2% on the strap, band or bracelet",5441.67,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.21.70,"$1.53 each + 4.2% on the case + 9.8% on the strap, band or bracelet",5441.67,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.21.90,"$1.53 each + 4.2% on the case + 2% on the strap, band or bracelet",5441.67,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9028.10.00,16¢ each + 2.5%,3075.00,,0,,,,each,,,0.16,,,,,,2.505203,Census records no imports of this subheading from this partner in 2025
+CYM,2023,Miscellaneous,9102.29.04,40¢ each + 6% on the case,408.46,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.10,"40¢ each + 6% on the case + 2.8% on the strap, band or bracelet",408.46,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.15,"58¢ each + 4.6% on the case + 10.6% on the strap, band or bracelet",408.46,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.20,"56¢ each + 4.4% on the case + 2% on the strap, band or bracelet",408.46,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.25,"$2.19 each + 4.8% on the case + 11.2% on the strap, band or bracelet",408.46,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.30,"$2.19 each + 4.8% on the case + 2.2% on the strap, band or bracelet",408.46,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.35,"$1.61 each + 4.2% on the case + 9.8% on the strap, band or bracelet",408.46,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.40,"$1.83 each + 4.8% on the case + 2.2% on the strap, band or bracelet",408.46,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.45,"93¢ each + 4.8% on the case + 11.2% on the strap, band or bracelet",408.46,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.50,"93¢ each + 4.8% on the case + 2.2% on the strap, band or bracelet",408.46,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.55,"$1.55 each + 4.2% on the case + 9.9% on the strap, band or bracelet",408.46,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.60,"$1.75 each + 4.8% on the case + 2.2% on the strap, band or bracelet",408.46,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
 CZE,2023,Animal,0407.19.00,2.8¢/doz.,73399.00,,0,,,,doz.,,,0.028,,,,,,,Census records no imports of this subheading from this partner in 2025
 CZE,2023,Animal,0407.11.00,2.8¢/doz.,58996.00,2025,1,89131,DOZ,89131,doz.,2430.000,36.679424,0.028,,,,0,0.076337,,
 CZE,2023,Animal,0405.10.05,12.3¢/kg,50629.33,,0,,,,kg,,,0.123,,,,,,0.948041,Census records no imports of this subheading from this partner in 2025
@@ -26450,6 +26499,12 @@ NPL,2023,Metals,8211.92.90,0.4¢ each + 6.1%,2098.00,,0,,,,each,,,0.004,,,,,,6.1
 NPL,2023,Miscellaneous,9614.00.25,0.4¢ each + 3.2%,81332.67,,0,,,,each,,,0.004,,,,,,,Census records no imports of this subheading from this partner in 2025
 NPL,2023,Miscellaneous,9614.00.28,0.3¢ each + 3.2%,81332.67,2025,1,52619,NO,52619,each,89044.000,0.590933,0.003,,,,3.2,3.707672,,
 NPL,2023,Miscellaneous,9614.00.98,0.5¢ each + 3%,81332.67,,0,,,,each,,,0.005,,,,,,,Census records no imports of this subheading from this partner in 2025
+NRU,2023,Hides and Skins,4202.32.10,12.1¢/kg + 4.6%,839.25,,0,,,,kg,,,0.121,,,,,,4.609011,Census records no imports of this subheading from this partner in 2025
+NRU,2023,Textiles and Clothing,6204.33.40,46.3¢/kg + 21%,201.75,,0,,,,kg,,,0.463,,,,,,21.057373,Census records no imports of this subheading from this partner in 2025
+NRU,2023,Footwear,6504.00.60,94¢/doz. + 4.6%,152.67,,0,,,,doz.,,,0.94,,,,,,,Census records no imports of this subheading from this partner in 2025
+NRU,2023,Footwear,6404.19.79,90¢/pr. + 37.5%,14.45,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+NRU,2023,Footwear,6404.19.89,90¢/pr. + 20%,14.45,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
+NRU,2023,Metals,8215.20.00,The rate of duty applicable to that article in the set subject to the highest rate of duty,21078.00,,0,,,,,,,,,,,,,,"the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone or plus a percentage"
 NZL,2023,Animal,0202.30.06,4.4¢/kg,132186618.29,,0,,,,kg,,,0.044,,,,,,0.780654,Census records no imports of this subheading from this partner in 2025
 NZL,2023,Animal,0202.30.50,4.4¢/kg,132186618.29,2025,8,1105355538,KG,1105355538,kg,164492060.000,6.719811,0.044,,,,0,0.654780,0.780654,
 NZL,2023,Animal,0204.42.20,0.7¢/kg,110818073.00,2025,4,224115106,KG,224115106,kg,17419730.000,12.865590,0.007,,,,0,0.054409,0.051237,

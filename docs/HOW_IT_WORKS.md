@@ -1350,7 +1350,8 @@ A **workbook** (`data/tableau/tariff_history.twb`) sits beside the extract with 
 country by group, applied against bound averages over time for one country, headings added or ended per
 refresh, and the share of each partner's imports on each product list in force. That last sheet reads a second
 fact table in the extract, `list_coverage` (dollars on each list by partner and group), joined to a dimension of the
-24 lists, `lists` (note, legal basis, rate, status, number of codes, and the note's condition if it has one). Because the dimension rows repeat on every fact row they join, the third sheet takes the smallest value of
+29 lists, `lists` (note, legal basis, rate, status, number of codes, the note's condition if it has one, and
+whether a scenario takes the list only on a stated condition). Because the dimension rows repeat on every fact row they join, the third sheet takes the smallest value of
 each refresh's count (which is the count itself) rather than adding them up. Tableau Desktop was not available
 here: the workbook is written by hand and a test checks that every field it names is in the extract, but it has
 never been opened in Tableau.
@@ -1375,7 +1376,7 @@ per product group, each with its imports, its dollars on the list and its share.
 | | How | China, heading 9903.88.03 |
 |---|---|---|
 | Dollars over dollars | add the dollars on the list ($105.88 billion), add the imports ($437.96 billion), divide | **24.17%** |
-| Average of the 16 shares | add the 16 shares, divide by 16 | 36.48% |
+| Average of the 16 shares | add the 16 shares, divide by 16 | 41.66% |
 
 Only the first is the share of China's trade on the list. The average counts every group alike: Fuels, where
 $0.24 billion is imported and 69% of it is listed, weighs as much as Machinery and electrical, where $212.57 billion
@@ -1404,9 +1405,13 @@ The other measures follow the same habits:
 - **`Overlap share of imports (%)`**: dollars on both of two lists over the imports, again summed before dividing.
   Which two lists? The user picks them on a slicer of the list table: tick one list and the coverage measures show
   it; tick two and the overlap measures read the two headings ticked (the lower number is list A) and look up that
-  pair in the mart. So the same two measures serve any of the 253 pairs, and there is no measure per list. A test
+  pair in the mart. So the same measures serve any of the 300 pairs, and there is no measure per list. A test
   follows this rule in Python for China's truck parts and metals, ticked in either order, and gets the app's
-  figures to 0.01 points.
+  figures to 0.01 points. A third, `Duty on two lists (points)`, charges the trade on A only at A's points, on B
+  only at B's and on both at the pair's rule (`on_both_points`, the larger rate where it is blank), summed in dollars
+  and divided by the dollars on either list; for the truck and car parts lists it gives 25.00 points on Malta's
+  transportation goods (43.75 if the two had added), and it matches the app for every group of Canada, Mexico and
+  Malta within 0.01 points.
 - A **What-if slicer**, `Scenario duty`, from 0 to 100 points: the duty the listed dollars would pay at that rate,
   and that duty spread over the group. It is before any change in what is bought; the app's scenario pages add that.
 
@@ -1704,13 +1709,13 @@ $218,863, so $48.31 a kg and an AVE of 1.03 + 19.7 = 20.73%) and one per proof l
 AVE of 2.32%). Crude oil now has one too: Mexico's 2709.00.10 at 5.25 cents a barrel, 92,832,201 barrels for
 $5,714,116,157, is $61.55 a barrel and an AVE of **0.085%**.
 
-**What it gives** (144 partners, the subheadings of `non_ad_valorem.csv`). Of 35,836 lines ($327.9 billion of trade
-at Comtrade's split), 10,049 get an AVE by subheading ($267.5 billion): 7,397 per kilogram, 1,156 per liter, 922 per
-item, 363 per barrel ($198.0 billion of fuels), 121 per dozen, 89 per proof liter and one of two amounts. The AVE by
-code reached more lines (24,722) but fewer dollars ($79.8 billion), because it had no barrels. 18,530 lines ($41.4
+**What it gives** (154 partners, the subheadings of `non_ad_valorem.csv`). Of 35,891 lines ($327.9 billion of trade
+at Comtrade's split), 10,051 get an AVE by subheading ($267.5 billion): 7,398 per kilogram, 1,156 per liter, 922 per
+item, 363 per barrel ($198.0 billion of fuels), 121 per dozen, 90 per proof liter and one of two amounts. The AVE by
+code reached more lines (24,748) but fewer dollars ($79.8 billion), because it had no barrels. 18,557 lines ($41.4
 billion) have no Census imports from that partner in 2025: Comtrade's even split gives every subheading of a code a
-share, but many were not bought at all. 7,167 lines are rates in another form and 90 are counted in pieces instead of
-items. Where both levels give an AVE (8,550 lines), they differ by more than a point on 1,949 and by more than five
+share, but many were not bought at all. 7,193 lines are rates in another form and 90 are counted in pieces instead of
+items. Where both levels give an AVE (8,551 lines), they differ by more than a point on 1,949 and by more than five
 on 603. On the stored data every barrel and proof-liter line Census counts is in barrels or proof liters, so no line
 needed a density or a strength; the rule is tested on a small schedule.
 
@@ -1720,7 +1725,7 @@ weights, so the two sets differ only by the AVEs and the lines that have one. Fo
 average with AVE is 7.54% by code and **5.91%** by subheading (62 lines instead of 129). The country page shows both
 and says which level each comes from; the scenarios still use the averages by code, because the Census AVEs cover
 fewer of Taiwan's lines (194 of 587 against 344). `tariffatlas/sql/unit_values_hts8.sql` computes the same AVEs in
-SQLite, and a test holds Spark and SQLite to 0.01 points on every line (they agree on all 10,049).
+SQLite, and a test holds Spark and SQLite to 0.01 points on every line (they agree on all 10,051).
 
 **Limits.** Census's year is 2025 and Comtrade's trade weights are 2023, so a subheading's AVE describes 2025 prices.
 Census values are customs values; lines with value but no quantity (Census estimates low-value shipments without
@@ -1745,8 +1750,10 @@ wooden furniture and kitchen cabinets (9903.76.01 to .03), 25 on medium- and hea
 medicines (9903.04.60); section 301 puts 25 or 7.5 points on four lists of Chinese goods (9903.88.01, .02, .03 and
 .15) and, since the 2024 review, 25, 50 or 100 points on eight more (9903.91.01 to .08 and .11: steel, aluminium and
 critical minerals, solar cells, electric vehicles and syringes, semiconductors, graphite, magnets and batteries,
-respirators and masks, medical gloves, tungsten). The heading says only "as provided for in U.S. note 16"; the
-codes are in the note. The refresh reads 24 such lists from the chapter 99 PDF, 11,214 codes in all
+respirators and masks, medical gloves, tungsten); and section 232 puts 100 points on drones, their docking stations
+and the parts of drones over 25 kg, 25 on drones without thermal imaging (9903.08.21 and .22, note 43). The heading
+says only "as provided for in U.S. note 16"; the codes are in the note. The refresh reads 29 such lists from the
+chapter 99 PDF, 11,334 codes in all
 (`tariffatlas/sources/list_notes.py`; one more, 9903.91.04 on disposable face masks, ended on 1 January 2026), and a dbt model on DuckDB matches them to each partner's US imports by code
 (`warehouse/models/marts/scenario_list_coverage.sql`). The result, kept with its date in
 `data/history/scenario_list_coverage.csv`, says for each heading, partner and product group how many dollars the list
@@ -1821,9 +1828,20 @@ words. The new lists add their own conditions, each quoted from its note on the 
 of processing performance and memory bandwidth (note 39(b)), so the share of 8471.50, 8471.80 and 8473.30 on that
 list counts every computer of those codes; a medicine pays 9903.04.60 only if it is patented (note 40(c) and (d));
 a cabinet only if it is wooden (note 37(g)); a truck code only if the good is a medium- or heavy-duty vehicle (38(e)),
-a part only if it is a truck part (38(l)). Three headings are not read at all, because their note names goods by a
-condition or they had not started on the schedule's date: truck parts certified for US production (9903.74.09, note
-38(j)), intermodal chassis (9903.91.12) and ship-to-shore cranes (9903.91.14), both from 10 January 2027. Several partners (Japan, the EU, Korea, the UK) have their own heading for the same list at another rate:
+a part only if it is a truck part (38(l)); a drone pays 9903.08.21 only with thermal imaging and 9903.08.22 only
+without (note 43(c)(3) and (4) print the same six codes), so each counts every drone of its codes.
+
+**Lists given by a condition, which you have to state.** Three notes name goods by a fact no code can show. Note
+38(j): "Heading 9903.74.09 applies to parts of medium- and heavy-duty vehicles when certified by the importer of
+record that such parts will be used for medium- or heavy-duty vehicle production or repair activity in the United
+States", except goods of chapters 72, 73 and 76 and the codes already on the truck parts and car parts lists. Note
+31(k): intermodal chassis of China under three codes; note 31(l): ship-to-shore cranes of 8426.19.00, of China or
+with Chinese parts or owners (both from 10 January 2027, so not yet offered). The reader stores each with the
+sentence to state (`statement` in `data/hts/lists.csv`); for 38(j) its "codes" are every chapter but 72, 73 and 76,
+and the unit split leaves out the units the two other lists name. On the country page such a list is marked "on a
+stated condition" and is charged only when you tick that the goods meet it; it then reaches every good the
+condition could reach (for Mexico, 74.6% of Transportation and all of Food Products), which is a ceiling, not an
+estimate. It is never paired with a second list. Several partners (Japan, the EU, Korea, the UK) have their own heading for the same list at another rate:
 the page lets you type it in. On the country page choose the list under "Add a product-list duty"; the table by
 product group then shows the share on the list, the list's points and the duty it collects in each group.
 
@@ -1867,7 +1885,8 @@ A only + B only + both equals it to the cent. Other dbt tests check that the dol
 list's, that every share lies between 0 and 1, and that each list's dollars in a pair are the dollars the one-list
 mart `scenario_list_coverage` gives it.
 
-**What a good on both pays, and why it is not always both.** The mart reads two kinds of words in the schedule.
+**What a good on both pays, and why it is not always both.** The mart first looks for a rule a proclamation sets
+(next section); where there is none, it reads two kinds of words in the schedule.
 First, the headings: a heading that begins "Except as provided for in headings ..." does not apply to the goods of
 the headings it names, so the other heading's duty is the only one. Second, the notes: several notes end a
 paragraph with "... except that entries of [these goods] shall not be subject to:" and a numbered list of other
@@ -1888,15 +1907,13 @@ mart says `B only`, with the reason "the note of heading 9903.94.05 says its goo
 9903.82.02". Trucks are treated the same way (note 38(h): truck parts pay neither the metals duty nor the wood
 duties), and chips pay none of the car, car-parts, truck or truck-parts duties (note 39(a)).
 
-Two limits. A rule set outside the schedule's text (in a proclamation or a CBP message) is not read, and the page
-says so. And where the schedule says nothing, the mart adds both: the largest overlap of all, $52.21 billion of
-Mexico's trade on both the truck-parts list (9903.74.08) and the car-parts list (9903.94.05), is counted at 25 + 25
-points because neither note names the other heading; the true charge may well be one 25, so read that pair's
-overlap as a ceiling. Patented medicines (a total rate, not an addition) are "not settled" with every other list;
-the scenario then uses the larger rate.
+Where neither a proclamation nor the schedule says anything, the mart adds both. Patented medicines (a total rate,
+not an addition) are "not settled" with every other list; the scenario then uses the larger rate. A note can also
+make two headings "mutually exclusive" (note 43(a) for the drone headings): a good on both pays one of the two,
+`one of the two`, and since the code cannot say which, the scenario takes the larger.
 
-**On the stored data.** Of the 253 pairs of the 23 live lists, 35 share trade with at least one partner, in 221 cases
-of a pair and a partner. The four 2018 and 2019 section 301 lists share no traded unit with each other, and none with
+**On the stored data.** Of the 300 pairs of the 25 live lists a scenario can pair (the lists on a stated condition
+are not paired), 40 share trade with at least one partner, in 550 cases of a pair and a partner. The four 2018 and 2019 section 301 lists share no traded unit with each other, and none with
 the 2024 increases of note 31. China's metals: $4.97 billion, 20.3% of $24.5 billion, is on both the metals list and
 list 3 (both add, 75 points), and $14.54 billion of its goods is on both list 3 and the auto parts list. With the
 metals list and list 3 in China's scenario, $110.87 billion of trade is on either list; counting each list alone
@@ -1906,6 +1923,52 @@ On the country page choose a first list, then a second under "And a second list"
 dollars on the first only, the second only and both, citing both headings, and the scenario runs each group as four
 slices: the rest at the country-wide rate, each list only at its rate, and the goods on both at the two rates added
 (plus the country-wide rate only where both lists pay it).
+
+### Stacking: what a good on two lists owes, and why the order matters
+
+"Stacking" is the word customs uses for how several extra duties on one good combine. A good can be caught by two
+actions at once: a brake from Mexico can be both a part of a truck (25 points, heading 9903.74.08) and a part of a
+car (25 points, heading 9903.94.05). There are three possible answers, and they give very different bills. Take
+$10,000 of such brakes (subheading 8708.30.50, ordinary rate 2.5%):
+
+| How the two duties combine | Rate | Duty on $10,000 |
+|---|---|---|
+| both add | 2.5 + 25 + 25 = 52.5% | $5,250 |
+| only one of them | 2.5 + 25 = 27.5% | $2,750 |
+| neither (an exception takes the good out of both) | 2.5% | $250 |
+
+**Why the order of two duties changes what is owed.** Most extra duties are additions ("the duty provided in the
+applicable subheading + 25%"): added in any order, 25 + 25 is 50. But some are totals or caps. A drone of the EU pays
+under 9903.08.24 a rate "no higher than 15 percent ad valorem, including any duty rate under Column 1", and a patented
+medicine pays 9903.04.60's 100% including its ordinary rate. Suppose a good has an ordinary rate of 2.5%, a
+15% cap and another 25-point addition. Put the addition first and then the cap over everything: the good pays 15%.
+Put the cap first (2.5 + 12.5 = 15) and then add the 25 points: it pays 40%. On $10,000 that is $1,500 against
+$4,000, from the same two rules taken in a different order. The schedule's text rarely says which comes first, so the
+mart calls a pair with such a heading `not settled`, and the scenario takes the larger rate rather than guess.
+
+**Rules a proclamation sets beyond the schedule.** The schedule's text is not the whole law: the proclamation that
+creates a duty can say how it stacks. Those rules are kept in a dbt seed, `warehouse/seeds/stacking_rules.csv`, one row
+per pair of headings, each with the Federal Register document, the clause and the sentence quoted word for word; a dbt
+test fails if a quote is not found in the stored text of its document, and another if the document is not stored. The
+mart reads the seed **before** the headings' exceptions, so a proclamation's rule wins. Five rows today:
+
+- Truck parts against car parts, Proclamation 10984 (90 FR 48451), clause (12): "An importer of record may declare an
+  automobile part or MHDVP as subject to the automobile parts tariff pursuant to Proclamation 10908, as amended, or to
+  the MHDVP tariff pursuant to this proclamation." One duty or the other, not both (`one of the two`); clause (9) also
+  has the truck duties follow the stacking rules of the car duties. The clause's conditions are written for parts not
+  yet on either list, and the project reads its "or" as the rule for a part on both; read from the notes alone, the
+  two would have added. Both are 25 points, so the amount is settled: 25.
+- Drones against section 301 lists 1 and 3 and the car parts list, Proclamation 11055 (91 FR 53699), clause (3):
+  "These duties shall apply in addition to any other duties ... except as otherwise specified in this proclamation."
+  Both add, now with the proclamation as the stated reason.
+
+*By hand, one pair that moved.* Malta sold the US $6,962,786 of brakes (8708.30) in 2023. The schedule splits 8708.30
+into 8708.30.10 (two lines) and 8708.30.50 (four lines), each half the code. The car parts list names all of 8708.30;
+the truck parts list names 8708.30.50 (1/2) and the line 8708.30.10.10 (1/4). So 3/4 is on both lists:
+3/4 x $6,962,786 = **$5,222,089.50**, and $1,740,696.50 on the car parts list only. Before the seed, the goods on both
+paid 25 + 25 points, $2,611,044.75; now one 25, **$1,305,522.38**. Across Mexico's trade, $52.21 billion is on both
+lists, and the extra duty on it falls from $26.11 billion to $13.05 billion. `tests/test_stacking_rules.py` checks the
+split against the stored schedule, lists and trade, and the mart's row to the cent.
 
 **The same models on Snowflake.** A compliance team's trade data often sits in Snowflake already, so the dbt project
 has a second target. The SQL that DuckDB and Snowflake write differently (reading a CSV or JSON file, sorting a list,

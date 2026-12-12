@@ -42,7 +42,8 @@
         {'table': 'wits_bound', 'path': 'wits/bound.csv', 'format': 'csv',
          'columns': ['reporter', 'product_group', 'year', 'bound_simple', 'bound_lines_share', 'mfn_simple']},
         {'table': 'lists', 'path': 'hts/lists.csv', 'format': 'csv',
-         'columns': ['list_key', 'heading', 'note', 'subdivision', 'what', 'quote', 'condition', 'not_subject_to']},
+         'columns': ['list_key', 'heading', 'note', 'subdivision', 'what', 'quote', 'condition', 'not_subject_to',
+                     'exclusive_with', 'excludes', 'statement']},
         {'table': 'list_codes', 'path': 'hts/list_codes.csv', 'format': 'csv',
          'columns': ['list_key', 'heading', 'title', 'entry', 'hts_prefix']},
         {'table': 'code_trade', 'path': 'comtrade/us_imports_hs6.csv', 'format': 'csv',
@@ -50,7 +51,10 @@
         {'table': 'countries', 'path': 'countries.csv', 'format': 'csv',
          'columns': ['iso3', 'numeric', 'name', 'wits_code', 'wits_year']},
         {'table': 'note52_lists', 'path': 'hts/note52_lists.csv', 'format': 'csv',
-         'columns': ['subdivision', 'heading', 'lifts', 'hts_prefix', 'entry', 'condition_text']}
+         'columns': ['subdivision', 'heading', 'lifts', 'hts_prefix', 'entry', 'condition_text']},
+        {'table': 'documents', 'path': 'federal_register/documents.jsonl', 'format': 'json',
+         'columns': {'document_number': 'varchar', 'citation': 'varchar', 'title': 'varchar',
+                     'publication_date': 'varchar', 'text': 'varchar'}}
     ]) }}
 {% endmacro %}
 

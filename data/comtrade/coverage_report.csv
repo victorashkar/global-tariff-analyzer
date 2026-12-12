@@ -142,4 +142,14 @@ rank,partner,year,codes,comtrade_usd,imf_usd,share,chapter99_usd,chapter99_share
 198,MSR,2023,41,1493270,1449522,1.0302,,,,no,no chapter 99 figure; flagged on the codes alone
 199,STP,2023,39,1676698,1753599,0.9561,,,,no,no chapter 99 figure; flagged on the codes alone
 200,ERI,2023,14,371725,416231,0.8931,,,,yes,no chapter 99 figure; flagged on the codes alone
+201,NRU,2023,79,1156674,1157890,0.9989,,,,no,no chapter 99 figure; flagged on the codes alone
+203,GNB,2023,4,620733,607242,1.0222,,,,no,no chapter 99 figure; flagged on the codes alone
+204,VAT,2023,14,1513917,1609405,0.9407,,,,yes,no chapter 99 figure; flagged on the codes alone
+,AND,2023,57,53156025,,,,,,,the IMF has no figure for 2023
 ,ATF,2023,14,4554975,,,,,,,the IMF has no figure for 2023
+,COK,2023,24,438635,,,,,,,the IMF has no figure for 2023
+,CYM,2023,103,13323969,,,,,,,the IMF has no figure for 2023
+,HMD,2023,3,242756,,,,,,,the IMF has no figure for 2023
+,IOT,2023,17,329593,,,,,,,the IMF has no figure for 2023
+,NFK,2023,5,655018,,,,,,,the IMF has no figure for 2023
+,NIU,2023,23,3093733,,,,,,,the IMF has no figure for 2023

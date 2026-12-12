@@ -83,6 +83,10 @@ models:
           - unique
           - not_null
           - relationships: {arguments: {to: ref('stg_headings'), field: htsno}}
+  - name: stg_documents
+    columns:
+      - name: document_number
+        data_tests: [unique, not_null]
   - name: stg_list_codes
     description: One row per heading and code; the test unique_together holds the codes unique per heading.
     data_tests:
@@ -94,7 +98,7 @@ models:
           - relationships: {arguments: {to: ref('stg_lists'), field: heading}}
       - name: digits
         data_tests:
-          - accepted_values: {arguments: {values: [4, 6, 8, 10], quote: false}}
+          - accepted_values: {arguments: {values: [2, 4, 6, 8, 10], quote: false}}
   - name: stg_code_trade
     data_tests:
       - unique_together: {arguments: {columns: [partner, hs6]}}

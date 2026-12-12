@@ -137,7 +137,7 @@ class Store:
         for r in rows:
             if r["as_of"] == newest:
                 out[r["partner"]][r["heading"]][r["product_group"]] = dict(
-                    r, points=float(r["points"]), year=int(r["year"]), imports_usd=float(r["imports_usd"]),
+                    r, points=_number(r["points"]), year=int(r["year"]), imports_usd=float(r["imports_usd"]),
                     covered_usd=float(r["covered_usd"]), covered_share=float(r["covered_share"]),
                     codes_named=int(r["codes_named"]))
         return out, newest
@@ -183,7 +183,8 @@ class Store:
     def list_overlap(self, iso3, first, second):
         """Two lists at once for one partner, from the dbt mart list_pair_overlap, with the mart's A and B turned
         into the order the lists were chosen in: {first, second, as_of, on_both ('both add', 'first only',
-        'second only' or 'not settled'), on_both_basis, groups: {product group: {imports_usd, first_only_usd,
+        'second only', 'one of the two' or 'not settled'), on_both_basis, on_both_document (the Federal Register
+        document of a proclamation's rule, the seed stacking_rules; '' when the headings' text settles it), groups: {product group: {imports_usd, first_only_usd,
         second_only_usd, both_usd, first_only_share, second_only_share, both_share, codes_on_both}}}. None when
         the mart has no row for the pair (one list does not reach the partner, or neither names its trade)."""
         a, b = sorted((first, second))
@@ -193,10 +194,11 @@ class Store:
         swap = first != a
         side = {"a": "second" if swap else "first", "b": "first" if swap else "second"}
         row = next(iter(groups.values()))
-        rule = {"both add": "both add", "not settled": "not settled",
+        rule = {"both add": "both add", "not settled": "not settled", "one of the two": "one of the two",
                 "A only": side["a"] + " only", "B only": side["b"] + " only"}[row["on_both"]]
         return {"first": first, "second": second, "as_of": row["as_of"], "on_both": rule,
-                "on_both_basis": row["on_both_basis"], "year": row["year"],
+                "on_both_basis": row["on_both_basis"], "on_both_document": row.get("on_both_document") or "",
+                "year": row["year"],
                 "groups": {group: {"imports_usd": r["imports_usd"], "both_usd": r["both_usd"],
                                    "both_share": r["both_share"], "codes_on_both": r["codes_on_both"],
                                    side["a"] + "_only_usd": r["a_only_usd"], side["b"] + "_only_usd": r["b_only_usd"],
@@ -330,10 +332,11 @@ class Store:
 
     def list_parts(self, iso3):
         """[{heading, what, note, subdivision, points, rate_kind, program_name, status, url, quote, condition,
-        groups}] of the
+        statement, groups}] of the
         product-list headings in force whose list reaches this partner, from the dbt mart scenario_list_coverage:
         groups is {product group: {imports_usd, covered_usd, covered_share, codes_named, year}}. A heading appears
-        only when some of the partner's trade is on its list."""
+        only when some of the partner's trade is on its list. statement: for a list whose note gives a condition no
+        code can show (certified truck parts), the note's sentence a user must state before a scenario takes it."""
         lists = self.stored_lists
         out = []
         for heading, groups in sorted(self.list_coverage.get(iso3, {}).items()):
@@ -346,7 +349,8 @@ class Store:
                         "program_name": first["program_name"], "status": first["status"],
                         "url": "https://hts.usitc.gov/search?query=" + heading,
                         "quote": lists.get(heading, {}).get("quote", ""),
-                        "condition": lists.get(heading, {}).get("condition", ""), "groups": groups,
+                        "condition": lists.get(heading, {}).get("condition", ""),
+                        "statement": lists.get(heading, {}).get("statement", ""), "groups": groups,
                         "year": first["year"], "as_of": self.list_coverage_date})
         return out
 

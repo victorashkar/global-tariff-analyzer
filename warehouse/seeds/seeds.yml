@@ -27,3 +27,36 @@ seeds:
           - accepted_values:
               arguments:
                 values: ['free', 'program', 'dutiable']
+  - name: stacking_rules
+    description: >
+      What a good on two product lists pays where a proclamation says it and the headings' text and notes do not
+      (or say otherwise): one row per pair of headings (A before B in number), with what the good pays on both
+      (on_both, as in list_pair_overlap: 'both add', 'A only', 'B only' or 'one of the two', the duty of one heading
+      only, chosen by a fact the code does not show), the Federal Register document, its clause and the sentence
+      quoted word for word from the stored text of that document (data/federal_register/documents.jsonl; the test
+      stacking_rules_quote_their_document holds every quote to it). list_pair_overlap reads these rows before the
+      headings' exceptions.
+    config:
+      column_types: {heading_a: varchar, heading_b: varchar, on_both: varchar, document_number: varchar,
+                     citation: varchar, clause: varchar, quote: varchar, reading: varchar}
+    data_tests:
+      - unique_together: {arguments: {columns: [heading_a, heading_b]}}
+    columns:
+      - name: heading_a
+        description: The lower heading number of the pair (tests/test_stacking_rules.py holds both to stored lists).
+        data_tests: [not_null]
+      - name: heading_b
+        data_tests: [not_null]
+      - name: on_both
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['both add', 'A only', 'B only', 'one of the two']
+      - name: document_number
+        description: A document of the stored Federal Register collection.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_documents'), field: document_number}}
+      - name: quote
+        data_tests: [not_null]

@@ -50,7 +50,8 @@ models:
   - name: scenario_list_coverage
     description: >
       Per product-list heading, partner and WITS product group: the partner's US imports, the dollars whose codes
-      the heading's list names and their share, with the heading's rate and status. Kept as
+      the heading's list names and their share, with the heading's rate and status, and whether a scenario may take
+      the list only once the user states its note's condition (needs_statement). Kept as
       data/history/scenario_list_coverage.csv with the date of its inputs (as_of).
     data_tests:
       - unique_together: {arguments: {columns: [as_of, heading, partner, product_group]}}
@@ -79,7 +80,8 @@ models:
     description: >
       Per pair of live product-list headings (A before B), partner and WITS product group: the dollars on list A
       only, on list B only and on both, worked out unit by unit on the split of int_list_units, with what a good
-      on both pays (on_both) as the two headings' texts and notes settle it. Kept as data/history/list_pair_overlap.csv with
+      on both pays (on_both) as a proclamation (the seed stacking_rules) or else the two headings' texts and notes
+      settle it. Kept as data/history/list_pair_overlap.csv with
       the date of its inputs (as_of).
     data_tests:
       - unique_together: {arguments: {columns: [as_of, heading_a, heading_b, partner, product_group]}}
@@ -126,7 +128,15 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: ['both add', 'A only', 'B only', 'not settled']
+                values: ['both add', 'A only', 'B only', 'one of the two', 'not settled']
+      - name: on_both_document
+        description: >
+          The Federal Register document of the seed stacking_rules that settles the pair, blank where the headings'
+          text and notes settle it.
+        data_tests:
+          - relationships:
+              arguments: {to: ref('stg_documents'), field: document_number}
+              config: {where: "on_both_document <> ''"}
   - name: usmca_claims_monthly
     description: >
       Incremental by month: US imports from Canada and Mexico by year, month and 6-digit code, with the dollars

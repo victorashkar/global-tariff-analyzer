@@ -34,11 +34,14 @@ By hand:
 """
 import csv
 import json
+import shutil
 
 import pytest
 
 from tariffatlas import analysis, impact
 from tariffatlas.paths import DATA
+
+STORED_DOCUMENTS = DATA / "federal_register" / "documents.jsonl"
 
 pytest.importorskip("dbt.cli.main")
 import warehouse                                               # noqa: E402  (scripts/warehouse.py)
@@ -72,6 +75,9 @@ def write_refresh(folder):
     (folder / "census" / "usmca_monthly" / "2025-04.csv").write_text("year,month,partner,hs6,program,rate_provision,kind,value_usd,dutiable_usd,duty_usd\n")
     (folder / "hts" / "note52_lists.csv").write_text("subdivision,heading,lifts,hts_prefix,entry,condition_text\n")
     (folder / "programs.json").write_text(json.dumps(PROGRAMS))
+    # The seed stacking_rules quotes stored Federal Register documents; the build reads them from here.
+    (folder / "federal_register").mkdir(exist_ok=True)
+    shutil.copy(STORED_DOCUMENTS, folder / "federal_register" / "documents.jsonl")
     (folder / "countries.csv").write_text("iso3,numeric,name,wits_code,wits_year\n")
     (folder / "hts" / "chapter99.json").write_text(json.dumps({"release": {"name": "test"}, "headings": [HEADING]}))
     (folder / "hts" / "chapters.jsonl").write_text("".join(
@@ -79,8 +85,8 @@ def write_refresh(folder):
                     "general": "Free" if len(code) == 10 else "", "special": "", "other": ""}) + "\n"
         for code in LINES))
     (folder / "hts" / "lists.csv").write_text(
-        "list_key,heading,note,subdivision,what,quote,condition,not_subject_to\n"
-        "16c,9903.82.02,16,(c)(i)-(v),Articles of steel,Headings 9903.82.02 apply to the following lists.,,\n")
+        "list_key,heading,note,subdivision,what,quote,condition,not_subject_to,exclusive_with,excludes,statement\n"
+        "16c,9903.82.02,16,(c)(i)-(v),Articles of steel,Headings 9903.82.02 apply to the following lists.,,,,,\n")
     (folder / "hts" / "list_codes.csv").write_text("list_key,heading,title,entry,hts_prefix\n" + "".join(
         "16c,9903.82.02,%s,%s,%s\n" % (title, entry, entry.replace(".", "")) for title, entry in CODES))
     (folder / "comtrade" / "us_imports_hs6.csv").write_text(
@@ -187,16 +193,19 @@ def test_without_a_list_part_the_effects_are_those_of_before():
 
 
 def test_the_stored_mart_offers_the_live_lists_that_reach_each_partner(store):
-    # Twenty-three of the 24 lists reach China; 9903.91.04 (disposable face masks) ended on January 1, 2026.
+    # Twenty-six of the 29 lists reach China; 9903.91.04 (disposable face masks) ended on January 1, 2026, and the
+    # chassis and cranes (9903.91.12 and .14) start on January 10, 2027.
     assert [p["heading"] for p in store.list_parts("CHN")] == [
-        "9903.04.60", "9903.74.01", "9903.74.02", "9903.74.08", "9903.76.01", "9903.76.02", "9903.76.03",
-        "9903.79.01", "9903.82.02", "9903.88.01", "9903.88.02", "9903.88.03", "9903.88.15", "9903.91.01",
+        "9903.04.60", "9903.08.21", "9903.08.22", "9903.74.01", "9903.74.02", "9903.74.08", "9903.74.09",
+        "9903.76.01", "9903.76.02", "9903.76.03", "9903.79.01", "9903.82.02", "9903.88.01", "9903.88.02", "9903.88.03", "9903.88.15", "9903.91.01",
         "9903.91.02", "9903.91.03", "9903.91.05", "9903.91.06", "9903.91.07", "9903.91.08", "9903.91.11",
         "9903.94.01", "9903.94.05"]
     # The section 301 lists name China only.
     assert [p["heading"] for p in store.list_parts("DEU")] == [
-        "9903.04.60", "9903.74.01", "9903.74.02", "9903.74.08", "9903.76.01", "9903.76.02", "9903.76.03",
-        "9903.79.01", "9903.82.02", "9903.94.01", "9903.94.05"]
+        "9903.04.60", "9903.08.21", "9903.08.22", "9903.74.01", "9903.74.02", "9903.74.08", "9903.74.09",
+        "9903.76.01", "9903.76.02", "9903.76.03", "9903.79.01", "9903.82.02", "9903.94.01", "9903.94.05"]
+    # Only certified truck parts wait for the user to state the note's condition.
+    assert [p["heading"] for p in store.list_parts("DEU") if p["statement"]] == ["9903.74.09"]
     assert store.list_parts("EST") == []                      # no trade by code stored (a gap)
 
 

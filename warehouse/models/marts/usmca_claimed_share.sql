@@ -31,6 +31,9 @@
 -- the chapter 99 lines themselves), not goods by HS chapter, and the WITS and Comtrade trade the scenarios scale
 -- stops at chapter 97.
 --
+-- A group a list names whole (note 38(j) names every chapter but three) leaves no trade off the list, but floating
+-- point can leave a fraction of a cent, which would give a meaningless share: rows under half a cent are dropped.
+--
 -- The sums are ordered by code (and the monthly model's by program and rate provision), so that floating point
 -- gives the same cents on every run (CI rebuilds the committed CSV and fails on any difference).
 with codes as (
@@ -135,5 +138,5 @@ select
     codes
 from grouped
 cross join as_of as a
-where imports_usd > 0
+where round(imports_usd, 2) > 0
 order by partner, scope, first_chapter
