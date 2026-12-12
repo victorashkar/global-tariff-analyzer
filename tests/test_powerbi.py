@@ -85,7 +85,7 @@ def test_the_model_lists_every_table_and_parameter_it_defines(model):
     assert sorted(name for kind, name in model.refs if kind == "expression") == sorted(model.expressions)
     assert set(model.tables) == {"tableau_rates", "tableau_countries", "tableau_product_groups", "tableau_refreshes",
                                  "tableau_lists", "powerbi_dates", "scenario_list_coverage", "list_pair_overlap", "Scenario duty",
-                                 "Compare from"}
+                                 "Compare from", "Column 1 rate"}
     assert model.properties["model"].get("discourageImplicitMeasures") is True
 
 
@@ -184,8 +184,9 @@ def test_the_list_dimension_is_keyed_on_heading_and_filters_the_coverage_mart_on
     assert {name: r for name, r in model.relationships.items() if "tableau_lists" in r["toColumn"]} == {
         "coverage_list": {"fromColumn": "scenario_list_coverage.heading", "toColumn": "tableau_lists.heading"}}
     rows = read_csv(csv_file(lists))
-    assert len(rows) == 29 and len({r["heading"] for r in rows}) == 29
-    assert {r["heading"] for r in rows if r["needs_statement"] == "true"} == {"9903.74.09", "9903.91.12", "9903.91.14"}
+    assert len(rows) == 31 and len({r["heading"] for r in rows}) == 31
+    assert {r["heading"] for r in rows if r["needs_statement"] == "true"} == {"9903.74.09", "9903.91.12", "9903.91.14",
+                                                                               "9903.08.23", "9903.08.24"}
     drones = next(r for r in rows if r["heading"] == "9903.08.21")
     assert (drones["note"], drones["codes"], drones["points"], drones["needs_statement"]) == ("43", "16", "100.0", "false")
     chips = next(r for r in rows if r["heading"] == "9903.79.01")
@@ -280,6 +281,7 @@ class Rules:
                               imports_usd=float(r["imports_usd"]),
                               covered_usd=float(r["covered_usd"])) for r in coverage]
         self.overlap = [dict(r, as_of=day(r["as_of"]), on_both_points=number(r["on_both_points"]),
+                             cap_points=number(r["cap_points"]), after_cap_points=number(r["after_cap_points"]),
                              **{k: float(r[k]) for k in ("imports_usd", "list_a_usd", "both_usd", "a_only_usd",
                                                          "b_only_usd", "union_usd", "points_a", "points_b")})
                         for r in overlap]
@@ -383,9 +385,16 @@ class Rules:
         both, base = self.summed(view, "both_usd", self.overlap_date(end)), self.summed(view, of, self.overlap_date(end))
         return both / base * 100 if both is not None and base else None
 
-    def duty_two_lists(self, view, end=None, picked=None):
+    @staticmethod
+    def column_1_rate(chosen=None):
+        """'Column 1 rate (%)' = SELECTEDVALUE ( 'Column 1 rate'[Column 1 rate], 0 )."""
+        return 0 if chosen is None else chosen
+
+    def duty_two_lists(self, view, end=None, picked=None, column_1=None):
         """'Duty on two lists (points)': over the rows of one pair on the overlap date, A only at A's points, B only
-        at B's, both at on_both_points (COALESCE to the larger of the two), summed, over the dollars on either list."""
+        at B's, both at on_both_points (COALESCE to the larger of the two), summed, over the dollars on either list.
+        A row with cap_points (a pair 'cap, then add'): A only at MAX(0, cap - column 1), both at that plus
+        after_cap_points, with the column 1 rate of 'Column 1 rate'."""
         if picked is not None and len(set(picked)) == 2:
             a, b = sorted(set(picked))
             view = [r for r in view if (r["heading_a"], r["heading_b"]) == (a, b)]
@@ -395,10 +404,17 @@ class Rules:
         union = sum(r["union_usd"] for r in rows)
         if not rows or not union:
             return None
-        both = [r["on_both_points"] if r["on_both_points"] is not None else max(r["points_a"], r["points_b"])
-                for r in rows]
-        return sum(r["a_only_usd"] * r["points_a"] + r["b_only_usd"] * r["points_b"] + r["both_usd"] * p
-                   for r, p in zip(rows, both)) / union
+        column_1 = self.column_1_rate(column_1)
+        total = 0.0
+        for r in rows:
+            if r.get("cap_points") is None:
+                both = r["on_both_points"] if r["on_both_points"] is not None else max(r["points_a"], r["points_b"])
+                total += r["a_only_usd"] * r["points_a"] + r["b_only_usd"] * r["points_b"] + r["both_usd"] * both
+            else:
+                capped = max(0, r["cap_points"] - column_1)
+                total += (r["a_only_usd"] * capped + r["b_only_usd"] * r["points_b"]
+                          + r["both_usd"] * (capped + r["after_cap_points"]))
+        return total / union
 
     # tableau_rates and tableau_refreshes
 
@@ -422,6 +438,7 @@ MEASURES = {
     "Listed duty change (points)": Rules.listed_duty_change, "Heading behind the change": Rules.heading_behind_the_change,
     "Scenario duty (points)": Rules.scenario_duty, "Scenario duty, trade-weighted (points)": Rules.scenario_trade_weighted,
     "Scenario duty on listed trade (USD)": Rules.scenario_usd, "Overlap date": Rules.overlap_date,
+    "Column 1 rate (%)": Rules.column_1_rate,
     "Overlap share of imports (%)": Rules.overlap_share, "Overlap share of list A (%)": Rules.overlap_share,
     "Duty on two lists (points)": Rules.duty_two_lists,
     "Overhang (points)": Rules.overhang, "Headings added": Rules.headings, "Headings ended": Rules.headings,
@@ -535,6 +552,39 @@ def test_the_duty_on_two_lists_follows_the_proclamations_rule_and_matches_the_ap
     assert rules.duty_two_lists(malta, picked=["9903.74.08", "9903.94.05"]) == pytest.approx(25.0, abs=CLOSE)
     before = (1740696.50 * 25 + 5222089.50 * 50) / 6962786.0
     assert before == pytest.approx(43.75, abs=CLOSE)
+
+
+def test_the_duty_on_two_lists_follows_the_eu_drone_cap(rules, model):
+    """The EU's certified drones (9903.08.24, 15% including column 1) against the car parts list (+ 25): the cap first,
+    the addition after it (Proclamation 11055, clauses (3) and (4); tests/test_drone_cap.py). The measure takes the
+    column 1 rate from the 'Column 1 rate' slicer.
+
+    The $10,000 German docking-station part of the worked example, on both lists at 2.7%: MAX(0, 15 - 2.7) + 25 =
+    37.3 points above column 1, $3,730, so with the $270 of column 1 a duty of $4,000; the other order (the cap
+    over the addition) would have been 15 - 2.7 = 12.3 points, $1,500 in all."""
+    table = model.tables["Column 1 rate"]
+    assert table.partitions["Column 1 rate"]["source"] == "GENERATESERIES ( 0, 30, 0.1 )"
+    assert "SELECTEDVALUE ( 'Column 1 rate'[Column 1 rate], 0 )" in table.measures["Column 1 rate (%)"]["expression"]
+    dax = model.tables["list_pair_overlap"].measures["Duty on two lists (points)"]["expression"]
+    assert "VAR Column1 = [Column 1 rate (%)]" in dax
+    assert "MAX ( 0, list_pair_overlap[cap_points] - Column1 )" in dax and "list_pair_overlap[after_cap_points]" in dax
+    as_of = rules.overlap_date()
+    one = [dict(as_of=as_of, heading_a="9903.08.24", heading_b="9903.94.05", points_a=15.0, points_b=25.0,
+                a_only_usd=0.0, b_only_usd=0.0, both_usd=10000.0, union_usd=10000.0, on_both_points=None,
+                cap_points=15.0, after_cap_points=25.0)]
+    points = rules.duty_two_lists(one, column_1=2.7)
+    assert points == pytest.approx(37.3, abs=1e-9)
+    assert round(10000 * (points + 2.7) / 100, 2) == 4000.00
+    assert rules.duty_two_lists(one, column_1=20) == 25.0           # the cap leaves nothing above 20%
+    # Germany, machinery, on the mart's newest date: $12,004,546.00 on the drone list only (12.3 points at 2.7%),
+    # $6,308,189,040.78 on the car parts list only (25) and $55,084,364.10 on both (37.3), over $6,375,277,950.88.
+    germany = rules.view(rules.overlap, partner={"DEU"}, product_group={"Mach and Elec"})
+    want = (12004546.00 * 12.3 + 6308189040.78 * 25 + 55084364.10 * 37.3) / 6375277950.88
+    got = rules.duty_two_lists(germany, picked=["9903.94.05", "9903.08.24"], column_1=2.7)
+    assert got == pytest.approx(want, abs=1e-9) and round(got, 2) == 25.08
+    # With no column 1 rate chosen the slicer's measure gives 0: 15 on the drone list alone, 40 on both.
+    zero = (12004546.00 * 15 + 6308189040.78 * 25 + 55084364.10 * 40) / 6375277950.88
+    assert rules.duty_two_lists(germany, picked=["9903.94.05", "9903.08.24"]) == pytest.approx(zero, abs=1e-9)
 
 
 def test_overhang_matches_the_app_for_canada_mexico_and_china_by_group(rules, store):
