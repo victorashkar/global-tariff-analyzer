@@ -47,6 +47,10 @@ services:
       TRADE_PARTNERS: ${TRADE_PARTNERS:-}
       TRADE_TOP_N: ${TRADE_TOP_N:-}
       TRADE_CACHE_DIR: /opt/tariffatlas/.cache/comtrade
+      # DuckDB's ceiling for the dbt build of the `history` task (warehouse/profiles.yml; 6GB when unset). In a Docker
+      # VM of 6 GB with Airflow standalone running, a 6GB ceiling let the build be killed (SIGKILL) instead of failing
+      # with a message. The full build of 217 partners runs within 2,500 MB.
+      TARIFF_WAREHOUSE_MEMORY: ${TARIFF_WAREHOUSE_MEMORY:-2500MB}
     volumes:
       - ./airflow/dags:/opt/tariffatlas/airflow/dags:ro
       - ./data:/opt/tariffatlas/data
