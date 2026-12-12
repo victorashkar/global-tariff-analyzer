@@ -349,3 +349,27 @@ def test_a_gap_reason_names_the_batch_instead_of_quoting_its_address():
     no_code = "Comtrade's reference list has no current partner code for VIR"
     assert trade_refresh.plain_reason(no_code) == no_code
 
+
+def test_the_gap_arithmetic_of_australia_from_the_stored_files_by_hand():
+    """Australia, 2023, from the stored files: 2,420 codes add up to $14,061,321,262 (us_imports_hs6.csv), the IMF
+    records $15,955,150,097 (imf/us_imports.csv), and Comtrade's chapter 99 holds $1,251,791,368 (chapter99.csv).
+
+        gap                      15,955,150,097 - 14,061,321,262 = 1,893,828,835
+        codes alone              14,061,321,262 / 15,955,150,097 = 0.8813    11.9% short: flagged on codes alone
+        chapter 99 of the gap     1,251,791,368 /  1,893,828,835 = 0.6610
+        codes + chapter 99       15,313,112,630 / 15,955,150,097 = 0.9598    4.0% short: within 5%, not flagged
+    """
+    from tariffatlas.paths import DATA
+    codes = [r for r in rows(DATA / "comtrade" / "us_imports_hs6.csv") if r["partner"] == "AUS" and r["year"] == "2023"]
+    codes_usd = sum(int(r["value_usd"]) for r in codes)
+    imf = next(int(r["imports_usd"]) for r in rows(DATA / "imf" / "us_imports.csv")
+               if r["partner"] == "AUS" and r["year"] == "2023")
+    unspecified = next(int(r["chapter99_usd"]) for r in rows(DATA / "comtrade" / "chapter99.csv") if r["partner"] == "AUS")
+    assert (len(codes), codes_usd, imf, unspecified) == (2420, 14061321262, 15955150097, 1251791368)
+    assert imf - codes_usd == 1893828835 and codes_usd + unspecified == 15313112630
+    part, whole, flagged = trade_refresh.gap_explained(codes_usd, imf, unspecified)
+    assert (round(part, 4), round(whole, 4), flagged) == (0.6610, 0.9598, False)
+    report = next(r for r in rows(DATA / "comtrade" / "coverage_report.csv") if r["partner"] == "AUS")
+    assert (report["share"], report["chapter99_usd"], report["chapter99_share_of_gap"], report["share_with_chapter99"],
+            report["flagged"]) == ("0.8813", "1251791368", "0.6610", "0.9598", "no")
+    assert report["note"] == "chapter 99 explains 66.1% of the gap; the 4.02% left is within 5%"

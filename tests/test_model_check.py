@@ -68,8 +68,10 @@ def test_too_few_origins_are_refused():
 
 def test_the_stored_data_gives_the_readme_figures(store):
     check = model_check.run(store)
-    assert check["n"] == 58                         # Taiwan joined the every-origin model through its trade by code
-    assert check["hits"] == 30                      # 84 partners on covered shares (81 with 99, 36 with 40, 33 with 9)
+    # Taiwan joined the every-origin model through its trade by code. The 63 partners merged on 12 December 2026 each
+    # sold the US less than $5 bn in 2024, so they are in the model but not among the origins compared.
+    assert check["n"] == 58
+    assert check["hits"] == 30                      # 86 partners on covered shares (84 with 154, 81 with 99, 36 with 40)
     assert sum(p["record_says_lost"] for p in check["pairs"]) == 36
     assert round(check["spearman"], 3) == -0.148    # -0.143 (p 0.28) and -7.31% with half the USMCA condition met
     assert round(check["p"], 2) == 0.27
@@ -81,7 +83,9 @@ def test_the_results_script_prints_them():
                          check=True).stdout
     assert "Gained or lost ground as the model said: 30 of 58" in out
     assert "Spearman rank correlation, predicted vs recorded % change: -0.148 (p = 0.27)" in out
-    assert "Partners with trade by code: 154 (9 before); every-origin rows on covered shares: 84" in out
-    assert "flagged beyond 5%: IRL 91.8%, CHE 91.3%, GBR 91.8%, SGP 84.3%, NLD 85.1%, AUS 88.1%, CRI 93.6%" in out
+    assert "Partners with trade by code: 217 (9 before); every-origin rows on covered shares: 86" in out
+    assert ("Codes alone more than 5% short of the IMF total, 2023: 42; chapter 99 closes the gap of 34: "
+            "IRL, CHE, GBR, SGP, NLD, AUS, CRI,") in out
+    assert "Codes and chapter 99 flagged beyond 5%: 57, 0 of them below the IMF total: CHL 107.0%, TUR 106.6%" in out
     assert "after Holm 0, after Benjamini-Hochberg 0" in out
     assert "simple 3.99%, trade-weighted 0.98%; US MFN over all origins, weighted: 2.59% (WITS 2023)" in out

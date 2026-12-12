@@ -293,9 +293,15 @@ def new_partners_section(store):
     new = [p for p in report if p not in EARLIER]
     print("   Partners with trade by code: %d (%d before); every-origin rows on covered shares: %d" % (
         len(report), len(EARLIER), len(coded)))
+    short = [p for p in report if report[p]["share"] and float(report[p]["share"]) < 0.95]
+    cleared = [p for p in short if report[p]["flagged"] == "no"]
+    print("   Codes alone more than 5%% short of the IMF total, 2023: %d; chapter 99 closes the gap of %d: %s" % (
+        len(short), len(cleared), ", ".join(cleared)))
     flagged = [p for p in report if report[p]["flagged"] == "yes"]
-    print("   Codes against the IMF total, 2023: flagged beyond 5%%: %s" % (
-        ", ".join("%s %.1f%%" % (p, 100 * float(report[p]["share"])) for p in flagged) or "none"))
+    below = [p for p in flagged if float(report[p]["share_with_chapter99"]) < 1]
+    print("   Codes and chapter 99 flagged beyond 5%%: %d, %d of them below the IMF total: %s" % (
+        len(flagged), len(below), ", ".join("%s %.1f%%" % (p, 100 * float(report[p]["share_with_chapter99"]))
+                                            for p in flagged) or "none"))
     for iso3 in new:
         line = report[iso3]
         result = analysis.analyse(store, iso3)

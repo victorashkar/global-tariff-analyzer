@@ -574,12 +574,12 @@ def test_headings_added_and_ended_match_the_apps_what_changed_list(rules, store)
 def test_with_one_coverage_date_recorded_there_is_no_change_to_show(rules, store):
     """The committed mart has three dates: 2026-12-10 (nine partners), 2026-12-11, written by the trade DAG's run
     of the 40 largest partners and the retries after it (144 partners), and 2026-12-12, with the partners the next
-    retries brought in (154). The refreshes of the model end at 2026-12-10, whose coverage date is 2026-12-10;
+    retries brought in (154) and, since the run of 12 December 2026, the last 63 partners with trade (217). The refreshes of the model end at 2026-12-10, whose coverage date is 2026-12-10;
     the refresh before it (2026-12-09) has no coverage recorded, so the change is BLANK for every heading and
     group of Canada, Mexico and China, and no heading is named."""
     assert {r["as_of"] for r in rules.coverage} == {datetime.date(2026, 12, d) for d in (10, 11, 12)}
     assert len({r["partner"] for r in rules.coverage if r["as_of"] == datetime.date(2026, 12, 11)}) == 144
-    assert len({r["partner"] for r in rules.coverage if r["as_of"] == datetime.date(2026, 12, 12)}) == 154
+    assert len({r["partner"] for r in rules.coverage if r["as_of"] == datetime.date(2026, 12, 12)}) == 217
     assert rules.refresh_dates()[-2:] == [datetime.date(2026, 12, 9), datetime.date(2026, 12, 10)]
     for iso3 in PARTNERS:
         view = rules.view(rules.coverage, partner={iso3})
