@@ -77,12 +77,15 @@ def test_the_coverage_assumption_reaches_only_origins_without_covered_shares(sto
     result = trade_shift.every_origin(store, coverage=0)
     by_code = set(result["covered_by_code"])
     assert by_code == set(store.covered_partners())
-    # Three origins on covered shares still gain: so little of their trade is on the lists that the trade turned
-    # away from the others outweighs their own duty. From data/comtrade/covered_shares.csv (imports x covered share,
-    # summed over the groups): Libya $57,261 of $1,568,119,718 (0.004%: its crude oil is off the lists), Russia
-    # $795,434,793 of $4,872,581,814 (16.3%) and Slovenia $967,294,534 of $3,929,308,520 (24.6%).
+    # Three origins on covered shares still gain: so little of their trade is under their duty that the trade turned
+    # away from the others outweighs it. From data/comtrade/covered_shares.csv (imports x covered share, summed over
+    # the groups): Libya $57,261 of $1,568,119,718 (0.004%: its crude oil is off the lists) and Russia $795,434,793
+    # of $4,872,581,814 (16.3%); and Canada, whose trade on the USMCA condition meets it in the share Census
+    # recorded as claimed off note 52's lists: its duty reaches $56.2 billion of its $395.3 billion (14.2%), and it
+    # gains $838 million. Slovenia gained $6.0 million while half of Canada's and Mexico's conditional trade was
+    # taken to pay; now that they lose less, fewer buyers turn to the others and it loses $6.1 million.
     gainers = {r["iso3"] for r in result["rows"] if r["iso3"] in by_code and r["change"] >= 0}
-    assert gainers == {"LBY", "RUS", "SVN"}
+    assert gainers == {"CAN", "LBY", "RUS"}
     assert all(r["change"] > 0 for r in result["rows"] if r["iso3"] not in by_code and r["before"] > 1e9)
 
 

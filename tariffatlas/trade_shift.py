@@ -38,8 +38,11 @@ def run(store, iso3, points=None, coverage=0.75, sigma=diversion.SIGMA, eta=dive
                       **{method: values for method, values in diversion.compare([m], sigma, eta).items()}}
                      for name, m in markets), key=lambda g: g["ces"]["target"])
     from_code = [g for g in found if "cover_high" in g]
+    for g in groups:
+        g["claimed_share"] = next((f.get("claimed_share") for f in found if f["group"] == g["group"]), None)
     inbound = store.table(US, iso3)
     return {"problem": None, "kind": kind, "points": points, "rest_points": rest_points, "basis": basis,
+            "usmca": usmca_claims(store, iso3, found),
             "coverage": coverage, "sigma": sigma, "source": source,
             "code_year": from_code[0]["code_year"] if from_code else None,
             "coverage_heading": analysis.default_heading(store, iso3),
@@ -49,14 +52,28 @@ def run(store, iso3, points=None, coverage=0.75, sigma=diversion.SIGMA, eta=dive
             "world_citation": store.citation(store.table(US, WORLD))}
 
 
+def usmca_claims(store, iso3, groups):
+    """What the page cites for the share meeting the USMCA condition, or None when no group carries a claimed
+    share: the months of Census imports it is of, how many groups have one, the groups left on the assumed
+    condition_met (no trade off note 52's lists in the Census months), and the citation."""
+    coded = [g for g in groups if "cover_high" in g]
+    measured = [g for g in coded if "claimed_share" in g]
+    if not measured:
+        return None
+    return {"months": measured[0]["claimed_months"], "groups": len(measured),
+            "assumed": [g["group"] for g in coded if "claimed_share" not in g],
+            "scope": analysis.CLAIMS_OFF_LISTS, "citation": store.usmca_citation()}
+
+
 def every_origin(store, coverage=0.75, sigma=diversion.SIGMA, eta=diversion.ETA):
     """Every origin under its own live country-wide US duty at once, by many-origin CES.
 
     Imports whose origin has no usable rate for a group are pooled as "the rest", at the rate
     that keeps the world average, with no extra duty. An origin with no WITS rates but covered shares by code
     (Taiwan) joins with its imports by code (analysis.groups_from_code_trade). Each origin's duty reaches the
-    covered share of each group where the Spark job wrote one, else `coverage`. Returns rows per origin,
-    largest loss first, and the change in all imports.
+    covered share of each group where the Spark job wrote one, else `coverage`; for Canada and Mexico the trade on
+    the USMCA condition meets it in each group's share claimed off note 52's lists (analysis.inbound_groups), not
+    the assumed half. Returns rows per origin, largest loss first, and the change in all imports.
     """
     world = store.table(US, WORLD)
     groups, duty, source, without = {}, {}, {}, []
@@ -102,4 +119,6 @@ def every_origin(store, coverage=0.75, sigma=diversion.SIGMA, eta=diversion.ETA)
             "from_code_trade": [iso3 for iso3 in groups if source[iso3] == "trade by code"],
             "covered_by_code": [iso3 for iso3 in groups if rows[iso3]["covered_from"] == "trade by code"],
             "code_years": {iso3: next(g["code_year"] for g in groups[iso3].values() if "code_year" in g)
-                           for iso3 in groups if rows[iso3]["covered_from"] == "trade by code"}}
+                           for iso3 in groups if rows[iso3]["covered_from"] == "trade by code"},
+            "usmca": {iso3: claims for iso3 in groups
+                      for claims in [usmca_claims(store, iso3, groups[iso3].values())] if claims}}

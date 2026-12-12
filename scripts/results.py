@@ -324,6 +324,33 @@ def new_partners_section(store):
     print()
 
 
+def diversion_claims_section(store):
+    """Canada's and Mexico's diversion results with each group's share claimed off note 52's lists (now) and with
+    half of the conditional trade taken to meet the USMCA condition (before)."""
+    print("8. Diversion and every-origin pages, Canada and Mexico: USMCA claims off note 52's lists against half")
+    claims, store.usmca_claims = store.usmca_claims, {}
+    try:
+        before = {iso3: trade_shift.run(store, iso3) for iso3 in ("CAN", "MEX")}
+        every_before = trade_shift.every_origin(store)
+    finally:
+        store.usmca_claims = claims
+    every = trade_shift.every_origin(store)
+    rows_before = {r["iso3"]: r for r in every_before["rows"]}
+    for iso3 in ("CAN", "MEX"):
+        now = trade_shift.run(store, iso3)
+        print("   %s, %s, months %s: CES change for %s $%.2f bn (half met: $%.2f bn), for others $%.2f bn "
+              "(half met: $%.2f bn)" % (
+                  store.name(iso3), now["coverage_heading"]["htsno"], now["usmca"]["months"], store.name(iso3),
+                  now["totals"]["ces"]["target"] / BILLION, before[iso3]["totals"]["ces"]["target"] / BILLION,
+                  now["totals"]["ces"]["rest"] / BILLION, before[iso3]["totals"]["ces"]["rest"] / BILLION))
+        row = next(r for r in every["rows"] if r["iso3"] == iso3)
+        print("     every origin at once: $%.2f bn (half met: $%.2f bn)" % (
+            row["change"] / BILLION, rows_before[iso3]["change"] / BILLION))
+    print("   every origin at once, all US imports: $%.2f bn (half met: $%.2f bn)" % (
+        every["change"] / BILLION, every_before["change"] / BILLION))
+    print()
+
+
 def main():
     store = default_store()
     recorded_section(store)
@@ -334,6 +361,7 @@ def main():
     binding_section(store)
     taiwan_section(store)
     new_partners_section(store)
+    diversion_claims_section(store)
 
 
 if __name__ == "__main__":
