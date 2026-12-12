@@ -17,6 +17,8 @@ COPY tariffatlas/ tariffatlas/
 COPY data/ data/
 # The Power BI project the What changed page offers for download with its CSV files.
 COPY powerbi/ powerbi/
+# The stacking rules proclamations set (a dbt seed): the shipment worksheet applies the caps they name.
+COPY warehouse/seeds/stacking_rules.csv warehouse/seeds/stacking_rules.csv
 # Root owns the code and data; the app runs as a user that can only read them.
 RUN chmod -R a-w /app \
     && useradd --create-home --uid 10001 atlas

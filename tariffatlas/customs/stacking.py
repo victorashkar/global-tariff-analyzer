@@ -14,6 +14,19 @@ Two rules come from the schedule's own text:
 
 One question the stored text does not settle: whether two country-wide headings that
 name one country (Brazil) add up. `two_headings` picks "largest" or "add".
+
+A cap is applied as a line of its own, before the additions a proclamation puts after it (the rules
+"cap, then add" of the seed stacking_rules, store.caps). Heading 9903.08.24 holds a certified drone of
+the EU, Japan, Korea, Switzerland, Liechtenstein or Taiwan at "no higher than 15 percent ad valorem,
+including any duty rate under Column 1" (Proclamation 11055, clause (4)). Without the certification the
+drone would pay heading 9903.08.21 (100%) or 9903.08.22 (25%), which clause (1) charges "unless a lower
+rate of duty applies pursuant to clause (4)", so the cap line is
+
+    MIN(the drone duty without the cap, cap - column 1 rate), and never below 0
+
+and that heading, when chosen too, is not counted (note 43(a): no more than one of 9903.08.21 to .26).
+An addition the rule names (the car parts list, 9903.94.05) comes after the cap at its full points,
+since clause (3) adds the drone duty to any other duty.
 """
 from dataclasses import dataclass
 
@@ -37,6 +50,9 @@ class Layer:
     points: float
     why: str
     counted: bool = True      # False when an exception, a list or the largest-heading rule took it off
+    cap: float = None         # a cap that counts the column 1 rate (15 for 9903.08.24); None on other layers
+    uncapped: float = None    # with a cap: the points the goods would pay without it
+    uncapped_heading: str = ""  # with a cap: the heading those points are printed on
 
 
 def product_list_choices(store, iso3):
@@ -129,12 +145,82 @@ def layers(store, iso3, ordinary_percent, product_lists=(), exception=None, two_
         for program, number in SECTION_232_EXCEPTION.items():
             excepted.setdefault(program, "heading %s keeps goods under %s out of this action"
                                 % (number, on_232[0]["htsno"]))
-    out = [_layer(h, ordinary_percent, "") for h in chosen]
+    out = _capped(store, iso3, [_layer(h, ordinary_percent, "") for h in chosen], ordinary_percent, code)
     wide = [_layer(h, ordinary_percent, excepted.get(h["program"]["id"], "") or _on_list(store, iso3, code, h))
             for h in store.country_wide(iso3)]
     if two_headings == "largest":
         wide = _keep_largest(wide)
     return out + wide
+
+
+CAP_THEN_ADD = "cap, then add"
+REPLACED_BY_CAP = ("unless a lower rate of duty applies pursuant to clause (4) or (6) of this proclamation")
+
+
+def uncapped_heading(store, iso3, cap, chosen=(), code=None):
+    """The heading a good under a cap would pay without it: one of the cap's mutually exclusive headings
+    (stg_lists.exclusive_with, note 43(a)) that adds points and reaches this origin. The one chosen with the cap,
+    if any; else those whose list names the code, else all of them; of several, the lowest rate (a drone of
+    8806.21 to .23 or .91 to .93 pays 100 with thermal imaging and 25 without, a fact the code does not show)."""
+    rivals = set(store.stored_lists.get(cap["htsno"], {}).get("exclusive_with", "").split())
+    live = [h for h in store.headings if h["htsno"] in rivals and h["kind"] == "additive"
+            and h["program"]["status"] == "in force" and (not h["countries"] or store.applies_to(h, iso3))]
+    picked = [h for h in chosen if h["htsno"] in rivals and h["kind"] == "additive"]
+    if picked:
+        return picked[0]
+    number = tariff_book.digits(code or "")
+    named = [h for h in live if number and any(number.startswith(p) for p in store.list_entries.get(h["htsno"], []))]
+    pool = named or live
+    return min(pool, key=lambda h: (h["points"], h["htsno"])) if pool else None
+
+
+def _capped(store, iso3, out, ordinary_percent, code):
+    """The chosen list layers with each cap of store.caps() worked out as a line of its own: the cap first, the
+    heading it replaces (not counted) before it, the additions its rules put after it next, the rest as chosen."""
+    caps = store.caps()
+    if not any(layer.heading["htsno"] in caps for layer in out):
+        return out
+    chosen = [layer.heading for layer in out]
+    first, middle, after = [], [], []
+    replaced, added = {}, {}
+    for layer in out:
+        number = layer.heading["htsno"]
+        if number not in caps:
+            continue
+        rules, rule = caps[number], caps[number][0]
+        source = "%s, %s: “%s”" % (rule["citation"], rule["clause"], rule["quote"])
+        without = uncapped_heading(store, iso3, layer.heading, chosen, code)
+        before = without["points"] if without else layer.heading["points"]
+        room = layer.heading["points"] - (ordinary_percent or 0.0)
+        points = max(0.0, min(before, room))
+        why = ("cap: the column 1 rate (%g%%) and this heading together no higher than %g%%: MIN(%g points of heading "
+               "%s without the cap, %g - %g = %g) = %g points; %s" % (
+                   round(ordinary_percent or 0.0, 4), layer.heading["points"], before,
+                   without["htsno"] if without else number, layer.heading["points"], round(ordinary_percent or 0.0, 4),
+                   round(room, 4), round(points, 4), source))
+        middle.append(Layer(layer.heading, points, why, cap=layer.heading["points"], uncapped=before,
+                            uncapped_heading=without["htsno"] if without else ""))
+        if without is not None and without in chosen:
+            replaced[without["htsno"]] = Layer(
+                without, 0.0, "the cap of heading %s takes its place: note 43(a) puts an article under no more than "
+                "one of these headings, and the proclamation charges this rate “%s”" % (number, REPLACED_BY_CAP),
+                counted=False)
+        for other in rules:
+            added[other["heading_b"]] = (
+                "adds %%g points after the cap of heading %s (%s, %s: the cap counts the column 1 rate and the "
+                "capped duty only, and clause (3) adds that duty to any other)" % (number, other["citation"],
+                                                                                    other["clause"]))
+    for layer in out:
+        number = layer.heading["htsno"]
+        if number in caps:
+            continue
+        if number in replaced:
+            first.append(replaced[number])
+        elif number in added and layer.counted and layer.heading["kind"] == "additive":
+            after.append(Layer(layer.heading, layer.points, added[number] % layer.points))
+        else:
+            after.append(layer)
+    return first + middle + after
 
 
 def _claimed(store, heading, code):

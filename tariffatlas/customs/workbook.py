@@ -9,7 +9,10 @@ line and the total move:
                         holds, plus the additions; rounded to whole dollars as INT(x + 0.5)
     ordinary duty       ROUND(ad valorem rate x value + specific rate x quantity, 2)
     chapter 99          ROUND(value x points / 100, 2) for an additive heading; a total heading tops
-                        the ordinary duty up: ROUND(MAX(0, points / 100 x value - ordinary duty), 2)
+                        the ordinary duty up: ROUND(MAX(0, points / 100 x value - ordinary duty), 2); a cap
+                        that counts the column 1 rate (9903.08.24) is a MIN over named inputs, the duty without
+                        the cap against what the cap leaves above the ordinary duty:
+                        ROUND(MAX(0, MIN(uncapped / 100 x value, cap / 100 x value - ordinary duty)), 2)
     deposit rate        the rate typed in, else the chosen company's, looked up on the Deposit rates sheet:
                         INDEX(rates, MATCH(case & "|" & company, keys, 0)); the company cell is a dropdown
                         of the case's producers and exporters and "All others"
@@ -203,8 +206,11 @@ def layer_name(step):
     return "Heading_" + step.layer.heading["htsno"].replace(".", "_")
 
 
-def chapter_99_formula(kind, points, counted, value="Customs_value", ordinary="Ordinary_before_rounding"):
-    if kind == "total":
+def chapter_99_formula(kind, points, counted, value="Customs_value", ordinary="Ordinary_before_rounding",
+                       uncapped=None):
+    if uncapped is not None:
+        amount = "ROUND(MAX(0,MIN(%s/100*%s,%s/100*%s-%s)),2)" % (uncapped, value, points, value, ordinary)
+    elif kind == "total":
         amount = "ROUND(MAX(0,%s/100*%s-%s),2)" % (points, value, ordinary)
     else:
         amount = "ROUND(%s*%s/100,2)" % (value, points)
@@ -376,10 +382,19 @@ def shipment_workbook(store, result, refunds_wanted=None, orders=(), schedule=fe
     layers = [s for s in result.steps if s.part == "chapter 99"]
     for step in layers:
         heading = step.layer.heading
-        out.put("Heading %s, %s points (%s)" % (heading["htsno"], heading["kind"], heading["program"]["name"]),
-                heading["points"], layer_name(step),
-                "printed rate; an additive heading adds it, a total heading tops the ordinary duty up to it",
-                "0.0##", True, heading["url"])
+        if step.layer.cap is not None:
+            out.put("Heading %s, cap with column 1, points (%s)" % (heading["htsno"], heading["program"]["name"]),
+                    step.layer.cap, layer_name(step),
+                    "the column 1 rate and this heading together no higher than this", "0.0##", True, heading["url"])
+            out.put("Heading %s: the duty without the cap, points" % heading["htsno"], step.layer.uncapped,
+                    layer_name(step) + "_uncapped", "the rate of heading %s, which the cap replaces" %
+                    step.layer.uncapped_heading, "0.0##", True,
+                    "https://hts.usitc.gov/search?query=" + step.layer.uncapped_heading)
+        else:
+            out.put("Heading %s, %s points (%s)" % (heading["htsno"], heading["kind"], heading["program"]["name"]),
+                    heading["points"], layer_name(step),
+                    "printed rate; an additive heading adds it, a total heading tops the ordinary duty up to it",
+                    "0.0##", True, heading["url"])
         out.put("Heading %s counted (1 yes, 0 no)" % heading["htsno"], 1 if step.layer.counted else 0,
                 layer_name(step) + "_counted", step.layer.why if not step.layer.counted else
                 "counted; the app decides which headings apply, see Sources", "0", True)
@@ -442,10 +457,18 @@ def shipment_workbook(store, result, refunds_wanted=None, orders=(), schedule=fe
     layer_refs = {}
     for step in layers:
         name, heading = layer_name(step), step.layer.heading
+        capped = step.layer.cap is not None
+        if capped:
+            note = ("cap: MAX(0, MIN(duty without the cap, cap x value / 100 - ordinary duty)); %s"
+                    % step.rule.split("; ", 1)[-1])
+        elif heading["kind"] == "additive":
+            note = "points x value / 100"
+        else:
+            note = "MAX(0, points x value / 100 - ordinary duty)"
         layer_refs[name] = out.put(
-            "Heading %s" % heading["htsno"], chapter_99_formula(heading["kind"], name, name + "_counted"),
-            note="points x value / 100" if heading["kind"] == "additive" else
-            "MAX(0, points x value / 100 - ordinary duty)", number_format=MONEY, source=heading["url"])
+            "Heading %s%s" % (heading["htsno"], ", cap of %g%% with column 1" % step.layer.cap if capped else ""),
+            chapter_99_formula(heading["kind"], name, name + "_counted", uncapped=name + "_uncapped" if capped else None),
+            note=note, number_format=MONEY, source=heading["url"])
     out.put("Antidumping duty cash deposit", "=ROUND(Customs_value*Antidumping_rate,2)", "Antidumping_deposit",
             "value x deposit rate", MONEY)
     duty_last = out.put("Countervailing duty cash deposit", "=ROUND(Customs_value*Countervailing_rate,2)",
