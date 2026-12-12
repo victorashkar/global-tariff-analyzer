@@ -4,6 +4,14 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The origin page applies the rule of a USMCA Party-specific tariff item to the good's US line: the table of Annex
+  4-B Section C (140 items, 236 US lines) is read from the stored Chapter 4 PDF, so an electric fork-lift truck of
+  8427.10.40 takes the rule of 8427.10.aa (which excepts 85.01 motors) instead of the rule of 8427.10, and a material is
+  matched on an item's own US lines ("except from tariff item 7321.90.aa" is 7321.90.10, not all of 7321.90).
+  Materials can be marked CA, MX or US and counted as originating under accumulation (Article 4.11.2) with a new box.
+  The page exports the origin check as an Excel workbook whose tariff-shift, de minimis and regional value content
+  tests are formulas over named inputs, with an Accumulation switch and a Sources sheet quoting the rule, the item's
+  row of Section C and Articles 4.11 and 4.12.
 - The EU drones' 15% cap "including any duty rate under Column 1" (heading 9903.08.24) is applied as a line of its
   own on the shipment worksheet, before an addition: MIN(the drone duty without the cap, 15 - column 1), with
   Proclamation 11055's clauses (3) and (4) quoted. A $10,000 German docking-station part (8537.10.91.70, 2.7%) also on

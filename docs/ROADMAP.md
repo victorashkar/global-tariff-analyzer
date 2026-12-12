@@ -18,10 +18,11 @@ its tests and its part of HOW_IT_WORKS.md.
   notices predate the Federal Register's online text.
 - The conditions some proclamations set on drawback when the stored text states one (listed headings only). A rule
   that refuses drawback on goods under an order is applied, but no stored proclamation states one yet.
-- USMCA rules of origin, what is left: the table of Section C of Annex 4-B (which US lines each Party-specific tariff
-  item such as 1901.10.aa stands for), the 178 ways to qualify kept as text, accumulation across the three
-  countries, textile de minimis by weight and the automotive Appendix; and the product-specific rules of KORUS and
-  CAFTA-DR by code.
+- USMCA rules of origin, what is left: the 178 ways to qualify kept as text, production on non-originating materials
+  in the region (Article 4.11.3, which needs the supplier's costs), the three items the rules name and Section C does
+  not list (8483.50.aa, 8529.90.cc, 8702.90.bb), the 33 US lines of Section C renumbered since HS 2012 matched to
+  today's lines, textile de minimis by weight and the automotive Appendix; and the product-specific rules of KORUS
+  and CAFTA-DR by code.
 
 ## 3. Models
 - Why Comtrade counts more than the IMF for the 57 partners `coverage_report.csv` still flags (all above the IMF
@@ -48,6 +49,13 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+USMCA origin by Party-specific tariff items (12 December 2026): the table of Annex 4-B Section C read from the stored
+Chapter 4 PDF in pypdf's layout mode (140 items, 236 US lines, the row count tested against the stored text and three
+rows by hand), so a good whose US line an item lists takes the item's rule (Section A(c)) and a material is matched on
+an item's US lines; accumulation (Article 4.11.2) as a mark on a material and a box; and an Excel workbook of the
+origin check whose tests are formulas. An electric fork-lift truck of 8427.10.40 (8427.10.aa) with a US mast does not
+originate without accumulation (56.00% and 48.24%) and does with it (66.00% and 60.00%), on the page and in the
+workbook's formulas.
 Duty caps and the order of stacking (12 December 2026): the drone headings of a country and a certification,
 9903.08.23 (UK) and 9903.08.24 (EU, Japan, Korea, Switzerland, Liechtenstein, Taiwan), read from note 43(d) with the
 16 codes of subdivision (c) and the certification as the condition a user states (31 lists, 11,366 codes, tested

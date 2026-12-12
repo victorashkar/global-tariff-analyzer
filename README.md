@@ -98,7 +98,13 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   Annex 4-B (stored as data: 1,037 rules), checks each material for the change of chapter, heading or subheading
   and the rule's exceptions, forgives failing materials worth 10% or less (de minimis, with Annex 4-A's
   exclusions), and adds the rule's own value test where it asks for one, as an alternative or as an addition.
-  Each result row quotes the rule's words.
+  Each result row quotes the rule's words. Where the good's US 8-digit line is one the table of Annex 4-B Section C
+  gives a Party-specific tariff item (such as 8427.10.aa for 8427.10.40, 140 items read from the PDF), the item's
+  rule applies in place of the subheading's, and an item named in an exception is matched on its own US lines. A
+  material marked CA, MX or US counts as originating when accumulation (Article 4.11.2) is ticked. Exports a CSV,
+  or an Excel workbook of the origin check in which each material's tariff-shift test, de minimis and regional
+  value content by both methods are formulas over named inputs, with an Accumulation switch and a Sources sheet
+  quoting the rule, the item's row and Articles 4.11 and 4.12.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
   its own US duty at once (Taiwan included, from its imports by code), each reaching the covered share of its goods
   where its trade by code is stored. Taiwan starts from the ordinary rate of its own goods (below).
@@ -138,7 +144,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Ordinary US rates, chapters 1 to 97 (26,246 lines) | USITC Harmonized Tariff Schedule | `data/hts/chapters.jsonl` |
 | Extra US duties, headings 9903 | USITC Harmonized Tariff Schedule | `data/hts/chapter99.json` |
 | Exemption lists of US notes 50 and 52 (10,877 entries) | USITC HTS, chapter 99 PDF | `data/hts/notes_50_52.txt` |
-| USMCA product-specific rules of origin (Annex 4-B, 1,037 rules) and the exceptions to de minimis (Annex 4-A) | USTR, USMCA Chapter 4 PDF | `data/usmca/chapter4_annexes.txt` |
+| USMCA product-specific rules of origin (Annex 4-B, 1,037 rules), the exceptions to de minimis (Annex 4-A), the table of Party-specific tariff items (Annex 4-B Section C, 140 items) and Articles 4.11 and 4.12 | USTR, USMCA Chapter 4 PDF | `data/usmca/chapter4_annexes.txt`, `data/usmca/annex_4b_section_c.txt`, `data/usmca/articles_4_11_4_12.txt` |
 | US imports by 6-digit code from 233 partners (217 with trade), the 40 largest among them, 2023 (154,337 codes), each partner's chapter 99 total, and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
 | Each partner's chapter 99 ("commodities not specified") from Comtrade, and its codes against the IMF's total: the part of the gap chapter 99 explains, flagged beyond 5% with the reason | the DAG's `chapter_99` and `report` tasks | `data/comtrade/chapter99.csv`, `data/comtrade/coverage_report.csv` |
 | Antidumping and countervailing orders in force and the HTS numbers of their scopes | ITA AD/CVD case list and ITA notices in the Federal Register | `data/adcvd` |
@@ -749,7 +755,7 @@ under Results.
 | `unit_rates.py` | the parts of a rate per unit (amount per kg, item, dozen or liter and a percentage) and which Comtrade unit may measure each |
 | `../databricks.yml`, `../resources/`, `../spark/jobs/` | the Databricks asset bundle: the four jobs as one job of four tasks on a job cluster (never deployed) |
 | `../infra/` | Terraform: the Snowflake database, schemas, warehouse, resource monitor, stage and roles, and the Databricks job (validated, never applied) |
-| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, the SharePoint library of kept versions (`sharepoint.py`), regional value content, the USMCA tariff shift with de minimis, which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
+| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, the SharePoint library of kept versions (`sharepoint.py`), regional value content, the USMCA tariff shift with de minimis, Party-specific items and accumulation, its Excel workbook (`origin_workbook.py`), which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
 | `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff |
 | `structure.py`, `ranking.py` | what an average hides; all countries under one question |
@@ -782,6 +788,10 @@ The Excel export of each worksheet gives the same $7,985.70 and $5,235.70 when i
 batch workbook of the 60 synthetic shipments totals $433,722.28, the figure the page prints
 (`tests/test_workbook.py`, which works the formulas out with its own small evaluator; Excel and LibreOffice were not
 available, so the files were never opened in either).
+The origin workbook of the electric fork-lift truck in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) (US line
+8427.10.40, Party-specific item 8427.10.aa) reaches the page's verdict by its formulas: does not meet, at 56.00% by
+transaction value and 48.24% by net cost, and meets with its Accumulation switch at 1 (66.00% and 60.00%)
+(`tests/test_origin_workbook.py`, through the same evaluator).
 The PowerPoint brief of each worked example in [docs/WORKED_EXAMPLE_SHIPMENT.md](docs/WORKED_EXAMPLE_SHIPMENT.md)
 (cases A, B, C, D, F and G) carries the same amounts to the cent in its chart and its table, and the brief of the 60
 synthetic shipments sums to the same $433,722.28 (`tests/test_deck.py`, which opens each file with python-pptx and
