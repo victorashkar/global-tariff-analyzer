@@ -85,8 +85,9 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    reason in `unit_values.csv`) and adds averages with them to `ordinary_rates.csv`; `unit_values.sql` gives the same
    AVEs. A fourth, `tariffatlas/spark/unit_values_hts8.py`, does the same from each 8-digit subheading's own unit
    value, Census's 2025 imports by 10-digit number with their quantities and units added up to the subheading
-   (`data/census/imports_hts10_units.csv`), which also converts rates per barrel and per proof liter, and adds four
-   more columns of averages; `unit_values_hts8.sql` gives the same AVEs. Each job reads and writes under `--base`
+   (`data/census/imports_hts10_units.csv`), which also converts rates per barrel, proof liter, pair, square meter,
+   gross, thousand and kilogram of a content, adds four more columns of averages and three that say how much trade
+   each level covers and which one the scenarios start from; `unit_values_hts8.sql` gives the same AVEs. Each job reads and writes under `--base`
    (`data/` locally); `databricks.yml` and `resources/` run the four as one Databricks job of four tasks on a job
    cluster over a Unity Catalog volume (written, never deployed). The app reads the CSVs.
    `infra/` is Terraform for both: the Snowflake database with one schema per dbt layer (RAW, STAGING, MARTS), an
