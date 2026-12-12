@@ -32,9 +32,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
-- Three lists at once; more stacking rules a proclamation sets (passenger vehicles against trucks, the order of a
-  cap such as the drones' 15% for the EU against an addition); the drone headings of a country and a certification
-  (9903.08.23 and .24); a share for a list on a stated condition instead of all or nothing;
+- Three lists at once; the certified drones of note 43(d) paired with other lists on the country page (the mart
+  pairs them where a proclamation settles it, the scenario still takes them alone); a share for a list on a stated
+  condition instead of all or nothing;
   the same parts on the diversion pages, and the partners' own headings for a list (Japan, the EU, Korea, the UK) at their own rate.
 - Passenger vehicles and wood products taken out of country-wide scenarios, when finer trade data allow it.
 
@@ -48,6 +48,20 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Duty caps and the order of stacking (12 December 2026): the drone headings of a country and a certification,
+9903.08.23 (UK) and 9903.08.24 (EU, Japan, Korea, Switzerland, Liechtenstein, Taiwan), read from note 43(d) with the
+16 codes of subdivision (c) and the certification as the condition a user states (31 lists, 11,366 codes, tested
+against the stored text); a heading naming "EU" reaches each member in the list marts. Three rows join the seed
+`stacking_rules`: the EU drones' 15% "including any duty rate under Column 1" against the car parts list, a new
+outcome `cap, then add` (the cap on column 1 and the drone duty first, the 25 points after it: Proclamation 11055,
+clauses (3) and (4), and note 43(d)), the UK's drones against the car parts list (both add) and passenger vehicles
+against trucks (one of the two, clause (9) of Proclamation 10984: $225.4 million of 8704.60 on both lists). The
+shipment worksheet applies the cap as a line of its own, MIN(the drone duty without the cap, 15 - column 1); a German
+docking-station part of $10,000 at 2.7% owes $270 + $1,230 + $2,500 = $4,000 of duty, checked on the worksheet, in
+the workbook's formulas through the evaluator and in the brief's table; the Power BI measure of the duty on two lists
+follows the cap with a What-if column 1 rate (Germany's machinery: 25.08 points at 2.7%); a kept version kept at
+$14,047.14, which charged 9903.08.21 beside the cap, is marked changed when the SharePoint library is read back.
+
 USMCA claimed share over recent months, off note 52's lists on the country page (12 December 2026): the dbt mart
 `usmca_claimed_share_recent` reads the share over every month, the latest 12 months and every month weighted 0.5 ^
 (months before the latest / 6), on the scopes of `usmca_claimed_share` plus the trade off both lists of each of the

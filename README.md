@@ -62,7 +62,10 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
 - **One shipment:** the ordinary rate looked up by HTS code from the stored schedule (or typed), customs value from
   the sale terms or a first sale, ordinary duty (percentage, per unit or both),
   chapter 99 duties with the rule that applied (a code on an exemption list of US note 50 or 52 drops the
-  country-wide duty, and the worksheet quotes the note and the list entry), the antidumping and countervailing
+  country-wide duty, and the worksheet quotes the note and the list entry; a cap such as the EU drones' 15%
+  "including any duty rate under Column 1" (9903.08.24) is a line of its own, MIN(the drone duty without the cap,
+  15 - column 1), applied before an addition the proclamation puts after it, with the clause quoted), the
+  antidumping and countervailing
   orders on the origin whose scope names the code (case number, order date, a link to the notice; the case is
   filled in), each producer's and exporter's cash deposit rate under that case from the latest review results or
   the order, to choose from, including the companies a review did not examine one by one, by name from its appendix,
@@ -150,8 +153,8 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | US imports of 2025 by country and 10-digit HTS number, with both quantities and their units, under the 1,236 subheadings at a rate per unit (21,431 rows, 179 partners) | US Census Bureau, December 2025 U.S. Imports of Merchandise file | `data/census/imports_hts10_units.csv` |
 | The same AVE from each 8-digit subheading's own unit value in those Census quantities, rates per barrel, proof liter, pair, square meter, gross, thousand and kilogram of a content included, or the reason there is none | computed by the PySpark job `unit_values_hts8.py` | `data/comtrade/unit_values_hts8.csv` |
 | Event-study and placebo-date results | computed from the Kenneth R. French data library | `data/markets` |
-| Code lists of 29 product-list headings (US notes 16, 20, 31, 33, 37 to 40 and 43 to chapter 99, 11,334 codes), each note's narrowing sentence, the headings its goods are not subject to, and for three of them the condition a user must state | USITC chapter 99 PDF | `data/hts/lists.csv`, `list_codes.csv` |
-| Stacking rules a proclamation sets beyond the schedule's text, each with its quoted Federal Register sentence (5 pairs) | Federal Register documents stored in `data/federal_register/documents.jsonl` | `warehouse/seeds/stacking_rules.csv` |
+| Code lists of 31 product-list headings (US notes 16, 20, 31, 33, 37 to 40 and 43 to chapter 99, 11,366 codes), each note's narrowing sentence, the headings its goods are not subject to, and for five of them the condition a user must state | USITC chapter 99 PDF | `data/hts/lists.csv`, `list_codes.csv` |
+| Stacking rules a proclamation sets beyond the schedule's text, each with its quoted Federal Register sentence (8 pairs, one of them a cap applied before an addition) | Federal Register documents stored in `data/federal_register/documents.jsonl` | `warehouse/seeds/stacking_rules.csv` |
 | Dated history of the headings, ordinary rates, WITS averages, duty-free shares and bound rates | written from the files above by dbt | `data/history` |
 | Share of each partner's US imports by group on each product list, dated | the dbt mart `scenario_list_coverage` | `data/history/scenario_list_coverage.csv` |
 | Dollars on list A only, on list B only and on both, per pair of live lists, partner and group, dated | the dbt mart `list_pair_overlap` | `data/history/list_pair_overlap.csv` |
@@ -201,7 +204,9 @@ model, `int_list_units`, which the mart `list_pair_overlap` reads as well: for e
 the 25 in force that a scenario can pair), partner and group, the dollars on list A only, on B only and on both, compared unit by unit, and what a
 good on both pays as the headings and their notes settle it (both rates added, unless one heading's "Except as
 provided in headings ..." names the other or one list's note says its goods "shall not be subject to" the other's
-heading; a proclamation's rule from the seed `stacking_rules` comes first). Its 2026-12-11 rows number 22,950, 963
+heading; a proclamation's rule from the seed `stacking_rules` comes first, and a cap such as the EU drones' 15%
+"including any duty rate under Column 1" is applied before the addition the rule puts after it, `cap, then add`).
+Its 2026-12-11 rows number 22,950, 963
 of them with trade on both lists; China has $4.97 billion of metals
 on both the metals list and section 301 list 3 (both add), Mexico $564,203,628 of steel springs on both the metals
 and car-parts lists (car-parts duty only, note 33(f)). `int_list_units` takes a subheading from every 8- or 10-digit
@@ -318,7 +323,7 @@ partner's imports on each product list in force, and Canada's and Mexico's USMCA
 claimed dollars over summed imports, whole trade). The What changed page links to both files.
 `tests/test_tableau.py` reads the extract back with the Hyper API and checks its row counts against
 `data/history/*.csv`, that every row of both facts joins to its dimensions, that the `lists` dimension read back
-holds each of the 29 lists with its code count, condition and stated condition as stored, that the monthly
+holds each of the 31 lists with its code count, condition and stated condition as stored, that the monthly
 claims add up to the stored Census months (Canada 84.4% in December 2025 and 69.4% in October 2026) and to the
 windows kept in `data/history/usmca_claimed_share_recent.csv`, two overhangs worked by hand (Mexico's
 manufactured products 34.97 - 6.12 = 28.85 points; Brazil's all products 31.47 - 13.50 = 17.97) and that the
@@ -331,19 +336,22 @@ figures. `powerbi/TariffHistory.pbip` is a Power BI Project saved as text: the s
 (`TariffHistory.SemanticModel/definition/`, one file per table) and a report of three pages in the PBIR JSON format
 (`TariffHistory.Report/`). The model has the four Tableau tables, the list dimension `tableau_lists`, a date table (the dbt model `powerbi_dates`, every
 day from the first to the last refresh), the marts `scenario_list_coverage` and `list_pair_overlap`, a What-if table
-for a scenario duty (0 to 100 points) and a table to pick the earlier of two refresh dates. Ten relationships, each
+for a scenario duty (0 to 100 points), a What-if table for a good's column 1 rate (0 to 30 percent, which the
+duty on a pair with a cap needs) and a table to pick the earlier of two refresh dates. Ten relationships, each
 many to one onto a key dbt tests unique: country (by reporter; the partner link is inactive), product group, refresh
 and date to the fact, country and group to the two list marts, and the list dimension (key `heading`) to
-`scenario_list_coverage`. Seventeen DAX measures, among them: `Covered share
+`scenario_list_coverage`. Eighteen DAX measures, among them: `Covered share
 (%)`, dollars on the list over dollars imported (never an average of shares); `Overhang (points)`, bound minus
 applied, blank where the mart's binding flag is not "fully bound"; `Listed duty change (points)` and `Heading behind
 the change`, between two refresh dates; `Overlap share of imports (%)` for two lists at once, which reads the pair
 from the two lists ticked on a list slicer (so any of the 300 pairs works with no measure per list); `Duty on two
 lists (points)`, the trade-weighted duty on the trade on either list, with the goods on both charged by the pair's
 rule (a proclamation's where the seed `stacking_rules` has one; a test holds it to the app's three slices within
-0.01 points for Canada, Mexico and Malta); and the What-if measures. The pages: a map of the overhang, coverage by group and list with the What-if and list slicers and the
+0.01 points for Canada, Mexico and Malta), and for a pair `cap, then add` max(0, cap - column 1) on the capped list
+and that plus the other list's points on both (a test works Germany's machinery at a column 1 rate of 2.7%: 25.08
+points); and the What-if measures. The pages: a map of the overhang, coverage by group and list with the What-if and list slicers and the
 overlap of two lists, and what changed between two refresh dates. The model reads `data/powerbi/*.csv` (written by
-`scripts/warehouse.py` on every history build: 35,349 fact rows, 220 countries, 23 groups, 3 refreshes, 29 lists,
+`scripts/warehouse.py` on every history build: 35,349 fact rows, 220 countries, 23 groups, 3 refreshes, 31 lists,
 10 days)
 and the two marts in `data/history/` from the folder in its `DataFolder` parameter; with `DataSource` set to
 `Snowflake` it reads the same tables from the `MARTS` schema with the `READER` role of `infra/`, where the two list
@@ -1076,17 +1084,21 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - A list with a condition (civil aircraft, pharmaceutical use, named articles, USMCA) cannot be settled by code. The
   worksheet asks the importer to claim it; the scenario lets the share that qualifies run from none to all, except
   for Canada and Mexico (next point).
-- 29 product lists are read (section 232 metals, passenger vehicles and their parts, wood, trucks, truck parts, buses,
+- 31 product lists are read (section 232 metals, passenger vehicles and their parts, wood, trucks, truck parts, buses,
   chips, patented medicines and drones; section 301 lists 1, 2, 3 and 4A and the 2024 increases on China), one or two
-  at a time as parts of a scenario, and only on the country page. Three of them are given by a condition instead of
+  at a time as parts of a scenario, and only on the country page. Five of them are given by a condition instead of
   codes (truck parts certified for US production, 9903.74.09; intermodal chassis and ship-to-shore cranes, both from
-  10 January 2027): a scenario takes one only when the user ticks that the goods meet it, then charges every good the
-  condition could reach (for certified truck parts, nearly all trade outside chapters 72, 73 and 76), and never pairs
-  it with a second list. The drone headings of a country and a certification (9903.08.23 and .24) are not read. Two
+  10 January 2027; the certified drones of the UK, 9903.08.23, and of the EU, Japan, Korea, Switzerland,
+  Liechtenstein and Taiwan, 9903.08.24, whose parts must come from those countries or the US): a scenario takes one
+  only when the user ticks that the goods meet it, then charges every good the condition could reach (for certified
+  truck parts, nearly all trade outside chapters 72, 73 and 76), and never pairs it with a second list; the mart pairs
+  the certified drones with the car parts list only because a proclamation settles that pair. Two
   lists can be taken at once, with their overlap computed code by code, but not three. What a good on both pays
-  comes first from a proclamation where the seed `stacking_rules` quotes one (five pairs; truck parts against car
+  comes first from a proclamation where the seed `stacking_rules` quotes one (eight pairs; truck parts against car
   parts, Proclamation 10984 clause (12), now one 25-point duty on Mexico's $52.21 billion on both lists instead of
-  50 points), then from the headings' texts and the notes; that clause names declaring a part under one duty or the
+  50 points; passenger vehicles against trucks, clause (9), one 25-point duty on the $225.4 million of 8704.60 on
+  both; the EU drones' 15% cap with column 1 applied before the car parts duty, Proclamation 11055 clauses (3) and
+  (4)), then from the headings' texts and the notes; that clause names declaring a part under one duty or the
   other, which is read as the rule for a part on both lists. Elsewhere, where the schedule is silent, both duties add.
   The share on a list is an
   upper bound: USTR's product exclusions, non-passenger vehicles under a listed code, parts not for passenger

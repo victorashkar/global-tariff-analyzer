@@ -1849,8 +1849,10 @@ medicines (9903.04.60); section 301 puts 25 or 7.5 points on four lists of Chine
 critical minerals, solar cells, electric vehicles and syringes, semiconductors, graphite, magnets and batteries,
 respirators and masks, medical gloves, tungsten); and section 232 puts 100 points on drones, their docking stations
 and the parts of drones over 25 kg, 25 on drones without thermal imaging (9903.08.21 and .22, note 43). The heading
-says only "as provided for in U.S. note 16"; the codes are in the note. The refresh reads 29 such lists from the
-chapter 99 PDF, 11,334 codes in all
+says only "as provided for in U.S. note 16"; the codes are in the note. The refresh reads 31 such lists from the
+chapter 99 PDF, 11,366 codes in all (the last two, 9903.08.23 and .24 of note 43(d), are the drones of the UK and of
+the EU, Japan, Korea, Switzerland, Liechtenstein and Taiwan whose parts are certified to come from those countries or
+the US; note 43(d) prints no code of its own, so they take the 16 codes of subdivision (c))
 (`tariffatlas/sources/list_notes.py`; one more, 9903.91.04 on disposable face masks, ended on 1 January 2026), and a dbt model on DuckDB matches them to each partner's US imports by code
 (`warehouse/models/marts/scenario_list_coverage.sql`). The result, kept with its date in
 `data/history/scenario_list_coverage.csv`, says for each heading, partner and product group how many dollars the list
@@ -2010,7 +2012,9 @@ make two headings "mutually exclusive" (note 43(a) for the drone headings): a go
 `one of the two`, and since the code cannot say which, the scenario takes the larger.
 
 **On the stored data.** Of the 300 pairs of the 25 live lists a scenario can pair (the lists on a stated condition
-are not paired), 40 share trade with at least one partner, in 550 cases of a pair and a partner. The four 2018 and 2019 section 301 lists share no traded unit with each other, and none with
+are not paired, except where a proclamation's rule settles the pair: the certified drones of the UK and of the EU
+and others against the car parts list, below), 40 share trade with at least one partner, in 550 cases of a pair and
+a partner. The four 2018 and 2019 section 301 lists share no traded unit with each other, and none with
 the 2024 increases of note 31. China's metals: $4.97 billion, 20.3% of $24.5 billion, is on both the metals list and
 list 3 (both add, 75 points), and $14.54 billion of its goods is on both list 3 and the auto parts list. With the
 metals list and list 3 in China's scenario, $110.87 billion of trade is on either list; counting each list alone
@@ -2040,14 +2044,15 @@ under 9903.08.24 a rate "no higher than 15 percent ad valorem, including any dut
 medicine pays 9903.04.60's 100% including its ordinary rate. Suppose a good has an ordinary rate of 2.5%, a
 15% cap and another 25-point addition. Put the addition first and then the cap over everything: the good pays 15%.
 Put the cap first (2.5 + 12.5 = 15) and then add the 25 points: it pays 40%. On $10,000 that is $1,500 against
-$4,000, from the same two rules taken in a different order. The schedule's text rarely says which comes first, so the
-mart calls a pair with such a heading `not settled`, and the scenario takes the larger rate rather than guess.
+$4,000, from the same two rules taken in a different order. The schedule's text rarely says which comes first, so
+where nothing else settles it the mart calls a pair with such a heading `not settled`, and the scenario takes the
+larger rate rather than guess. For the EU's drones a proclamation does settle it (below): the cap comes first.
 
 **Rules a proclamation sets beyond the schedule.** The schedule's text is not the whole law: the proclamation that
 creates a duty can say how it stacks. Those rules are kept in a dbt seed, `warehouse/seeds/stacking_rules.csv`, one row
 per pair of headings, each with the Federal Register document, the clause and the sentence quoted word for word; a dbt
 test fails if a quote is not found in the stored text of its document, and another if the document is not stored. The
-mart reads the seed **before** the headings' exceptions, so a proclamation's rule wins. Five rows today:
+mart reads the seed **before** the headings' exceptions, so a proclamation's rule wins. Eight rows today:
 
 - Truck parts against car parts, Proclamation 10984 (90 FR 48451), clause (12): "An importer of record may declare an
   automobile part or MHDVP as subject to the automobile parts tariff pursuant to Proclamation 10908, as amended, or to
@@ -2055,9 +2060,74 @@ mart reads the seed **before** the headings' exceptions, so a proclamation's rul
   has the truck duties follow the stacking rules of the car duties. The clause's conditions are written for parts not
   yet on either list, and the project reads its "or" as the rule for a part on both; read from the notes alone, the
   two would have added. Both are 25 points, so the amount is settled: 25.
+- Passenger vehicles against trucks (9903.94.01 and 9903.74.01), Proclamation 10984, clause (9): "The application
+  of multiple tariffs (stacking) for imports of MHDVs, MHDVPs, and buses subject to this proclamation shall follow
+  the same rules for stacking for imports subject to Proclamation 10908, as amended." Proclamation 10908 charges
+  passenger vehicles and light trucks, this one medium- and heavy-duty vehicles, and only one code is on both notes:
+  8704.60.00, electric goods vehicles, which holds light and heavy ones alike. A vehicle is one kind or the other by
+  its weight, which the code does not show, so it pays the duty of its kind: `one of the two`, 25 points, where the
+  notes alone gave 50. Canada sold the US $164,171,497 of 8704.60 in 2023, all of it on both lists; the extra duty on
+  it falls by $41,042,874.25. Over every partner, $225,425,426 is on both lists.
 - Drones against section 301 lists 1 and 3 and the car parts list, Proclamation 11055 (91 FR 53699), clause (3):
   "These duties shall apply in addition to any other duties ... except as otherwise specified in this proclamation."
-  Both add, now with the proclamation as the stated reason.
+  Both add, now with the proclamation as the stated reason. The certified drones of the United Kingdom
+  (9903.08.23, + 10%) add to the car parts duty the same way: clause (4) holds the British rate at "no higher than
+  10 percent ad valorem" without counting the column 1 rate.
+- The EU's certified drones against the car parts list (9903.08.24 and 9903.94.05), Proclamation 11055, clauses (3)
+  and (4): "For products of Japan, the Republic of Korea, Taiwan, Switzerland, Liechtenstein, or a member nation of
+  the European Union, the duty rate shall be no higher than 15 percent ad valorem, including any duty rate under
+  Column 1 of the HTSUS (Column 1 Duty Rate)." The outcome is a fifth one, `cap, then add`, explained next.
+
+**The cap rule applied.** Which order does the proclamation set? Two sentences decide it. Note 43(d) says what the
+cap counts: "the sum of the column 1 rate of duty and the additional ad valorem rate of duty pursuant to heading
+9903.08.24 will total 15 percent ad valorem". Only two things are inside the 15%: the ordinary (column 1) duty and
+the drone duty. And clause (3) says the drone duties "shall apply in addition to any other duties". So the cap is
+worked out first, on the column 1 rate and the drone duty, and any other addition is put on top afterwards. The cap
+does not swallow the car parts duty.
+
+Two more facts make the cap line. Heading 9903.08.24 applies only when the importer certifies that "substantially all
+the critical components and technology" come from the US or the partners note 43(d) names; without that, the same
+part would pay 9903.08.21 (100%) or 9903.08.22 (25%), which clause (1) charges "unless a lower rate of duty applies
+pursuant to clause (4)". So the cap is a minimum of two numbers: the drone duty without the cap, and what the cap
+leaves above the column 1 rate.
+
+*By hand, an EU drone part.* A German docking-station part, HTS 8537.10.91.70 (one of the codes of note 43(c)(1), and
+inside 8537.10, which the car parts list names whole), worth $10,000 FOB, column 1 rate 2.7%:
+
+| Line | How | US dollars |
+|---|---|---|
+| Ordinary duty | 2.7% x $10,000 | 270.00 |
+| Heading 9903.08.24, cap of 15% with column 1 | MIN(100 points of 9903.08.21, 15 - 2.7 = 12.3) = 12.3% x $10,000 | 1,230.00 |
+| Heading 9903.94.05, car parts | 25% x $10,000, added after the cap | 2,500.00 |
+| Heading 9903.05.39, the EU's section 301 heading | kept off car parts by 9903.05.90 | 0.00 |
+| Duty | | **4,000.00** (40%) |
+| Processing fee | 0.3464% x $10,000 = $34.64, inside $34.58 to $670.86 | 34.64 |
+| Harbor maintenance fee | 0.125% x $10,000 | 12.50 |
+| Duty and fees owed | | **4,047.14** |
+
+Column 1 and the drone duty together are 2.7 + 12.3 = 15%, the cap; the car parts duty comes on top. Taken the other
+way round, the duty would have been $1,500. A column 1 rate of 15% or more leaves the cap nothing to add (at 20%:
+$2,000 + $0 + $2,500 = $4,500).
+
+The same line appears everywhere the shipment goes. The worksheet shows the cap as a line of its own, with the rule
+and the quoted clause; if the broker also entered 9903.08.21, that heading is listed but not counted (note 43(a): one
+drone heading per article), where before both were charged ($14,047.14 for this shipment instead of $4,047.14). The
+Excel workbook computes the line as `ROUND(MAX(0, MIN(uncapped / 100 x value, cap / 100 x value - ordinary duty)), 2)`
+over named inputs (`Heading_9903_08_24`, `Heading_9903_08_24_uncapped`, `Customs_value`), so changing the column 1
+rate moves it. The PowerPoint brief draws it as the bar "Heading 9903.08.24, cap of 15% with column 1" and quotes
+clause (4) on its sources slide. A kept version in the SharePoint library whose total the cap changes (the one above
+with 9903.08.21, kept at $14,047.14) is marked "Changed" when the library is read back, with "Total 14047.14 when
+kept, 4047.14 on today's stored data (-10000.00)".
+
+In the mart, the 180 rows of 9903.08.24 against the car parts list (the 27 EU members, Switzerland, Japan, Korea and
+Taiwan; a heading that names "EU" reaches each member) say `cap, then add`, with `cap_points` 15 and
+`after_cap_points` 25 and no single `on_both_points`, because the answer depends on the good's column 1 rate:
+max(0, 15 - column 1) + 25 points above it. Germany's machinery shows why the line is small but real: 8537.10 has four
+subheadings and 8537.10.91 five lines, so the drone line 8537.10.91.70 is 1/20 of Germany's $1,101,687,282 of
+8537.10, **$55,084,364.10** on both lists. The Power BI measure "Duty on two lists (points)" takes the column 1 rate
+from a slicer ("Column 1 rate", 0 to 30 in steps of 0.1): at 2.7%, Germany's machinery on either list pays
+(12,004,546.00 x 12.3 + 6,308,189,040.78 x 25 + 55,084,364.10 x 37.3) / 6,375,277,950.88 = 25.08 points. The
+country page still offers a list taken on a stated condition, as 9903.08.24 is, only as the scenario's one list.
 
 *By hand, one pair that moved.* Malta sold the US $6,962,786 of brakes (8708.30) in 2023. The schedule splits 8708.30
 into 8708.30.10 (two lines) and 8708.30.50 (four lines), each half the code. The car parts list names all of 8708.30;

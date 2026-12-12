@@ -4,6 +4,23 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The EU drones' 15% cap "including any duty rate under Column 1" (heading 9903.08.24) is applied as a line of its
+  own on the shipment worksheet, before an addition: MIN(the drone duty without the cap, 15 - column 1), with
+  Proclamation 11055's clauses (3) and (4) quoted. A $10,000 German docking-station part (8537.10.91.70, 2.7%) also on
+  the car parts list owes $270 + $1,230 + $2,500 = $4,000 of duty, not the $1,500 of the other order. A drone heading
+  the cap replaces (9903.08.21 or .22, entered beside it) is listed but no longer charged: the same shipment with
+  9903.08.21 entered too owes $4,047.14 with fees, was $14,047.14. The Excel workbook computes the cap with a live MIN
+  over named inputs, the PowerPoint brief draws the cap line and quotes its rule, and a kept version in the SharePoint
+  library whose total the cap changes is marked Changed when the library is read back.
+- The drone headings of a country and a certification, 9903.08.23 (UK) and 9903.08.24 (EU, Japan, Korea,
+  Switzerland, Liechtenstein, Taiwan), are read from US note 43(d) with the certification as the condition a user
+  states: 31 product lists, 11,366 codes. A heading that names "EU" now reaches each member nation in the list marts.
+- Three more stacking rules a proclamation sets, each quoting its stored Federal Register document: the EU drones' cap
+  against the car parts list (`cap, then add`, a new outcome of `list_pair_overlap` with `cap_points` and
+  `after_cap_points`), the UK's drones against the car parts list (both add) and passenger vehicles against trucks
+  (one of the two: $225.4 million of 8704.60 on both lists pays 25 points, not 50). The Power BI measure "Duty on two
+  lists (points)" follows the cap, with the column 1 rate chosen on a new What-if slicer.
+
 - Canada's and Mexico's country pages read the share entered free under USMCA over the latest 12 months (November
   2025 to October 2026) and on the trade off note 52's unconditional lists (off the chosen list, or off both lists
   when two are chosen), instead of each group's whole share over all 19 months. Canada's central lost sales are
