@@ -18,7 +18,8 @@ SHARE_FIELDS = ("mfn_duty_free_share", "ahs_duty_free_share")
 BOUND_FIELDS = ("bound_simple", "bound_lines_share", "mfn_simple")
 ORDINARY_FIELDS = ("imports_usd", "ad_valorem_usd", "other_usd", "unmatched_usd", "simple_average", "weighted_average",
                    "ave_usd", "simple_average_with_ave", "weighted_average_with_ave", "ave_hts8_usd",
-                   "simple_average_with_ave_hts8", "weighted_average_with_ave_hts8")
+                   "simple_average_with_ave_hts8", "weighted_average_with_ave_hts8", "covered_share_with_ave",
+                   "covered_share_with_ave_hts8")
 COVERED_FIELDS = ("imports_usd", "listed_usd", "conditional_usd", "covered_share", "covered_share_if_conditions_met")
 
 
@@ -93,6 +94,7 @@ class Store:
                 "other_lines": int(row["other_lines"]),
                 "ave_lines": int(row["ave_lines"]) if row.get("ave_lines") else 0,
                 "ave_hts8_lines": int(row["ave_hts8_lines"]) if row.get("ave_hts8_lines") else 0,
+                "scenario_basis": row.get("scenario_basis") or "",
                 **{f: _number(row.get(f)) for f in ORDINARY_FIELDS}}
         self.non_ad_valorem = defaultdict(list)
         other = data / "comtrade" / "non_ad_valorem.csv"
@@ -395,7 +397,8 @@ class Store:
         """{product group: {year, imports_usd, ad_valorem_usd, other_usd, unmatched_usd, ad_valorem_lines,
         other_lines, simple_average, weighted_average, ave_usd, ave_lines, simple_average_with_ave,
         weighted_average_with_ave, ave_hts8_usd, ave_hts8_lines, simple_average_with_ave_hts8,
-        weighted_average_with_ave_hts8}} of the ordinary US rate (percent) on US imports from this partner, from its
+        weighted_average_with_ave_hts8, covered_share_with_ave, covered_share_with_ave_hts8, scenario_basis}} of the
+        ordinary US rate (percent) on US imports from this partner, from its
         trade by code, as tariffatlas/spark/ordinary_rates.py, unit_values.py (AVEs from each 6-digit code's unit
         value) and unit_values_hts8.py (AVEs from each 8-digit subheading's unit value) wrote them to
         data/comtrade/ordinary_rates.csv; {} when it has no row. The first two averages are None in a group with no

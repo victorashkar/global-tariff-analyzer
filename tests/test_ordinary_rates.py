@@ -211,11 +211,16 @@ def test_taiwans_groups_use_its_own_weighted_rate(store):
                                                       analysis.excepted_groups(heading), cover)
     by_group = {g["group"]: g for g in groups}
     own = store.ordinary_rates("TWN")
-    assert all(g["with_ave"] and g["old_rate"] == pytest.approx(own[name]["weighted_average_with_ave"] / 100)
+    column = {"subheading": "weighted_average_with_ave_hts8", "code": "weighted_average_with_ave"}
+    assert all(g["with_ave"] and g["old_rate"] == pytest.approx(own[name][column[own[name]["scenario_basis"]]] / 100)
                for name, g in by_group.items())
     assert by_group["Footwear"]["measure"] == "own trade by code"
-    fuels = own["Fuels"]
-    assert by_group["Fuels"]["other_share"] == pytest.approx((fuels["other_usd"] - fuels["ave_usd"]) / fuels["imports_usd"])
+    assert (by_group["Footwear"]["ave_basis"], by_group["Food Products"]["ave_basis"]) == ("subheading", "code")
+    fuels, food = own["Fuels"], own["Food Products"]
+    assert by_group["Fuels"]["other_share"] == pytest.approx((fuels["other_usd"] - fuels["ave_hts8_usd"])
+                                                             / fuels["imports_usd"])
+    assert by_group["Food Products"]["other_share"] == pytest.approx((food["other_usd"] - food["ave_usd"])
+                                                                     / food["imports_usd"])
     assert "Metals" in dict(skipped)
 
 

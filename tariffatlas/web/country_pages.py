@@ -1,7 +1,7 @@
 """The page, the JSON and the exports of one country."""
 from flask import Blueprint, Response, abort, jsonify, render_template, request
 
-from .. import analysis, charts
+from .. import analysis, charts, unit_rates
 from ..store import US, WORLD
 from .csvfile import csv_response
 from .inputs import read_points
@@ -79,7 +79,7 @@ def country_pages(store):
                                exports=store.economy_figure(iso3, "exports_usd"), manifest=store.manifest,
                                recorded=store.recorded_imports(iso3),
                                bindings=store.bindings(iso3), bound_citation=store.bound_citation(),
-                               own_rates=own, other_lines=store.non_ad_valorem_lines(iso3),
+                               own_rates=own, tolerance=unit_rates.SCENARIO_TOLERANCE, other_lines=store.non_ad_valorem_lines(iso3),
                                world_table=store.table(US, WORLD), list_citation=store.list_citation(),
                                own_citation=store.ordinary_citation(iso3, next(iter(own.values()))["year"]) if own else None,
                                claims=store.usmca_claimed(iso3, result["usmca_scope"] or "all"),
@@ -125,12 +125,13 @@ def country_pages(store):
                  r["ad_valorem_lines"], r["other_lines"], r["simple_average"], r["weighted_average"], r["ave_usd"],
                  r["ave_lines"], r["simple_average_with_ave"], r["weighted_average_with_ave"], r["ave_hts8_usd"],
                  r["ave_hts8_lines"], r["simple_average_with_ave_hts8"], r["weighted_average_with_ave_hts8"],
-                 citation["url"], citation["retrieved"]] for g, r in own.items()]
+                 r["covered_share_with_ave"], r["covered_share_with_ave_hts8"], r["scenario_basis"], citation["url"], citation["retrieved"]] for g, r in own.items()]
         return csv_response("ordinary_rates_%s.csv" % iso3, [
             "product_group", "year", "imports_usd", "ad_valorem_usd", "other_usd", "unmatched_usd", "ad_valorem_lines",
             "other_lines", "simple_average_pct", "weighted_average_pct", "ave_usd", "ave_lines",
             "simple_average_with_ave_pct", "weighted_average_with_ave_pct", "ave_hts8_usd", "ave_hts8_lines",
-            "simple_average_with_ave_hts8_pct", "weighted_average_with_ave_hts8_pct", "source_url", "retrieved"], rows)
+            "simple_average_with_ave_hts8_pct", "weighted_average_with_ave_hts8_pct", "covered_share_with_ave_pct",
+            "covered_share_with_ave_hts8_pct", "scenario_basis", "source_url", "retrieved"], rows)
 
     @pages.get("/export/bindings/<iso3>.csv")
     def export_bindings(iso3):

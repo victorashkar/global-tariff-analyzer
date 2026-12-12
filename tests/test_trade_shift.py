@@ -49,12 +49,14 @@ def test_taiwan_has_no_wits_table_but_gets_its_groups_from_trade_by_code(store):
     at the ordinary rate weighted by its own trade, rates per unit included as ad valorem equivalents
     (ordinary_rates.csv). Its heading 9903.05.76 is 10% in total. Footwear's MFN rate weighted over all origins is
     11.95%, above 10, so the duty would add nothing there; over Taiwan's own footwear it is 4.936210% with the AVEs
-    (4.593965% on the ad valorem lines alone), so 9903.05.76 adds 10 - 4.936210 = 5.063790 points."""
+    by code (4.593965% on the ad valorem lines alone) and 5.217547% with those by subheading, which the scenario
+    takes because they cover 97.1% of the group's trade against 96.0% by code (scenario_basis). So 9903.05.76 adds
+    10 - 5.217547 = 4.782453 points."""
     result = trade_shift.run(store, "TWN")
     assert result["problem"] is None and result["source"] == "trade by code" and result["code_year"] == 2023
     groups = {g["group"]: g for g in result["groups"]}
     assert groups["Mach and Elec"]["imports"] == store.covered_shares("TWN", "9903.05.76")["Mach and Elec"]["imports_usd"]
-    assert groups["Footwear"]["extra"] == pytest.approx(0.05063790)
+    assert groups["Footwear"]["extra"] == pytest.approx(0.04782453)
     assert "Metals" in dict(result["skipped"])                      # 9903.05.90 keeps metals out
 
 

@@ -80,48 +80,89 @@ def ave(specific_usd, ad_valorem, trade_usd, quantity):
 # -- From Census quantities, by 8-digit subheading ----------------------------------------------------------------
 #
 # Census prints the quantity of every 10-digit line in the units the schedule names for it (KG, NO, DOZ, L, PFL
-# proof liters, BBL barrels, ...), so tariffatlas/spark/unit_values_hts8.py also converts rates per barrel and per
-# proof liter, and rates of two amounts (4.4¢/liter + 31.4¢/pf. liter). A part is measured by a Census unit only
-# when one unit of the rate is a fixed number of that unit:
+# proof liters, BBL barrels, PRS pairs, M2 square meters, GRS gross, THS thousands, CKG content kilograms, ...), so
+# tariffatlas/spark/unit_values_hts8.py also converts rates per barrel, proof liter, pair, square meter, gross,
+# thousand and kilogram of a content, and rates of two amounts (4.4¢/liter + 31.4¢/pf. liter). A part is measured by
+# a Census unit only when one unit of the rate is a fixed number of that unit:
 #
-#     kg        KG, or T (a metric ton is 1,000 kg)
-#     each      NO
-#     doz.      DOZ, or NO / 12
-#     liter     L
-#     bbl       BBL, or L / 158.987294928 (a barrel is 42 US gallons of 3.785411784 liters, by definition)
-#     pf.liter  PFL
+#     kg          KG, or T (a metric ton is 1,000 kg)
+#     each        NO
+#     doz.        DOZ, or NO / 12
+#     liter       L
+#     bbl         BBL, or L / 158.987294928 (a barrel is 42 US gallons of 3.785411784 liters, by definition)
+#     pf.liter    PFL
+#     pr.         PRS, or DPR x 12 (dozen pairs)
+#     m2          M2
+#     gross       GRS, or DOZ / 12, or NO / 144 (a gross is 144 items)
+#     line/gross  GRL (gross lines: gross times the button's size in lines, the unit of a rate per line per gross)
+#     thousand    THS, or NO / 1,000 (the rate's "1,000 pins" or "1000" bulbs is a thousand items)
+#     kg content  CKG (content kilograms: the kg of the metal the statistical line names, as the rate names it)
+#     kg sugars   KTS (kilograms of total sugars)
+#     clean kg    CYK (clean yield kilograms of wool)
 #
 # Kilograms are never turned into barrels (that needs the oil's density) nor liters into proof liters (that needs
-# the alcohol strength): the stored files state neither, so such a line is listed with that reason.
+# the alcohol strength), and net kilograms never into kilograms of a content, of sugars or of clean wool (that needs
+# the share of the content): the stored files state none of these, so such a line is listed with that reason.
 LITERS_PER_BARREL = 42 * 3.785411784
 CENSUS_UNITS = {"kg": {"KG": 1.0, "T": 1000.0}, "each": {"NO": 1.0}, "doz.": {"DOZ": 1.0, "NO": 1 / 12},
-                "liter": {"L": 1.0}, "bbl": {"BBL": 1.0, "L": 1 / LITERS_PER_BARREL}, "pf.liter": {"PFL": 1.0}}
-CENSUS_UNIT_NAMES = dict(UNIT_NAMES, bbl="barrel", **{"pf.liter": "proof liter"})
+                "liter": {"L": 1.0}, "bbl": {"BBL": 1.0, "L": 1 / LITERS_PER_BARREL}, "pf.liter": {"PFL": 1.0},
+                "pr.": {"PRS": 1.0, "DPR": 12.0}, "m2": {"M2": 1.0},
+                "gross": {"GRS": 1.0, "DOZ": 1 / 12, "NO": 1 / 144}, "line/gross": {"GRL": 1.0},
+                "thousand": {"THS": 1.0, "NO": 1 / 1000}, "kg content": {"CKG": 1.0}, "kg sugars": {"KTS": 1.0},
+                "clean kg": {"CYK": 1.0}}
+CENSUS_UNIT_NAMES = dict(UNIT_NAMES, bbl="barrel", **{"pf.liter": "proof liter", "pr.": "pair",
+                                                      "m2": "square meter", "gross": "gross",
+                                                      "line/gross": "line per gross", "thousand": "thousand",
+                                                      "kg content": "kilogram of a metal content",
+                                                      "kg sugars": "kilogram of total sugars",
+                                                      "clean kg": "clean kilogram"})
 # What a Census unit would need to measure a rate's unit, where only a fact the files do not state is missing.
 MISSING_FACT = {("bbl", "KG"): "the stored files state no density to turn kilograms into barrels",
                 ("bbl", "T"): "the stored files state no density to turn tons into barrels",
-                ("pf.liter", "L"): "the stored files state no alcohol strength to turn liters into proof liters"}
+                ("pf.liter", "L"): "the stored files state no alcohol strength to turn liters into proof liters",
+                ("kg content", "KG"): "the stored files state no metal content to turn kilograms into content kilograms",
+                ("kg sugars", "KG"): "the stored files state no sugar content to turn kilograms into kilograms of sugars",
+                ("kg sugars", "L"): "the stored files state no sugar content to turn liters into kilograms of sugars",
+                ("clean kg", "KG"): "the stored files state no clean yield to turn greasy kilograms into clean ones"}
 
-_CENSUS_UNIT = r"(?P<unit%d> each|/kg|/ ?liter|/doz\.|/bbl|/pf\. ?liter(?: on ethyl alcohol content)?)"
+_CENSUS_UNIT = (r"(?P<unit%d> each|/kg on [a-z]+ content|/kg of total sugars|/clean kg|/kg|/ ?liter|/doz\.|/bbl"
+                r"|/pf\. ?liter(?: on ethyl alcohol content)?|/pr\.|/m2|/line/ ?gross|/gross|/thousand"
+                r"|/1,?000(?: pins)?)")
 _CENSUS_AMOUNT = r"(?:(?P<cents%d>[0-9]+(?:\.[0-9]+)?)¢|\$(?P<dollars%d>[0-9]+(?:\.[0-9]+)?))"
 CENSUS_SPECIFIC = re.compile("^" + (_CENSUS_AMOUNT + _CENSUS_UNIT) % (1, 1, 1)
                              + "(?: ?\\+ ?" + (_CENSUS_AMOUNT + _CENSUS_UNIT) % (2, 2, 2) + ")?" + _PERCENT + "$")
-CENSUS_PART_REASON = ("the rate is per kg of a part of the goods (drained weight, sugar or metal content, the "
-                      "container), which is not the net weight Census reports")
-NOT_PER_CENSUS_UNIT = ("the rate is not one or two amounts per kg, item, dozen, liter, barrel or proof liter, alone "
-                       "or plus a percentage")
+CENSUS_PART_REASON = ("the rate is per kg of a part of the goods (drained weight, the contents or the container) "
+                      "that Census does not report")
+NOT_PER_CENSUS_UNIT = ("the rate is not one or two amounts per kg, item, dozen, liter, barrel, proof liter, pair, "
+                       "square meter, gross, thousand or kg of a content, alone or plus a percentage")
+TWO_CONTENTS = ("the rate charges two contents (%s) but Census reports one content quantity, so the share of each "
+                "is not known")
+
+
+# How much less of a group's trade the averages with AVE by subheading may cover than those with AVE by code and
+# still be the ones a country scenario starts from, in percentage points of the group's imports
+# (tariffatlas/spark/unit_values_hts8.py writes the choice to ordinary_rates.csv as scenario_basis).
+SCENARIO_TOLERANCE = 1.0
 
 
 def _unit(text):
-    text = text.strip().lstrip("/").replace(" ", "")
-    return "pf.liter" if text.startswith("pf.liter") else text
+    """The CENSUS_UNITS key of a unit as the rate writes it (" each", "/pf. liter on ethyl alcohol content", ...)."""
+    text = " ".join(text.strip().lstrip("/").split())
+    if text.startswith("kg on "):
+        return "kg content"
+    if text.startswith("pf."):
+        return "pf.liter"
+    return {"kg of total sugars": "kg sugars", "clean kg": "clean kg", "line/ gross": "line/gross", "1,000 pins": "thousand",
+            "1000": "thousand", "1,000": "thousand", "1000 pins": "thousand"}.get(text, text.replace(" ", ""))
 
 
 def census_rate_parts(text):
     """{parts: [(unit, dollars per unit)], ad_valorem, reason} of an ordinary rate's text, with the units of
     CENSUS_UNITS: one or two amounts per unit and the percentage added (0 when there is none). reason is '' when
     the rate can be converted; otherwise parts is [] and ad_valorem None. '22.1¢/pf. liter on ethyl alcohol content'
-    is a rate per proof liter: a proof liter is itself a measure of the ethyl alcohol in the goods."""
+    is a rate per proof liter: a proof liter is itself a measure of the ethyl alcohol in the goods. A rate on two
+    metal contents (0.7¢/kg on copper content + 0.7¢/kg on lead content) is refused: Census counts one CKG quantity
+    per line, which cannot be both."""
     found = CENSUS_SPECIFIC.match(" ".join(text.split()))
     if not found:
         reason = CENSUS_PART_REASON if PART_OF_GOODS.search(text) else NOT_PER_CENSUS_UNIT
@@ -131,6 +172,9 @@ def census_rate_parts(text):
         if found.group("unit%d" % n):
             cents, dollars = found.group("cents%d" % n), found.group("dollars%d" % n)
             parts.append((_unit(found.group("unit%d" % n)), float(cents) / 100 if cents else float(dollars)))
+    if [u for u, _ in parts].count("kg content") > 1:
+        metals = " and ".join(re.findall(r"on ([a-z]+) content", text))
+        return {"parts": [], "ad_valorem": None, "reason": TWO_CONTENTS % metals}
     return {"parts": parts, "ad_valorem": float(found.group("percent") or 0.0), "reason": ""}
 
 
