@@ -403,7 +403,8 @@ def refresh_adcvd(log=print):
 
 def refresh_deposit_rates(log=print):
     """For each order with a stored scope, the final results of its three newest reviews and its order
-    notice, cut to their rate tables, period and cash deposit section (data/adcvd/rate_notices.jsonl). Cases
+    notice, cut to their rate tables, period, cash deposit section and the appendix that lists the companies
+    not examined one by one (data/adcvd/rate_notices.jsonl). Cases
     with no rate read are kept in data/adcvd/rate_gaps.csv with the reason."""
     cases_text = (DATA / "adcvd" / "cases.json").read_text(encoding="utf-8")
     documents = [json.loads(line) for line in (DATA / "adcvd" / "notices.jsonl").read_text(encoding="utf-8").splitlines()]
@@ -428,6 +429,9 @@ def refresh_deposit_rates(log=print):
            cases=len({n["case_number"] for n in notices}), notices=len(kept),
            records=len({(r["case_number"], r["document_number"], company_key(r["exporter"]), company_key(r["producer"]))
                         for r in rates}),
+           appendix_companies=len({(a["case_number"], a["document_number"], a["position"])
+                                   for a in deposit_rates.appendix_companies(kept, notices)}),
+           appendix_names=len(deposit_rates.appendix_companies(kept, notices)),
            gaps=len(gaps), failures=len(failures), licence="US government work")
 
 

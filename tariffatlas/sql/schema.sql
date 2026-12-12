@@ -139,11 +139,29 @@ CREATE TABLE deposit_rate (
     company_key      TEXT NOT NULL,
     rate             REAL NOT NULL,          -- percent of entered value, or US dollars per kilogram
     unit             TEXT NOT NULL,          -- percent or USD/kg
-    kind             TEXT NOT NULL,          -- company, or non-selected (the rate of companies listed in an appendix)
+    kind             TEXT NOT NULL,          -- company, or non-selected (the rate of the companies listed in
+                                             -- the notice's appendix, deposit_appendix_company)
     PRIMARY KEY (case_number, document_number, company_key),
     FOREIGN KEY (case_number, document_number) REFERENCES deposit_notice (case_number, document_number)
 );
 CREATE INDEX deposit_rate_case ON deposit_rate (case_number);
+
+-- The companies a review did not examine one by one, by name, from the appendix of its final results ("Companies
+-- Not Selected for Individual Examination"). They pay the notice's rate for those companies: its deposit_rate
+-- row of kind non-selected, joined by case and notice (deposit_rates_for_case.sql).
+CREATE TABLE deposit_appendix_company (
+    case_number      TEXT NOT NULL,
+    document_number  TEXT NOT NULL,
+    position         INTEGER NOT NULL,       -- the item's number in the appendix list
+    company          TEXT NOT NULL,          -- one name of the item: an item naming several (affiliates collapsed
+                                             -- into one entity, trade names) has a row for each, split at ';'
+    company_key      TEXT NOT NULL,          -- as in deposit_rate
+    listed_as        TEXT NOT NULL,          -- the whole item, as printed
+    heading          TEXT NOT NULL,          -- the appendix heading, as printed
+    PRIMARY KEY (case_number, document_number, position, company_key),
+    FOREIGN KEY (case_number, document_number) REFERENCES deposit_notice (case_number, document_number)
+);
+CREATE INDEX deposit_appendix_company_case ON deposit_appendix_company (case_number);
 
 -- USMCA product-specific rules of origin (Annex 4-B, Section B), as read by tariffatlas/sources/usmca.py.
 -- One row per printed rule: a code or a range of codes, and, where the annex splits a code's goods

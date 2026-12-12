@@ -10,7 +10,10 @@ applies them (here from the cash deposit section of the 2024-2025 review of CTL 
     (4) everyone else pays the all-others rate (in a non-market economy such as China, the rate of the
         country-wide entity).
 
-Rules (1) and (2) are one query: the newest notice that names the company (deposit_rates_for_case.sql).
+Rules (1) and (2) are one query: the newest notice that names the company (deposit_rates_for_case.sql),
+in its rate table or in the appendix that lists the companies a review did not examine one by one. Those
+companies were covered by the review all the same: they pay the rate it set for them (usually the average of
+the examined companies' margins), not the all-others rate of the investigation.
 In a non-market economy the tables name exporter and producer pairs, and a separate rate belongs to the
 pair: an exporter selling goods made by a producer it is not listed with pays the country-wide rate.
 """
@@ -83,21 +86,26 @@ def find(book, case_number, company):
             how = "the rate of this exporter and producer pair"
         elif wanted_exporter in singles:
             row = singles[wanted_exporter]
-            how = "the company's own rate"
+            how = ("the rate the review set for the companies it did not examine one by one (its appendix lists "
+                   "this company among them)" if row.kind == "appendix" else "the company's own rate")
         elif not producer and not singles and any(key.startswith(wanted_exporter + "|") for key in pairs):
             raise DepositError("Under %s a rate belongs to an exporter and producer pair. Choose the pair, or "
                                "type the exporter and the producer as 'Exporter | Producer'." % case_number)
         elif wanted_producer and wanted_producer in singles:
             row = singles[wanted_producer]
             how = "the producer's rate, because the exporter has none of its own"
+            if row.kind == "appendix":
+                how += " (the rate for the companies the review did not examine, whose appendix lists the producer)"
         if row is not None:
             why = "%s: %s from the %s published %s (%s)." % (row.label, how, _segment(row), row.document_date,
                                                            _period(row))
-            later = [r for r in rows if r.kind == "non-selected" and (r.period_end or r.document_date) >
-                     (row.period_end or row.document_date)]
+            listed = book.appendix_notices(case_number)
+            later = [r for r in rows if r.kind == "non-selected" and r.document_number not in listed and
+                     (r.period_end or r.document_date) > (row.period_end or row.document_date)]
             if later:
                 # A later review that did not examine the company may still have covered it, at the rate for
-                # the companies not selected; their names are in that notice's appendix, which is not read.
+                # the companies not selected. When that notice's appendix was read, the company is not on it
+                # (or this row would be the later one); when it was not, the worksheet says so.
                 why += (" A later review (published %s) set %g%% for the companies it did not examine one by one; "
                         "if %s is listed in that notice, that rate applies instead." % (
                             later[0].document_date, later[0].rate, row.exporter))

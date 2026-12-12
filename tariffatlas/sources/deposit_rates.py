@@ -25,6 +25,7 @@ import json
 import re
 
 from . import adcvd, http
+from ..tariff_book import company_key
 
 REVIEWS_KEPT = 3
 MAX_TABLES = 40000
@@ -106,37 +107,100 @@ def raw_notices(case_numbers, cache, log=print, **kwargs):
 # A Federal Register table sits between rules of dashes: a rule, the column heads, a rule, the rows, a rule.
 # Footnotes are set off by rules of exactly 75 dashes, and the header of the notice by one before the agency.
 RULE = re.compile(r"-{40,74}|-{76,240}")              # 75 dashes set off footnotes
+PAGE = re.compile(r"\n[ \t]*\n\[\[Page \d+\]\][ \t]*\n(?:[ \t]*\n)*")
 HEADS = re.compile(r"(?i)margin|rate|percent|subsid|exporter|producer|manufacturer|company")
 PERIOD = re.compile(r"(?i)period of (review|investigation)\W{0,12}(?:\((?:POR|POI)\)\W{0,4})?(?:is |was |of )?"
                     r"(?:from )?((?:%s) \d{1,2}, ?\d{4}),? (?:through|to) ((?:%s) \d{1,2}, ?\d{4})" % (MONTHS, MONTHS))
 DEPOSIT_HEAD = re.compile(r"(?i)cash deposit|^(?:continuation of )?suspension of liquidation$")
 
 
+def _without_page_breaks(raw):
+    """The text without the blank lines a page break leaves: GPO's text marks a new page with "[[Page 30000]]"
+    between blank lines, which inside a table would end the block of rows that goes on below it."""
+    return PAGE.sub("\n", raw)
+
+
 def tables(lines):
-    """[(head lines, body lines, the last lines of text above)] of the fixed-width tables in a notice."""
+    """[(head lines, body lines, the text above)] of the fixed-width tables in a notice. The text above runs
+    back to the previous table (at most 40 lines), so that a country named over a table is kept with it."""
     rules = [i for i, line in enumerate(lines) if RULE.fullmatch(line) and i > 12]
-    out, k = [], 0
+    out, k, last_bottom = [], 0, -1
     while k + 2 < len(rules):
         top, middle, bottom = rules[k:k + 3]
         head = lines[top + 1:middle]
         if 0 < len([h for h in head if h.strip()]) <= 9 and HEADS.search(" ".join(head)) and bottom - middle > 1:
-            before = [line.strip() for line in lines[max(0, top - 12):top] if line.strip()]
+            before = [line.strip() for line in lines[max(0, top - 40, last_bottom + 1):top] if line.strip()]
             # Some tables go on in blocks set off by rules, each under a centred country name: the blocks
             # follow the rule with no blank line between them.
             k += 3
             while k < len(rules) and all(line.strip() for line in lines[bottom + 1:rules[k]]) \
                     and rules[k] > bottom + 1:
                 bottom, k = rules[k], k + 1
-            out.append((head, lines[middle + 1:bottom], " ".join(before[-4:])))
+            out.append((head, lines[middle + 1:bottom], " ".join(before)))
+            last_bottom = bottom
         else:
             k += 1
     return out
 
 
+# The appendix of a review's final results that names the companies not selected for individual examination:
+# "Appendix II / Companies Not Selected for Individual Examination", "Non-Examined Companies Receiving a
+# Review-Specific Rate", "Non-Selected Exporters/Producers", "Companies Eligible for Separate Rate Status"...
+APPENDIX_LINE = re.compile(r"Appendix(?: [IVX]+| [A-Z]| \d+)?\.?(?:\s*--\s*(.*))?")
+APPENDIX_LIST = re.compile(r"(?i)not (?:selected|individually examined)|non-?(?:selected|examined|individually)|"
+                           r"review-specific|receiving a separate rate|separate rates? (?:status|companies)|"
+                           r"eligible for (?:a )?separate rate")
+NOT_APPENDIX_LIST = re.compile(r"(?i)-wide|rescind|rescission|no shipments|not (?:be )?eligible|topics|scope")
+APPENDIX_END = re.compile(r"\[FR Doc\.|BILLING CODE")
+
+
+def appendices(lines):
+    """[{heading, text}] of the appendices of a notice that list the companies not examined one by one: the
+    heading as printed and the lines below it, without footnotes, up to the next appendix or the end."""
+    starts = [i for i, line in enumerate(lines) if APPENDIX_LINE.fullmatch(line.strip())
+              and (i == 0 or not lines[i - 1].strip())]
+    out = []
+    for n, i in enumerate(starts):
+        end = starts[n + 1] if n + 1 < len(starts) else len(lines)
+        end = next((j for j in range(i, end) if APPENDIX_END.search(lines[j])), end)
+        same_line = APPENDIX_LINE.fullmatch(lines[i].strip()).group(1)
+        j = i + 1
+        while j < end and not lines[j].strip():
+            j += 1
+        heading = [same_line] if same_line else []
+        if not same_line:
+            while j < end and lines[j].strip() and len(heading) < 3 and not RULE.fullmatch(lines[j].strip()):
+                heading.append(lines[j].strip())
+                j += 1
+        heading = " ".join(heading)
+        if APPENDIX_LIST.search(heading) and not NOT_APPENDIX_LIST.search(heading):
+            body = adcvd._without_footnotes(lines[j:end])
+            out.append({"heading": heading, "text": "\n".join(line.rstrip() for line in body).strip("\n")})
+    return out
+
+
+def appendix_names(text):
+    """The companies of an appendix list, in order: each numbered item ("12. Name ..."), its wrapped lines
+    joined. An item that names several companies separated by semicolons (affiliates collapsed into one
+    entity, or a company with its trade names) stays one choice, as Commerce treats it."""
+    items, open_item = [], False
+    for line in (text or "").split("\n"):
+        number = re.match(r"\s*\d{1,4}\.\s+(\S.*)", line)
+        if number:
+            items.append([number.group(1)])
+            open_item = True
+        elif open_item and line.strip() and not RULE.fullmatch(line.strip()):
+            items[-1].append(line.strip())
+        else:
+            open_item = False
+    return [name for name in (_clean(_join(parts)) for parts in items) if name]
+
+
 def excerpt(raw):
-    """{tables, period, deposits} of one notice: its tables as printed (fixed-width text, so that columns
-    can be told apart) with the words just above each, the sentence that gives the period of review or
-    investigation, and the cash deposit section."""
+    """{tables, period, deposits, appendix} of one notice: its tables as printed (fixed-width text, so that
+    columns can be told apart) with the words just above each, the sentence that gives the period of review or
+    investigation, the cash deposit section, and the appendices that list the companies not examined one by
+    one (see `appendices`)."""
     lines = adcvd._without_footnotes(adcvd.plain_lines(raw))
     text = " ".join(" ".join(lines).split())
     period = PERIOD.search(text)
@@ -149,9 +213,10 @@ def excerpt(raw):
             deposits = " ".join(" ".join(lines[i + 1:j]).split())
             break
         i += 1
-    found = [{"above": above[-400:], "table": "\n".join(head) + "\n" + "-" * 20 + "\n" + "\n".join(body)}
-             for head, body, above in tables(adcvd.plain_lines(raw))]
-    return {"tables": found, "period": period.group(0) if period else "", "deposits": deposits[:3000]}
+    found = [{"above": above[-1500:], "table": "\n".join(head) + "\n" + "-" * 20 + "\n" + "\n".join(body)}
+             for head, body, above in tables(adcvd.plain_lines(_without_page_breaks(raw)))]
+    return {"tables": found, "period": period.group(0) if period else "", "deposits": deposits[:3000],
+            "appendix": appendices(adcvd.plain_lines(raw))}
 
 
 # -- parse -------------------------------------------------------------------
@@ -161,8 +226,13 @@ ABBREVIATION = re.compile(r"\b(?:Ltd|Inc|Co|Corp|Bhd|Pvt|Pte|Pty|Ltda|Mfg|Ind|In
                           r"S\.L|B\.V|N\.V|L\.L\.C|S\.A\.S|S\.R\.L|Sti|Tic|Sirketi|Ve|Pt|A\.G|e\.V|S\.A\.B)$", re.I)
 ALL_OTHERS = re.compile(r"(?i)^all[- ]others?\b")
 COUNTRY_WIDE = re.compile(r"(?i)^(?:[A-Z][\w ]{1,30}: )?(?:the )?([A-Z][\w.']{1,30}?)[- ]wide\b")
-NON_SELECTED = re.compile(r"(?i)^(?:review-specific .*|non-?selected (?:companies|respondents)|companies not "
-                          r"(?:selected|individually examined).*)$")
+# The row of the rate for companies not selected for individual examination, however a notice words it ("Review-
+# Specific Rate for Non-Examined Companies", "Rate for Non-Selected Companies Under Review", "Separate Rate
+# Companies", "Companies Receiving a Separate Rate", "Producers Supplying the Non-Individually-Examined ...").
+NON_SELECTED = re.compile(r"(?i)non-?selected|non-?(?:individually[- ])?examined|not selected for individual|"
+                          r"not individually examined|^review[- ]specific|^(?:the )?separate[- ]rates? "
+                          r"(?:companies|applicable|for|respondents)|^companies receiving a separate rate|"
+                          r"^producers supplying the non")
 NON_SELECTED_LABEL = "Companies not selected for individual examination (listed in the notice)"
 DEPOSIT_ALL_OTHERS = re.compile(r"(?i)all[- ]others? rate[^.;]{0,120}?(\d{1,3}(?:\.\d+)?) percent|"
                                 r"(\d{1,3}(?:\.\d+)?) percent[^.;]{0,80}?all[- ]others? rate")
@@ -245,14 +315,27 @@ def _layout(head_text):
     return bool(re.search(r"(?i)\bcountry\b", head_text)), two, first
 
 
-def rows_of(table):
+def _place_line(line, places):
+    """(country, the line with the country blanked out) when a line starts with a country of the notice: printed
+    alone ("Brazil......", "Korea:"), or before the first company ("Korea....  Hyundai HYSCO....", "Korea: Huvis
+    Corporation"). (None, line) otherwise."""
+    if places is None:
+        return None, line
+    found = re.match(r"(?i)\s*(%s)(?:\s*:\s*|\.{3,}\s*|\s*$)" % places.pattern.replace("(?i)", "", 1), line)
+    if not found:
+        return None, line
+    return found.group(1), " " * found.end() + line[found.end():]
+
+
+def rows_of(table, places=None):
     """[{exporter, producer, rate, unit, kind, section}] of one stored table.
 
     kind is 'company', 'all others', 'country-wide' or 'non-selected'. A row of a table with one column of
     names ('Exporter/producer', 'Company') has the company as exporter and no producer: the rate is the
     company's whether it made or sold the goods. A table with an exporter column and a producer column (as
     in reviews of goods from China) gives the rate of that pair only. section is the country a row is
-    printed under, in notices that cover several countries ('' otherwise).
+    printed under, in notices that cover several countries ('' otherwise). places: a pattern of the country
+    names of the notice, so that a line naming one starts its section.
     """
     head_text, _, body_text = table.partition("\n" + "-" * 20 + "\n")
     text = " ".join(head_text.split())
@@ -273,6 +356,11 @@ def rows_of(table):
     cuts = _boundaries(names, int(country_column) + int(two))
     records, current, section = [], None, ""
     for line, left, ruled in zip(lines, names, after_rule):
+        place, left = _place_line(left, None if country_column else places)
+        if place:
+            section, current = _clean(place), None
+            if not left.strip():
+                continue
         figures = _figures(line)
         centred = ruled and not figures and len(left) - len(left.lstrip()) >= 10 and len(left.strip()) <= 40
         if centred or not figures and re.fullmatch(r"\s*[A-Z][\w ,.'()\[\]-]{1,60}:\s*", left):
@@ -317,7 +405,7 @@ def rows_of(table):
         elif COUNTRY_WIDE.match(exporter):
             kind = "country-wide"
             exporter, producer = "%s-wide entity" % COUNTRY_WIDE.match(exporter).group(1).strip(), ""
-        elif NON_SELECTED.match(exporter):
+        elif NON_SELECTED.search(exporter):
             # Notices word it differently; the companies themselves are listed in an appendix of each notice.
             kind, exporter, producer = "non-selected", NON_SELECTED_LABEL, ""
         out.append({"exporter": exporter, "producer": producer, "rate": rate,
@@ -328,8 +416,17 @@ def rows_of(table):
 
 # How the notices name the countries ITA's case list names differently.
 COUNTRY_WORDS = {"People's Republic of China": "China|PRC|People's Republic", "South Korea": "Korea", "Russian Federation": "Russia",
-                 "Turkey": r"T(?:urkey|\[uuml\]rkiye|ürkiye)", "Vietnam": "Viet ?nam", "Burma": "Burma|Myanmar",
+                 "Turkey": r"T(?:urkey|\[uuml\]rkiye|ürkiye|urkiye)", "Vietnam": "Viet ?nam", "Burma": "Burma|Myanmar",
                  "Czech Republic": "Czech"}
+
+
+def _words(country):
+    return COUNTRY_WORDS.get(country, re.escape(country))
+
+
+def places_of(countries):
+    """A pattern that finds any of these countries (ITA's names) as the notices print them."""
+    return re.compile(r"(?i)\b(?:%s)\b" % "|".join(sorted({_words(c) for c in countries}, key=len, reverse=True)))
 
 
 def all_others(deposits):
@@ -346,20 +443,48 @@ def all_others(deposits):
     return None
 
 
-def _rows_for(entry, case_number, country, cases):
+def _is_countervailing(head):
+    """A countervailing duty table heads its column 'subsidy rate'. An antidumping table names a dumping margin,
+    even when its cash deposit column is 'adjusted for subsidy offsets'."""
+    return bool(re.search(r"(?i)subsid", head)) and not re.search(r"(?i)dumping|margin", head)
+
+
+def _rows_for(entry, case_number, country, cases, places, heads_tell):
     """The rows of one table that belong to this case. In a notice that names several cases, a table is
     the case's by the kind of duty its head names (when the notice has both kinds), and a row by the
-    country it is printed under, or failing that the country named just above the table."""
-    rows = rows_of(entry["table"])
-    head = entry["table"].partition("\n" + "-" * 20)[0]
-    if len({c[0] for c in cases}) > 1 and bool(re.search(r"(?i)subsid", head)) != (case_number[0] == "C"):
+    country it is printed under; failing that, a table by the country its head names ("Exporter/Producer
+    from Brazil", when no two tables of the notice name the same one), or by the last country named in the
+    text above it (a heading "Taiwan", or "For the PRC, ...")."""
+    rows = rows_of(entry["table"], places)
+    head = " ".join(entry["table"].partition("\n" + "-" * 20)[0].split())
+    if len({c[0] for c in cases}) > 1 and _is_countervailing(head) != (case_number[0] == "C"):
         return []
-    if len({c[2:5] for c in cases}) == 1:                        # one country: A-821 and C-821 are both Russia
+    if len({c[2:5] for c in cases if c[0] == case_number[0]}) == 1:   # one country for this kind of duty
         return rows
-    words = re.compile(r"(?i)\b(?:%s)\b" % COUNTRY_WORDS.get(country, re.escape(country)))
+    words = re.compile(r"(?i)\b(?:%s)\b" % _words(country))
     if any(r["section"] for r in rows):
         return [r for r in rows if words.search(r["section"])]
-    return rows if words.search(entry["above"]) else []
+    if heads_tell and places.search(head):
+        return rows if words.search(head) else []
+    named = places.findall(_letters(entry["above"]))
+    return rows if named and words.fullmatch(named[-1]) else []
+
+
+SUSPENDED = re.compile(r"(?i)agreement suspending|suspension agreement")
+
+
+def _gap_reason(case_number, documents, country):
+    """Why no rate was read for a case whose stored notices were all looked at."""
+    if not documents:
+        return "no stored review result or order notice names the case"
+    if any(SUSPENDED.search(d["title"]) for d in documents):
+        return ("the order is suspended by an agreement; its stored notices set no cash deposit rates by company "
+                "and state no all-others rate")
+    if not any(d["tables"] for d in documents):
+        return ("no stored review result or order notice prints a rate table, and none states an all-others rate "
+                "in its cash deposit section")
+    return ("the stored notices print rate tables, but no row of them could be tied to %s (a notice covering "
+            "several countries that does not say which rows are whose, or a table laid out differently)" % country)
 
 
 def parse(documents, countries):
@@ -372,15 +497,20 @@ def parse(documents, countries):
     producer, rate, unit, kind}. gaps: [{case_number, reason}] of the cases with no rate read.
     """
     notices, rates = [], []
+    places = places_of(set(countries.values()))
     for document in documents:
         named = [c for c in document["cases"] if c in countries]
         segment = segment_of(document["title"])
         _, start, end = period(document["period"])
+        heads = [tuple(m.casefold() for m in places.findall(e["table"].partition("\n" + "-" * 20)[0]))
+                 for e in document["tables"]]
+        heads = [h for h in heads if h]
+        heads_tell = len(set(heads)) == len(heads)
         for case_number in named:
-            words = re.compile(r"(?i)\b(?:%s)\b" % COUNTRY_WORDS.get(countries[case_number],
-                                                                     re.escape(countries[case_number])))
+            words = re.compile(r"(?i)\b(?:%s)\b" % _words(countries[case_number]))
             rows = [row for entry in document["tables"]
-                    for row in _rows_for(entry, case_number, countries[case_number], document["cases"])
+                    for row in _rows_for(entry, case_number, countries[case_number], document["cases"], places,
+                                         heads_tell)
                     # a country-wide rate of another country shows a table read for the wrong case
                     if row["kind"] != "country-wide" or words.search(row["exporter"])]
             others = next(((r["rate"], r["unit"], "all-others rate" if r["kind"] == "all others" else r["exporter"])
@@ -403,9 +533,38 @@ def parse(documents, countries):
                     seen.add(key)
                     rates.append(dict(row, case_number=case_number, document_number=document["document_number"]))
     read = {n["case_number"] for n in notices}
-    gaps = [{"case_number": c, "reason": "no stored review result or order notice prints a rate table or an "
-             "all-others rate that could be read"} for c in sorted(countries) if c not in read]
+    gaps = [{"case_number": c, "reason": _gap_reason(c, [d for d in documents if c in d["cases"]], countries[c])}
+            for c in sorted(countries) if c not in read]
     return notices, rates, gaps
+
+
+def appendix_companies(documents, notices):
+    """[{case_number, document_number, position, company, listed_as, heading}]: the companies each notice's
+    appendix lists as not selected for individual examination. position is the item's number as printed;
+    listed_as the item; company each name in it, since an item may give one entity several names
+    ("Canadian Forest Products, Ltd.; Canfor Corporation; Canfor Wood Products Marketing"), and a broker may
+    know it by any. Only for the case and notice pairs in notices (from `parse`), and only from a notice of one
+    country, so that a name is never put under the wrong order. The rate those companies pay is the notice's
+    own row for the companies not selected (kind 'non-selected'); the query joins the two."""
+    by_number = {d["document_number"]: d for d in documents}
+    out = []
+    for notice in notices:
+        document = by_number.get(notice["document_number"])
+        if not document or len({c[2:5] for c in document["cases"]}) > 1:
+            continue
+        position = 0
+        for listed in document.get("appendix", []):
+            for item in appendix_names(listed["text"]):
+                position += 1
+                keys = set()
+                for name in [n.strip() for n in item.split(";") if n.strip()]:
+                    key = company_key(name)
+                    if key and key not in keys:
+                        keys.add(key)
+                        out.append({"case_number": notice["case_number"], "document_number": notice["document_number"],
+                                    "position": position, "company": name, "company_key": key, "listed_as": item,
+                                    "heading": listed["heading"]})
+    return out
 
 
 def fetch(case_numbers, cache, log=print, **kwargs):
