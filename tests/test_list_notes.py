@@ -98,6 +98,8 @@ PRINTED = {
     "31j": 3,     # (1) to (3), tungsten of heading 8101
     "43c": 16,    # (1) 6 codes in two rows (4 and 2), (2) 4 in one row, (3) 6 in two rows (4 and 2)
     "43d": 6,     # (4) the same 6 codes of 8806 as (3): drones without thermal imaging
+    "43e": 16,    # (d) prints no code: the 16 distinct codes of subdivision (c), for the UK's certified drones
+    "43f": 16,    # (d) the same 16, for the certified drones of the EU, Japan, Korea, Switzerland, Liechtenstein, Taiwan
     "31k": 3,     # 8716.39.0090, 8716.90.30, 8716.90.50, in the sentence of (k)(i)
     "31l": 1,     # 8426.19.00, in the sentence of (l)(i)
     "38j": 94,    # no code printed: chapters 1 to 97 but "chapters 72, 73 or 76"
@@ -128,7 +130,7 @@ def test_numbered_rows_and_codes_named_in_a_sentence_are_read_as_written():
 
 def test_the_conditions_are_the_notes_own_sentences():
     found = list_notes.conditions(STORED)
-    assert sorted(found) == ["33b", "37f", "38b", "38i", "39b", "40c", "43c", "43d"]
+    assert sorted(found) == ["33b", "37f", "38b", "38i", "39b", "40c", "43c", "43d", "43e", "43f"]
     assert found["39b"].startswith("To be included within the definition of semiconductor articles, the imported "
                                    "products must be a logic integrated circuit")
     assert "total processing performance greater than 14,000 and less than 17,500" in found["39b"]
@@ -170,7 +172,7 @@ def test_the_drone_lists_are_read_with_the_kind_of_drone_of_each_code():
 
 def test_note_43_makes_its_headings_mutually_exclusive():
     alone = list_notes.exclusive(STORED)
-    assert sorted(alone) == ["43c", "43d"]
+    assert sorted(alone) == ["43c", "43d", "43e", "43f"]
     assert "9903.08.22" in alone["43c"] and "9903.08.21" not in alone["43c"]
     assert alone["43d"] == ["9903.08.21", "9903.08.23", "9903.08.24", "9903.08.25", "9903.08.26"]
     assert "These headings are mutually exclusive" in list_notes.conditions(STORED)["43c"]
@@ -178,7 +180,7 @@ def test_note_43_makes_its_headings_mutually_exclusive():
 
 def test_the_lists_given_by_a_condition_carry_the_sentence_to_state_and_what_they_leave_out():
     said = list_notes.statements(STORED)
-    assert sorted(said) == ["31k", "31l", "38j"]
+    assert sorted(said) == ["31k", "31l", "38j", "43e", "43f"]
     assert said["38j"] == ("(j) Heading 9903.74.09 applies to parts of medium- and heavy-duty vehicles when certified "
                            "by the importer of record that such parts will be used for medium- or heavy-duty vehicle "
                            "production or repair activity in the United States.")
@@ -186,7 +188,8 @@ def test_the_lists_given_by_a_condition_carry_the_sentence_to_state_and_what_the
                                 "8716.90.50.")
     assert "(2) products of countries other than China that contain components" in said["31l"]
     # Note 38(j)(ii) and (iii): not the codes of note 38(i) (9903.74.08) nor of note 33(g) (9903.94.05).
-    assert list_notes.excludes(STORED) == {"38j": ["9903.74.08", "9903.94.05"], "31k": [], "31l": []}
+    assert list_notes.excludes(STORED) == {"38j": ["9903.74.08", "9903.94.05"], "31k": [], "31l": [], "43e": [],
+                                           "43f": []}
     chapters = [r["entry"] for r in list_notes.parse(STORED) if r["list_key"] == "38j"]
     assert chapters[:3] == ["01", "02", "03"] and chapters[-1] == "97"
     assert not {"72", "73", "76"} & set(chapters) and {"71", "74", "75", "77"} <= set(chapters)
@@ -195,8 +198,8 @@ def test_the_lists_given_by_a_condition_carry_the_sentence_to_state_and_what_the
 def test_the_stored_lists_csv_carries_the_new_columns():
     with (DATA / "hts" / "lists.csv").open(newline="", encoding="utf-8") as handle:
         lists = {r["list_key"]: r for r in csv.DictReader(handle)}
-    assert len(lists) == 29
-    assert {key for key, r in lists.items() if r["statement"]} == {"31k", "31l", "38j"}
+    assert len(lists) == 31
+    assert {key for key, r in lists.items() if r["statement"]} == {"31k", "31l", "38j", "43e", "43f"}
     assert lists["38j"]["excludes"].split() == ["9903.74.08", "9903.94.05"]
     assert "9903.08.22" in lists["43c"]["exclusive_with"].split()
     assert sum(1 for key in lists if not lists[key]["statement"]) == 26

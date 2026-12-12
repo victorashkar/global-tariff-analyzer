@@ -265,7 +265,7 @@ def refresh_lists(full, release):
     write_csv(DATA / "hts" / "list_codes.csv", [{k: r[k] for k in LIST_CODE_FIELDS} for r in rows], LIST_CODE_FIELDS)
     record("lists", source="USITC Harmonized Tariff Schedule, %s, chapter 99, code lists of US notes 16(c), 20(b), "
                            "(d), (f) and (s), 31(b) to (l), 33(b) and (g), 37(b), (d) and (f), 38(b), (c), (i) and "
-                           "(j), 39(b), 40(c) and 43(c)" % release["description"],
+                           "(j), 39(b), 40(c) and 43(c) and (d)" % release["description"],
            url=notes.PDF_URL, files=["data/hts/notes_lists.txt", "data/hts/lists.csv", "data/hts/list_codes.csv"], records=len(rows),
            release=release, licence="US government work")
 
