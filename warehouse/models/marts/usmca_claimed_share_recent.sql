@@ -58,14 +58,17 @@ codes as (
     group by w.window_name, w.weighting, m.partner, m.hs6
 ),
 
+-- The codes added up by scope and group. A scope keeps most codes of 842,555 rows per window, so the sums are taken
+-- in decimal(38, 6): exact, so the same in any order, without the sort an ordered floating-point sum needs (which
+-- ran the 2,500 MB DuckDB of docker compose out of memory). Each term is rounded to a millionth of a dollar first.
 grouped as (
     select
         c.window_name, c.weighting, s.partner, s.scope, s.list_key, s.what, g.product_group, g.first_chapter,
-        {{ ordered_sum('c.imports_usd * s.kept', 'c.hs6') }} as imports_usd,
-        {{ ordered_sum('c.claimed_usd * s.kept', 'c.hs6') }} as claimed_usd,
-        {{ ordered_sum('c.claimed_dutiable_usd * s.kept', 'c.hs6') }} as claimed_dutiable_usd,
-        {{ ordered_sum('c.program_free_usd * s.kept', 'c.hs6') }} as program_free_usd,
-        {{ ordered_sum('c.dutiable_usd * s.kept', 'c.hs6') }} as dutiable_usd
+        sum(cast(c.imports_usd * s.kept as decimal(38, 6))) as imports_usd,
+        sum(cast(c.claimed_usd * s.kept as decimal(38, 6))) as claimed_usd,
+        sum(cast(c.claimed_dutiable_usd * s.kept as decimal(38, 6))) as claimed_dutiable_usd,
+        sum(cast(c.program_free_usd * s.kept as decimal(38, 6))) as program_free_usd,
+        sum(cast(c.dutiable_usd * s.kept as decimal(38, 6))) as dutiable_usd
     from codes as c
     join {{ ref('int_usmca_scopes') }} as s on s.partner = c.partner and s.hs6 = c.hs6
     join {{ ref('wits_groups') }} as g on substr(c.hs6, 1, 2) between g.first_chapter and g.last_chapter
@@ -101,13 +104,13 @@ select
         || lpad(cast(mod(p.last_month, 100) as varchar), 2, '0') as months,
     p.months_taken,
     g.partner, g.scope, g.list_key, g.what, g.product_group,
-    round(g.imports_usd, 2) as imports_usd,
-    round(g.claimed_usd, 2) as claimed_usd,
-    round(g.claimed_dutiable_usd, 2) as claimed_dutiable_usd,
-    round(g.program_free_usd, 2) as program_free_usd,
-    round(g.dutiable_usd, 2) as dutiable_usd,
-    round(case when g.imports_usd > 0 then g.claimed_usd / g.imports_usd end, 9) as claimed_share,
-    round(case when g.imports_usd > 0 then g.program_free_usd / g.imports_usd end, 9) as program_free_share,
+    round(cast(g.imports_usd as double), 2) as imports_usd,
+    round(cast(g.claimed_usd as double), 2) as claimed_usd,
+    round(cast(g.claimed_dutiable_usd as double), 2) as claimed_dutiable_usd,
+    round(cast(g.program_free_usd as double), 2) as program_free_usd,
+    round(cast(g.dutiable_usd as double), 2) as dutiable_usd,
+    round(case when g.imports_usd > 0 then cast(g.claimed_usd as double) / cast(g.imports_usd as double) end, 9) as claimed_share,
+    round(case when g.imports_usd > 0 then cast(g.program_free_usd as double) / cast(g.imports_usd as double) end, 9) as program_free_share,
     round(r.min_month_share, 9) as min_month_share,
     round(r.max_month_share, 9) as max_month_share,
     round(r.latest_month_share, 9) as latest_month_share
@@ -117,5 +120,5 @@ left join monthly_range as r
   on r.window_name = g.window_name and r.partner = g.partner and r.scope = g.scope
  and r.product_group = g.product_group
 cross join as_of as a
-where round(g.imports_usd, 2) > 0
+where round(cast(g.imports_usd as double), 2) > 0
 order by g.partner, g.scope, g.first_chapter, g.window_name

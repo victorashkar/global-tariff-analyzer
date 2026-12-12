@@ -1,3 +1,4 @@
+{{ config(materialized='table') }}
 -- The trade each scope of the USMCA claimed share is measured on: for Canada and Mexico, every 6-digit code of
 -- their Census imports in chapters 1 to 97 and the part of its dollars a scope keeps (kept, 0 to 1). The marts
 -- usmca_claimed_share (every month pooled) and usmca_claimed_share_recent (by window of months) both take their
@@ -12,7 +13,7 @@
 --
 -- The pairs are those list_pair_overlap gives: two live list headings that need no statement and both reach the
 -- partner. A scenario with two lists charges the country-wide duty, and so its USMCA condition, on the trade
--- neither list takes.
+-- neither list takes. A table, not a view: two marts read its 842,555 rows.
 with codes as (
     select distinct partner, hs6
     from {{ ref('usmca_claims_monthly') }}
