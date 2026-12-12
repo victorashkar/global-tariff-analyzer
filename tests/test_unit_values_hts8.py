@@ -160,15 +160,19 @@ def test_the_reader_adds_up_districts_and_programs_to_the_stored_10_digit_rows(t
 
 
 def test_the_stored_file_covers_the_partners_with_trade_by_code_that_sold_such_goods():
-    """Of the 145 partners with a Comtrade file, 16 have no row: Census has no country code for the Aland Islands
-    (ALA), and the other 15 have one (COUNTRY.TXT of the December 2025 file: Antigua and Barbuda 2484, Bhutan 5682,
-    Iran 5070, Seychelles 7800, ...) but sold the US none of the 1,236 subheadings at a rate per unit in 2025."""
+    """Of the 168 partners with a Comtrade file, 35 have no row. Census has no country code for eight of them: the
+    Aland Islands (ALA), Antarctica, St Barthelemy, Western Sahara, Guernsey, the Isle of Man, Jersey and St Martin,
+    whose Comtrade files are the header alone. The other 27 have one (COUNTRY.TXT of the December 2025 file: Antigua
+    and Barbuda 2484, Bhutan 5682, Iran 5070, Seychelles 7800, Liechtenstein 4411, Guam 9350, Niue 6144, ...) but
+    sold the US none of the 1,236 subheadings at a rate per unit in 2025."""
     from tariffatlas.spark import partner_files
     partners = {p.stem for p in partner_files(DATA / "comtrade" / "partners")}
     stored = stored_rows()
     assert len(stored) == 21431 and {r["year"] for r in stored} == {"2025"}
-    assert len(partners) == 145 and partners - {r["partner"] for r in stored} == {
-        "ALA", "ATF", "ATG", "BTN", "CAF", "COM", "ERI", "IRN", "KIR", "MDV", "MRT", "MSR", "PLW", "SLB", "STP", "SYC"}
+    assert len(partners) == 168 and partners - {r["partner"] for r in stored} == {
+        "ALA", "ASM", "ATA", "ATF", "ATG", "BLM", "BTN", "CAF", "COK", "COM", "ERI", "ESH", "GGY", "GNB", "GUM", "HMD",
+        "IMN", "IOT", "IRN", "JEY", "KIR", "LIE", "MAF", "MDV", "MNP", "MRT", "MSR", "NFK", "NIU", "PLW", "PRK", "SLB",
+        "STP", "SYC", "VAT"}
     assert "ALAND ISLANDS" not in census.CENSUS_NAMES and census.CENSUS_NAMES["CENTRAL AFRICAN REPUBLIC"] == "CAF"
 
 
@@ -293,8 +297,9 @@ def stored(spark, store):  # noqa: F811
 
 def test_the_spark_job_and_the_sql_query_give_the_same_aves_on_every_line(stored, store):
     partners = sorted({r.partner for r in stored})
-    # 144 partners with trade by code, less Eritrea and Kiribati: every code they sold is Free or a plain percentage.
-    assert len(partners) == 142 and not {"ERI", "KIR"} & set(partners)
+    # 154 partners with trade by code, less eight: every code Eritrea, Guinea-Bissau, Heard and McDonald Islands, the
+    # British Indian Ocean Territory, Kiribati, Norfolk Island, Niue and the Holy See sold is Free or a plain percentage.
+    assert len(partners) == 146 and not {"ERI", "GNB", "HMD", "IOT", "KIR", "NFK", "NIU", "VAT"} & set(partners)
     converted = 0
     for partner in partners:
         spark_rows = {r.subheading.replace(".", ""): r for r in stored if r.partner == partner}
@@ -306,7 +311,7 @@ def test_the_spark_job_and_the_sql_query_give_the_same_aves_on_every_line(stored
             if r.ave is not None:
                 assert abs(r.ave - other) < 0.01, (partner, code)
                 converted += 1
-    assert converted == sum(1 for r in stored if r.ave is not None) == 10049
+    assert converted == sum(1 for r in stored if r.ave is not None) == 10051
 
 
 # -- The committed files ------------------------------------------------------
@@ -349,7 +354,7 @@ def test_the_entry_point_runs_as_a_plain_script_in_local_mode(tmp_path):
     done = subprocess.run([sys.executable, str(ROOT / "spark" / "jobs" / "unit_values_hts8.py"), "--base",
                            str(tmp_path)], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=600)
     assert done.returncode == 0, done.stderr[-2000:]
-    assert "10049 with an AVE from Census's 10-digit quantities" in done.stdout
+    assert "10051 with an AVE from Census's 10-digit quantities" in done.stdout
     for name in ("unit_values_hts8.csv", "ordinary_rates.csv"):
         assert filecmp.cmp(tmp_path / "comtrade" / name, DATA / "comtrade" / name, shallow=False), name
 

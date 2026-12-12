@@ -151,7 +151,7 @@ def test_the_spark_job_and_the_sql_query_agree_to_a_hundredth_of_a_point(stored,
     points of each other."""
     averages, _ = stored
     partners = sorted({r.partner for r in averages})
-    assert len(partners) == 144 and "TWN" in partners
+    assert len(partners) == 154 and "TWN" in partners
     for partner in partners:
         spark = [r for r in averages if r.partner == partner]
         sqlite = store.book.ordinary_rates(partner, spark[0].year)

@@ -286,6 +286,10 @@ ALB,2023,Metals,8211.94.50,1¢ each + 5.4%,3843.00
 ALB,2023,Miscellaneous,9614.00.25,0.4¢ each + 3.2%,21816.17
 ALB,2023,Miscellaneous,9614.00.28,0.3¢ each + 3.2%,21816.17
 ALB,2023,Miscellaneous,9614.00.98,0.5¢ each + 3%,21816.17
+AND,2023,Food Products,1604.14.40,1.1¢/kg,1017.43
+AND,2023,Textiles and Clothing,6202.20.11,41¢/kg + 16.3%,77.20
+AND,2023,Textiles and Clothing,6202.20.29,36¢/kg + 16.3%,77.20
+AND,2023,Textiles and Clothing,6202.20.40,36¢/kg + 16.3%,77.20
 ARE,2023,Animal,0409.00.00,1.9¢/kg,592519.00
 ARE,2023,Animal,0402.21.02,3.3¢/kg,57532.44
 ARE,2023,Animal,0402.21.05,3.3¢/kg,57532.44
@@ -7577,6 +7581,13 @@ COG,2023,Miscellaneous,9102.29.45,"93¢ each + 4.8% on the case + 11.2% on the s
 COG,2023,Miscellaneous,9102.29.50,"93¢ each + 4.8% on the case + 2.2% on the strap, band or bracelet",178.38
 COG,2023,Miscellaneous,9102.29.55,"$1.55 each + 4.2% on the case + 9.9% on the strap, band or bracelet",178.38
 COG,2023,Miscellaneous,9102.29.60,"$1.75 each + 4.8% on the case + 2.2% on the strap, band or bracelet",178.38
+COK,2023,Food Products,2204.21.20,19.8¢/liter,8389.60
+COK,2023,Food Products,2204.21.30,6.3¢/liter,8389.60
+COK,2023,Food Products,2204.21.50,6.3¢/liter,8389.60
+COK,2023,Food Products,2204.21.60,5.3¢/liter,8389.60
+COK,2023,Food Products,2204.21.80,16.9¢/liter,8389.60
+COK,2023,Textiles and Clothing,6205.30.15,49.6¢/kg + 19.7%,344.33
+COK,2023,Textiles and Clothing,6205.30.20,29.1¢/kg + 25.9%,344.33
 COL,2023,Animal,0406.10.08,$1.509/kg,140376.48
 COL,2023,Animal,0406.10.18,$2.269/kg,140376.48
 COL,2023,Animal,0406.10.28,$1.227/kg,140376.48
@@ -8428,6 +8439,44 @@ CRI,2023,Miscellaneous,9603.29.40,0.2¢ each + 7%,16106.00
 CRI,2023,Miscellaneous,9603.29.80,0.3¢ each + 3.6%,16106.00
 CRI,2023,Miscellaneous,9620.00.15,The rate applicable to the article of which it is an accessory,7279.90
 CRI,2023,Miscellaneous,9620.00.30,The rate applicable to the article of which it is an accessory,7279.90
+CYM,2023,Vegetable,1209.30.00,1¢/kg,128129.00
+CYM,2023,Vegetable,1209.91.10,5.9¢/kg,29654.83
+CYM,2023,Vegetable,1209.91.50,0.68¢/kg,29654.83
+CYM,2023,Vegetable,1209.91.80,1.5¢/kg,29654.83
+CYM,2023,Food Products,2208.40.20,23.7¢/pf.liter,6750.00
+CYM,2023,Food Products,2208.40.60,23.7¢/pf.liter,6750.00
+CYM,2023,Food Products,2402.10.30,$1.89/kg + 4.7%,6412.00
+CYM,2023,Food Products,2402.10.60,57¢/kg + 1.4%,6412.00
+CYM,2023,Food Products,2402.10.80,57¢/kg + 1.4%,6412.00
+CYM,2023,Footwear,6505.00.08,13.5¢/kg + 6.3% + 1.9¢/article,40.00
+CYM,2023,Footwear,6505.00.30,25.4¢/kg + 7.7%,40.00
+CYM,2023,Footwear,6505.00.40,31¢/kg + 7.9%,40.00
+CYM,2023,Footwear,6505.00.60,20¢/kg + 7%,40.00
+CYM,2023,Footwear,6505.00.80,18.7¢/kg + 6.8%,40.00
+CYM,2023,Footwear,6505.00.90,20.7¢/kg + 7.5%,40.00
+CYM,2023,Footwear,6402.99.16,90¢/pr. + 37.5%,22.05
+CYM,2023,Footwear,6402.99.19,90¢/pr. + 20%,22.05
+CYM,2023,Footwear,6402.99.79,90¢/pr. + 37.5%,22.05
+CYM,2023,Footwear,6402.99.80,90¢/pr. + 20%,22.05
+CYM,2023,Miscellaneous,9102.21.10,"75¢ each + 6% on the case + 14% on the strap, band or bracelet",5441.67
+CYM,2023,Miscellaneous,9102.21.25,"75¢ each + 6% on the case + 2.8% on the strap, band or bracelet",5441.67
+CYM,2023,Miscellaneous,9102.21.30,"$1.75 each + 4.8% on the case + 11.2% on the strap, band or bracelet",5441.67
+CYM,2023,Miscellaneous,9102.21.50,"$1.75 each + 4.8% on the case + 2.2% on the strap, band or bracelet",5441.67
+CYM,2023,Miscellaneous,9102.21.70,"$1.53 each + 4.2% on the case + 9.8% on the strap, band or bracelet",5441.67
+CYM,2023,Miscellaneous,9102.21.90,"$1.53 each + 4.2% on the case + 2% on the strap, band or bracelet",5441.67
+CYM,2023,Miscellaneous,9028.10.00,16¢ each + 2.5%,3075.00
+CYM,2023,Miscellaneous,9102.29.04,40¢ each + 6% on the case,408.46
+CYM,2023,Miscellaneous,9102.29.10,"40¢ each + 6% on the case + 2.8% on the strap, band or bracelet",408.46
+CYM,2023,Miscellaneous,9102.29.15,"58¢ each + 4.6% on the case + 10.6% on the strap, band or bracelet",408.46
+CYM,2023,Miscellaneous,9102.29.20,"56¢ each + 4.4% on the case + 2% on the strap, band or bracelet",408.46
+CYM,2023,Miscellaneous,9102.29.25,"$2.19 each + 4.8% on the case + 11.2% on the strap, band or bracelet",408.46
+CYM,2023,Miscellaneous,9102.29.30,"$2.19 each + 4.8% on the case + 2.2% on the strap, band or bracelet",408.46
+CYM,2023,Miscellaneous,9102.29.35,"$1.61 each + 4.2% on the case + 9.8% on the strap, band or bracelet",408.46
+CYM,2023,Miscellaneous,9102.29.40,"$1.83 each + 4.8% on the case + 2.2% on the strap, band or bracelet",408.46
+CYM,2023,Miscellaneous,9102.29.45,"93¢ each + 4.8% on the case + 11.2% on the strap, band or bracelet",408.46
+CYM,2023,Miscellaneous,9102.29.50,"93¢ each + 4.8% on the case + 2.2% on the strap, band or bracelet",408.46
+CYM,2023,Miscellaneous,9102.29.55,"$1.55 each + 4.2% on the case + 9.9% on the strap, band or bracelet",408.46
+CYM,2023,Miscellaneous,9102.29.60,"$1.75 each + 4.8% on the case + 2.2% on the strap, band or bracelet",408.46
 CZE,2023,Animal,0407.19.00,2.8¢/doz.,73399.00
 CZE,2023,Animal,0407.11.00,2.8¢/doz.,58996.00
 CZE,2023,Animal,0405.10.05,12.3¢/kg,50629.33
@@ -26450,6 +26499,12 @@ NPL,2023,Metals,8211.92.90,0.4¢ each + 6.1%,2098.00
 NPL,2023,Miscellaneous,9614.00.25,0.4¢ each + 3.2%,81332.67
 NPL,2023,Miscellaneous,9614.00.28,0.3¢ each + 3.2%,81332.67
 NPL,2023,Miscellaneous,9614.00.98,0.5¢ each + 3%,81332.67
+NRU,2023,Hides and Skins,4202.32.10,12.1¢/kg + 4.6%,839.25
+NRU,2023,Textiles and Clothing,6204.33.40,46.3¢/kg + 21%,201.75
+NRU,2023,Footwear,6504.00.60,94¢/doz. + 4.6%,152.67
+NRU,2023,Footwear,6404.19.79,90¢/pr. + 37.5%,14.45
+NRU,2023,Footwear,6404.19.89,90¢/pr. + 20%,14.45
+NRU,2023,Metals,8215.20.00,The rate of duty applicable to that article in the set subject to the highest rate of duty,21078.00
 NZL,2023,Animal,0202.30.06,4.4¢/kg,132186618.29
 NZL,2023,Animal,0202.30.50,4.4¢/kg,132186618.29
 NZL,2023,Animal,0204.42.20,0.7¢/kg,110818073.00

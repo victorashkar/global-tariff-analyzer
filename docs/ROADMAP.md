@@ -88,7 +88,7 @@ by 10-digit number with both quantities and their units under the 1,236 subheadi
 December file); a fourth Spark job, `tariffatlas/spark/unit_values_hts8.py`, adds them up to each subheading and gives
 it its own unit value and AVE, rates per barrel, per proof liter and of two amounts included (barrels also from
 liters; kilograms and liters without a stated density or strength are listed with that reason), and adds four columns
-of averages to `ordinary_rates.csv`. `unit_values_hts8.sql` agrees within 0.01 points on all 10,049 AVEs; three Mexican
+of averages to `ordinary_rates.csv`. `unit_values_hts8.sql` agrees within 0.01 points on all 10,051 AVEs; three Mexican
 subheadings are worked by hand from the Census quantities; the task is the fourth of the Databricks bundle and of the
 Terraform job, with its dependency and parameters tested; the country page shows both levels.
 CBP's fees on barges, bulk carriers and private craft, and the exemptions of each arrival fee: the barge or bulk

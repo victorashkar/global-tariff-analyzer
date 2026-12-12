@@ -286,6 +286,10 @@ ALB,2023,Metals,8211.94.50,1¢ each + 5.4%,3843.00,7686.00,each,,,0.01,,,2,,the 
 ALB,2023,Miscellaneous,9614.00.25,0.4¢ each + 3.2%,21816.17,130897.00,each,,,0.004,,,6,,the rate is per item but Comtrade reports this code in kg (unit code 8)
 ALB,2023,Miscellaneous,9614.00.28,0.3¢ each + 3.2%,21816.17,130897.00,each,,,0.003,,,6,,the rate is per item but Comtrade reports this code in kg (unit code 8)
 ALB,2023,Miscellaneous,9614.00.98,0.5¢ each + 3%,21816.17,130897.00,each,,,0.005,,,6,,the rate is per item but Comtrade reports this code in kg (unit code 8)
+AND,2023,Food Products,1604.14.40,1.1¢/kg,1017.43,7122.00,kg,449.000,15.861915,0.011,0,0.069348,7,yes,
+AND,2023,Textiles and Clothing,6202.20.11,41¢/kg + 16.3%,77.20,386.00,kg,1.000,386.000000,0.41,16.3,16.406218,5,yes,
+AND,2023,Textiles and Clothing,6202.20.29,36¢/kg + 16.3%,77.20,386.00,kg,1.000,386.000000,0.36,16.3,16.393264,5,yes,
+AND,2023,Textiles and Clothing,6202.20.40,36¢/kg + 16.3%,77.20,386.00,kg,1.000,386.000000,0.36,16.3,16.393264,5,yes,
 ARE,2023,Animal,0409.00.00,1.9¢/kg,592519.00,592519.00,kg,200519.000,2.954927,0.019,0,0.642994,1,no,
 ARE,2023,Animal,0402.21.02,3.3¢/kg,57532.44,517792.00,kg,5724.000,90.459818,0.033,0,0.036480,9,yes,
 ARE,2023,Animal,0402.21.05,3.3¢/kg,57532.44,517792.00,kg,5724.000,90.459818,0.033,0,0.036480,9,yes,
@@ -7577,6 +7581,13 @@ COG,2023,Miscellaneous,9102.29.45,"93¢ each + 4.8% on the case + 11.2% on the s
 COG,2023,Miscellaneous,9102.29.50,"93¢ each + 4.8% on the case + 2.2% on the strap, band or bracelet",178.38,2319.00,,,,,,,13,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
 COG,2023,Miscellaneous,9102.29.55,"$1.55 each + 4.2% on the case + 9.9% on the strap, band or bracelet",178.38,2319.00,,,,,,,13,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
 COG,2023,Miscellaneous,9102.29.60,"$1.75 each + 4.8% on the case + 2.2% on the strap, band or bracelet",178.38,2319.00,,,,,,,13,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+COK,2023,Food Products,2204.21.20,19.8¢/liter,8389.60,41948.00,liter,15080.000,2.781698,0.198,0,7.117956,5,yes,
+COK,2023,Food Products,2204.21.30,6.3¢/liter,8389.60,41948.00,liter,15080.000,2.781698,0.063,0,2.264804,5,yes,
+COK,2023,Food Products,2204.21.50,6.3¢/liter,8389.60,41948.00,liter,15080.000,2.781698,0.063,0,2.264804,5,yes,
+COK,2023,Food Products,2204.21.60,5.3¢/liter,8389.60,41948.00,liter,15080.000,2.781698,0.053,0,1.905311,5,yes,
+COK,2023,Food Products,2204.21.80,16.9¢/liter,8389.60,41948.00,liter,15080.000,2.781698,0.169,0,6.075427,5,yes,
+COK,2023,Textiles and Clothing,6205.30.15,49.6¢/kg + 19.7%,344.33,1033.00,kg,4.000,258.250000,0.496,19.7,19.892062,3,yes,
+COK,2023,Textiles and Clothing,6205.30.20,29.1¢/kg + 25.9%,344.33,1033.00,kg,4.000,258.250000,0.291,25.9,26.012682,3,yes,
 COL,2023,Animal,0406.10.08,$1.509/kg,140376.48,2947906.00,kg,265661.000,11.096495,1.509,0,13.598888,21,yes,
 COL,2023,Animal,0406.10.18,$2.269/kg,140376.48,2947906.00,kg,265661.000,11.096495,2.269,0,20.447898,21,yes,
 COL,2023,Animal,0406.10.28,$1.227/kg,140376.48,2947906.00,kg,265661.000,11.096495,1.227,0,11.057545,21,yes,
@@ -8428,6 +8439,44 @@ CRI,2023,Miscellaneous,9603.29.40,0.2¢ each + 7%,16106.00,32212.00,each,3452.00
 CRI,2023,Miscellaneous,9603.29.80,0.3¢ each + 3.6%,16106.00,32212.00,each,3452.000,9.331402,0.003,3.6,3.632150,2,yes,
 CRI,2023,Miscellaneous,9620.00.15,The rate applicable to the article of which it is an accessory,7279.90,72799.00,,,,,,,10,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
 CRI,2023,Miscellaneous,9620.00.30,The rate applicable to the article of which it is an accessory,7279.90,72799.00,,,,,,,10,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Vegetable,1209.30.00,1¢/kg,128129.00,128129.00,kg,24.000,5338.708333,0.01,0,0.000187,1,no,
+CYM,2023,Vegetable,1209.91.10,5.9¢/kg,29654.83,177929.00,kg,5338.000,33.332522,0.059,0,0.177004,6,yes,
+CYM,2023,Vegetable,1209.91.50,0.68¢/kg,29654.83,177929.00,kg,5338.000,33.332522,0.0068,0,0.020400,6,yes,
+CYM,2023,Vegetable,1209.91.80,1.5¢/kg,29654.83,177929.00,kg,5338.000,33.332522,0.015,0,0.045001,6,yes,
+CYM,2023,Food Products,2208.40.20,23.7¢/pf.liter,6750.00,27000.00,,,,,,,4,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Food Products,2208.40.60,23.7¢/pf.liter,6750.00,27000.00,,,,,,,4,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Food Products,2402.10.30,$1.89/kg + 4.7%,6412.00,19236.00,kg,185.000,103.978378,1.89,4.7,6.517686,3,yes,
+CYM,2023,Food Products,2402.10.60,57¢/kg + 1.4%,6412.00,19236.00,kg,185.000,103.978378,0.57,1.4,1.948191,3,yes,
+CYM,2023,Food Products,2402.10.80,57¢/kg + 1.4%,6412.00,19236.00,kg,185.000,103.978378,0.57,1.4,1.948191,3,yes,
+CYM,2023,Footwear,6505.00.08,13.5¢/kg + 6.3% + 1.9¢/article,40.00,520.00,,,,,,,13,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Footwear,6505.00.30,25.4¢/kg + 7.7%,40.00,520.00,kg,4.000,130.000000,0.254,7.7,7.895385,13,yes,
+CYM,2023,Footwear,6505.00.40,31¢/kg + 7.9%,40.00,520.00,kg,4.000,130.000000,0.31,7.9,8.138462,13,yes,
+CYM,2023,Footwear,6505.00.60,20¢/kg + 7%,40.00,520.00,kg,4.000,130.000000,0.2,7,7.153846,13,yes,
+CYM,2023,Footwear,6505.00.80,18.7¢/kg + 6.8%,40.00,520.00,kg,4.000,130.000000,0.187,6.8,6.943846,13,yes,
+CYM,2023,Footwear,6505.00.90,20.7¢/kg + 7.5%,40.00,520.00,kg,4.000,130.000000,0.207,7.5,7.659231,13,yes,
+CYM,2023,Footwear,6402.99.16,90¢/pr. + 37.5%,22.05,441.00,,,,,,,20,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Footwear,6402.99.19,90¢/pr. + 20%,22.05,441.00,,,,,,,20,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Footwear,6402.99.79,90¢/pr. + 37.5%,22.05,441.00,,,,,,,20,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Footwear,6402.99.80,90¢/pr. + 20%,22.05,441.00,,,,,,,20,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.21.10,"75¢ each + 6% on the case + 14% on the strap, band or bracelet",5441.67,32650.00,,,,,,,6,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.21.25,"75¢ each + 6% on the case + 2.8% on the strap, band or bracelet",5441.67,32650.00,,,,,,,6,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.21.30,"$1.75 each + 4.8% on the case + 11.2% on the strap, band or bracelet",5441.67,32650.00,,,,,,,6,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.21.50,"$1.75 each + 4.8% on the case + 2.2% on the strap, band or bracelet",5441.67,32650.00,,,,,,,6,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.21.70,"$1.53 each + 4.2% on the case + 9.8% on the strap, band or bracelet",5441.67,32650.00,,,,,,,6,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.21.90,"$1.53 each + 4.2% on the case + 2% on the strap, band or bracelet",5441.67,32650.00,,,,,,,6,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9028.10.00,16¢ each + 2.5%,3075.00,3075.00,each,1.000,3075.000000,0.16,2.5,2.505203,1,no,
+CYM,2023,Miscellaneous,9102.29.04,40¢ each + 6% on the case,408.46,5310.00,,,,,,,13,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.10,"40¢ each + 6% on the case + 2.8% on the strap, band or bracelet",408.46,5310.00,,,,,,,13,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.15,"58¢ each + 4.6% on the case + 10.6% on the strap, band or bracelet",408.46,5310.00,,,,,,,13,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.20,"56¢ each + 4.4% on the case + 2% on the strap, band or bracelet",408.46,5310.00,,,,,,,13,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.25,"$2.19 each + 4.8% on the case + 11.2% on the strap, band or bracelet",408.46,5310.00,,,,,,,13,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.30,"$2.19 each + 4.8% on the case + 2.2% on the strap, band or bracelet",408.46,5310.00,,,,,,,13,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.35,"$1.61 each + 4.2% on the case + 9.8% on the strap, band or bracelet",408.46,5310.00,,,,,,,13,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.40,"$1.83 each + 4.8% on the case + 2.2% on the strap, band or bracelet",408.46,5310.00,,,,,,,13,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.45,"93¢ each + 4.8% on the case + 11.2% on the strap, band or bracelet",408.46,5310.00,,,,,,,13,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.50,"93¢ each + 4.8% on the case + 2.2% on the strap, band or bracelet",408.46,5310.00,,,,,,,13,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.55,"$1.55 each + 4.2% on the case + 9.9% on the strap, band or bracelet",408.46,5310.00,,,,,,,13,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+CYM,2023,Miscellaneous,9102.29.60,"$1.75 each + 4.8% on the case + 2.2% on the strap, band or bracelet",408.46,5310.00,,,,,,,13,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
 CZE,2023,Animal,0407.19.00,2.8¢/doz.,73399.00,73399.00,doz.,,,0.028,,,1,,the rate is per dozen but Comtrade reports this code in kg (unit code 8)
 CZE,2023,Animal,0407.11.00,2.8¢/doz.,58996.00,58996.00,doz.,,,0.028,,,1,,the rate is per dozen but Comtrade reports this code in kg (unit code 8)
 CZE,2023,Animal,0405.10.05,12.3¢/kg,50629.33,151888.00,kg,11707.000,12.974118,0.123,0,0.948041,3,yes,
@@ -26450,6 +26499,12 @@ NPL,2023,Metals,8211.92.90,0.4¢ each + 6.1%,2098.00,8392.00,each,666.000,12.600
 NPL,2023,Miscellaneous,9614.00.25,0.4¢ each + 3.2%,81332.67,487996.00,each,,,0.004,,,6,,the rate is per item but Comtrade reports this code in kg (unit code 8)
 NPL,2023,Miscellaneous,9614.00.28,0.3¢ each + 3.2%,81332.67,487996.00,each,,,0.003,,,6,,the rate is per item but Comtrade reports this code in kg (unit code 8)
 NPL,2023,Miscellaneous,9614.00.98,0.5¢ each + 3%,81332.67,487996.00,each,,,0.005,,,6,,the rate is per item but Comtrade reports this code in kg (unit code 8)
+NRU,2023,Hides and Skins,4202.32.10,12.1¢/kg + 4.6%,839.25,6714.00,kg,5.000,1342.800000,0.121,4.6,4.609011,8,yes,
+NRU,2023,Textiles and Clothing,6204.33.40,46.3¢/kg + 21%,201.75,807.00,kg,1.000,807.000000,0.463,21,21.057373,4,yes,
+NRU,2023,Footwear,6504.00.60,94¢/doz. + 4.6%,152.67,458.00,doz.,,,0.94,,,3,,the rate is per dozen but Comtrade reports this code in kg (unit code 8)
+NRU,2023,Footwear,6404.19.79,90¢/pr. + 37.5%,14.45,318.00,,,,,,,22,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+NRU,2023,Footwear,6404.19.89,90¢/pr. + 20%,14.45,318.00,,,,,,,22,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
+NRU,2023,Metals,8215.20.00,The rate of duty applicable to that article in the set subject to the highest rate of duty,21078.00,21078.00,,,,,,,1,,"the rate is not an amount per kg, item, dozen or liter, alone or plus a percentage"
 NZL,2023,Animal,0202.30.06,4.4¢/kg,132186618.29,925306328.00,kg,164169094.000,5.636300,0.044,0,0.780654,7,yes,
 NZL,2023,Animal,0202.30.50,4.4¢/kg,132186618.29,925306328.00,kg,164169094.000,5.636300,0.044,0,0.780654,7,yes,
 NZL,2023,Animal,0204.42.20,0.7¢/kg,110818073.00,221636146.00,kg,16222829.000,13.661991,0.007,0,0.051237,2,yes,

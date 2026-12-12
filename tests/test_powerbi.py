@@ -572,12 +572,14 @@ def test_headings_added_and_ended_match_the_apps_what_changed_list(rules, store)
 
 
 def test_with_one_coverage_date_recorded_there_is_no_change_to_show(rules, store):
-    """The committed mart has two dates: 2026-12-10 (nine partners) and 2026-12-11, written by the trade DAG's run
-    of the 40 largest partners. The refreshes of the model end at 2026-12-10, whose coverage date is 2026-12-10;
+    """The committed mart has three dates: 2026-12-10 (nine partners), 2026-12-11, written by the trade DAG's run
+    of the 40 largest partners and the retries after it (144 partners), and 2026-12-12, with the partners the next
+    retries brought in (154). The refreshes of the model end at 2026-12-10, whose coverage date is 2026-12-10;
     the refresh before it (2026-12-09) has no coverage recorded, so the change is BLANK for every heading and
     group of Canada, Mexico and China, and no heading is named."""
-    assert {r["as_of"] for r in rules.coverage} == {datetime.date(2026, 12, 10), datetime.date(2026, 12, 11)}
+    assert {r["as_of"] for r in rules.coverage} == {datetime.date(2026, 12, d) for d in (10, 11, 12)}
     assert len({r["partner"] for r in rules.coverage if r["as_of"] == datetime.date(2026, 12, 11)}) == 144
+    assert len({r["partner"] for r in rules.coverage if r["as_of"] == datetime.date(2026, 12, 12)}) == 154
     assert rules.refresh_dates()[-2:] == [datetime.date(2026, 12, 9), datetime.date(2026, 12, 10)]
     for iso3 in PARTNERS:
         view = rules.view(rules.coverage, partner={iso3})
@@ -588,8 +590,8 @@ def test_with_one_coverage_date_recorded_there_is_no_change_to_show(rules, store
     latest = datetime.date(2026, 12, 10)
     view = rules.view(rules.coverage, partner={"CHN"}, product_group={"Metals"}, heading={"9903.88.03"})
     assert rules.listed_duty_change(view, end=latest, since=latest) == 0
-    # With no refresh chosen the measures read the newest coverage date, 2026-12-11. Its rows were built after
-    # the fix of December 2026 (int_list_units counts a subheading printed only as its 10-digit line), so against
+    # With no refresh chosen the measures read the newest coverage date, 2026-12-12 (every row of 2026-12-11 is
+    # there unchanged, with the new partners' rows added). Its rows were built after the fix of December 2026 (int_list_units counts a subheading printed only as its 10-digit line), so against
     # 2026-12-10 China's metals carry 3.15 points more of list 3's 25 points (54.06% of the group on the list
     # instead of 41.47%: 0.12590 x 25 = 3.15).
     assert round(rules.listed_duty_change(view, since=latest), 2) == 3.15
@@ -664,11 +666,14 @@ def test_two_lists_picked_on_the_list_slicer_give_the_apps_overlap_for_a_new_pai
 
 def test_an_average_of_shares_would_be_a_different_and_wrong_figure(rules):
     """China under heading 9903.88.03 (list 3 of section 301): the dollar-weighted share of all its groups and the
-    plain average of the 16 group shares, as HOW_IT_WORKS.md quotes them."""
+    plain average of the 16 group shares, as HOW_IT_WORKS.md quotes them. The measure reads the newest coverage
+    date, so the average is taken over that date's 16 rows, not over every date the mart keeps. By hand:
+    $105,877,110,962 of $437,963,601,747 is 24.17%; the 16 shares add up to 6.6661, and 6.6661 / 16 is 41.66%."""
     view = rules.view(rules.coverage, partner={"CHN"}, heading={"9903.88.03"})
     weighted = rules.covered_share(view)
-    average = sum(float(r["covered_share"]) for r in view) / len(view) * 100
-    assert (round(weighted, 2), round(average, 2)) == (24.17, 36.48)
+    newest = [r for r in view if r["as_of"] == rules.coverage_date()]
+    average = sum(float(r["covered_share"]) for r in newest) / len(newest) * 100
+    assert len(newest) == 16 and (round(weighted, 2), round(average, 2)) == (24.17, 41.66)
 
 
 def test_measures_with_more_than_one_heading_or_pair_in_view_are_blank(rules):

@@ -81,7 +81,7 @@ def test_the_results_script_prints_them():
                          check=True).stdout
     assert "Gained or lost ground as the model said: 30 of 58" in out
     assert "Spearman rank correlation, predicted vs recorded % change: -0.148 (p = 0.27)" in out
-    assert "Partners with trade by code: 144 (9 before); every-origin rows on covered shares: 84" in out
+    assert "Partners with trade by code: 154 (9 before); every-origin rows on covered shares: 84" in out
     assert "flagged beyond 5%: IRL 91.8%, CHE 91.3%, GBR 91.8%, SGP 84.3%, NLD 85.1%, AUS 88.1%, CRI 93.6%" in out
     assert "after Holm 0, after Benjamini-Hochberg 0" in out
     assert "simple 3.99%, trade-weighted 0.98%; US MFN over all origins, weighted: 2.59% (WITS 2023)" in out

@@ -131,7 +131,7 @@ def test_the_dimensions_hold_each_key_of_the_fact_once(built):
     wits = read_csv(HISTORY / "wits_rates.csv")
     countries = [r["country_iso3"] for r in tables["countries"]]
     groups = [r["product_group"] for r in tables["product_groups"]]
-    coverage = [r for r in read_csv(HISTORY / "scenario_list_coverage.csv") if r["as_of"] == "2026-12-11"]
+    coverage = [r for r in read_csv(HISTORY / "scenario_list_coverage.csv") if r["as_of"] == "2026-12-12"]
     assert len(countries) == len(set(countries)) == len({r["reporter"] for r in wits} | {r["partner"] for r in wits}
                                                         | {r["partner"] for r in coverage})
     assert len(groups) == len(set(groups)) == len({r["product_group"] for r in wits}) == 23
@@ -177,7 +177,7 @@ def test_the_list_dimension_reads_back_from_the_extract_with_each_new_list(built
     assert (lists["9903.91.12"]["codes"], lists["9903.91.12"]["status"], lists["9903.91.12"]["countries"]) == \
         (3, "not started", "CHN")
     assert lists["9903.91.14"]["statement"].startswith("(i) Heading 9903.91.14 applies to ship-to-shore gantry cranes")
-    coverage = [r for r in read_csv(HISTORY / "scenario_list_coverage.csv") if r["as_of"] == "2026-12-11"]
+    coverage = [r for r in read_csv(HISTORY / "scenario_list_coverage.csv") if r["as_of"] == "2026-12-12"]
     facts = {(r["heading"], r["partner_iso3"], r["product_group"]): r for r in built["tables"]["list_coverage"]}
     assert len(facts) == len(coverage) == built["counts"]["list_coverage"]
     for row in coverage:
