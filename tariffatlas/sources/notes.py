@@ -144,3 +144,22 @@ def parse(text, headings):
 def fetch(**kwargs):
     """(bytes of the chapter 99 PDF). About 14 MB."""
     return http.get(PDF_URL, timeout=180, **kwargs)
+
+
+# The entries of note 52 as the dbt project reads them (data/hts/note52_lists.csv; staging model stg_note52_lists):
+# one row per entry, `lifts` the headings whose duty it removes, separated by spaces.
+NOTE52_FIELDS = ["subdivision", "heading", "lifts", "hts_prefix", "entry", "condition_text"]
+
+
+def note52_rows(rows):
+    """[row of NOTE52_FIELDS] of the rows of `parse` that belong to note 52, in the order of the note, each entry
+    once per exception heading."""
+    out, seen = [], set()
+    for r in rows:
+        key = (r["heading"], r["hts_prefix"], r["condition_text"])
+        if r["note"] != "52" or key in seen:
+            continue
+        seen.add(key)
+        out.append({"subdivision": r["subdivision"], "heading": r["heading"], "lifts": " ".join(r["lifts"]),
+                    "hts_prefix": r["hts_prefix"], "entry": r["entry"], "condition_text": r["condition_text"]})
+    return out

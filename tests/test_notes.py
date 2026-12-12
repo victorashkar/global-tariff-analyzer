@@ -236,3 +236,24 @@ def store_rows(partner):
     import csv
     with (DATA / "comtrade" / "us_imports_hs6.csv").open(encoding="utf-8") as handle:
         return [r for r in csv.DictReader(handle) if r["partner"] == partner]
+
+
+# -- note 52 for the dbt project -------------------------------------------------
+
+def test_the_stored_csv_of_note_52_is_the_notes_parse_of_the_stored_excerpt(rows):
+    import csv
+    with (DATA / "hts" / "note52_lists.csv").open(newline="", encoding="utf-8") as handle:
+        stored = list(csv.DictReader(handle))
+    assert stored == [{k: str(v) for k, v in r.items()} for r in notes.note52_rows(rows)]
+    assert all(r["heading"] >= "9903.05.86" for r in stored)
+
+
+def test_the_unconditional_lists_that_reach_canada_and_mexico_are_those_of_52b(rows):
+    """Only subdivision (b), heading 9903.05.86, lifts 9903.05.29 and 9903.05.55 by code alone: 863 entries, 856 of
+    8 digits and 7 of 10 (the 10-digit ones free part of a subheading and are left out of the share by code)."""
+    unconditional = [r for r in notes.note52_rows(rows) if not r["condition_text"] and r["hts_prefix"]]
+    for heading in ("9903.05.29", "9903.05.55"):
+        reaching = [r for r in unconditional if heading in r["lifts"].split()]
+        assert {r["subdivision"] for r in reaching} == {"(b)"} and len(reaching) == 863
+        assert sorted({len(r["hts_prefix"]) for r in reaching}) == [8, 10]
+        assert sum(len(r["hts_prefix"]) == 10 for r in reaching) == 7

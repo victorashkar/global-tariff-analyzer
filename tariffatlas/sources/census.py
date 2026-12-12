@@ -24,11 +24,15 @@ rate provision, with the month's values and the year's to date. `fetch` keeps ea
 and rate provision, and `period` takes one file's year to date from another's. Parsing is tested on a stored copy
 of real lines (tests/data/census/imp_detl_sample.txt).
 
-The values are imports for consumption (what entered the US market, the base of duty). The period stored is April
-to December 2025: the December file's year to date less the March file's, so that every month counted is a whole
-month under the duty of heading 9903.01.10 and its USMCA exemption, in force from March 7, 2025 (Executive Orders
-14231 and 14232). Before it, a claim on a good already free at the general rate saved nothing, and many were not
-made: in January and February 2025 no Canadian or Mexican line had rate provision 19.
+The values are imports for consumption (what entered the US market, the base of duty). They are stored one file per
+month (data/census/usmca_monthly/YYYY-MM.csv, MONTHLY_FIELDNAMES): a month is its file's year to date less the
+year to date of the file before it (`one_month`), and January is its file's year to date alone. Census corrects earlier
+months in later files; a correction so lands in the month whose file printed it, and the months of a year still add
+up to its latest year to date. The first month stored is April 2025 (FIRST), the first whole month under the duty of
+heading 9903.01.10 and its USMCA exemption, in force from March 7, 2025 (Executive Orders 14231 and 14232). Before
+it, a claim on a good already free at the general rate saved nothing, and many were not made: in January and
+February 2025 no Canadian or Mexican line had rate provision 19. Each file Census publishes after that adds one
+month (`months_after`); the dbt model usmca_claims_monthly takes in only the months it does not hold yet.
 """
 import zipfile
 
@@ -43,8 +47,8 @@ PROGRAMS_PAGE = "https://www.census.gov/foreign-trade/reference/codes/csc.html"
 # Census country codes (Schedule C).
 PARTNERS = {"CAN": "1220", "MEX": "2010"}
 DETAIL = "IMP_DETL.TXT"
-# The stored period: the year to date of LATER less that of EARLIER, both of YEAR.
-YEAR, EARLIER, LATER = 2025, 3, 12
+# The first month stored, as (year, month); every later month Census publishes follows it.
+FIRST = (2025, 4)
 
 # Positions of IMP_DETL.TXT (record length 688), counted from 1 as the layout prints them.
 FIELDS = {"commodity": (1, 10), "cty_code": (11, 14), "cty_subco": (15, 16), "rate_prov": (21, 22),
@@ -112,10 +116,13 @@ USMCA_NOTE = (
     "C) and free chapter 99 entries with no claim at all. Census also prints the program each line claimed, so the "
     "figure used is the dollars entered free with USMCA's indicator S or S+, and the program-code figure is kept "
     "beside it. Claims Customs later denies are still counted, as Census records the entry as filed. And the months "
-    "are April to December 2025, the last Census publishes as monthly files, when the claim lifted the duty of "
-    "heading 9903.01.10 (Executive Orders 14231 and 14232) under a condition in nearly the same words as today's.")
+    "are every month from April 2025 to the latest monthly file Census has published, the first whole month in which "
+    "the claim lifted a country-wide duty (heading 9903.01.10, Executive Orders 14231 and 14232, under a condition in "
+    "nearly the same words as today's) and every month since.")
 
 FIELDNAMES = ["partner", "hs6", "program", "rate_provision", "kind", "value_usd", "dutiable_usd", "duty_usd"]
+MONTHLY_FIELDNAMES = ["year", "month"] + FIELDNAMES
+MONTHLY_FOLDER = "usmca_monthly"
 
 
 class CensusError(http.FetchError):
@@ -207,6 +214,31 @@ def period(later, earlier=None):
         rows.append(dict(partner=partner, hs6=hs6, program=claimed, rate_provision=provision,
                          kind=RATE_PROVISIONS[provision][0], **values))
     return rows
+
+
+def months_after(first, last):
+    """[(year, month)] from first to last, both included."""
+    year, month = first
+    out = []
+    while (year, month) <= tuple(last):
+        out.append((year, month))
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return out
+
+
+def previous(year, month):
+    """The file whose year to date a month's is taken from: None for January (its year to date is the month)."""
+    return None if month == 1 else (year, month - 1)
+
+
+def one_month(year, number, to_date, before=None):
+    """[row of MONTHLY_FIELDNAMES] of one month: `to_date` (by_code of that month's file) less `before` (by_code of
+    the file before it in the same year; None in January), as `period` takes them, with the year and month."""
+    return [dict(year=year, month=number, **row) for row in period(to_date, before)]
+
+
+def monthly_name(year, number):
+    return "%d-%02d.csv" % (year, number)
 
 
 # -- Quantities and units of quantity, by 10-digit line ---------------------------------------------------------

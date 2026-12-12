@@ -1,8 +1,9 @@
-"""The Census reader on a stored copy of real lines, and three codes of the stored CSV checked by hand.
+"""The Census reader on a stored copy of real lines, and three codes of the stored months checked by hand.
 
 tests/data/census/ holds every Canadian or Mexican line of three 6-digit codes in IMP_DETL.TXT of the monthly
 files for March 2025 (IMDB2503) and December 2025 (IMDB2512), cut out unchanged (688 characters each). The values
-on a line are the year's to date; the stored period, April to December, is December's less March's.
+on a line are the year's to date; April to December, the months of 2025 stored one file each, add up to December's
+less March's.
 
 By hand, from those lines (program, rate provision: December to date - March to date = April to December):
 
@@ -42,7 +43,7 @@ from tariffatlas.paths import DATA, ROOT
 from tariffatlas.sources import census
 
 SAMPLES = ROOT / "tests" / "data" / "census"
-STORED = DATA / "census" / "usmca_imports_hs6.csv"
+MONTHLY = DATA / "census" / census.MONTHLY_FOLDER
 
 BY_HAND = {
     ("CAN", "180400"): {"imports": 50705434, "claimed": 1943591, "program_free": 1946378, "dutiable": 48725729,
@@ -105,13 +106,50 @@ def test_the_three_codes_add_up_by_hand_from_the_stored_lines(sample_period):
         assert sums(rows) == expected, (partner, hs6)
 
 
-def test_the_three_codes_of_the_stored_csv_are_those_of_the_lines_to_the_dollar(sample_period):
-    with STORED.open(newline="") as handle:
-        stored = [r for r in csv.DictReader(handle) if (r["partner"], r["hs6"]) in BY_HAND]
-    written = [{k: str(v) for k, v in r.items()} for r in sample_period]
-    assert stored == written
+def stored_months():
+    """{(year, month): rows} of data/census/usmca_monthly/."""
+    out = {}
+    for path in sorted(MONTHLY.glob("*.csv")):
+        with path.open(newline="") as handle:
+            out[tuple(int(x) for x in path.stem.split("-"))] = list(csv.DictReader(handle))
+    return out
+
+
+def test_the_months_of_2025_stored_add_up_for_the_three_codes_to_the_lines_to_the_dollar(sample_period):
+    """April to December 2025, one file per month (each its file's year to date less the file before it), add up
+    to December's year to date less March's: the sums worked out by hand above."""
+    months = stored_months()
+    assert [m for m in months if m[0] == 2025] == [(2025, m) for m in range(4, 13)]
+    stored = [r for (year, _), rows in months.items() if year == 2025 for r in rows
+              if (r["partner"], r["hs6"]) in BY_HAND]
     for (partner, hs6), expected in BY_HAND.items():
         assert sums([r for r in stored if r["partner"] == partner and r["hs6"] == hs6]) == expected
+        added = {}
+        for r in stored:
+            if (r["partner"], r["hs6"]) == (partner, hs6):
+                key = (r["program"], r["rate_provision"])
+                added[key] = added.get(key, 0) + int(r["value_usd"])
+        by_lines = {(r["program"], r["rate_provision"]): r["value_usd"] for r in sample_period
+                    if (r["partner"], r["hs6"]) == (partner, hs6)}
+        assert {k: v for k, v in added.items() if v} == by_lines
+
+
+def test_every_month_from_april_2025_is_stored_once_with_no_gap():
+    months = list(stored_months())
+    assert months[0] == census.FIRST
+    assert months == census.months_after(census.FIRST, months[-1])
+
+
+def test_a_month_is_its_files_year_to_date_less_the_one_before_and_january_stands_alone():
+    april = {("CAN", "870460", "S", "18"): {"value_usd": 700, "dutiable_usd": 0, "duty_usd": 0}}
+    march = {("CAN", "870460", "S", "18"): {"value_usd": 450, "dutiable_usd": 0, "duty_usd": 0}}
+    assert census.one_month(2025, 4, april, march) == [
+        {"year": 2025, "month": 4, "partner": "CAN", "hs6": "870460", "program": "S", "rate_provision": "18",
+         "kind": "program", "value_usd": 250, "dutiable_usd": 0, "duty_usd": 0}]
+    assert census.previous(2026, 1) is None and census.previous(2026, 2) == (2026, 1)
+    assert census.one_month(2026, 1, march)[0]["value_usd"] == 450
+    assert census.months_after((2025, 11), (2026, 2)) == [(2025, 11), (2025, 12), (2026, 1), (2026, 2)]
+    assert census.monthly_name(2026, 3) == "2026-03.csv"
 
 
 def test_a_key_with_nothing_after_march_is_dropped_and_a_revision_is_kept():
@@ -167,10 +205,11 @@ def test_the_seed_of_rate_provisions_is_censuss_list_in_the_reader():
     assert [c for c, (kind, _) in census.RATE_PROVISIONS.items() if kind == "program"] == ["18", "19"]
 
 
-def test_the_stored_csv_holds_only_defined_codes_and_both_partners():
-    with STORED.open(newline="") as handle:
-        rows = list(csv.DictReader(handle))
-    assert {r["partner"] for r in rows} == {"CAN", "MEX"}
+def test_the_stored_months_hold_only_defined_codes_and_both_partners():
+    for (year, month), rows in stored_months().items():
+        assert {(r["year"], r["month"]) for r in rows} == {(str(year), str(month))}
+        assert {r["partner"] for r in rows} == {"CAN", "MEX"}
+    rows = [r for rows in stored_months().values() for r in rows]
     assert {r["rate_provision"] for r in rows} <= set(census.RATE_PROVISIONS)
     assert {r["program"] for r in rows} <= set(census.PROGRAMS)
     assert all(r["kind"] == census.RATE_PROVISIONS[r["rate_provision"]][0] for r in rows)
@@ -188,3 +227,48 @@ def test_fetch_keeps_the_zip_in_the_cache_and_asks_once(tmp_path, monkeypatch):
     again = census.fetch(2025, 12, tmp_path)
     assert first == again == tmp_path / "IMDB2512.ZIP"
     assert first.read_bytes() == b"zip" and len(calls) == 1
+
+
+def test_the_refresh_finds_the_latest_published_month_and_reads_only_the_months_not_stored(tmp_path, monkeypatch):
+    """Today 2026-12-11: November's file is not out (a month's file comes about five weeks after it ends), October's
+    is. With April to September 2026 stored, only October is read, from its file and September's."""
+    import datetime
+
+    import refresh                                  # scripts/refresh.py
+    asked = []
+    monkeypatch.setattr(refresh.http, "exists", lambda url: asked.append(url) or "IMDB2611" not in url)
+    cache = tmp_path / "cache"
+    assert refresh.latest_census_month(cache, datetime.date(2026, 12, 11)) == (2026, 10)
+    assert [u.rsplit("/", 1)[1] for u in asked] == ["IMDB2611.ZIP", "IMDB2610.ZIP"]
+
+    data = tmp_path / "data"
+    folder = data / "census" / census.MONTHLY_FOLDER
+    folder.mkdir(parents=True)
+    for year, month in census.months_after(census.FIRST, (2026, 9)):
+        (folder / census.monthly_name(year, month)).write_text(",".join(census.MONTHLY_FIELDNAMES) + "\n")
+    to_date = {9: 100, 10: 160}
+    read = []
+
+    def by_code_of(path):
+        month = int(path.name[6:8])
+        read.append(month)
+        return {(p, "870460", "S", "18"): {"value_usd": to_date[month], "dutiable_usd": 0, "duty_usd": 0}
+                for p in ("CAN", "MEX")}
+    monkeypatch.setattr(refresh, "DATA", data)
+    monkeypatch.setattr(refresh, "ROOT", tmp_path)
+    monkeypatch.setattr(refresh, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(refresh, "latest_census_month", lambda cache: (2026, 10))
+    monkeypatch.setattr(refresh, "record", lambda name, **entry: asked.append(entry))
+    monkeypatch.setattr(census, "fetch", lambda year, month, cache: tmp_path / ("IMDB%02d%02d.ZIP" % (year % 100, month)))
+    monkeypatch.setattr(census, "detail_lines", lambda path: path)
+    monkeypatch.setattr(census, "detail", lambda path: path)
+    monkeypatch.setattr(census, "by_code", by_code_of)
+    refresh.refresh_census()
+    assert read == [10, 9]
+    with (folder / "2026-10.csv").open(newline="") as handle:
+        october = list(csv.DictReader(handle))
+    assert [(r["year"], r["month"], r["partner"], r["value_usd"]) for r in october] == [
+        ("2026", "10", "CAN", "60"), ("2026", "10", "MEX", "60")]
+    entry = asked[-1]
+    assert entry["months"] == "2025-04 to 2026-10" and len(entry["files"]) == 19
+    assert entry["monthly_files"][0].endswith("IMDB2503.ZIP") and entry["monthly_files"][-1].endswith("IMDB2610.ZIP")

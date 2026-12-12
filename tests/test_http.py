@@ -35,3 +35,30 @@ def test_success_strips_byte_order_mark():
 
 def test_user_agent_carries_no_personal_details():
     assert "@" not in http.USER_AGENT
+
+
+def test_exists_asks_with_head_and_tells_a_missing_file_from_a_network_failure():
+    import urllib.error
+
+    seen = []
+
+    class Answer:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def found(request, timeout):
+        seen.append(request.get_method())
+        return Answer()
+
+    def missing(request, timeout):
+        raise urllib.error.HTTPError(request.full_url, 404, "Not Found", {}, None)
+
+    assert http.exists("http://x/IMDB2610.ZIP", opener=found) and seen == ["HEAD"]
+    assert http.exists("http://x/IMDB2611.ZIP", opener=missing) is False
+    with pytest.raises(http.FetchError, match="could not be asked"):
+        http.exists("http://x/IMDB2611.ZIP", opener=failing(OSError("down"), []))

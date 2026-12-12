@@ -37,3 +37,18 @@ def get(url, timeout=60, retries=2, pause=0.0, opener=urllib.request.urlopen):
 
 def get_text(url, **kwargs):
     return get(url, **kwargs).decode("utf-8-sig", "replace")
+
+
+def exists(url, timeout=60, opener=urllib.request.urlopen):
+    """True when a HEAD request for url is answered 200, False when it is answered 404 or 403; FetchError when it
+    cannot be asked at all, so that a network failure is not taken for a missing file."""
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT}, method="HEAD")
+    try:
+        with opener(request, timeout=timeout) as response:
+            return response.status == 200
+    except urllib.error.HTTPError as exc:
+        if exc.code in (403, 404):
+            return False
+        raise FetchError("%s could not be asked (HTTP %s)" % (url, exc.code))
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        raise FetchError("%s could not be asked (%s: %s)" % (url, type(exc).__name__, exc))

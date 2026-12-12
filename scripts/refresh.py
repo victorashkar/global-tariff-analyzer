@@ -9,8 +9,9 @@
     python scripts/refresh.py partners     Comtrade's code for each partner (data/comtrade/partner_codes.csv)
     python scripts/refresh.py comtrade     US imports by 6-digit code from every partner (slow: see below)
     python scripts/refresh.py census       US imports from Canada and Mexico by 6-digit code, program claimed and
-                                           rate provision, April to December 2025, from two monthly Census files
-                                           of about 300 MB each (kept in the ignored .cache/census)
+                                           rate provision, one file per month from April 2025 to the latest Census
+                                           has published; only months not stored yet are read, each from two
+                                           monthly Census files of up to 300 MB (kept in the ignored .cache/census)
     python scripts/refresh.py census_units the value and quantities (with their units) of US imports of every
                                            10-digit line under a subheading with a rate per unit, from every
                                            country, all of 2025, from the December Census file (same cache)
@@ -218,10 +219,16 @@ def refresh_notes():
     if len(rows) < 1000:
         raise SystemExit("only %d list entries; refusing to replace the stored file" % len(rows))
     (DATA / "hts" / "notes_50_52.txt").write_text(text, encoding="utf-8")
+    write_note52_lists(rows)
     record("notes", source="USITC Harmonized Tariff Schedule, %s, chapter 99, US notes 50 and 52" % release["description"],
-           url=notes.PDF_URL, files=["data/hts/notes_50_52.txt"], records=len(rows), release=release,
+           url=notes.PDF_URL, files=["data/hts/notes_50_52.txt", "data/hts/note52_lists.csv"], records=len(rows), release=release,
            licence="US government work")
     refresh_lists(full, release)
+
+
+def write_note52_lists(rows):
+    """Note 52's entries as CSV for the dbt project (stg_note52_lists), from the rows of notes.parse."""
+    write_csv(DATA / "hts" / "note52_lists.csv", notes.note52_rows(rows), notes.NOTE52_FIELDS)
 
 
 def refresh_lists(full, release):
@@ -288,33 +295,56 @@ def refresh_comtrade(only=None):
           % (len(entry["partners"]), entry["partners_asked"], entry["records"], entry["gaps"]))
 
 
-def refresh_census():
+def latest_census_month(cache, today=None):
+    """(year, month) of the latest monthly file Census has published: the newest month whose zip is in the cache
+    or answers at its address, looking back from the month before today (a month's file appears about five weeks
+    after it ends)."""
+    today = today or datetime.date.today()
+    year, month = (today.year, today.month - 1) if today.month > 1 else (today.year - 1, 12)
+    while (year, month) >= census.FIRST:
+        if (cache / ("IMDB%02d%02d.ZIP" % (year % 100, month))).exists() or http.exists(census.monthly_url(year, month)):
+            return year, month
+        year, month = (year, month - 1) if month > 1 else (year - 1, 12)
+    raise http.FetchError("no Census monthly file from %d-%02d on" % census.FIRST)
+
+
+def refresh_census(force=False):
     """US imports for consumption from Canada and Mexico by 6-digit code, special program claimed and rate
-    provision, April to December 2025 (the December file's year to date less the March file's), from Census's
-    monthly U.S. Imports of Merchandise files. The zips stay in .cache/census; data/census/ keeps the sums."""
+    provision, one file per month from April 2025 (census.FIRST) to the latest Census has published, from its
+    monthly U.S. Imports of Merchandise files: each month is its file's year to date less the file before it
+    (census.one_month). A month already stored is not read again unless force; so each new file adds one month.
+    The zips stay in .cache/census; data/census/usmca_monthly/ keeps the sums."""
     cache = CACHE / "census"
-    totals = {}
-    for month in (census.EARLIER, census.LATER):
-        totals[month] = census.by_code(census.detail(census.detail_lines(census.fetch(census.YEAR, month, cache))))
-    rows = census.period(totals[census.LATER], totals[census.EARLIER])
-    if {r["partner"] for r in rows} != set(census.PARTNERS):
-        raise http.FetchError("the Census files hold no line for %s" % sorted(set(census.PARTNERS) -
-                                                                              {r["partner"] for r in rows}))
-    path = DATA / "census" / "usmca_imports_hs6.csv"
-    write_csv(path, rows, census.FIELDNAMES)
-    first = census.EARLIER + 1
+    folder = DATA / "census" / census.MONTHLY_FOLDER
+    last = latest_census_month(cache)
+    to_date = {}
+
+    def by_code(year, month):
+        if (year, month) not in to_date:
+            to_date[year, month] = census.by_code(census.detail(census.detail_lines(census.fetch(year, month, cache))))
+        return to_date[year, month]
+
+    months = census.months_after(census.FIRST, last)
+    for year, month in months:
+        path = folder / census.monthly_name(year, month)
+        if path.exists() and not force:
+            continue
+        before = census.previous(year, month)
+        rows = census.one_month(year, month, by_code(year, month), by_code(*before) if before else None)
+        if {r["partner"] for r in rows} != set(census.PARTNERS):
+            raise http.FetchError("the Census file of %d-%02d holds no line for %s" % (
+                year, month, sorted(set(census.PARTNERS) - {r["partner"] for r in rows})))
+        write_csv(path, rows, census.MONTHLY_FIELDNAMES)
+        print("  census: %d-%02d, %d rows" % (year, month, len(rows)))
+    files = ["data/census/%s/%s" % (census.MONTHLY_FOLDER, census.monthly_name(y, m)) for y, m in months]
+    records = sum(len(read_csv(ROOT / f)) for f in files)
     record("census", source="US Census Bureau, U.S. Imports of Merchandise (IMDB), imports for consumption from "
-                            "Canada and Mexico by HTS code, program indicator and rate provision",
-           url=census.PAGE, files=["data/census/usmca_imports_hs6.csv"], records=len(rows), year=census.YEAR,
-           months="%d-%02d to %d-%02d" % (census.YEAR, first, census.YEAR, census.LATER),
-           monthly_files=[census.monthly_url(census.YEAR, m) for m in (census.EARLIER, census.LATER)],
+                            "Canada and Mexico by HTS code, program indicator and rate provision, by month",
+           url=census.PAGE, files=files, records=records,
+           months="%d-%02d to %d-%02d" % (census.FIRST + last),
+           monthly_files=[census.monthly_url(y, m) for y, m in [(2025, 3)] + months],
            rate_provisions=census.CODES_PAGE, programs=census.PROGRAMS_PAGE, layout=census.LAYOUT,
            licence="US government work")
-    for partner in census.PARTNERS:
-        mine = [r for r in rows if r["partner"] == partner]
-        claimed = sum(r["value_usd"] for r in mine if r["program"] in census.USMCA and r["kind"] != "dutiable")
-        total = sum(r["value_usd"] for r in mine)
-        print("  census: %s $%.1fB, entered free under USMCA %.1f%%" % (partner, total / 1e9, 100 * claimed / total))
 
 
 def refresh_census_units():
