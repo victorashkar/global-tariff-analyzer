@@ -36,6 +36,8 @@ DUCKDB_ONLY = {
     "lateral values": r"\blateral\s*\(\s*values\b",
     "list comprehension": r"\[[^\]]*\bfor\s+\w+\s+in\b",
     "ordered sum": r"\bsum\s*\([^()]*\border\s+by\b",
+    "make_date": r"\bmake_date\s*\(",
+    "date_diff with a quoted unit": r"\bdate_diff\s*\(\s*'",
     "struct field of a JSON column": r"\b(hts|fedreg|chapters|wits|wits_bound|lists|comtrade|census)\.(retrieved|months)\b",
 }
 
@@ -174,7 +176,23 @@ def test_the_monthly_model_compiles_for_snowflake_as_an_incremental_merge_on_its
     assert re.search(r"from dummy\.raw\.census_monthly\b", census)
     mart = (compiled / "models" / "marts" / "usmca_claimed_share.sql").read_text()
     assert re.search(r"from dummy\.marts\.usmca_claims_monthly\b", mart)
-    assert re.search(r"join dummy\.staging\.int_note52_code_shares\b", mart)
+    assert re.search(r"from dummy\.staging\.int_usmca_scopes\b", mart)
+    scopes = (compiled / "models" / "intermediate" / "int_usmca_scopes.sql").read_text()
+    assert re.search(r"join dummy\.staging\.int_note52_code_shares\b", scopes)
+
+
+def test_the_windows_of_months_compile_with_snowflakes_date_functions(compiled):
+    """macros/month_windows.sql: the first of a month and the months between two dates are date_from_parts and
+    datediff(month, ...) on Snowflake (make_date and date_diff('month', ...) on DuckDB); the weights are the same
+    plain SQL on both."""
+    recent = (compiled / "models" / "marts" / "usmca_claimed_share_recent.sql").read_text()
+    assert "datediff(month, date_from_parts(year, month, 1), max(date_from_parts(year, month, 1)) over ())" in recent
+    assert "case when months_back < 12 then 1.0 else 0.0 end" in recent
+    assert "power(0.5, months_back / 6.0)" in recent
+    assert "'weighted' as window_name" in recent and "half-life 6 months" in recent
+    monthly = (compiled / "models" / "intermediate" / "int_usmca_claims_by_month.sql").read_text()
+    assert "datediff(month, date_from_parts(m.year, m.month, 1), l.last_month)" in monthly
+    assert re.search(r"from dummy\.marts\.usmca_claims_monthly\b", recent)
 
 
 def test_the_same_model_is_a_delete_and_insert_on_duckdb():
