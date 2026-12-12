@@ -46,7 +46,7 @@ variable "databricks_num_workers" {
 }
 
 variable "databricks_base_path" {
-  description = "Folder laid out like data/ that the three tasks read and write (--base): a Unity Catalog volume, as in databricks.yml."
+  description = "Folder laid out like data/ that the four tasks read and write (--base): a Unity Catalog volume, as in databricks.yml."
   type        = string
   default     = "/Volumes/main/tariffatlas/data"
 

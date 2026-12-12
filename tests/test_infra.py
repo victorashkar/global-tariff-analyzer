@@ -239,7 +239,7 @@ def test_the_job_has_the_bundles_tasks_in_its_order():
     main, bundled, folder = bundle_job()
     job = resources("databricks_job")["trade_by_code"]
     assert [t["task_key"] for t in job["task"]] == [t["task_key"] for t in bundled["tasks"]] == [
-        "covered_shares", "ordinary_rates", "unit_values"]
+        "covered_shares", "ordinary_rates", "unit_values", "unit_values_hts8"]
     for ours, theirs in zip(job["task"], bundled["tasks"]):
         key = ours["task_key"]
         assert [d["task_key"] for d in ours.get("depends_on", [])] == [
@@ -255,6 +255,20 @@ def test_the_job_has_the_bundles_tasks_in_its_order():
     assert [(p["name"], p["default"]) for p in job["parameter"]] == [
         (p["name"], p["default"]) for p in bundled["parameters"]] == [("partners", "")]
     assert job["name"] == bundled["name"] and job["max_concurrent_runs"] == bundled["max_concurrent_runs"]
+
+
+def test_the_fourth_task_runs_after_unit_values_with_the_base_path_and_the_partners():
+    """unit_values_hts8: its name, the one task it waits for, its file and its parameters, as in the bundle."""
+    _, bundled, folder = bundle_job()
+    job = resources("databricks_job")["trade_by_code"]
+    ours, theirs = job["task"][3], bundled["tasks"][3]
+    assert ours["task_key"] == theirs["task_key"] == "unit_values_hts8"
+    assert ours["depends_on"] == [{"task_key": "unit_values"}] and theirs["depends_on"] == [{"task_key": "unit_values"}]
+    (python,) = ours["spark_python_task"]
+    assert python["python_file"] == "spark/jobs/unit_values_hts8.py"
+    assert python["parameters"] == ["--base", "${var.databricks_base_path}", "--partners", "{{job.parameters.partners}}"]
+    assert theirs["spark_python_task"]["parameters"] == ["--base", "${var.base_path}", "--partners",
+                                                         "{{job.parameters.partners}}"]
 
 
 def test_the_job_cluster_is_sized_by_variables_with_the_bundles_defaults():

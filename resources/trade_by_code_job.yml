@@ -1,6 +1,8 @@
-# One job, three tasks in order on one job cluster: covered shares, then the ordinary rates (which list the
-# subheadings at rates per unit), then their ad valorem equivalents (which read that list and add the AVE
-# columns to ordinary_rates.csv). Each task is a plain Python file of spark/jobs/ that calls the same run()
+# One job, four tasks in order on one job cluster: covered shares, then the ordinary rates (which list the
+# subheadings at rates per unit), then their ad valorem equivalents from Comtrade's 6-digit unit values (which
+# read that list and add the AVE columns to ordinary_rates.csv), then the same from each 8-digit subheading's
+# unit value in Census's 10-digit quantities (which also reads <base_path>/census/imports_hts10_units.csv and adds
+# four more columns; it runs last because it rewrites ordinary_rates.csv after unit_values). Each task is a plain Python file of spark/jobs/ that calls the same run()
 # the local jobs use, with --base pointing at the volume and --partners from the job parameter `partners`: the
 # same comma list of ISO codes as the Airflow DAG's TRADE_PARTNERS (GBR,FRA,ITA), empty for every partner file.
 resources:
@@ -38,4 +40,11 @@ resources:
           job_cluster_key: spark
           spark_python_task:
             python_file: ../spark/jobs/unit_values.py
+            parameters: ["--base", "${var.base_path}", "--partners", "{{job.parameters.partners}}"]
+        - task_key: unit_values_hts8
+          depends_on:
+            - task_key: unit_values
+          job_cluster_key: spark
+          spark_python_task:
+            python_file: ../spark/jobs/unit_values_hts8.py
             parameters: ["--base", "${var.base_path}", "--partners", "{{job.parameters.partners}}"]
