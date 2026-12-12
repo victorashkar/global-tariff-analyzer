@@ -38,6 +38,9 @@ class FakeStore:
     def usmca_claimed(self, iso3, scope="all"):
         return {}
 
+    def usmca_recent(self, iso3, scope, window):
+        return {}
+
     def ordinary_rates(self, iso3):
         return {}                   # no row in ordinary_rates.csv
 

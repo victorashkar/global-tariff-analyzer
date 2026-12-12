@@ -16,7 +16,7 @@
 --   dutiable_usd          every dutiable rate provision
 --   claimed_share         claimed_usd / imports_usd; program_free_share likewise
 --
--- scope 'all' is the group's whole trade. scope 'note52' is the trade off the unconditional lists of US note 52
+-- The scopes come from int_usmca_scopes. scope 'all' is the group's whole trade. scope 'note52' is the trade off the unconditional lists of US note 52
 -- (stg_note52_lists, mostly subdivision (b)): each code's dollars times one minus the share of the code those lists
 -- take out (int_note52_code_shares, the rule of the covered shares). Goods on those lists owe no country-wide duty
 -- whether or not they are claimed, so a claim matters only off them: the share meeting the USMCA condition that
@@ -55,42 +55,15 @@ imports as (
     where substr(c.hs6, 1, 2) <= '97'
 ),
 
-partners as (
-    select distinct partner from imports
-),
-
--- The trade off the unconditional lists of note 52, and the product-list headings whose list reaches each partner
--- (no country named, or the partner named), as in scenario_list_coverage.
-scopes as (
-    select partner, 'all' as scope, '' as list_key, '' as what from partners
-    union all
-    select partner, 'note52', '52', 'Off the unconditional lists of US note 52' from partners
-    union all
-    select p.partner, l.heading, l.list_key, l.what
-    from {{ ref('stg_lists') }} as l
-    join {{ ref('stg_headings') }} as h on h.htsno = l.heading
-    cross join partners as p
-    where coalesce(h.countries, '') = '' or {{ has_word('h.countries', 'p.partner') }}
-),
-
-code_shares as (
-    select heading, hs6, {{ ordered_sum('weight', 'unit') }} as share
-    from {{ ref('int_list_units') }}
-    group by heading, hs6
-),
-
+-- Each code's part in each scope (all, note52, a list heading; int_usmca_scopes). The pairs of lists are left to
+-- usmca_claimed_share_recent, which reads every scope by window of months.
 off_list as (
     select
-        s.partner, s.scope, s.list_key, s.what, i.product_group, i.first_chapter, i.hs6,
-        case when s.scope = 'all' then 1.0
-             when s.scope = 'note52' then 1.0 - coalesce(n.listed_share, 0)
-             else 1.0 - coalesce(c.share, 0) end as kept,
+        s.partner, s.scope, s.list_key, s.what, i.product_group, i.first_chapter, i.hs6, s.kept,
         i.imports_usd, i.claimed_usd, i.claimed_dutiable_usd, i.program_free_usd, i.dutiable_usd
-    from scopes as s
-    join imports as i on i.partner = s.partner
-    left join code_shares as c on c.heading = s.scope and c.hs6 = i.hs6
-    left join {{ ref('int_note52_code_shares') }} as n
-      on s.scope = 'note52' and n.partner = i.partner and n.hs6 = i.hs6
+    from {{ ref('int_usmca_scopes') }} as s
+    join imports as i on i.partner = s.partner and i.hs6 = s.hs6
+    where s.scope not like '%+%'
 ),
 
 grouped as (

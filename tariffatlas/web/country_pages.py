@@ -82,7 +82,8 @@ def country_pages(store):
                                own_rates=own, tolerance=unit_rates.SCENARIO_TOLERANCE, other_lines=store.non_ad_valorem_lines(iso3),
                                world_table=store.table(US, WORLD), list_citation=store.list_citation(),
                                own_citation=store.ordinary_citation(iso3, next(iter(own.values()))["year"]) if own else None,
-                               claims=store.usmca_claimed(iso3, result["usmca_scope"] or "all"),
+                               claims=store.usmca_recent(iso3, result["usmca_scope"], analysis.SCENARIO_WINDOW)
+                               if result["usmca_scope"] else {},
                                documents=store.documents, is_us=iso3 == US, args=request.args)
 
     @pages.get("/api/country/<iso3>")
@@ -168,13 +169,15 @@ def country_pages(store):
                              g.get("second_only_share", 0.0) if second else "",
                              g.get("both_share", 0.0) if second else "",
                              g.get("both_points", "") if second and g.get("both_share") else "",
-                             g.get("claimed_share", "") if side == "imports" else ""])
+                             g.get("claimed_share", "") if side == "imports" else "",
+                             g.get("claimed_scope", "") if side == "imports" else "",
+                             g.get("claimed_months", "") if side == "imports" else ""])
         return csv_response("analysis_%s.csv" % iso3, [
             "side", "product_group", "trade_before_usd", "old_rate_pct", "extra_points", "list_heading",
             "list_share", "list_points", "list_duty_usd", "lost_sales_usd",
             "extra_duty_usd", "buyer_cost_usd", "triangle_usd", "scenario", "note", "second_list_heading",
             "second_list_points", "first_only_share", "second_only_share", "both_share", "both_points",
-            "usmca_claimed_share"], rows)
+            "usmca_claimed_share", "usmca_claims_scope", "usmca_claims_months"], rows)
 
     @pages.get("/export/headings/<iso3>.csv")
     def export_headings(iso3):

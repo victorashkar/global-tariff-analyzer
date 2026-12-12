@@ -180,6 +180,10 @@ def scenario_section(store):
                       len(claimed), 100 * sum(g["claimed_usd"] for g in claimed) / base))
             print("     with condition_met drawn from 0 to 1 instead (centre 0.5): $%.2f bn ($%.2f bn to $%.2f bn)" % (
                 mid_lost / BILLION, mid_band["p5"] / BILLION, mid_band["p95"] / BILLION))
+            for w in result["usmca_windows"]:
+                print("     claimed share over %s (%s), off %s: %.2f%%, lost sales $%.2f bn%s" % (
+                    w["window"], w["months"], result["usmca_scope"], 100 * w["share"], w["lost_sales"] / BILLION,
+                    " (used)" if w["used"] else ""))
     print()
 
 

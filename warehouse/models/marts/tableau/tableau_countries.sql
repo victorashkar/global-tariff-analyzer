@@ -7,6 +7,8 @@ with used as (
     select partner_iso3 from {{ ref('tableau_rates') }}
     union
     select partner from {{ ref('scenario_list_coverage') }}
+    union
+    select partner_iso3 from {{ ref('tableau_usmca_claims') }}
 )
 
 select

@@ -157,10 +157,15 @@
                           'claimed_dutiable_usd': 'double', 'program_free_usd': 'double', 'dutiable_usd': 'double',
                           'claimed_share': 'double', 'program_free_share': 'double', 'codes_claimed': 'bigint',
                           'codes': 'bigint'}) }}
+    {{ export_dated_mart('usmca_claimed_share_recent', 'partner, scope, product_group, window_name',
+                         {'as_of': 'date', 'months_taken': 'bigint', 'imports_usd': 'double', 'claimed_usd': 'double',
+                          'claimed_dutiable_usd': 'double', 'program_free_usd': 'double', 'dutiable_usd': 'double',
+                          'claimed_share': 'double', 'program_free_share': 'double', 'min_month_share': 'double',
+                          'max_month_share': 'double', 'latest_month_share': 'double'}) }}
 {% endmacro %}
 
 
-{#- The marts scenario_list_coverage, list_pair_overlap and usmca_claimed_share are kept in data/history/ with the date of their inputs
+{#- The marts scenario_list_coverage, list_pair_overlap, usmca_claimed_share and usmca_claimed_share_recent are kept in data/history/ with the date of their inputs
     (as_of): the rows of earlier dates stay, the rows of the same date are replaced. types: the columns that are
     not text, as the CSV file is read back. -#}
 {% macro export_dated_mart(model, order_by, types) %}

@@ -216,3 +216,36 @@ models:
         data_tests:
           - not_null
           - within_range: {arguments: {low: 0, high: 1}}
+  - name: usmca_claimed_share_recent
+    description: >
+      usmca_claimed_share by window of months (macros/month_windows.sql): 'all months' (every month, weight 1),
+      'latest 12 months' (weight 1, the share the country page's scenario uses) and 'weighted' (every month,
+      weight 0.5 ^ (months before the latest / 6)); weighting states the rule. Scopes as in usmca_claimed_share,
+      plus 'A+B', the trade off both lists of a pair. The dollar columns are weighted sums; claimed_share lies
+      between min_month_share and max_month_share, the monthly shares the window takes in. Kept as
+      data/history/usmca_claimed_share_recent.csv with the date of its inputs (as_of).
+    data_tests:
+      - unique_together: {arguments: {columns: [as_of, window_name, partner, scope, product_group]}}
+    columns:
+      - name: window_name
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['all months', 'latest 12 months', 'weighted']
+      - name: weighting
+        data_tests: [not_null]
+      - name: claimed_usd
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: imports_usd}}
+      - name: claimed_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
+      - name: min_month_share
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 1}}
+      - name: max_month_share
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 1}}

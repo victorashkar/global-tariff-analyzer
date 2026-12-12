@@ -15,3 +15,27 @@ models:
         data_tests:
           - not_null
           - within_range: {arguments: {low: 0, high: 1}}
+  - name: int_usmca_scopes
+    description: >
+      For Canada and Mexico, each 6-digit code of their Census imports in chapters 1 to 97 and the part of its
+      dollars each scope keeps: 'all', 'note52' (off note 52's unconditional lists), a list heading (off that list)
+      and 'A+B' (off both lists of a pair of live headings). The scopes of usmca_claimed_share and
+      usmca_claimed_share_recent.
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, scope, hs6]}}
+    columns:
+      - name: kept
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: -0.000000001, high: 1.000000001}}
+  - name: int_usmca_claims_by_month
+    description: >
+      The claims of usmca_claims_monthly by month, partner, scope and WITS product group, with the months each
+      month lies before the latest held (months_back).
+    data_tests:
+      - unique_together: {arguments: {columns: [year, month, partner, scope, product_group]}}
+    columns:
+      - name: months_back
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 600}}
