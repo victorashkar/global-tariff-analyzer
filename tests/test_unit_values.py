@@ -175,7 +175,7 @@ def stored(spark, store):  # noqa: F811
 def test_the_spark_job_and_the_sql_query_give_the_same_aves(stored, store):
     """Every listed subheading of every stored partner: an AVE in both or in neither, within 0.01 points."""
     partners = sorted({r.partner for r in stored})
-    assert len(partners) == 40
+    assert len(partners) == 99
     converted = 0
     for partner in partners:
         spark_rows = {r.subheading: r for r in stored if r.partner == partner}

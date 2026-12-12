@@ -111,7 +111,7 @@ def test_the_committed_file_is_what_the_job_writes(stored, tmp_path):
         with p.open(newline="", encoding="utf-8") as handle:
             return list(csv.DictReader(handle))
     fresh, committed = read(path), read(job.OUT)
-    assert len(fresh) == len(committed) == 637
+    assert len(fresh) == len(committed) == 1267
     for a, b in zip(fresh, committed):
         assert [a[f] for f in job.FIELDS[:4]] == [b[f] for f in job.FIELDS[:4]]
         for field in job.FIELDS[4:]:

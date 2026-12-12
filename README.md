@@ -44,14 +44,14 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   hatched, with the reason on hover.
 - **Country page:** rates and the share of duty-free tariff lines for 16 product groups, the bound rates with the
   binding overhang (or the reason there is none, such as unbound lines), the chapter 99 headings that name the country with the document that
-  supports each status, a scenario form, uncertainty ranges and CSV exports. For the 40 partners the US imported most
-  from in 2025 (Mexico to Ecuador, 94.4% of US imports) the share of each group the duty reaches is its covered share:
+  supports each status, a scenario form, uncertainty ranges and CSV exports. For the 81 partners with a covered share
+  (the 40 the US imported most from in 2025, Mexico to Ecuador, 94.4% of US imports, and 41 smaller ones) the share of each group the duty reaches is its covered share:
   the exemption lists of US notes 50 and 52 matched to their trade by code by a PySpark job, and the page also shows the
   ordinary US rate on that partner's own goods beside the all-origin average. Other countries say that they use an assumed share.
   Taiwan, which has no WITS table, gets its scenario from its trade by code, at the simple and trade-weighted
   ordinary US rate of the goods it really sells, shown twice: over the ad valorem lines only, and with the rates per
   unit turned into ad valorem equivalents from Comtrade's weights and quantities (the scenario uses the second), each
-  with its source, and the subheadings at rates per unit listed with their AVE or the reason there is none. For those 40 partners the scenario can also add a live product-list duty
+  with its source, and the subheadings at rates per unit listed with their AVE or the reason there is none. For every partner with trade by code the scenario can also add a live product-list duty
   (section 232 metals, passenger vehicles or their parts, softwood timber, upholstered furniture, kitchen cabinets,
   trucks, truck parts, buses, advanced chips or patented medicines; section 301 lists 1 to 4A on China and the eight
   2024 increases of US note 31) as a part of the scenario: its rate
@@ -135,7 +135,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Extra US duties, headings 9903 | USITC Harmonized Tariff Schedule | `data/hts/chapter99.json` |
 | Exemption lists of US notes 50 and 52 (10,877 entries) | USITC HTS, chapter 99 PDF | `data/hts/notes_50_52.txt` |
 | USMCA product-specific rules of origin (Annex 4-B, 1,037 rules) and the exceptions to de minimis (Annex 4-A) | USTR, USMCA Chapter 4 PDF | `data/usmca/chapter4_annexes.txt` |
-| US imports by 6-digit code from the 40 largest partners, 2023 (100,922 codes), and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
+| US imports by 6-digit code from 100 partners, the 40 largest among them, 2023 (139,555 codes), and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
 | Each partner's codes added up against the IMF's total for it, flagged beyond 5% | the DAG's `report` task | `data/comtrade/coverage_report.csv` |
 | Antidumping and countervailing orders in force and the HTS numbers of their scopes | ITA AD/CVD case list and ITA notices in the Federal Register | `data/adcvd` |
 | Cash deposit rates of each producer and exporter under those orders (6,720 rows, 802 orders) | ITA's review results and order notices in the Federal Register | `data/adcvd/rate_notices.jsonl` |
@@ -717,21 +717,25 @@ that sold the US at least $5 billion in 2024:
 
 | Measure | Result |
 |---|---|
-| Model: all US imports | -7.54% |
+| Model: all US imports | -7.32% |
 | Record: all US imports, 2024 to 2025 | +4.54% |
-| Rank correlation (Spearman) of predicted and recorded % change | +0.219 (p = 0.10) |
-| Origins that gained or lost share as the model said | 36 of 58 |
+| Rank correlation (Spearman) of predicted and recorded % change | -0.143 (p = 0.28) |
+| Origins that gained or lost share as the model said | 30 of 58 |
 | The same, guessing that every origin loses share | 36 of 58 |
-| Largest misses, predicted vs recorded | Australia -11.9% vs +74.5%, Taiwan -1.7% vs +73.2%, Switzerland -5.3% vs +66.8%, Thailand -12.3% vs +44.2% |
+| Largest misses, predicted vs recorded | Australia -12.0% vs +74.5%, Taiwan -1.8% vs +73.2%, Switzerland -5.5% vs +66.8%, Thailand -12.3% vs +44.2% |
 
-With covered shares for nine partners the figures were -8.32%, +0.147 (p = 0.27) and 33 of 58; before the covered
-shares reached this model and Taiwan joined it, -10.03%, -0.018 (p = 0.90) and 32 of 57. Reading the exemption
-lists for the 40 largest partners moved the order closer to the record, but a correlation of +0.219 with p = 0.10
-is still within what chance gives, and the model only ties the plain guess that every origin lost share. The comparison is not a fair test of the model, and why is itself the finding: the duties that shaped 2025
+These figures use covered shares for 81 partners. With the 40 largest alone they were -7.54%, +0.219 (p = 0.10)
+and 36 of 58; with nine partners, -8.32%, +0.147 (p = 0.27) and 33 of 58; before the covered shares reached this
+model and Taiwan joined it, -10.03%, -0.018 (p = 0.90) and 32 of 57. Reading the lists for 41 more partners turned
+ten of the 58 the other way. For eight of them the lists take out enough of the trade that the model now has them
+falling less than all imports, and all eight did worse: Venezuela, Guyana, Nigeria and Iraq, which sell the US mostly
+crude oil (on the lists), and Slovenia, Portugal, Honduras and Guatemala. Argentina and Slovakia turned the right way,
+so 36 less 8 plus 2 is 30. None of these correlations is beyond what chance gives, and the model now does worse
+than the plain guess that every origin lost share (36 of 58). The comparison is not a fair test of the model, and why is itself the finding: the duties that shaped 2025
 (the IEEPA duties) have ended. Their headings, still printed in the stored schedule, set rates from 10% to 50% by country;
 today's country-wide headings set 10% or 12.5% for every origin in the comparison except Brazil (25%), so they
 say little about which countries were hit harder in 2025. The model also starts from WITS trade of 2023, applies the
-exemption lists only for the 40 origins whose trade by code is stored (an assumed share for the rest), and has no
+exemption lists only for the 81 origins with covered shares from their trade by code (an assumed share for the rest), and has no
 demand growth. A duty-based model needs the duties of the same period, by
 product, before it can be judged on recorded trade.
 
@@ -906,10 +910,10 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   only where at least 99 lines in 100 are bound and the bound average is not below the applied one; it is an
   average, so single lines can have much more or no room. It is about the MFN ceiling; whether retaliation aimed at
   one country is allowed is a separate WTO question it does not judge.
-- The exemption lists of US notes 50 and 52 are matched to trade only for the 40 partners whose US imports by code
-  are stored, the 40 largest by 2025 US imports (Taiwan has no WITS table, so
-  its scenarios take their trade and ordinary rates from its trade by code, and it has no exports side). For the other 194 the share of goods covered is
-  still an assumption (50% to 100%) with no source, until the trade DAG fetches them and the Spark job is run again.
+- The exemption lists of US notes 50 and 52 are matched to trade only for the 81 partners whose US imports by code
+  are stored and that a live country-wide heading names, the 40 largest by 2025 US imports among them (Taiwan has no WITS table, so
+  its scenarios take their trade and ordinary rates from its trade by code, and it has no exports side). For the 134 not fetched the share of goods covered is
+  still an assumption (50% to 100%) with no source, until the trade DAG fetches them and the Spark jobs are run again.
   The trade by code is of 2023 and leaves out what the US reports under its chapters 98 and 99 (US goods returned and
   other special entries): for Singapore that is $6.70 billion of $40.71 billion, and the covered share describes the
   rest. `coverage_report.csv` shows how far each partner's codes are from its total.
@@ -1012,8 +1016,8 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   figures are left without a stated reason. Keeping fetching apart from parsing let every parser be tested offline on
   stored copies.
 - **A model that is right on paper can still be wrong about the year.** The every-origin diversion model passes its
-  hand-worked tests, yet its ranking of 58 origins has a rank correlation of +0.219 (p = 0.10) with what the IMF
-  recorded for 2024 to 2025, and it gets 36 of 58 directions right, no more than "every origin loses share". The reason was the
+  hand-worked tests, yet its ranking of 58 origins has a rank correlation of -0.143 (p = 0.28) with what the IMF
+  recorded for 2024 to 2025, and it gets 30 of 58 directions right, fewer than "every origin loses share" (36). The reason was the
   input, not the formula: today's duties are not the duties that shaped 2025. I now check which period a model's
   inputs describe before reading its output.
 - **Twenty-four tests will find something, and calm days are the wrong yardstick.** On random placebo days, 61.1%
