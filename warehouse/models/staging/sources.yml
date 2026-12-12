@@ -57,10 +57,23 @@ sources:
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/countries.csv', header = true, all_varchar = true)
-      - name: census
+      - name: census_monthly
         description: >
-          data/census/usmca_imports_hs6.csv, US imports for consumption from Canada and Mexico by 6-digit code,
-          program indicator and rate provision, April to December 2025 (US Census Bureau, monthly IMDB files).
+          data/census/usmca_monthly/YYYY-MM.csv, one file per month from April 2025: US imports for consumption
+          from Canada and Mexico by 6-digit code, program indicator and rate provision, with the year and month
+          (US Census Bureau, monthly IMDB files; scripts/refresh.py census adds a file for each month Census
+          publishes). On Snowflake the files land in the table raw.census_monthly that infra/snowflake.tf creates,
+          one COPY INTO per new file (macros/snowflake_stage.sql, load_census_months).
         meta:
           external_location: >-
-            read_csv('{{ var('data_dir') }}/census/usmca_imports_hs6.csv', header = true, all_varchar = true)
+            read_csv('{{ var('data_dir') }}/census/usmca_monthly/*.csv', header = true, all_varchar = true,
+                     union_by_name = true)
+      - name: note52_lists
+        description: >
+          data/hts/note52_lists.csv, every entry of US note 52 to chapter 99 (read from the chapter 99 PDF by
+          tariffatlas/sources/notes.py): the subdivision, the exception heading, the headings whose duty it lifts
+          (separated by spaces), the code as digits ('' for a condition on every code) and the condition ('' when the
+          code alone decides).
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/hts/note52_lists.csv', header = true, all_varchar = true)

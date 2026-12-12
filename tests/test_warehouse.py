@@ -56,7 +56,9 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     (folder / "comtrade" / "us_imports_hs6.csv").write_text("partner,year,hs6,value_usd\n")
     # No Census imports either: the mart usmca_claimed_share is built empty (tests/test_usmca_claimed_share.py).
     (folder / "census").mkdir()
-    (folder / "census" / "usmca_imports_hs6.csv").write_text("partner,hs6,program,rate_provision,kind,value_usd,dutiable_usd,duty_usd\n")
+    (folder / "census" / "usmca_monthly").mkdir(parents=True, exist_ok=True)
+    (folder / "census" / "usmca_monthly" / "2025-04.csv").write_text("year,month,partner,hs6,program,rate_provision,kind,value_usd,dutiable_usd,duty_usd\n")
+    (folder / "hts" / "note52_lists.csv").write_text("subdivision,heading,lifts,hts_prefix,entry,condition_text\n")
     (folder / "wits" / "tariffs.csv").write_text(
         "reporter,partner,year,group,import_kusd,ahs_simple,ahs_weighted,mfn_simple,mfn_weighted,"
         "mfn_duty_free_share,ahs_duty_free_share\n"

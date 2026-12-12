@@ -135,3 +135,22 @@
     from table(generator(rowcount => 10000))
     qualify {{ alias }} <= {{ last_day }}
 {%- endmacro %}
+
+
+{#- How an incremental model writes the months it takes in over the rows it already holds with the same unique key.
+    DuckDB (dbt-duckdb) deletes those rows and inserts the new ones; Snowflake merges on the key, its default. Either
+    way a month taken in again replaces its rows instead of adding them twice. -#}
+{% macro month_strategy() -%}
+    {{ return(adapter.dispatch('month_strategy', 'tariff_history')()) }}
+{%- endmacro %}
+{% macro duckdb__month_strategy() -%}{{ return('delete+insert') }}{%- endmacro %}
+{% macro snowflake__month_strategy() -%}{{ return('merge') }}{%- endmacro %}
+{% macro default__month_strategy() -%}{{ return('delete+insert') }}{%- endmacro %}
+
+
+{#- is_incremental(), unless dbt was told not to look at the warehouse (--no-introspect, as CI compiles for Snowflake
+    with dummy credentials): then it cannot ask whether the table exists, and the model compiles as a first build of
+    every month. -#}
+{% macro takes_new_months_only() %}
+    {{ return(flags.INTROSPECT and is_incremental()) }}
+{% endmacro %}

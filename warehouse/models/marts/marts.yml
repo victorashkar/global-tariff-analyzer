@@ -127,13 +127,44 @@ models:
           - accepted_values:
               arguments:
                 values: ['both add', 'A only', 'B only', 'not settled']
+  - name: usmca_claims_monthly
+    description: >
+      Incremental by month: US imports from Canada and Mexico by year, month and 6-digit code, with the dollars
+      entered free under USMCA, claimed but dutiable, free under rate provision 18 or 19, and dutiable. A run takes
+      in only the months the table does not hold (or those from the var census_reload_from on); the unique key
+      replaces a month taken in again instead of adding it twice. delete+insert on DuckDB, merge on Snowflake
+      (month_strategy in macros/portable.sql).
+    data_tests:
+      - unique_together: {arguments: {columns: [year, month, partner, hs6]}}
+    columns:
+      - name: year
+        data_tests: [not_null]
+      - name: month
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 1, high: 12}}
+      - name: partner
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['CAN', 'MEX']
+      - name: hs6
+        data_tests: [not_null]
+      - name: claimed_usd
+        description: Never above the code's imports in the month.
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: imports_usd}}
   - name: usmca_claimed_share
     description: >
-      Per partner (Canada, Mexico), scope and WITS product group: US imports for consumption, April to December
-      2025 (Census), the dollars entered free under USMCA (program S or S+ with a free rate provision) and their
-      share, the dollars claimed but dutiable, the dollars free under rate provision 18 or 19 whatever the program,
-      and the dutiable dollars. scope 'all' is the whole group; a list heading is the trade off that list, on the
-      split of int_list_units. Kept as data/history/usmca_claimed_share.csv with the date of its inputs (as_of).
+      Per partner (Canada, Mexico), scope and WITS product group: US imports for consumption over every month
+      usmca_claims_monthly holds (months names the first and the last), the dollars entered free under USMCA
+      (program S or S+ with a free rate provision) and their share, the dollars claimed but dutiable, the dollars
+      free under rate provision 18 or 19 whatever the program, and the dutiable dollars. scope 'all' is the whole
+      group; 'note52' the trade off the unconditional lists of US note 52 (int_note52_code_shares), the share the
+      diversion pages use; a list heading is the trade off that list, on the split of int_list_units. Kept as
+      data/history/usmca_claimed_share.csv with the date of its inputs (as_of).
     data_tests:
       - unique_together: {arguments: {columns: [as_of, partner, scope, product_group]}}
     columns:

@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: int_note52_code_shares
+    description: >
+      For Canada and Mexico, the share of each 6-digit code's trade the unconditional lists of US note 52 take out
+      of the partner's country-wide heading (9903.05.29, 9903.05.55): listed subheadings over subheadings, the rule
+      of the covered shares (tariffatlas/sql/exempt_trade.sql).
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, hs6]}}
+    columns:
+      - name: heading
+        data_tests: [not_null]
+      - name: listed_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}

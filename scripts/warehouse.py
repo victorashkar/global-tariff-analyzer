@@ -65,19 +65,24 @@ def dbt(*args, data_dir, history_dir, database, **variables):
     return result.result
 
 
-def record(data_dir=DATA, history_dir=None, start_date="", end_date="", database=None, powerbi_dir=None):
+def record(data_dir=DATA, history_dir=None, start_date="", end_date="", database=None, powerbi_dir=None,
+           keep_database=False, census_reload_from=""):
     """Add the stored data in data_dir to the history in history_dir; return the changes between two dates
     as a list of dicts (blank dates mean the first and the last date in the history). With powerbi_dir, also
-    write the tables of POWERBI_TABLES there as CSV."""
+    write the tables of POWERBI_TABLES there as CSV.
+
+    The DuckDB file starts empty, so the incremental model usmca_claims_monthly takes in every stored month. With
+    keep_database and a database path, a file left by an earlier run is kept: the model then takes in only the
+    months it does not hold yet (census_reload_from, 'YYYY-MM', takes that month and every later one in again)."""
     history_dir = Path(history_dir or Path(data_dir) / "history")
     history_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as scratch:
         database = Path(database or Path(scratch) / "history.duckdb")
-        if database.exists():
+        if database.exists() and not keep_database:
             database.unlink()
         paths = dict(data_dir=Path(data_dir).resolve(), history_dir=history_dir.resolve(), database=database)
         dbt("run-operation", "restore_history", **paths)
-        dbt("build", **paths, start_date=start_date, end_date=end_date)
+        dbt("build", **paths, start_date=start_date, end_date=end_date, census_reload_from=census_reload_from)
         dbt("run-operation", "export_history", **paths)
         if powerbi_dir is not None:
             export_powerbi(database, powerbi_dir)
