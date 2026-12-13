@@ -146,15 +146,15 @@ def test_the_dimensions_hold_each_key_of_the_fact_once(built):
 def test_every_fact_row_joins_to_its_dimensions(built):
     assert unmatched(built["path"]) == {
         ("rates", "reporter_iso3"): 0, ("rates", "partner_iso3"): 0, ("rates", "product_group"): 0,
-        ("rates", "refresh_date"): 0, ("list_coverage", "heading"): 0, ("list_coverage", "partner_iso3"): 0,
+        ("rates", "refresh_date"): 0, ("list_coverage", "rate_key"): 0, ("list_coverage", "partner_iso3"): 0,
         ("list_coverage", "product_group"): 0, ("usmca_claims", "partner_iso3"): 0,
         ("usmca_claims", "product_group"): 0}
 
 
 def test_the_list_dimension_reads_back_from_the_extract_with_each_new_list(built):
-    """The 31 product lists of data/hts/lists.csv, one row each, with the codes counted in list_codes.csv and the
-    rate of the heading; the second fact holds the mart scenario_list_coverage of the build, row for row."""
-    lists = {r["heading"]: r for r in built["tables"]["lists"]}
+    """The 31 product lists of data/hts/lists.csv, one general row each, with the codes counted in list_codes.csv
+    and the rate of the heading; the second fact holds the mart scenario_list_coverage of the build, row for row."""
+    lists = {r["heading"]: r for r in built["tables"]["lists"] if not r["partner_rate"]}
     stored = read_csv(DATA / "hts" / "lists.csv")
     codes = read_csv(DATA / "hts" / "list_codes.csv")
     assert sorted(lists) == sorted(r["heading"] for r in stored) and len(lists) == 31
@@ -187,6 +187,33 @@ def test_the_list_dimension_reads_back_from_the_extract_with_each_new_list(built
     for row in coverage:
         fact = facts[row["heading"], row["partner"], row["product_group"]]
         assert (fact["covered_usd"], fact["imports_usd"]) == (float(row["covered_usd"]), float(row["imports_usd"]))
+        assert (fact["rate_key"], fact["rate_heading"], fact["points"]) == \
+            (row["rate_key"], row["rate_heading"], float(row["points"]) if row["points"] else None)
+
+
+def test_the_partners_own_headings_read_back_from_the_extract(built):
+    """The rows of the list dimension for the headings that set a list's duty for one partner, read back with the
+    Hyper API: Japan, the EU, Korea and Taiwan pay 15% in all on car parts, the UK 10 points on top on furniture and
+    cabinets. Each fact row joins the row of the rate its partner pays: a Japanese car part the row of 9903.94.43, a
+    Mexican one the list's own row, 9903.94.05 at 25."""
+    rows = built["tables"]["lists"]
+    keys = [r["rate_key"] for r in rows]
+    assert len(keys) == len(set(keys)) == 48
+    own = {r["rate_key"]: r for r in rows if r["partner_rate"]}
+    assert len(own) == 17 and all(r["rate_key"] == r["heading"] + "/" + r["rate_heading"] for r in rows)
+    japan = own["9903.94.05/9903.94.43"]
+    assert (japan["rate_kind"], japan["points"], japan["countries"], japan["what"], japan["status"]) == \
+        ("total", 15.0, "JPN", "Parts of passenger vehicles and light trucks", "in force")
+    assert "products of Japan" in japan["rate_description"] and "less than 15 percent" in japan["rate_description"]
+    assert (own["9903.94.01/9903.94.51"]["countries"], own["9903.94.01/9903.94.51"]["points"]) == ("EU", 15.0)
+    assert (own["9903.76.02/9903.76.20"]["rate_kind"], own["9903.76.02/9903.76.20"]["points"]) == ("additive", 10.0)
+    assert "9903.94.01/9903.94.31" not in own          # the UK's cars: "certain entries", within a quota
+    facts = {(r["heading"], r["partner_iso3"], r["product_group"]): r for r in built["tables"]["list_coverage"]}
+    assert facts["9903.94.05", "JPN", "Transportation"]["rate_key"] == "9903.94.05/9903.94.43"
+    assert facts["9903.94.05", "DEU", "Transportation"]["rate_key"] == "9903.94.05/9903.94.53"
+    mexico = facts["9903.94.05", "MEX", "Transportation"]
+    assert (mexico["rate_key"], mexico["rate_kind"], mexico["points"]) == ("9903.94.05/9903.94.05", "additive", 25.0)
+    assert facts["9903.76.02", "GBR", "Wood"]["rate_heading"] == "9903.76.20"
 
 
 def test_each_refresh_counts_the_headings_in_the_schedule_added_and_ended(built):

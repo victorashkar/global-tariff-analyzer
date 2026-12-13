@@ -18,6 +18,23 @@ def settings(args):
             "rest_points": read_points(args.get("rest"), 0.0)}
 
 
+def list_settings(args):
+    """The product lists chosen on the country's diversion page: list, list2 and the statement box, as on the
+    country page."""
+    first = (args.get("list") or "").strip() or None
+    return {"list_heading": first, "second_list": ((args.get("list2") or "").strip() or None) if first else None,
+            "stated": args.get("stated") == "1"}
+
+
+def run_page(store, iso3, args):
+    """(result, error): trade_shift.run with the page's settings and lists. A wrong number or a list that cannot be
+    taken gives the starting values (and no list) with the message."""
+    try:
+        return trade_shift.run(store, iso3, **settings(args), **list_settings(args)), None
+    except ValueError as exc:
+        return trade_shift.run(store, iso3, **settings({})), str(exc)
+
+
 def totals_chart(totals, place):
     """Losses and gains as bars of size, so each label carries its own direction."""
     rows = []
@@ -29,9 +46,11 @@ def totals_chart(totals, place):
 
 
 def model_settings(args):
-    """Coverage and elasticities for the every-origin page; ValueError carries a message."""
+    """Coverage, elasticities and the product list (list) for the every-origin page; ValueError carries a
+    message."""
     chosen = settings(args)
-    return {name: chosen[name] for name in ("coverage", "sigma", "eta")}
+    return dict({name: chosen[name] for name in ("coverage", "sigma", "eta")},
+                list_heading=(args.get("list") or "").strip() or None)
 
 
 def diversion_pages(store):
@@ -41,10 +60,9 @@ def diversion_pages(store):
     def every_origin():
         error = None
         try:
-            chosen = model_settings(request.args)
+            result = trade_shift.every_origin(store, **model_settings(request.args))
         except ValueError as exc:
-            chosen, error = model_settings({}), str(exc)
-        result = trade_shift.every_origin(store, **chosen)
+            result, error = trade_shift.every_origin(store, **model_settings({})), str(exc)
         losers = [r for r in result["rows"] if r["change"] < 0][:12]
         gainers = [r for r in reversed(result["rows"]) if r["change"] > 0][:12]
         chart = charts.bars("Largest losses of sales to the US", [(store.name(r["iso3"]), -r["change"])
@@ -59,14 +77,20 @@ def diversion_pages(store):
         except ValueError as exc:
             return Response(str(exc), status=400, mimetype="text/plain")
         claims = result["usmca"]
+        chosen = result["list"]
         rows = [[r["iso3"], store.name(r["iso3"]), r["heading"]["htsno"] if r["heading"] else "", round(r["before"]),
                  round(r["change"]), r["source"], r["covered_from"],
-                 claims[r["iso3"]]["months"] if r["iso3"] in claims else ""] for r in result["rows"]]
+                 claims[r["iso3"]]["months"] if r["iso3"] in claims else "",
+                 chosen["heading"] if chosen else "", r["list_rate"]["rate_heading"] if r["list_rate"] else "",
+                 round(r["listed_before"]) if chosen else "", round(r["listed_change"]) if chosen else ""]
+                for r in result["rows"]]
         rows.append(["", "origins without a usable rate, pooled", "", round(result["rest"]["before"]),
-                     round(result["rest"]["change"]), "", "", ""])
+                     round(result["rest"]["change"]), "", "", "", chosen["heading"] if chosen else "", "", "", ""])
         return csv_response("diversion_every_origin.csv", ["iso3", "origin", "heading", "imports_before_usd",
                                                            "change_usd", "imports_from", "covered_share_from",
-                                                           "usmca_claims_months"], rows)
+                                                           "usmca_claims_months", "list_heading",
+                                                           "list_rate_heading", "listed_before_usd",
+                                                           "listed_change_usd"], rows)
 
     def country_or_404(iso3):
         place = store.find_country(iso3)
@@ -76,12 +100,8 @@ def diversion_pages(store):
 
     @pages.get("/diversion/<iso3>")
     def page(iso3):
-        place, error = country_or_404(iso3), None
-        try:
-            chosen = settings(request.args)
-        except ValueError as exc:
-            chosen, error = settings({}), str(exc)
-        result = trade_shift.run(store, place["iso3"], **chosen)
+        place = country_or_404(iso3)
+        result, error = run_page(store, place["iso3"], request.args)
         moved = not result["problem"] and any(abs(t["target"]) >= 0.5 or abs(t["rest"]) >= 0.5
                                               for t in result["totals"].values())
         return render_template("diversion.html", place=place, result=result, error=error, names=NAMES,
@@ -92,20 +112,24 @@ def diversion_pages(store):
     def export(iso3):
         iso3 = country_or_404(iso3)["iso3"]
         try:
-            result = trade_shift.run(store, iso3, **settings(request.args))
+            result = trade_shift.run(store, iso3, **settings(request.args), **list_settings(request.args))
         except ValueError as exc:
             return Response(str(exc), status=400, mimetype="text/plain")
         if result["problem"]:
             return Response(result["problem"], status=404, mimetype="text/plain")
         months = result["usmca"]["months"] if result["usmca"] else ""
+        lists = " ".join(p["heading"] for p in (result["list_part"], result["second_part"]) if p)
         rows = [[g["group"], round(g["imports"]), round(g["share"], 4), round(g["extra"] * 100, 4), method,
                  round(g[method]["target"]), round(g[method]["rest"]), g[method]["capped"], result["basis"],
                  result["rest_points"], "" if g["claimed_share"] is None else g["claimed_share"],
-                 months if g["claimed_share"] is not None else ""]
+                 months if g["claimed_share"] is not None else "", lists,
+                 round(sum(s["imports"] for s in g["slices"] if s["name"] != "off the lists") / g["imports"], 6)
+                 if g["slices"] else ""]
                 for g in result["groups"] for method in diversion.METHODS]
         return csv_response("diversion_%s.csv" % iso3, [
             "product_group", "imports_usd", "share_of_us_imports", "extra_points_after_coverage", "method",
             "change_for_country_usd", "change_for_others_usd", "capped", "scenario",
-            "extra_points_on_others", "usmca_claimed_share_off_note52", "usmca_claims_months"], rows)
+            "extra_points_on_others", "usmca_claimed_share_off_note52", "usmca_claims_months", "list_headings",
+            "share_on_the_lists"], rows)
 
     return pages

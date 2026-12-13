@@ -5,8 +5,10 @@
      opened in Tableau Desktop. The fact table "rates" is joined to its three dimensions, so a value of a
      dimension (a refresh's count of headings added, say) repeats on every fact row of its key: the third
      sheet takes the MIN of those counts, which is the count itself, never their SUM. The second data source
-     joins the second fact, "list_coverage", to the list dimension "lists" and to the same countries and
-     product groups; its sheet divides summed dollars, never averages shares. The third data source joins the
+     joins the second fact, "list_coverage", to the list dimension "lists" on rate_key (the list and the heading
+     whose rate the partner pays on it, so Japan's car parts meet the row of 9903.94.43 at 15% in all and
+     Mexico's the row of 9903.94.05 at 25) and to the same countries and product groups; its sheet divides summed
+     dollars, never averages shares. The third data source joins the
      third fact, "usmca_claims" (US imports from Canada and Mexico by month, with the dollars entered free under
      USMCA), to the countries and product groups; its sheet also divides summed dollars, so a country's share in
      a month is its claimed dollars over its imports in every group, and shows the whole trade (scope "all"). -->
@@ -125,8 +127,8 @@
             <relation join='inner' type='join'>
               <clause type='join'>
                 <expression op='='>
-                  <expression op='[list_coverage].[heading]' />
-                  <expression op='[lists].[heading]' />
+                  <expression op='[list_coverage].[rate_key]' />
+                  <expression op='[lists].[rate_key]' />
                 </expression>
               </clause>
               <relation connection='hyper.tariff_history' name='list_coverage' table='[Extract].[list_coverage]' type='table' />
@@ -138,6 +140,7 @@
         </relation>
         <cols>
           <map key='[heading]' value='[list_coverage].[heading]' />
+          <map key='[rate_heading]' value='[list_coverage].[rate_heading]' />
           <map key='[partner_iso3]' value='[list_coverage].[partner_iso3]' />
           <map key='[product_group]' value='[list_coverage].[product_group]' />
           <map key='[as_of]' value='[list_coverage].[as_of]' />
@@ -156,6 +159,7 @@
       </connection>
       <aliases enabled='yes' />
       <column caption='List heading' datatype='string' name='[heading]' role='dimension' type='nominal' />
+      <column caption='Heading of the rate the partner pays' datatype='string' name='[rate_heading]' role='dimension' type='nominal' />
       <column caption='Partner' datatype='string' name='[partner_iso3]' role='dimension' type='nominal' />
       <column caption='Product group' datatype='string' name='[product_group]' role='dimension' type='nominal' />
       <column caption='Date of the inputs' datatype='date' name='[as_of]' role='dimension' type='ordinal' />
@@ -166,7 +170,7 @@
       <column caption='US note' datatype='string' name='[note]' role='dimension' type='nominal' />
       <column caption='Legal basis' datatype='string' name='[legal_basis]' role='dimension' type='nominal' />
       <column caption='Status' datatype='string' name='[status]' role='dimension' type='nominal' />
-      <column caption='Rate (points)' datatype='real' name='[points]' role='dimension' type='ordinal' />
+      <column caption='Rate the partner pays (points)' datatype='real' name='[points]' role='dimension' type='ordinal' />
       <column caption='Narrowed by a condition' datatype='boolean' name='[has_condition]' role='dimension' type='nominal' />
       <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
       <column caption='Kind of group' datatype='string' name='[group_kind]' role='dimension' type='nominal' />

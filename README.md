@@ -204,8 +204,11 @@ each country's bound minus applied average by group, with a flag where lines are
 `scenario_list_coverage` joins each product-list heading to the codes its note names (staging models `stg_lists`,
 `stg_list_codes`), to each partner's US imports by code (`stg_code_trade`) and to the 8- and 10-digit lines of the
 schedule (`stg_tariff_lines`), with the 16 WITS groups as a dbt seed: the dollars and the share of each group the list
-really names, per partner. It is kept as `data/history/scenario_list_coverage.csv` with the date of its inputs, a new
-date added beside the old ones. The split of a 6-digit code's trade over its subheadings and statistical lines is one
+really names, per partner, and the rate that partner pays on the list: where a heading the list's note names sets the
+list's duty for one partner (`stg_partner_list_rates`: 9903.94.43, Japan's car parts at 15% in all, against
+9903.94.05's 25 on top; 17 such pairs of a list and a partner's heading for Japan, the EU, Korea, Taiwan and the UK),
+that heading's, else the list heading's, with a dbt test holding one rate per heading and partner. It is kept as
+`data/history/scenario_list_coverage.csv` with the date of its inputs, a new date added beside the old ones. The split of a 6-digit code's trade over its subheadings and statistical lines is one
 model, `int_list_units`, which the mart `list_pair_overlap` reads as well: for each pair of live lists (300 pairs of
 the 25 in force that a scenario can pair), partner and group, the dollars on list A only, on B only and on both, compared unit by unit, and what a
 good on both pays as the headings and their notes settle it (both rates added, unless one heading's "Except as
@@ -320,8 +323,9 @@ averages, bound rates, binding flag and overhang of each reporter, partner and p
 (35,349 rows), a second fact `list_coverage` with the dollars on each product list by partner and group (42,254),
 a third fact `usmca_claims` with US imports from Canada and Mexico and the dollars entered free under USMCA by month,
 product group and scope, whole trade or off note 52's lists (1,178 rows: 19 months), and dimension tables `countries` (220), `product_groups` (23), `refreshes` (3, with the headings
-and ordinary lines in the schedule, added and ended on each) and `lists` (29: note, legal basis, rate, status, number
-of codes, the note's condition and the headings its goods are not subject to). The overhang uses the same dbt macro as the mart
+and ordinary lines in the schedule, added and ended on each) and `lists` (48: one row per list and heading whose rate a
+partner pays on it, the 31 lists' own and 17 partners' own headings, keyed on `rate_key`; note, legal basis, rate,
+status, number of codes, the note's condition and the headings its goods are not subject to). The overhang uses the same dbt macro as the mart
 `binding_overhang`, and a dbt test holds the fact's latest date to that mart. `data/tableau/tariff_history.twb`,
 kept in the repository, joins each fact to its dimensions (three data sources) and has five sheets: overhang by
 country and group, applied against bound over time, headings added or ended per refresh, the share of each
@@ -342,10 +346,10 @@ figures. `powerbi/TariffHistory.pbip` is a Power BI Project saved as text: the s
 (`TariffHistory.SemanticModel/definition/`, one file per table) and a report of three pages in the PBIR JSON format
 (`TariffHistory.Report/`). The model has the four Tableau tables, the list dimension `tableau_lists`, a date table (the dbt model `powerbi_dates`, every
 day from the first to the last refresh), the marts `scenario_list_coverage` and `list_pair_overlap`, a What-if table
-for a scenario duty (0 to 100 points), a What-if table for a good's column 1 rate (0 to 30 percent, which the
-duty on a pair with a cap needs) and a table to pick the earlier of two refresh dates. Ten relationships, each
+for a scenario duty (0 to 100 points), a What-if table for a good's column 1 rate (0 to 30 percent in steps of 0.01,
+which a rate in all, such as Japan's 15% on car parts, and a cap need) and a table to pick the earlier of two refresh dates. Ten relationships, each
 many to one onto a key dbt tests unique: country (by reporter; the partner link is inactive), product group, refresh
-and date to the fact, country and group to the two list marts, and the list dimension (key `heading`) to
+and date to the fact, country and group to the two list marts, and the list dimension (key `rate_key`, the list and the heading whose rate a partner pays) to
 `scenario_list_coverage`. Eighteen DAX measures, among them: `Covered share
 (%)`, dollars on the list over dollars imported (never an average of shares); `Overhang (points)`, bound minus
 applied, blank where the mart's binding flag is not "fully bound"; `Listed duty change (points)` and `Heading behind
@@ -353,9 +357,12 @@ the change`, between two refresh dates; `Overlap share of imports (%)` for two l
 from the two lists ticked on a list slicer (so any of the 300 pairs works with no measure per list); `Duty on two
 lists (points)`, the trade-weighted duty on the trade on either list, with the goods on both charged by the pair's
 rule (a proclamation's where the seed `stacking_rules` has one; a test holds it to the app's three slices within
-0.01 points for Canada, Mexico and Malta), and for a pair `cap, then add` max(0, cap - column 1) on the capped list
-and that plus the other list's points on both (a test works Germany's machinery at a column 1 rate of 2.7%: 25.08
-points); and the What-if measures. The pages: a map of the overhang, coverage by group and list with the What-if and list slicers and the
+0.01 points for Canada, Mexico, Malta and Japan), each side at its partner's own rate, a rate in all as
+max(0, points - column 1), and for a pair `cap, then add` max(0, cap - column 1) on the capped list and that plus the
+other list's points on both (a test works Germany's machinery at a column 1 rate of 2.7%: 12.41 points, with the German
+car part at the EU's 15% in all; 25.08 when it paid 25 on top); `Listed duty (points)`, which also takes a rate in all
+with the column 1 rate chosen (Japan's car parts in Transportation at 2.40: 1.07 points, 2.13 at 25); and the What-if
+measures. The pages: a map of the overhang, coverage by group and list with the What-if and list slicers and the
 overlap of two lists, and what changed between two refresh dates. The model reads `data/powerbi/*.csv` (written by
 `scripts/warehouse.py` on every history build: 35,349 fact rows, 220 countries, 23 groups, 3 refreshes, 31 lists,
 10 days)
@@ -978,6 +985,17 @@ billion spread; 60.9% of its transport equipment and 41.5% of its metals are on 
 $94.36 billion of trade is on either list, $4.17 billion of it (17.0% of China's metals) on both at 50 + 25 = 75
 points; taking each list on its own would have counted $98.52 billion. The 16 groups then lose $103.9 billion.
 
+**The same list at each partner's own rate, and the diversion pages.** Japan, the EU, Korea and Taiwan pay 15% in all
+on car parts (their own headings 9903.94.43, .53, .63, .67), not the 25 on top that Mexico, Canada and China pay. On
+Japan's country page its listed transport parts ($4.48 billion at an old rate of 2.40%) pay 12.60 points: $1.11
+billion of sales lost and $0.42 billion collected, against $1.86 billion lost at 25. The diversion pages now take the
+lists too, each group cut into the goods on the list and the rest, with every other origin at its own rate on the
+list: on Japan's diversion page its listed transport parts lose $408.5 million against rivals paying 22.78 points on
+average, $1.31 billion had Japan paid 25. With the car parts list on the every-origin page, the listed goods of Japan
+lose 10.9%, Germany 11.0%, Taiwan 13.1% and Korea 14.5%, those of Mexico 30.7%, Canada 30.8% and China 30.2%; all US
+imports fall by $269.34 billion against $210.97 billion without the list
+([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 18, worked by hand in `tests/test_partner_list_rates.py`).
+
 **Room to retaliate under WTO bindings.** Of the ten largest US suppliers of 2024, only three have a measurable
 overhang across all products: Mexico 27.75 points (bound 34.99%, MFN 7.24%, 2022), China 2.52 (10.01% and 7.49%,
 2021) and Canada 1.77 (4.93% and 3.16%, 2021). Mexico is the one that could raise its tariffs a long way without
@@ -1096,7 +1114,9 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   for Canada and Mexico (next point).
 - 31 product lists are read (section 232 metals, passenger vehicles and their parts, wood, trucks, truck parts, buses,
   chips, patented medicines and drones; section 301 lists 1, 2, 3 and 4A and the 2024 increases on China), one or two
-  at a time as parts of a scenario, and only on the country page. Five of them are given by a condition instead of
+  at a time as parts of a scenario on the country and diversion pages, one on the every-origin page (a list whose
+  heading names no country). Each partner pays its own heading's rate where the list's note names one; the UK's
+  in-quota cars (9903.94.31) are not, since the stored text does not give the quota. Five of them are given by a condition instead of
   codes (truck parts certified for US production, 9903.74.09; intermodal chassis and ship-to-shore cranes, both from
   10 January 2027; the certified drones of the UK, 9903.08.23, and of the EU, Japan, Korea, Switzerland,
   Liechtenstein and Taiwan, 9903.08.24, whose parts must come from those countries or the US): a scenario takes one
@@ -1130,8 +1150,9 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - Long Federal Register documents are cut at 24,000 characters, before their annexes.
 - The IMF figures are totals with no product detail, so the US imports page cannot say which goods moved or why.
 - First-round effects only: no exchange rates or supply chains. On a country's diversion page all other origins are
-  one, with one rate. The every-origin page separates them, but only with their country-wide duties, and pools the
-  countries without a US tariff table or trade by code with no extra duty.
+  one, with one rate (on a list, their own rates weighted by their dollars on it). The every-origin page separates
+  them, with their country-wide duties and one product list if chosen, and pools the countries without a US tariff
+  table or trade by code with no extra duty (on the list, the list heading's rate).
 - The shipment pages do not classify goods. You give the HTS code (or type the ordinary rate), choose the product lists and
   say who exported and made goods under an order. Orders are found only by the HTS numbers their scope names, which
   guide but do not decide; open cases whose scope could not be read (listed on the worksheet for the origin) are not

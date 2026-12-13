@@ -1461,8 +1461,9 @@ never been opened in Tableau.
 
 Many compliance and finance teams use Power BI rather than Tableau. `powerbi/` is a Power BI project saved as text
 (a PBIP folder; the model is in TMDL, one file per table), over the same four tables plus three more: the share of
-each partner's trade on each product list (section 18), the trade on two lists at once, and a table of the 24
-product lists themselves (`tableau_lists`, one row per heading), which the Tableau extract holds too. Power BI reads them from
+each partner's trade on each product list (section 18), the trade on two lists at once, and a table of the 31
+product lists themselves (`tableau_lists`, one row per list and heading whose rate a partner pays on it, keyed on
+`rate_key`; section 18), which the Tableau extract holds too. Power BI reads them from
 CSV files that `scripts/warehouse.py` writes on every refresh (`data/powerbi/` and `data/history/`), or from
 Snowflake when its `DataSource` setting says so. It is the same star: one set of figures for both programs.
 
@@ -2005,9 +2006,10 @@ sentence to state (`statement` in `data/hts/lists.csv`); for 38(j) its "codes" a
 and the unit split leaves out the units the two other lists name. On the country page such a list is marked "on a
 stated condition" and is charged only when you tick that the goods meet it; it then reaches every good the
 condition could reach (for Mexico, 74.6% of Transportation and all of Food Products), which is a ceiling, not an
-estimate. It is never paired with a second list. Several partners (Japan, the EU, Korea, the UK) have their own heading for the same list at another rate:
-the page lets you type it in. On the country page choose the list under "Add a product-list duty"; the table by
-product group then shows the share on the list, the list's points and the duty it collects in each group.
+estimate. It is never paired with a second list. Several partners (Japan, the EU, Korea, Taiwan, the UK) have their
+own heading for the same list at another rate, which the scenario charges them (below). On the country page choose the
+list under "Add a product-list duty"; the table by product group then shows the share on the list, the list's points
+and the duty it collects in each group.
 
 ### Two lists at once: the overlap, code by code
 
@@ -2229,6 +2231,112 @@ A test reads the Terraform files and compares them with the dbt project: the roo
 database names must be the ones dbt's profile uses, `READER` must have no right but select and usage, and the job's
 four steps must be the bundle's. CI also asks Terraform to check the files and to plan them against pretend
 providers, which needs no account. Nothing was ever created on a real Snowflake account or Databricks workspace.
+
+### The same list, a different price for each partner
+
+A car part is a car part, but since the 2025 agreements the US does not charge every country the same for it. The
+car parts list of note 33(g) has the general heading 9903.94.05, "the duty provided in the applicable subheading +
+25%", and the same sentence of the note names eight more: "the rates of duty set forth in heading 9903.94.05,
+9903.94.42, 9903.94.43, 9903.94.52, 9903.94.53, 9903.94.62, 9903.94.63, 9903.94.66 and 9903.94.67 applies to parts of
+passenger vehicles". Each of those names one partner in the schedule's own text: 9903.94.43 is "Parts of passenger
+vehicles and light trucks that are products of Japan ... with an ad valorem ... rate of duty under column 1 less than
+15 percent", at a rate of "15%", and its twin 9903.94.42 adds nothing where column 1 is 15 or more. The general heading
+says so too: it applies "Except for products described in headings ... 9903.94.43 ...".
+
+**"On top" and "in all" are different prices.** Take a part whose column 1 rate is 2.5%:
+
+| Origin | Heading | What it says | Duty in all | Points above column 1 |
+|---|---|---|---|---|
+| Mexico, Canada, China, Vietnam | 9903.94.05 | column 1 + 25% | 2.5 + 25 = 27.5% | 25 |
+| Japan | 9903.94.43 | 15% in all | 15% | 15 - 2.5 = 12.5 |
+| an EU member, Korea, Taiwan | 9903.94.53, .63, .67 | 15% in all | 15% | 12.5 |
+
+So a Japanese part costs the buyer 12.5 points less than the same part from Mexico, and that gap, not the 25 printed
+on the general heading, is what moves buyers between Japan, Korea, Germany and Mexico. The same holds for whole cars
+(9903.94.41, .51, .61 for Japan, the EU and Korea under note 33(b)) and for upholstered furniture and kitchen cabinets
+(note 37(d) and (f): 9903.76.21 to .24, 15% in all for Japan, the EU, Korea and Taiwan; 9903.76.20, 10 points on top for
+the UK).
+
+**How the data reads it** (`warehouse/models/staging/stg_partner_list_rates.sql`). For each list, the headings named
+in its sentence "the rates of duty set forth in heading(s) ..." become a partner's own rate on the list when they name
+countries, charge a rate ("additive" or "total"), are in force and are not themselves a list. That gives 17 pairs of a
+list and a partner's heading (12 headings, the five of note 37 on both wood lists), reaching 31 partners (a heading naming
+"EU" reaches each of the 27 members). Three things are left out on purpose:
+
+- the twins of rate "none" (9903.94.42 and the like): a "total" of 15 already adds max(0, 15 - column 1), which is 0
+  where column 1 is 15 or more, so the pair is one rate;
+- the UK's cars (9903.94.31, + 7.5%): note 33(b) names only "certain entries under 9903.94.31", within a yearly quota
+  whose size the stored text does not give, so British cars stay at the list's 25;
+- headings a note names in another sentence: note 16(c) names 9903.82.04 (the UK's steel and aluminium) only to say
+  where a weight condition applies, and that heading covers fewer subdivisions than the list.
+
+The marts `scenario_list_coverage` and `list_pair_overlap` then carry, per heading and partner, the heading whose rate
+the partner pays (`rate_heading`), its kind and points, beside the list heading's own (`list_points`). The dollars on
+the list do not change, only the price. A dbt test (`warehouse/tests/one_rate_per_list_and_partner.sql`) holds one rate
+per heading and partner across all 16 product groups, the partner's own heading's where there is one and the list's
+elsewhere, and the same rate on each side of every pair. The rows kept from earlier dates say what the mart did then:
+every partner at the list heading's rate.
+
+**A Japanese car part on the country page, by hand** (`tests/test_partner_list_rates.py`). Japan, Transportation:
+$52,521,628,400 of US imports at an old rate of 2.40%, of which 0.085207915 is on the car parts list:
+
+    listed slice   52,521,628,400 x 0.085207915        = $4,475,258,448.37
+    points         max(0, 15 - 2.40)                    = 12.60   (25 under the general heading)
+    price          1 + 0.95 x 0.126 / 1.024             = 1.1169  (pass-through 0.95)
+    quantity       1.1169 ^ -2.53                       = 0.7560
+    sales after    $3,364,818,365.31, so $1,110,440,083.06 lost; the list collects 0.126 x 3,364,818,365.31 = $423,967,114.03
+
+At 25 points the slice would lose $1,860,990,589.69. Japan's listed goods do not also pay its country-wide duty
+(the section 232 exception, above).
+
+**The same part on the diversion page.** The page cuts each group into the goods on the list and the rest, and runs
+each as a market of its own, because a buyer replaces a Japanese car part with a Korean or Mexican car part, not with
+Korean chemicals. In the listed market the other origins are every other partner's dollars on the list, as a share of
+their imports in the group, each at its own rate on it, weighted by those dollars:
+
+    others' imports    417,928,601,060 (world) - 52,521,628,400 (Japan)           = $365,406,972,660
+    on the list        every other partner's dollars on it / their imports        = 0.174441472, so $63,742,130,286.75
+    their old rate     (0.82% x 417,928,601,060 - 2.40% x 52,521,628,400) / 365,406,972,660 = 0.59%
+    their points       Korea, Germany, Taiwan 15 - 0.59 = 14.41; Mexico, Canada, China 25; weighted = 22.78
+    cost factors       Japan 1.150 / 1.024 = 1.1230; others (1.0059 + 0.2278) / 1.0059 = 1.2265
+    Japan's change     -$408,492,396.65 (two-level CES, section 5)
+
+Had Japan paid the list's 25 points like Mexico, its listed slice would have lost $1,313,962,466.16, three times as
+much: the agreed rate leaves its parts about 10 points cheaper than its rivals' on average. The page shows each slice
+with both sides' points; with two lists it cuts first only, second only and both, the goods on both at the pair's rule
+(the stacking above). A list that reaches no one else (section 301 names China) gives the other origins China's own
+mix of goods and no list duty, since it does not reach them.
+
+**Every origin at once.** On the every-origin page the car parts list puts each origin's listed goods in one market
+at its own rate: Japan's $13.49 billion lose 10.9%, Germany's $10.77 billion 11.0%, Taiwan's $18.05 billion 13.1% and
+Korea's $13.63 billion 14.5%, while Mexico's $94.87 billion lose 30.7%, Canada's $16.85 billion 30.8% and China's
+$69.92 billion 30.2%. All US imports fall by $269.34 billion with the list, against $210.97 billion without it. The
+page takes only the lists whose heading names no country and needs no statement, so that every origin has a rate on
+them. A group an origin's country-wide heading keeps out (Metals, under the section 232 exception) stays out with its
+listed goods, as without a list.
+
+**In Tableau and Power BI.** The list dimension has a row per list and heading whose rate a partner pays on it, 48 in
+all (31 general rows and 17 partners' own), keyed on `rate_key` (`9903.94.05/9903.94.43`), and each row of the coverage
+fact joins the row of its partner's rate; a slicer on the heading still picks one list with its partners' rows. The
+Power BI measure "Listed duty (points)" charges a rate "in all" as max(0, points - column 1), with the column 1 rate
+chosen on the What-if slicer (now in steps of 0.01, the precision of the WITS averages): Japan's Transportation at
+2.40 gives 0.085207915 x 12.60 = 1.07 points over the group, 2.13 at 25. "Duty on two lists (points)" takes each
+side's own rate the same way; Germany's machinery on the EU drones' list and the car parts list gives 12.41 points at a
+column 1 rate of 2.7%, where it gave 25.08 when the German part paid 25 on top. Tests follow both measures in Python
+to the app's figures within 0.01 points.
+
+**What this does not settle.**
+
+- Where a proclamation lets the importer declare one of two duties (truck parts against car parts, clause (12) of
+  Proclamation 10984), the code cannot tell which was declared, so a good on both pays the larger. For an EU part
+  that is the truck parts' 25, not the car parts' 15% in all an importer would rather declare: a ceiling.
+- Two rates "in all" after a cap (a German drone part on the car parts list): the stored texts do not say how two
+  totals combine, so each adds its points above column 1 (12.3 + 12.3 at 2.7%), the larger reading.
+- A rate typed in on the country page keeps the kind of the partner's heading: 20 typed for Japan's cars is 20% in
+  all, so 17.6 points on Transportation.
+- Heading 9903.94.06 (note 33(h)) prints no extra duty for the parts it covers, and the mart does not take those out,
+  so Mexico's and Canada's 25 on the car parts list is an upper bound. The shipment worksheet charges the headings the
+  user enters, as before.
 
 ## 19. USMCA claims: how much of Canada's and Mexico's trade the condition frees
 

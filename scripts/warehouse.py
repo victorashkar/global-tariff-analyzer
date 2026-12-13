@@ -37,7 +37,7 @@ POWERBI_TABLES = {
     "tableau_countries": ["country_iso3"],
     "tableau_product_groups": ["product_group"],
     "tableau_refreshes": ["refreshed_on"],
-    "tableau_lists": ["heading"],
+    "tableau_lists": ["rate_key"],
     "powerbi_dates": ["calendar_date"],
 }
 

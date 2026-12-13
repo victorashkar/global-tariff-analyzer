@@ -245,9 +245,18 @@ def test_the_list_part_applies_the_stored_share_to_each_group(store):
 
 
 def test_a_typed_list_rate_replaces_the_heading_rate(store):
-    result = analysis.analyse(store, "JPN", list_heading="9903.94.01", list_points=15, draws=100)
+    result = analysis.analyse(store, "MEX", list_heading="9903.94.01", list_points=15, draws=100)
     group = next(g for g in result["imports"]["groups"] if g.get("list_share"))
     assert (result["list_part"]["typed"], group["list_points"]) == (True, 15)
+
+
+def test_a_typed_rate_keeps_the_kind_of_the_partners_own_heading(store):
+    """Japan's cars pay 9903.94.41, 15% in all: a rate typed in for Japan is also a rate in all, so 20 typed on
+    Transportation (old rate 2.40) adds 17.60 points."""
+    result = analysis.analyse(store, "JPN", list_heading="9903.94.01", list_points=20, draws=100)
+    group = next(g for g in result["imports"]["groups"] if g["group"] == "Transportation")
+    assert result["list_part"]["rate_heading"] == "9903.94.41"
+    assert group["list_points"] == pytest.approx(20 - 2.4)
 
 
 def test_a_list_that_does_not_reach_the_partner_is_refused(store):
@@ -303,3 +312,35 @@ def test_a_new_list_on_china_checked_by_hand_over_its_five_codes():
     assert (rows["Minerals"]["codes_named"], rows["Mach and Elec"]["codes_named"]) == ("2", "2")
     assert sum(float(r["covered_usd"]) for r in rows.values()) == 13776059547
     assert (rows["Minerals"]["points"], rows["Minerals"]["rate_kind"]) == ("25.0", "additive")
+
+
+def test_each_partner_pays_its_own_rate_on_a_list_one_rate_per_heading_and_partner():
+    """The committed mart scenario_list_coverage on its newest date: every group of one heading and partner carries
+    one rate, and 17 headings of a partner's own replace a list's rate somewhere; Japan's, the EU members', Korea's and Taiwan's car parts the 15% in all of their own headings
+    (9903.94.43, .53, .63, .67), the UK's furniture 9903.76.20's 10 on top, Mexico's car parts and the UK's cars the
+    list's 25 (9903.94.31, the UK's 7.5, is for "certain entries" within a quota). The dollars on the list are the
+    same as on the date before, when every partner paid the list heading's rate."""
+    from tariffatlas.countries import EU_MEMBERS
+    with (DATA / "history" / "scenario_list_coverage.csv").open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    newest = [r for r in rows if r["as_of"] == "2026-12-12"]
+    rates = {}
+    for r in newest:
+        rates.setdefault((r["heading"], r["partner"]), set()).add((r["rate_heading"], r["rate_kind"], r["points"]))
+    assert all(len(found) == 1 for found in rates.values())
+    rate = {key: next(iter(found)) for key, found in rates.items()}
+    assert rate["9903.94.05", "JPN"] == ("9903.94.43", "total", "15.0")
+    assert rate["9903.94.05", "KOR"] == ("9903.94.63", "total", "15.0")
+    assert rate["9903.94.05", "TWN"] == ("9903.94.67", "total", "15.0")
+    assert {rate["9903.94.05", m] for m in EU_MEMBERS} == {("9903.94.53", "total", "15.0")}
+    assert rate["9903.94.01", "JPN"] == ("9903.94.41", "total", "15.0")
+    assert rate["9903.76.02", "GBR"] == ("9903.76.20", "additive", "10.0")
+    assert rate["9903.94.05", "MEX"] == ("9903.94.05", "additive", "25.0")
+    assert rate["9903.94.01", "GBR"] == ("9903.94.01", "additive", "25.0")
+    own = sorted({(k[0], f[0]) for k, f in rate.items() if f[0] != k[0]})
+    assert len(own) == 17
+    before = {(r["heading"], r["partner"], r["product_group"]): r["covered_usd"] for r in rows if r["as_of"] == "2026-12-11"}
+    japan = [r for r in newest if (r["heading"], r["partner"]) == ("9903.94.05", "JPN")]
+    assert all(before[r["heading"], r["partner"], r["product_group"]] == r["covered_usd"] for r in japan)
+    assert {r["rate_heading"] for r in rows if r["as_of"] == "2026-12-11"} == {r["heading"] for r in rows
+                                                                               if r["as_of"] == "2026-12-11"}

@@ -145,7 +145,10 @@ class Store:
         for r in rows:
             if r["as_of"] == newest:
                 out[r["partner"]][r["heading"]][r["product_group"]] = dict(
-                    r, points=_number(r["points"]), year=int(r["year"]), imports_usd=float(r["imports_usd"]),
+                    r, points=_number(r["points"]), list_points=_number(r.get("list_points") or r["points"]),
+                    rate_heading=r.get("rate_heading") or r["heading"],
+                    list_rate_kind=r.get("list_rate_kind") or r["rate_kind"],
+                    year=int(r["year"]), imports_usd=float(r["imports_usd"]),
                     covered_usd=float(r["covered_usd"]), covered_share=float(r["covered_share"]),
                     codes_named=int(r["codes_named"]))
         return out, newest
@@ -362,21 +365,30 @@ class Store:
                 "retrieved": self.manifest.get("comtrade", {}).get("retrieved", "")}
 
     def list_parts(self, iso3):
-        """[{heading, what, note, subdivision, points, rate_kind, program_name, status, url, quote, condition,
-        statement, groups}] of the
+        """[{heading, what, note, subdivision, points, rate_kind, rate_heading, rate_text, list_points,
+        list_rate_kind, program_name, status, url, quote, condition, statement, groups}] of the
         product-list headings in force whose list reaches this partner, from the dbt mart scenario_list_coverage:
         groups is {product group: {imports_usd, covered_usd, covered_share, codes_named, year}}. A heading appears
         only when some of the partner's trade is on its list. statement: for a list whose note gives a condition no
-        code can show (certified truck parts), the note's sentence a user must state before a scenario takes it."""
+        code can show (certified truck parts), the note's sentence a user must state before a scenario takes it.
+
+        points and rate_kind are the rate this partner pays on the list: where a heading sets the list's duty for it
+        (rate_heading, such as 9903.94.43 for Japan's car parts, "15%" in all), that heading's; else the list
+        heading's own, which list_points and list_rate_kind always give. rate_text is rate_heading's own words."""
         lists = self.stored_lists
         out = []
         for heading, groups in sorted(self.list_coverage.get(iso3, {}).items()):
             first = next(iter(groups.values()))
             if first["status"] != "in force" or not any(g["covered_usd"] > 0 for g in groups.values()):
                 continue
+            rate_heading = first["rate_heading"]
             out.append({"heading": heading, "what": first["what"], "note": first["note"],
                         "subdivision": first["subdivision"], "points": first["points"],
-                        "rate_kind": first["rate_kind"], "program_id": first["program_id"],
+                        "rate_kind": first["rate_kind"], "rate_heading": rate_heading,
+                        "rate_text": self.heading_text(rate_heading),
+                        "rate_url": "https://hts.usitc.gov/search?query=" + rate_heading,
+                        "list_points": first["list_points"], "list_rate_kind": first["list_rate_kind"],
+                        "program_id": first["program_id"],
                         "program_name": first["program_name"], "status": first["status"],
                         "url": "https://hts.usitc.gov/search?query=" + heading,
                         "quote": lists.get(heading, {}).get("quote", ""),
@@ -521,6 +533,10 @@ class Store:
         return [h for h in self.headings if h["kind"] in ("additive", "total")
                 and h["program"]["status"] == "in force"
                 and (not h["countries"] or h["countries"] == ["*"])]
+
+    def heading_text(self, htsno):
+        """The stored description of a chapter 99 heading, '' when the schedule has none by that number."""
+        return next((h["description"] for h in self.headings if h["htsno"] == htsno), "")
 
     def heading_citation(self, heading):
         return {"source": "USITC HTS heading %s" % heading["htsno"], "url": heading["url"],

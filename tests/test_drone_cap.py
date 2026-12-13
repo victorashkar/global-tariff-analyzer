@@ -122,7 +122,9 @@ def test_the_eu_drone_cap_against_the_car_parts_list_is_settled_by_the_proclamat
     assert int(row["codes_on_both"]) == 1
     assert row["on_both"] == "cap, then add" and row["on_both_document"] == "2026-16979"
     assert row["on_both_points"] == ""                             # it depends on the good's column 1 rate
-    assert (float(row["cap_points"]), float(row["after_cap_points"])) == (15.0, 25.0)
+    # The part after the cap is Germany's own on the car parts list: the EU's 9903.94.53, 15% in all.
+    assert (float(row["cap_points"]), float(row["after_cap_points"])) == (15.0, 15.0)
+    assert (row["rate_heading_b"], row["rate_kind_b"]) == ("9903.94.53", "total")
     assert "including any duty rate under Column 1" in row["on_both_basis"]
     rows = overlap("9903.08.24", "9903.94.05")
     assert len(rows) == 180 and len({r["partner"] for r in rows}) == 31        # 27 members, CHE, JPN, KOR, TWN
