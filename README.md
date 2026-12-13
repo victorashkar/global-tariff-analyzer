@@ -422,11 +422,13 @@ group, since a code has no product group key to relate on), a date table (the db
 day from the first month of claims, April 2025, to the last refresh), the marts `scenario_list_coverage`,
 `list_pair_overlap`, `list_triple_overlap`, `list_set_overlap`, `list_set_rates` and `usmca_claimed_share_recent`, a What-if table
 for a scenario duty (0 to 100 points), a What-if table for a good's column 1 rate (0 to 30 percent in steps of 0.01,
-which a rate in all, such as Japan's 15% on car parts, and a cap need) and a table to pick the earlier of two refresh dates. Nineteen relationships, each
+which a rate in all, such as Japan's 15% on car parts, and a cap need), What-if tables for the share of a stated list's
+trade that meets its condition (`Condition share`, 0 to 100) and for the heading claimed of a one-of-the-two pair
+(`Claimed heading`: higher, lower or a list heading), which the four list-duty measures read, and a table to pick the earlier of two refresh dates. Nineteen relationships, each
 many to one onto a key dbt tests unique: country (by reporter; the partner link is inactive), product group, refresh
 and date to the fact, country and group to the three list marts and to `list_set_overlap`, the list dimension (key `rate_key`, the list and the heading whose rate a partner pays) to
 `scenario_list_coverage`, country, group and date (on the month's first day) to the claims, and country and group to
-`usmca_claimed_share_recent` (dbt `relationships` tests hold each of the new keys). Thirty-one DAX measures, among them: `Covered share
+`usmca_claimed_share_recent` (dbt `relationships` tests hold each of the new keys). Thirty-three DAX measures, among them: `Covered share
 (%)`, dollars on the list over dollars imported (never an average of shares); `Overhang (points)`, bound minus
 applied, blank where the mart's binding flag is not "fully bound"; `Listed duty change (points)` and `Heading behind
 the change`, between two refresh dates; `Overlap share of imports (%)` for two lists at once, which reads the pair
@@ -463,8 +465,11 @@ the CSV files and holds it to the app's figures for Canada, Mexico and China by 
 rows, 9 overhangs; Mexico's metals under 9903.82.02 worked by hand: 57.99%, 29.00 points; China's truck parts and
 metals picked on the list slicer in either order; the duty on three lists for 255 sets and groups of Canada,
 Mexico, China and Japan, the three picked in any order, with China's Metals on the metals list, list 3 and car parts
-worked by hand; the duty on chosen lists in 866 comparisons of a set and group of Canada, Mexico, China, Japan and
-Germany, sets of two, three and four lists, with China's Metals on the four lists worked by hand, and equal to the
+worked by hand; the duty on chosen lists in 1,756 comparisons of a set and group of Canada, Mexico, China, Japan and
+Germany, sets of two, three and four lists, each with the higher and the lower heading claimed and Germany's certified
+drones with car parts at 40% certified, with China's Metals on the four lists worked by hand; the duty on two lists
+for the UK's and Germany's certified drones with car parts at 0, 40 and 100% and Japan's and Germany's trucks against
+passenger vehicles under each claim, 44 comparisons; and equal to the
 two-list measure for every pair reaching Germany, Japan or China at column 1 rates of 0, 2.5 and 20), checks that the list dimension and its relationship sit on a
 dbt-tested unique key, follows each claims measure's rule on `tableau_usmca_claims.csv` to the mart's share for
 Canada and Mexico, by group and over all groups, for each window and for the scopes `note52` and `all`, within 0.01
@@ -1286,9 +1291,12 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   codes (truck parts certified for US production, 9903.74.09; intermodal chassis and ship-to-shore cranes, both from
   10 January 2027; the certified drones of the UK, 9903.08.23, and of the EU, Japan, Korea, Switzerland,
   Liechtenstein and Taiwan, 9903.08.24, whose parts must come from those countries or the US): a scenario takes one
-  only when the user ticks that the goods meet it, then charges every good the condition could reach (for certified
-  truck parts, nearly all trade outside chapters 72, 73 and 76), and never pairs it with a second list; the mart pairs
-  the certified drones with the car parts list only because a proclamation settles that pair. Two
+  only when the user ticks that the goods meet it and gives the share of the listed trade that does (0 to 100%; the
+  rest is charged as off the list, not at the heading the condition replaces), out of every good the condition could
+  reach (for certified truck parts, nearly all trade outside chapters 72, 73 and 76). It is paired only where the
+  marts pair it, which they do for the certified drones with the car parts list because a proclamation settles that
+  pair. Where two lists pay one of the two, the duty is the heading the user says the importer claims (the higher by
+  default, the lower, or a named one). Two
   lists can be taken at once, with their overlap computed code by code, but not three. What a good on both pays
   comes first from a proclamation where the seed `stacking_rules` quotes one (eight pairs; truck parts against car
   parts, Proclamation 10984 clause (12), now one 25-point duty on Mexico's $52.21 billion on both lists instead of

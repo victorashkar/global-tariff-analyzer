@@ -4,6 +4,20 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The country page asks for the share of a stated list's trade that meets its condition (0 to 100%, "Share meeting
+  the condition") instead of all or nothing, and charges the rest as off the list; an empty or out-of-range share
+  returns the page with a message naming the field. The certified drones of note 43(d) can now be taken with the car
+  parts list. Where a good on two lists pays one of the two, a new field chooses the heading the importer claims (the
+  higher, as before, the lower, or a named heading): Japan's electric goods vehicles of 8704.60 at a 25% column 1 rate
+  owe $0.00 claimed as passenger vehicles instead of $3,382,017.25 as trucks. The analysis CSV gains
+  `stated_list_heading`, `condition_share`, `on_any_list_share` and `claimed_heading`.
+- The shipment worksheet charged both 9903.74.01 and 9903.94.01 on a good entered under both (a $10,000 truck of
+  8704.60: $7,500 of duty); it now charges the claimed one ($5,000) and shows the other at $0.00 with Proclamation
+  10984's clause. The form takes the heading claimed and the share of the value meeting a stated condition (the
+  rest pays the heading it would replace, such as 9903.08.21 for an uncertified drone); the workbook keeps the share as
+  an input, and the brief's table states the share and the claim.
+- The Power BI model has two What-if tables, `Condition share` and `Claimed heading`, read by the list measures.
+
 - The country page takes a fourth product list and more ("And list 4", offering only lists that make a stored set).
   Each group is cut into the exclusive parts of the lists chosen (the goods on exactly those lists), each part paying
   the rule of its lists, and a table shows the parts. China's Metals on truck parts, metals, list 3 and car parts pay

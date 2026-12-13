@@ -30,10 +30,10 @@ its tests and its part of HOW_IT_WORKS.md.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
-- The certified drones of note 43(d) paired with other lists on the country page (the marts
-  pair them where a proclamation settles it, the scenario still takes them alone, so no set of five lists qualifies); a share for a list on a stated
-  condition instead of all or nothing; the UK's cars within its quota (9903.94.31) at their own rate, once the quota
-  is stored; an importer's choice where a good on two lists pays "one of the two".
+- The uncertified share of a stated list at the heading the condition replaces on the country page (the drones of
+  9903.08.21 and .22 beside note 43(d)'s headings, truck parts of 9903.74.08 beside 9903.74.09), which needs the marts
+  to pair mutually exclusive headings; the UK's cars within its quota (9903.94.31) at their own rate, once the quota
+  is stored.
 - USMCA claims by list: the share of Canada's and Mexico's cars claimed, apart from the rest of the group, from the
   monthly Census files by 10-digit number, so that the claimed share and the share off the car list stop being taken
   as independent. Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025.
@@ -47,6 +47,19 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+A share for a list on a stated condition and the importer's choice of one of two headings (13 December 2026): the
+five lists given by a condition no code can show (the certified drones of note 43(d), certified truck parts, chassis,
+cranes) take a share from 0 to 100% of the listed trade that meets it on the country page (field "Share meeting the
+condition"; empty or out of range returns the page with a message naming the field), the rest charged as off the
+list, and the certified drones are paired with the car parts list by the mart's rule (Proclamation 11055). Where a
+good on two lists pays "one of the two" (Proclamation 10984, clauses (9) and (12)), the page, the shipment worksheet,
+workbook and brief charge the heading claimed: the higher, the lower or a named one. Worked by hand: the UK's
+certified drones at 40%, $88,881,302.80 of duty on $2,222,032,570 of transport equipment; UK machinery with car
+parts at 40%, $399,759,457.42; Japan's $13,528,069 of 8704.60 at a 25% column 1 rate, $3,382,017.25 claimed as a truck
+and $0.00 as a passenger vehicle; a $10,000 truck shipment $5,000 of duty instead of $7,500. Power BI has What-if
+tables `Condition share` and `Claimed heading` feeding `Listed duty`, `Duty on two lists`, `Duty on three lists` and
+`Duty on chosen lists`, followed in Python to the app within 0.01 points. The country CSV and the brief state the
+share and the claim.
 Four or more product lists at once (13 December 2026): the dbt mart `list_set_overlap` splits every set of live lists
 that one unit is named by (and every smaller set whose pairs the rules settle) into its 2^n - 1 exclusive parts by
 bitmask, with the pair rules folded over each part and each charged list at the partner's own rate in
