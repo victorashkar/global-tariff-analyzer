@@ -39,7 +39,6 @@ its tests and its part of HOW_IT_WORKS.md.
 - Passenger vehicles and wood products taken out of country-wide scenarios, when finer trade data allow it.
 
 ## 4. Event study
-- The 49-industry files.
 - Placebo draws for the pre-event window that share days as the real windows do (for example the real set of
   windows moved together by a random offset), so that its empirical p-values are not too small.
 
@@ -48,6 +47,14 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+The 49-industry files in the event study, refreshed by an Airflow DAG of its own (12 December 2026): the French
+49-industry daily file is read beside the 12-industry one, both windows, the calendar-time portfolio, the
+shared-days t test and the three placebo designs run on both sets, and the US stocks page and its CSV files take
+12 or 49 with Holm and Benjamini-Hochberg over all averages of the set chosen (196 for the 49). The markets refresh
+is `airflow/dags/refresh_markets.py` (fetch, events, three placebo designs in parallel, a check that the SQL query
+and numpy count shared days alike) in the docker compose Airflow image with the returns in a volume;
+`scripts/refresh.py events placebo` keeps the same steps without Airflow. One average of the 196 is left after
+correction by the t test (health services after duty increases, Holm 0.019), none against placebo days.
 Drawback conditions a proclamation states on its listed headings (12 December 2026): the five conditions the stored
 text sets, (8)(a) to (8)(c) of 2026-16979 on drones and (13)(a) and (13)(b) of 2026-06960 on metals, are quoted with
 their paragraph in data/programs.json and a test holds each word for word inside its paragraph. A heading's drawback
