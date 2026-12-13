@@ -223,3 +223,76 @@ def test_the_committed_mart_keeps_its_parts_inside_the_union_and_the_imports():
         assert all(-0.01 <= p <= float(r["imports_usd"]) + 0.01 for p in parts)
         assert abs(sum(parts) - float(r["union_usd"])) <= 0.04
         assert float(r["union_usd"]) <= float(r["imports_usd"]) + 0.01
+
+
+# -- the scenario with three lists --------------------------------------------------
+
+def test_the_store_turns_the_marts_a_b_and_c_into_the_order_the_lists_were_chosen_in(store):
+    row = next(r for r in read(DATA / "history" / "list_triple_overlap.csv")
+               if (r["partner"], r["heading_a"], r["heading_b"], r["heading_c"], r["product_group"])
+               == ("CHN", "9903.82.02", "9903.88.03", "9903.94.05", "Metals") and r["as_of"] == "2026-12-12")
+    # Chosen as car parts, metals, list 3: car parts is role 0, metals 1, list 3 2.
+    triple = store.list_triple("CHN", "9903.94.05", "9903.82.02", "9903.88.03")
+    parts = triple["groups"]["Metals"]["parts"]
+    assert parts[(1,)]["usd"] == float(row["a_only_usd"]) and parts[(2,)]["usd"] == float(row["b_only_usd"])
+    assert parts[(0,)]["usd"] == float(row["c_only_usd"]) and parts[(1, 2)]["usd"] == float(row["ab_only_usd"])
+    assert parts[(0, 1)]["usd"] == float(row["ac_only_usd"]) and parts[(0, 2)]["usd"] == float(row["bc_only_usd"])
+    assert parts[(0, 1, 2)]["usd"] == float(row["abc_usd"]) > 0
+    # Car parts are not subject to the metals duty: the pair (car parts, metals) is 'first only'; on all three the
+    # car parts and list 3 headings are charged, metals not.
+    assert triple["rules"] == {(0, 1): "first only", (0, 2): "both add", (1, 2): "both add"}
+    assert (triple["on_all_three"], triple["charged"], triple["one_of"]) == ("two add", (0, 2), ())
+    assert store.triple_thirds("CHN", "9903.82.02", "9903.94.05") == ["9903.74.08", "9903.88.03", "9903.88.15"]
+    assert store.list_triple("DEU", "9903.82.02", "9903.88.03", "9903.94.05") is None   # list 3 names China only
+
+
+def test_a_country_scenario_with_three_lists_charges_each_part_the_rule_of_its_lists(store):
+    """China, Metals, at the headings' own rates: on metals only 50 points, list 3 only 25, car parts only 25; metals
+    and list 3 add (75), car parts and list 3 add (50), car parts leaves metals out (25), and a good on all three
+    pays car parts and list 3 (50). The listed share is the union of the three, not their sum."""
+    from tariffatlas import analysis
+    result = analysis.analyse(store, "CHN", list_heading="9903.82.02", second_list="9903.94.05",
+                              third_list="9903.88.03", draws=100)
+    triple = result["list_triple"]
+    assert (result["third_part"]["heading"], triple["on_all_three"]) == ("9903.88.03", "two add")
+    metals = next(g for g in result["imports"]["groups"] if g["group"] == "Metals")
+    assert [round(rate * 100, 6) for _, rate, _ in metals["list_slices"]] == [50, 25, 25, 25, 75, 50, 50]
+    row = triple["groups"]["Metals"]
+    assert [share for share, _, _ in metals["list_slices"]] == [row["parts"][r]["share"] for r in
+                                                                [(0,), (1,), (2,), (0, 1), (0, 2), (1, 2), (0, 1, 2)]]
+    assert metals["list_share"] == pytest.approx(row["union_usd"] / row["imports_usd"], abs=1e-6)
+    summary = result["list_summary"]
+    assert summary["all_three_trade"] == pytest.approx(sum(
+        g["imports"] * g["all_three_share"] for g in result["imports"]["groups"] if g.get("list_share")))
+    assert summary["counted_twice"] > summary["listed_trade"]
+    # Two lists of the same three give a smaller union in Metals: the third adds its goods on no other list.
+    two = analysis.analyse(store, "CHN", list_heading="9903.82.02", second_list="9903.94.05", draws=100)
+    alone = next(g for g in two["imports"]["groups"] if g["group"] == "Metals")["list_share"]
+    assert metals["list_share"] == pytest.approx(alone + row["parts"][(2,)]["share"], abs=1e-6)
+
+
+def test_a_third_list_must_differ_and_form_a_stored_set(store):
+    from tariffatlas import analysis
+    with pytest.raises(ValueError, match="Choose three different product lists"):
+        analysis.analyse(store, "CHN", list_heading="9903.82.02", second_list="9903.94.05",
+                         third_list="9903.82.02", draws=100)
+    with pytest.raises(ValueError, match="name no good of China in common"):
+        analysis.analyse(store, "CHN", list_heading="9903.82.02", second_list="9903.94.05",
+                         third_list="9903.91.03", draws=100)
+
+
+def test_the_country_page_offers_a_third_list_and_cites_the_rule_on_all_three(browser):
+    page = browser.text("/country/CHN?list=9903.82.02&list2=9903.94.05&list3=9903.88.03")
+    triple = page[page.index('id="list-triple"'):]
+    assert 'href="https://hts.usitc.gov/search?query=9903.88.03"' in triple
+    assert "heading 9903.94.05 + heading 9903.88.03; heading 9903.82.02 is not charged" in triple
+    assert "A and B: both add; A and C: B only; B and C: both add" in triple and "list_triple_overlap.csv" in triple
+    assert '<option value="9903.88.03" selected>' in page[page.index('name="list3"'):]
+    assert "<th>On all three</th>" in page
+    rows = browser.rows("/export/analysis/CHN.csv?list=9903.82.02&list2=9903.94.05&list3=9903.88.03")
+    metals = next(r for r in rows if r["side"] == "imports" and r["product_group"] == "Metals")
+    assert (metals["third_list_heading"], metals["all_three_points"]) == ("9903.88.03", "50.0")
+    # With two lists only the third list is offered, not chosen; with one list it is not offered at all.
+    two = browser.text("/country/CHN?list=9903.82.02&list2=9903.94.05")
+    assert 'name="list3"' in two and 'id="list-triple"' not in two
+    assert 'name="list3"' not in browser.text("/country/CHN?list=9903.82.02")
