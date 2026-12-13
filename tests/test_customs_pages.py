@@ -257,3 +257,35 @@ def test_the_form_offers_barges_private_craft_and_exemptions(browser):
     html = browser.text("/shipment?origin=CAN&price=1000&rate=Free&transport=ocean&conveyance=private+vessel"
                         "&carrier_fees=aphis")
     assert "APHIS charges no fee on a private vessel or aircraft" in html
+
+
+DRONES = ("origin=GBR&hts=8806.22.00.00&price=23456&terms=FOB&transport=air&product_lists=9903.08.23"
+          "&exported=60&drawback=manufacturing")
+CONTENT = "&drawback_met=2026-16979+%288%29%28c%29"
+
+
+@pytest.mark.parametrize("ticked,heading,refunded,after", [(CONTENT, "$1,393.29", "$2,786.58", "$1,985.87"),
+                                                           ("", "$0.00", "$1,393.29", "$3,379.16")])
+def test_the_worksheet_shows_each_drawback_condition_and_whether_it_is_met(browser, ticked, heading, refunded, after):
+    """The drones of tests/test_customs_drawback.py, worked by hand there: each 10% line is 2,345.60 and gives back
+    99% x 60% x 2,345.60 = 1,393.29 when allowed. Heading 9903.08.23's comes back only with (8)(c) ticked."""
+    html = browser.text("/shipment?" + DRONES + ticked)
+    assert "Drawback conditions the proclamations set" in html
+    assert "(8)(a) of" in html and "(8)(b) of" in html and "(8)(c) of" in html
+    assert "no stored order&#39;s scope names the goods&#39; HTS code, from any country" in html
+    assert "GBR is a partner the paragraph names" in html
+    assert ("the user says it is met" in html) == bool(ticked) and ("not confirmed by the user" in html) != bool(ticked)
+    row = re.search(r"<tr><td>9903\.08\.23, Unmanned aircraft and components</td>.*?</tr>", html).group(0)
+    assert row.endswith('<td class="num">%s</td></tr>' % heading)
+    assert '<td class="num">%s</td></tr>' % refunded in html and '<td class="num">%s</td></tr>' % after in html
+    assert ('value="2026-16979 (8)(c)" checked' in html) == bool(ticked)
+    rows = [r for r in browser.rows("/export/shipment.csv?" + DRONES + ticked) if r["part"] == "drawback condition"]
+    assert [r["rule"].split(":")[0] for r in rows] == ["met", "met", "met" if ticked else "not met"]
+    assert rows[2]["item"] == ("9903.08.23, document 2026-16979 (8)(c): At least 85 percent of the content of the "
+                               "article is a product of Trade Agreement Partners")
+
+
+def test_the_metals_conditions_note_that_the_stored_text_is_cut_off(browser):
+    html = browser.text("/shipment?" + BASE + "&product_lists=9903.82.02&exported=40&drawback=manufacturing")
+    assert "cut off after condition (13)(b)" in html
+    assert 'value="2026-06960 (13)(a)"' in html and 'value="2026-06960 (13)(b)"' in html   # no code: both asked

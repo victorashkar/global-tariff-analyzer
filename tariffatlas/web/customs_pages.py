@@ -11,7 +11,6 @@ from ..paths import SYNTHETIC_SHIPMENTS
 from ..sources import adcvd
 from .csvfile import csv_response
 from .formatting import dollars
-from .inputs import read_number
 
 EXAMPLE = {"origin": "CHN", "price": "50000", "terms": "FOB", "freight": "2000", "insurance": "200",
            "rate": "3%", "transport": "ocean"}
@@ -79,16 +78,25 @@ def deposit_choices(store, fields, result=None):
     return out
 
 
-def drawback_claim(args, store, result, orders=()):
-    """(refunds, problem) for the share exported typed on the form; ([], None) when it is blank."""
+def drawback_claim(args, store, result):
+    """(refunds, problem) for the share exported typed on the form; ([], None) when it is blank. Each condition a
+    proclamation sets on its own duty is checked against the orders of the goods' type from any country and the
+    conditions ticked on the form."""
     try:
-        exported = read_number(args.get("exported"), "share exported, in percent,", 0, 100)
-        if exported is None or result is None:
+        claim = drawback.read_claim(args)
+        if claim is None or result is None:
             return [], None
-        return drawback.refunds(result, store.programs, exported / 100, args.get("drawback") or "unused",
-                                orders), None
-    except (ValueError, drawback.DrawbackError) as exc:
+        return drawback.refunds(result, store.programs, claim.share, claim.kind,
+                                drawback.orders_of_type(store, result), claim.declared), None
+    except drawback.DrawbackError as exc:
         return [], str(exc)
+
+
+def drawback_conditions(args, store, result):
+    """[(heading, Check)] of the conditions on the shipment's chapter 99 lines, with what the form ticks."""
+    if result is None:
+        return []
+    return drawback.checks_for(store, result, frozenset(args.getlist(drawback.MET_FIELD)))
 
 
 def kept_version(store, query, fields, result):
@@ -178,7 +186,7 @@ def customs_pages(store, library=None):
         except ReadingError as exc:
             problems = exc.problems
         orders = orders_for(store, fields, result)
-        refunds, refund_problem = drawback_claim(request.args, store, result, orders)
+        refunds, refund_problem = drawback_claim(request.args, store, result)
         current = urlencode([(k, v) for k, v in request.args.items(multi=True) if k not in ("kept", "kept_on")]
                             if typed else EXAMPLE)
         changed, changes, kept_problem = kept_version(store, request.args.get("kept"), fields, result)
@@ -191,7 +199,8 @@ def customs_pages(store, library=None):
             compared=other_origins(result) if result else [],
             cif_value=result and valuation.total(valuation.customs_value(result.entry.sale, "CIF")),
             places=sorted((c for c in store.countries.values() if c["iso3"] != "USA"), key=lambda c: c["name"]),
-            refunds=refunds, refund_problem=refund_problem, current=current, changed=changed, changes=changes,
+            refunds=refunds, refund_problem=refund_problem, conditions=drawback_conditions(request.args, store, result),
+            met_field=drawback.MET_FIELD, current=current, changed=changed, changes=changes,
             kept_problem=kept_problem, kept=request.args.get("kept", ""), example=not typed, export=export,
             kept_on=kept_on, data_changes=data_changes, data_problem=data_problem,
             latest_record=recorded[-1] if recorded else None,
@@ -212,10 +221,14 @@ def customs_pages(store, library=None):
                  ["total", "Duty and fees owed", "", "%.2f" % result.owed, ""],
                  ["total", "Landed cost", "", "%.2f" % result.landed_cost, ""]]
         orders = orders_for(store, {}, result)
-        refunds, problem = drawback_claim(request.args, store, result, orders)
+        refunds, problem = drawback_claim(request.args, store, result)
         if problem:
             return Response(problem, status=400, mimetype="text/plain")
         rows += [["drawback", r.label, r.why, "%.2f" % r.refunded, drawback.LAW] for r in refunds]
+        rows += [["drawback condition", "%s, document %s: %s" % (htsno, c.condition.id, c.condition.quote),
+                  "%s: %s" % ("met" if c.met else "not met", c.reason), "",
+                  store.documents.get(c.condition.document, {}).get("html_url", "")]
+                 for htsno, c in drawback_conditions(request.args, store, result)]
         rows += [["order", "%s %s duty order: %s" % (o.case_number, o.kind, o.product),
                   "scope names HTS %s; the written scope decides" % o.listed, "", o.url] for o in orders]
         return csv_response("shipment.csv", ["part", "item", "rule", "usd", "source_url"], rows)
@@ -224,17 +237,12 @@ def customs_pages(store, library=None):
     def export_shipment_workbook():
         try:
             result = batch.assess_text(store, with_cases(store, form_fields(request.args)))
-            exported = read_number(request.args.get("exported"), "share exported, in percent,", 0, 100)
+            claim = drawback.read_claim(request.args)
         except ReadingError as exc:
             return Response("\n".join(exc.problems), status=400, mimetype="text/plain")
-        except ValueError as exc:
+        except drawback.DrawbackError as exc:
             return Response(str(exc), status=400, mimetype="text/plain")
-        kind = request.args.get("drawback") or "unused"
-        if kind not in drawback.KINDS:
-            return Response("The kind of drawback must be one of %s." % ", ".join(drawback.KINDS), status=400,
-                            mimetype="text/plain")
-        wanted = (exported / 100, kind) if exported is not None else None
-        return xlsx_response("shipment.xlsx", workbook.shipment_workbook(store, result, wanted,
+        return xlsx_response("shipment.xlsx", workbook.shipment_workbook(store, result, claim,
                                                                          orders_for(store, {}, result)))
 
     @pages.get("/export/shipment.pptx")
@@ -242,10 +250,11 @@ def customs_pages(store, library=None):
         """The brief as a .pptx; input that cannot be assessed gives the page with its message, not a file."""
         try:
             result = batch.assess_text(store, with_cases(store, form_fields(request.args)))
-        except ReadingError:
+            claim = drawback.read_claim(request.args)
+        except (ReadingError, drawback.DrawbackError):
             return show_shipment(export="PowerPoint brief"), 400
         return file_response("shipment_brief.pptx", deck.MIMETYPE,
-                             deck.shipment_deck(store, result, orders_for(store, {}, result)))
+                             deck.shipment_deck(store, result, orders_for(store, {}, result), claim=claim))
 
     def uploaded():
         """(raw file, is the synthetic sample). A pasted table counts when no file is chosen."""
