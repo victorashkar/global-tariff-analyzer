@@ -176,10 +176,16 @@
                           'claimed_dutiable_usd': 'double', 'program_free_usd': 'double', 'dutiable_usd': 'double',
                           'claimed_share': 'double', 'program_free_share': 'double', 'min_month_share': 'double',
                           'max_month_share': 'double', 'latest_month_share': 'double'}) }}
+    {{ export_dated_mart('vehicles_wood_off_lists', 'partner, product_group',
+                         {'as_of': 'date', 'year': 'integer', 'census_year': 'integer', 'imports_usd': 'double',
+                          'split_usd': 'double', 'unsplit_usd': 'double', 'vehicles_usd': 'double',
+                          'wood_usd': 'double', 'off_lists_usd': 'double', 'off_lists_share': 'double',
+                          'census_usd': 'double', 'census_vehicles_usd': 'double', 'census_wood_usd': 'double',
+                          'census_off_lists_usd': 'double', 'codes_on_lists': 'bigint'}) }}
 {% endmacro %}
 
 
-{#- The marts scenario_list_coverage, list_pair_overlap, list_triple_overlap, usmca_claimed_share and usmca_claimed_share_recent are kept in data/history/ with the date of their inputs
+{#- The marts scenario_list_coverage, list_pair_overlap, list_triple_overlap, usmca_claimed_share, usmca_claimed_share_recent and vehicles_wood_off_lists are kept in data/history/ with the date of their inputs
     (as_of): the rows of earlier dates stay, the rows of the same date are replaced. types: the columns that are
     not text, as the CSV file is read back. fill: {column: expression} for a column added to the model since an
     earlier date was kept, so that the earlier rows say what that date's mart did (until December 2026 every

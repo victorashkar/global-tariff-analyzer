@@ -52,3 +52,16 @@ models:
           - accepted_values:
               arguments:
                 values: ['both add', 'A only', 'B only', 'one of the two', 'cap, then add', 'not settled']
+  - name: int_vehicles_wood_lines
+    description: >
+      Each 10-digit line of stg_census_hts10 marked on the passenger-vehicle list (9903.94.01, US note 33(b)), on
+      the wood-product lists (9903.76.01 to 9903.76.03, note 37(b), (d) and (f)) or on neither, by the entries of
+      stg_list_codes that are prefixes of its number, while the heading is in force. One row per line: a line two
+      entries of one list name is counted once.
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, year, hts10]}}
+    columns:
+      - name: on_vehicles
+        data_tests: [not_null]
+      - name: on_wood
+        data_tests: [not_null]

@@ -20,6 +20,11 @@ locals {
   # in only the months it does not hold.
   census_table  = "CENSUS_MONTHLY"
   census_format = "TARIFF_CENSUS_CSV"
+  # The table the Census 10-digit lines of chapters 44, 87 and 94 land in (dbt run-operation load_census_hts10),
+  # and its file format. The dbt source census_hts10 reads it; the models mark each line on the passenger-vehicle
+  # and wood-product lists or not.
+  census_hts10_table  = "CENSUS_HTS10"
+  census_hts10_format = "TARIFF_CENSUS_HTS10_CSV"
 
   loader_role      = "LOADER"
   transformer_role = "TRANSFORMER"
@@ -171,6 +176,51 @@ resource "snowflake_table" "census_monthly" {
   }
 }
 
+# The Census 10-digit lines of chapters 44, 87 and 94 (data/census/imports_hts10_ch44_87_94.csv, put in the stage
+# under census/). Like the monthly table it only grows: each COPY INTO adds a file the table has not loaded, so a
+# later year's file (its year in every row) adds that year. The format is its own, so that this file's layout can
+# change without touching the monthly files' load: a line with another number of fields stops the load.
+resource "snowflake_file_format" "census_hts10_csv" {
+  database                       = snowflake_database.tariff_history.name
+  schema                         = snowflake_schema.layer["RAW"].name
+  name                           = local.census_hts10_format
+  format_type                    = "CSV"
+  skip_header                    = 1
+  field_optionally_enclosed_by   = "\""
+  error_on_column_count_mismatch = true
+  empty_field_as_null            = false
+  null_if                        = []
+  encoding                       = "UTF8"
+}
+
+resource "snowflake_table" "census_hts10" {
+  database = snowflake_database.tariff_history.name
+  schema   = snowflake_schema.layer["RAW"].name
+  name     = local.census_hts10_table
+  comment  = "US imports from every country by year and 10-digit HTS number, chapters 44, 87 and 94 (Census)."
+
+  column {
+    name     = "PARTNER"
+    type     = "VARCHAR(3)"
+    nullable = false
+  }
+  column {
+    name     = "YEAR"
+    type     = "NUMBER(4,0)"
+    nullable = false
+  }
+  column {
+    name     = "HTS10"
+    type     = "VARCHAR(10)"
+    nullable = false
+  }
+  column {
+    name     = "VALUE_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+}
+
 # Roles. Each is granted to SYSADMIN, so that administrators see what the roles create; users are granted the
 # roles by hand (GRANT ROLE READER TO USER ...), outside this configuration.
 resource "snowflake_account_role" "loader" {
@@ -262,6 +312,17 @@ resource "snowflake_grant_privileges_to_account_role" "loader_census" {
   depends_on = [snowflake_table.census_monthly]
 }
 
+# LOADER appends the Census 10-digit file the same way: INSERT and SELECT on that one table.
+resource "snowflake_grant_privileges_to_account_role" "loader_census_hts10" {
+  account_role_name = snowflake_account_role.loader.name
+  privileges        = ["INSERT", "SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.census_hts10_table}\""
+  }
+  depends_on = [snowflake_table.census_hts10]
+}
+
 # TRANSFORMER: reads RAW and the stage (restore_history copies data/history/*.csv from it into STAGING) ...
 resource "snowflake_grant_privileges_to_account_role" "transformer_raw" {
   account_role_name = snowflake_account_role.transformer.name
@@ -321,12 +382,26 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_census" {
   depends_on = [snowflake_table.census_monthly]
 }
 
-# Both loading roles use both file formats; only LOADER loads the monthly Census files, so only it uses their format.
+# The models stg_census_hts10 and int_vehicles_wood_lines read the 10-digit table: SELECT on it by name, as for the
+# monthly table, and nothing that writes.
+resource "snowflake_grant_privileges_to_account_role" "transformer_census_hts10" {
+  account_role_name = snowflake_account_role.transformer.name
+  privileges        = ["SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.census_hts10_table}\""
+  }
+  depends_on = [snowflake_table.census_hts10]
+}
+
+# Both loading roles use both file formats; only LOADER loads the Census files to their own tables, so only it uses
+# their two formats.
 resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
   for_each = {
     loader_csv       = [snowflake_account_role.loader.name, local.csv_format]
     loader_json      = [snowflake_account_role.loader.name, local.json_format]
     loader_census    = [snowflake_account_role.loader.name, local.census_format]
+    loader_hts10     = [snowflake_account_role.loader.name, local.census_hts10_format]
     transformer_csv  = [snowflake_account_role.transformer.name, local.csv_format]
     transformer_json = [snowflake_account_role.transformer.name, local.json_format]
   }
@@ -337,7 +412,8 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     object_type = "FILE FORMAT"
     object_name = "\"${local.database}\".\"RAW\".\"${each.value[1]}\""
   }
-  depends_on = [snowflake_file_format.csv, snowflake_file_format.json, snowflake_file_format.census_csv]
+  depends_on = [snowflake_file_format.csv, snowflake_file_format.json, snowflake_file_format.census_csv,
+  snowflake_file_format.census_hts10_csv]
 }
 
 # ... and builds STAGING and MARTS. It owns what it creates there, so it can replace its own tables and views.

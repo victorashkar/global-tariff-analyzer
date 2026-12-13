@@ -167,3 +167,49 @@ run "census_months" {
     error_message = "Only LOADER uses the monthly files' format."
   }
 }
+
+# The table the Census 10-digit lines of chapters 44, 87 and 94 land in, its own file format and the grants on it:
+# LOADER may only add rows, TRANSFORMER (stg_census_hts10) may only read them.
+run "census_hts10" {
+  command = plan
+
+  assert {
+    condition     = snowflake_table.census_hts10.name == "CENSUS_HTS10" && snowflake_table.census_hts10.schema == "RAW"
+    error_message = "The Census 10-digit lines land in RAW.CENSUS_HTS10."
+  }
+
+  assert {
+    condition     = join(",", [for c in snowflake_table.census_hts10.column : c.name]) == "PARTNER,YEAR,HTS10,VALUE_USD"
+    error_message = "The columns are those of data/census/imports_hts10_ch44_87_94.csv, in its order (COPY INTO loads by position)."
+  }
+
+  assert {
+    condition     = alltrue([for c in snowflake_table.census_hts10.column : !c.nullable]) && snowflake_table.census_hts10.column[2].type == "VARCHAR(10)"
+    error_message = "No column may be null, and the 10-digit number is text so that its leading zero stays."
+  }
+
+  assert {
+    condition     = snowflake_file_format.census_hts10_csv.name == "TARIFF_CENSUS_HTS10_CSV" && snowflake_file_format.census_hts10_csv.skip_header == 1 && snowflake_file_format.census_hts10_csv.error_on_column_count_mismatch == true
+    error_message = "The file skips its header and a line of another layout stops the load."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.loader_census_hts10.account_role_name == "LOADER" && toset(snowflake_grant_privileges_to_account_role.loader_census_hts10.privileges) == toset(["INSERT", "SELECT"])
+    error_message = "LOADER adds rows to the 10-digit table and nothing more."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_census_hts10.account_role_name == "TRANSFORMER" && toset(snowflake_grant_privileges_to_account_role.transformer_census_hts10.privileges) == toset(["SELECT"])
+    error_message = "TRANSFORMER only reads the 10-digit table."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_census_hts10.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"CENSUS_HTS10\"" && snowflake_grant_privileges_to_account_role.loader_census_hts10.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"CENSUS_HTS10\""
+    error_message = "Both grants name the one table."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.file_format_usage["loader_hts10"].account_role_name == "LOADER" && !contains(keys(snowflake_grant_privileges_to_account_role.file_format_usage), "transformer_hts10")
+    error_message = "Only LOADER uses the 10-digit file's format."
+  }
+}

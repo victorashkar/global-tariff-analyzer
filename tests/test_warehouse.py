@@ -45,6 +45,7 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     (folder / "wits").mkdir()
     manifest = {name: {"files": [], "retrieved": day} for name, day in dates.items()}
     manifest["census"] = {"files": [], "retrieved": dates["comtrade"], "months": "2025-04 to 2025-12"}
+    manifest["census_hts10"] = {"files": [], "retrieved": dates["comtrade"]}
     (folder / "manifest.json").write_text(json.dumps(manifest))
     (folder / "programs.json").write_text(json.dumps(PROGRAMS))
     # The seed stacking_rules quotes stored Federal Register documents; the build reads them from here.
@@ -65,6 +66,8 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     (folder / "census").mkdir()
     (folder / "census" / "usmca_monthly").mkdir(parents=True, exist_ok=True)
     (folder / "census" / "usmca_monthly" / "2025-04.csv").write_text("year,month,partner,hs6,program,rate_provision,kind,value_usd,dutiable_usd,duty_usd\n")
+    (folder / "census" / "imports_hts10_ch44_87_94.csv").write_text("partner,year,hts10,value_usd\n")
+    (folder / "census" / "imports_hs6_ch44_87_94.csv").write_text("partner,year,hs6,value_usd\n")
     (folder / "hts" / "note52_lists.csv").write_text("subdivision,heading,lifts,hts_prefix,entry,condition_text\n")
     (folder / "wits" / "tariffs.csv").write_text(
         "reporter,partner,year,group,import_kusd,ahs_simple,ahs_weighted,mfn_simple,mfn_weighted,"

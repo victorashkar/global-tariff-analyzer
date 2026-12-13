@@ -14,6 +14,7 @@
 
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_stored_files --target snowflake   tables of schema raw
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months --target snowflake  new months only
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_hts10 --target snowflake   a new year's 10-digit file
         dbt run-operation restore_history --target snowflake     the snapshot tables from history/*.csv
         dbt build --target snowflake                             (both as TRANSFORMER, the profile's default)
 
@@ -27,7 +28,8 @@
     {{ return([
         {'table': 'manifest', 'path': 'manifest.json', 'format': 'json',
          'columns': {'hts': 'variant', 'fedreg': 'variant', 'chapters': 'variant', 'wits': 'variant',
-                     'wits_bound': 'variant', 'lists': 'variant', 'comtrade': 'variant', 'census': 'variant'}},
+                     'wits_bound': 'variant', 'lists': 'variant', 'comtrade': 'variant', 'census': 'variant',
+                     'census_hts10': 'variant'}},
         {'table': 'chapter99', 'path': 'hts/chapter99.json', 'format': 'json',
          'columns': {'release': 'variant', 'headings': 'variant'}},
         {'table': 'programs', 'path': 'programs.json', 'format': 'json',
@@ -55,6 +57,8 @@
         {'table': 'documents', 'path': 'federal_register/documents.jsonl', 'format': 'json',
          'columns': {'document_number': 'varchar', 'citation': 'varchar', 'title': 'varchar',
                      'publication_date': 'varchar', 'text': 'varchar', 'text_chars': 'integer'}},
+        {'table': 'census_hs6', 'path': 'census/imports_hs6_ch44_87_94.csv', 'format': 'csv',
+         'columns': ['partner', 'year', 'hs6', 'value_usd']},
         {'table': 'document_parts', 'path': 'federal_register/document_parts.jsonl', 'format': 'json',
          'columns': {'document_number': 'varchar', 'title': 'varchar', 'part': 'varchar', 'heading': 'varchar',
                      'char_start': 'integer', 'char_end': 'integer', 'page_images': 'integer'}}
@@ -88,6 +92,35 @@
     {%- endif -%}
     {%- set result = run_query(snowflake_census_load()) -%}
     {{ log('loaded ' ~ (result.rows | length) ~ ' new monthly Census files into raw.census_monthly', info=true) }}
+{% endmacro %}
+
+
+{#- The Census 10-digit lines of chapters 44, 87 and 94 (data/census/imports_hts10_ch44_87_94.csv) land in the
+    table raw.census_hts10, which infra/snowflake.tf creates with typed columns and its own file format, and which
+    only grows: one COPY INTO appends the file, and Snowflake skips a file the table has loaded before, so a later
+    year's file (with its year in every row) adds that year and leaves 2025 alone. Its columns, in the order of the
+    file's header (tests/test_snowflake_target.py checks them against the file and infra/snowflake.tf). The 6-digit
+    totals the lines are tested against are small and replaced whole, as the other stored files (census_hs6). -#}
+{% macro snowflake_census_hts10_columns() %}
+    {{ return(['partner', 'year', 'hts10', 'value_usd']) }}
+{% endmacro %}
+
+
+{% macro snowflake_census_hts10_load() %}
+    {{ return('copy into ' ~ target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.census_hts10 ('
+              ~ snowflake_census_hts10_columns() | join(', ') ~ ') from ' ~ snowflake_stage_path('census/')
+              ~ " file_format = (format_name = '" ~ snowflake_file_format('census_hts10_csv') ~ "')"
+              ~ " pattern = '.*imports_hts10_ch44_87_94[.]csv' on_error = abort_statement") }}
+{% endmacro %}
+
+
+{#- Run by LOADER after `put file://data/census/imports_hts10_ch44_87_94.csv @raw.tariff_files/census/`. -#}
+{% macro load_census_hts10() %}
+    {%- if target.type != 'snowflake' -%}
+        {{ exceptions.raise_compiler_error('load_census_hts10 is for the snowflake target; DuckDB reads data/ in place') }}
+    {%- endif -%}
+    {%- set result = run_query(snowflake_census_hts10_load()) -%}
+    {{ log('loaded ' ~ (result.rows | length) ~ ' new Census 10-digit files into raw.census_hts10', info=true) }}
 {% endmacro %}
 
 
@@ -155,6 +188,7 @@
 {% macro show_snowflake_load() %}
     {%- for sql in snowflake_load_statements() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {{ print(snowflake_census_load() ~ ';') }}
+    {{ print(snowflake_census_hts10_load() ~ ';') }}
     {%- for table, spec in history_tables().items() -%}
         {%- for sql in snowflake_copy_into(target.schema ~ '.' ~ table ~ '_csv', 'history/' ~ spec.file, 'csv',
                                            spec.columns) -%}

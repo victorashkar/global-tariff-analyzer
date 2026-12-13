@@ -235,3 +235,25 @@ def test_the_monthly_census_files_are_appended_by_one_copy_into_with_the_columns
     assert "pattern = '.*[0-9]{4}-[0-9]{2}[.]csv'" in copy
     # It adds to the table infra/ creates: nothing replaces it.
     assert not any(re.match(r"create or replace table \w+\.raw\.census_monthly\b", s) for s in statements)
+
+
+def test_the_census_10_digit_file_is_appended_by_one_copy_into_with_the_columns_of_its_header(
+        capsys, tmp_path, monkeypatch):
+    statements = show_load(capsys, tmp_path, monkeypatch)
+    copy = next(s for s in statements if s.startswith("copy into ") and ".raw.census_hts10 (" in s)
+    with (DATA / "census" / "imports_hts10_ch44_87_94.csv").open() as handle:
+        header = next(csv.reader(handle))
+    assert re.search(r"census_hts10 \(([^)]*)\)", copy).group(1).split(", ") == header
+    assert "from @raw.tariff_files/census/ " in copy and ".raw.tariff_census_hts10_csv'" in copy
+    assert "pattern = '.*imports_hts10_ch44_87_94[.]csv'" in copy
+    assert not any(re.match(r"create or replace table \w+\.raw\.census_hts10\b", s) for s in statements)
+    # The 6-digit totals are small and replaced whole, as the other stored files.
+    assert any(re.match(r"create or replace table \w+\.raw\.census_hs6 \(partner varchar, year varchar, hs6 varchar, "
+                        r"value_usd varchar\)", s) for s in statements)
+
+
+def test_the_vehicles_and_wood_models_read_the_raw_tables_on_snowflake(compiled):
+    staged = (compiled / "models" / "staging" / "stg_census_hts10.sql").read_text()
+    assert re.search(r"from dummy\.raw\.census_hts10\b", staged)
+    mart = (compiled / "models" / "marts" / "vehicles_wood_off_lists.sql").read_text()
+    assert 'census_hts10:"retrieved"' in mart

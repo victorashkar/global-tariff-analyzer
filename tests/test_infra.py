@@ -124,7 +124,8 @@ def test_the_schemas_are_the_dbt_layers():
     macros = (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
     assert "{{ var('snowflake_raw_schema') }}.tariff_{{ format }}" in macros
     formats = resources("snowflake_file_format")
-    assert {resolve(f["name"]) for f in formats.values()} == {"TARIFF_CSV", "TARIFF_JSON", "TARIFF_CENSUS_CSV"}
+    assert {resolve(f["name"]) for f in formats.values()} == {"TARIFF_CSV", "TARIFF_JSON", "TARIFF_CENSUS_CSV",
+                                                                  "TARIFF_CENSUS_HTS10_CSV"}
 
 
 def test_the_role_warehouse_database_and_schema_are_the_profile_defaults():
@@ -342,3 +343,38 @@ def test_transformer_gets_only_select_on_the_census_table_and_loader_only_adds_t
     # No role may delete from, update or truncate the table: it only grows.
     for name, body in granted.items():
         assert not set(body.get("privileges", [])) & {"DELETE", "UPDATE", "TRUNCATE", "OWNERSHIP"}, name
+
+
+def test_the_census_hts10_table_has_the_columns_of_the_file_in_their_order():
+    """RAW.CENSUS_HTS10 takes data/census/imports_hts10_ch44_87_94.csv by position, as the macro names its columns."""
+    import csv
+    table = resources("snowflake_table")["census_hts10"]
+    assert resolve(table["name"]) == "CENSUS_HTS10"
+    assert table["schema"] == '${snowflake_schema.layer["RAW"].name}'
+    columns = [c["name"].lower() for c in table["column"]]
+    with (ROOT / "data" / "census" / "imports_hts10_ch44_87_94.csv").open() as handle:
+        assert next(csv.reader(handle)) == columns
+    macro = (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+    listed = re.search(r"macro snowflake_census_hts10_columns\(\) %}\s*{{ return\(\[(.*?)\]\) }}", macro, re.S).group(1)
+    assert re.findall(r"'(\w+)'", listed) == columns
+    assert all(c["nullable"] is False for c in table["column"])
+
+
+def test_the_census_hts10_format_is_its_own_and_the_one_dbt_names():
+    found = resources("snowflake_file_format")["census_hts10_csv"]
+    assert resolve(found["name"]) == "TARIFF_CENSUS_HTS10_CSV" and found["skip_header"] == 1
+    assert found["error_on_column_count_mismatch"] is True
+    assert "snowflake_file_format('census_hts10_csv')" in (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+
+
+def test_loader_only_adds_to_the_census_hts10_table_and_transformer_only_reads_it():
+    granted = resources("snowflake_grant_privileges_to_account_role")
+    transformer, loader = granted["transformer_census_hts10"], granted["loader_census_hts10"]
+    assert role_of(transformer["account_role_name"]) == "TRANSFORMER" and transformer["privileges"] == ["SELECT"]
+    assert role_of(loader["account_role_name"]) == "LOADER" and set(loader["privileges"]) == {"INSERT", "SELECT"}
+    for grant in (transformer, loader):
+        target = grant["on_schema_object"][0]
+        assert target["object_type"] == "TABLE" and resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."CENSUS_HTS10"'
+    usage = granted["file_format_usage"]["for_each"]
+    assert usage["loader_hts10"] == ["${snowflake_account_role.loader.name}", "${local.census_hts10_format}"]
+    assert not any("hts10" in key for key in usage if key.startswith("transformer"))
