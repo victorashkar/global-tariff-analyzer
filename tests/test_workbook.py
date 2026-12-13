@@ -131,16 +131,21 @@ def test_the_workbook_agrees_with_the_app(store, changes):
 def test_drawback_in_the_workbook_matches_the_app(store, kind):
     """Steel articles of China under 9903.82.02, 40% exported: 99% x 40% x 1,500 = 594.00 of ordinary duty, and
     99% x 40% x 25,000 = 9,900.00 of the 50% heading, refunded only for manufacturing drawback and only when
-    conditions (13)(a) and (13)(b) are met. A typed rate gives no HTS code to look orders up by, so both inputs
-    start at 0; set to 1 they let the heading's refund through."""
+    conditions (13)(a) to (13)(d) are all met. A typed rate gives no HTS code to look orders up by, so (13)(a), (13)(b)
+    and (13)(d) start at 0, and (13)(c) is 0 because China is not a Trade Agreement Partner: setting the other three
+    to 1 leaves the refund at 594.00; only setting (13)(c) too, as for goods of a partner, lets the heading's
+    refund through."""
     result, book = book_for(store, wanted=(0.4, kind), product_lists="9903.82.02")
     sheet = Evaluator(book)
     refunds = drawback.refunds(result, store.programs, 0.4, kind)
     assert sheet.name("Refunded") == pytest.approx(sum(r.refunded for r in refunds), abs=1e-6)
     assert sheet.name("Refunded") == pytest.approx(594.00, abs=1e-6)
-    assert sheet.name("Drawback_2026_06960_13a") == 0 and sheet.name("Drawback_2026_06960_13b") == 0
-    sheet.set_name("Drawback_2026_06960_13a", 1)
-    sheet.set_name("Drawback_2026_06960_13b", 1)
+    letters = ("13a", "13b", "13c", "13d")
+    assert [sheet.name("Drawback_2026_06960_" + x) for x in letters] == [0, 0, 0, 0]
+    for x in ("13a", "13b", "13d"):
+        sheet.set_name("Drawback_2026_06960_" + x, 1)
+    assert sheet.name("Refunded") == pytest.approx(594.00, abs=1e-6)
+    sheet.set_name("Drawback_2026_06960_13c", 1)
     assert sheet.name("Refunded") == pytest.approx(594.00 + (9900.00 if kind == "manufacturing" else 0), abs=1e-6)
     sheet.set_name("Drawback_kind", "unused" if kind == "manufacturing" else "manufacturing")
     assert sheet.name("Refunded") == pytest.approx(594.00 + (9900.00 if kind == "unused" else 0), abs=1e-6)

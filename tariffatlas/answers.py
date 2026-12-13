@@ -20,8 +20,8 @@ def line(text, citation, stage, document):
     return {"text": text, "citation": citation, "stage": stage, "document": document}
 
 
-def fedreg_citation(store, document):
-    return corpus.document_citation(document, store.manifest["fedreg"]["retrieved"])
+def fedreg_citation(store, document, part=None):
+    return corpus.document_citation(document, store.manifest["fedreg"]["retrieved"], part)
 
 
 def program_lines(store, program, iso=None):
@@ -32,10 +32,16 @@ def program_lines(store, program, iso=None):
     lines = []
     if iso is None:
         proof = program["evidence"][0]
-        lines.append(line("%s (%s): %s. Scope: %s. The document says: \"%s\". %s"
+        lines.append(line("%s (%s): %s. Scope: %s. The document says%s: \"%s\". %s"
                           % (program["name"], program["authority"], program["status"], program["scope"],
-                             proof["quote"], program["note"]),
-                          fedreg_citation(store, store.documents[proof["document"]]), program["status"], program["id"]))
+                             corpus.where(proof), proof["quote"], program["note"]),
+                          fedreg_citation(store, store.documents[proof["document"]], proof.get("part")),
+                          program["status"], program["id"]))
+        for quote in program["evidence"][1:]:
+            if corpus.where(quote):     # a second quote is shown when it comes from an annex
+                lines.append(line("The document says%s: \"%s\"." % (corpus.where(quote), quote["quote"]),
+                                  fedreg_citation(store, store.documents[quote["document"]], quote["part"]),
+                                  program["status"], program["id"]))
     rated = [h for h in store.headings if h["program"]["id"] == program["id"]
              and h["kind"] in ("additive", "total") and h["program"]["status"] == "in force"
              and (iso is None or store.applies_to(h, iso) or h["countries"] in ([], ["*"]))]

@@ -601,9 +601,10 @@ def source_rows(store, result, orders=(), schedule=fees.FISCAL_2027, aqi=fees.AQ
                      heading["url"]))
         for evidence in heading["program"].get("evidence", []):
             document = store.documents.get(evidence["document"], {})
-            rows.append(("  status of %s" % heading["htsno"], "%s, Federal Register %s (%s): “%s”" % (
+            annex = ", %s" % evidence["part"] if evidence.get("part", "body") != "body" else ""
+            rows.append(("  status of %s" % heading["htsno"], "%s, Federal Register %s (%s)%s: “%s”" % (
                 heading["program"]["status"], evidence["document"], document.get("title", "stored document"),
-                evidence["quote"]), document.get("html_url", "")))
+                annex, evidence["quote"]), document.get("html_url", "")))
     if entry.antidumping or entry.countervailing:
         rows.append(("Deposits", "Cash deposit at the rate of the exporter and producer under the order; the final "
                      "duty is set on review", DEPOSIT_RULE))

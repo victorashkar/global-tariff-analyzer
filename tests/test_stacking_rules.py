@@ -28,7 +28,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 import pytest
 
-from tariffatlas import analysis
+from tariffatlas import analysis, programs
 from tariffatlas.paths import DATA, ROOT
 
 SEED = ROOT / "warehouse" / "seeds" / "stacking_rules.csv"
@@ -59,6 +59,8 @@ def test_every_rule_quotes_a_stored_document_word_for_word(rules, documents):
         assert number == "Proclamation " + document["proclamation_number"]
         assert citation == document["citation"]
         assert rule["clause"].split()[-1] in document["text"]         # "(12)" is printed in the text
+        if rule["clause"].startswith("Annex"):                         # "Annex I, paragraph 2": in that annex alone
+            assert rule["quote"] in programs.quoted_text(document, rule["clause"].split(", ")[0]), rule
 
 
 def test_every_rule_pairs_two_live_stored_lists_in_number_order(rules):

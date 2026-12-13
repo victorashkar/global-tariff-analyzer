@@ -285,7 +285,11 @@ def test_the_worksheet_shows_each_drawback_condition_and_whether_it_is_met(brows
                                "article is a product of Trade Agreement Partners")
 
 
-def test_the_metals_conditions_note_that_the_stored_text_is_cut_off(browser):
+def test_the_metals_shipment_checks_all_four_conditions_of_the_whole_proclamation(browser):
+    """2026-06960 is stored whole, so paragraph (13) has its four conditions: (a), (b) (no code: asked) and (d) are
+    ticked by the user, (c) is decided by the origin, and China is not a Trade Agreement Partner."""
     html = browser.text("/shipment?" + BASE + "&product_lists=9903.82.02&exported=40&drawback=manufacturing")
-    assert "cut off after condition (13)(b)" in html
-    assert 'value="2026-06960 (13)(a)"' in html and 'value="2026-06960 (13)(b)"' in html   # no code: both asked
+    assert "cut off" not in html
+    for paragraph in ("(13)(a)", "(13)(b)", "(13)(d)"):
+        assert 'value="2026-06960 %s"' % paragraph in html
+    assert 'value="2026-06960 (13)(c)"' not in html and "CHN is not a partner the paragraph names" in html

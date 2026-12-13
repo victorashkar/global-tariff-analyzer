@@ -2,6 +2,9 @@
 
     python scripts/refresh.py              all datasets
     python scripts/refresh.py hts fedreg   only those
+    python scripts/refresh.py fedreg_texts read again the whole text of each stored Federal Register document an
+                                           earlier collection cut short, without searching again, and split every
+                                           document into its body and annexes (document_parts.jsonl)
     python scripts/refresh.py bound        WTO bound rates and binding coverage computed by WITS (data/wits/bound.csv)
     python scripts/refresh.py chapters     HTS chapters 1 to 97 (about 5 MB)
     python scripts/refresh.py notes        US notes 50 and 52 to chapter 99 (a 14 MB PDF), and from the same PDF the
@@ -84,6 +87,10 @@ def write_csv(path, rows, fields):
 def read_csv(path):
     with path.open(newline="", encoding="utf-8") as handle:
         return list(csv.DictReader(handle))
+
+
+def read_jsonl(path):
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 def write_json(path, value):
@@ -459,19 +466,48 @@ def refresh_deposit_rates(log=print):
            gaps=len(gaps), failures=len(failures), licence="US government work")
 
 
+FEDREG = DATA / "federal_register"
+
+
+def write_documents(documents):
+    """documents.jsonl, one document a line with its whole text, and document_parts.jsonl, one line per part (the body
+    and each annex) with the document number, title and character range of the part in that text."""
+    FEDREG.mkdir(parents=True, exist_ok=True)
+    (FEDREG / "documents.jsonl").write_text("".join(json.dumps(d, ensure_ascii=False, sort_keys=True) + "\n"
+                                                    for d in documents), encoding="utf-8")
+    parts = [p for d in documents for p in fedreg.document_parts(d)]
+    (FEDREG / "document_parts.jsonl").write_text("".join(json.dumps(p, ensure_ascii=False, sort_keys=True) + "\n"
+                                                         for p in parts), encoding="utf-8")
+    return parts
+
+
+def fedreg_entry(documents, parts):
+    return dict(files=["data/federal_register/documents.jsonl", "data/federal_register/document_parts.jsonl"],
+                records=len(documents), truncated=sum(bool(d.get("text_truncated")) for d in documents),
+                parts=len(parts), annexes=sum(p["part"] != fedreg.BODY for p in parts),
+                longest_text=max(d["text_chars"] for d in documents))
+
+
 def refresh_fedreg(log=print):
     documents, failures = fedreg.fetch_collection(log=log, pause=0.05)
     if len(documents) < 50:
         raise SystemExit("only %d documents; refusing to replace the stored file" % len(documents))
-    path = DATA / "federal_register" / "documents.jsonl"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(json.dumps(d, ensure_ascii=False, sort_keys=True) + "\n"
-                            for d in documents), encoding="utf-8")
-    record("fedreg", source="Federal Register API", url=fedreg.API, files=["data/federal_register/documents.jsonl"],
-           records=len(documents), gaps=len(failures), failures=failures,
-           truncated=sum(d["text_truncated"] for d in documents),
+    parts = write_documents(documents)
+    record("fedreg", source="Federal Register API", url=fedreg.API, gaps=len(failures), failures=failures,
            queries={k: dict(v) for k, v in fedreg.QUERIES.items()}, since=fedreg.SINCE,
-           licence="US government work")
+           licence="US government work", **fedreg_entry(documents, parts))
+
+
+def refresh_fedreg_texts(log=print):
+    """The whole text of the documents stored cut short, read again; the collection and its date stay the same."""
+    stored = read_jsonl(FEDREG / "documents.jsonl")
+    documents, failures = fedreg.complete_texts(stored, log=log, pause=0.2)
+    if failures:
+        raise http.FetchError("%d texts could not be read again: %s" % (len(failures), failures[0]["reason"]))
+    parts = write_documents(documents)
+    manifest = json.loads(MANIFEST.read_text())
+    manifest["fedreg"].update(fedreg_entry(documents, parts), texts_completed=today())
+    write_json(MANIFEST, manifest)
 
 
 def refresh_worldbank():
@@ -594,7 +630,7 @@ SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes"
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "census_units": refresh_census_units, "adcvd": refresh_adcvd,
          "rates": refresh_deposit_rates, "usmca": refresh_usmca,
-         "fedreg": refresh_fedreg, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
+         "fedreg": refresh_fedreg, "fedreg_texts": refresh_fedreg_texts, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "placebo": refresh_placebo, "history": refresh_history, "tableau": refresh_history}
 
 

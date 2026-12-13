@@ -400,12 +400,16 @@
   "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html"
  },
  "fedreg": {
+  "annexes": 74,
   "failures": [],
   "files": [
-   "data/federal_register/documents.jsonl"
+   "data/federal_register/documents.jsonl",
+   "data/federal_register/document_parts.jsonl"
   ],
   "gaps": 0,
   "licence": "US government work",
+  "longest_text": 269510,
+  "parts": 199,
   "queries": {
    "presidential": {
     "conditions[term]": "\"Harmonized Tariff Schedule\"",
@@ -424,7 +428,8 @@
   "retrieved": "2026-12-01",
   "since": "2025-01-20",
   "source": "Federal Register API",
-  "truncated": 21,
+  "texts_completed": "2026-12-13",
+  "truncated": 0,
   "url": "https://www.federalregister.gov/api/v1/documents.json"
  },
  "hts": {

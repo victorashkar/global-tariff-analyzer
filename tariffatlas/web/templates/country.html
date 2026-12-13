@@ -4,7 +4,7 @@
 {% macro headings(list) %}
 <table><thead><tr><th>Heading</th><th>Rate in the schedule</th><th>Action</th><th>Status</th><th>Scope</th></tr></thead><tbody>
 {% for h in list %}<tr><td><a href="{{ h.url }}" rel="noopener">{{ h.htsno }}</a></td><td>{{ h.general }}</td><td>{{ h.program.name }}
-{% for e in h.program.evidence %}<br><span class="small">"{{ e.quote }}" (<a href="{{ documents[e.document].html_url }}" rel="noopener">{{ e.document }}</a>)</span>{% endfor %}</td><td>{{ h.program.status }}</td><td>{{ h.program.scope }}</td></tr>{% endfor %}
+{% for e in h.program.evidence %}<br><span class="small">"{{ e.quote }}" (<a href="{{ documents[e.document].html_url }}" rel="noopener">{{ e.document }}</a>{% if e.part %}, {{ e.part }}{% endif %})</span>{% endfor %}</td><td>{{ h.program.status }}</td><td>{{ h.program.scope }}</td></tr>{% endfor %}
 </tbody></table>{% endmacro %}
 {% block main %}
 <h1>{{ place.name }}</h1>
