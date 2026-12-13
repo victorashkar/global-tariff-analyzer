@@ -2447,6 +2447,124 @@ to the app's figures within 0.01 points.
   so Mexico's and Canada's 25 on the car parts list is an upper bound. The shipment worksheet charges the headings the
   user enters, as before.
 
+### Three lists at once: seven parts, each dollar counted once
+
+A good can be on three lists. A steel leaf spring from China (subheading 7320.10) is on the metals list (9903.82.02,
+50 points), on section 301 list 3 (9903.88.03, 25 points) and on the car parts list (9903.94.05, 25 points). With two
+lists the scenario could take only two of the three duties: the third was either missed, or, if a user added it on top
+by hand, the spring's dollars were counted again.
+
+**Three circles.** Draw each list as a circle (here a box) over a product group's imports. Where they cross, the goods
+are on more than one list. Three of them cut the group into seven parts, plus the goods on no list, outside all three:
+
+    +---------------------------------+
+    | A: metals list                  |
+    |                                 |
+    |   A only                        |
+    |                   +-------------+-------------------+
+    |                   | A+B only    | B: list 3         |
+    |                   |             |                   |
+    |         +---------+-------------+---------+         |
+    |         |A+C      |   A+B+C     |         |         |
+    |         |only     |             |         |         |
+    +---------+---------+-------------+         |         |
+              |         |                       |         |
+              | C: car  |       B+C only        | B       |
+              | parts   |                       |only     |
+              | C only  |                       |         |
+              +---------+-----------------------+         |
+                        |                                 |
+                        |                                 |
+                        +---------------------------------+
+
+- on one list: A only, B only, C only;
+- on two lists and not the third: A+B only, A+C only, B+C only;
+- on all three: A+B+C.
+
+The dbt mart `list_triple_overlap` (`warehouse/models/marts/list_triple_overlap.sql`) gives the dollars of each part,
+per partner, product group and set of three lists, on the same units as one list or two (`int_list_units`). It first
+adds up, unit by unit, the dollars on each list, on each pair, and on all three; then it takes the overlaps out:
+
+    A only  = on A - on A and B - on A and C + on all three
+    A+B     = on A and B - on all three              (and the same for A+C and B+C)
+
+The goods on all three are taken out twice in the first line (once with A and B, once with A and C), so they are
+added back once. This is the counting rule called inclusion-exclusion; it is what makes every dollar land in exactly
+one part. The mart also adds up the dollars on any of the three on its own, straight from the units any list names,
+and a dbt test checks that the seven parts add up to it.
+
+**Why a good on two or three lists is counted once.** A dollar of imports is one shipment that pays one bill, however
+many lists name it. If each list's dollars were added up, a spring on all three lists would be counted three times and
+the scenario would think China sells three times as many springs as it does. Each part pays one bill instead: the bill
+of the lists it is on.
+
+**What each part pays.**
+
+- On one list: that list's duty.
+- On two lists only: the pair's rule, the same as with two lists (stacking above): both add, one only, one of the two,
+  or the cap first.
+- On all three: a good on all three is still on each of the three pairs, so each pair's rule still holds. A heading
+  that another of the three leaves out is not charged (car parts are "not subject to" the metals duty, note 33(f));
+  the headings left are charged by the rules of their pairs: they add, or one of a mutually exclusive pair is charged,
+  or a cap comes first and the others on top. Where a pair is not settled, all three are not settled, and the
+  scenario takes the largest rate.
+
+**By hand, five codes** (`tests/test_list_triple_overlap.py` builds exactly this with dbt). China sells $1,000 of
+7208.10, $2,000 of 7306.30, $800 of 7326.90 (all Metals), $5,000 of 8708.99 and $600 of 4011.10. The three lists name
+different lines of them, so in Metals:
+
+| Part | Units | Dollars |
+|---|---|---|
+| A only | 7208.10.30, 7306.30.10 | 500 + 1,000 = $1,500 |
+| B only | 7326.90.10 | $400 |
+| C only | 7306.30.50 | $1,000 |
+| A+B | 7208.10.15 | $500 |
+| A+C | none | $0 |
+| B+C | three lines of 7326.90.86, 1/8 each of $800 | $300 |
+| A+B+C | 7326.90.86.88, 1/8 of $800 | $100 |
+| any of the three | | $3,800 |
+
+Added list by list it would have been $2,100 + $1,300 + $1,400 = $4,800 of listed trade in a group that imports $3,800.
+With the note's rule (car parts not subject to the metals duty) and column 1 at zero:
+
+    A only $1,500 x 50%  = $750      A+B  $500 x 75%    = $375
+    B only   $400 x 25%  = $100      B+C  $300 x 50%    = $150
+    C only $1,000 x 25%  = $250    A+B+C  $100 x 50%    =  $50    (car parts + list 3; the metals duty drops off)
+                                                         ------
+                                                         $1,675
+
+Charging each list on its own dollars would give $2,100 x 50% + $1,300 x 25% + $1,400 x 25% = $1,725: the $50 more is
+the metals duty on the goods also on the car parts list, which the note takes off.
+
+**On the stored data.** Of the sets of three lists a scenario can take, 19 name at least one traded unit in common,
+in 1,616 rows of a set, a partner and a group, over 200 partners. The mart keeps only those sets: where three lists
+share no unit, the part on all three is empty and the other six parts are already in the two-list and one-list marts.
+China's Metals, on the metals list, list 3 and the car parts list, from `data/history/list_triple_overlap.csv`:
+
+| Part | Dollars |
+|---|---|
+| metals only | $3,040,734,139.33 |
+| list 3 only | $7,790,993,819.52 |
+| car parts only | $105,984,128.33 |
+| metals and list 3 only | $4,932,707,962.13 |
+| metals and car parts only | $21,828,107.50 |
+| list 3 and car parts only | $498,915,648.00 |
+| all three | $34,288,276.00 |
+| any of the three | $16,425,452,080.81 of $24,522,508,063.00 |
+
+The part on all three is one code, the leaf springs of 7320.10: all their $34,288,276 is on the three lists. They pay
+car parts and list 3, 25 + 25 = 50 points, $17,144,138; adding all three duties would have charged 100 points. Over the
+group, the duty on the three lists comes to 45.46 points of the listed trade at the headings' own rates and a column 1
+rate of zero, against 45.63 if each list were charged on its own: the difference is the metals duty on the
+$56,116,383.50 of goods also on the car parts list.
+
+On the country page, after two lists, "And a third list" offers the lists that make a stored set with them; a table
+gives each group's seven parts, and the scenario runs each group as eight slices (the rest and the seven parts). For
+Canada and Mexico the USMCA claims are then read off the first two lists, the nearest trade the claims mart holds. The
+Tableau extract carries the mart as a fourth fact with a sheet of the share on all three by set and country, and the
+Power BI measure "Duty on three lists (points)" charges the seven parts the same way for the three lists picked on the
+list slicer; a test follows it in Python to the app's figures within 0.01 points.
+
 ## 19. USMCA claims: how much of Canada's and Mexico's trade the condition frees
 
 **What a USMCA claim is.** USMCA, the trade agreement between the United States, Mexico and Canada, lets a good

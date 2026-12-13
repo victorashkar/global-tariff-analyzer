@@ -32,7 +32,7 @@ its tests and its part of HOW_IT_WORKS.md.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
-- Three lists at once; the certified drones of note 43(d) paired with other lists on the country page (the mart
+- Four or more lists at once; the certified drones of note 43(d) paired with other lists on the country page (the mart
   pairs them where a proclamation settles it, the scenario still takes them alone); a share for a list on a stated
   condition instead of all or nothing; the UK's cars within its quota (9903.94.31) at their own rate, once the quota
   is stored; an importer's choice where a good on two lists pays "one of the two".
@@ -47,6 +47,14 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Three product lists at once (12 December 2026): the dbt mart `list_triple_overlap` gives, per partner, WITS group and
+set of three live lists that name a unit in common (19 sets, 1,616 rows over 200 partners), the dollars on each of the
+seven parts on the split of `int_list_units`, with each pair's rule from `int_list_pair_rules` (the seed
+`stacking_rules` first, then the headings' exceptions, also read by `list_pair_overlap`) and what a good on all three
+pays, each partner at its own heading's rate. dbt tests hold the seven parts to the union, each part non-negative and
+under the imports, and every pair to `list_pair_overlap`; a five-code refresh is worked by hand to the dollar. The
+country page takes a third list, the Tableau extract a fourth fact with a sheet, and the Power BI model a table with
+the measure "Duty on three lists (points)", followed in Python to the app within 0.01 points.
 The 49-industry files in the event study, refreshed by an Airflow DAG of its own (12 December 2026): the French
 49-industry daily file is read beside the 12-industry one, both windows, the calendar-time portfolio, the
 shared-days t test and the three placebo designs run on both sets, and the US stocks page and its CSV files take
