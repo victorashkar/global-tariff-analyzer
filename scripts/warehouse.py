@@ -13,8 +13,8 @@ scripts/refresh.py calls `record` after every refresh. The steps:
 3. `dbt run-operation export_history` writes the snapshots back to data/history/*.csv, with the marts
    scenario_list_coverage and list_pair_overlap kept by the date of their inputs.
 4. The command line (and scripts/refresh.py) also writes the tables of the Power BI model in powerbi/ that are
-   not in data/history/ to data/powerbi/*.csv: the Tableau star schema, its list dimension tableau_lists and
-   the date table powerbi_dates.
+   not in data/history/ to data/powerbi/*.csv: the Tableau star schema, its list dimension tableau_lists, the
+   monthly USMCA claims tableau_usmca_claims and the date table powerbi_dates.
 
 The web app reads those CSV files with tariffatlas/history.py and needs neither dbt nor DuckDB.
 """
@@ -30,14 +30,17 @@ DATA = ROOT / "data"
 POWERBI = DATA / "powerbi"
 
 # The dbt models written to data/powerbi/ for the Power BI model, each with the columns it is sorted by (a key that
-# dbt tests unique), so that a rebuild gives the same file byte for byte. scenario_list_coverage and
-# list_pair_overlap are read from data/history/, where every date of their inputs is kept.
+# dbt tests unique), so that a rebuild gives the same file byte for byte. scenario_list_coverage, list_pair_overlap
+# and usmca_claimed_share_recent are read from data/history/, where every date of their inputs is kept.
+# tableau_usmca_claims is the monthly claims of usmca_claims_monthly added up by month, partner, scope and product
+# group: the code-level rows have no product group to relate to.
 POWERBI_TABLES = {
     "tableau_rates": ["refresh_date", "reporter_iso3", "partner_iso3", "product_group"],
     "tableau_countries": ["country_iso3"],
     "tableau_product_groups": ["product_group"],
     "tableau_refreshes": ["refreshed_on"],
     "tableau_lists": ["rate_key"],
+    "tableau_usmca_claims": ["month", "partner_iso3", "scope", "product_group"],
     "powerbi_dates": ["calendar_date"],
 }
 

@@ -1,14 +1,19 @@
 version: 2
 
 # The date table of the Power BI project (powerbi/). Its other tables are the Tableau star schema
-# (models/marts/tableau/) and the marts scenario_list_coverage and list_pair_overlap.
+# (models/marts/tableau/, with the monthly USMCA claims of tableau_usmca_claims) and the marts
+# scenario_list_coverage, list_pair_overlap and usmca_claimed_share_recent.
 models:
   - name: powerbi_dates
     description: >
-      One row per day from the first to the last refresh date, with whether a refresh fell on it; the date table
-      the Power BI model marks as such and joins to tableau_rates on refresh_date (calendar_date).
+      One row per day from the first month of USMCA claims (or the first refresh, if earlier) to the last refresh
+      date, with whether a refresh fell on it and whether the day starts a month of claims; the date table the
+      Power BI model marks as such and joins to tableau_rates on refresh_date and to tableau_usmca_claims on month
+      (calendar_date).
     columns:
       - name: calendar_date
         data_tests: [unique, not_null]
       - name: is_refresh_date
+        data_tests: [not_null]
+      - name: is_claims_month
         data_tests: [not_null]

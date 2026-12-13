@@ -1,0 +1,145 @@
+/// Per window of months ('all months', 'latest 12 months', 'weighted'), partner (Canada, Mexico), scope and WITS product group: the dollars entered free under USMCA and the imports they are of, weighted as the window says, kept by the date of the inputs (as_of) in data/history/ (dbt mart usmca_claimed_share_recent). Scopes: 'all', 'note52', a list heading (the trade off that list) or two joined by '+'.
+table usmca_claimed_share_recent
+
+	/// The as_of the mart measures read: the latest one, over every row.
+	measure 'Claims as of' =
+			CALCULATE ( MAX ( usmca_claimed_share_recent[as_of] ), REMOVEFILTERS ( usmca_claimed_share_recent ) )
+		formatString: yyyy-mm-dd
+		displayFolder: USMCA claims
+
+	/// The mart's claimed share in percent: claimed dollars over imports, both summed over the partners and groups
+	/// in view, on the latest as_of, for the window chosen on a slicer of window_name (else the latest 12 months,
+	/// as the pages) and the scope chosen (else 'note52').
+	measure 'Claimed share, mart (%)' =
+			VAR AsOf = [Claims as of]
+			VAR WindowName = SELECTEDVALUE ( usmca_claimed_share_recent[window_name], "latest 12 months" )
+			VAR Scope = SELECTEDVALUE ( usmca_claimed_share_recent[scope], "note52" )
+			RETURN
+				DIVIDE (
+					CALCULATE (
+						SUM ( usmca_claimed_share_recent[claimed_usd] ),
+						usmca_claimed_share_recent[as_of] = AsOf,
+						usmca_claimed_share_recent[window_name] = WindowName,
+						usmca_claimed_share_recent[scope] = Scope
+					),
+					CALCULATE (
+						SUM ( usmca_claimed_share_recent[imports_usd] ),
+						usmca_claimed_share_recent[as_of] = AsOf,
+						usmca_claimed_share_recent[window_name] = WindowName,
+						usmca_claimed_share_recent[scope] = Scope
+					)
+				) * 100
+		formatString: 0.0
+		displayFolder: USMCA claims
+
+	column as_of
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: as_of
+
+	column window_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: window_name
+
+	column weighting
+		dataType: string
+		summarizeBy: none
+		sourceColumn: weighting
+
+	column months
+		dataType: string
+		summarizeBy: none
+		sourceColumn: months
+
+	column months_taken
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: months_taken
+
+	column partner
+		dataType: string
+		summarizeBy: none
+		sourceColumn: partner
+
+	column scope
+		dataType: string
+		summarizeBy: none
+		sourceColumn: scope
+
+	column list_key
+		dataType: string
+		summarizeBy: none
+		sourceColumn: list_key
+
+	column what
+		dataType: string
+		summarizeBy: none
+		sourceColumn: what
+
+	column product_group
+		dataType: string
+		summarizeBy: none
+		sourceColumn: product_group
+
+	column imports_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: imports_usd
+
+	column claimed_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: claimed_usd
+
+	column claimed_dutiable_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: claimed_dutiable_usd
+
+	column program_free_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: program_free_usd
+
+	column dutiable_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: dutiable_usd
+
+	column claimed_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: claimed_share
+
+	column program_free_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: program_free_share
+
+	column min_month_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: min_month_share
+
+	column max_month_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: max_month_share
+
+	column latest_month_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: latest_month_share
+
+	partition usmca_claimed_share_recent = m
+		mode: import
+		source =
+				let
+				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "history\usmca_claimed_share_recent.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
+				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "USMCA_CLAIMED_SHARE_RECENT", Kind = "Table"]}[Data], Text.Lower),
+				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
+				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"window_name", type text}, {"weighting", type text}, {"months", type text}, {"months_taken", Int64.Type}, {"partner", type text}, {"scope", type text}, {"list_key", type text}, {"what", type text}, {"product_group", type text}, {"imports_usd", type number}, {"claimed_usd", type number}, {"claimed_dutiable_usd", type number}, {"program_free_usd", type number}, {"dutiable_usd", type number}, {"claimed_share", type number}, {"program_free_share", type number}, {"min_month_share", type number}, {"max_month_share", type number}, {"latest_month_share", type number}}, "en-US")
+				in
+				    Typed

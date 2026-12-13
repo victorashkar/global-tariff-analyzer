@@ -1,0 +1,98 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "window_table",
+  "position": {
+    "x": 832,
+    "y": 112,
+    "z": 0,
+    "width": 432,
+    "height": 280,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "tableau_countries"
+                    }
+                  },
+                  "Property": "country_name"
+                }
+              },
+              "queryRef": "tableau_countries.country_name"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "tableau_usmca_claims"
+                    }
+                  },
+                  "Property": "Claimed share, latest 12 months (%)"
+                }
+              },
+              "queryRef": "tableau_usmca_claims.Claimed share, latest 12 months (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "tableau_usmca_claims"
+                    }
+                  },
+                  "Property": "Claimed share, all months (%)"
+                }
+              },
+              "queryRef": "tableau_usmca_claims.Claimed share, all months (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "tableau_usmca_claims"
+                    }
+                  },
+                  "Property": "Claimed share, weighted (%)"
+                }
+              },
+              "queryRef": "tableau_usmca_claims.Claimed share, weighted (%)"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Claimed share by window of months (the pages use the latest 12)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

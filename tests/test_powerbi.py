@@ -85,7 +85,7 @@ def test_the_model_lists_every_table_and_parameter_it_defines(model):
     assert sorted(name for kind, name in model.refs if kind == "expression") == sorted(model.expressions)
     assert set(model.tables) == {"tableau_rates", "tableau_countries", "tableau_product_groups", "tableau_refreshes",
                                  "tableau_lists", "powerbi_dates", "scenario_list_coverage", "list_pair_overlap", "Scenario duty",
-                                 "Compare from", "Column 1 rate"}
+                                 "Compare from", "Column 1 rate", "tableau_usmca_claims", "usmca_claimed_share_recent"}
     assert model.properties["model"].get("discourageImplicitMeasures") is True
 
 
@@ -114,7 +114,7 @@ def test_a_measure_name_is_not_also_a_column_name(model):
 
 def test_each_imported_table_reads_a_csv_whose_header_is_its_columns_in_order(model):
     imported = [t for t in model.tables.values() if next(iter(t.partitions.values()))["kind"] == "m"]
-    assert len(imported) == 8
+    assert len(imported) == 10
     for table in imported:
         path = csv_file(table)
         assert path is not None and path.exists(), table.name
@@ -155,7 +155,7 @@ def test_every_relationship_is_many_to_one_on_a_key_dbt_tests_unique(model):
     models = dbt_models()
     files = {name: read_csv(csv_file(table)) for name, table in model.tables.items() if csv_file(table)}
     active = {}
-    assert len(model.relationships) == 10
+    assert len(model.relationships) == 15
     for name, relationship in model.relationships.items():
         many_table, many_column = relationship["fromColumn"].split(".")
         one_table, one_column = relationship["toColumn"].split(".")
@@ -218,15 +218,20 @@ def test_the_list_dimension_takes_the_partners_own_headings_and_filters_the_cove
         assert "COUNTROWS ( Picked ) = 2" in measures[name] and "MIN ( tableau_lists[heading] )" in measures[name]
 
 
-def test_the_date_table_has_every_day_from_the_first_to_the_last_refresh(model):
+def test_the_date_table_has_every_day_from_the_first_claims_month_to_the_last_refresh(model):
+    """The monthly USMCA claims start in April 2025, the refreshes in December 2026: the table spans both."""
     assert model.tables["powerbi_dates"].properties.get("dataCategory") == "Time"
     assert model.tables["powerbi_dates"].columns["calendar_date"].get("isKey") is True
-    days = [datetime.date.fromisoformat(r["calendar_date"]) for r in read_csv(EXPORTS / "powerbi_dates.csv")]
+    rows = read_csv(EXPORTS / "powerbi_dates.csv")
+    days = [datetime.date.fromisoformat(r["calendar_date"]) for r in rows]
     refreshes = [datetime.date.fromisoformat(r["refreshed_on"]) for r in read_csv(EXPORTS / "tableau_refreshes.csv")]
+    months = sorted({datetime.date.fromisoformat(r["month"]) for r in read_csv(EXPORTS / "tableau_usmca_claims.csv")})
     assert days == [days[0] + datetime.timedelta(n) for n in range((days[-1] - days[0]).days + 1)]
-    assert (days[0], days[-1]) == (min(refreshes), max(refreshes))
-    flagged = [d for d, r in zip(days, read_csv(EXPORTS / "powerbi_dates.csv")) if r["is_refresh_date"] == "true"]
-    assert flagged == sorted(refreshes)
+    assert (days[0], days[-1]) == (min(months + refreshes), max(months + refreshes))
+    assert (days[0], days[-1]) == (datetime.date(2025, 4, 1), max(refreshes))
+    assert [d for d, r in zip(days, rows) if r["is_refresh_date"] == "true"] == sorted(refreshes)
+    assert [d for d, r in zip(days, rows) if r["is_claims_month"] == "true"] == months
+    assert len(months) == 19 and all(m.day == 1 for m in months)
 
 
 def test_the_what_if_parameter_runs_from_0_to_100_points_in_steps_of_5(model):
@@ -250,11 +255,11 @@ def report_fields():
     return out
 
 
-def test_the_report_has_three_pages_over_the_model(model):
+def test_the_report_has_four_pages_over_the_model(model):
     pages = json.loads((REPORT / "pages" / "pages.json").read_text())
-    assert pages["pageOrder"] == ["overhang_map", "coverage", "what_changed"]
+    assert pages["pageOrder"] == ["overhang_map", "coverage", "what_changed", "usmca_claims"]
     names = [json.loads((REPORT / "pages" / p / "page.json").read_text())["displayName"] for p in pages["pageOrder"]]
-    assert names == ["Map of overhang", "Coverage by group and list", "What changed"]
+    assert names == ["Map of overhang", "Coverage by group and list", "What changed", "USMCA claims by month"]
     report = json.loads((POWERBI / "TariffHistory.Report" / "definition.pbir").read_text())
     assert report["datasetReference"]["byPath"]["path"] == "../TariffHistory.SemanticModel"
     fields = report_fields()
@@ -279,6 +284,13 @@ def test_each_page_shows_what_the_issue_asks_for():
     assert ("refresh_slicer", "tableau_refreshes", "refreshed_on") in by_page["what_changed"]
     assert ("compare_slicer", "Compare from", "Compare from") in by_page["what_changed"]
     assert ("cause_table", "scenario_list_coverage", "Heading behind the change") in by_page["what_changed"]
+    # Canada's and Mexico's claimed share by month: one line per partner over the months, and the three windows.
+    assert kinds["claims_chart"] == "lineChart"
+    assert {("claims_chart", "tableau_usmca_claims", "month"), ("claims_chart", "tableau_countries", "country_name"),
+            ("claims_chart", "tableau_usmca_claims", "Claimed share (%)")} <= by_page["usmca_claims"]
+    assert {("window_table", "tableau_usmca_claims", "Claimed share, %s (%%)" % w)
+            for w in ("all months", "latest 12 months", "weighted")} <= by_page["usmca_claims"]
+    assert ("scope_slicer", "tableau_usmca_claims", "scope") in by_page["usmca_claims"]
 
 
 # 2. Each measure's rule in Python, on the exported files.
@@ -466,7 +478,74 @@ class Rules:
         return sum(values) if values else None
 
 
+class ClaimsRules:
+    """The USMCA claims measures as Python, on tableau_usmca_claims.csv and usmca_claimed_share_recent.csv. A view
+    is the rows left by the filters in view (partner, group); the measures of the windows drop any filter on the
+    month (REMOVEFILTERS ( powerbi_dates ), REMOVEFILTERS ( tableau_usmca_claims[month] )), so a view never filters
+    months here. scope is the one chosen on a slicer, else 'note52' (SELECTEDVALUE)."""
+
+    def __init__(self, claims, recent):
+        self.claims = [dict(r, month=day(r["month"]), imports_usd=float(r["imports_usd"]),
+                            claimed_usd=float(r["claimed_usd"])) for r in claims]
+        self.recent = [dict(r, as_of=day(r["as_of"]), imports_usd=float(r["imports_usd"]),
+                            claimed_usd=float(r["claimed_usd"])) for r in recent]
+
+    @staticmethod
+    def claims_scope(chosen=None):
+        """'Claims scope' = SELECTEDVALUE ( tableau_usmca_claims[scope], "note52" )."""
+        return chosen or "note52"
+
+    def latest_claims_month(self):
+        """'Latest claims month': MAX of month over every row."""
+        return max(r["month"] for r in self.claims)
+
+    @staticmethod
+    def months_apart(earlier, later):
+        """DATEDIFF ( earlier, later, MONTH ): month boundaries crossed."""
+        return (later.year - earlier.year) * 12 + later.month - earlier.month
+
+    def weighed(self, view, scope, weight):
+        """DIVIDE ( sum of claimed x weight, sum of imports x weight ) * 100 over the rows of the scope."""
+        rows = [r for r in view if r["scope"] == self.claims_scope(scope)]
+        imports = sum(r["imports_usd"] * weight(r) for r in rows)
+        return sum(r["claimed_usd"] * weight(r) for r in rows) / imports * 100 if imports else None
+
+    def claimed_share(self, view, scope=None):
+        """'Claimed share (%)': summed claimed over summed imports of the rows in view (one month on the chart)."""
+        return self.weighed(view, scope, lambda r: 1.0)
+
+    def all_months(self, view, scope=None):
+        return self.weighed(view, scope, lambda r: 1.0)
+
+    def latest_12_months(self, view, scope=None):
+        """month > EDATE ( Last, -12 ): the 12 months up to the latest."""
+        last = self.latest_claims_month()
+        start = datetime.date(last.year - 1, last.month, 1)
+        return self.weighed(view, scope, lambda r: 1.0 if r["month"] > start else 0.0)
+
+    def weighted(self, view, scope=None):
+        """POWER ( 0.5, DATEDIFF ( month, Last, MONTH ) / 6 )."""
+        last = self.latest_claims_month()
+        return self.weighed(view, scope, lambda r: 0.5 ** (self.months_apart(r["month"], last) / 6))
+
+    def claims_as_of(self):
+        return max(r["as_of"] for r in self.recent)
+
+    def mart_share(self, view, window=None, scope=None):
+        """'Claimed share, mart (%)': on the latest as_of, the window chosen (else the latest 12 months) and the
+        scope chosen (else note52), summed claimed over summed imports."""
+        rows = [r for r in view if r["as_of"] == self.claims_as_of()
+                and r["window_name"] == (window or "latest 12 months") and r["scope"] == (scope or "note52")]
+        imports = sum(r["imports_usd"] for r in rows)
+        return sum(r["claimed_usd"] for r in rows) / imports * 100 if imports else None
+
+
 MEASURES = {
+    "Claims scope": ClaimsRules.claims_scope, "Latest claims month": ClaimsRules.latest_claims_month,
+    "Claimed share (%)": ClaimsRules.claimed_share, "Claimed share, all months (%)": ClaimsRules.all_months,
+    "Claimed share, latest 12 months (%)": ClaimsRules.latest_12_months,
+    "Claimed share, weighted (%)": ClaimsRules.weighted, "Claims as of": ClaimsRules.claims_as_of,
+    "Claimed share, mart (%)": ClaimsRules.mart_share,
     "Coverage date": Rules.coverage_date, "Imports (USD)": Rules.imports, "Covered (USD)": Rules.covered,
     "Covered share (%)": Rules.covered_share, "Listed duty (points)": Rules.listed_duty,
     "Listed duty change (points)": Rules.listed_duty_change, "Heading behind the change": Rules.heading_behind_the_change,
@@ -484,6 +563,12 @@ def rules():
     return Rules(read_csv(DATA / "history" / "scenario_list_coverage.csv"),
                  read_csv(DATA / "history" / "list_pair_overlap.csv"),
                  read_csv(EXPORTS / "tableau_rates.csv"), read_csv(EXPORTS / "tableau_refreshes.csv"))
+
+
+@pytest.fixture(scope="module")
+def claims():
+    return ClaimsRules(read_csv(EXPORTS / "tableau_usmca_claims.csv"),
+                       read_csv(DATA / "history" / "usmca_claimed_share_recent.csv"))
 
 
 def test_every_measure_of_the_model_has_its_rule_here(model):
@@ -834,6 +919,77 @@ def test_measures_with_more_than_one_heading_or_pair_in_view_are_blank(rules):
     assert rules.overlap_share(rules.view(rules.overlap, partner={"CAN"})) is None
 
 
+WINDOWS = {"all months": ClaimsRules.all_months, "latest 12 months": ClaimsRules.latest_12_months,
+           "weighted": ClaimsRules.weighted}
+
+
+def test_the_window_measures_state_the_marts_rules_in_dax(model):
+    measures = model.tables["tableau_usmca_claims"].measures
+    dax = {name: m["expression"] for name, m in measures.items()}
+    assert dax["Claims scope"] == 'SELECTEDVALUE ( tableau_usmca_claims[scope], "note52" )'
+    for name in ("Claimed share, all months (%)", "Claimed share, latest 12 months (%)", "Claimed share, weighted (%)"):
+        assert "REMOVEFILTERS ( powerbi_dates )" in dax[name] and "REMOVEFILTERS ( tableau_usmca_claims[month] )" in dax[name]
+        assert "tableau_usmca_claims[scope] = Scope" in dax[name]
+    assert "tableau_usmca_claims[month] > EDATE ( Last, -12 )" in dax["Claimed share, latest 12 months (%)"]
+    assert "POWER ( 0.5, DATEDIFF ( tableau_usmca_claims[month], Last, MONTH ) / 6 )" in dax["Claimed share, weighted (%)"]
+    # The weight is the one of the dbt macro the mart uses (warehouse/macros/month_windows.sql).
+    macro = (ROOT / "warehouse" / "macros" / "month_windows.sql").read_text()
+    assert "{% macro half_life() -%}6{%- endmacro %}" in macro and "power(0.5, {{ months_back }} / {{ half_life() }}" in macro
+    assert '"latest 12 months"' in model.tables["usmca_claimed_share_recent"].measures["Claimed share, mart (%)"]["expression"]
+
+
+@pytest.mark.parametrize("iso3", ["CAN", "MEX"])
+@pytest.mark.parametrize("scope", ["note52", "all"])
+def test_each_window_measure_gives_the_marts_share_by_group_and_over_all_groups(claims, iso3, scope):
+    """The measures read the monthly fact; the mart weighs each code's months and adds the codes up. The two
+    agree within 0.01 points for every group and over all of a partner's groups (dollars over dollars)."""
+    compared = 0
+    for window, rule in WINDOWS.items():
+        mart = [r for r in claims.recent if (r["partner"], r["scope"], r["window_name"]) == (iso3, scope, window)]
+        assert len(mart) in (15, 16)                  # Fuels lie wholly on note 52's lists: no trade off them
+        for row in mart:
+            view = [r for r in claims.claims if (r["partner_iso3"], r["product_group"]) == (iso3, row["product_group"])]
+            assert rule(claims, view, scope) == pytest.approx(float(row["claimed_share"]) * 100, abs=CLOSE)
+            compared += 1
+        whole = [r for r in claims.claims if r["partner_iso3"] == iso3]
+        by_mart = sum(r["claimed_usd"] for r in mart) / sum(r["imports_usd"] for r in mart) * 100
+        assert rule(claims, whole, scope) == pytest.approx(by_mart, abs=CLOSE)
+        assert claims.mart_share([r for r in claims.recent if r["partner"] == iso3], window, scope) == \
+            pytest.approx(by_mart, abs=1e-9)
+    assert compared >= 45
+
+
+def test_canada_and_mexico_over_all_groups_off_note_52s_lists():
+    """From the claims fact, the figures of the report page (no slicer: scope note52), in percent:
+
+                    all months   latest 12 months   weighted   April 2025   December 2025   October 2026
+        Canada         72.78          71.38           70.05       74.39         80.23           62.85
+        Mexico         70.26          68.46           67.98       73.77         72.04           66.76
+
+    Both fell, Canada most: the latest 12 months sit below the 19 pooled, and the weighted window lower still."""
+    rules = ClaimsRules(read_csv(EXPORTS / "tableau_usmca_claims.csv"),
+                        read_csv(DATA / "history" / "usmca_claimed_share_recent.csv"))
+    expected = {"CAN": (72.78, 71.38, 70.05, 74.39, 80.23, 62.85), "MEX": (70.26, 68.46, 67.98, 73.77, 72.04, 66.76)}
+    for iso3, figures in expected.items():
+        view = [r for r in rules.claims if r["partner_iso3"] == iso3]
+        months = [rules.claimed_share([r for r in view if r["month"] == datetime.date(*m, 1)])
+                  for m in ((2025, 4), (2025, 12), (2026, 10))]
+        assert tuple(round(x, 2) for x in [rules.all_months(view), rules.latest_12_months(view),
+                                           rules.weighted(view), *months]) == figures
+    assert rules.latest_claims_month() == datetime.date(2026, 10, 1)
+
+
+def test_canadas_transport_equipment_worked_by_hand_from_the_monthly_files(claims):
+    """Canada, Transportation (HS 86 to 89), which note 52's lists do not touch, so scope note52 is the whole group.
+    Summed by hand from data/census/usmca_monthly/ (claimed: program S or S+ on a rate provision that is not
+    dutiable): the latest 12 months, November 2025 to October 2026, hold $24,657,207,134 claimed of
+    $51,526,791,551, 47.85%; all 19 months $39,448,332,198 of $81,744,579,594, 48.26%; weighted 44.11%."""
+    view = [r for r in claims.claims if (r["partner_iso3"], r["product_group"]) == ("CAN", "Transportation")]
+    assert claims.latest_12_months(view) == pytest.approx(24657207134 / 51526791551 * 100, abs=1e-6)
+    assert claims.all_months(view) == pytest.approx(39448332198 / 81744579594 * 100, abs=1e-6)
+    assert round(claims.weighted(view), 2) == 44.11
+
+
 # 3. The exported files.
 
 @pytest.fixture(scope="module")
@@ -851,7 +1007,7 @@ def test_the_exported_files_are_the_ones_dbt_rebuilds(rebuilt):
     assert sorted(p.name for p in EXPORTS.glob("*.csv")) == sorted("%s.csv" % m for m in warehouse.POWERBI_TABLES)
     for path in EXPORTS.glob("*.csv"):
         assert (rebuilt / "powerbi" / path.name).read_bytes() == path.read_bytes(), path.name
-    for name in ("scenario_list_coverage.csv", "list_pair_overlap.csv"):
+    for name in ("scenario_list_coverage.csv", "list_pair_overlap.csv", "usmca_claimed_share_recent.csv"):
         assert (rebuilt / "history" / name).read_bytes() == (DATA / "history" / name).read_bytes(), name
 
 
@@ -877,7 +1033,8 @@ def test_the_what_changed_page_offers_the_project_with_its_files(browser, client
     project = {p.relative_to(ROOT).as_posix() for p in POWERBI.rglob("*") if p.is_file()}
     assert project <= names and "powerbi/TariffHistory.pbip" in names
     assert {"data/powerbi/tableau_rates.csv", "data/powerbi/powerbi_dates.csv",
-            "data/history/scenario_list_coverage.csv", "data/history/list_pair_overlap.csv"} <= names
+            "data/history/scenario_list_coverage.csv", "data/history/list_pair_overlap.csv",
+            "data/powerbi/tableau_usmca_claims.csv", "data/history/usmca_claimed_share_recent.csv"} <= names
     assert archive.read("data/powerbi/tableau_rates.csv") == (EXPORTS / "tableau_rates.csv").read_bytes()
     # Every file the model reads in CSV mode is in the download, where DataFolder will find it.
     for table in tmdl.read(DEFINITION).tables.values():

@@ -247,6 +247,16 @@ models:
     data_tests:
       - unique_together: {arguments: {columns: [as_of, window_name, partner, scope, product_group]}}
     columns:
+      - name: partner
+        description: The Power BI model relates it to tableau_countries.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_countries'), field: country_iso3}}
+      - name: product_group
+        description: The Power BI model relates it to tableau_product_groups.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_product_groups'), field: product_group}}
       - name: window_name
         data_tests:
           - not_null

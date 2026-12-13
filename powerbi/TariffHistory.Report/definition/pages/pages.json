@@ -3,7 +3,8 @@
   "pageOrder": [
     "overhang_map",
     "coverage",
-    "what_changed"
+    "what_changed",
+    "usmca_claims"
   ],
   "activePageName": "overhang_map"
 }
