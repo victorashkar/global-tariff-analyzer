@@ -27,8 +27,6 @@ its tests and its part of HOW_IT_WORKS.md.
 - Why Comtrade counts more than the IMF for the 57 partners `coverage_report.csv` still flags (all above the IMF
   total once chapter 99 is added, from 105.0% for Panama to 138.2% for Fiji): the IMF's notes on its US figures by
   partner, read against Comtrade's, so the note can give the reason instead of "the two differ".
-- Ad valorem equivalents for the rates per unit still listed apart: per kilogram on drained weight or on the
-  container, on two metal contents, per ton, and the watch rates on the case, strap and battery.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
@@ -129,6 +127,16 @@ square meter and a kilogram of molybdenum are worked by hand from the stored Cen
 gains the coverage of both levels and `scenario_basis`: a scenario from trade by code starts from the averages by
 subheading where they cover at least as much trade as those by code, less one point (2,319 of 2,802 rows). The
 Databricks task and the Terraform job keep their parameters.
+
+Ad valorem equivalents per ton, on entire contents, on two metals and on a watch's parts (13 December 2026): the
+8-digit job converts rates per metric ton from Census's tons, rates per kg on the entire contents of a container
+from its net kilograms, and measures line by line a rate on two metal contents (each metal's content kilograms on
+its own 10-digit line) and the watch rates on the case, strap and battery (the movement line counts the watches,
+each part's line carries its percentage). 11,784 lines have an AVE by subheading (was 11,100), Spark and SQLite
+agree within 0.01 points on all, and a ton of barytes, Canada's lead ash and China's watches are worked by hand from
+the stored Census quantities. Rates per kg on drained weight or on contents and container, and clocks' parts, keep
+a stated reason: the stored files give neither weight, and clocks number their lines another way. The Databricks
+task and the Terraform job keep their parameters: the line rules come from the stored schedule the job already reads.
 
 The rest of the trade DAG's run and chapter 99 (12 December 2026): the last 65 partners Comtrade had refused were
 merged by a run of `refresh_trade` in Docker with `TRADE_PARTNERS` set to the 66 of gaps.csv (19 minutes; their

@@ -4,6 +4,12 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The ordinary US rate by subheading now counts 684 more lines: rates per metric ton, per kg on the entire contents
+  of a can, a rate on copper and lead content (each metal from its own Census line) and the watch rates on the case,
+  strap and battery (each part from its own Census line, the movement line counting the watches). China's cheap
+  wrist watches of 9102.11.30 pay 9.31% in all, Switzerland's of the same line 1.42%, and Switzerland's
+  miscellaneous group averages 1.37% instead of 0.63%. Rates on drained weight or on contents and container stay
+  apart with the reason. `unit_values_hts8.csv` and `ordinary_rates.csv` are written again.
 - The country page takes a third product list after two ("And a third list", `?list3=`): each group's trade is cut
   into seven parts (each list only, each pair only, all three), counted once, each paying the rule of the lists it is
   on, with the analysis CSV gaining the third list's columns. A Chinese steel leaf spring on the metals list, list 3

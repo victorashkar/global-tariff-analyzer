@@ -642,16 +642,23 @@ an alcohol strength; such a line is listed with that reason), and writes each su
 must's 4.4¢/liter + 31.4¢/pf. liter, now get an AVE, and so do rates per pair (footwear, 90¢/pr. + 20%), per square
 meter (float glass), per gross or line per gross (pencils, buttons), per thousand (bulbs, pins) and per kilogram of
 a content where Census counts content kilograms (molybdenum, tungsten, lead, magnesium), of total sugars or of clean
-wool; a rate on two metal contents, or a content Census gives only as net weight, keeps its reason.
+wool; a content Census gives only as net weight keeps its reason. Rates per metric ton take Census's tons, and
+rates per kg "on entire contents of container" (canned beans and vegetables) its net kilograms. A rate on two metal
+contents and the watch rates on the case, strap and battery are measured line by line: Census reports each metal's
+content kilograms and each part of a watch (movement, case, strap, battery) on a 10-digit line of its own, so each
+amount or percentage is charged on its own line. Rates per kg on drained weight or on contents and container keep
+the reason that Census's net weight is neither weight.
 `ordinary_rates.csv` gains four columns of averages with these AVEs beside the others, and three more: the share of
 each group's trade the averages by code and by subheading cover, and `scenario_basis`, the one a scenario from trade
 by code starts from (by subheading when it covers at least as much as by code, less one percentage point; 2,319 of
 2,802 rows). The country page shows both levels, both coverages and which average it used and why. Of 39,354 listed
-lines, 11,100 get an AVE by subheading ($271.6 billion of trade, $198.0 billion of it fuels per barrel; 232 lines per
-pair, $2.03 billion, at a trade-weighted AVE of 41.46%); 22,906 have no Census imports from that partner in 2025.
-`tariffatlas/sql/unit_values_hts8.sql` gives the same AVEs in SQLite; the two agree within 0.01 points on all 11,100.
-Tests work a rate per kilogram, per liter, per proof liter, per pair, per square meter and per kilogram of
-molybdenum content by hand from the stored Census quantities (Mexico, Brazil, China, Canada), read 34 real Census
+lines, 11,784 get an AVE by subheading ($277.2 billion of trade, $198.0 billion of it fuels per barrel; 232 lines per
+pair, $2.03 billion, at a trade-weighted AVE of 41.46%; 517 watch lines, $5.19 billion, at 2.65%); 24,227 have no
+Census imports from that partner in 2025, and each of the other 3,343 keeps its reason.
+`tariffatlas/sql/unit_values_hts8.sql` gives the same AVEs in SQLite; the two agree within 0.01 points on all 11,784.
+Tests work a rate per kilogram, per liter, per proof liter, per pair, per square meter, per kilogram of
+molybdenum content, per ton, on two metals and on a watch's parts by hand from the stored Census quantities (Mexico,
+Brazil, China, Canada), read 34 real Census
 lines, and work barrels, liters to barrels, dozen pairs, items to gross, a rate of two amounts, the scenario
 tolerance and the density, strength and content reasons on a small schedule ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 17).
 
