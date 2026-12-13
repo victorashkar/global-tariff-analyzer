@@ -2869,6 +2869,83 @@ list. Canada's transport equipment is 40.17% off the car list, so the duty reach
 over the latest 12 months; its lost sales fall from $13.67 billion to $8.82 billion, Mexico's from $27.26 billion to
 $18.65 billion. If cars are claimed more often than trucks and parts, this is too low a share for the duty to reach.
 
+### A share that meets a condition, and the importer's choice of one of two headings
+
+**A condition no code can show.** Five lists are not lists of codes but of goods that meet a condition: drones whose
+"critical components and technology" are certified as American (US note 43(d): 9903.08.23 for the UK at + 10%,
+9903.08.24 for the EU, Japan, Korea, Switzerland, Liechtenstein and Taiwan at 15% in all), truck parts the importer
+certifies are for US truck production or repair (9903.74.09), intermodal chassis (9903.91.12) and ship-to-shore cranes
+(9903.91.14) of China. The trade data shows a code, never a certificate. The page used to ask "do the goods meet it?"
+and charge all of the trade or none. An analyst rarely knows that all or none of a partner's drones are certified, so
+the page now asks for a share, from 0 to 100%, of the listed trade that meets the condition (the field "Share meeting
+the condition"). That part pays the list's duty; the rest is charged as if it were off the list. Left empty, or set
+below 0 or above 100, the page comes back with a message naming the field.
+
+The UK's certified drones reach $2,222,032,570 of its transport equipment (2023 trade by code). At 40% certified the
+list charges 40% of it, $888,813,028, at 10%: $88,881,302.80 of duty before any change in what is bought. At 0% it
+charges nothing, at 100% $222,203,257.00. Germany's certified drones pay 15% in all, which above transport
+equipment's ordinary 2.21% leaves 12.79 points: at 40%, 0.4 x $867,716,195.50 x 12.79% = $44,392,360.56.
+
+**Paired with another list.** A certified drone part can also be a car part. The marts pair a list on a stated
+condition only where a proclamation settles what a good on both pays, and Proclamation 11055 does for the drones and
+the car parts list (both add for the UK, 10 + 25; the cap first for the EU, tests/test_drone_cap.py). So the page now
+takes the certified drones with the car parts list; certified truck parts, which no proclamation pairs, are still
+taken alone, and the page says why. With a share, each part of the trade that holds the drone list splits in two:
+
+| UK machinery, 40% certified | Dollars | Points | Duty |
+|---|---|---|---|
+| on the drone list only, certified | 40% of $2,855,964.93 | 10 | $114,238.60 |
+| on the drone list only, not certified | 60% of $2,855,964.93 | off both lists | $0 here |
+| on the car parts list only | $1,577,281,814.52 | 25 | $394,320,453.63 |
+| on both, certified | 40% of $18,361,259.30 | 10 + 25 | $2,570,576.30 |
+| on both, not certified (a car part only) | 60% of $18,361,259.30 | 25 | $2,754,188.90 |
+| total | | | $399,759,457.42 |
+
+The rows are rounded to the cent; the total is worked unrounded, so the rows add to a cent more.
+
+What the uncertified drones would pay instead is not in this table. The proclamation sends them to 9903.08.21 (100%)
+or 9903.08.22 (25%), and the marts do not pair those with note 43(d)'s headings, since a drone is under one of them
+only. So the uncertified share is charged as off the drone list; the share is a range to try, not a count. On the
+shipment page, where the code is known, the uncertified part of the value does pay the heading the certification
+replaces (below).
+
+**One of the two: the importer's choice.** Some pairs of lists pay one duty, not two. Proclamation 10984 says so for
+trucks against passenger vehicles (clause (9)) and for truck parts against car parts (clause (12): "An importer of
+record may declare an automobile part ... as subject to the automobile parts tariff ... or to the MHDVP tariff"). The
+law leaves the choice to the importer. Until now the page charged the larger of the two, which is the most the goods
+could owe. Where the two rates are equal (25 and 25) that changes nothing. Where they differ, the larger overstates
+what an importer who may choose would pay, so the page now asks which heading the importer claims: the higher, the
+lower, or a named heading.
+
+The case that matters is the electric goods vehicle, 8704.60. Its one subheading, 8704.60.00, is on the truck list
+(9903.74.01, + 25%) and on the passenger-vehicle and light-truck list. Japan's and Germany's own rate on that second
+list is 15% in all (9903.94.41, 9903.94.51). Japan sold the US $13,528,069 of 8704.60 in 2023:
+
+| Claim | Points above an ordinary 25% (8704.60.00's own rate) | Duty | Points above Japan's transport average, 2.4% | Duty |
+|---|---|---|---|---|
+| the higher, or 9903.74.01 | 25 | $3,382,017.25 | 25 | $3,382,017.25 |
+| the lower, or 9903.94.01 | 15 - 25 is below 0, so 0 | $0.00 | 15 - 2.4 = 12.6 | $1,704,536.69 |
+
+A truck that already pays 25% of ordinary duty owes nothing more under a 15% rate in all. Charging the larger would
+add $3.4 million that a Japanese importer need not pay. The choice reaches sets of three and more lists the same way:
+a part with a "one of the two" pair charges the claimed heading of the pair and adds the others.
+
+**On a shipment.** The worksheet charged both truck headings until now: a $10,000 truck of 8704.60.00 entered
+under 9903.74.01 and 9903.94.01 owed 25 + 25 + 25 = $7,500 of duty. It now owes $5,000. The heading not claimed
+is shown at $0.00 with clause (9) quoted. The shipment form also takes the share of the value that meets a stated
+condition. For the German docking-station part ($10,000, 2.7% ordinary), 40% certified pays the cap's 12.3 points on
+40% and the uncertified heading 9903.08.21's 100 points on the other 60%: 0.4 x 12.3 + 0.6 x 100 = 64.92 points,
+$6,492.00, so $9,262.00 of duty with the car parts duty. The workbook keeps the share as an input its formula reads,
+and the brief's table states the share and the heading claimed.
+
+**In Power BI.** Two What-if tables feed the list measures: `Condition share` (0 to 100 in steps of 1, 100 when none
+is chosen) and `Claimed heading` ("higher", "lower" or any list heading, "higher" when none is chosen). `Listed duty
+(points)` charges a list marked `needs_statement` on the chosen share of its trade. `Duty on two lists (points)`
+charges the stated list's side on the share and moves the rest of the goods on both to the other list. `Duty on two`,
+`three` and `chosen lists (points)` charge the claimed heading of a "one of the two" pair. Tests follow each measure in
+Python and hold it to the app within 0.01 points: the drone pairs at 0, 40 and 100%, the truck pair under each claim,
+and every set of lists with the lower heading claimed.
+
 ## 19. USMCA claims: how much of Canada's and Mexico's trade the condition frees
 
 **What a USMCA claim is.** USMCA, the trade agreement between the United States, Mexico and Canada, lets a good

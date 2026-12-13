@@ -210,14 +210,19 @@ def layer_name(step):
 
 
 def chapter_99_formula(kind, points, counted, value="Customs_value", ordinary="Ordinary_before_rounding",
-                       uncapped=None):
+                       uncapped=None, share=None, rest=None):
+    """The formula of one chapter 99 line. uncapped: the name of a cap's duty without it. share and rest: for a
+    heading on a stated condition met by part of the value, the names of that part and of the points the rest pays
+    (stacking._shared): share x the heading's amount + (1 - share) x rest / 100 x value."""
     if uncapped is not None:
-        amount = "ROUND(MAX(0,MIN(%s/100*%s,%s/100*%s-%s)),2)" % (uncapped, value, points, value, ordinary)
+        amount = "MAX(0,MIN(%s/100*%s,%s/100*%s-%s))" % (uncapped, value, points, value, ordinary)
     elif kind == "total":
-        amount = "ROUND(MAX(0,%s/100*%s-%s),2)" % (points, value, ordinary)
+        amount = "MAX(0,%s/100*%s-%s)" % (points, value, ordinary)
     else:
-        amount = "ROUND(%s*%s/100,2)" % (value, points)
-    return "=IF(%s=1,%s,0)" % (counted, amount)
+        amount = "%s*%s/100" % (value, points)
+    if share is not None:
+        amount = "%s*%s+(1-%s)*%s/100*%s" % (share, amount, share, rest, value)
+    return "=IF(%s=1,ROUND(%s,2),0)" % (counted, amount)
 
 
 PROCESSING = ('=IF({exempt}=1,0,IF({kind}="formal",ROUND(MIN(MAX({value}*MPF_rate,MPF_floor),MPF_cap),2),'
@@ -385,8 +390,17 @@ def shipment_workbook(store, result, refunds_wanted=None, orders=(), schedule=fe
     for kind in deposits.KINDS:
         _deposit_inputs(out, entry, kind, ranges.get(getattr(entry, kind + "_case")))
     layers = [s for s in result.steps if s.part == "chapter 99"]
+    if any(step.layer.share is not None for step in layers):
+        out.put("Share meeting the condition", entry.condition_share, "Condition_share",
+                "the part of the value stated to meet the condition of a heading whose note gives one no code can "
+                "show; the rest pays the heading it would replace", PERCENT, True)
     for step in layers:
         heading = step.layer.heading
+        if step.layer.share is not None and step.layer.cap is None:
+            out.put("Heading %s: points the rest of the value pays" % heading["htsno"], step.layer.uncapped,
+                    layer_name(step) + "_uncapped", "heading %s, which the condition would replace" %
+                    step.layer.uncapped_heading if step.layer.uncapped_heading else "nothing of this heading",
+                    "0.0##", True)
         if step.layer.cap is not None:
             out.put("Heading %s, cap with column 1, points (%s)" % (heading["htsno"], heading["program"]["name"]),
                     step.layer.cap, layer_name(step),
@@ -482,7 +496,9 @@ def shipment_workbook(store, result, refunds_wanted=None, orders=(), schedule=fe
             note = "MAX(0, points x value / 100 - ordinary duty)"
         layer_refs[name] = out.put(
             "Heading %s%s" % (heading["htsno"], ", cap of %g%% with column 1" % step.layer.cap if capped else ""),
-            chapter_99_formula(heading["kind"], name, name + "_counted", uncapped=name + "_uncapped" if capped else None),
+            chapter_99_formula(heading["kind"], name, name + "_counted", uncapped=name + "_uncapped" if capped else None,
+                               share="Condition_share" if step.layer.share is not None else None,
+                               rest=name + "_uncapped"),
             note=note, number_format=MONEY, source=heading["url"])
     out.put("Antidumping duty cash deposit", "=ROUND(Customs_value*Antidumping_rate,2)", "Antidumping_deposit",
             "value x deposit rate", MONEY)
@@ -800,13 +816,16 @@ def batch_workbook(store, assessed, rejected, synthetic=False, schedule=fees.FIS
             values = (item.line, item.reference, heading["htsno"], heading["program"]["name"], heading["kind"])
             for col, value in enumerate(values, 1):
                 _text(layers.cell(row, col), value).font = PLAIN
-            _input(layers.cell(row, 6), heading["points"], "0.0##")
+            # a heading met by part of the value (stacking._shared) is entered at the points worked out for it
+            shared = step.layer.share is not None
+            _input(layers.cell(row, 6), round(step.layer.points, 6) if shared else heading["points"], "0.0##")
             _input(layers.cell(row, 7), 1 if step.layer.counted else 0, "0")
             _text(layers.cell(row, 8), step.layer.why).font = PLAIN
             value = "Shipments!%s%d" % (columns["Customs value"], r)
             ordinary = "(Shipments!{a}{r}*{v}+Shipments!{s}{r}*Shipments!{q}{r})".format(
                 a=columns["Ad valorem rate"], s=columns["Specific rate"], q=columns["Quantity"], r=r, v=value)
-            cell = layers.cell(row, 9, chapter_99_formula(heading["kind"], "F%d" % row, "G%d" % row, value, ordinary))
+            cell = layers.cell(row, 9, chapter_99_formula("additive" if shared else heading["kind"], "F%d" % row,
+                                                          "G%d" % row, value, ordinary))
             cell.font, cell.number_format = PLAIN, MONEY
             row += 1
     for col, width in enumerate((6, 14, 12, 50, 9, 8, 9, 70, 14)):

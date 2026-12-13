@@ -181,7 +181,9 @@ def test_a_list_given_by_a_condition_needs_the_user_to_state_it(store):
     part = analysis.list_part(store, "MEX", "9903.74.09", stated=True)
     assert part["stated"] and part["statement"].startswith("(j) Heading 9903.74.09 applies to parts of medium-")
     other = analysis.list_part(store, "MEX", "9903.94.05")
-    with pytest.raises(ValueError, match="only list"):
+    # Certified truck parts are paired with nothing: no proclamation settles what a good on them and the car parts
+    # list pays, so the marts hold no such pair (only the certified drones of note 43(d) are paired, by a rule).
+    with pytest.raises(ValueError, match="pair such a list only where a proclamation settles"):
         analysis.list_pair(store, "MEX", part, other)
 
 

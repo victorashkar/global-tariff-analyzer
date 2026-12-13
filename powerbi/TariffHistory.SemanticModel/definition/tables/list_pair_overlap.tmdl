@@ -86,8 +86,12 @@ table list_pair_overlap
 	/// proclamation's, the seed stacking_rules, before the headings' text and notes): 'both add' A's plus B's, 'A only'
 	/// and 'B only' the one, 'cap, then add' (9903.08.24, the EU's certified drones, against the car parts list) A's
 	/// cap MAX ( 0, cap_points - column 1 ) on its own and that plus B's on both, and 'one of the two' or 'not settled'
-	/// the larger, as the app does. Dollars times points summed, then divided by the dollars on either list. The pair
-	/// is chosen as for 'Overlap share of imports (%)'.
+	/// the larger, as the app does. 'one of the two' charges the heading chosen in 'Claimed heading' ('Heading
+	/// claimed': the higher, the lower, or a heading of the pair). A list given by a condition no code can show
+	/// (tableau_lists[needs_statement]) charges only the share chosen in 'Condition share' of its trade; the rest of it
+	/// is off that list, so on A only it pays nothing and on both it pays the other list's points. Dollars times
+	/// points summed, then divided by the dollars on either list. The pair is chosen as for 'Overlap share of imports
+	/// (%)'.
 	measure 'Duty on two lists (points)' =
 			VAR AsOf = [Overlap date]
 			VAR Picked = VALUES ( tableau_lists[heading] )
@@ -95,6 +99,12 @@ table list_pair_overlap
 			VAR HeadingA = IF ( ByList, MIN ( tableau_lists[heading] ), SELECTEDVALUE ( list_pair_overlap[heading_a] ) )
 			VAR HeadingB = IF ( ByList, MAX ( tableau_lists[heading] ), SELECTEDVALUE ( list_pair_overlap[heading_b] ) )
 			VAR Column1 = [Column 1 rate (%)]
+			VAR Claim = [Heading claimed]
+			VAR Share = [Condition share (%)] / 100
+			VAR Stated =
+				CALCULATETABLE ( VALUES ( tableau_lists[heading] ), REMOVEFILTERS ( tableau_lists ), tableau_lists[needs_statement] = TRUE () )
+			VAR MetA = IF ( HeadingA IN Stated, Share, 1 )
+			VAR MetB = IF ( HeadingB IN Stated, Share, 1 )
 			VAR Rows =
 				CALCULATETABLE (
 					list_pair_overlap,
@@ -131,12 +141,21 @@ table list_pair_overlap
 									"cap, then add", EffA + EffB,
 									"A only", EffA,
 									"B only", EffB,
+									"one of the two",
+										SWITCH (
+											TRUE (),
+											Claim = HeadingA, EffA,
+											Claim = HeadingB, EffB,
+											Claim = "lower", MIN ( EffA, EffB ),
+											MAX ( EffA, EffB )
+										),
 									MAX ( EffA, EffB )
 								)
 							RETURN
-								list_pair_overlap[a_only_usd] * EffA
-									+ list_pair_overlap[b_only_usd] * EffB
-									+ list_pair_overlap[both_usd] * Both
+								list_pair_overlap[a_only_usd] * EffA * MetA
+									+ list_pair_overlap[b_only_usd] * EffB * MetB
+									+ list_pair_overlap[both_usd]
+										* ( MetA * MetB * Both + ( 1 - MetA ) * EffB + ( 1 - MetB ) * EffA )
 						),
 						SUMX ( Rows, list_pair_overlap[union_usd] )
 					)

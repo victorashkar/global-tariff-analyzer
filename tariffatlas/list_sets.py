@@ -12,9 +12,17 @@ tariffatlas/spark/list_sets.py and the country page fold them here, and the test
 
     fold(part, rules)          the rule of one part: on_part, charged, one_of, cap_heading
     points(rule, effective)    what a good in the part pays above column 1, from each list's effective points
+    claimed(claim, pair, eff)  which heading of a 'one of the two' pair the importer claims
+
+Where a good is on two lists that pay "one of the two" (Proclamation 10984, clauses (9) and (12): passenger vehicles
+against trucks, car parts against truck parts), the importer of record declares which heading applies. The claim is
+'higher' (the larger rate, the most the good could owe, and what the app charged before it could be chosen), 'lower'
+(the smaller, what an importer who may choose would declare) or a heading number (that heading wherever it is one of
+the pair, the larger elsewhere).
 """
 from itertools import combinations
 
+CLAIMS = ("higher", "lower")
 RULES = ("one only", "all add", "the others add", "one of the two", "one of two, plus the others", "cap, then add",
          "not settled")
 
@@ -66,17 +74,37 @@ def fold(part, rules):
             "cap_heading": caps[0] if len(caps) == 1 else ""}
 
 
-def points(rule, effective):
-    """Points a good in a part pays above its column 1 rate: the lists charged added, less the smaller of a mutually
-    exclusive pair (of which one is charged, the larger); the largest list of the part where on_part is 'not
-    settled'. effective: {heading: points above column 1} of every list of the part (impact.effective_extra: a rate of
-    kind 'total' adds max(0, points - column 1), a cap the same, so the others come on top of it)."""
+def claimed(claim, pair, effective):
+    """The heading of a 'one of the two' pair (two headings) the importer claims: the named heading when claim is one
+    of the pair, the one of smaller points when claim is 'lower', else the one of larger points (of equal points, the
+    first). effective: {heading: points}."""
+    first, second = pair
+    if claim in pair:
+        return claim
+    if claim == "lower":
+        return second if effective[second] < effective[first] else first
+    return second if effective[second] > effective[first] else first
+
+
+def points(rule, effective, claim="higher"):
+    """Points a good in a part pays above its column 1 rate: the lists charged added, less the one of a mutually
+    exclusive pair the importer does not claim (claimed: by default the larger is charged); the largest list of the
+    part where on_part is 'not settled'. effective: {heading: points above column 1} of every list of the part
+    (impact.effective_extra: a rate of kind 'total' adds max(0, points - column 1), a cap the same, so the others come
+    on top of it)."""
     if rule["on_part"] == "not settled":
         return max(effective.values())
     total = sum(effective[h] for h in rule["charged"])
     if rule["one_of"]:
-        total -= min(effective[h] for h in rule["one_of"])
+        kept = claimed(claim, tuple(rule["one_of"]), effective)
+        total -= sum(effective[h] for h in rule["one_of"] if h != kept)
     return total
+
+
+def without(part, heading):
+    """The part with one heading taken out: where a good of the part does not meet the stated condition of that
+    heading's list, it is on the other lists of the part only (empty when the part was that list alone)."""
+    return tuple(h for h in part if h != heading)
 
 
 def effective(rate_kind, points_, column_1):

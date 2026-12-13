@@ -28,11 +28,22 @@ table list_set_overlap
 	/// largest list of the part where on_part is 'not settled', as the app does. Dollars times points summed over the
 	/// parts, then divided by the dollars in all of them (the trade on any of the lists). BLANK with fewer than two
 	/// lists picked, or a set the mart does not hold.
+	/// Of a 'one of the two' pair, the heading charged is the one chosen in 'Claimed heading' ('Heading claimed': the
+	/// higher, the lower, or a heading of the pair). A list given by a condition no code can show (tableau_lists
+	/// [needs_statement]) charges only the share chosen in 'Condition share' of each part it is in; the rest of the
+	/// part is on the other lists of the part only (the part whose mask lacks that list's bit, the bit found from the
+	/// heading's place in list_set: every heading is ten characters and a space) and pays their rule, or nothing.
 	measure 'Duty on chosen lists (points)' =
 			VAR AsOf = [List set date]
 			VAR Picked = VALUES ( tableau_lists[heading] )
 			VAR ListSet = CONCATENATEX ( Picked, tableau_lists[heading], " ", tableau_lists[heading], ASC )
 			VAR Column1 = [Column 1 rate (%)]
+			VAR Claim = [Heading claimed]
+			VAR Share = [Condition share (%)] / 100
+			VAR Stated =
+				CALCULATETABLE ( VALUES ( tableau_lists[heading] ), REMOVEFILTERS ( tableau_lists ), tableau_lists[needs_statement] = TRUE () )
+			VAR StatedHeading = MINX ( FILTER ( Picked, tableau_lists[heading] IN Stated ), tableau_lists[heading] )
+			VAR StatedBit = IF ( ISBLANK ( StatedHeading ), 0, POWER ( 2, ( SEARCH ( StatedHeading, ListSet ) - 1 ) / 11 ) )
 			VAR Rows =
 				CALCULATETABLE (
 					list_set_overlap,
@@ -66,19 +77,72 @@ table list_set_overlap
 											list_set_rates[points]
 										)
 								)
+							VAR OneOf = FILTER ( Effective, list_set_rates[in_one_of] )
+							VAR NotClaimed =
+								IF (
+									Claim = "lower",
+									MAXX ( OneOf, [@eff] ),
+									IF (
+										ISEMPTY ( FILTER ( OneOf, list_set_rates[heading] = Claim ) ),
+										MINX ( OneOf, [@eff] ),
+										SUMX ( FILTER ( OneOf, list_set_rates[heading] <> Claim ), [@eff] )
+									)
+								)
 							VAR Points =
 								IF (
 									list_set_overlap[on_part] = "not settled",
 									MAXX ( Effective, [@eff] ),
 									SUMX ( FILTER ( Effective, list_set_rates[charged] ), [@eff] )
-										- IF (
-											list_set_overlap[one_of] <> "",
-											MINX ( FILTER ( Effective, list_set_rates[in_one_of] ), [@eff] ),
-											0
+										- IF ( list_set_overlap[one_of] <> "", NotClaimed, 0 )
+								)
+							VAR Met = IF ( StatedBit > 0 && MOD ( INT ( Part / StatedBit ), 2 ) = 1, Share, 1 )
+							VAR Rest = Part - IF ( Met < 1, StatedBit, 0 )
+							VAR RestLists =
+								FILTER (
+									ALL ( list_set_rates ),
+									list_set_rates[as_of] = AsOf
+										&& list_set_rates[list_set] = ListSet
+										&& list_set_rates[partner] = Partner
+										&& list_set_rates[mask] = Rest
+								)
+							VAR RestEffective =
+								ADDCOLUMNS (
+									RestLists,
+									"@eff",
+										IF (
+											list_set_rates[rate_kind] = "total",
+											MAX ( 0, list_set_rates[points] - Column1 ),
+											list_set_rates[points]
 										)
 								)
+							VAR RestOneOf = FILTER ( RestEffective, list_set_rates[in_one_of] )
+							VAR RestNotClaimed =
+								IF (
+									Claim = "lower",
+									MAXX ( RestOneOf, [@eff] ),
+									IF (
+										ISEMPTY ( FILTER ( RestOneOf, list_set_rates[heading] = Claim ) ),
+										MINX ( RestOneOf, [@eff] ),
+										SUMX ( FILTER ( RestOneOf, list_set_rates[heading] <> Claim ), [@eff] )
+									)
+								)
+							VAR RestPoints =
+								IF (
+									Met = 1 || Rest = 0,
+									0,
+									IF (
+										ISEMPTY ( RestLists ),
+										MAXX ( FILTER ( Effective, list_set_rates[heading] <> StatedHeading ), [@eff] ),
+										IF (
+											MAXX ( RestLists, list_set_rates[on_part] ) = "not settled",
+											MAXX ( RestEffective, [@eff] ),
+											SUMX ( FILTER ( RestEffective, list_set_rates[charged] ), [@eff] )
+												- IF ( ISEMPTY ( RestOneOf ), 0, RestNotClaimed )
+										)
+									)
+								)
 							RETURN
-								list_set_overlap[part_usd] * Points
+								list_set_overlap[part_usd] * ( Met * Points + ( 1 - Met ) * RestPoints )
 						),
 						Dollars
 					)

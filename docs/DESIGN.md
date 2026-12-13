@@ -46,12 +46,14 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    headings, ordinary rates and WITS averages in `data/history/` as CSV; `history.py` reads them for the app. Its
    mart `scenario_list_coverage` gives the share of each partner's trade by group on each product list (US notes
    16, 20, 31, 33, 37 to 40 and 43; 31 lists, each with its note's narrowing condition and the headings its goods are
-   "not subject to"; five given by a condition the user must state), which the country scenario applies to a list duty; the mart `list_pair_overlap` splits each pair
+   "not subject to"; five given by a condition the user must state, with the share of the listed trade that meets it),
+   which the country scenario applies to a list duty; the mart `list_pair_overlap` splits each pair
    of lists into the trade on A only, B only and both, unit by unit on the same split (`int_list_units`), for a
    scenario with two lists, and settles what a good on both pays from a proclamation's rule where the seed `stacking_rules`
    has one (each quoting its stored Federal Register document), else from the headings' "Except as provided in"
    clauses, the notes' "not subject to" lists and note 43's mutually exclusive headings (`A only`, `B only`,
-   `one of the two`, `both add`, `cap, then add` for a cap that counts the column 1 rate applied before an addition, or
+   `one of the two` (charged as the heading the importer claims: the higher, the lower or a named one), `both add`,
+   `cap, then add` for a cap that counts the column 1 rate applied before an addition, or
    `not settled`; the rule of each pair is settled once in `int_list_pair_rules`), and the mart `list_triple_overlap` cuts each set of
    three lists that name a good in common into seven parts the same way (each list only, each pair only, all three), a
    good on all three paying the headings no other of the three leaves out, by the rules of their pairs, for a scenario

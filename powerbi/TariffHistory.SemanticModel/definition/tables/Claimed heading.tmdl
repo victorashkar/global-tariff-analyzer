@@ -1,0 +1,22 @@
+/// The What-if parameter of the heading an importer claims where a good on two lists pays "one of the two"
+/// (Proclamation 10984, clauses (9) and (12): passenger vehicles against trucks, car parts against truck parts):
+/// "higher" (the larger rate, the most the goods can owe), "lower" (the smaller), or a list heading, charged wherever
+/// it is one of the pair (the larger elsewhere). Chosen with a slicer.
+table 'Claimed heading'
+
+	/// The claim chosen on the slicer; "higher" when none or several are chosen, as the measures charged before.
+	measure 'Heading claimed' = SELECTEDVALUE ( 'Claimed heading'[Claimed heading], "higher" )
+		displayFolder: Two lists
+
+	column 'Claimed heading'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: [Claimed heading]
+
+	partition 'Claimed heading' = calculated
+		mode: import
+		source =
+				UNION (
+					DATATABLE ( "Claimed heading", STRING, { { "higher" }, { "lower" } } ),
+					DISTINCT ( SELECTCOLUMNS ( tableau_lists, "Claimed heading", tableau_lists[heading] ) )
+				)

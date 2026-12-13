@@ -19,6 +19,8 @@ ref table tableau_usmca_claims
 ref table usmca_claimed_share_recent
 ref table 'Scenario duty'
 ref table 'Column 1 rate'
+ref table 'Condition share'
+ref table 'Claimed heading'
 ref table 'Compare from'
 
 ref expression DataSource

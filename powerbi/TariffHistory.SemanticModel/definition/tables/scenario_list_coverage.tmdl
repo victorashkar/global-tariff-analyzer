@@ -54,10 +54,12 @@ table scenario_list_coverage
 	/// pays above its column 1 rate, over imports, counting a heading only while it is in force. Each row carries
 	/// the partner's own rate on the list (Japan's car parts: 9903.94.43, 15% in all); a rate of kind "total"
 	/// adds MAX ( 0, points - column 1 ), with the column 1 rate chosen in 'Column 1 rate' (0 when none is), an
-	/// additive one its points. One heading only; adding headings would count a good on two lists twice.
+	/// additive one its points. One heading only; adding headings would count a good on two lists twice. A list given
+	/// by a condition no code can show (needs_statement) is charged on the share chosen in 'Condition share' only.
 	measure 'Listed duty (points)' =
 			VAR AsOf = [Coverage date]
 			VAR Column1 = [Column 1 rate (%)]
+			VAR Share = [Condition share (%)] / 100
 			RETURN
 				IF (
 					HASONEVALUE ( scenario_list_coverage[heading] ),
@@ -66,6 +68,7 @@ table scenario_list_coverage
 							SUMX (
 								FILTER ( scenario_list_coverage, scenario_list_coverage[status] = "in force" ),
 								scenario_list_coverage[covered_usd]
+									* IF ( scenario_list_coverage[needs_statement], Share, 1 )
 									* IF (
 										scenario_list_coverage[rate_kind] = "total",
 										MAX ( 0, scenario_list_coverage[points] - Column1 ),

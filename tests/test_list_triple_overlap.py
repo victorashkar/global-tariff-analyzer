@@ -210,7 +210,7 @@ def test_chinas_metals_duty_on_three_lists_worked_by_hand_to_the_dollar(apart):
     triple = store.triple_view({"Metals": row}, ("9903.82.02", "9903.88.03", "9903.94.05"))
     slices = analysis.triple_slices(triple, "Metals", (first, second, third), 0.0)
     imports = float(row["imports_usd"])
-    duty = sum(share * imports * rate for share, rate, _ in slices)
+    duty = sum(share * imports * rate for _, share, rate, _ in slices)
     assert round(duty, 2) == 1675.00
     assert round(2100 * 0.50 + 1300 * 0.25 + 1400 * 0.25, 2) == 1725.00
 

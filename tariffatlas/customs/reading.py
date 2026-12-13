@@ -10,6 +10,7 @@ from .entry import Entry, EntryError
 MONEY = ("price", "freight", "insurance", "inland_freight", *valuation.ADDITIONS, "first_sale")
 COLUMNS = ("origin", "price", "terms", "freight", "insurance", "inland_freight", *valuation.ADDITIONS, "first_sale",
            "hts", "rate", "quantity", "transport", "fee_exempt", "product_lists", "exception", "two_headings",
+           "claim", "condition_share",
            "antidumping", "countervailing", "antidumping_case", "countervailing_case", "antidumping_company",
            "countervailing_company", "entry_type",
            "filing", "conveyance", "prepaid", "crossing", "food", "arrival", "carrier_fees", "exempt")
@@ -52,6 +53,15 @@ def whole_number(text, name):
     if value != int(value):
         raise EntryError("%s must be a whole number, not %r." % (name, text))
     return int(value)
+
+
+def condition_share(text):
+    """The part (0 to 1) of the value stated to meet a stated condition, from a percent. Raises EntryError naming the
+    field."""
+    value = number(text.rstrip("%"), "Share meeting the condition")
+    if not 0 <= value <= 100:
+        raise EntryError("Share meeting the condition must be from 0 to 100 percent, not %r." % text)
+    return value / 100
 
 
 def ordinary_rate(text, book):
@@ -114,6 +124,7 @@ def read_entry(fields, book=None):
         if text[name].lower() not in YES | NO:
             problems.append("%s must be yes or no, not %r." % (label, text[name]))
     crossing = attempt(whole_number, text["crossing"], "The crossing") if text["crossing"] else 1
+    share = attempt(condition_share, text["condition_share"]) if text["condition_share"] else 1.0
     if problems:
         raise ReadingError(problems)
     sale = attempt(lambda: valuation.Sale(terms=text["terms"].upper() or "FOB", **money))
@@ -130,6 +141,7 @@ def read_entry(fields, book=None):
         exempt=exemption_key(text["exempt"]),
         product_lists=tuple(text["product_lists"].replace(";", " ").split()),
         exception=text["exception"] or None, two_headings=text["two_headings"].lower() or "largest",
+        claim=text["claim"].lower() or "higher", condition_share=share,
         antidumping_case=text["antidumping_case"].upper(), countervailing_case=text["countervailing_case"].upper(),
         antidumping_pick=picks.get("antidumping"), countervailing_pick=picks.get("countervailing"),
         antidumping_typed=bool(text["antidumping"]), countervailing_typed=bool(text["countervailing"]),

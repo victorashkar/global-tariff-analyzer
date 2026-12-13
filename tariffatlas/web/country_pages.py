@@ -70,9 +70,11 @@ def country_pages(store):
         second = (request.args.get("list2") or "").strip() or None
         third = (request.args.get("list3") or "").strip() or None
         stated = request.args.get("stated") == "1"
+        share = analysis.read_share(request.args.get("condition_share")) if stated else None
         return analysis.analyse(store, iso3, points, retaliation, list_heading=heading, list_points=list_points,
                                 second_list=second, list_stated=stated, third_list=third,
-                                more_lists=more_lists(request.args))
+                                more_lists=more_lists(request.args), condition_share=share,
+                                claim=request.args.get("claim"))
 
     @pages.get("/country/<iso3>")
     def country(iso3):
@@ -208,7 +210,11 @@ def country_pages(store):
                              g.get("off_vehicles_wood", "") if side == "imports" else "",
                              " ".join(p["heading"] for p in result["more_parts"]) if found else "",
                              g.get("all_lists_share", 0.0) if found else "",
-                             g.get("all_points", "") if found and g.get("all_lists_share") else ""])
+                             g.get("all_points", "") if found and g.get("all_lists_share") else "",
+                             result["stated_heading"] or "" if side == "imports" else "",
+                             result["condition_share"] if side == "imports" and result["stated_heading"] else "",
+                             g.get("union_share", "") if side == "imports" and part else "",
+                             result["claim"] if side == "imports" and second else ""])
         return csv_response("analysis_%s.csv" % iso3, [
             "side", "product_group", "trade_before_usd", "old_rate_pct", "extra_points", "list_heading",
             "list_share", "list_points", "list_duty_usd", "lost_sales_usd",
@@ -217,7 +223,8 @@ def country_pages(store):
             "usmca_claimed_share", "usmca_claims_scope", "usmca_claims_months", "third_list_heading",
             "third_list_points", "one_list_only_share", "two_lists_only_share", "all_three_share",
             "all_three_points", "vehicles_wood_share", "off_vehicles_wood_charged", "more_list_headings",
-            "all_lists_share", "all_lists_points"], rows)
+            "all_lists_share", "all_lists_points", "stated_list_heading", "condition_share", "on_any_list_share",
+            "claimed_heading"], rows)
 
     @pages.get("/export/headings/<iso3>.csv")
     def export_headings(iso3):
