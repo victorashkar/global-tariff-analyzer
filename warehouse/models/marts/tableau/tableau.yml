@@ -38,12 +38,16 @@ models:
   - name: tableau_usmca_claims
     description: >
       US imports from Canada and Mexico by month, scope ('all', 'note52') and WITS product group, with the
-      dollars entered free under USMCA and their share (int_usmca_claims_by_month).
+      dollars entered free under USMCA and their share (int_usmca_claims_by_month, the monthly claims of
+      usmca_claims_monthly added up by group). Also a table of the Power BI model, related to the country,
+      product group and date tables on the keys tested here.
     data_tests:
       - unique_together: {arguments: {columns: [month, partner_iso3, scope, product_group]}}
     columns:
       - name: month
-        data_tests: [not_null]
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('powerbi_dates'), field: calendar_date}}
       - name: partner_iso3
         data_tests:
           - not_null

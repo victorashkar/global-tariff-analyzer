@@ -488,9 +488,11 @@ the first record, so the third sheet shows zeros until a refresh brings one.
 writes it on every build from the dbt models the Power BI project in `powerbi/` reads, each file sorted by its key
 so that a rebuild gives the same bytes. `tableau_rates.csv`, `tableau_countries.csv`, `tableau_product_groups.csv`
 and `tableau_refreshes.csv` hold four tables of the Tableau extract above, row for row, and `tableau_lists.csv` its
-list dimension (24 rows); `powerbi_dates.csv`
-has one row per day from the first to the last refresh date, with whether a refresh fell on it. The model reads the
-two list marts from `data/history/` above.
+list dimension (48 rows); `tableau_usmca_claims.csv` the monthly USMCA claims fact (1,178 rows: month, partner,
+scope `all` or `note52`, product group, imports, claimed dollars and share); `powerbi_dates.csv`
+has one row per day from the first month of claims (2025-04-01) to the last refresh date, with whether a refresh fell
+on it and whether it starts a month of claims. The model reads the two list marts and `usmca_claimed_share_recent`
+from `data/history/` above.
 
 ## Synthetic
 

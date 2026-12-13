@@ -47,3 +47,26 @@ relationship overlap_partner
 relationship overlap_group
 	fromColumn: list_pair_overlap.product_group
 	toColumn: tableau_product_groups.product_group
+
+/// The monthly USMCA claims by partner, product group and month (the first day of each month) ...
+relationship claims_partner
+	fromColumn: tableau_usmca_claims.partner_iso3
+	toColumn: tableau_countries.country_iso3
+
+relationship claims_group
+	fromColumn: tableau_usmca_claims.product_group
+	toColumn: tableau_product_groups.product_group
+
+relationship claims_date
+	fromColumn: tableau_usmca_claims.month
+	toColumn: powerbi_dates.calendar_date
+
+/// ... and the claimed share by window of months, by partner and product group. Its windows are read on the
+/// rows, so it has no relationship to the date table.
+relationship recent_partner
+	fromColumn: usmca_claimed_share_recent.partner
+	toColumn: tableau_countries.country_iso3
+
+relationship recent_group
+	fromColumn: usmca_claimed_share_recent.product_group
+	toColumn: tableau_product_groups.product_group

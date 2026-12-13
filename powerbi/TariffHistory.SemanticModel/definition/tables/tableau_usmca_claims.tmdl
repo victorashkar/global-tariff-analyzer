@@ -1,0 +1,151 @@
+/// US imports from Canada and Mexico by month (the first day of each month Census reports, from April 2025), scope ('all', the whole group; 'note52', the trade off the unconditional lists of US note 52) and WITS product group, with the dollars entered free under USMCA: the monthly claims of the dbt model usmca_claims_monthly added up by group (dbt model tableau_usmca_claims, the third fact of the Tableau star).
+table tableau_usmca_claims
+
+	/// The scope the claims measures read: the one chosen on a slicer of tableau_usmca_claims[scope], else
+	/// 'note52', the trade the country-wide duty can reach and the diversion and country pages read.
+	measure 'Claims scope' = SELECTEDVALUE ( tableau_usmca_claims[scope], "note52" )
+		displayFolder: USMCA claims
+
+	/// The latest month of claims held, whatever is filtered: the end of every window.
+	measure 'Latest claims month' =
+			CALCULATE (
+				MAX ( tableau_usmca_claims[month] ),
+				REMOVEFILTERS ( tableau_usmca_claims ),
+				REMOVEFILTERS ( powerbi_dates )
+			)
+		formatString: yyyy-mm
+		displayFolder: USMCA claims
+
+	/// Dollars entered free under USMCA over the dollars imported, in percent, both summed over the months,
+	/// partners and groups in view, on the claims scope. On the report's chart each point is one month.
+	measure 'Claimed share (%)' =
+			VAR Scope = [Claims scope]
+			RETURN
+				DIVIDE (
+					CALCULATE ( SUM ( tableau_usmca_claims[claimed_usd] ), tableau_usmca_claims[scope] = Scope ),
+					CALCULATE ( SUM ( tableau_usmca_claims[imports_usd] ), tableau_usmca_claims[scope] = Scope )
+				) * 100
+		formatString: 0.0
+		displayFolder: USMCA claims
+
+	/// The claimed share over every month held, whatever month or day is filtered (the mart's 'all months').
+	measure 'Claimed share, all months (%)' =
+			VAR Scope = [Claims scope]
+			RETURN
+				DIVIDE (
+					CALCULATE (
+						SUM ( tableau_usmca_claims[claimed_usd] ),
+						REMOVEFILTERS ( powerbi_dates ),
+						REMOVEFILTERS ( tableau_usmca_claims[month] ),
+						tableau_usmca_claims[scope] = Scope
+					),
+					CALCULATE (
+						SUM ( tableau_usmca_claims[imports_usd] ),
+						REMOVEFILTERS ( powerbi_dates ),
+						REMOVEFILTERS ( tableau_usmca_claims[month] ),
+						tableau_usmca_claims[scope] = Scope
+					)
+				) * 100
+		formatString: 0.0
+		displayFolder: USMCA claims
+
+	/// The claimed share over the latest 12 months held (the mart's 'latest 12 months', which the country and
+	/// diversion pages use): the months after the one 12 months before the latest.
+	measure 'Claimed share, latest 12 months (%)' =
+			VAR Scope = [Claims scope]
+			VAR Last = [Latest claims month]
+			RETURN
+				DIVIDE (
+					CALCULATE (
+						SUM ( tableau_usmca_claims[claimed_usd] ),
+						REMOVEFILTERS ( powerbi_dates ),
+						REMOVEFILTERS ( tableau_usmca_claims[month] ),
+						tableau_usmca_claims[scope] = Scope,
+						tableau_usmca_claims[month] > EDATE ( Last, -12 )
+					),
+					CALCULATE (
+						SUM ( tableau_usmca_claims[imports_usd] ),
+						REMOVEFILTERS ( powerbi_dates ),
+						REMOVEFILTERS ( tableau_usmca_claims[month] ),
+						tableau_usmca_claims[scope] = Scope,
+						tableau_usmca_claims[month] > EDATE ( Last, -12 )
+					)
+				) * 100
+		formatString: 0.0
+		displayFolder: USMCA claims
+
+	/// The claimed share over every month held, each month's dollars weighted 0.5 ^ (months before the latest / 6),
+	/// a half-life of 6 months (the mart's 'weighted').
+	measure 'Claimed share, weighted (%)' =
+			VAR Scope = [Claims scope]
+			VAR Last = [Latest claims month]
+			VAR Months =
+				CALCULATETABLE (
+					tableau_usmca_claims,
+					REMOVEFILTERS ( powerbi_dates ),
+					REMOVEFILTERS ( tableau_usmca_claims[month] ),
+					tableau_usmca_claims[scope] = Scope
+				)
+			RETURN
+				DIVIDE (
+					SUMX (
+						Months,
+						tableau_usmca_claims[claimed_usd]
+							* POWER ( 0.5, DATEDIFF ( tableau_usmca_claims[month], Last, MONTH ) / 6 )
+					),
+					SUMX (
+						Months,
+						tableau_usmca_claims[imports_usd]
+							* POWER ( 0.5, DATEDIFF ( tableau_usmca_claims[month], Last, MONTH ) / 6 )
+					)
+				) * 100
+		formatString: 0.0
+		displayFolder: USMCA claims
+
+	/// The first day of the month; relates to powerbi_dates.
+	column month
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: month
+
+	column partner_iso3
+		dataType: string
+		summarizeBy: none
+		sourceColumn: partner_iso3
+
+	column scope
+		dataType: string
+		summarizeBy: none
+		sourceColumn: scope
+
+	column product_group
+		dataType: string
+		summarizeBy: none
+		sourceColumn: product_group
+
+	column imports_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: imports_usd
+
+	column claimed_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: claimed_usd
+
+	column claimed_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: claimed_share
+
+	partition tableau_usmca_claims = m
+		mode: import
+		source =
+				let
+				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "powerbi\tableau_usmca_claims.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
+				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "TABLEAU_USMCA_CLAIMS", Kind = "Table"]}[Data], Text.Lower),
+				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
+				    Typed = Table.TransformColumnTypes(Raw, {{"month", type date}, {"partner_iso3", type text}, {"scope", type text}, {"product_group", type text}, {"imports_usd", type number}, {"claimed_usd", type number}, {"claimed_share", type number}}, "en-US")
+				in
+				    Typed

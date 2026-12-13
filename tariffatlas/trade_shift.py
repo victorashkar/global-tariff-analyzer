@@ -114,20 +114,22 @@ def group_markets(store, iso3, g, total, rate, coverage, rest_points, part=None,
 
 
 def markets_for(store, iso3, kind, points, coverage, excepted=None, rest_points=0.0, part=None, second=None,
-                pair=None):
+                pair=None, window=analysis.SCENARIO_WINDOW):
     """([(group, Market)], [(group, reason)]) for US imports from one country. Each group's duty reaches its
     covered share from trade by code where data/comtrade/covered_shares.csv has the partner, else `coverage`.
     `rest_points` is an extra duty on every other origin, added to their rate with the flat coverage. With a list
     part a group gives one market per slice (group_markets), so a group can appear more than once."""
-    named, skipped = sliced_markets(store, iso3, kind, points, coverage, excepted, rest_points, part, second, pair)
+    named, skipped = sliced_markets(store, iso3, kind, points, coverage, excepted, rest_points, part, second, pair,
+                                    window)
     return [(group, market) for group, _, market in named], skipped
 
 
 def sliced_markets(store, iso3, kind, points, coverage, excepted=None, rest_points=0.0, part=None, second=None,
-                   pair=None):
-    """markets_for with each market's slice name: ([(group, slice name, Market)], skipped)."""
+                   pair=None, window=analysis.SCENARIO_WINDOW):
+    """markets_for with each market's slice name: ([(group, slice name, Market)], skipped). window: the months
+    Canada's and Mexico's USMCA claims are read over (analysis.USMCA_WINDOWS)."""
     world = store.table(US, WORLD)
-    groups, skipped, _ = analysis.inbound_groups(store, iso3, kind, points, excepted, part, second, pair)
+    groups, skipped, _ = analysis.inbound_groups(store, iso3, kind, points, excepted, part, second, pair, window)
     markets = []
     for g in groups:
         row = world.rows[g["group"]]
@@ -153,20 +155,26 @@ def list_parts(store, iso3, list_heading=None, second_list=None, stated=False):
 
 
 def run(store, iso3, points=None, coverage=0.75, sigma=diversion.SIGMA, eta=diversion.ETA, rest_points=0.0,
-        list_heading=None, second_list=None, stated=False):
+        list_heading=None, second_list=None, stated=False, window=analysis.SCENARIO_WINDOW, compare=True):
     """Everything the page shows, or {"problem": reason} when there is no table. list_heading and second_list add
     one or two product lists at the country's own rate on each (list_parts), with every other origin at its own
-    rate on them (others_on_lists)."""
+    rate on them (others_on_lists).
+
+    For Canada and Mexico the USMCA claims are read over `window` (the latest 12 months, as on the country page);
+    with compare, result["usmca_windows"] gives the same scenario under every window of analysis.USMCA_WINDOWS
+    (window_runs)."""
+    settings = dict(points=points, coverage=coverage, sigma=sigma, eta=eta, rest_points=rest_points,
+                    list_heading=list_heading, second_list=second_list, stated=stated)
     heading, kind, points, basis = analysis.starting_duty(store, iso3, points)
-    found, _, source = analysis.inbound_groups(store, iso3, kind, points)
+    found, _, source = analysis.inbound_groups(store, iso3, kind, points, window=window)
     if source is None:
         return {"problem": "Not calculated: %s." % store.gap(US, iso3)}
     part, second, pair = list_parts(store, iso3, list_heading, second_list, stated)
     if part:
-        found, _, source = analysis.inbound_groups(store, iso3, kind, points, None, part, second, pair)
+        found, _, source = analysis.inbound_groups(store, iso3, kind, points, None, part, second, pair, window)
     reach = {g["group"]: analysis.covered(g, coverage) for g in found}
     named, skipped = sliced_markets(store, iso3, kind, points, coverage, analysis.excepted_groups(heading),
-                                    rest_points, part, second, pair)
+                                    rest_points, part, second, pair, window)
     by_group = {}
     for group, slice_name, m in named:
         by_group.setdefault(group, []).append((slice_name, m))
@@ -188,9 +196,10 @@ def run(store, iso3, points=None, coverage=0.75, sigma=diversion.SIGMA, eta=dive
         g["claimed_share"] = next((f.get("claimed_share") for f in found if f["group"] == g["group"]), None)
     inbound = store.table(US, iso3)
     every = [m for _, m in markets]
-    return {"problem": None, "kind": kind, "points": points, "rest_points": rest_points, "basis": basis,
+    claims = usmca_claims(store, iso3, [f for f in found if f["group"] in by_group], window)
+    out = {"problem": None, "kind": kind, "points": points, "rest_points": rest_points, "basis": basis,
             "list_part": part, "second_part": second, "list_pair": pair, "list_parts": store.list_parts(iso3),
-            "usmca": usmca_claims(store, iso3, found),
+            "usmca": claims, "usmca_windows": None,
             "coverage": coverage, "sigma": sigma, "source": source,
             "code_year": from_code[0]["code_year"] if from_code else None,
             "coverage_heading": analysis.default_heading(store, iso3),
@@ -198,19 +207,47 @@ def run(store, iso3, points=None, coverage=0.75, sigma=diversion.SIGMA, eta=dive
             "totals": diversion.compare(every, sigma, eta),
             "citation": store.citation(inbound) if source == "WITS" else store.covered_citation(iso3, from_code[0]["code_year"]),
             "world_citation": store.citation(store.table(US, WORLD))}
+    if claims and compare:
+        out["usmca_windows"] = window_runs(
+            out, window, lambda other: run(store, iso3, **settings, window=other, compare=False))
+    return out
 
 
-def usmca_claims(store, iso3, groups):
+def window_runs(result, window, rerun):
+    """[{window, months, weighting, share, claimed_usd, imports_usd, used, totals, groups}] of the diversion page under
+    each window of analysis.USMCA_WINDOWS: result itself for `window` and rerun(other window) for the others,
+    each with Canada's or Mexico's claimed share over the groups that carry one (claimed dollars over the dollars
+    off note 52's lists, as the mart weighs them), the totals of each method and {group: group row of that run}.
+    A window the mart has no row for is left out."""
+    out = []
+    for name in analysis.USMCA_WINDOWS:
+        other = result if name == window else rerun(name)
+        if other.get("problem") or not other["usmca"]:
+            continue
+        claims = other["usmca"]
+        out.append({"window": name, "months": claims["months"], "weighting": claims["weighting"],
+                    "share": claims["share"], "claimed_usd": claims["claimed_usd"],
+                    "imports_usd": claims["imports_usd"], "used": name == window, "totals": other["totals"],
+                    "groups": {g["group"]: g for g in other["groups"]}})
+    return out
+
+
+def usmca_claims(store, iso3, groups, window=analysis.SCENARIO_WINDOW):
     """What the page cites for the share meeting the USMCA condition, or None when no group carries a claimed
-    share: the months of Census imports it is of, how many groups have one, the groups left on the assumed
-    condition_met (no trade off note 52's lists in the Census months), and the citation."""
+    share: the window of months of Census imports it is of (the mart usmca_claimed_share_recent), how many groups
+    have one, the groups left on the assumed condition_met (no trade off note 52's lists in the Census months),
+    the share over the groups that have one (claimed dollars over the dollars off the lists) and the citation."""
     coded = [g for g in groups if "cover_high" in g]
     measured = [g for g in coded if "claimed_share" in g]
     if not measured:
         return None
-    return {"months": measured[0]["claimed_months"], "groups": len(measured),
+    claimed, imports = sum(g["claimed_usd"] for g in measured), sum(g["claimed_base_usd"] for g in measured)
+    citation = store.usmca_citation(window, iso3)
+    return {"months": measured[0]["claimed_months"], "groups": len(measured), "window": window,
+            "weighting": citation["weighting"], "claimed_usd": claimed, "imports_usd": imports,
+            "share": claimed / imports if imports else None,
             "assumed": [g["group"] for g in coded if "claimed_share" not in g],
-            "scope": analysis.CLAIMS_OFF_LISTS, "citation": store.usmca_citation()}
+            "scope": analysis.CLAIMS_OFF_LISTS, "citation": citation}
 
 
 def open_lists(store):
@@ -249,15 +286,18 @@ def origin_list(store, iso3, heading):
             "stacks": chosen["stacks"], "shares": {g: r["covered_share"] for g, r in part["groups"].items()}}
 
 
-def every_origin(store, coverage=0.75, sigma=diversion.SIGMA, eta=diversion.ETA, list_heading=None):
+def every_origin(store, coverage=0.75, sigma=diversion.SIGMA, eta=diversion.ETA, list_heading=None,
+                 window=analysis.SCENARIO_WINDOW, compare=True):
     """Every origin under its own live country-wide US duty at once, by many-origin CES.
 
     Imports whose origin has no usable rate for a group are pooled as "the rest", at the rate
     that keeps the world average, with no extra duty. An origin with no WITS rates but covered shares by code
     (Taiwan) joins with its imports by code (analysis.groups_from_code_trade). Each origin's duty reaches the
     covered share of each group where the Spark job wrote one, else `coverage`; for Canada and Mexico the trade on
-    the USMCA condition meets it in each group's share claimed off note 52's lists (analysis.inbound_groups), not
-    the assumed half. Returns rows per origin, largest loss first, and the change in all imports.
+    the USMCA condition meets it in each group's share claimed off note 52's lists over `window` (the latest 12
+    months; analysis.inbound_groups), not the assumed half. Returns rows per origin, largest loss first, and the
+    change in all imports; with compare, "usmca_windows" gives the same run under every window of
+    analysis.USMCA_WINDOWS, with Canada's and Mexico's claimed share and change under each (origin_windows).
 
     list_heading (one of open_lists) adds a product list with every origin at its own rate on it: each group is
     then two markets, each run by many-origin CES on its own. The goods on the list: each origin's imports in the
@@ -274,7 +314,8 @@ def every_origin(store, coverage=0.75, sigma=diversion.SIGMA, eta=diversion.ETA,
         if iso3 == US:
             continue
         heading, kind, points, _ = analysis.starting_duty(store, iso3, None)
-        found, _, source[iso3] = analysis.inbound_groups(store, iso3, kind, points, analysis.excepted_groups(heading))
+        found, _, source[iso3] = analysis.inbound_groups(store, iso3, kind, points, analysis.excepted_groups(heading),
+                                                         window=window)
         if source[iso3] is None:
             without.append(iso3)
             continue
@@ -338,7 +379,7 @@ def every_origin(store, coverage=0.75, sigma=diversion.SIGMA, eta=diversion.ETA,
     ordered = sorted(rows.values(), key=lambda r: r["change"])
     before = sum(r["before"] for r in ordered) + rest["before"]
     change = sum(r["change"] for r in ordered) + rest["change"]
-    return {"rows": ordered, "rest": rest, "before": before, "change": change, "coverage": coverage,
+    out = {"rows": ordered, "rest": rest, "before": before, "change": change, "coverage": coverage,
             "sigma": sigma, "eta": eta, "citation": store.citation(world), "without": without,
             "own_exceptions": [iso3 for iso3 in groups if named_exceptions(store, iso3)],
             "from_code_trade": [iso3 for iso3 in groups if source[iso3] == "trade by code"],
@@ -346,6 +387,31 @@ def every_origin(store, coverage=0.75, sigma=diversion.SIGMA, eta=diversion.ETA,
             "code_years": {iso3: next(g["code_year"] for g in groups[iso3].values() if "code_year" in g)
                            for iso3 in groups if rows[iso3]["covered_from"] == "trade by code"},
             "usmca": {iso3: claims for iso3 in groups
-                      for claims in [usmca_claims(store, iso3, groups[iso3].values())] if claims},
+                      for claims in [usmca_claims(store, iso3, groups[iso3].values(), window)] if claims},
+            "usmca_windows": None, "window": window,
             "list": chosen, "lists": open_lists(store),
             "listed": sorted((r for r in ordered if r["listed_before"] > 0), key=lambda r: -r["listed_before"])}
+    if out["usmca"] and compare:
+        out["usmca_windows"] = origin_windows(out, window, lambda other: every_origin(
+            store, coverage, sigma, eta, list_heading, window=other, compare=False))
+    return out
+
+
+def origin_windows(result, window, rerun):
+    """[{window, months, weighting, used, change, origins: {iso3: {share, before, change}}}] of the every-origin
+    page under each window of analysis.USMCA_WINDOWS: result itself for `window`, rerun(other) for the others.
+    origins has Canada and Mexico (the origins with USMCA claims): the claimed share over their groups that carry
+    one, and their imports and change in the run; change is that of all imports."""
+    out = []
+    for name in analysis.USMCA_WINDOWS:
+        other = result if name == window else rerun(name)
+        if not other["usmca"]:
+            continue
+        rows = {r["iso3"]: r for r in other["rows"]}
+        first = next(iter(other["usmca"].values()))
+        out.append({"window": name, "months": first["months"], "weighting": first["weighting"],
+                    "used": name == window, "change": other["change"],
+                    "origins": {iso3: {"share": claims["share"], "before": rows[iso3]["before"],
+                                       "change": rows[iso3]["change"]}
+                                for iso3, claims in sorted(other["usmca"].items())}})
+    return out
