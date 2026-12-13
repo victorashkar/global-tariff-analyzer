@@ -23,7 +23,7 @@ It is not a classification tool, a filing tool or a forecast.
 
 Real public data only, listed with links, licences and dates in [DATA.md](DATA.md): World Bank WITS tariff tables
 and the bound rates WITS computes (published as World Bank indicators),
-the USITC tariff schedule (chapters 1 to 97 and headings 9903), the Federal Register API, World Bank indicators, IMF trade by partner (US imports for 2022 to 2025), US Census Bureau imports from Canada and Mexico by code and special program claimed,
+the USITC tariff schedule (chapters 1 to 97 and headings 9903), the Federal Register API, World Bank indicators, IMF trade by partner (US imports for 2022 to 2025), US Census Bureau imports from Canada and Mexico by code and special program claimed, and from every country by 10-digit number in chapters 44, 87 and 94,
 and the Kenneth R. French industry returns. A small synthetic sample of shipments is made by a script and labelled synthetic wherever it shows.
 
 ## Architecture
@@ -74,7 +74,15 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    `origin_windows`). It reads
    `usmca_claims_monthly`, an incremental model keyed on year, month, partner and code, so a new month's file adds
    that month and leaves the earlier ones alone (delete+insert on DuckDB, merge on Snowflake, chosen by a dispatched
-   macro); on Snowflake the monthly files land in a RAW table that Terraform creates, appended by one COPY INTO. The macros of
+   macro); on Snowflake the monthly files land in a RAW table that Terraform creates, appended by one COPY INTO. The
+   mart `vehicles_wood_off_lists` gives each partner's trade per WITS group off the passenger-vehicle list (note 33(b))
+   and the wood-product lists (note 37(b), (d), (f)), whose goods the country-wide headings leave to their own section
+   232 heading (9903.05.90): each 6-digit code of its trade split by the partner's own 2025 Census lines by 10-digit
+   number in chapters 44, 87 and 94 (`stg_census_hts10`, read by `sources/census.py` from the December monthly file;
+   `int_vehicles_wood_lines` marks each line), and a dbt test holds those lines to Census's 6-digit totals. The
+   country, diversion and every-origin scenarios charge the country-wide duty on the share off both lists only
+   (`impact.group_coverage`), without taking a chosen car or wood list's slice out twice; on Snowflake the 10-digit
+   file lands in its own RAW table (`CENSUS_HTS10`, created by Terraform), appended by one COPY INTO. The macros of
    `macros/portable.sql` write the SQL that differs for DuckDB and for
    Snowflake, the project's second target, which CI compiles but which has never run against Snowflake. More models shape the history as a
    star schema (a fact of rates by country, group and refresh date, a fact of list coverage and a fact of USMCA
@@ -85,7 +93,8 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    summed dollars and are held to the app's figures by tests that follow their rules in Python. Never opened in
    Power BI.
 5. `airflow/dags/refresh_trade.py`: an Airflow DAG that fetches US imports by code with one retrying task per
-   partner, because the free Comtrade address throttles; the steps are plain Python in `trade_refresh.py`, which
+   partner, because the free Comtrade address throttles, and a task `census_hts10` that fetches the Census 10-digit
+   lines and builds the models that read them before the history is recorded; the steps are plain Python in `trade_refresh.py`, which
    `scripts/refresh.py` also runs without Airflow. The tasks are weighted by each partner's 2025 US imports (IMF),
    largest first, share a one-slot pool `comtrade`, and are chosen with `TRADE_PARTNERS` and `TRADE_TOP_N`; a
    `report` task checks each partner's codes against its IMF total (`coverage_report.csv`).

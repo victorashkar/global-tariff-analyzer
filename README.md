@@ -188,6 +188,7 @@ Download everything again (the WITS part takes a while because requests are spac
 .venv/bin/python scripts/refresh.py comtrade       # US imports by code from every partner; the keyless API throttles, so it is slow
 .venv/bin/python scripts/refresh.py census         # US imports from Canada and Mexico by code, program and rate provision, one file per month (only months not stored yet)
 .venv/bin/python scripts/refresh.py census_units   # every country's 2025 imports by 10-digit number with quantities and units (the December file)
+.venv/bin/python scripts/refresh.py census_hts10   # every country's 2025 imports by 10-digit number in chapters 44, 87 and 94, and their 6-digit totals (same file)
 .venv/bin/python scripts/refresh.py adcvd          # AD/CVD orders: one Federal Register search per open case (about 2 hours)
 .venv/bin/python scripts/refresh.py rates          # deposit rates of each producer and exporter under those orders (slow)
 .venv/bin/python scripts/refresh.py usmca          # USMCA Annexes 4-A and 4-B, from the Chapter 4 PDF (needs pypdf)
@@ -315,6 +316,27 @@ with the share it used. Every model built locally on DuckDB; the Snowflake SQL w
 `tests/test_usmca_claimed_share.py` builds two hand-made months with dbt, checks the mart by hand, and builds them
 month by month, twice, into a kept DuckDB file to get the same table and mart as one build, to the dollar
 ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 19).
+
+**Passenger vehicles and wood products out of the country-wide scenarios (Census 10-digit lines, dbt).** The
+country-wide headings leave goods on the section 232 lists to their own heading (9903.05.90: "passenger vehicles ...
+and light trucks; ... wood products"). Until now the country page charged Japan's country-wide duty on all of its
+transport equipment, about $40.9 billion of cars included. `scripts/refresh.py census_hts10` reads Census's December
+2025 import file (the cached 300 MB zip) and keeps every country's 2025 imports by 10-digit number in chapters 44, 87
+and 94, where the car list (note 33(b)) and the three wood lists (note 37(b), (d), (f)) name their codes: 22,538 lines
+from 187 countries, plus their 8,972 totals by 6-digit code. The staging model `stg_census_hts10` reads the lines, and
+`int_vehicles_wood_lines` marks each one on the car list, on a wood list or on neither. The mart
+`vehicles_wood_off_lists` (558 rows, kept as `data/history/vehicles_wood_off_lists.csv`) splits each 6-digit code of
+a partner's trade by that partner's own lines and gives each group's dollars on each list and off both. dbt tests
+hold the lines to the 6-digit totals and the dollars off the lists between zero and the group's imports. The country,
+diversion and every-origin pages charge the country-wide duty on the share off the lists only. When the car or wood
+list is also chosen as a product list, its slice is not taken out twice. What the lines show: no 6-digit code is
+split by the car list, but upholstered wooden seats (9401.61, 90.25% on the list for Japan) and wooden furniture
+(9403.60, 85.3% over all partners) are. `tests/test_vehicles_wood.py` works Japan's transport equipment out by hand
+from the stored files: $52,521,848,207 of trade by code, $40,895,950,693 on the car list, $11,625,897,514 off it. Japan's
+central lost sales on the country page fall from $26.27 billion to $18.24 billion. On Snowflake the 10-digit file lands
+in a RAW table of its own (below), appended by one COPY INTO (`dbt run-operation load_census_hts10`; written and
+compiled, never run against Snowflake). In Airflow, the task `census_hts10` of `refresh_trade` fetches the file and
+builds the models with their tests before the history is recorded.
 
 **The same dbt project on Snowflake (written and compiled, never run against Snowflake).** `warehouse/profiles.yml`
 has a second output, `snowflake`, whose account, user, password, role, warehouse and database are read from the
@@ -702,8 +724,9 @@ time. `infra/` is Terraform with two providers at exact versions (`Snowflake-Lab
 | Resource monitor | `TARIFF_WH_MONITOR`, `monthly_credit_quota` credits a month (10 by default) | notifies at 80%, suspends the warehouse at 100%, and stops running queries at 110% |
 | Internal stage and file formats | `RAW.TARIFF_FILES`, `RAW.TARIFF_CSV`, `RAW.TARIFF_JSON` | a copy of `data/` and `data/history/`; the formats COPY INTO reads them with |
 | Table and file format of the monthly Census files | `RAW.CENSUS_MONTHLY` (year, month, partner, code, program, rate provision, kind and three amounts, typed, none null), `RAW.TARIFF_CENSUS_CSV` (refuses a line of another layout) | the months `usmca_claims_monthly` takes in; only ever added to |
-| Role `LOADER` | usage on the warehouse, database and `RAW`, create table in `RAW`, read and write on the stage, insert and select on `RAW.CENSUS_MONTHLY` and its file format | `load_stored_files`, `load_census_months` |
-| Role `TRANSFORMER` | the same usage, select on the tables of `RAW` (and by name on `RAW.CENSUS_MONTHLY`, so the grant does not depend on the order objects are created in), read on the stage, create table and view in `STAGING` and `MARTS` | dbt (the profile's default role); the incremental model needs nothing more, since it merges into its own table in `MARTS` |
+| Table and file format of the Census 10-digit lines | `RAW.CENSUS_HTS10` (partner, year, 10-digit number, dollars, typed, none null), `RAW.TARIFF_CENSUS_HTS10_CSV` (its own format; refuses a line of another layout) | the lines of chapters 44, 87 and 94 `stg_census_hts10` reads; only ever added to |
+| Role `LOADER` | usage on the warehouse, database and `RAW`, create table in `RAW`, read and write on the stage, insert and select on `RAW.CENSUS_MONTHLY` and `RAW.CENSUS_HTS10` and their file formats | `load_stored_files`, `load_census_months`, `load_census_hts10` |
+| Role `TRANSFORMER` | the same usage, select on the tables of `RAW` (and by name on `RAW.CENSUS_MONTHLY` and `RAW.CENSUS_HTS10`, so the grants do not depend on the order objects are created in), read on the stage, create table and view in `STAGING` and `MARTS` | dbt (the profile's default role); the incremental model needs nothing more, since it merges into its own table in `MARTS` |
 | Role `READER` | usage on the warehouse, database and `MARTS`, select on its tables and views (now and future) | Tableau and Power BI |
 | Databricks job | `tariffatlas trade by code`: the bundle's four tasks in order on one job cluster of `databricks_num_workers` workers (1) of `databricks_node_type_id` (`m5d.large`), Runtime 17.3, checked out from this repository | the same job as `databricks.yml`, for a team that keeps jobs in Terraform; use one or the other |
 
@@ -849,7 +872,7 @@ under Results.
 | `recorded.py` | recorded US imports by partner: change and share between two years |
 | `model_check.py` | the every-origin model against recorded imports: rank correlation and direction |
 | `history.py` | the dated history in `data/history/`: the state on a date and the changes between two dates, in plain Python |
-| `../warehouse/` | the dbt project that writes that history: staging models, two seeds, three snapshots, the `changes_between`, `binding_overhang`, `scenario_list_coverage`, `list_pair_overlap`, `list_triple_overlap`, `usmca_claimed_share` and `usmca_claimed_share_recent` models, the incremental `usmca_claims_monthly`, the Tableau models, macros with a DuckDB and a Snowflake version, tests |
+| `../warehouse/` | the dbt project that writes that history: staging models, two seeds, three snapshots, the `changes_between`, `binding_overhang`, `scenario_list_coverage`, `list_pair_overlap`, `list_triple_overlap`, `usmca_claimed_share`, `usmca_claimed_share_recent` and `vehicles_wood_off_lists` models, the incremental `usmca_claims_monthly`, the Tableau models, macros with a DuckDB and a Snowflake version, tests |
 | `../scripts/tableau_extract.py` | writes the Tableau models into `data/tableau/tariff_history.hyper` with the Hyper API |
 | `../powerbi/` | the Power BI project: the model in TMDL with its DAX measures and M queries (CSV or Snowflake), and a report of four pages (never opened in Power BI) |
 | `binding.py` | the binding overhang and its flags, the same rules as the dbt mart |
@@ -936,14 +959,21 @@ that sold the US at least $5 billion in 2024:
 
 | Measure | Result |
 |---|---|
-| Model: all US imports | -6.71% |
+| Model: all US imports | -5.85% |
 | Record: all US imports, 2024 to 2025 | +4.54% |
-| Rank correlation (Spearman) of predicted and recorded % change | -0.148 (p = 0.27) |
-| Origins that gained or lost share as the model said | 30 of 58 |
+| Rank correlation (Spearman) of predicted and recorded % change | -0.269 (p = 0.04) |
+| Origins that gained or lost share as the model said | 29 of 58 |
 | The same, guessing that every origin loses share | 36 of 58 |
-| Largest misses, predicted vs recorded | Australia -12.7% vs +74.5%, Taiwan -2.2% vs +73.2%, Switzerland -5.9% vs +66.8%, Thailand -12.8% vs +44.2% |
+| Largest misses, predicted vs recorded | Australia -12.9% vs +74.5%, Taiwan -2.4% vs +73.2%, Switzerland -6.1% vs +66.8%, Thailand -12.7% vs +44.2% |
 
-These figures use covered shares for 86 partners (rerun on 12 December 2026 after the last 63 partners with trade
+Since 13 December 2026 the model charges no country-wide duty on cars and the listed wood products, which pay
+their own section 232 heading (section 18 of HOW_IT_WORKS). That moved seven origins across the line of all imports:
+Slovakia (98% of its transport equipment is cars, now +0.4%) and Sweden turned the wrong way, both having lost share
+in 2025, and so did Switzerland and Malaysia, now below all imports at -6.1%, while Colombia, Spain and South Africa
+turned the right way: 30 less 4 plus 3 is 29. The rank correlation fell from -0.148 (p = 0.27) to -0.269 (p = 0.04), the
+first figure of these comparisons beyond what chance gives at 5%, and it points the wrong way: under today's duties the
+origins the model says lose most are those that gained most in 2025. Before that change these figures were -6.71%,
+-0.148 and 30 of 58. They use covered shares for 86 partners (rerun on 12 December 2026 after the last 63 partners with trade
 were merged: unchanged, since each sold the US less than $5 billion in 2024 and Estonia's and Cyprus's covered shares
 move the model's change in all imports from -$210.98 billion to -$210.97 billion, then -6.66%) and, for Canada and Mexico, the share of each group's trade off
 note 52's lists claimed under USMCA over the latest 12 months in place of half (over all 19 months, as until 12
@@ -954,7 +984,7 @@ model and Taiwan joined it, -10.03%, -0.018 (p = 0.90) and 32 of 57. Reading the
 ten of the 58 the other way. For eight of them the lists take out enough of the trade that the model now has them
 falling less than all imports, and all eight did worse: Venezuela, Guyana, Nigeria and Iraq, which sell the US mostly
 crude oil (on the lists), and Slovenia, Portugal, Honduras and Guatemala. Argentina and Slovakia turned the right way,
-so 36 less 8 plus 2 is 30. None of these correlations is beyond what chance gives, and the model now does worse
+so 36 less 8 plus 2 was 30. None of those earlier correlations was beyond what chance gives, and the model does worse
 than the plain guess that every origin lost share (36 of 58). The comparison is not a fair test of the model, and why is itself the finding: the duties that shaped 2025
 (the IEEPA duties) have ended. Their headings, still printed in the stored schedule, set rates from 10% to 50% by country;
 today's country-wide headings set 10% or 12.5% for every origin in the comparison except Brazil (25%), so they
@@ -985,13 +1015,15 @@ are excepted too, and no code shows how many are, so that share runs from none t
 
 | Canada, US imports side, 4,000 draws | Sales Canada loses: central (5% to 95%) |
 |---|---|
-| Flat coverage assumption, as before | $64.27 billion ($43.73 to $83.09 billion) |
-| Exemption lists matched to trade by code | $26.37 billion ($8.84 to $43.04 billion) |
+| Flat coverage assumption, as before | $56.90 billion ($38.62 to $73.72 billion) |
+| Exemption lists matched to trade by code | $21.21 billion ($7.06 to $34.87 billion) |
 
-The same run gives Mexico $43.11 billion (it was $75.03 billion) and China $70.14 billion (it was $81.98 billion); for
+The same run gives Mexico $35.32 billion (it was $64.03 billion) and China $69.05 billion (it was $81.06 billion); for
 China, whose duty has no USMCA-style condition, the lists leave 57.0% to 72.3% of the trade covered. Command:
 `.venv/bin/python scripts/results.py` (section 4). The range for Canada and Mexico was then mostly the USMCA
-question, which the schedule cannot answer.
+question, which the schedule cannot answer. (These figures, and those below, are from after passenger vehicles and wood
+products left the country-wide duties: before that, Canada's were $64.27 and $26.37 billion, Mexico's $75.03 and
+$43.11 billion.)
 
 **What the USMCA claims change (Canada and Mexico).** From April 2025 to October 2026, 78.9% of Canada's US imports
 in the 15 groups of its scenario ($423.3 billion of $536.6 billion) entered free with a USMCA claim, and 76.8% of
@@ -1003,22 +1035,22 @@ share in place of the assumption that half the conditional trade is claimed:
 
 | US imports side, 4,000 draws | Lost sales: central (5% to 95%) |
 |---|---|
-| Canada, half of the USMCA condition met, as before | $26.37 billion ($8.84 to $43.04 billion) |
+| Canada, half of the USMCA condition met, as before | $21.21 billion ($7.06 to $34.87 billion) |
 | Canada, each group's whole share entered free under USMCA, every month (the page before) | $13.08 billion ($9.49 to $15.96 billion) |
-| Canada, each group's share off note 52's lists, latest 12 months (the page now) | $13.67 billion ($9.92 to $16.67 billion) |
-| Mexico, half of the USMCA condition met, as before | $43.11 billion ($14.43 to $70.47 billion) |
+| Canada, each group's share off note 52's lists, latest 12 months (the page now) | $8.82 billion ($6.36 to $10.81 billion) |
+| Mexico, half of the USMCA condition met, as before | $35.32 billion ($11.73 to $58.17 billion) |
 | Mexico, each group's whole share entered free under USMCA, every month (the page before) | $24.16 billion ($17.54 to $29.45 billion) |
-| Mexico, each group's share off note 52's lists, latest 12 months (the page now) | $27.26 billion ($19.80 to $33.20 billion) |
+| Mexico, each group's share off note 52's lists, latest 12 months (the page now) | $18.65 billion ($13.46 to $22.85 billion) |
 
 Off note 52's lists, the share and the lost sales under each window of months (central):
 
 | Months | Canada: claimed share, lost sales | Mexico: claimed share, lost sales |
 |---|---|---|
-| Every month, April 2025 to October 2026 | 76.93%, $12.93 billion | 70.93%, $25.68 billion |
-| Latest 12 months, November 2025 to October 2026 (used) | 75.55%, $13.67 billion | 69.20%, $27.26 billion |
-| Weighted, half-life 6 months | 74.11%, $14.40 billion | 68.79%, $27.46 billion |
+| Every month, April 2025 to October 2026 | 76.93%, $8.21 billion | 70.93%, $17.66 billion |
+| Latest 12 months, November 2025 to October 2026 (used) | 75.55%, $8.82 billion | 69.20%, $18.65 billion |
+| Weighted, half-life 6 months | 74.11%, $9.29 billion | 68.79%, $18.81 billion |
 
-With April to December 2025 alone the whole-group figures were $11.25 and $21.14 billion. The band is about a fifth as wide as before;
+The whole-group rows are from before cars and wood products left the country-wide duty; with April to December 2025 alone they were $11.25 and $21.14 billion. The band is about a fifth as wide as before;
 what is left is the elasticity and pass-through. Taking a free entry under a special program (rate provision 18 or
 19) as a claim instead would give nearly the same overall share (78.14% against 76.89% of Canada's chapters 1 to 97),
 but not in every group (vegetables 96.9% against 88.9%), because those codes also hold civil aircraft and free
@@ -1036,22 +1068,21 @@ Canada's stone and glass it is 94.36% off the lists against 87.87% of the whole 
 | Diversion, CES, Canada's and Mexico's own heading | Half met | Claims, all 19 months | Claims, latest 12 months (used) | Claims, weighted |
 |---|---|---|---|---|
 | Canada's claimed share, groups the page reaches | | 76.93% | 75.55% | 74.11% |
-| Canada's sales to the US | -$25.68 billion | -$12.62 billion | -$13.31 billion | -$14.04 billion |
-| Other origins' sales, Canada's page | +$9.33 billion | +$4.60 billion | +$4.83 billion | +$5.11 billion |
+| Canada's sales to the US | -$20.69 billion | -$8.04 billion | -$8.62 billion | -$9.09 billion |
+| Other origins' sales, Canada's page | +$7.53 billion | +$2.93 billion | +$3.13 billion | +$3.30 billion |
 | Mexico's claimed share, groups the page reaches | | 70.93% | 69.20% | 68.79% |
-| Mexico's sales to the US | -$40.88 billion | -$23.96 billion | -$25.42 billion | -$25.62 billion |
-| Other origins' sales, Mexico's page | +$14.07 billion | +$7.95 billion | +$8.44 billion | +$8.50 billion |
-| Every origin at once: Canada | -$12.09 billion | +$0.84 billion | +$0.22 billion | -$0.55 billion |
-| Every origin at once: Mexico | -$19.76 billion | -$2.84 billion | -$4.32 billion | -$4.44 billion |
-| Every origin at once: all US imports | -$231.75 billion | -$210.97 billion | -$212.52 billion | -$213.16 billion |
+| Mexico's sales to the US | -$33.74 billion | -$16.61 billion | -$17.53 billion | -$17.68 billion |
+| Other origins' sales, Mexico's page | +$11.77 billion | +$5.58 billion | +$5.88 billion | +$5.94 billion |
+| Every origin at once: Canada | -$9.35 billion | +$3.14 billion | +$2.58 billion | +$2.10 billion |
+| Every origin at once: Mexico | -$16.71 billion | +$0.42 billion | -$0.49 billion | -$0.60 billion |
+| Every origin at once: all US imports | -$204.86 billion | -$184.24 billion | -$185.29 billion | -$185.71 billion |
 
 The shares are those of the country page, so the three pages now agree on the same group. With most of its
-conditional trade claimed, Canada's duty is lighter than most origins', so in the every-origin scenario it still
-gains a little from buyers turning away from the others over the latest 12 months, and loses once recent months weigh
-more. Both pages show all three windows with their shares and changes, and their CSV exports carry each group's
+conditional trade claimed and its cars out of the country-wide duty, Canada's duty is lighter than most origins', so
+in the every-origin scenario it gains from buyers turning away from the others under every window of months. Both pages show all three windows with their shares and changes, and their CSV exports carry each group's
 share and change (the every-origin file each origin's) under each. `tests/test_diversion_usmca.py` works Canada's
 transport equipment out by hand from the stored monthly files (47.85% claimed over the latest 12 months, a loss of
-$7,433,971,719 in the group; [docs/WORKED_EXAMPLE_DIVERSION.md](docs/WORKED_EXAMPLE_DIVERSION.md)). Command:
+$3,137,135,624 in the group, with 40.17% of it off the passenger-vehicle list; [docs/WORKED_EXAMPLE_DIVERSION.md](docs/WORKED_EXAMPLE_DIVERSION.md)). Command:
 `.venv/bin/python scripts/results.py` (section 8).
 
 **Taiwan's own ordinary rate.** WITS gives no tariff average for Taiwan, so its scenarios used the US MFN average
@@ -1062,8 +1093,8 @@ weighted, against 11.95% from all origins. 1.12% of its trade by code ($0.98 bil
 per unit; 344 of those subheadings ($0.39 billion) get an ad valorem equivalent from Comtrade's weights and
 quantities, which takes the overall averages to 4.16% simple and 1.01% weighted and food products from 5.71% to
 7.54% weighted. With them, footwear is 4.94% weighted, so the 10% total duty of heading 9903.05.76 adds 5.06 points
-there instead of none, and Taiwan's country scenario puts its lost sales at $5.33 billion ($3.82 to $6.62 billion;
-$5.36 billion on the ad valorem lines alone), against $4.94 billion at the all-origin rates. Command:
+there instead of none, and Taiwan's country scenario puts its lost sales at $5.32 billion ($3.81 to $6.60 billion;
+$5.34 billion on the ad valorem lines alone), against $4.92 billion at the all-origin rates. Command:
 `.venv/bin/python scripts/results.py` (section 6).
 
 **Product-list duties on part of a group.** With the metals list as a part of Germany's scenario, 56.1% of its
@@ -1083,7 +1114,7 @@ lists too, each group cut into the goods on the list and the rest, with every ot
 list: on Japan's diversion page its listed transport parts lose $408.5 million against rivals paying 22.78 points on
 average, $1.31 billion had Japan paid 25. With the car parts list on the every-origin page, the listed goods of Japan
 lose 10.9%, Germany 11.0%, Taiwan 13.1% and Korea 14.5%, those of Mexico 30.7%, Canada 30.8% and China 30.2%; all US
-imports fall by $270.57 billion against $212.52 billion without the list (the latest 12 months of USMCA claims)
+imports fall by $246.49 billion against $185.29 billion without the list (the latest 12 months of USMCA claims)
 ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 18, worked by hand in `tests/test_partner_list_rates.py`).
 
 **Room to retaliate under WTO bindings.** Of the ten largest US suppliers of 2024, only three have a measurable
@@ -1323,8 +1354,8 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   figures are left without a stated reason. Keeping fetching apart from parsing let every parser be tested offline on
   stored copies.
 - **A model that is right on paper can still be wrong about the year.** The every-origin diversion model passes its
-  hand-worked tests, yet its ranking of 58 origins has a rank correlation of -0.148 (p = 0.27) with what the IMF
-  recorded for 2024 to 2025, and it gets 30 of 58 directions right, fewer than "every origin loses share" (36). The reason was the
+  hand-worked tests, yet its ranking of 58 origins has a rank correlation of -0.269 (p = 0.04) with what the IMF
+  recorded for 2024 to 2025, and it gets 29 of 58 directions right, fewer than "every origin loses share" (36). The reason was the
   input, not the formula: today's duties are not the duties that shaped 2025. I now check which period a model's
   inputs describe before reading its output.
 - **Twenty-four tests will find something, and calm days are the wrong yardstick.** On random placebo days, 61.1%
