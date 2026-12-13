@@ -4,6 +4,14 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Drawback follows the conditions a proclamation sets on its own duty, each quoted with its document and paragraph:
+  (8)(a) to (8)(c) of 2026-16979 on drones and (13)(a) and (13)(b) of 2026-06960 on metals. The heading's refund
+  counts only when every condition is met; the app checks orders of the goods' type from any country and the
+  origin, and the user ticks the rest on the form. The shipment page and CSV show each condition and whether it is
+  met, the Excel drawback line multiplies named 1/0 inputs such as `Drawback_2026_16979_8c`, the PowerPoint brief
+  gains a drawback slide when a share exported is given, and the SharePoint library a *Drawback rule* column that
+  flags kept versions whose rule has since changed. A metals heading's manufacturing refund that used to count
+  without any check (9,290.16 in case E of the worked example) now needs both conditions confirmed.
 - The diversion and every-origin pages read Canada's and Mexico's USMCA claims off note 52's lists over the latest 12
   months, as the country page does, instead of pooling all 19 months, and show every month pooled and the weighted
   window beside it with the share and the change under each; their CSV downloads carry the same. Canada's CES loss

@@ -28,11 +28,14 @@ line and the total move:
                         who pays it and its rule
     exemptions          a 1/0 flag per arrival for APHIS's fee and for CBP's sets the line to 0; the rule
                         that waives it is quoted beside the flag and listed on the Fees sheet
-    drawback            ROUND(paid x share exported x 99%, 2) on each line the rule allows
+    drawback            ROUND(paid x share exported x 99%, 2) on each line the rule allows; a chapter 99 line whose
+                        proclamation sets conditions multiplies its 1/0 allowance by a named 1/0 input per
+                        condition (Drawback_2026_16979_8c and the like), quoted on the Sources sheet
 
 What the formulas cannot decide stays an input the app filled in: which chapter 99 headings apply
 and whether each is counted (an exception, a goods list or the largest-heading rule can take one
-off), and for drawback whether each line's rule allows a refund. The workbook says so beside them.
+off), for drawback whether each line's rule allows a refund, and whether each condition a proclamation
+sets is met. The workbook says so beside them.
 """
 import io
 
@@ -341,8 +344,10 @@ def _fee_inputs(out, schedule):
 
 def shipment_workbook(store, result, refunds_wanted=None, orders=(), schedule=fees.FISCAL_2027,
                       aqi=fees.AQI_FISCAL_2027):
-    """Bytes of an .xlsx for one Assessment. refunds_wanted: (share exported 0 to 1, kind) or None."""
+    """Bytes of an .xlsx for one Assessment. refunds_wanted: a drawback.Claim, (share exported 0 to 1, kind), or
+    None."""
     entry, sale = result.entry, result.entry.sale
+    claim = drawback.Claim(*refunds_wanted) if refunds_wanted else None
     book = Workbook()
     sheet = book.active
     sheet.title = "Worksheet"
@@ -429,12 +434,22 @@ def shipment_workbook(store, result, refunds_wanted=None, orders=(), schedule=fe
     out.put("APHIS fee waived for this arrival (1 yes, 0 no)", aphis_flag, "AQI_exempt", why, "0", True,
             fees.AQI_RULE)
     out.put("CBP fee waived for this arrival (1 yes, 0 no)", cbp_flag, "CBP_exempt", why, "0", True, fees.CBP_RULE)
-    out.put("Share of the goods exported again", refunds_wanted[0] if refunds_wanted else 0, "Share_exported",
+    out.put("Share of the goods exported again", claim.share if claim else 0, "Share_exported",
             "for drawback; 0 when none", PERCENT, True)
-    out.put("Kind of drawback", refunds_wanted[1] if refunds_wanted else "unused", "Drawback_kind",
+    out.put("Kind of drawback", claim.kind if claim else "unused", "Drawback_kind",
             "unused or manufacturing", None, True, drawback.LAW)
     out.put("Share of the duty drawback refunds", drawback.SHARE, "Drawback_share", "19 U.S.C. 1313(l)", PERCENT,
             True, drawback.LAW)
+    checks = drawback.checks_for(store, result, claim.declared if claim else ())
+    named = {}
+    for htsno, check in checks:
+        condition = check.condition
+        if condition.name in named:
+            continue
+        named[condition.name] = condition
+        out.put("Drawback condition %s of %s met (1 yes, 0 no)" % (condition.paragraph, condition.document),
+                1 if check.met else 0, condition.name, "heading %s: %s; the sentence is on the Sources sheet" % (
+                    htsno, check.reason), "0", True, store.documents.get(condition.document, {}).get("html_url", ""))
     out.blank()
 
     out.heading("Worksheet: each line is a formula over the inputs")
@@ -516,11 +531,17 @@ def shipment_workbook(store, result, refunds_wanted=None, orders=(), schedule=fe
         ("Countervailing duty cash deposit", "Countervailing_deposit", _Line("deposit"))]
     refund_first = out.row
     for label, paid, step in lines:
-        unused, manufacturing = (drawback.allowed(step, rules.get(step.program), kind, orders)
+        unused, manufacturing = (drawback.rule_allows(step, rules.get(step.program), kind)
                                  for kind in ("unused", "manufacturing"))
+        found = drawback.conditions(rules.get(step.program), step.program) if step.part == "chapter 99" else []
+        met = "".join("*" + c.name for c in found)
+        if found:
+            paragraphs = ", ".join(c.paragraph for c in found)
+            unused = (unused[0], "%s; if conditions %s are met" % (unused[1], paragraphs))
+            manufacturing = (manufacturing[0], "%s; if conditions %s are met" % (manufacturing[1], paragraphs))
         sheet.cell(out.row, 1, label).font = PLAIN
-        cell = sheet.cell(out.row, 2, '=IF(IF(Drawback_kind="manufacturing",D{r},C{r})=1,ROUND({paid}*Share_exported*'
-                                      'Drawback_share,2),0)'.format(r=out.row, paid=paid))
+        cell = sheet.cell(out.row, 2, '=IF(IF(Drawback_kind="manufacturing",D{r},C{r}){met}=1,ROUND({paid}*'
+                                      'Share_exported*Drawback_share,2),0)'.format(r=out.row, paid=paid, met=met))
         cell.number_format, cell.font = MONEY, PLAIN
         _input(sheet.cell(out.row, 3), 1 if unused[0] else 0, "0")
         _input(sheet.cell(out.row, 4), 1 if manufacturing[0] else 0, "0")
@@ -616,6 +637,18 @@ def source_rows(store, result, orders=(), schedule=fees.FISCAL_2027, aqi=fees.AQ
         rows.append(("FDA prior notice", "Required for food, no fee; 21 CFR 1.279", fees.PRIOR_NOTICE_RULE))
     rows.append(("Drawback", "99% of the duty on the share exported, 19 U.S.C. 1313; each chapter 99 duty follows "
                  "its proclamation's rule; deposits are not refunded (19 CFR 191.3(c))", drawback.LAW))
+    seen = set()
+    for htsno, condition in drawback.applying(result, store.programs):
+        if condition.id in seen:
+            continue
+        seen.add(condition.id)
+        document = store.documents.get(condition.document, {})
+        rows.append(("Drawback condition %s" % condition.paragraph, "Heading %s, Federal Register %s (%s), paragraph "
+                     "%s: \u201c%s\u201d (input %s)" % (htsno, condition.document, document.get("title", "stored "
+                     "document"), condition.paragraph, condition.quote, condition.name), document.get("html_url", "")))
+        if condition.note and condition.note not in seen:
+            seen.add(condition.note)
+            rows.append(("Drawback conditions", condition.note, document.get("html_url", "")))
     rows += [("Note", note, "") for note in result.notes]
     return rows
 

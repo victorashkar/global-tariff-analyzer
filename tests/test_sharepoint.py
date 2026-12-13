@@ -182,7 +182,8 @@ def test_the_worked_example_is_published_with_its_column_values(store):
         ("PATCH", GRAPH + "/drives/drive-1/items/item-2/listItem/fields")]
     expected = {"EntryDate": "2026-12-14", "Origin": "CHN", "HTSCode": "7326.90.86", "TotalDuty": 8624.18,
                 "ScheduleDate": "2026-12-09", "KeptVersionId": version_id, "KeptLink": CASE_A,
-                "Document": "Excel workbook", "ChangedSinceKept": "Not changed", "ChangeNote": "", "DepositCompany": ""}
+                "Document": "Excel workbook", "ChangedSinceKept": "Not changed", "ChangeNote": "", "DepositCompany": "",
+                "DrawbackRule": "9903.05.31: no rule stated"}
     workbook_columns, deck_columns = (r.json() for r in graph.sent("PATCH"))
     assert workbook_columns == expected
     assert deck_columns == {**expected, "Document": "PowerPoint brief"}
@@ -199,12 +200,12 @@ LUMBER = ("origin=CAN&hts=4407.11.00.42&price=100000&terms=FOB&transport=land&an
 
 def test_the_exporter_and_producer_chosen_is_written_so_that_versions_can_be_filtered_by_company(store):
     """Absolute Lumber Products is named in the appendix of companies not examined of both 2024 lumber reviews; the
-    kept version's two files carry it once in the 11th column, the one the template adds."""
+    kept version's two files carry it once in the 11th column."""
     graph = FakeGraph()
     library(graph).publish(store, sharepoint.KeptVersion(LUMBER, DEC9), datetime.date(2026, 12, 14))
     written = [r.json() for r in graph.sent("PATCH")]
     assert [w["DepositCompany"] for w in written] == ["Absolute Lumber Products Ltd."] * 2
-    assert len(written[0]) == len(sharepoint.COLUMNS) == 11
+    assert len(written[0]) == len(sharepoint.COLUMNS) == 12
     other = sharepoint.KeptVersion(LUMBER.replace("countervailing_company=Absolute+Lumber+Products+Ltd.",
                                                   "countervailing_company=Canfor+Corporation"), DEC9).assess(store)
     assert sharepoint.deposit_company(other) == "Absolute Lumber Products Ltd.; Canfor Corporation"
@@ -286,7 +287,7 @@ def test_a_version_kept_before_a_stored_heading_change_is_flagged_changed(made_s
     lists = [r for r in graph.requests if "/list/items" in r.url]
     assert [r.url for r in lists] == [
         GRAPH + "/drives/drive-1/list/items?$expand=fields($select=EntryDate,Origin,HTSCode,TotalDuty,ScheduleDate,"
-        "KeptVersionId,KeptLink,Document,ChangedSinceKept,ChangeNote,DepositCompany,FileLeafRef)&$top=200",
+        "KeptVersionId,KeptLink,Document,ChangedSinceKept,ChangeNote,DepositCompany,DrawbackRule,FileLeafRef)&$top=200",
         GRAPH + "/drives/drive-1/list/items?$skiptoken=2"]
     assert [(r.url.split("/items/")[1].split("/")[0], r.json()) for r in graph.sent("PATCH")] == [
         ("item-1", {"ChangedSinceKept": "Changed", "ChangeNote": "Recorded since 2026-01-05: 9903.05.30 new status."}),
@@ -317,6 +318,43 @@ def test_the_command_prints_the_changed_versions_and_their_files(made_store):
     assert graph.sent("PATCH") == []
 
 
+DRONES = "origin=GBR&hts=8806.22.00.00&price=23456&terms=FOB&transport=air&product_lists=9903.08.23"
+DRONES_RULE = "9903.08.23: manufacturing only (2026-16979 (8)) if (8)(a), (8)(b), (8)(c); 9903.05.81: no rule stated"
+
+
+def test_a_kept_drawback_claim_is_published_with_its_rule_column_and_the_brief_names_the_condition(store):
+    """The drones of tests/test_customs_drawback.py kept with 60% used to make exports and condition (8)(c) ticked:
+    both files carry the drawback rule and conditions in the 12th column; the workbook refunds 2,786.58 through its
+    formulas, and the brief's drawback slide lists (8)(c) as met, its notes quoting the sentence."""
+    from formula_evaluator import Evaluator
+    query = DRONES + "&exported=60&drawback=manufacturing&drawback_met=" + quote("2026-16979 (8)(c)")
+    graph = FakeGraph()
+    library(graph).publish(store, sharepoint.KeptVersion(query, DEC9), datetime.date(2026, 12, 14))
+    assert [r.json()["DrawbackRule"] for r in graph.sent("PATCH")] == [DRONES_RULE] * 2
+    workbook_bytes, deck_bytes = (r.body for r in graph.sent("PUT"))
+    assert Evaluator(openpyxl.load_workbook(io.BytesIO(workbook_bytes))).name("Refunded") == pytest.approx(2786.58)
+    slide = [s for s in pptx.Presentation(io.BytesIO(deck_bytes)).slides
+             if s.shapes.title.text == "Drawback on the share exported"][0]
+    assert "At least 85 percent of the content" in slide.notes_slide.notes_text_frame.text
+
+
+def test_a_version_kept_under_another_drawback_rule_is_flagged_changed(made_store):
+    """A version of the drones kept when the rule of 2026-16979 was read without its conditions: its 'Drawback rule'
+    column says so, today's data sets (8)(a)-(c), so the version is flagged even though its total is the same. A file
+    published before the column existed (no value) is not flagged for it."""
+    old = "9903.08.23: manufacturing only (2026-16979 (8)); 9903.05.81: no rule stated"
+    kept = listed("item-1", "old", "2026-03-01", 4772.45, "xlsx")
+    kept["fields"].update(KeptLink=DRONES, Origin="GBR", HTSCode="8806.22.00.00", DrawbackRule=old)
+    before = listed("item-2", "pre", "2026-03-01", 4772.45, "xlsx")
+    before["fields"].update(KeptLink=DRONES, Origin="GBR", HTSCode="8806.22.00.00")
+    graph = FakeGraph([{"value": [kept, before]}])
+    found = {r.version_id: r for r in library(graph).review(made_store)}
+    assert found["old"].changed and found["old"].today_total == 4772.45 and found["old"].changes == []
+    assert found["old"].note == "Drawback rule when kept: %s; now: %s." % (old, DRONES_RULE)
+    assert not found["pre"].changed
+    assert [r.json() for r in graph.sent("PATCH")] == [{"ChangedSinceKept": "Changed", "ChangeNote": found["old"].note}]
+
+
 # The library's template and column formatting ---------------------------------------------------------------------
 
 PNP = "{http://schemas.dev.office.com/PnP/2022/09/ProvisioningSchema}"
@@ -325,8 +363,8 @@ FORMAT = ROOT / "sharepoint" / "changed-since-kept.column-format.json"
 
 
 def test_the_provisioning_template_has_exactly_the_columns_the_code_writes(store):
-    """Eleven columns, the last the exporter and producer chosen (a Text column of at most 255 characters, so that
-    a view can filter on it), in both views."""
+    """Twelve columns: the exporter and producer chosen (a Text column of at most 255 characters, so that a view can
+    filter on it), then the drawback rule and conditions (a Note column), each in both views."""
     template = ET.parse(TEMPLATE).getroot()
     fields = template.find(".//%sSiteFields" % PNP).findall("Field")
     assert [(f.get("Name"), f.get("DisplayName"), f.get("Type")) for f in fields] == list(sharepoint.COLUMNS)
@@ -342,9 +380,11 @@ def test_the_provisioning_template_has_exactly_the_columns_the_code_writes(store
     assert {"ChangedSinceKept", "ChangeNote"} <= names        # what review writes back
     for view in template.iter("View"):
         assert {r.get("Name") for r in view.find("ViewFields")} - {"DocIcon", "LinkFilename"} <= names
-        assert "DepositCompany" in {r.get("Name") for r in view.find("ViewFields")}
+        assert {"DepositCompany", "DrawbackRule"} <= {r.get("Name") for r in view.find("ViewFields")}
     company = [f for f in fields if f.get("Name") == "DepositCompany"][0]
-    assert (len(fields), company.get("MaxLength")) == (11, str(sharepoint.TEXT_LIMIT))
+    assert (len(fields), company.get("MaxLength")) == (12, str(sharepoint.TEXT_LIMIT))
+    rule = [f for f in fields if f.get("Name") == "DrawbackRule"][0]
+    assert rule.get("UnlimitedLengthInDocumentLibrary") == "TRUE" and "DrawbackRule" in written
 
 
 def test_the_column_formatting_colours_the_two_flags_and_is_the_one_in_the_template():

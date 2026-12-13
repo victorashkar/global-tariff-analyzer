@@ -60,3 +60,13 @@ def test_a_drawback_rule_must_quote_its_document_too():
     assert programs.missing_evidence([program], documents) == [("a", "1")]
     documents[0]["text"] += ". No drawback shall be available"
     assert programs.missing_evidence([program], documents) == []
+
+
+def test_each_drawback_condition_must_quote_the_rule_document_too():
+    rule = {"rule": "manufacturing", "document": "1", "quote": "Manufacturing drawback",
+            "conditions": [{"paragraph": "(8)(c)", "test": "declared", "quote": "At least 85 percent"}]}
+    program = dict(PROGRAMS[0], drawback=rule)
+    documents = [{"document_number": "1", "text": "shall no longer apply. Manufacturing drawback claims"}]
+    assert programs.missing_evidence([program], documents) == [("a", "1")]
+    documents[0]["text"] += " (c) At least 85 percent of the content"
+    assert programs.missing_evidence([program], documents) == []

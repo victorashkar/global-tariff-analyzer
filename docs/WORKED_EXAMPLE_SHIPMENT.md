@@ -64,12 +64,16 @@ duty, which saves 8,624.18 - 7,650.14 = 974.04.
 ## E. Drawback on the steel articles of case C
 
 The importer exports 40% of the steel articles again. Drawback refunds 99% of the duty on that share, but the
-proclamation behind heading 9903.82.02 allows it only for manufacturing drawback: goods used to make exports.
+proclamation behind heading 9903.82.02 (document 2026-06960, paragraph (13)) allows it only for manufacturing
+drawback, goods used to make exports, and only on articles that meet its conditions: (13)(a) the article's HTSUS
+provision is listed in Annex I-B or Annex III, and (13)(b) the article is not of a type of merchandise under any
+antidumping or countervailing duty order, from any country. Case C gives a rate, not an HTS code, so the app cannot
+look the orders up or read the annexes: the heading's refund counts only when the user confirms both.
 
-| Duty | Calculation | Unused goods exported | Used to make exports |
-|---|---|---|---|
-| Ordinary duty | 99% x 40% x 2,538 | 1,005.05 | 1,005.05 |
-| Heading 9903.82.02 | 99% x 40% x 23,460 | 0.00 | 9,290.16 |
+| Duty | Calculation | Unused goods exported | Used to make exports, conditions not confirmed | Used to make exports, (13)(a) and (13)(b) confirmed |
+|---|---|---|---|---|
+| Ordinary duty | 99% x 40% x 2,538 | 1,005.05 | 1,005.05 | 1,005.05 |
+| Heading 9903.82.02 | 99% x 40% x 23,460 | 0.00 | 0.00 | 9,290.16 |
 
 ## F. A small parcel by air
 

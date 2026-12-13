@@ -54,11 +54,13 @@ def test_the_cif_paragraph():
 
 def test_the_drawback_table(store):
     body = re.search(r"^## E\. .*?(?=^## )", DOC, re.S | re.M).group(0)
-    printed = {label: (float(unused.replace(",", "")), float(made.replace(",", ""))) for label, unused, made in
-               re.findall(r"^\| ([^|]+?) \| [^|]+ \| ([\d,]+\.\d\d) \| ([\d,]+\.\d\d) \|$", body, re.M)}
+    printed = {label: [float(a.replace(",", "")) for a in amounts] for label, *amounts in
+               re.findall(r"^\| ([^|]+?) \| [^|]+ \| ([\d,]+\.\d\d) \| ([\d,]+\.\d\d) \| ([\d,]+\.\d\d) \|$",
+                          body, re.M)}
     result = assess(store, case("C"))
-    for kind, column in (("unused", 0), ("manufacturing", 1)):
-        refunds = drawback.refunds(result, store.programs, 0.4, kind)
+    both = {"2026-06960 (13)(a)", "2026-06960 (13)(b)"}
+    for column, (kind, declared) in enumerate((("unused", ()), ("manufacturing", ()), ("manufacturing", both))):
+        refunds = drawback.refunds(result, store.programs, 0.4, kind, None, declared)
         assert {r.label.split(",")[0].split(" (")[0]: r.refunded for r in refunds} == {
             label.replace("Heading ", ""): amounts[column] for label, amounts in printed.items()}
 

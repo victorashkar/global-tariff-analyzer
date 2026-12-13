@@ -262,6 +262,11 @@ class Store:
         """[Order] on goods of this origin whose scope names an HTS number matching the code."""
         return self.book.orders_for(code, iso3) if code else []
 
+    def orders_of_type(self, code):
+        """[Order] from any country whose scope names an HTS number matching the code: the goods are "of a type of
+        merchandise subject to" those orders, as a proclamation's drawback condition reads it."""
+        return self.book.orders_for(code, None) if code else []
+
     def order_gaps_for(self, iso3):
         """Open cases on this origin whose scope could not be read, so the lookup cannot find them."""
         return [g for g in self.order_gaps if g["iso3"] == iso3]

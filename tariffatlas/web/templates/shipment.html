@@ -36,7 +36,8 @@
 <fieldset><legend>If the goods leave the US again (drawback)</legend>
 <label>Share exported, % <input name="exported" inputmode="decimal" value="{{ request.args.get('exported', '') }}" placeholder="none"></label>
 <label>How <select name="drawback">{% for code, text in kinds.items() %}<option value="{{ code }}"{% if code == request.args.get('drawback') %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
-</fieldset>
+{% for htsno, c in conditions if c.condition.test == 'declared' or (c.condition.test == 'no order' and not result.entry.schedule) %}<label class="wide"><input type="checkbox" name="{{ met_field }}" value="{{ c.condition.id }}"{% if c.met %} checked{% endif %}> Heading {{ htsno }}: the goods meet condition {{ c.condition.paragraph }} of document {{ c.condition.document }}: &ldquo;{{ c.condition.quote }}&rdquo;</label>
+{% endfor %}</fieldset>
 {% if kept %}<input type="hidden" name="kept" value="{{ kept }}">{% endif %}
 {% if kept_on %}<input type="hidden" name="kept_on" value="{{ kept_on }}">{% endif %}
 <button>Assess</button>
@@ -63,12 +64,17 @@
 {% for htsno, description, unit, general in nearby %}<tr><td><a href="/shipment?{{ nearby_query }}&amp;hts={{ htsno }}">{{ htsno }}</a></td><td>{{ description.split(' > ')[-1] }}</td><td>{{ unit }}</td><td>{{ general or 'on the line above' }}</td></tr>{% endfor %}</tbody></table></details>{% endif %}
 {% if refund_problem %}<p class="error" role="alert">Drawback not computed: {{ refund_problem }}</p>{% endif %}
 {% if refunds %}<h3>Drawback on the share exported</h3>
-{% if orders %}<p>The goods may be under {{ orders|length }} antidumping or countervailing order{{ 's' if orders|length != 1 }} ({% for o in orders %}{{ o.case_number }}{{ ', ' if not loop.last }}{% endfor %}), found as in the table of orders above. Their deposits are never refunded, and a proclamation that refuses drawback on goods under an order is applied to its own duty below.</p>{% endif %}
+{% if orders %}<p>The goods may be under {{ orders|length }} antidumping or countervailing order{{ 's' if orders|length != 1 }} ({% for o in orders %}{{ o.case_number }}{{ ', ' if not loop.last }}{% endfor %}), found as in the table of orders above. Their deposits are never refunded.</p>{% endif %}
 <table><thead><tr><th>Duty</th><th class="num">Paid</th><th>Refunded because</th><th class="num">Refunded</th></tr></thead><tbody>
 {% for r in refunds %}<tr><td>{{ r.label }}</td><td class="num">{{ r.paid|dollars }}</td><td>{{ r.why }}</td><td class="num">{{ r.refunded|dollars }}</td></tr>{% endfor %}
 {% set back = refunds|sum(attribute='refunded') %}<tr class="total"><td>Refunded</td><td></td><td>99% at most, under <a href="{{ drawback_law }}" rel="noopener">19 U.S.C. 1313</a></td><td class="num">{{ back|dollars }}</td></tr>
 <tr class="total"><td>Duty and fees owed after drawback</td><td></td><td></td><td class="num">{{ (result.owed - back)|dollars }}</td></tr></tbody></table>
 <p class="explain">A claim must be filed within five years of import, with proof of export. Fees are left out of the refund here.</p>{% endif %}
+{% if conditions %}<h3 id="drawback-conditions">Drawback conditions the proclamations set</h3>
+<p class="explain">A proclamation can allow drawback of its own duty only on goods that meet conditions it lists. Each is quoted from the stored Federal Register text; the duty under that heading comes back only when every one is met.</p>
+<table><thead><tr><th>Heading</th><th>Condition, as the stored text reads</th><th>Met?</th><th>Why</th></tr></thead><tbody>
+{% for htsno, c in conditions %}<tr><td>{{ htsno }}</td><td>{{ c.condition.paragraph }} of <a href="{{ store.documents.get(c.condition.document, {}).get('html_url', '') }}" rel="noopener">{{ c.condition.document }}</a>: &ldquo;{{ c.condition.quote }}&rdquo;</td><td>{{ 'met' if c.met else 'not met' }}</td><td>{{ c.reason }}</td></tr>{% endfor %}</tbody></table>
+{% for note in conditions|map(attribute='1.condition.note')|unique if note %}<p class="explain">{{ note }}</p>{% endfor %}{% endif %}
 <p>A country that values imports on the CIF basis would start from {{ cif_value|dollars }} for the same sale.</p>
 {% if kept_problem %}<p class="error" role="alert">{{ kept_problem }}</p>{% endif %}
 {% if kept and not kept_problem %}<h3>Changes since the kept version</h3>
