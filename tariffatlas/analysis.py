@@ -213,13 +213,45 @@ def covered(group, coverage):
     return coverage, "assumed"
 
 
-def list_part(store, iso3, heading, heading_points=None, country_wide=None, stated=False):
+def read_share(text):
+    """The share of a stated list's trade that meets its condition, from the percent typed in the form field
+    'Share meeting the condition': None when the field is not sent at all (a link from before the field existed,
+    taken as all of it), else a fraction from 0 to 1. Raises ValueError naming the field when it is empty, not a
+    number or outside 0 to 100."""
+    if text is None:
+        return None
+    cleaned = text.strip().rstrip("%").strip()
+    if not cleaned:
+        raise ValueError("Share meeting the condition: enter a percent from 0 to 100 (the share of the listed "
+                         "trade the condition holds for).")
+    try:
+        value = float(cleaned)
+    except ValueError:
+        raise ValueError("Share meeting the condition: %r is not a number; enter a percent from 0 to 100." % text)
+    if not 0 <= value <= 100:
+        raise ValueError("Share meeting the condition: %s%% is outside 0 to 100." % cleaned)
+    return value / 100
+
+
+def read_claim(text, headings=()):
+    """The heading an importer claims where a good on two chosen lists pays 'one of the two' (list_sets.claimed):
+    'higher' (the default, and the reading when the field is blank), 'lower', or one of the headings chosen. Raises
+    ValueError naming the field for anything else."""
+    claim = (text or "").strip().lower() or "higher"
+    if claim in list_sets.CLAIMS or claim in headings:
+        return claim
+    raise ValueError("Heading claimed: %r is not 'higher', 'lower' or one of the lists chosen (%s)."
+                     % (text, ", ".join(headings) or "none chosen"))
+
+
+def list_part(store, iso3, heading, heading_points=None, country_wide=None, stated=False, share=1.0):
     """The product-list part of a scenario: the live list heading chosen, its rate and, per group, the share of
     the partner's trade its list names (store.list_parts, from the dbt mart scenario_list_coverage).
 
     A list whose note gives a condition no code can show (part["statement"]: parts certified for US truck
-    production, 9903.74.09) is taken only when the user states it (stated); its share is then of every good the
-    condition could reach.
+    production, 9903.74.09) is taken only when the user states it (stated); share is then the part of the listed
+    trade that meets the condition (0 to 1, all of it by default), condition_share on the part. The rest of that
+    trade is charged as if off the list: by the other lists chosen, or by the country-wide duty alone.
 
     points: the heading's own rate unless heading_points is given. stacks: whether the country-wide duty is also
     charged on the listed goods. The section 232 lists are kept out of the country-wide actions by the exception
@@ -236,8 +268,11 @@ def list_part(store, iso3, heading, heading_points=None, country_wide=None, stat
         raise ValueError("The list duty must be between 0 and 1000 points.")
     wide = country_wide["program"]["id"] if country_wide else None
     stacks = not (part["program_id"] in EXCEPTED_LISTS and wide in SECTION_232_EXCEPTION)
+    share = 1.0 if share is None else share
+    if not 0 <= share <= 1:
+        raise ValueError("Share meeting the condition: %g%% is outside 0 to 100." % (share * 100))
     return dict(part, points=points, stacks=stacks, typed=heading_points is not None,
-                stated=bool(part.get("statement")))
+                stated=bool(part.get("statement")), condition_share=share if part.get("statement") else 1.0)
 
 
 def list_pair(store, iso3, first, second):
@@ -245,29 +280,43 @@ def list_pair(store, iso3, first, second):
     overlap (store.list_overlap, from the dbt mart list_pair_overlap). The pair carries what a good on both
     lists pays: a proclamation's rule where one sets it (the seed stacking_rules; truck parts against car parts),
     else both rates added, or the rate of one heading alone when the other's text excepts it or its own note says
-    its goods are not subject to the other, or one of the two when the note makes them mutually exclusive; where
-    nothing settles it, the larger rate, said so on the page. A list taken on a stated condition is not paired."""
+    its goods are not subject to the other, or one of the two when the note makes them mutually exclusive (the
+    one the importer claims, both_points); where nothing settles it, the larger rate, said so on the page. A list
+    taken on a stated condition is paired where the mart pairs it, which it does only where a proclamation settles
+    what a good on both pays (the certified drones of note 43(d) against the car parts list)."""
     if second["heading"] == first["heading"]:
         raise ValueError("Choose two different product lists.")
-    if first.get("stated") or second.get("stated"):
-        raise ValueError("A list taken on a stated condition (heading %s) is offered as the scenario's only list."
-                         % (first["heading"] if first.get("stated") else second["heading"]))
     overlap = store.list_overlap(iso3, first["heading"], second["heading"])
+    stated = next((p["heading"] for p in (first, second) if p.get("stated")), None)
+    if overlap is None and stated:
+        raise ValueError("Heading %s is taken on a stated condition, and the stored marts pair such a list only where "
+                         "a proclamation settles what a good on both lists pays; none does for headings %s and %s. "
+                         "Take it alone or with another list." % (stated, first["heading"], second["heading"]))
     if overlap is None:
         raise ValueError("The stored data has no trade of %s on either list of headings %s and %s."
                          % (store.name(iso3), first["heading"], second["heading"]))
     return dict(overlap, stacks=first["stacks"] and second["stacks"])
 
 
-def both_points(pair, first_points, second_points):
-    """Points a good on both lists pays, by the pair's rule. 'one of the two': one heading's points, the same
-    either way for truck and car parts (25); where the two differ (drones with or without thermal imaging) the
-    code cannot tell which, so the larger, as for 'not settled'. 'cap, then add': the points are those above the
-    ordinary rate (impact.effective_extra), so the cap's are already max(0, cap - ordinary) and the other's come
-    on top of them."""
+def claimed_points(claim, headings, points):
+    """The points of the heading of a 'one of the two' pair the importer claims (list_sets.claimed): headings and
+    points of the pair, in the same order."""
+    effective = dict(zip(headings, points))
+    return effective[list_sets.claimed(claim, tuple(headings), effective)]
+
+
+def both_points(pair, first_points, second_points, claim="higher", headings=None):
+    """Points a good on both lists pays, by the pair's rule. 'one of the two': the heading the importer claims
+    (claim: 'higher', 'lower' or a heading of the pair; headings: the pair's, by default pair's first and second),
+    the same either way for truck and car parts at 25 each, but not for a Japanese or EU electric truck of 8704.60
+    (25 as a truck, 15% in all as a passenger vehicle); 'not settled': the larger. 'cap, then add': the points are
+    those above the ordinary rate (impact.effective_extra), so the cap's are already max(0, cap - ordinary) and the
+    other's come on top of them."""
+    if pair["on_both"] == "one of the two":
+        names = headings or (pair.get("first", "first"), pair.get("second", "second"))
+        return claimed_points(claim, names, (first_points, second_points))
     return {"both add": first_points + second_points, "first only": first_points, "second only": second_points,
             "cap, then add": first_points + second_points,
-            "one of the two": max(first_points, second_points),
             "not settled": max(first_points, second_points)}[pair["on_both"]]
 
 
@@ -276,14 +325,10 @@ def list_triple(store, iso3, first, second, third):
     parts their lists cut each group's trade into (store.list_triple, from the dbt mart list_triple_overlap). Each
     pair of the three pays its own rule (as list_pair), and a good on all three the rule the mart reads from the
     three pairs (on_all_three): a heading another of the three leaves out is not charged, the others add, one of a
-    mutually exclusive pair is charged, or a cap comes first. A list taken on a stated condition is not taken."""
+    mutually exclusive pair is charged (the one the importer claims), or a cap comes first."""
     headings = [first["heading"], second["heading"], third["heading"]]
     if len(set(headings)) < 3:
         raise ValueError("Choose three different product lists.")
-    stated = next((p["heading"] for p in (first, second, third) if p.get("stated")), None)
-    if stated:
-        raise ValueError("A list taken on a stated condition (heading %s) is offered as the scenario's only list."
-                         % stated)
     triple = store.list_triple(iso3, *headings)
     if triple is None:
         raise ValueError("Headings %s, %s and %s name no good of %s in common in the stored data (or a pair of them "
@@ -293,38 +338,42 @@ def list_triple(store, iso3, first, second, third):
                 stacks=first["stacks"] and second["stacks"] and third["stacks"])
 
 
-def all_three_points(triple, points):
+def all_three_points(triple, points, claim="higher"):
     """Points a good on all three lists pays, by the set's rule; points: the three effective points in the order
     chosen. The headings charged add (a cap's points are already those above the ordinary rate, so the others come
-    on top of them), less the smaller of a 'one of the two' pair, of which one is charged: the larger, as for two
-    lists. 'not settled': the largest of the three."""
+    on top of them), less the one of a 'one of the two' pair the importer does not claim (the smaller by default,
+    so the larger is charged, as for two lists). 'not settled': the largest of the three."""
     if triple["on_all_three"] == "not settled":
         return max(points)
     total = sum(points[r] for r in triple["charged"])
     if triple["one_of"]:
-        total -= min(points[r] for r in triple["one_of"])
+        names = [triple["headings"][r] for r in triple["one_of"]]
+        kept = claimed_points(claim, names, [points[r] for r in triple["one_of"]])
+        total -= sum(points[r] for r in triple["one_of"]) - kept
     return total
 
 
-def triple_slices(triple, group, parts, old_percent):
-    """[(share, rate, stacks)] of one group's seven parts (store.TRIPLE_PARTS: each list only, each pair only, all
-    three), [] when the mart has no row for the group. A part on one list pays that list's points, a part on two
+def triple_slices(triple, group, parts, old_percent, claim="higher"):
+    """[(roles, share, rate, stacks)] of one group's seven parts (store.TRIPLE_PARTS: each list only, each pair only,
+    all three), [] when the mart has no row for the group. A part on one list pays that list's points, a part on two
     the pair's rule (both_points), a part on all three all_three_points. parts: the three list parts in the order
     chosen (points, rate_kind, stacks)."""
     row = triple["groups"].get(group)
     if not row:
         return []
     points = [impact.effective_extra(p["points"], p["rate_kind"], old_percent) for p in parts]
-    out = []
-    for roles in TRIPLE_PARTS:
-        if len(roles) == 1:
-            paid = points[roles[0]]
-        elif len(roles) == 2:
-            paid = both_points({"on_both": triple["rules"][roles]}, points[roles[0]], points[roles[1]])
-        else:
-            paid = all_three_points(triple, points)
-        out.append((row["parts"][roles]["share"], paid / 100, all(parts[r]["stacks"] for r in roles)))
-    return out
+    return [(roles, row["parts"][roles]["share"], triple_paid(triple, roles, points, claim) / 100,
+             all(parts[r]["stacks"] for r in roles)) for roles in TRIPLE_PARTS]
+
+
+def triple_paid(triple, roles, points, claim="higher"):
+    """The points a good on the lists of roles (one, two or all three of a set of three) pays."""
+    if len(roles) == 1:
+        return points[roles[0]]
+    if len(roles) == 2:
+        return both_points({"on_both": triple["rules"][roles]}, points[roles[0]], points[roles[1]], claim,
+                           (triple["headings"][roles[0]], triple["headings"][roles[1]]))
+    return all_three_points(triple, points, claim)
 
 
 def list_set(store, iso3, parts):
@@ -332,14 +381,10 @@ def list_set(store, iso3, parts):
     lists cut each group's trade into (store.list_set, from the dbt mart list_set_overlap): 15 for four lists, 31 for
     five. A good in a part pays the pair rules folded over the part's lists (list_sets.fold, as the mart folds them):
     a list another of the part leaves out is not charged, the others add, one of a mutually exclusive pair is
-    charged, or a cap comes first. A list taken on a stated condition is not taken."""
+    charged (the one the importer claims), or a cap comes first."""
     headings = [p["heading"] for p in parts]
     if len(set(headings)) < len(headings):
         raise ValueError("Choose %d different product lists." % len(headings))
-    stated = next((p["heading"] for p in parts if p.get("stated")), None)
-    if stated:
-        raise ValueError("A list taken on a stated condition (heading %s) is offered as the scenario's only list."
-                         % stated)
     found = store.list_set(iso3, headings)
     if found is None:
         raise ValueError("Headings %s name no good of %s in common in the stored data (or a pair of them is not one "
@@ -348,7 +393,7 @@ def list_set(store, iso3, parts):
     return dict(found, kind="set", parts=tuple(parts), stacks=all(p["stacks"] for p in parts))
 
 
-def set_slices(found, group, parts, old_percent):
+def set_slices(found, group, parts, old_percent, claim="higher"):
     """[(roles, share, rate, stacks)] of one group's exclusive parts (list_set), [] when the mart has no row for the
     group. A part's rate is list_sets.points of its rule with each list's effective points (impact.effective_extra:
     a rate of kind 'total' adds what it is above the group's ordinary rate)."""
@@ -356,13 +401,43 @@ def set_slices(found, group, parts, old_percent):
     if not row:
         return []
     points = [impact.effective_extra(p["points"], p["rate_kind"], old_percent) for p in parts]
+    return [(roles, row["parts"][roles]["share"], set_paid(found, roles, points, parts, claim) / 100,
+             all(parts[r]["stacks"] for r in roles)) for roles in found["combos"] if roles in row["parts"]]
+
+
+def set_paid(found, roles, points, parts, claim="higher"):
+    """The points a good in the part of roles pays (list_sets.points of the part's rule). A claimed heading is turned
+    into its role, as the set's rules name roles. A part no group of the set has trade in has no rule in the mart:
+    one list alone pays its own points; more, the largest (as 'not settled')."""
+    rule = found["rules"].get(roles)
+    if rule is None:
+        rule = {"on_part": "one only" if len(roles) == 1 else "not settled", "charged": roles, "one_of": ()}
+    headings = [p["heading"] for p in parts]
+    key = headings.index(claim) if claim in headings else claim
+    return list_sets.points(rule, {r: points[r] for r in roles}, key)
+
+
+def meet_condition(slices, stated, share, paid):
+    """The slices [(roles, share, rate, stacks)] with the part of a list taken on a stated condition that does not
+    meet it moved off that list. stated: the role of that list (None: no such list, slices unchanged); share: the
+    part of its listed trade that meets the condition; paid(roles) -> (rate, stacks) of the other lists of a part.
+
+    Each part on the stated list splits in two: share of it stays and pays the part's rule; 1 - share is on the
+    other lists of the part only and pays theirs, or, where the part was the stated list alone, leaves the lists
+    and pays the country-wide duty with the rest of the group. At share 1 nothing moves; at 0 the stated list is
+    charged on nothing."""
+    if stated is None or share >= 1:
+        return slices
     out = []
-    for roles in found["combos"]:
-        if roles not in row["parts"]:
+    for roles, part, rate, stacks in slices:
+        if stated not in roles:
+            out.append((roles, part, rate, stacks))
             continue
-        rule = found["rules"][roles]
-        paid = list_sets.points(rule, {r: points[r] for r in roles})
-        out.append((roles, row["parts"][roles]["share"], paid / 100, all(parts[r]["stacks"] for r in roles)))
+        if share > 0:
+            out.append((roles, part * share, rate, stacks))
+        rest = tuple(r for r in roles if r != stated)
+        if rest:
+            out.append((rest, part * (1 - share), *paid(rest)))
     return out
 
 
@@ -373,59 +448,72 @@ def takes_out(part):
     return part["heading"] in VEHICLES_WOOD_HEADINGS and not part["stacks"]
 
 
-def list_fields(part, group, old_percent, second=None, pair=None):
+def list_fields(part, group, old_percent, second=None, pair=None, claim=None):
     """The list fields of one group, {} when the part names none of its trade. With a second part and the pair,
     the group's trade on either list is cut into three slices (list_slices): first only, second only, both. With a
-    set of three as pair (list_triple), into the seven parts of triple_slices."""
+    set of three as pair (list_triple), into the seven parts of triple_slices; with a set of four or more (list_set),
+    into its exclusive parts. claim: the heading the importer claims on a 'one of the two' pair (read_claim), by
+    default the pair's own claim (analyse sets it), else 'higher'.
+
+    A list taken on a stated condition charges only its condition_share of each part it is in (meet_condition);
+    list_share is then the share of the group a list charges, union_share the share on any of the lists, and
+    condition_share the share used."""
     if second is None:
         row = (part or {}).get("groups", {}).get(group)
         if not row or row["covered_share"] <= 0:
             return {}
         points = impact.effective_extra(part["points"], part["rate_kind"], old_percent)
-        return {"list_share": row["covered_share"], "list_rate": points / 100, "list_points": points,
+        met = part.get("condition_share", 1.0)
+        share = row["covered_share"] * met
+        return {"list_share": share, "list_rate": points / 100, "list_points": points,
                 "list_stacks": part["stacks"], "list_codes": row["codes_named"],
-                "vehicles_wood_listed": row["covered_share"] if takes_out(part) else 0.0}
+                "union_share": row["covered_share"], "condition_share": met,
+                "vehicles_wood_listed": share if takes_out(part) else 0.0}
+    claim = claim or pair.get("claim", "higher")
+    parts = pair["parts"] if pair.get("kind") in ("set", "triple") else (part, second)
+    points = [impact.effective_extra(p["points"], p["rate_kind"], old_percent) for p in parts]
+    stated = next((i for i, p in enumerate(parts) if p.get("stated")), None)
+    met = parts[stated].get("condition_share", 1.0) if stated is not None else 1.0
     if pair.get("kind") == "set":
-        slices = set_slices(pair, group, pair["parts"], old_percent)
-        if not slices:
-            return {}
-        parts, n = pair["parts"], len(pair["parts"])
-        by_count = {k: sum(share for roles, share, _, _ in slices if len(roles) == k) for k in range(1, n + 1)}
-        every = [(share, rate) for roles, share, rate, _ in slices if len(roles) == n]
-        listed = sum(share for roles, share, _, stacks in slices
-                     if any(takes_out(parts[r]) for r in roles) and not stacks)
-        return {"list_share": sum(by_count.values()), "list_points": impact.effective_extra(
-                    parts[0]["points"], parts[0]["rate_kind"], old_percent),
-                "by_count": by_count, "all_lists_share": every[0][0] if every else 0.0,
-                "all_points": every[0][1] * 100 if every else None,
-                "set_slices": slices, "list_slices": [(share, rate, stacks) for _, share, rate, stacks in slices],
-                "vehicles_wood_listed": listed}
-    if pair.get("kind") == "triple":
-        slices = triple_slices(pair, group, pair["parts"], old_percent)
-        if not slices:
-            return {}
-        shares = [share for share, _, _ in slices]
-        parts = pair["parts"]
-        listed = sum(share for share, roles in zip(shares, TRIPLE_PARTS)
-                     if any(takes_out(parts[r]) for r in roles) and not all(parts[r]["stacks"] for r in roles))
-        return {"list_share": sum(shares), "list_points": slices[0][1] * 100, "second_points": slices[1][1] * 100,
-                "third_points": slices[2][1] * 100, "all_points": slices[6][1] * 100,
-                "one_list_share": sum(shares[:3]), "two_lists_share": sum(shares[3:6]), "all_three_share": shares[6],
-                "list_slices": slices, "vehicles_wood_listed": listed}
-    row = pair["groups"].get(group)
-    if not row:
+        raw = set_slices(pair, group, parts, old_percent, claim)
+
+        def paid(roles):
+            return set_paid(pair, roles, points, parts, claim) / 100, all(parts[r]["stacks"] for r in roles)
+    elif pair.get("kind") == "triple":
+        raw = triple_slices(pair, group, parts, old_percent, claim)
+
+        def paid(roles):
+            return triple_paid(pair, roles, points, claim) / 100, all(parts[r]["stacks"] for r in roles)
+    else:
+        row = pair["groups"].get(group)
+        both = both_points(pair, points[0], points[1], claim)
+        raw = [((0,), row["first_only_share"], points[0] / 100, part["stacks"]),
+               ((1,), row["second_only_share"], points[1] / 100, second["stacks"]),
+               ((0, 1), row["both_share"], both / 100, pair["stacks"])] if row else []
+
+        def paid(roles):
+            return points[roles[0]] / 100, parts[roles[0]]["stacks"]
+    if not raw:
         return {}
-    first = impact.effective_extra(part["points"], part["rate_kind"], old_percent)
-    other = impact.effective_extra(second["points"], second["rate_kind"], old_percent)
-    both = both_points(pair, first, other)
-    shares = (row["first_only_share"], row["second_only_share"], row["both_share"])
-    listed = ((shares[0] if takes_out(part) else 0.0) + (shares[1] if takes_out(second) else 0.0)
-              + (shares[2] if (takes_out(part) or takes_out(second)) and not pair["stacks"] else 0.0))
-    return {"list_share": sum(shares), "list_points": first, "second_points": other, "both_points": both,
-            "first_only_share": shares[0], "second_only_share": shares[1], "both_share": shares[2],
-            "vehicles_wood_listed": listed,
-            "list_slices": [(shares[0], first / 100, part["stacks"]), (shares[1], other / 100, second["stacks"]),
-                            (shares[2], both / 100, pair["stacks"])]}
+    slices = meet_condition(raw, stated, met, paid)
+    listed = sum(share for roles, share, _, stacks in slices if any(takes_out(parts[r]) for r in roles) and not stacks)
+    common = {"list_share": sum(share for _, share, _, _ in slices), "union_share": sum(s for _, s, _, _ in raw),
+              "condition_share": met, "list_slices": [(share, rate, stacks) for _, share, rate, stacks in slices],
+              "vehicles_wood_listed": listed}
+    if pair.get("kind") == "set":
+        n = len(parts)
+        by_count = {k: sum(share for roles, share, _, _ in raw if len(roles) == k) for k in range(1, n + 1)}
+        every = [(share, rate) for roles, share, rate, _ in raw if len(roles) == n]
+        return dict(common, list_points=points[0], by_count=by_count,
+                    all_lists_share=every[0][0] if every else 0.0, all_points=every[0][1] * 100 if every else None,
+                    set_slices=slices)
+    if pair.get("kind") == "triple":
+        shares = [share for _, share, _, _ in raw]
+        return dict(common, list_points=raw[0][2] * 100, second_points=raw[1][2] * 100,
+                    third_points=raw[2][2] * 100, all_points=raw[6][2] * 100, one_list_share=sum(shares[:3]),
+                    two_lists_share=sum(shares[3:6]), all_three_share=shares[6])
+    return dict(common, list_points=points[0], second_points=points[1], both_points=both,
+                first_only_share=raw[0][1], second_only_share=raw[1][1], both_share=raw[2][1])
 
 
 def build_groups(table, kind, points, excepted=None, cover=None, part=None, second=None, pair=None):
@@ -598,7 +686,7 @@ def exposure_by_industry(import_run, export_run):
 
 
 def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=None, list_points=None,
-            second_list=None, list_stated=False, third_list=None, more_lists=()):
+            second_list=None, list_stated=False, third_list=None, more_lists=(), condition_share=1.0, claim="higher"):
     """Scenario for one country. points=None uses the live country-wide heading. list_heading adds a
     product-list part: that heading's duty (list_points, or the heading's own rate) on the listed share of
     each group only. second_list adds a second list at its heading's own rate: the trade on both lists pays the
@@ -608,19 +696,37 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=
     three lists (list_triple), each paying the rule of the lists it is on. more_lists, with a third list, adds a fourth
     and further lists at their headings' rates: the trade is then cut into the 2^n - 1 exclusive parts of the n lists
     (list_set). The USMCA claims of Canada and Mexico are then read off the first two lists, the nearest scope the
-    claims mart holds."""
+    claims mart holds.
+
+    condition_share: the part (0 to 1) of a stated list's trade that meets its condition (list_part, meet_condition);
+    one list on a stated condition at a time. claim: the heading the importer claims where a good on two chosen lists
+    pays 'one of the two' ('higher', 'lower' or a chosen heading, read_claim)."""
     heading, kind, points, basis = starting_duty(store, iso3, points)
     wide = default_heading(store, iso3)
-    part = list_part(store, iso3, list_heading, list_points, wide, list_stated) if list_heading and iso3 != US else None
-    second = list_part(store, iso3, second_list, None, wide) if part and second_list else None
+    chosen = [h for h in (list_heading, second_list, third_list, *more_lists) if h]
+    claim = read_claim(claim, chosen)
+
+    def take(h, typed=None):
+        return list_part(store, iso3, h, typed, wide, list_stated, condition_share)
+    part = take(list_heading, list_points) if list_heading and iso3 != US else None
+    second = take(second_list) if part and second_list else None
+    third = take(third_list) if second and third_list else None
+    more = [take(h) for h in more_lists] if third else []
+    taken = [p for p in (part, second, third, *more) if p]
+    stated = [p["heading"] for p in taken if p.get("stated")]
+    if len(stated) > 1:
+        raise ValueError("Headings %s are each taken on a stated condition; take one of them at a time, so that the "
+                         "share meeting the condition belongs to one list." % " and ".join(stated))
     pair = list_pair(store, iso3, part, second) if second else None
-    third = list_part(store, iso3, third_list, None, wide) if pair and third_list else None
     triple = list_triple(store, iso3, part, second, third) if third else None
-    more = [list_part(store, iso3, h, None, wide) for h in more_lists] if triple else []
     found = list_set(store, iso3, [part, second, third, *more]) if more else None
     lists = found or triple or pair
+    if lists:
+        lists["claim"] = claim
     out = {"iso3": iso3, "kind": kind, "points": points, "basis": basis, "heading": heading,
-           "list_part": part, "second_part": second, "list_pair": pair,
+           "list_part": part, "second_part": second, "list_pair": pair, "claim": claim,
+           "condition_share": next((p["condition_share"] for p in taken if p.get("stated")), None),
+           "stated_heading": stated[0] if stated else None,
            "third_part": third, "list_triple": triple, "more_parts": more, "list_set": found,
            "list_parts": store.list_parts(iso3),
            "exceptions": named_exceptions(store, iso3) if heading else [],
