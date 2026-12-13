@@ -75,7 +75,8 @@ def test_the_report_covers_every_partner_in_import_order():
     flagged = [r for r in report if r["flagged"] == "yes"]
     assert len(flagged) == 57 and all(float(r["share_with_chapter99"]) > 1.05 for r in flagged)
     assert not {"IRL", "CHE", "GBR", "SGP", "NLD", "AUS", "CRI"} & {r["partner"] for r in flagged}
-    assert all(r["note"].endswith("nothing is missing; Comtrade and the IMF differ") for r in flagged)
+    # Each says why, in dollars, from the dbt mart comtrade_imf_reconciliation (tests/test_comtrade_reconciliation.py).
+    assert all(r["reason"] and r["note"].endswith("unexplained remainder $0") for r in flagged)
 
 
 @pytest.mark.parametrize("iso3", NEW)

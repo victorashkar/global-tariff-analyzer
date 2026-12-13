@@ -1,0 +1,70 @@
+{
+ "census": {
+  "definitions": {
+   "annual_revisions": "Each June, not seasonally adjusted goods data is revised to redistribute monthly data that arrived too late for inclusion in the month of transaction but that was included, initially, in the month in which the data were received. In addition, any corrections made to previously published data are applied to the statistics. Once the redistributions of data to the proper month of transaction and corrections are completed, the data for the prior three years are recompiled and published",
+   "cif_value": "The C.I.F. (cost, insurance, and freight) value represents the landed value of the merchandise at the first port of arrival in the United States. It is computed by adding \"Import Charges\" to the \"Customs Value\" (see definitions above) and therefore excludes U.S. import duties.",
+   "country_of_origin": "Country of origin for imports is the country where the merchandise was grown, mined, or manufactured, in accordance with U.S. Customs Regulations. In instances where the country of origin cannot be determined, transactions are credited to the country of shipment.",
+   "customs_value": "The Customs value is the value of imports as appraised by the U.S. Customs and Border Protection in accordance with the legal requirements of the Tariff Act of 1930, as amended. This value is generally defined as the price actually paid or payable for merchandise when sold for exportation to the United States, excluding U.S. import duties, freight, insurance, and other charges incurred in bringing the merchandise to the United States.",
+   "general_imports": "\"General Imports\" measure the total physical arrivals of merchandise from foreign countries, whether such merchandise enters consumption channels immediately or is entered into bonded warehouses or Foreign Trade Zones under Customs custody.",
+   "imports_for_consumption": "\"Imports for Consumption\" measure the total of merchandise that has been physically cleared through Customs either entering consumption channels immediately or entering after withdrawal for consumption from bonded warehouses under Customs custody or from Foreign Trade Zones. Many countries use the term \"special imports\" to designate statistics compiled on this basis.",
+   "low_value": "Import low-value estimates are those transactions valued below $2000 that were not eligible for rollup. The import low value estimation methodology has four components to account for different sources of import data. These four components are: (1) a low value total for electronically filed (i.e., ACE) import data, (2) an estimate of low valued data filed via paper, (3) an estimate of courier low value data, and (4) a low value total for Foreign Trade Zone (FTZ) data filed via paper or electronically. These four components are summed, by country, to produce the monthly low value estimates for each country. Import low-value estimates can be found in Harmonized Tariff Schedule Code 9999.95.0000-or Five-Digit Enduse Code '50030'."
+  },
+  "url": "https://www.census.gov/foreign-trade/guide/sec2.html"
+ },
+ "imf": {
+  "codelist_url": "https://api.imf.org/external/sdmx/2.1/codelist/IMF/<codelist>",
+  "codes": {
+   "DERIVATION_TYPE=M": {
+    "codelist": "CL_DERIVATION_TYPE",
+    "description": "Data that combines both raw and derived data. This could occur when some components of a dataset are directly reported while others are calculated or estimated.",
+    "name": "Mixed-type data"
+   },
+   "OVERLAP=OL": {
+    "codelist": "CL_OVERLAP",
+    "description": "This indicator appears in other datasets published by the IMF. While every effort is made to ensure that estimates for the same indicator are consistent across datasets, differences can occur due to variations in sources and methods, splicing series to preserve time-series continuity, and timing differences in the collection, processing and publication of the indicator.",
+    "name": "Overlapping Indicator"
+   },
+   "VALUATION=CIF": {
+    "codelist": "CL_VALUATION",
+    "description": "The c.i.f. price (i.e. cost, insurance and freight price) is the price of a good delivered at the frontier of the importing country, including any insurance and freight charges incurred to that point, or the price of a service delivered to a resident, before the payment of any import duties or other taxes on imports or trade and transport margins within the country.",
+    "name": "Cost insurance freight (CIF)"
+   },
+   "VALUATION=FOB": {
+    "codelist": "CL_VALUATION",
+    "description": "The f.o.b. price (free on board price) of exports and imports of goods is the market value of the goods at the point of uniform valuation, (the customs frontier of the economy from which they are exported). It is equal to the c.i.f. price less the costs of transportation and insurance charges, between the customs frontier of the exporting (importing) country and that of the importing (exporting) country.",
+    "name": "Free on board (FOB)"
+   }
+  },
+  "dataset": {
+   "PUBLISHER": "IMF",
+   "SHORT_SOURCE_CITATION": "Country Authorities; National Summary Data Pages (NDSPs)",
+   "UPDATE_DATE": "2026-12-04T01:06:25.800634200Z"
+  },
+  "indicator": {
+   "INDICATOR": "MG_CIF_USD",
+   "SERIES_NAME": "Imports of goods, Cost insurance freight (CIF), US dollar",
+   "UNIT": "USD",
+   "VALUATION": "CIF"
+  },
+  "series": {
+   "FJI": {
+    "DERIVATION_TYPE": [
+     "M"
+    ],
+    "METHODOLOGY": "IMTS",
+    "OVERLAP": "OL",
+    "SCALE": "6"
+   },
+   "PAN": {
+    "DERIVATION_TYPE": [
+     "M"
+    ],
+    "METHODOLOGY": "IMTS",
+    "OVERLAP": "OL",
+    "SCALE": "6"
+   }
+  },
+  "url": "https://api.imf.org/external/sdmx/2.1/data/IMF.STA,IMTS/USA.MG_CIF_USD.FJI+PAN.A?startPeriod=2023&endPeriod=2023"
+ },
+ "retrieved": "2026-12-13"
+}

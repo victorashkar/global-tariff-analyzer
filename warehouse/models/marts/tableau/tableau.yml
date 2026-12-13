@@ -1,7 +1,8 @@
 version: 2
 
-# The star schema that scripts/tableau_extract.py writes into data/tableau/tariff_history.hyper: four facts
-# (tableau_rates, tableau_list_coverage, tableau_usmca_claims, tableau_list_triples and tableau_list_sets) and four dimensions (tableau_countries, tableau_product_groups,
+# The star schema that scripts/tableau_extract.py writes into data/tableau/tariff_history.hyper: six facts
+# (tableau_rates, tableau_list_coverage, tableau_usmca_claims, tableau_list_triples, tableau_list_sets and
+# tableau_reconciliation) and four dimensions (tableau_countries, tableau_product_groups,
 # tableau_refreshes, and tableau_lists, which the Power BI model also reads).
 models:
   - name: tableau_rates
@@ -62,6 +63,19 @@ models:
       - name: claimed_usd
         data_tests:
           - not_above: {arguments: {ceiling: imports_usd}}
+  - name: tableau_reconciliation
+    description: >
+      Each partner's seven bridges from the IMF's figure for US imports to its Comtrade codes, with where each
+      starts and ends (comtrade_imf_reconciliation): the waterfall sheet of the workbook.
+    data_tests:
+      - unique_together: {arguments: {columns: [partner_iso3, step]}}
+    columns:
+      - name: partner_iso3
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_countries'), field: country_iso3}}
+      - name: usd
+        data_tests: [not_null]
   - name: tableau_countries
     columns:
       - name: country_iso3

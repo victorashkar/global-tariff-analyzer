@@ -383,3 +383,121 @@ def chapter_lines(lines, countries, chapters=LIST_CHAPTERS, year=LISTS_YEAR, mon
         by_code[iso3, code[:6]] = by_code.get((iso3, code[:6]), 0) + value
     return ([{"partner": p, "year": year, "hts10": c, "value_usd": v} for (p, c), v in sorted(by_line.items()) if v],
             [{"partner": p, "year": year, "hs6": c, "value_usd": v} for (p, c), v in sorted(by_code.items()) if v])
+
+
+# -- Each country's total on every basis, for the reconciliation of Comtrade with the IMF ------------------------
+#
+# IMP_CTY.TXT of a monthly zip (layout Documentation/IMP_CTY.lay) has one line per country and month with the
+# year to date of imports for consumption and of general imports, each as customs value, the import charges
+# (freight and insurance to the first US port) and the CIF value (customs value plus charges). The December file's
+# year to date is the year. IMP_DETL.TXT gives the same general imports by HTS number, so the lines of HTS chapter
+# 98 (special classification provisions: US goods returned, repairs abroad, personal and government goods) and
+# chapter 99 (in 2023 and 2025 only 9999.95.0000, Census's estimate of shipments below $2,000 not rolled up into a
+# code) can be told apart. These are the figures of the file as Census keeps it today: a year is revised each June
+# for three years, so they may differ from what Census first sent to the IMF and UN Comtrade.
+TOTALS_YEARS = (2023, 2025)
+TOTALS_FILE = "country_totals.csv"
+COUNTRY_TOTALS = "IMP_CTY.TXT"
+CTY_FIELDS = {"cty_code": (1, 4), "year": (35, 38), "month": (39, 40), "con_val_yr": (326, 340),
+              "con_cha_yr": (371, 385), "con_cif_yr": (386, 400), "gen_val_yr": (401, 415),
+              "gen_cha_yr": (416, 430), "gen_cif_yr": (431, 445)}
+DETAIL_GENERAL = {"gen_val_yr": (509, 523), "gen_cha_yr": (524, 538), "gen_cif_yr": (539, 553)}
+TOTALS_FIELDNAMES = ["partner", "year", "general_customs_usd", "general_charges_usd", "general_cif_usd",
+                     "consumption_customs_usd", "consumption_charges_usd", "consumption_cif_usd",
+                     "chapter98_cif_usd", "chapter99_cif_usd"]
+SPECIAL_CHAPTERS = ("98", "99")
+# Places Census and the IMF count on their own but UN Comtrade puts inside another partner's area, kept in the
+# totals under a code of their own so the reconciliation can name them: Census country 4803, Kosovo, which
+# Comtrade's area 688 (Serbia) takes in. XKX is the code the European Commission and the IMF's own lists use.
+TOTALS_EXTRA = {"KOSOVO": "XKX"}
+
+
+def totals_countries(lines, countries):
+    """`countries` ({Census code: iso3}) with the places of TOTALS_EXTRA added from COUNTRY.TXT's lines."""
+    out = dict(countries)
+    for line in lines:
+        name = _cut(line, COUNTRY_FIELDS, "cty_name")
+        if name in TOTALS_EXTRA:
+            out[_cut(line, COUNTRY_FIELDS, "cty_code")] = TOTALS_EXTRA[name]
+    return out
+
+
+def country_totals(cty_lines, detail_lines, countries, year, month=12):
+    """[row of TOTALS_FIELDNAMES]: each country's year to date (`year`, through `month`) on every basis from
+    IMP_CTY.TXT, with the general imports CIF of its HTS chapter 98 and 99 lines from IMP_DETL.TXT. `countries` is
+    {Census code: iso3}; two Census countries of one ISO code (Gaza and the West Bank) are added up, and a code it
+    does not name (a region or a group) is left out. A country line of another period raises CensusError, so a
+    file of the wrong month is never stored as a year. Sorted by partner."""
+    sums = {}
+    for number, line in enumerate(cty_lines, 1):
+        iso3 = countries.get(_cut(line, CTY_FIELDS, "cty_code"))
+        if iso3 is None or not line.strip():
+            continue
+        if (int(_cut(line, CTY_FIELDS, "year")), int(_cut(line, CTY_FIELDS, "month"))) != (year, month):
+            raise CensusError("line %d of %s is of %s-%s, not %d-%02d" % (
+                number, COUNTRY_TOTALS, _cut(line, CTY_FIELDS, "year"), _cut(line, CTY_FIELDS, "month"), year, month))
+        row = sums.setdefault(iso3, dict.fromkeys(TOTALS_FIELDNAMES[2:], 0))
+        for name, column in (("gen_val_yr", "general_customs_usd"), ("gen_cha_yr", "general_charges_usd"),
+                             ("gen_cif_yr", "general_cif_usd"), ("con_val_yr", "consumption_customs_usd"),
+                             ("con_cha_yr", "consumption_charges_usd"), ("con_cif_yr", "consumption_cif_usd")):
+            row[column] += int(_cut(line, CTY_FIELDS, name))
+    for line in detail_lines:
+        if line[:2] not in SPECIAL_CHAPTERS:
+            continue
+        iso3 = countries.get(field(line, "cty_code"))
+        if iso3 in sums:
+            sums[iso3]["chapter%s_cif_usd" % line[:2]] += int(_cut(line, DETAIL_GENERAL, "gen_cif_yr"))
+    return [dict(partner=iso3, year=year, **row) for iso3, row in sorted(sums.items())]
+
+
+def special_lines(archive):
+    """The IMP_DETL.TXT lines of HTS chapters 98 and 99 of one monthly zip: the file is 1.7 to 2.5 GB, and these
+    are a few tens of thousands of its lines, so they are picked out before decoding."""
+    with zipfile.ZipFile(archive) as zipped:
+        name = next(n for n in zipped.namelist() if n.upper() == DETAIL)
+        with zipped.open(name) as handle:
+            for raw in handle:
+                if raw[:2] in (b"98", b"99"):
+                    yield raw.decode("latin-1").rstrip("\r\n")
+
+
+# Census's own definitions of what its totals count, quoted from its Guide to Foreign Trade Statistics (GUIDE),
+# section 2: each is the passage from its first words to its last, found in the page's text (guide_text).
+GUIDE = "https://www.census.gov/foreign-trade/guide/sec2.html"
+DEFINITIONS = {
+    "customs_value": ("The Customs value is the value of imports as appraised",
+                      "incurred in bringing the merchandise to the United States."),
+    "cif_value": ("The C.I.F. (cost, insurance, and freight) value represents",
+                  "and therefore excludes U.S. import duties."),
+    "general_imports": ("\"General Imports\" measure the total physical arrivals",
+                        "under Customs custody."),
+    "imports_for_consumption": ("\"Imports for Consumption\" measure the total of merchandise",
+                                "designate statistics compiled on this basis."),
+    "country_of_origin": ("Country of origin for imports is the country where the merchandise",
+                          "transactions are credited to the country of shipment."),
+    "annual_revisions": ("Each June, not seasonally adjusted goods data is revised",
+                         "are recompiled and published"),
+    "low_value": ("Import low-value estimates are those transactions valued below $2000",
+                  "Five-Digit Enduse Code '50030'."),
+}
+
+
+def guide_text(page):
+    """The text of a Census guide page: tags, scripts and styles removed, entities read, spaces made single."""
+    import html
+    import re
+    page = re.sub(r"(?s)<(script|style).*?</\1>", " ", page)
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", page))).strip()
+
+
+def definitions(text):
+    """{name: quoted passage} of DEFINITIONS in a guide page's text; CensusError when a passage is not there, so
+    the stored quotes are always Census's words."""
+    out = {}
+    for name, (first, last) in DEFINITIONS.items():
+        start = text.rfind(first)
+        end = text.find(last, start) if start >= 0 else -1
+        if start < 0 or end < 0:
+            raise CensusError("the guide no longer has the passage %r" % first)
+        out[name] = text[start:end + len(last)]
+    return out

@@ -61,3 +61,16 @@ seeds:
           - relationships: {arguments: {to: ref('stg_documents'), field: document_number}}
       - name: quote
         data_tests: [not_null]
+  - name: partner_areas
+    description: >
+      Places UN Comtrade counts inside another partner's area that Census and the IMF count on their own: the
+      partner, the place it takes in (by the code the Census totals store it under, data/census/country_totals.csv)
+      and why. comtrade_imf_reconciliation adds the place's Census customs value to the IMF's figure as the bridge
+      'partner attribution'. Found by setting each partner's Comtrade total at FOB against the IMF and Census:
+      Serbia's FOB is $833,968,362 in 2023, the IMF's Serbia $731,262,705, and Census's Serbia $730,758,154 and
+      Kosovo $102,535,262.
+    config:
+      column_types: {partner: varchar, includes: varchar, includes_name: varchar, census_code: varchar, why: varchar}
+    columns:
+      - name: includes
+        data_tests: [unique, not_null]

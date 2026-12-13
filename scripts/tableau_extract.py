@@ -29,7 +29,11 @@ reading of the CSV files:
                      product group and exclusive part (the goods on exactly those lists of the set), the dollars in
                      the part and what a good in it pays (the mart list_set_overlap of this build)
 
-All nine sit in the schema "Extract" of data/tableau/tariff_history.hyper. The workbook
+    reconciliation   the sixth fact: per partner, the seven bridges from the IMF's figure for US imports to its
+                     Comtrade codes, with where each step starts and ends and the one that is the reason (the mart
+                     comtrade_imf_reconciliation of this build)
+
+All ten sit in the schema "Extract" of data/tableau/tariff_history.hyper. The workbook
 data/tableau/tariff_history.twb reads them from the file beside it.
 
 The Hyper API is a free library (Apache 2.0) that runs Tableau's Hyper engine locally; it needs no Tableau
@@ -57,6 +61,7 @@ TABLES = {
     "usmca_claims": ("tableau_usmca_claims", ["month", "partner_iso3", "scope", "product_group"]),
     "list_triples": ("tableau_list_triples", ["heading_a", "heading_b", "heading_c", "partner_iso3", "product_group"]),
     "list_sets": ("tableau_list_sets", ["list_set", "partner_iso3", "product_group", "mask"]),
+    "reconciliation": ("tableau_reconciliation", ["partner_iso3", "step"]),
 }
 
 # How each fact joins its dimensions: (fact table, fact column, dimension table, dimension column).
@@ -71,7 +76,8 @@ JOINS = [("rates", "reporter_iso3", "countries", "country_iso3"), ("rates", "par
          ("list_triples", "partner_iso3", "countries", "country_iso3"),
          ("list_triples", "product_group", "product_groups", "product_group"),
          ("list_sets", "partner_iso3", "countries", "country_iso3"),
-         ("list_sets", "product_group", "product_groups", "product_group")]
+         ("list_sets", "product_group", "product_groups", "product_group"),
+         ("reconciliation", "partner_iso3", "countries", "country_iso3")]
 
 
 class ExtractError(RuntimeError):

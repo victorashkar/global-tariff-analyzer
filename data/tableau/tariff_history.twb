@@ -11,7 +11,10 @@
      dollars, never averages shares. The third data source joins the
      third fact, "usmca_claims" (US imports from Canada and Mexico by month, with the dollars entered free under
      USMCA), to the countries and product groups; its sheet also divides summed dollars, so a country's share in
-     a month is its claimed dollars over its imports in every group, and shows the whole trade (scope "all"). -->
+     a month is its claimed dollars over its imports in every group, and shows the whole trade (scope "all"). The
+     last data source joins the sixth fact, "reconciliation" (each partner's bridges from the IMF figure to its
+     Comtrade codes), to the countries; its waterfall sheet draws each bridge as a Gantt bar that ends where the
+     step ends and reaches back by the bridge's dollars to where it starts, one partner a page. -->
 <workbook original-version='18.1' source-build='2023.3.0' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
   <preferences>
     <preference name='ui.encoding.shelf.height' value='24' />
@@ -370,6 +373,59 @@
         <calculation class='tableau' formula='SUM(([part_lists] - 1) * [part_usd])' />
       </column>
     </datasource>
+    <datasource caption='Comtrade against the IMF' inline='true' name='federated.reconciliation' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='tariff_history.hyper' name='hyper.tariff_history'>
+            <connection authentication='auth-none' author-locale='en_US' class='hyper' dbname='tariff_history.hyper' default-settings='hyper' schema='Extract' sslmode='' username='tableau_internal_user' />
+          </named-connection>
+        </named-connections>
+        <relation join='inner' type='join'>
+          <clause type='join'>
+            <expression op='='>
+              <expression op='[reconciliation].[partner_iso3]' />
+              <expression op='[countries].[country_iso3]' />
+            </expression>
+          </clause>
+          <relation connection='hyper.tariff_history' name='reconciliation' table='[Extract].[reconciliation]' type='table' />
+          <relation connection='hyper.tariff_history' name='countries' table='[Extract].[countries]' type='table' />
+        </relation>
+        <cols>
+          <map key='[partner_iso3]' value='[reconciliation].[partner_iso3]' />
+          <map key='[year]' value='[reconciliation].[year]' />
+          <map key='[step]' value='[reconciliation].[step]' />
+          <map key='[bridge]' value='[reconciliation].[bridge]' />
+          <map key='[label]' value='[reconciliation].[label]' />
+          <map key='[usd]' value='[reconciliation].[usd]' />
+          <map key='[start_usd]' value='[reconciliation].[start_usd]' />
+          <map key='[end_usd]' value='[reconciliation].[end_usd]' />
+          <map key='[imf_usd]' value='[reconciliation].[imf_usd]' />
+          <map key='[codes_usd]' value='[reconciliation].[codes_usd]' />
+          <map key='[comtrade_usd]' value='[reconciliation].[comtrade_usd]' />
+          <map key='[is_reason]' value='[reconciliation].[is_reason]' />
+          <map key='[note]' value='[reconciliation].[note]' />
+          <map key='[country_name]' value='[countries].[country_name]' />
+        </cols>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='Partner' datatype='string' name='[partner_iso3]' role='dimension' type='nominal' />
+      <column caption='Year' datatype='integer' name='[year]' role='dimension' type='ordinal' />
+      <column caption='Step' datatype='integer' name='[step]' role='dimension' type='ordinal' />
+      <column caption='Bridge' datatype='string' name='[bridge]' role='dimension' type='nominal' />
+      <column caption='Bridge (label)' datatype='string' name='[label]' role='dimension' type='nominal' />
+      <column caption='Bridge (USD)' datatype='integer' name='[usd]' role='measure' type='quantitative' />
+      <column caption='Step starts at (USD)' datatype='integer' name='[start_usd]' role='measure' type='quantitative' />
+      <column caption='Step ends at (USD)' datatype='integer' name='[end_usd]' role='measure' type='quantitative' />
+      <column caption='IMF figure (USD)' datatype='integer' name='[imf_usd]' role='measure' type='quantitative' />
+      <column caption='Comtrade codes (USD)' datatype='integer' name='[codes_usd]' role='measure' type='quantitative' />
+      <column caption='Comtrade codes and chapter 99 (USD)' datatype='integer' name='[comtrade_usd]' role='measure' type='quantitative' />
+      <column caption='The reason' datatype='boolean' name='[is_reason]' role='dimension' type='nominal' />
+      <column caption='Note' datatype='string' name='[note]' role='dimension' type='nominal' />
+      <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
+      <column caption='Bar back to the step&apos;s start (USD)' datatype='integer' name='[Calculation_bar_size]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='-SUM([usd])' />
+      </column>
+    </datasource>
   </datasources>
   <worksheets>
     <worksheet name='Overhang by country and group'>
@@ -715,6 +771,60 @@
         <cols>[federated.list_sets].[none:country_name:nk]</cols>
       </table>
     </worksheet>
+    <worksheet name='From the IMF figure to the Comtrade codes'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run>Why Comtrade counts more than the IMF: one partner a page, from the IMF figure for 2023 through each bridge to the Comtrade codes (USD; the reason in its own colour)</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Comtrade against the IMF' name='federated.reconciliation' />
+          </datasources>
+          <datasource-dependencies datasource='federated.reconciliation'>
+            <column caption='Step ends at (USD)' datatype='integer' name='[end_usd]' role='measure' type='quantitative' />
+            <column caption='Bridge (USD)' datatype='integer' name='[usd]' role='measure' type='quantitative' />
+            <column caption='Step' datatype='integer' name='[step]' role='dimension' type='ordinal' />
+            <column caption='Bridge (label)' datatype='string' name='[label]' role='dimension' type='nominal' />
+            <column caption='The reason' datatype='boolean' name='[is_reason]' role='dimension' type='nominal' />
+            <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
+            <column caption='Bar back to the step&apos;s start (USD)' datatype='integer' name='[Calculation_bar_size]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='-SUM([usd])' />
+            </column>
+            <column-instance column='[end_usd]' derivation='Sum' name='[sum:end_usd:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[usd]' derivation='Sum' name='[sum:usd:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[step]' derivation='None' name='[none:step:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[label]' derivation='None' name='[none:label:nk]' pivot='key' type='nominal' />
+            <column-instance column='[is_reason]' derivation='None' name='[none:is_reason:nk]' pivot='key' type='nominal' />
+            <column-instance column='[country_name]' derivation='None' name='[none:country_name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_bar_size]' derivation='User' name='[usr:Calculation_bar_size:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='GanttBar' />
+            <encodings>
+              <size column='[federated.reconciliation].[usr:Calculation_bar_size:qk]' />
+              <color column='[federated.reconciliation].[none:is_reason:nk]' />
+              <text column='[federated.reconciliation].[sum:usd:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <pages>
+          <column>[federated.reconciliation].[none:country_name:nk]</column>
+        </pages>
+        <rows>([federated.reconciliation].[none:step:ok] / [federated.reconciliation].[none:label:nk])</rows>
+        <cols>[federated.reconciliation].[sum:end_usd:qk]</cols>
+      </table>
+    </worksheet>
   </worksheets>
   <windows source-height='30'>
     <window class='worksheet' maximized='true' name='Overhang by country and group'>
@@ -861,6 +971,28 @@
       </cards>
     </window>
     <window class='worksheet' name='Trade in each exclusive part of a set of lists'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+    </window>
+    <window class='worksheet' name='From the IMF figure to the Comtrade codes'>
       <cards>
         <edge name='left'>
           <strip size='160'>

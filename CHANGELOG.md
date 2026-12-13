@@ -4,6 +4,13 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- `coverage_report.csv` says why each of the 57 partners it flags is above the IMF total instead of "Comtrade and
+  the IMF differ": new columns `reason`, `reason_usd` and `unexplained_usd`, and the note in dollars. Comtrade's
+  values for US imports are CIF and the IMF's customs value, so for 56 the reason is freight and insurance (Fiji,
+  138.2%: $99,478,650 on $259,299,981 of goods); for Serbia it is Kosovo, which Comtrade counts inside Serbia
+  ($102,535,262). The bridges for every partner are in `data/comtrade/comtrade_imf_reconciliation.csv`, and the
+  Tableau workbook has a waterfall sheet of them, one partner a page.
+
 - The country page asks for the share of a stated list's trade that meets its condition (0 to 100%, "Share meeting
   the condition") instead of all or nothing, and charges the rest as off the list; an empty or out-of-range share
   returns the page with a message naming the field. The certified drones of note 43(d) can now be taken with the car

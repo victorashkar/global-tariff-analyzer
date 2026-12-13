@@ -17,6 +17,9 @@ scripts/refresh.py calls `record` after every refresh. The steps:
 4. The command line (and scripts/refresh.py) also writes the tables of the Power BI model in powerbi/ that are
    not in data/history/ to data/powerbi/*.csv: the Tableau star schema, its list dimension tableau_lists, the
    monthly USMCA claims tableau_usmca_claims and the date table powerbi_dates.
+5. Every build writes the mart comtrade_imf_reconciliation to data/comtrade/comtrade_imf_reconciliation.csv,
+   which the coverage report of tariffatlas/trade_refresh.py reads for the reason of each flagged partner.
+   `reconcile` builds that mart alone, for the Airflow task of the same name.
 
 The web app reads those CSV files with tariffatlas/history.py and needs neither dbt nor DuckDB.
 """
@@ -45,6 +48,14 @@ POWERBI_TABLES = {
     "tableau_usmca_claims": ["month", "partner_iso3", "scope", "product_group"],
     "powerbi_dates": ["calendar_date"],
 }
+
+
+# The mart that steps from the IMF's figure to the Comtrade codes, its sort key and where it is written.
+RECONCILIATION = ("comtrade_imf_reconciliation", ["partner", "step"])
+
+
+def reconciliation_path(data_dir=DATA):
+    return Path(data_dir) / "comtrade" / ("%s.csv" % RECONCILIATION[0])
 
 
 class WarehouseError(RuntimeError):
@@ -90,6 +101,7 @@ def record(data_dir=DATA, history_dir=None, start_date="", end_date="", database
         dbt("build", **paths, start_date=start_date, end_date=end_date, census_reload_from=census_reload_from)
         (paths["data_dir"] / "list_sets").mkdir(exist_ok=True)
         dbt("run-operation", "export_history", **paths)
+        export_reconciliation(database, paths["data_dir"])
         if powerbi_dir is not None:
             export_powerbi(database, powerbi_dir)
         return read_changes(database)
@@ -107,6 +119,32 @@ def build_models(selector, data_dir=DATA):
                      data_dir=Path(data_dir).resolve(),
                      history_dir=Path(scratch) / "history", database=Path(scratch) / "build.duckdb")
         return len(result.results)
+
+
+def export_reconciliation(database, data_dir=DATA):
+    """Write the mart comtrade_imf_reconciliation from the DuckDB file to data_dir/comtrade/, sorted by partner
+    and step; return its row count."""
+    import duckdb
+    model, keys = RECONCILIATION
+    path = reconciliation_path(data_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with duckdb.connect(str(database)) as connection:
+        connection.execute("copy (select * from main.%s order by %s) to '%s' (format csv, header true)"
+                           % (model, ", ".join(keys), str(path).replace("'", "''")))
+        return connection.execute("select count(*) from main.%s" % model).fetchone()[0]
+
+
+def reconcile(data_dir=DATA):
+    """Build comtrade_imf_reconciliation and everything upstream of it with its tests in a scratch DuckDB file,
+    and write it to data_dir/comtrade/comtrade_imf_reconciliation.csv; return {partners, rows}. A partner whose
+    bridges do not add up to its codes fails the build (the test reconciliation_bridges_sum_to_codes) and nothing
+    is written. The Airflow task `reconcile` runs this once the codes, chapter 99 and the totals are stored."""
+    with tempfile.TemporaryDirectory() as scratch:
+        database = Path(scratch) / "reconcile.duckdb"
+        dbt("build", "--select", "+%s" % RECONCILIATION[0], "--indirect-selection", "cautious",
+            data_dir=Path(data_dir).resolve(), history_dir=Path(scratch) / "history", database=database)
+        rows = export_reconciliation(database, data_dir)
+        return {"rows": rows, "partners": rows // 7}
 
 
 def export_powerbi(database, folder):

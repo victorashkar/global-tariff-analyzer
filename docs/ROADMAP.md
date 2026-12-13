@@ -24,9 +24,11 @@ its tests and its part of HOW_IT_WORKS.md.
   and CAFTA-DR by code.
 
 ## 3. Models
-- Why Comtrade counts more than the IMF for the 57 partners `coverage_report.csv` still flags (all above the IMF
-  total once chapter 99 is added, from 105.0% for Panama to 138.2% for Fiji): the IMF's notes on its US figures by
-  partner, read against Comtrade's, so the note can give the reason instead of "the two differ".
+- Flag the coverage report on a like-for-like basis: the 5% test sets Comtrade's codes at CIF against the IMF's
+  customs value, so freight decides most flags. At FOB only Serbia (Kosovo), Australia (93.3%) and Samoa (92.2%) are
+  more than 5% off, and the last two are not flagged today. The same holds for the ad valorem equivalents of rates
+  per unit: they divide by Comtrade's CIF unit values, while duty is charged on customs value, so they come out low
+  by the freight share (38.4% of the value for Fiji, 2.9% for the world).
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
@@ -47,6 +49,17 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Why Comtrade counts more than the IMF (13 December 2026): every value Comtrade publishes for US imports is CIF and
+the IMF's US figure is the customs value. One Comtrade call for every partner's total at CIF and FOB
+(`data/comtrade/totals.csv`), Census's 2023 and 2025 totals by country on every basis with its chapter 98 and 99
+lines (`data/census/country_totals.csv`), and the IMF's and Census's published notes (`data/imf/notes.json`) feed
+the dbt mart `comtrade_imf_reconciliation`, seven bridges from each of 203 partners' IMF figure to its codes, held by
+a dbt test to add up to the dollar. The Airflow task `reconcile` builds it before `report`, which writes the largest
+bridge as the reason of each of the 57 flagged partners: valuation basis for 56 (Fiji: $99,478,650 of freight and
+insurance, 38.4% of the goods' value), partner attribution for Serbia (Comtrade's Serbia takes in Kosovo,
+$102,535,262), each with an unexplained remainder of $0. Panama and Fiji are worked by hand from the stored files;
+the Tableau extract has the bridges as a sixth fact with a waterfall sheet, one partner a page.
+
 A share for a list on a stated condition and the importer's choice of one of two headings (13 December 2026): the
 five lists given by a condition no code can show (the certified drones of note 43(d), certified truck parts, chassis,
 cranes) take a share from 0 to 100% of the listed trade that meets it on the country page (field "Share meeting the

@@ -99,7 +99,10 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    lines and builds the models that read them before the history is recorded; the steps are plain Python in `trade_refresh.py`, which
    `scripts/refresh.py` also runs without Airflow. The tasks are weighted by each partner's 2025 US imports (IMF),
    largest first, share a one-slot pool `comtrade`, and are chosen with `TRADE_PARTNERS` and `TRADE_TOP_N`; a
-   `report` task checks each partner's codes against its IMF total (`coverage_report.csv`).
+   `report` task checks each partner's codes against its IMF total (`coverage_report.csv`), after a `reconcile` task
+   has built the dbt mart `comtrade_imf_reconciliation` (seven bridges in whole dollars from each partner's IMF figure
+   to its Comtrade codes, from Comtrade's totals at CIF and FOB, Census's totals by country and its chapter 98 and 99
+   lines, and the seed `partner_areas`), whose largest bridge is the reason the report gives a flagged partner.
    `airflow/dags/refresh_markets.py` runs the markets refresh as a DAG of its own: `fetch` (the French factors and
    the 12- and 49-industry files, retried, in a one-slot pool `french`), `events`, the three placebo designs as
    parallel tasks (each starts its own generator from the seed, so they give the same figures apart), and `check`,

@@ -8,6 +8,7 @@ steps that know nothing of any scheduler:
     merge           every partner CSV into data/comtrade/us_imports_hs6.csv, the others into gaps.csv
     record_manifest the manifest entry: partners asked, partners got, gaps with their reasons
     fetch_chapter99 each partner's total in Comtrade's chapter 99 (goods not specified), one call each
+    fetch_totals    every partner's total over all goods at CIF and at FOB (customs value), one call for all
     coverage_report each partner's codes against its IMF total, and how much of the gap chapter 99 explains
 
 airflow/dags/refresh_trade.py runs fetch_partner as one Airflow task per partner, so a refused partner is
@@ -51,9 +52,24 @@ TOLERANCE = 0.05
 # for; chapter99_share_of_gap is the part of the shortfall (IMF total minus the codes) that chapter 99 accounts for,
 # at most all of it; share_with_chapter99 is the codes and chapter 99 together over the IMF total, and `flagged`
 # is set on that, so only the part chapter 99 does not explain is flagged.
+# reason, reason_usd and unexplained_usd are filled for a flagged partner from the dbt mart
+# comtrade_imf_reconciliation (data/comtrade/comtrade_imf_reconciliation.csv): its largest bridge between the IMF
+# total and Comtrade's whole count, in dollars, and the dollars no stored figure explains.
 REPORT_FIELDS = ["rank", "partner", "year", "codes", "comtrade_usd", "imf_usd", "share", "chapter99_usd",
-                 "chapter99_share_of_gap", "share_with_chapter99", "flagged", "note"]
+                 "chapter99_share_of_gap", "share_with_chapter99", "flagged", "reason", "reason_usd",
+                 "unexplained_usd", "note"]
+RECONCILIATION = "comtrade_imf_reconciliation.csv"
+# What each bridge that can be a reason means, for the note.
+REASONS = {
+    "partner_attribution": "Comtrade's area for the partner takes in %s, which the IMF counts on its own",
+    "revision_vintage": "Comtrade's copy of the US customs value differs from the IMF's, sent at another time",
+    "valuation_basis": "Comtrade counts CIF, with freight and insurance to the US port; the IMF the customs value",
+    "unexplained_remainder": "no stored figure explains it",
+}
 CHAPTER99_FIELDS = ["partner", "partner_code", "year", "chapter99_usd", "reason"]
+# data/comtrade/totals.csv: each partner's total over all goods in `year`, at CIF (what primaryValue, and so every
+# stored code, is) and at FOB (the customs value the US appraises duty on); WLD is the world.
+TOTALS_FIELDS = ["partner", "partner_code", "year", "cif_usd", "fob_usd"]
 
 
 class Refused(http.FetchError):
@@ -194,6 +210,28 @@ def fetch_chapter99(data, asked, year=YEAR, cache=None, pause=PAUSE, log=print):
     return out
 
 
+def totals_path(data):
+    return data / "comtrade" / "totals.csv"
+
+
+def fetch_totals(data, year=YEAR, cache=None, pause=PAUSE, log=print):
+    """Ask Comtrade once for every partner's total over all goods in `year` (cmdCode=TOTAL), at CIF and at FOB,
+    and write data/comtrade/totals.csv; return its rows. Partners are named by data/comtrade/partner_codes.csv, and
+    Comtrade's areas that no partner there has (\"other Asia, nes\" is Taiwan's and is named) are left out; code 0
+    is stored as WLD. A refusal raises Refused and leaves the stored file alone."""
+    names = {int(code): iso3 for iso3, code in partners(data) if code is not None}
+    names[0] = "WLD"
+    try:
+        found = comtrade.fetch_totals(year, pause=pause, log=log, cache=cache)
+    except http.FetchError as exc:
+        raise (Refused if is_throttle(str(exc)) else Unusable)(str(exc)) from exc
+    rows = sorted(({"partner": names[code], "partner_code": code, "year": year, "cif_usd": "%.0f" % v["cif_usd"],
+                    "fob_usd": "%.0f" % v["fob_usd"]} for code, v in found.items() if code in names),
+                  key=lambda r: r["partner"])
+    _write(totals_path(data), rows, TOTALS_FIELDS)
+    return rows
+
+
 def chapter99(data, year=YEAR):
     """{iso3: chapter 99 dollars} of chapter99.csv for `year`, the partners with an answer only."""
     path = chapter99_path(data)
@@ -213,18 +251,52 @@ def gap_explained(codes_usd, imf_usd, chapter99_usd, tolerance=TOLERANCE):
     return part, whole, abs(whole - 1) > tolerance
 
 
-def explain(share, part, whole, flagged, tolerance=TOLERANCE):
+def reasons(data, year=YEAR):
+    """{partner: {"bridge", "label", "usd", "unexplained_usd", "places"}} from comtrade_imf_reconciliation.csv:
+    each partner's reason (the bridge the mart marks is_reason) and its unexplained remainder; {} without the file."""
+    path = data / "comtrade" / RECONCILIATION
+    out = {}
+    for r in (_read(path) if path.exists() else []):
+        if int(r["year"]) != year:
+            continue
+        entry = out.setdefault(r["partner"], {})
+        if r["bridge"] == "unexplained_remainder":
+            entry["unexplained_usd"] = int(r["usd"])
+        if r["bridge"] == "partner_attribution":
+            entry["places"] = r["note"]
+        if r["is_reason"] == "true":
+            entry.update(bridge=r["bridge"], label=r["label"], usd=int(r["usd"]))
+    return out
+
+
+def dollars(amount):
+    return "%s$%s" % ("-" if amount < 0 else "", "{:,}".format(abs(amount)))
+
+
+def reason_note(reason):
+    """The part of a flagged partner's note that says why: the largest bridge in dollars and what it means, then the
+    unexplained remainder in dollars."""
+    meaning = REASONS[reason["bridge"]]
+    if "%s" in meaning:
+        meaning = meaning % (reason.get("places") or "another place")
+    return "%s, %s (%s); unexplained remainder %s" % (
+        reason["label"].split(" (")[0].lower(), dollars(reason["usd"]), meaning, dollars(reason["unexplained_usd"]))
+
+
+def explain(share, part, whole, flagged, tolerance=TOLERANCE, reason=None):
     """The report's note for a partner with a chapter 99 figure: which of three cases it is.
 
     Below the IMF total after chapter 99 (flagged): part of the trade is unexplained, the case worth a new fetch.
     Above it (flagged): Comtrade records more than the IMF, so nothing is missing from the download; the two
-    publications differ. Not flagged: chapter 99 closed the gap the codes left, or there was none to close."""
+    publications differ. Not flagged: chapter 99 closed the gap the codes left, or there was none to close.
+    `reason` (an entry of `reasons`) names why a flagged partner differs, in dollars (reason_note)."""
     if flagged:
         if whole < 1:
-            return ("%.2f%% below the IMF total after chapter 99: part of the trade is unexplained"
-                    % ((1 - whole) * 100))
-        return ("%.2f%% above the IMF total with chapter 99: nothing is missing; Comtrade and the IMF differ"
-                % ((whole - 1) * 100))
+            head = "%.2f%% below the IMF total after chapter 99" % ((1 - whole) * 100)
+            return "%s: %s" % (head, reason_note(reason) if reason else "part of the trade is unexplained")
+        head = "%.2f%% above the IMF total with chapter 99" % ((whole - 1) * 100)
+        return "%s: %s" % (head, reason_note(reason) if reason else
+                           "nothing is missing; no reconciliation is stored to say why Comtrade counts more")
     if part is None:
         return "the codes already reach the IMF total"
     if abs(share - 1) <= tolerance:
@@ -243,7 +315,8 @@ def coverage_report(data, year=YEAR, rank_year=RANK_YEAR, tolerance=TOLERANCE):
     returned, repairs) are not among them; Comtrade has them in its chapter 99, read from chapter99.csv. The share
     of the gap chapter 99 explains is given (gap_explained), and a partner is flagged when the codes and chapter
     99 together are further than `tolerance` from the IMF total; without a chapter 99 figure, when the codes alone
-    are, with a note saying so. Rows are in the order of the partners' imports in `rank_year`, and `rank` is the
+    are, with a note saying so. A flagged partner's reason is the largest bridge of the dbt mart
+    comtrade_imf_reconciliation (`reasons`), with its dollars and the unexplained remainder. Rows are in the order of the partners' imports in `rank_year`, and `rank` is the
     partner's place among every IMF partner that year (blank without a figure)."""
     trade, codes = {}, {}
     path = data / "comtrade" / "us_imports_hs6.csv"
@@ -252,6 +325,7 @@ def coverage_report(data, year=YEAR, rank_year=RANK_YEAR, tolerance=TOLERANCE):
             trade[r["partner"]] = trade.get(r["partner"], 0.0) + float(r["value_usd"])
             codes[r["partner"]] = codes.get(r["partner"], 0) + 1
     imf, ranking, unspecified = recorded(data, year), recorded(data, rank_year), chapter99(data, year)
+    why = reasons(data, year)
     order = [iso3 for iso3, _ in ranked([(p, None) for p in trade], ranking)]
     place = {iso3: n + 1 for n, (iso3, _) in enumerate(ranked([(p, None) for p in ranking], ranking))}
     out = []
@@ -262,7 +336,8 @@ def coverage_report(data, year=YEAR, rank_year=RANK_YEAR, tolerance=TOLERANCE):
                "comtrade_usd": "%.0f" % trade[iso3], "imf_usd": "%.0f" % total if total else "",
                "share": "%.4f" % share if share is not None else "",
                "chapter99_usd": "%.0f" % extra if extra is not None else "", "chapter99_share_of_gap": "",
-               "share_with_chapter99": "", "flagged": "", "note": ""}
+               "share_with_chapter99": "", "flagged": "", "reason": "", "reason_usd": "", "unexplained_usd": "",
+               "note": ""}
         notes = []
         if share is None:
             notes.append("the IMF has no figure for %d" % year)
@@ -273,7 +348,10 @@ def coverage_report(data, year=YEAR, rank_year=RANK_YEAR, tolerance=TOLERANCE):
             part, whole, flagged = gap_explained(trade[iso3], total, extra, tolerance)
             row.update(chapter99_share_of_gap="%.4f" % part if part is not None else "",
                        share_with_chapter99="%.4f" % whole, flagged="yes" if flagged else "no")
-            notes.append(explain(share, part, whole, flagged, tolerance))
+            reason = why.get(iso3) if flagged and "bridge" in why.get(iso3, {}) else None
+            if reason:
+                row.update(reason=reason["bridge"], reason_usd=reason["usd"], unexplained_usd=reason["unexplained_usd"])
+            notes.append(explain(share, part, whole, flagged, tolerance, reason))
         row["note"] = "; ".join(notes)
         out.append(row)
     _write(data / "comtrade" / "coverage_report.csv", out, REPORT_FIELDS)

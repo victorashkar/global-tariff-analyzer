@@ -23,6 +23,9 @@ from tariffatlas.sources import http                         # noqa: E402
 ANSWER = (ROOT / "tests" / "data" / "comtrade_answer.json").read_text()
 # A real chapter 99 answer: US imports from Singapore in 2023 under "commodities not specified", $6,702,042,016.
 CHAPTER99 = (ROOT / "tests" / "data" / "comtrade_chapter99_answer.json").read_text()
+# A real answer for every partner's total (cmdCode=TOTAL), cut to the world, Canada, Fiji, Panama and Serbia: Canada
+# $429,604,898,391 at CIF and $419,506,270,922 at FOB in 2023.
+TOTALS = (ROOT / "tests" / "data" / "comtrade_totals_answer.json").read_text()
 THROTTLED = "https://comtradeapi.un.org/... could not be read (HTTP 429)"
 
 
@@ -54,7 +57,7 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     assert fetches == {"fetch_%s" % r["iso3"] for r in stored} and len(fetches) == 234
     assert all(not dag.get_task(t).upstream_task_ids for t in fetches)
     assert dag.get_task("merge").upstream_task_ids == fetches
-    assert dag.get_task("merge").downstream_task_ids == {"manifest", "chapter_99"}
+    assert dag.get_task("merge").downstream_task_ids == {"manifest", "chapter_99", "totals"}
     assert dag.get_task("manifest").downstream_task_ids == {"history"}
     # The Census 10-digit lines of chapters 44, 87 and 94 come in on their own branch, before the history.
     assert dag.get_task("census_hts10").upstream_task_ids == set()
@@ -64,9 +67,22 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     assert dag.get_task("shares").downstream_task_ids == {"report"}
     # Chapter 99 asks only for the partners the merge found, so it comes after every fetch task, through the merge.
     assert dag.get_task("chapter_99").upstream_task_ids == {"merge"}
-    assert dag.get_task("chapter_99").downstream_task_ids == {"report"}
-    assert dag.get_task("report").upstream_task_ids == {"shares", "chapter_99"}
+    # The reconciliation of Comtrade with the IMF needs chapter 99, Comtrade's totals at CIF and FOB (one call after
+    # the merge, in the pool) and Census's totals on every basis (their own branch), and comes before the report.
+    assert dag.get_task("chapter_99").downstream_task_ids == {"reconcile"}
+    assert dag.get_task("totals").upstream_task_ids == {"merge"} and dag.get_task("totals").pool == "comtrade"
+    assert dag.get_task("census_totals").upstream_task_ids == set()
+    assert dag.get_task("census_totals").pool != "comtrade"
+    assert dag.get_task("reconcile").upstream_task_ids == {"chapter_99", "totals", "census_totals"}
+    assert dag.get_task("reconcile").downstream_task_ids == {"report"}
+    assert dag.get_task("reconcile").trigger_rule == "all_done"
+    assert dag.get_task("report").upstream_task_ids == {"shares", "reconcile"}
     assert dag.get_task("report").downstream_task_ids == set()
+    # In a run's order: every fetch, the merge, chapter 99 and the totals, the reconciliation, then the report.
+    order = [t.task_id for t in dag.topological_sort()]
+    assert order.index("merge") < order.index("chapter_99") < order.index("reconcile") < order.index("report")
+    assert order.index("merge") < order.index("totals") < order.index("reconcile")
+    assert order.index("census_totals") < order.index("reconcile")
     # The merge runs even when a partner failed every retry; one task at a time, since the throttle is per caller.
     assert dag.get_task("merge").trigger_rule == "all_done" and dag.max_active_tasks == 1
     # The report reads only stored files, so it runs whatever happened to the Spark step and to chapter 99.
@@ -169,7 +185,9 @@ def database():
 def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(database, tmp_path, monkeypatch):
     """CAN: refused once (HTTP 429), then answered: 2 tries, 2 calls. MEX: refused every time: 1 try + 6 retries
     = 7 tries, 7 calls. VIR: no Comtrade code, so it fails at once without a retry and makes no call. Then
-    chapter_99 for CAN, the one partner in: refused once, answered at the second try, 2 calls. 11 calls."""
+    chapter_99 for CAN, the one partner in: refused once, answered at the second try, 2 calls; and the totals of
+    every partner, answered at once, 1 call. 12 calls. The Census totals step aside for this copy of data/, so
+    the reconciliation has no Census file and steps aside too, and the report runs without it."""
     data = tmp_path / "data"
     (data / "hts").mkdir(parents=True)
     (data / "comtrade").mkdir()
@@ -180,6 +198,8 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
 
     def comtrade(address, **kwargs):
         calls.append(address)
+        if address.endswith("cmdCode=TOTAL"):
+            return TOTALS
         code = "99" if address.endswith("cmdCode=99") else address.split("partnerCode=")[1].split("&")[0]
         if refusals[code]:
             refusals[code] -= 1
@@ -191,7 +211,7 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
     histories = []
     for task in dag.tasks:
         task.retry_delay = task.max_retry_delay = datetime.timedelta(0)
-        if task.task_id.startswith("fetch_") or task.task_id == "chapter_99":
+        if task.task_id.startswith("fetch_") or task.task_id in ("chapter_99", "totals"):
             task.op_kwargs = dict(task.op_kwargs, pause=0)
     # The dbt step is tested in test_history.py; here it only has to come last.
     dag.get_task("history").python_callable = lambda: histories.append("ran")
@@ -203,8 +223,13 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
                      # The Spark job reads the repository's data/, never a TRADE_DATA_DIR copy, so it steps aside.
                      "shares": ("skipped", 1), "chapter_99": ("success", 2), "report": ("success", 1),
                      # So does the Census task, and the history runs all the same.
-                     "census_hts10": ("skipped", 1)}
-    assert len(calls) == 11 and histories == ["ran"]
+                     "census_hts10": ("skipped", 1), "totals": ("success", 1), "census_totals": ("skipped", 1),
+                     "reconcile": ("skipped", 1)}
+    assert len(calls) == 12 and histories == ["ran"]
+    # Of the five areas in the answer, the copy's partner list names Canada; code 0 is the world.
+    assert rows(data / "comtrade" / "totals.csv") == [
+        {"partner": "CAN", "partner_code": "124", "year": "2023", "cif_usd": "429604898391", "fob_usd": "419506270922"},
+        {"partner": "WLD", "partner_code": "0", "year": "2023", "cif_usd": "3168471121076", "fob_usd": "3080052528515"}]
     assert rows(data / "comtrade" / "chapter99.csv") == [
         {"partner": "CAN", "partner_code": "124", "year": "2023", "chapter99_usd": "6702042016", "reason": ""}]
     # From tests/data/comtrade_answer.json: 797 purebred breeding horses (unit code 5, a count) weighing
@@ -223,4 +248,4 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
     assert rows(data / "comtrade" / "coverage_report.csv") == [
         {"rank": "", "partner": "CAN", "year": "2023", "codes": "2", "comtrade_usd": "12100096", "imf_usd": "",
          "share": "", "chapter99_usd": "6702042016", "chapter99_share_of_gap": "", "share_with_chapter99": "",
-         "flagged": "", "note": "the IMF has no figure for 2023"}]
+         "flagged": "", "reason": "", "reason_usd": "", "unexplained_usd": "", "note": "the IMF has no figure for 2023"}]

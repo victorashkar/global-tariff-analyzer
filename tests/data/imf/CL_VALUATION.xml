@@ -1,0 +1,126 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<mes:Structure xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:str="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure" xmlns:com="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xml="http://www.w3.org/XML/1998/namespace" xsi:schemaLocation="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message ../../schemas/SDMXMessage.xsd">
+  <mes:Header>
+    <mes:ID>IDREF4409</mes:ID>
+    <mes:Test>false</mes:Test>
+    <mes:Prepared>2026-12-13T21:59:05.533070760Z</mes:Prepared>
+    <mes:Sender id="IMF"/>
+  </mes:Header>
+  <mes:Structures>
+    <str:Codelists>
+      <str:Codelist urn="urn:sdmx:org.sdmx.infomodel.codelist.Codelist=IMF:CL_VALUATION(2.4.1)" agencyID="IMF" id="CL_VALUATION" version="2.4.1" isFinal="true" isExternalReference="false" isPartial="false">
+        <com:Annotations>
+          <com:Annotation id="origin"/>
+          <com:Annotation id="isFinal"/>
+          <com:Annotation id="lastUpdatedAt"/>
+        </com:Annotations>
+        <com:Name xml:lang="en">Valuation</com:Name>
+        <com:Description xml:lang="en">This codelist defines refers to the rules and conventions used for recording monetary flows and stocks in macroeconomic statistics. Standard national accounts valuations include the basic price (what the seller receives) and the purchaser's price (what the purchaser pays). The purchaser's price is the basic price, plus taxes less subsidies on products, plus invoiced transportation and insurance services, plus distribution margin. International trade in goods considers the free on board (fob) price and cost-insurance-freight price, among others. Other valuation types include prices used in financial markets (e.g., buy and sell prices).</com:Description>
+        <str:Code id="NV" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).NV">
+          <com:Name xml:lang="en">Nominal value</com:Name>
+          <com:Description xml:lang="en">Outstanding amount that at any moment in time the debtor owes to the creditor. It reflects the funds originally advanced, plus any subsequent advances, plus interest that has accrued, less any repayments (2016 MFSMCG definition).</com:Description>
+        </str:Code>
+        <str:Code id="MV" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).MV">
+          <com:Name xml:lang="en">Market value</com:Name>
+          <com:Description xml:lang="en">The price at which an asset would change hands if it sold on the open market. Market prices for transactions are defined as amounts of money that willing buyers pay to acquire something from willing sellers; the exchanges are made between independent parties and on the basis of commercial considerations only, sometimes called “at arm’s length.”</com:Description>
+        </str:Code>
+        <str:Code id="FV" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).FV">
+          <com:Name xml:lang="en">Face value</com:Name>
+          <com:Description xml:lang="en">The amount of principal to be repaid (for example, the redemption amount of a bond). Sometimes called initial contractual value, for loans, the face value is the original amount of the loan as stated in the loan contract. If the loan is not fully disbursed, then the face value will include future disbursements, just as the face value of a zero-coupon bond includes interest that has not yet accrued.</com:Description>
+        </str:Code>
+        <str:Code id="BV" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).BV">
+          <com:Name xml:lang="en">Book value</com:Name>
+          <com:Description xml:lang="en">Valuation used in business accounts, generally referring to the value recorded in the enterprise records. Book values may have different meanings because their values are influenced by the timing of acquisition, company takeovers, frequency of revaluations and tax and other regulations.</com:Description>
+        </str:Code>
+        <str:Code id="IV" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).IV">
+          <com:Name xml:lang="en">Fair value</com:Name>
+          <com:Description xml:lang="en">Valuation that reflects the market-equivalent value of an asset or liability. It is defined as the price at which an asset could be exchanged, or a liability settled, between knowledgeable, willing parties in an arm's-length transaction.</com:Description>
+        </str:Code>
+        <str:Code id="F" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).F">
+          <com:Name xml:lang="en">Factor cost</com:Name>
+          <com:Description xml:lang="en">Gross value added at factor cost is derived by subtracting "other taxes, less subsidies, on production" from gross value added at basic prices.</com:Description>
+        </str:Code>
+        <str:Code id="CIF" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).CIF">
+          <com:Name xml:lang="en">Cost insurance freight (CIF)</com:Name>
+          <com:Description xml:lang="en">The c.i.f. price (i.e. cost, insurance and freight price) is the price of a good delivered at the frontier of the importing country, including any insurance and freight charges incurred to that point, or the price of a service delivered to a resident, before the payment of any import duties or other taxes on imports or trade and transport margins within the country.</com:Description>
+        </str:Code>
+        <str:Code id="FOB" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).FOB">
+          <com:Name xml:lang="en">Free on board (FOB)</com:Name>
+          <com:Description xml:lang="en">The f.o.b. price (free on board price) of exports and imports of goods is the market value of the goods at the point of uniform valuation, (the customs frontier of the economy from which they are exported).  It is equal to the c.i.f. price less the costs of transportation and insurance charges, between the customs frontier of the exporting (importing) country and that of the importing (exporting) country.</com:Description>
+        </str:Code>
+        <str:Code id="FRFV" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).FRFV">
+          <com:Name xml:lang="en">Fixed rate, face value</com:Name>
+          <com:Description xml:lang="en">A debt instrument with a fixed interest rate and valued at its face value (the amount to be repaid).</com:Description>
+        </str:Code>
+        <str:Code id="FRNV" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).FRNV">
+          <com:Name xml:lang="en">Fixed rate, nominal value</com:Name>
+          <com:Description xml:lang="en">A debt instrument with a fixed interest rate and valued at its nominal value (the original issue price).</com:Description>
+        </str:Code>
+        <str:Code id="VRFV" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).VRFV">
+          <com:Name xml:lang="en">Variable rate, face value</com:Name>
+          <com:Description xml:lang="en">A debt instrument with a variable interest rate and valued at its face value.</com:Description>
+        </str:Code>
+        <str:Code id="VRNV" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).VRNV">
+          <com:Name xml:lang="en">Variable rate, nominal value</com:Name>
+          <com:Description xml:lang="en">A debt instrument with a variable interest rate and valued at its nominal value.</com:Description>
+        </str:Code>
+        <str:Code id="CAB" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).CAB">
+          <com:Name xml:lang="en">Cash basis</com:Name>
+          <com:Description xml:lang="en">Recording of flows at the time the cash is received or disbursed.</com:Description>
+        </str:Code>
+        <str:Code id="O" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).O">
+          <com:Name xml:lang="en">Previous year's replacement costs</com:Name>
+          <com:Description xml:lang="en">The cost to replace an asset in the previous year, used for valuation purposes.</com:Description>
+        </str:Code>
+        <str:Code id="U" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).U">
+          <com:Name xml:lang="en">Current replacement cost</com:Name>
+          <com:Description xml:lang="en">Valuation method also known as current cost accounting, representing the cost to replace an asset at current prices.</com:Description>
+        </str:Code>
+        <str:Code id="GMP" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).GMP">
+          <com:Name xml:lang="en">Gold at market price</com:Name>
+          <com:Description xml:lang="en">Gold at market price</com:Description>
+        </str:Code>
+        <str:Code id="NATV" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).NATV">
+          <com:Name xml:lang="en">National valuation</com:Name>
+          <com:Description xml:lang="en">National valuation</com:Description>
+        </str:Code>
+        <str:Code id="OGP" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).OGP">
+          <com:Name xml:lang="en">Official gold price</com:Name>
+          <com:Description xml:lang="en">Official gold price</com:Description>
+        </str:Code>
+        <str:Code id="ACB" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).ACB">
+          <com:Name xml:lang="en">Accrual basis</com:Name>
+          <com:Description xml:lang="en">Recording of flows and changes in positions at the time economic value is created, transformed, exchanged, transferred or extinguished (which is not necessarily when cash or its equivalent is received or paid).</com:Description>
+        </str:Code>
+        <str:Code id="T" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).T">
+          <com:Name xml:lang="en">Net market to market value</com:Name>
+          <com:Description xml:lang="en">Net mark-to-market value is the current value of an asset or portfolio after accounting for gains and losses based on market prices.</com:Description>
+        </str:Code>
+        <str:Code id="_Z" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1)._Z">
+          <com:Name xml:lang="en">Not Applicable</com:Name>
+          <com:Description xml:lang="en">Not Applicable</com:Description>
+        </str:Code>
+        <str:Code id="_U" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1)._U">
+          <com:Name xml:lang="en">Not Available</com:Name>
+          <com:Description xml:lang="en">Not Available</com:Description>
+        </str:Code>
+        <str:Code id="MR" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).MR">
+          <com:Name xml:lang="en">Market rate</com:Name>
+          <com:Description xml:lang="en">Market rate is the prevailing interest rate or price at which financial instruments, goods, or services are traded in the open market based on supply and demand</com:Description>
+        </str:Code>
+        <str:Code id="CB" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).CB">
+          <com:Name xml:lang="en">Commitments Basis</com:Name>
+          <com:Description xml:lang="en">In the commitments basis of recording, flows are recorded when an institutional unit has committed itself to a transaction.</com:Description>
+        </str:Code>
+        <str:Code id="DP" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).DP">
+          <com:Name xml:lang="en">Due-for-Payments Basis</com:Name>
+          <com:Description xml:lang="en">In the due-for-payment basis of recording, flows that give rise to cash payments are recorded at the latest times they can be paid without incurring additional charges or penalties or, if sooner, when the cash payment is made.</com:Description>
+        </str:Code>
+        <str:Code id="MX" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=IMF:CL_VALUATION(2.4.1).MX">
+          <com:Name xml:lang="en">Mixed Basis</com:Name>
+          <com:Description xml:lang="en">Multiple basis of recording.</com:Description>
+        </str:Code>
+      </str:Codelist>
+    </str:Codelists>
+  </mes:Structures>
+</mes:Structure>

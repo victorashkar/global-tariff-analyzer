@@ -149,7 +149,8 @@ def test_every_fact_row_joins_to_its_dimensions(built):
         ("rates", "refresh_date"): 0, ("list_coverage", "rate_key"): 0, ("list_coverage", "partner_iso3"): 0,
         ("list_coverage", "product_group"): 0, ("usmca_claims", "partner_iso3"): 0,
         ("usmca_claims", "product_group"): 0, ("list_triples", "partner_iso3"): 0,
-        ("list_triples", "product_group"): 0, ("list_sets", "partner_iso3"): 0, ("list_sets", "product_group"): 0}
+        ("list_triples", "product_group"): 0, ("list_sets", "partner_iso3"): 0, ("list_sets", "product_group"): 0,
+        ("reconciliation", "partner_iso3"): 0}
 
 
 def test_the_list_dimension_reads_back_from_the_extract_with_each_new_list(built):
@@ -291,7 +292,7 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
     sources = root.findall("datasources/datasource")
     assert [d.get("name") for d in sources] == ["federated.tariff_history", "federated.list_coverage",
                                                 "federated.usmca_claims", "federated.list_triples",
-                                                "federated.list_sets"]
+                                                "federated.list_sets", "federated.reconciliation"]
     fields, used_tables = {}, set()
     for datasource in sources:
         connection = datasource.find("connection/named-connections/named-connection/connection")
@@ -315,7 +316,7 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
             if column.find("calculation") is not None:
                 assert set(bracketed(column.find("calculation").get("formula"))) <= mapped, name
         fields[datasource.get("name")] = mapped | calculated
-    # Between them the five data sources read every table of the extract.
+    # Between them the six data sources read every table of the extract.
     assert sorted(used_tables) == sorted(columns)
     # The sheets: every field on a shelf, in a filter, an encoding or a column instance is one of those.
     sheets = root.findall("worksheets/worksheet")
@@ -323,7 +324,8 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
                                                "Headings added or ended per refresh",
                                                "Share of trade on each product list", "USMCA claimed share by month",
                                                "Trade on all three of three product lists",
-                                               "Trade in each exclusive part of a set of lists"]
+                                               "Trade in each exclusive part of a set of lists",
+                                               "From the IMF figure to the Comtrade codes"]
     for sheet in sheets:
         used = [i.get("column") for i in sheet.iter("column-instance")]
         used += [c.get("name") for c in sheet.iter("column") if c.get("name")]
@@ -513,3 +515,42 @@ def test_the_list_set_sheet_shows_the_dollars_of_each_part_by_set_and_country():
     again = source.find("column[@name='[Calculation_counted_again]']/calculation").get("formula")
     assert again == "SUM(([part_lists] - 1) * [part_usd])"      # a part on k lists is counted k - 1 times too many
 
+
+
+def test_the_reconciliation_fact_reads_back_as_the_stored_mart(built):
+    """The extract's reconciliation holds comtrade_imf_reconciliation row for row, read back with the Hyper API and
+    set against data/comtrade/comtrade_imf_reconciliation.csv (which the same build writes); each partner's
+    steps run from its IMF figure to its codes."""
+    facts = built["tables"]["reconciliation"]
+    stored = read_csv(DATA / "comtrade" / "comtrade_imf_reconciliation.csv")
+    assert len(facts) == len(stored) == built["counts"]["reconciliation"] == 7 * 203
+    for fact, row in zip(facts, stored):
+        assert (fact["partner_iso3"], fact["step"], fact["bridge"], fact["usd"], fact["start_usd"], fact["end_usd"],
+                fact["is_reason"]) == (row["partner"], int(row["step"]), row["bridge"], int(row["usd"]),
+                                       int(row["start_usd"]), int(row["end_usd"]), row["is_reason"] == "true")
+    first = {f["partner_iso3"]: f for f in facts if f["step"] == 1}
+    last = {f["partner_iso3"]: f for f in facts if f["step"] == 7}
+    assert all(first[p]["start_usd"] == first[p]["imf_usd"] and last[p]["end_usd"] == last[p]["codes_usd"]
+               for p in first)
+    # Fiji (by hand in docs/HOW_IT_WORKS.md): $259,519,979 at the IMF, plus $99,478,650 of freight and insurance.
+    fiji = {f["bridge"]: f for f in facts if f["partner_iso3"] == "FJI"}
+    assert (fiji["valuation_basis"]["start_usd"], fiji["valuation_basis"]["usd"], fiji["valuation_basis"]["end_usd"]) \
+        == (259299981, 99478650, 358778631) and fiji["valuation_basis"]["is_reason"]
+
+
+def test_the_waterfall_sheet_draws_one_partner_a_page_from_each_steps_end_back_to_its_start():
+    root = ElementTree.parse(str(WORKBOOK)).getroot()
+    sheet = next(s for s in root.findall("worksheets/worksheet")
+                 if s.get("name") == "From the IMF figure to the Comtrade codes")
+    assert sheet.find(".//mark").get("class") == "GanttBar"
+    assert sheet.find("table/cols").text == "[federated.reconciliation].[sum:end_usd:qk]"
+    assert sheet.find("table/rows").text == \
+        "([federated.reconciliation].[none:step:ok] / [federated.reconciliation].[none:label:nk])"
+    assert sheet.find("table/pages/column").text == "[federated.reconciliation].[none:country_name:nk]"
+    assert sheet.find(".//encodings/size").get("column") == \
+        "[federated.reconciliation].[usr:Calculation_bar_size:qk]"
+    assert sheet.find(".//encodings/color").get("column") == "[federated.reconciliation].[none:is_reason:nk]"
+    source = next(d for d in root.findall("datasources/datasource") if d.get("name") == "federated.reconciliation")
+    # A Gantt bar starts at its position (where the step ends) and runs by its size: minus the bridge reaches back
+    # to where the step started.
+    assert source.find("column[@name='[Calculation_bar_size]']/calculation").get("formula") == "-SUM([usd])"

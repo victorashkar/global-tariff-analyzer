@@ -149,6 +149,10 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | USMCA product-specific rules of origin (Annex 4-B, 1,037 rules), the exceptions to de minimis (Annex 4-A), the table of Party-specific tariff items (Annex 4-B Section C, 140 items) and Articles 4.11 and 4.12 | USTR, USMCA Chapter 4 PDF | `data/usmca/chapter4_annexes.txt`, `data/usmca/annex_4b_section_c.txt`, `data/usmca/articles_4_11_4_12.txt` |
 | US imports by 6-digit code from 233 partners (217 with trade), the 40 largest among them, 2023 (154,337 codes), each partner's chapter 99 total, and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
 | Each partner's chapter 99 ("commodities not specified") from Comtrade, and its codes against the IMF's total: the part of the gap chapter 99 explains, flagged beyond 5% with the reason | the DAG's `chapter_99` and `report` tasks | `data/comtrade/chapter99.csv`, `data/comtrade/coverage_report.csv` |
+| Each partner's US imports over all goods in 2023 at CIF and at FOB (one call for every partner) | UN Comtrade | `data/comtrade/totals.csv` |
+| Each country's US imports in 2023 and 2025 as general imports and imports for consumption, each at customs value, charges and CIF, with the general imports of HTS chapters 98 and 99 | US Census Bureau, December IMDB files | `data/census/country_totals.csv` |
+| What the IMF says about its US series (valuation, overlap, derivation) and Census's definitions of customs value, CIF, general imports, imports for consumption, country of origin, annual revisions and low-value estimates | IMF IMTS data message and codelists; Census Guide to Foreign Trade Statistics | `data/imf/notes.json` |
+| From each partner's IMF figure to its Comtrade codes in seven bridges (dbt mart `comtrade_imf_reconciliation`) | computed | `data/comtrade/comtrade_imf_reconciliation.csv` |
 | Antidumping and countervailing orders in force and the HTS numbers of their scopes | ITA AD/CVD case list and ITA notices in the Federal Register | `data/adcvd` |
 | Cash deposit rates of each producer and exporter under those orders (6,703 rows, 857 orders), and the 3,042 companies the appendices of 83 review results list as not examined one by one | ITA's review results and order notices in the Federal Register | `data/adcvd/rate_notices.jsonl` |
 | US tariff actions and proposals since January 2025 | Federal Register API | `data/federal_register` |
@@ -394,17 +398,23 @@ status, number of codes, the note's condition and the headings its goods are not
 `binding_overhang`, and a dbt test holds the fact's latest date to that mart. A fourth fact, `list_triples`, holds the
 mart `list_triple_overlap` of the build (1,616 rows: the seven parts of each set of three lists by partner and group,
 and what a good on all three pays), and a fifth, `list_sets`, the mart `list_set_overlap` (11,059 rows: each exclusive
-part of each set of lists by partner and group, with the rule it pays). `data/tableau/tariff_history.twb`,
-kept in the repository, joins each fact to its dimensions (five data sources) and has seven sheets: overhang by
+part of each set of lists by partner and group, with the rule it pays), and a sixth, `reconciliation`, the mart
+`comtrade_imf_reconciliation` (1,421 rows: each partner's seven bridges from its IMF figure to its Comtrade codes,
+with where each starts and ends). `data/tableau/tariff_history.twb`,
+kept in the repository, joins each fact to its dimensions (six data sources) and has eight sheets: overhang by
 country and group, applied against bound over time, headings added or ended per refresh, the share of each
 partner's imports on each product list in force, Canada's and Mexico's USMCA claimed share by month (summed
 claimed dollars over summed imports, whole trade), and the share of each partner's imports on all three lists of
 each set of three, by set and country (dollars on all three over dollars imported), and the dollars in each exclusive
-part of a set of lists, by set and country. The What changed page links to both files.
+part of a set of lists, by set and country, and a waterfall from the IMF figure to the Comtrade codes, one partner a
+page (Gantt bars that end where each step ends and reach back by the bridge's dollars, the reason in its own
+colour). The What changed page links to both files.
 `tests/test_tableau.py` reads the extract back with the Hyper API and checks its row counts against
 `data/history/*.csv`, that every row of every fact joins to its dimensions, that the three-list fact read back is the
 mart's newest date row for row with its seven parts adding up to its dollars on any of the three, that the list-set fact is the mart's
-newest date with its parts adding up to its dollars on any list of the set, that the `lists` dimension read back
+newest date with its parts adding up to its dollars on any list of the set, that the reconciliation fact read back is
+`data/comtrade/comtrade_imf_reconciliation.csv` row for row with every partner's steps running from its IMF figure
+to its codes (Fiji's valuation step from $259,299,981 by $99,478,650 to $358,778,631), that the `lists` dimension read back
 holds each of the 31 lists with its code count, condition and stated condition as stored, that the monthly
 claims add up to the stored Census months (Canada 84.4% in December 2025 and 69.4% in October 2026) and to the
 windows kept in `data/history/usmca_claimed_share_recent.csv`, two overhangs worked by hand (Mexico's
@@ -529,7 +539,10 @@ neither: every partner, as before). The fetch tasks run in an Airflow pool, `com
 Airflow image creates before it starts (`airflow pools set comtrade 1 ...`), so no two tasks call the Comtrade
 address at once even across runs; `max_active_tasks=1` stays as a second guard. After `shares`, a `report` task
 writes `data/comtrade/coverage_report.csv`: each partner's codes added up and divided by the IMF's figure for US
-imports from it in 2023, flagged when they differ by more than 5%.
+imports from it in 2023, flagged when they differ by more than 5%. Before it, `totals` asks Comtrade once for every
+partner's total at CIF and FOB, `census_totals` reads Census's totals by country on every basis, and `reconcile`
+builds the dbt mart `comtrade_imf_reconciliation` with its tests, so that the report gives each flagged partner's
+reason in dollars (below).
 
 The setup is two images. The app image runs `python -m tariffatlas` as a user that is
 not root, with the pinned `requirements.txt` and a read-only copy of `data/`. The Airflow image adds
@@ -616,7 +629,17 @@ chapter 99 figure in `data/comtrade/chapter99.csv`. In `coverage_report.csv`, 42
 short of the IMF total; chapter 99 closes the gap of 34 of them, among them the seven of the 40 largest (Singapore:
 $34.01 billion of codes plus $6.70 billion of chapter 99 is 100.9% of the IMF's $40.34 billion). The 57 partners
 still flagged are all above the IMF total with chapter 99, none below, so no partner's download is short; for those,
-Comtrade and the IMF count differently (the note of each row says which case it is). The 63 new partners with trade
+Comtrade and the IMF count differently (the note of each row says which case it is). Why, partner by partner, is
+the dbt mart `comtrade_imf_reconciliation`: seven bridges in whole dollars from the IMF figure to the codes
+(partner attribution, revision vintage, valuation basis, HTS chapter 98, the HTS 9999.95 low-value estimate, the
+rest of Comtrade's chapter 99, unexplained remainder), held by a dbt test to add up exactly for each of 203 partners.
+Every value Comtrade publishes for US imports is CIF (freight and insurance to the US port included) and the IMF's
+US figure is the customs value, so for 56 of the 57 the reason is valuation basis (Fiji, 138.2%: $99,478,650 of
+freight and insurance on $259,299,981 of goods), and for Serbia partner attribution (Comtrade's Serbia takes in
+Kosovo, $102,535,262). Each has an unexplained remainder of $0; only Canada, not flagged, has one ($81,700,422).
+`coverage_report.csv` gives the reason, its dollars and the remainder in `reason`, `reason_usd`, `unexplained_usd`
+and the note. Panama and Fiji are worked by hand in `docs/HOW_IT_WORKS.md` and in
+`tests/test_comtrade_reconciliation.py`. The 63 new partners with trade
 join the every-origin scenario on their own WITS groups, and Estonia and Cyprus, named by the EU's heading, on their
 own covered shares (86 partners, was 84); no partner with trade lacks a WITS table except Taiwan.
 **The event study with Airflow (`airflow/dags/refresh_markets.py`).** The markets refresh has a DAG of its own in
