@@ -1,7 +1,9 @@
 """US imports by 6-digit code for every partner, as an Airflow DAG.
 
     fetch_<ISO3> (one task per partner, largest US imports first) -> merge -> manifest -> history -> shares -> report
-                                                                       merge -> chapter_99 ------------------> report
+                                                                       merge -> chapter_99 ----> reconcile -> report
+                                                                       merge -> totals --------> reconcile
+    census_totals ----------------------------------------------------------------------> reconcile
     census_hts10 ----------------------------------------------------------------------> history
 
 Why one task per partner: the Comtrade preview has no key and throttles hard (HTTP 429, then 403 for some
@@ -35,6 +37,15 @@ first, in the same pool and answer cache as the fetch tasks and with their retri
 file data/comtrade/chapter99.csv is written with what came in so far) and the retry asks only from the refused
 partner on. `report` runs once both branches are done, whatever happened to them (trigger rule all_done): it
 reads only stored files, and a partner without a chapter 99 figure is flagged on its codes alone, with a note.
+
+`totals` asks Comtrade once for every partner's total over all goods at CIF and at FOB (data/comtrade/totals.csv),
+in the same pool and with the same retries. `census_totals` reads each country's 2023 and 2025 totals on every
+basis from Census's December files (data/census/country_totals.csv; steps aside for a TRADE_DATA_DIR copy, like
+census_hts10). `reconcile` then builds the dbt mart comtrade_imf_reconciliation with its tests and writes it to
+data/comtrade/comtrade_imf_reconciliation.csv: seven bridges from each partner's IMF total to its Comtrade codes,
+so that `report` can give a flagged partner's reason in dollars instead of saying only that the two differ. It
+runs whatever happened to its three inputs (trigger rule all_done) and steps aside when a file it reads is not
+stored; the report then says that no reconciliation is stored.
 
 Order: each fetch task's priority_weight is its partner's place in the IMF's US imports of 2025
 (data/imf/us_imports.csv), largest first, so a run stopped midway has already fetched the partners that matter
@@ -132,6 +143,33 @@ def chapter_99(ti, pause=trade_refresh.PAUSE):
     return {"partners": len(rows), "missing": [r["partner"] for r in rows if r["chapter99_usd"] == ""]}
 
 
+def totals(pause=trade_refresh.PAUSE):
+    """Every partner's total over all goods at CIF and at FOB, one call. Refused fails the try, and Airflow retries."""
+    rows = trade_refresh.fetch_totals(DATA, cache=CACHE, pause=pause)
+    return {"partners": len(rows)}
+
+
+def census_totals():
+    """Each country's 2023 and 2025 imports on every basis from Census's December files (scripts/refresh.py)."""
+    if DATA.resolve() != (ROOT / "data").resolve():
+        raise AirflowSkipException("the Census file is written to %s, not TRADE_DATA_DIR" % (ROOT / "data"))
+    import refresh
+    return {"rows": len(refresh.refresh_census_totals())}
+
+
+# The stored files the reconciliation reads, besides the codes.
+RECONCILE_INPUTS = ("imf/us_imports.csv", "comtrade/chapter99.csv", "comtrade/totals.csv", "census/country_totals.csv")
+
+
+def reconcile():
+    """The dbt mart comtrade_imf_reconciliation, built and tested, written for the report."""
+    missing = [name for name in RECONCILE_INPUTS if not (DATA / name).exists()]
+    if missing:
+        raise AirflowSkipException("not stored: %s" % ", ".join(missing))
+    import warehouse
+    return warehouse.reconcile(data_dir=DATA)
+
+
 def report():
     rows = trade_refresh.coverage_report(DATA)
     return {"partners": len(rows), "flagged": [r["partner"] for r in rows if r["flagged"] == "yes"]}
@@ -187,7 +225,23 @@ with DAG(
     )
     # After the Spark jobs and chapter 99, whatever happened to them (skipped for a TRADE_DATA_DIR copy, or
     # chapter 99 refused to the end): it reads only stored files and says in its notes what was missing.
+    whole = PythonOperator(
+        task_id="totals",
+        python_callable=totals,
+        op_kwargs={"pause": SETTINGS["pause"]},
+        retries=SETTINGS["retries"],
+        retry_delay=datetime.timedelta(seconds=SETTINGS["retry_delay"]),
+        retry_exponential_backoff=True,
+        max_retry_delay=datetime.timedelta(seconds=SETTINGS["max_retry_delay"]),
+        pool=POOL,
+    )
+    census_whole = PythonOperator(task_id="census_totals", python_callable=census_totals, priority_weight=0,
+                                  weight_rule="absolute")
+    # After chapter 99, the totals and the Census totals, whatever happened to them: what is stored is reconciled.
+    bridged = PythonOperator(task_id="reconcile", python_callable=reconcile, trigger_rule="all_done")
     checked = PythonOperator(task_id="report", python_callable=report, trigger_rule="all_done")
     fetches >> merged >> recorded >> dated >> spark >> checked
-    merged >> unspecified >> checked
+    merged >> unspecified >> bridged >> checked
+    merged >> whole >> bridged
+    census_whole >> bridged
     census_lines >> dated

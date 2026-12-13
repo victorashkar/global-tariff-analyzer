@@ -258,10 +258,12 @@ def test_the_coverage_report_sets_each_partners_codes_against_its_imf_total(tmp_
     assert [{k: str(v) for k, v in r.items()} for r in report] == rows(data / "comtrade" / "coverage_report.csv") == [
         {"rank": "2", "partner": "CAN", "year": "2023", "codes": "4581", "comtrade_usd": "409556773847",
          "imf_usd": "421096201172", "share": "0.9726", "chapter99_usd": "", "chapter99_share_of_gap": "",
-         "share_with_chapter99": "", "flagged": "no", "note": "no chapter 99 figure; flagged on the codes alone"},
+         "share_with_chapter99": "", "flagged": "no", "reason": "", "reason_usd": "", "unexplained_usd": "",
+         "note": "no chapter 99 figure; flagged on the codes alone"},
         {"rank": "6", "partner": "DEU", "year": "2023", "codes": "4215", "comtrade_usd": "152742297716",
          "imf_usd": "159720263738", "share": "0.9563", "chapter99_usd": "", "chapter99_share_of_gap": "",
-         "share_with_chapter99": "", "flagged": "no", "note": "no chapter 99 figure; flagged on the codes alone"}]
+         "share_with_chapter99": "", "flagged": "no", "reason": "", "reason_usd": "", "unexplained_usd": "",
+         "note": "no chapter 99 figure; flagged on the codes alone"}]
     tighter = trade_refresh.coverage_report(data, tolerance=0.03)
     assert [(r["partner"], r["flagged"]) for r in tighter] == [("CAN", "no"), ("DEU", "yes")]
 
@@ -299,7 +301,8 @@ def test_chapter_99_explains_part_of_each_gap_and_only_the_rest_is_flagged(tmp_p
                               "9.00% below the IMF total after chapter 99: part of the trade is unexplained"),
                       "CCC": ("1.0400", "5", "", "1.0450", "no", "the codes already reach the IMF total"),
                       "DDD": ("0.9000", "300", "1.0000", "1.2000", "yes",
-                              "20.00% above the IMF total with chapter 99: nothing is missing; Comtrade and the IMF differ")}
+                              "20.00% above the IMF total with chapter 99: nothing is missing; no reconciliation is stored "
+                              "to say why Comtrade counts more")}
 
 
 def test_a_refusal_stops_the_chapter_99_loop_and_the_retry_asks_from_the_refused_partner_on(data, tmp_path,
