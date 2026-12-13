@@ -18,6 +18,9 @@
     python scripts/refresh.py census_units the value and quantities (with their units) of US imports of every
                                            10-digit line under a subheading with a rate per unit, from every
                                            country, all of 2025, from the December Census file (same cache)
+    python scripts/refresh.py census_hts10 the value of US imports from every country by 10-digit line in chapters
+                                           44, 87 and 94 (where the passenger-vehicle and wood lists name their
+                                           codes), and the same lines by 6-digit code, all of 2025, same file
     python scripts/refresh.py adcvd        Commerce's AD/CVD orders in force and the HTS codes of their scopes
     python scripts/refresh.py rates        each producer's and exporter's deposit rate under those orders, from the
                                            final results of the latest reviews and the order notices (slow)
@@ -388,10 +391,7 @@ def refresh_census_units():
     archive = census.fetch(census.UNITS_YEAR, census.UNITS_MONTH, CACHE / "census")
     subheadings = {code[:8] for code, rate in Store().book.rate_lines()
                    if rate.strip() != "Free" and not re.match(AD_VALOREM, rate.strip())}
-    names = {r["name"].upper(): r["iso3"] for r in read_csv(DATA / "countries.csv")}
-    for r in read_csv(DATA / "comtrade" / "partner_codes.csv"):
-        names.setdefault(r["comtrade_name"].upper(), r["iso3"])
-    countries_by_code = census.country_codes(census.zipped_lines(archive, census.COUNTRIES), names)
+    countries_by_code = census_countries(archive)
     units = census.concordance(census.zipped_lines(archive, census.CONCORD))
     rows = census.unit_lines(census.detail_lines(archive), units, countries_by_code, subheadings)
     path = DATA / "census" / "imports_hts10_units.csv"
@@ -405,6 +405,41 @@ def refresh_census_units():
            licence="US government work")
     print("  census_units: %d rows, %d partners, %d subheadings asked for" % (
         len(rows), len({r["partner"] for r in rows}), len(subheadings)))
+
+
+def census_countries(archive):
+    """{Census country code: ISO3} of one monthly zip's COUNTRY.TXT, by the names of data/countries.csv and of
+    Comtrade's partner list."""
+    names = {r["name"].upper(): r["iso3"] for r in read_csv(DATA / "countries.csv")}
+    for r in read_csv(DATA / "comtrade" / "partner_codes.csv"):
+        names.setdefault(r["comtrade_name"].upper(), r["iso3"])
+    return census.country_codes(census.zipped_lines(archive, census.COUNTRIES), names)
+
+
+def refresh_census_hts10(cache=None, data=None):
+    """US imports for consumption in 2025 (the December file's year to date) from every country by 10-digit line
+    of chapters 44, 87 and 94, and the same lines by 6-digit code: what the dbt models stg_census_hts10,
+    int_vehicles_wood_lines and vehicles_wood_off_lists read to take passenger vehicles and wood products out of the
+    country-wide scenarios. On Snowflake the 10-digit file is appended to RAW.CENSUS_HTS10 by one COPY INTO
+    (dbt run-operation load_census_hts10)."""
+    cache, data = Path(cache or CACHE / "census"), Path(data or DATA)
+    archive = census.fetch(census.LISTS_YEAR, census.LISTS_MONTH, cache)
+    countries_by_code = census_countries(archive)
+    lines, totals = census.chapter_lines(census.detail_lines(archive), countries_by_code)
+    folder = data / "census"
+    write_csv(folder / census.HTS10_FILE, lines, census.HTS10_FIELDNAMES)
+    write_csv(folder / census.HS6_FILE, totals, census.HS6_FIELDNAMES)
+    record("census_hts10", source="US Census Bureau, U.S. Imports of Merchandise (IMDB), imports for consumption "
+                                  "by country and 10-digit HTS number, chapters 44, 87 and 94, and the same lines "
+                                  "by 6-digit code",
+           url=census.PAGE, files=["data/census/" + census.HTS10_FILE, "data/census/" + census.HS6_FILE],
+           records=len(lines), hs6_records=len(totals), chapters=list(census.LIST_CHAPTERS),
+           year=census.LISTS_YEAR, months="%d-01 to %d-12" % (census.LISTS_YEAR, census.LISTS_YEAR),
+           monthly_files=[census.monthly_url(census.LISTS_YEAR, census.LISTS_MONTH)], layout=census.LAYOUT,
+           countries=len({r["partner"] for r in lines}), licence="US government work")
+    print("  census_hts10: %d lines, %d six-digit totals, %d partners" % (
+        len(lines), len(totals), len({r["partner"] for r in lines})))
+    return len(lines)
 
 
 def refresh_adcvd(log=print):
@@ -625,10 +660,11 @@ def refresh_history():
 
 # Datasets whose refresh records the history afterwards. comtrade, notes and census have no snapshot, but the marts
 # scenario_list_coverage and usmca_claimed_share are built from them and kept with their date.
-SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes", "census"}
+SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes", "census", "census_hts10"}
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
-         "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "census_units": refresh_census_units, "adcvd": refresh_adcvd,
+         "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "census_units": refresh_census_units,
+         "census_hts10": refresh_census_hts10, "adcvd": refresh_adcvd,
          "rates": refresh_deposit_rates, "usmca": refresh_usmca,
          "fedreg": refresh_fedreg, "fedreg_texts": refresh_fedreg_texts, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "placebo": refresh_placebo, "history": refresh_history, "tableau": refresh_history}
