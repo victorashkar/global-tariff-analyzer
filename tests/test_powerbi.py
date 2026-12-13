@@ -84,7 +84,7 @@ def test_the_model_lists_every_table_and_parameter_it_defines(model):
     assert sorted(name for kind, name in model.refs if kind == "table") == sorted(model.tables)
     assert sorted(name for kind, name in model.refs if kind == "expression") == sorted(model.expressions)
     assert set(model.tables) == {"tableau_rates", "tableau_countries", "tableau_product_groups", "tableau_refreshes",
-                                 "tableau_lists", "powerbi_dates", "scenario_list_coverage", "list_pair_overlap", "Scenario duty",
+                                 "tableau_lists", "powerbi_dates", "scenario_list_coverage", "list_pair_overlap", "list_triple_overlap", "Scenario duty",
                                  "Compare from", "Column 1 rate", "tableau_usmca_claims", "usmca_claimed_share_recent"}
     assert model.properties["model"].get("discourageImplicitMeasures") is True
 
@@ -114,7 +114,7 @@ def test_a_measure_name_is_not_also_a_column_name(model):
 
 def test_each_imported_table_reads_a_csv_whose_header_is_its_columns_in_order(model):
     imported = [t for t in model.tables.values() if next(iter(t.partitions.values()))["kind"] == "m"]
-    assert len(imported) == 10
+    assert len(imported) == 11
     for table in imported:
         path = csv_file(table)
         assert path is not None and path.exists(), table.name
@@ -155,7 +155,7 @@ def test_every_relationship_is_many_to_one_on_a_key_dbt_tests_unique(model):
     models = dbt_models()
     files = {name: read_csv(csv_file(table)) for name, table in model.tables.items() if csv_file(table)}
     active = {}
-    assert len(model.relationships) == 15
+    assert len(model.relationships) == 17
     for name, relationship in model.relationships.items():
         many_table, many_column = relationship["fromColumn"].split(".")
         one_table, one_column = relationship["toColumn"].split(".")
@@ -280,6 +280,7 @@ def test_each_page_shows_what_the_issue_asks_for():
     assert ("duty_slicer", "Scenario duty", "Scenario duty") in by_page["coverage"] and kinds["duty_slicer"] == "slicer"
     assert ("coverage_matrix", "scenario_list_coverage", "Covered share (%)") in by_page["coverage"]
     assert ("overlap_matrix", "list_pair_overlap", "Overlap share of imports (%)") in by_page["coverage"]
+    assert ("three_lists_card", "list_triple_overlap", "Duty on three lists (points)") in by_page["coverage"]
     assert ("list_slicer", "tableau_lists", "what") in by_page["coverage"] and kinds["list_slicer"] == "slicer"
     assert ("refresh_slicer", "tableau_refreshes", "refreshed_on") in by_page["what_changed"]
     assert ("compare_slicer", "Compare from", "Compare from") in by_page["what_changed"]
@@ -478,6 +479,59 @@ class Rules:
         return sum(values) if values else None
 
 
+class TripleRules:
+    """The three-list measures of list_triple_overlap as Python. picked: the headings picked on the list slicer;
+    with exactly three, the set is theirs in number order (A, B, C), otherwise the one set in view, or None."""
+
+    PARTS = ("a_only_usd", "b_only_usd", "c_only_usd", "ab_only_usd", "ac_only_usd", "bc_only_usd", "abc_usd")
+
+    def __init__(self, rows):
+        self.rows = [dict(r, as_of=day(r["as_of"]), **{k: float(r[k]) for k in self.PARTS + (
+            "imports_usd", "union_usd", "points_a", "points_b", "points_c")}) for r in rows]
+
+    def triple_date(self, end=None):
+        return max((r["as_of"] for r in self.rows if end is None or r["as_of"] <= end), default=None)
+
+    def chosen(self, view, end=None, picked=None):
+        if picked is not None and len(set(picked)) == 3:
+            a, b, c = sorted(set(picked))
+            view = [r for r in view if (r["heading_a"], r["heading_b"], r["heading_c"]) == (a, b, c)]
+        elif len({(r["heading_a"], r["heading_b"], r["heading_c"]) for r in view}) != 1:
+            return None
+        return [r for r in view if r["as_of"] == self.triple_date(end)]
+
+    def all_three_share(self, view, end=None, picked=None):
+        rows = self.chosen(view, end, picked)
+        imports = sum(r["imports_usd"] for r in rows or [])
+        return sum(r["abc_usd"] for r in rows) / imports * 100 if rows and imports else None
+
+    def duty(self, view, end=None, picked=None, column_1=None):
+        """'Duty on three lists (points)': EffA, EffB and EffC as in 'Duty on two lists (points)'; each pair's part
+        by its rule (SWITCH on on_ab, on_ac, on_bc); the part on all three the charged sides' points added, less the
+        smaller of the one_of pair, or the largest of the three when 'not settled'; over the dollars on any."""
+        rows = self.chosen(view, end, picked)
+        union = sum(r["union_usd"] for r in rows or [])
+        if not rows or not union:
+            return None
+        column_1 = Rules.column_1_rate(column_1)
+        total = 0.0
+        for r in rows:
+            eff = {x: Rules.above_column_1(r["points_" + x], r["rate_kind_" + x], column_1) for x in "abc"}
+
+            def pair(x, y):
+                return {"both add": eff[x] + eff[y], "cap, then add": eff[x] + eff[y], "A only": eff[x],
+                        "B only": eff[y]}.get(r["on_" + x + y], max(eff[x], eff[y]))
+            if r["on_all_three"] == "not settled":
+                every = max(eff.values())
+            else:
+                every = sum(eff[x.lower()] for x in "ABC" if x in r["charged"])
+                if r["one_of"]:
+                    every -= min(eff[x.lower()] for x in r["one_of"].split())
+            paid = (eff["a"], eff["b"], eff["c"], pair("a", "b"), pair("a", "c"), pair("b", "c"), every)
+            total += sum(r[part] * points for part, points in zip(self.PARTS, paid))
+        return total / union
+
+
 class ClaimsRules:
     """The USMCA claims measures as Python, on tableau_usmca_claims.csv and usmca_claimed_share_recent.csv. A view
     is the rows left by the filters in view (partner, group); the measures of the windows drop any filter on the
@@ -553,7 +607,8 @@ MEASURES = {
     "Scenario duty on listed trade (USD)": Rules.scenario_usd, "Overlap date": Rules.overlap_date,
     "Column 1 rate (%)": Rules.column_1_rate,
     "Overlap share of imports (%)": Rules.overlap_share, "Overlap share of list A (%)": Rules.overlap_share,
-    "Duty on two lists (points)": Rules.duty_two_lists,
+    "Duty on two lists (points)": Rules.duty_two_lists, "Three lists date": TripleRules.triple_date,
+    "Share on all three lists (%)": TripleRules.all_three_share, "Duty on three lists (points)": TripleRules.duty,
     "Overhang (points)": Rules.overhang, "Headings added": Rules.headings, "Headings ended": Rules.headings,
 }
 
@@ -717,6 +772,62 @@ def test_the_duty_on_two_lists_follows_the_eu_drone_cap(rules, model):
     # list alone, 30 on both.
     zero = (12004546.00 * 15 + 6308189040.78 * 15 + 55084364.10 * 30) / 6375277950.88
     assert rules.duty_two_lists(germany, picked=["9903.94.05", "9903.08.24"]) == pytest.approx(zero, abs=1e-9)
+
+
+@pytest.fixture(scope="module")
+def triples():
+    return TripleRules(read_csv(DATA / "history" / "list_triple_overlap.csv"))
+
+
+def test_the_duty_on_three_lists_matches_the_app_for_every_set_and_group(triples, store, model):
+    """'Duty on three lists (points)', followed in Python, against the app's seven slices (analysis.list_fields with
+    list_triple), for every set of three in the mart that reaches Canada, Mexico, China or Japan, group by group,
+    within 0.01 points. Each group's old rate is the column 1 rate chosen, as the app's scenario charges a partner's
+    rate of kind "total" (Japan's car parts, 9903.94.43) only above it."""
+    dax = model.tables["list_triple_overlap"].measures["Duty on three lists (points)"]["expression"]
+    assert "COUNTROWS ( Picked ) = 3" in dax and "MINX ( FILTER ( Picked, tableau_lists[heading] > HeadingA )" in dax
+    assert 'CONTAINSSTRING ( Charged, "A" )' in dax and '"A B", MIN ( EffA, EffB )' in dax
+    assert "list_triple_overlap[abc_usd] * All" in dax and "SUMX ( Rows, list_triple_overlap[union_usd] )" in dax
+    compared = 0
+    for iso3 in PARTNERS + ("JPN",):
+        rates = {row["group"]: analysis.usable_rate(row)[0] for row in store.table("USA", iso3).products()}
+        sets = sorted({(r["heading_a"], r["heading_b"], r["heading_c"]) for r in triples.rows if r["partner"] == iso3})
+        for headings in sets:
+            first, second, third = (analysis.list_part(store, iso3, h) for h in headings)
+            triple = analysis.list_triple(store, iso3, first, second, third)
+            for group in triple["groups"]:
+                old = rates.get(group)
+                if old is None:
+                    continue
+                app = analysis.list_fields(first, group, old, second, triple)
+                want = sum(share * rate * 100 for share, rate, _ in app["list_slices"]) / app["list_share"]
+                view = Rules.view(triples.rows, partner={iso3}, product_group={group})
+                got = triples.duty(view, picked=[headings[2], headings[0], headings[1]], column_1=old)
+                assert got == pytest.approx(want, abs=CLOSE), (iso3, headings, group)
+                compared += 1
+    assert compared >= 100
+
+
+def test_chinas_metals_on_metals_list_3_and_car_parts_worked_by_hand(triples):
+    """China, Metals, 9903.82.02 (metals, + 50), 9903.88.03 (list 3, + 25) and 9903.94.05 (car parts, + 25), column 1
+    at 0. Car parts are not subject to the metals duty (note 33(f)): a part on metals and car parts only pays 25, and
+    one on all three 25 + 25 = 50, not 100. The seven parts' dollars come from the mart; the points are the rules."""
+    (row,) = [r for r in triples.rows if (r["partner"], r["product_group"], r["heading_a"], r["heading_b"],
+                                          r["heading_c"]) == ("CHN", "Metals", "9903.82.02", "9903.88.03",
+                                                              "9903.94.05") and r["as_of"] == triples.triple_date()]
+    points = {"a_only_usd": 50, "b_only_usd": 25, "c_only_usd": 25, "ab_only_usd": 75, "ac_only_usd": 25,
+              "bc_only_usd": 50, "abc_usd": 50}
+    by_hand = sum(row[part] * p for part, p in points.items()) / row["union_usd"]
+    view = Rules.view(triples.rows, partner={"CHN"}, product_group={"Metals"})
+    got = triples.duty(view, picked=["9903.94.05", "9903.82.02", "9903.88.03"])
+    assert got == pytest.approx(by_hand, abs=1e-9)
+    # Adding the three lists' duties up instead charges the metals 50 again on the goods also on car parts.
+    added = sum(row[part] * p for part, p in dict(points, ac_only_usd=75, abc_usd=100).items()) / row["union_usd"]
+    assert added > got
+    assert triples.all_three_share(view, picked=["9903.82.02", "9903.88.03", "9903.94.05"]) == pytest.approx(
+        row["abc_usd"] / row["imports_usd"] * 100, abs=1e-9)
+    # With not exactly three lists picked and several sets in view, the measures are BLANK.
+    assert triples.duty(view, picked=["9903.82.02", "9903.94.05"]) is None
 
 
 def test_japans_car_parts_pay_their_own_rate_in_the_measures_as_in_the_app(rules, store, model):
@@ -1007,7 +1118,8 @@ def test_the_exported_files_are_the_ones_dbt_rebuilds(rebuilt):
     assert sorted(p.name for p in EXPORTS.glob("*.csv")) == sorted("%s.csv" % m for m in warehouse.POWERBI_TABLES)
     for path in EXPORTS.glob("*.csv"):
         assert (rebuilt / "powerbi" / path.name).read_bytes() == path.read_bytes(), path.name
-    for name in ("scenario_list_coverage.csv", "list_pair_overlap.csv", "usmca_claimed_share_recent.csv"):
+    for name in ("scenario_list_coverage.csv", "list_pair_overlap.csv", "list_triple_overlap.csv",
+                 "usmca_claimed_share_recent.csv"):
         assert (rebuilt / "history" / name).read_bytes() == (DATA / "history" / name).read_bytes(), name
 
 
@@ -1034,6 +1146,7 @@ def test_the_what_changed_page_offers_the_project_with_its_files(browser, client
     assert project <= names and "powerbi/TariffHistory.pbip" in names
     assert {"data/powerbi/tableau_rates.csv", "data/powerbi/powerbi_dates.csv",
             "data/history/scenario_list_coverage.csv", "data/history/list_pair_overlap.csv",
+            "data/history/list_triple_overlap.csv",
             "data/powerbi/tableau_usmca_claims.csv", "data/history/usmca_claimed_share_recent.csv"} <= names
     assert archive.read("data/powerbi/tableau_rates.csv") == (EXPORTS / "tableau_rates.csv").read_bytes()
     # Every file the model reads in CSV mode is in the download, where DataFolder will find it.

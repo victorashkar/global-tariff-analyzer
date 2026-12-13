@@ -1,0 +1,442 @@
+/// Per set of three live list headings that name a good in common, partner and group: the dollars on each of the seven parts the three lists cut the group's imports into, kept by as_of in data/history/ (dbt mart list_triple_overlap).
+table list_triple_overlap
+
+	/// The as_of date of list_triple_overlap the three-list measures read, chosen like 'Overlap date'.
+	measure 'Three lists date' =
+			VAR EndRefresh =
+				IF (
+					ISFILTERED ( tableau_refreshes[refreshed_on] ),
+					MAX ( tableau_refreshes[refreshed_on] ),
+					DATE ( 9999, 12, 31 )
+				)
+			RETURN
+				CALCULATE (
+					MAX ( list_triple_overlap[as_of] ),
+					REMOVEFILTERS ( list_triple_overlap ),
+					list_triple_overlap[as_of] <= EndRefresh
+				)
+		formatString: yyyy-mm-dd
+		displayFolder: Three lists
+
+	/// Dollars on all three lists of one set over the imports in view, in percent, summed before dividing. The set is
+	/// the three lists picked on the list slicer (tableau_lists; in number order A, B, C), or, with not exactly three
+	/// picked, the one heading_a, heading_b and heading_c in view; otherwise BLANK.
+	measure 'Share on all three lists (%)' =
+			VAR AsOf = [Three lists date]
+			VAR Picked = VALUES ( tableau_lists[heading] )
+			VAR ByList = COUNTROWS ( Picked ) = 3
+			VAR HeadingA = IF ( ByList, MIN ( tableau_lists[heading] ), SELECTEDVALUE ( list_triple_overlap[heading_a] ) )
+			VAR HeadingC = IF ( ByList, MAX ( tableau_lists[heading] ), SELECTEDVALUE ( list_triple_overlap[heading_c] ) )
+			VAR HeadingB =
+				IF (
+					ByList,
+					MINX ( FILTER ( Picked, tableau_lists[heading] > HeadingA ), tableau_lists[heading] ),
+					SELECTEDVALUE ( list_triple_overlap[heading_b] )
+				)
+			VAR Rows =
+				CALCULATETABLE (
+					list_triple_overlap,
+					list_triple_overlap[as_of] = AsOf,
+					list_triple_overlap[heading_a] = HeadingA,
+					list_triple_overlap[heading_b] = HeadingB,
+					list_triple_overlap[heading_c] = HeadingC
+				)
+			RETURN
+				IF (
+					NOT ISBLANK ( HeadingA ) && NOT ISBLANK ( HeadingB ) && NOT ISBLANK ( HeadingC ),
+					DIVIDE ( SUMX ( Rows, list_triple_overlap[abc_usd] ), SUMX ( Rows, list_triple_overlap[imports_usd] ) ) * 100
+				)
+		formatString: 0.00
+		displayFolder: Three lists
+
+	/// Duty on the trade on any of three picked lists, in points above the column 1 rate, trade-weighted. Each side is
+	/// charged its partner's own rate (a rate of kind "total" adds MAX ( 0, points - column 1 ), an additive one its
+	/// points; the column 1 rate from 'Column 1 rate'). A part on one list pays that list's; a part on two lists the
+	/// pair's rule, as 'Duty on two lists (points)' does (on_ab, on_ac, on_bc: 'both add' and 'cap, then add' the two
+	/// added, 'A only' and 'B only' the one, otherwise the larger); the part on all three the headings charged
+	/// (charged) added, less the smaller of a 'one of the two' pair (one_of), or the largest of the three where
+	/// on_all_three is 'not settled', as the app does. Dollars times points summed over the seven parts, then
+	/// divided by the dollars on any of the three. The set is chosen as for 'Share on all three lists (%)'.
+	measure 'Duty on three lists (points)' =
+			VAR AsOf = [Three lists date]
+			VAR Picked = VALUES ( tableau_lists[heading] )
+			VAR ByList = COUNTROWS ( Picked ) = 3
+			VAR HeadingA = IF ( ByList, MIN ( tableau_lists[heading] ), SELECTEDVALUE ( list_triple_overlap[heading_a] ) )
+			VAR HeadingC = IF ( ByList, MAX ( tableau_lists[heading] ), SELECTEDVALUE ( list_triple_overlap[heading_c] ) )
+			VAR HeadingB =
+				IF (
+					ByList,
+					MINX ( FILTER ( Picked, tableau_lists[heading] > HeadingA ), tableau_lists[heading] ),
+					SELECTEDVALUE ( list_triple_overlap[heading_b] )
+				)
+			VAR Rows =
+				CALCULATETABLE (
+					list_triple_overlap,
+					list_triple_overlap[as_of] = AsOf,
+					list_triple_overlap[heading_a] = HeadingA,
+					list_triple_overlap[heading_b] = HeadingB,
+					list_triple_overlap[heading_c] = HeadingC
+				)
+			VAR Column1 = [Column 1 rate (%)]
+			RETURN
+				IF (
+					NOT ISBLANK ( HeadingA ) && NOT ISBLANK ( HeadingB ) && NOT ISBLANK ( HeadingC ),
+					DIVIDE (
+						SUMX (
+							Rows,
+							VAR EffA =
+								IF (
+									list_triple_overlap[rate_kind_a] = "total",
+									MAX ( 0, list_triple_overlap[points_a] - Column1 ),
+									list_triple_overlap[points_a]
+								)
+							VAR EffB =
+								IF (
+									list_triple_overlap[rate_kind_b] = "total",
+									MAX ( 0, list_triple_overlap[points_b] - Column1 ),
+									list_triple_overlap[points_b]
+								)
+							VAR EffC =
+								IF (
+									list_triple_overlap[rate_kind_c] = "total",
+									MAX ( 0, list_triple_overlap[points_c] - Column1 ),
+									list_triple_overlap[points_c]
+								)
+							VAR PairAB =
+								SWITCH (
+									list_triple_overlap[on_ab],
+									"both add", EffA + EffB,
+									"cap, then add", EffA + EffB,
+									"A only", EffA,
+									"B only", EffB,
+									MAX ( EffA, EffB )
+								)
+							VAR PairAC =
+								SWITCH (
+									list_triple_overlap[on_ac],
+									"both add", EffA + EffC,
+									"cap, then add", EffA + EffC,
+									"A only", EffA,
+									"B only", EffC,
+									MAX ( EffA, EffC )
+								)
+							VAR PairBC =
+								SWITCH (
+									list_triple_overlap[on_bc],
+									"both add", EffB + EffC,
+									"cap, then add", EffB + EffC,
+									"A only", EffB,
+									"B only", EffC,
+									MAX ( EffB, EffC )
+								)
+							VAR Charged = list_triple_overlap[charged]
+							VAR OneOf =
+								SWITCH (
+									list_triple_overlap[one_of],
+									"A B", MIN ( EffA, EffB ),
+									"A C", MIN ( EffA, EffC ),
+									"B C", MIN ( EffB, EffC ),
+									0
+								)
+							VAR All =
+								IF (
+									list_triple_overlap[on_all_three] = "not settled",
+									MAX ( EffA, MAX ( EffB, EffC ) ),
+									IF ( CONTAINSSTRING ( Charged, "A" ), EffA, 0 )
+										+ IF ( CONTAINSSTRING ( Charged, "B" ), EffB, 0 )
+										+ IF ( CONTAINSSTRING ( Charged, "C" ), EffC, 0 )
+										- OneOf
+								)
+							RETURN
+								list_triple_overlap[a_only_usd] * EffA
+									+ list_triple_overlap[b_only_usd] * EffB
+									+ list_triple_overlap[c_only_usd] * EffC
+									+ list_triple_overlap[ab_only_usd] * PairAB
+									+ list_triple_overlap[ac_only_usd] * PairAC
+									+ list_triple_overlap[bc_only_usd] * PairBC
+									+ list_triple_overlap[abc_usd] * All
+						),
+						SUMX ( Rows, list_triple_overlap[union_usd] )
+					)
+				)
+		formatString: 0.00
+		displayFolder: Three lists
+
+	column as_of
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: as_of
+
+	column heading_a
+		dataType: string
+		summarizeBy: none
+		sourceColumn: heading_a
+
+	column heading_b
+		dataType: string
+		summarizeBy: none
+		sourceColumn: heading_b
+
+	column heading_c
+		dataType: string
+		summarizeBy: none
+		sourceColumn: heading_c
+
+	column what_a
+		dataType: string
+		summarizeBy: none
+		sourceColumn: what_a
+
+	column what_b
+		dataType: string
+		summarizeBy: none
+		sourceColumn: what_b
+
+	column what_c
+		dataType: string
+		summarizeBy: none
+		sourceColumn: what_c
+
+	column program_a
+		dataType: string
+		summarizeBy: none
+		sourceColumn: program_a
+
+	column program_b
+		dataType: string
+		summarizeBy: none
+		sourceColumn: program_b
+
+	column program_c
+		dataType: string
+		summarizeBy: none
+		sourceColumn: program_c
+
+	column points_a
+		dataType: double
+		summarizeBy: none
+		sourceColumn: points_a
+
+	column points_b
+		dataType: double
+		summarizeBy: none
+		sourceColumn: points_b
+
+	column points_c
+		dataType: double
+		summarizeBy: none
+		sourceColumn: points_c
+
+	column partner
+		dataType: string
+		summarizeBy: none
+		sourceColumn: partner
+
+	column year
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: year
+
+	column product_group
+		dataType: string
+		summarizeBy: none
+		sourceColumn: product_group
+
+	column imports_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: imports_usd
+
+	column list_a_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: list_a_usd
+
+	column list_b_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: list_b_usd
+
+	column list_c_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: list_c_usd
+
+	column a_only_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: a_only_usd
+
+	column b_only_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: b_only_usd
+
+	column c_only_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: c_only_usd
+
+	column ab_only_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: ab_only_usd
+
+	column ac_only_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: ac_only_usd
+
+	column bc_only_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: bc_only_usd
+
+	/// Dollars on all three lists, counted once.
+	column abc_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: abc_usd
+
+	/// Dollars on any of the three lists, summed on its own from the units any list names.
+	column union_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: union_usd
+
+	column a_only_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: a_only_share
+
+	column b_only_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: b_only_share
+
+	column c_only_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: c_only_share
+
+	column ab_only_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: ab_only_share
+
+	column ac_only_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: ac_only_share
+
+	column bc_only_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: bc_only_share
+
+	column abc_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: abc_share
+
+	column codes_on_all_three
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: codes_on_all_three
+
+	/// The rule of the pair A and B, as list_pair_overlap[on_both]; on_ac and on_bc likewise.
+	column on_ab
+		dataType: string
+		summarizeBy: none
+		sourceColumn: on_ab
+
+	column on_ac
+		dataType: string
+		summarizeBy: none
+		sourceColumn: on_ac
+
+	column on_bc
+		dataType: string
+		summarizeBy: none
+		sourceColumn: on_bc
+
+	/// What a good on all three lists pays, read from the three pairs' rules (on_ab, on_ac, on_bc).
+	column on_all_three
+		dataType: string
+		summarizeBy: none
+		sourceColumn: on_all_three
+
+	/// The headings a good on all three pays: 'A B C', 'B C' and so on (A, B and C the headings in number order).
+	column charged
+		dataType: string
+		summarizeBy: none
+		sourceColumn: charged
+
+	/// The two charged headings of a 'one of the two' pair (truck and car parts), of which a good pays one: the larger.
+	column one_of
+		dataType: string
+		summarizeBy: none
+		sourceColumn: one_of
+
+	column on_all_three_points
+		dataType: double
+		summarizeBy: none
+		sourceColumn: on_all_three_points
+
+	column cap_points
+		dataType: double
+		summarizeBy: none
+		sourceColumn: cap_points
+
+	column on_all_three_basis
+		dataType: string
+		summarizeBy: none
+		sourceColumn: on_all_three_basis
+
+	column on_all_three_documents
+		dataType: string
+		summarizeBy: none
+		sourceColumn: on_all_three_documents
+
+	column rate_heading_a
+		dataType: string
+		summarizeBy: none
+		sourceColumn: rate_heading_a
+
+	column rate_heading_b
+		dataType: string
+		summarizeBy: none
+		sourceColumn: rate_heading_b
+
+	column rate_heading_c
+		dataType: string
+		summarizeBy: none
+		sourceColumn: rate_heading_c
+
+	/// The kind of the rate the partner pays on list A: "additive", or "total" (points in all, column 1 included).
+	column rate_kind_a
+		dataType: string
+		summarizeBy: none
+		sourceColumn: rate_kind_a
+
+	column rate_kind_b
+		dataType: string
+		summarizeBy: none
+		sourceColumn: rate_kind_b
+
+	column rate_kind_c
+		dataType: string
+		summarizeBy: none
+		sourceColumn: rate_kind_c
+
+	partition list_triple_overlap = m
+		mode: import
+		source =
+				let
+				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "history\list_triple_overlap.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
+				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "LIST_TRIPLE_OVERLAP", Kind = "Table"]}[Data], Text.Lower),
+				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
+				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"heading_a", type text}, {"heading_b", type text}, {"heading_c", type text}, {"what_a", type text}, {"what_b", type text}, {"what_c", type text}, {"program_a", type text}, {"program_b", type text}, {"program_c", type text}, {"points_a", type number}, {"points_b", type number}, {"points_c", type number}, {"partner", type text}, {"year", Int64.Type}, {"product_group", type text}, {"imports_usd", type number}, {"list_a_usd", type number}, {"list_b_usd", type number}, {"list_c_usd", type number}, {"a_only_usd", type number}, {"b_only_usd", type number}, {"c_only_usd", type number}, {"ab_only_usd", type number}, {"ac_only_usd", type number}, {"bc_only_usd", type number}, {"abc_usd", type number}, {"union_usd", type number}, {"a_only_share", type number}, {"b_only_share", type number}, {"c_only_share", type number}, {"ab_only_share", type number}, {"ac_only_share", type number}, {"bc_only_share", type number}, {"abc_share", type number}, {"codes_on_all_three", Int64.Type}, {"on_ab", type text}, {"on_ac", type text}, {"on_bc", type text}, {"on_all_three", type text}, {"charged", type text}, {"one_of", type text}, {"on_all_three_points", type number}, {"cap_points", type number}, {"on_all_three_basis", type text}, {"on_all_three_documents", type text}, {"rate_heading_a", type text}, {"rate_heading_b", type text}, {"rate_heading_c", type text}, {"rate_kind_a", type text}, {"rate_kind_b", type text}, {"rate_kind_c", type text}}, "en-US")
+				in
+				    Typed
