@@ -33,7 +33,8 @@ checked. It does not classify goods, file entries or forecast. The design is in 
 
 Each source is downloaded by a script and stored with its link and date ([docs/DATA.md](docs/DATA.md)). Each US tariff
 action gets a status (in force, ended, lapsed) that quotes a stored Federal Register document word for word; a test
-checks the quote. On top of that stored data sit the customs rules a broker applies (customs value, ordinary and
+checks the quote. Documents are stored whole and split into their body and annexes, so a quote can come from an
+annex, named as such, and the question box searches the annexes too. On top of that stored data sit the customs rules a broker applies (customs value, ordinary and
 chapter 99 duty, deposits, fees, drawback, regional value content) and the trade models an economist uses
 (first-round price effects, three diversion methods, the optimal tariff, an event study). Every result page shows how
 it was reached, line by line, and exports it as CSV; the shipment pages also export an Excel workbook whose
@@ -179,6 +180,7 @@ Download everything again (the WITS part takes a while because requests are spac
 ```
 .venv/bin/python scripts/refresh.py
 .venv/bin/python scripts/refresh.py hts fedreg     # only some
+.venv/bin/python scripts/refresh.py fedreg_texts   # read again whole any Federal Register text stored cut short, and split each into body and annexes
 .venv/bin/python scripts/refresh.py bound          # bound rates and binding coverage (9 World Bank series)
 .venv/bin/python scripts/refresh.py chapters       # HTS chapters 1 to 97, about 5 MB
 .venv/bin/python scripts/refresh.py notes          # US notes 50 and 52, from a 14 MB PDF (needs pypdf)
@@ -1248,7 +1250,8 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - Where two country-wide headings name one country (Brazil), the larger is used; whether they add up is not settled.
 - "In force" means a stored document supports it and none ends it. Court rulings appear only if a Federal Register document
   reports them.
-- Long Federal Register documents are cut at 24,000 characters, before their annexes.
+- A proclamation's annexes are printed only as page images, at the Federal Register too: the app stores where they
+  are and how many pages they run to, but cannot quote or search their words.
 - The IMF figures are totals with no product detail, so the US imports page cannot say which goods moved or why.
 - First-round effects only: no exchange rates or supply chains. On a country's diversion page all other origins are
   one, with one rate (on a list, their own rates weighted by their dollars on it). The every-origin page separates
@@ -1389,8 +1392,8 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 
 Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
-1. Read the annexes of long Federal Register documents, now cut at 24,000 characters, so that a status or a
-   product list printed in an annex can be quoted too.
+1. Read the product lists of the 38 proclamations whose annexes are printed only as page images, so that a list
+   can be quoted from its annex and not only from the US notes of chapter 99.
 2. Store the 2025 duties by product and month and run the every-origin model on them, so it can be judged fairly
    against the recorded 2024 to 2025 imports instead of today's duties.
 3. Read the 32 lists of companies not examined that are printed without numbers or as exporter and producer pairs,

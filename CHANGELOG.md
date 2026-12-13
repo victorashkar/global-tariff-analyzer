@@ -4,6 +4,12 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Federal Register documents are stored whole instead of cut at 24,000 characters (21 of 125 were cut), each split
+  into its body and its annexes (`data/federal_register/document_parts.jsonl`, 74 annexes in 61 documents; a dbt
+  staging model `stg_document_parts`). The question box searches each annex and names it in the source, a status can
+  quote an annex (the Brazil section 301 action now quotes note 50 from Annex I), and the metals proclamation's
+  drawback has its four conditions instead of two: steel of China no longer gets the 9903.82.02 refund it was shown
+  (worked example E: 0.00 instead of 9,290.16). `scripts/refresh.py fedreg_texts` reads the cut texts again.
 - The ordinary US rate by subheading now counts 684 more lines: rates per metric ton, per kg on the entire contents
   of a can, a rate on copper and lead content (each metal from its own Census line) and the watch rates on the case,
   strap and battery (each part from its own Census line, the movement line counting the watches). China's cheap

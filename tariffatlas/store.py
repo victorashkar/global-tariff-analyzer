@@ -9,7 +9,7 @@ from . import binding, history, programs
 from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
 from .paths import DATA, STACKING_RULES
-from .sources import adcvd, census, comtrade, deposit_rates, notes, usmca, wits
+from .sources import adcvd, census, comtrade, deposit_rates, fedreg, notes, usmca, wits
 
 US = "USA"
 WORLD = "WLD"
@@ -132,6 +132,16 @@ class Store:
             self.us_imports[row["partner"]][int(row["year"])] = float(row["imports_usd"])
         lines = (data / "federal_register" / "documents.jsonl").read_text(encoding="utf-8").splitlines()
         self.documents = {d["document_number"]: d for d in map(json.loads, lines)}
+        # Each document's body and annexes as character ranges of its text (data/federal_register/document_parts.jsonl,
+        # written with the documents; worked out from the text where a copy of the data has no such file).
+        parts_file = data / "federal_register" / "document_parts.jsonl"
+        self.document_parts = defaultdict(list)
+        if parts_file.exists():
+            for part in map(json.loads, parts_file.read_text(encoding="utf-8").splitlines()):
+                self.document_parts[part["document_number"]].append(part)
+        for number, document in self.documents.items():
+            if number not in self.document_parts:
+                self.document_parts[number] = fedreg.document_parts(document)
 
     @staticmethod
     def _load_list_coverage(data):

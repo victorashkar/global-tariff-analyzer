@@ -18,7 +18,7 @@ stored copies are committed, so the tests and the app run offline.
 | UN Comtrade reference list of partner areas: Comtrade's code for each place of the map but the US | https://comtradeapi.un.org/files/v1/app/reference/partnerAreas.json | UN Comtrade terms of use; cite UN Comtrade | 2026-12-10 | 234 (1 without a current code) | `data/comtrade/partner_codes.csv` |
 | ITA AD/CVD case list (the data behind the AD/CVD search at https://access.trade.gov/adcvd): every case with its number, status, country and product; and, for each open case, the newest ITA notice in the Federal Register that prints the order's scope (case numbers, scope text and background paragraph kept) | https://accessmanagement-apim.azure-api.net/api/public/cases and https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-09 | 907 orders with HTS numbers, from 416 notices | `data/adcvd/cases.json`, `data/adcvd/notices.jsonl`, `data/adcvd/gaps.csv` |
 | ITA notices in the Federal Register that set cash deposit rates under the orders above: for each of the 907 orders with a stored scope, the final results of its three newest administrative (or new shipper) reviews and its order notice (or final determination), cut to their rate tables, the sentence that gives the period, the cash deposit section and the appendix that lists the companies not examined one by one | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-10 | 6,703 company rows from 1,480 notices; rates for 857 orders, 50 gaps; 3,042 companies from the appendices of 83 notices | `data/adcvd/rate_notices.jsonl`, `data/adcvd/rate_gaps.csv` |
-| Federal Register API: presidential documents naming the HTS, section 232 and section 301 notices since 20 January 2025 | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-01 | 125 | `data/federal_register/documents.jsonl` |
+| Federal Register API: presidential documents naming the HTS, section 232 and section 301 notices since 20 January 2025 | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-01 (the whole text of 21 long documents read again on 2026-12-13) | 125 | `data/federal_register/documents.jsonl`, `data/federal_register/document_parts.jsonl` |
 | World Bank World Development Indicators: GDP and goods exports | https://api.worldbank.org/v2/ | CC BY 4.0 | 2026-12-01 | 235 | `data/worldbank/economy.csv` |
 | US Census Bureau, U.S. Imports of Merchandise (monthly IMDB files, no key): imports for consumption from Canada and Mexico by 6-digit HTS code, special program indicator and rate provision, one file per month from April 2025 to October 2026 (each month its file's year to date less the file before it; January alone) | https://www.census.gov/foreign-trade/data/IMDB.html (files https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2503.ZIP to IMDB2512.ZIP and https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2601.ZIP to IMDB2610.ZIP) | US government work | 2026-12-11 | 293,731 rows in 19 files | `data/census/usmca_monthly/2025-04.csv`, `data/census/usmca_monthly/2025-05.csv`, `data/census/usmca_monthly/2025-06.csv`, `data/census/usmca_monthly/2025-07.csv`, `data/census/usmca_monthly/2025-08.csv`, `data/census/usmca_monthly/2025-09.csv`, `data/census/usmca_monthly/2025-10.csv`, `data/census/usmca_monthly/2025-11.csv`, `data/census/usmca_monthly/2025-12.csv`, `data/census/usmca_monthly/2026-01.csv`, `data/census/usmca_monthly/2026-02.csv`, `data/census/usmca_monthly/2026-03.csv`, `data/census/usmca_monthly/2026-04.csv`, `data/census/usmca_monthly/2026-05.csv`, `data/census/usmca_monthly/2026-06.csv`, `data/census/usmca_monthly/2026-07.csv`, `data/census/usmca_monthly/2026-08.csv`, `data/census/usmca_monthly/2026-09.csv`, `data/census/usmca_monthly/2026-10.csv` |
 | US Census Bureau, U.S. Imports of Merchandise, December 2025 file (year to date, so all of 2025): imports for consumption by country and 10-digit HTS number with quantity 1 and 2 and their units (`CONCORD.TXT`), summed over districts, programs and rate provisions, for the 10-digit lines under the 1,236 subheadings whose ordinary rate is not a percentage; country codes matched to ISO by name (`census.CENSUS_NAMES` for those written differently) | https://www.census.gov/foreign-trade/data/IMDB.html (file https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2512.ZIP) | US government work | 2026-12-11 | 21,431 rows, 179 partners | `data/census/imports_hts10_units.csv` |
@@ -33,6 +33,23 @@ stored copies are committed, so the tests and the app run offline.
 | CBP Dec. 26-14 (91 FR 48398, 31 July 2026) as the Federal Register printed it; the program reads every fee and limit of 19 CFR 24.22 from its Table 1 (13 rows), among them the barge and bulk carrier fee $152.15 and limit $2,074.83 and the private vessel or aircraft fee $38.04 | https://www.federalregister.gov/documents/full_text/text/2026/07/31/2026-15530.txt | US government work | 2026-12-11 | 13 rows of Table 1 | `data/fees/cbp_dec_26-14.txt` |
 | 19 CFR 24.22 and 7 CFR 354.3 from the eCFR (up to date as of 2026-12-09), as text: the exemptions of each arrival fee are quoted from them and checked word for word by a test | https://www.ecfr.gov/api/versioner/v1/full/2026-12-09/title-19.xml?part=24&section=24.22, https://www.ecfr.gov/api/versioner/v1/full/2026-12-09/title-7.xml?part=354&section=354.3 | US government work | 2026-12-11 | 2 sections, 18 exemptions quoted | `data/fees/19_cfr_24.22.txt`, `data/fees/7_cfr_354.3.txt` |
 | FDA prior notice deadlines by mode of arrival (21 CFR 1.279(a), typed in by hand; no fee) | https://www.ecfr.gov/current/title-21/section-1.279 | US government work | 2026-12-09 | 4 deadlines | `tariffatlas/customs/fees.py` |
+
+## Federal Register documents and their annexes
+
+`data/federal_register/documents.jsonl` holds each of the 125 documents with its whole text (2.4 million characters
+in all; the longest, notice 2026-11158 on Brazil, 269,510) and its length as read, `text_chars`. Until 2026-12-13 each
+text was cut at a paragraph end before 24,000 characters and 21 documents lost their ends; `python scripts/refresh.py
+fedreg_texts` read those 21 again from the Federal Register without searching again, so the collection and its
+retrieval date stay those of 2026-12-01.
+
+`data/federal_register/document_parts.jsonl` cuts each text into its body and its annexes, one line per part with the
+document number, title, part name, the heading as printed, the characters `char_start` to `char_end` of the text
+(0-based, the end excluded) and the page images in it. An annex starts at a paragraph that is only its heading:
+"Annex", "Annex I", "Annex A", "Annex 1" or "Annex V.A: Tariffs on ..." ("Annex III, paragraph (d), defines ..." is a
+sentence, not a heading). A proclamation or executive order prints its annexes only as page images after the
+signature; the text holds one line "[GRAPHIC] [TIFF OMITTED]" a page, kept as one part, "Annex (page images)". 199
+parts: 125 bodies and 74 annexes in 61 documents, 36 of them text and 38 page images. A status quote in
+`data/programs.json` may name the part it is in (`"part": "Annex I"`), and the test then finds it in that part alone.
 
 ## The IMF extract
 
@@ -464,8 +481,9 @@ in force (`data/programs.json`):
   and for the UK's certified drones against the car parts list (both add), and clauses (3) and (4) for the EU's
   certified drones against the car parts list (`cap, then add`: the cap of 15% with the column 1 rate first, the
   addition after it; a dbt test checks that the cap's heading is a total and the other an addition). The app reads
-  the same seed for the cap a shipment's worksheet applies (the app's Docker image copies it). The stored text of
-  each document is cut after 24,000 characters; every clause quoted falls within it.
+  the same seed for the cap a shipment's worksheet applies (the app's Docker image copies it). A rule may quote an
+  annex by naming it at the start of its clause ("Annex I, paragraph 2"); the dbt test then looks for the quote in
+  that annex alone (`stg_document_parts`).
 - Partners' own headings for the same goods (wood of the UK, Japan, the EU, Korea and Taiwan, 9903.76.20 to .24;
   patented medicines of Japan, the EU, Korea, Switzerland and Liechtenstein, 9903.04.62) are not separate lists:
   their codes are the same notes' (d), (f) and (c); type their rate in on the country page.
@@ -515,7 +533,9 @@ publishes single importers' entries, and the benchmark needs returns with a know
   products only, simple averages only.
 - HTS chapters 1 to 97: 229 of 11,414 general rates are not computed (see above); their lines are still found.
 - HTS: the rate text of 65 of 637 chapter 99 headings could not be read into a number; they are listed, not used.
-- Federal Register: 21 long documents are cut at 24,000 characters, before their annexes.
+- Federal Register: the annexes of 38 presidential documents are printed only as page images (one image a page, at
+  the Federal Register too); their position and page count are stored, their words are not, so they cannot be quoted
+  or searched.
 - Census: USMCA claims are stored for Canada and Mexico only, April 2025 to October 2026; claims Customs later
   denied are still counted.
 - AD/CVD orders: 307 of 1,214 open cases cannot be found by code (see above and `data/adcvd/gaps.csv`).

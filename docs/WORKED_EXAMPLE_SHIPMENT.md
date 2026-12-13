@@ -65,15 +65,24 @@ duty, which saves 8,624.18 - 7,650.14 = 974.04.
 
 The importer exports 40% of the steel articles again. Drawback refunds 99% of the duty on that share, but the
 proclamation behind heading 9903.82.02 (document 2026-06960, paragraph (13)) allows it only for manufacturing
-drawback, goods used to make exports, and only on articles that meet its conditions: (13)(a) the article's HTSUS
-provision is listed in Annex I-B or Annex III, and (13)(b) the article is not of a type of merchandise under any
-antidumping or countervailing duty order, from any country. Case C gives a rate, not an HTS code, so the app cannot
-look the orders up or read the annexes: the heading's refund counts only when the user confirms both.
+drawback, goods used to make exports, and only on articles that meet all four of its conditions: (13)(a) the article's
+HTSUS provision is listed in Annex I-B or Annex III, (13)(b) the article is not of a type of merchandise under any
+antidumping or countervailing duty order, from any country, (13)(c) the article is a product of a Trade Agreement
+Partner (the United Kingdom, the European Union, Japan, the Republic of Korea, Mexico, Canada, and any partner that
+concludes a final Agreement on Reciprocal Trade), and (13)(d) its aluminum, steel or copper was smelted, cast, melted
+or poured in such a country. Case C gives a rate, not an HTS code, so the app cannot look the orders up or read the
+annexes, which the proclamation prints only as page images: the user must confirm (13)(a), (13)(b) and (13)(d). The
+origin decides (13)(c), and China is not a Trade Agreement Partner, so the heading's duty does not come back however
+much the user confirms.
 
-| Duty | Calculation | Unused goods exported | Used to make exports, conditions not confirmed | Used to make exports, (13)(a) and (13)(b) confirmed |
+| Duty | Calculation | Unused goods exported | Used to make exports, conditions not confirmed | Used to make exports, (13)(a), (13)(b) and (13)(d) confirmed |
 |---|---|---|---|---|
 | Ordinary duty | 99% x 40% x 2,538 | 1,005.05 | 1,005.05 | 1,005.05 |
-| Heading 9903.82.02 | 99% x 40% x 23,460 | 0.00 | 0.00 | 9,290.16 |
+| Heading 9903.82.02 | 99% x 40% x 23,460 = 9,290.16, if every condition were met | 0.00 | 0.00 | 0.00 |
+
+Conditions (13)(c) and (13)(d) start at character 23,750 and 24,012 of the proclamation's text. Until the app stored
+Federal Register documents whole it kept only the first 23,745 characters of this one, read only (13)(a) and (13)(b),
+and counted 9,290.16 back in the last column.
 
 ## F. A small parcel by air
 

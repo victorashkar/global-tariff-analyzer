@@ -10,6 +10,7 @@ import json
 import re
 
 from .paths import DATA
+from .sources import fedreg
 
 NOT_REVIEWED = {"id": "not-reviewed", "name": "Not reviewed", "authority": "", "ranges": [],
                 "scope": "unknown", "status": "not reviewed",
@@ -63,9 +64,20 @@ def overlapping_ranges(programs):
     return [(a[2], b[2]) for a, b in zip(spans, spans[1:]) if b[0] <= a[1]]
 
 
+def quoted_text(document, part=None):
+    """The text a quote must be found in: the whole document, or the one part it names ("body", "Annex I")."""
+    if document is None:
+        return ""
+    if part is None:
+        return document["text"]
+    found = [p for p in fedreg.split_parts(document["text"], document.get("type") == "Presidential Document")
+             if p["part"] == part]
+    return "".join(document["text"][p["char_start"]:p["char_end"]] for p in found)
+
+
 def missing_evidence(programs, documents):
-    """[(program id, document number)] whose quote is not in the stored text."""
-    text = {d["document_number"]: d["text"] for d in documents}
+    """[(program id, document number)] whose quote is not in the stored text, or not in the annex it names."""
+    by_number = {d["document_number"]: d for d in documents}
     missing = []
     for program in programs:
         if not program["evidence"]:
@@ -73,6 +85,6 @@ def missing_evidence(programs, documents):
         rule = program.get("drawback")
         conditions = [dict(c, document=rule["document"]) for c in rule.get("conditions", ())] if rule else []
         for item in program["evidence"] + ([rule] if rule else []) + conditions:
-            if item["quote"] not in text.get(item["document"], ""):
+            if item["quote"] not in quoted_text(by_number.get(item["document"]), item.get("part")):
                 missing.append((program["id"], item["document"]))
     return missing

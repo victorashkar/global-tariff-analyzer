@@ -195,8 +195,10 @@ same cost: take each group's rate squared, average by imports, take the square r
    antidumping or countervailing order, from any country; they must be a product of a partner the paragraph names
    (the UK, the EU, Switzerland, Liechtenstein, Japan, Korea, Mexico, Canada); and at least 85% of their content must
    come from those partners. On metals (2026-06960, paragraph (13)) the goods must be in an HTS provision of Annex I-B
-   or Annex III, and must not be of a type under an order (the stored text is cut off after that second condition, and
-   the page says so). A refund that ignored these would be overstated: it would promise money back that CBP will
+   or Annex III, must not be of a type under an order, must be a product of a Trade Agreement Partner (the UK, the EU,
+   Japan, Korea, Mexico, Canada), and their aluminum, steel or copper must have been smelted, cast, melted or poured
+   in such a country. (The app read only the first two until it stored the documents whole; see "Annexes" in section
+   10.) A refund that ignored these would be overstated: it would promise money back that CBP will
    refuse. So each condition is quoted word for word from the stored document with its paragraph, and the duty under
    that heading comes back only when every condition is met. The app decides what it can see: whether an order's
    scope names the goods' HTS code (from any country, since "without regard to whether the article is from the
@@ -210,6 +212,7 @@ same cost: take each group's rate squared, average by imports, take the square r
    and both lines come back: $2,786.58, leaving $1,985.87. Without it, heading 9903.08.23's duty is refused and only
    the country-wide line comes back: $1,393.29, leaving $3,379.16. Aluminum profiles of Germany (7604.29.10.90) under
    9903.82.02 are refused even with (13)(a) ticked, because the orders on Chinese aluminum extrusions name 7604.29.
+   Steel articles of China under 9903.82.02 are refused whatever is ticked: China is not a Trade Agreement Partner.
 
 Every step is a line of the worksheet with its reason. A file of shipments gives the same lines for each row, and a bad
 row is reported without stopping the others. [Worked by hand](WORKED_EXAMPLE_SHIPMENT.md). The sample file is synthetic.
@@ -1205,6 +1208,46 @@ It quotes sentences. It can miss a question whose words differ from the document
 In the code, step 2 is `question.py`, step 3 builds its lines in `answers.py`, and `chat.py` tries the lookups in a
 fixed order (drawback, proposals, rates, a named tariff action) before falling back to the search. A question with
 "proposed" in it never gets a rate answer: if no proposal names the country, the search looks only at proposals.
+
+### Annexes: the part of a proclamation after the signature
+
+**What an annex is.** A proclamation or a USTR notice has two parts. The body is the legal text: why the action is
+taken, the rate, the date it starts, who is exempt, and it ends with the signature. The annexes come after it and hold
+what is too long for the body: the list of HTS codes the duty covers, the products exempted, the new chapter 99
+headings and US notes written into the schedule word for word. The body points to them ("articles listed in Annex
+I-B"), so the body alone says *that* there is a list but not *what is on it*.
+
+**Why the app now reads them.** It used to keep only the first 24,000 characters of each document,
+to keep the files small. For 21 of the 125 documents that cut off the end, and the end is where the annexes are. Two
+things went wrong because of it. A status or a list could not be quoted from an annex, and the question box could not
+find what was never stored. Worse, one cut fell in the middle of a legal paragraph: the metals proclamation 2026-06960
+sets four conditions on drawback, and the stored text stopped after the second, at character 23,745. The two missing
+ones say the goods must come from a Trade Agreement Partner and their metal must be smelted or poured in one. So for
+Chinese steel the app counted a refund of $9,290.16 (worked example E) that CBP would refuse. Now every document is
+stored whole (2.4 million characters for the 125, 0.7 MB more on disk) and a test checks that each stored text is as
+long as when it was read and ends with the document's own filing line ("[FR Doc. 2026-06960 Filed ...]").
+
+**How the annexes are found.** An annex starts at a line that is only its heading, such as "Annex I" or "Annex V.A:
+Tariffs on Ship-to-Shore Cranes". A line that only talks about an annex ("Annex III, paragraph (d), defines ...") is
+not a heading. Each document is cut at those lines into the body and its annexes, and each part is kept as a range of
+characters of the text (`document_parts.jsonl`): 199 parts, 74 of them annexes, in 61 documents.
+
+**Counted by hand.** Proclamation 11021 on aluminum, steel and copper (91 FR 18201) runs from page 18201 to 18266 of
+the Federal Register, 66 pages. Its text ends with the signature on page 18208, so its annexes take the other 58 pages,
+18209 to 18266. In the printed PDF each of those pages is one picture, and the stored text has exactly 58 lines
+"[GRAPHIC] [TIFF OMITTED]", one for each. The USTR notice on Brazil (91 FR 45516, 100 pages) has Annex I as text, on
+pages 45522 to 45529, and Annex II on page 45529 followed by 86 pages of pictures, 45530 to 45615; the stored parts are
+Annex I with no picture and Annex II with 86.
+
+**What it changes for a user.** The Brazil action's status now also quotes Annex I, where note 50 says that "heading
+9903.05.01 imposes an additional ad valorem rate of duty on imports of all products of Brazil" (character 55,259, far
+past the old cut), and the quote is checked inside Annex I only. The question box searches each annex as a part of its
+own and names it in the source, "Federal Register 2026-14542, Notice of Action: Brazil's ..., Annex I". A stacking rule
+can quote an annex the same way, by starting its clause with the annex's name.
+
+**What it still cannot do.** A president's proclamation prints its annexes only as pictures of pages, even on the
+Federal Register's own site; 38 documents are like that. The app knows where those annexes are and how many pages they
+fill, but cannot read the codes in them, so the product lists still come from the US notes of chapter 99 instead.
 
 ## 11. The news tab
 

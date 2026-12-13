@@ -58,8 +58,8 @@ def test_the_drawback_table(store):
                re.findall(r"^\| ([^|]+?) \| [^|]+ \| ([\d,]+\.\d\d) \| ([\d,]+\.\d\d) \| ([\d,]+\.\d\d) \|$",
                           body, re.M)}
     result = assess(store, case("C"))
-    both = {"2026-06960 (13)(a)", "2026-06960 (13)(b)"}
-    for column, (kind, declared) in enumerate((("unused", ()), ("manufacturing", ()), ("manufacturing", both))):
+    china = {"2026-06960 (13)(a)", "2026-06960 (13)(b)", "2026-06960 (13)(d)"}
+    for column, (kind, declared) in enumerate((("unused", ()), ("manufacturing", ()), ("manufacturing", china))):
         refunds = drawback.refunds(result, store.programs, 0.4, kind, None, declared)
         assert {r.label.split(",")[0].split(" (")[0]: r.refunded for r in refunds} == {
             label.replace("Heading ", ""): amounts[column] for label, amounts in printed.items()}

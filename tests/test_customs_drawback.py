@@ -5,8 +5,8 @@ from tariffatlas.customs.entry import Entry, assess
 from tariffatlas.customs.valuation import Sale
 
 
-def assessed(store, lists=(), **fields):
-    entry = Entry("CHN", Sale(price=10000), rates.parse("4%"), transport="air", product_lists=lists, **fields)
+def assessed(store, lists=(), origin="CHN", **fields):
+    entry = Entry(origin, Sale(price=10000), rates.parse("4%"), transport="air", product_lists=lists, **fields)
     return assess(store, entry)
 
 
@@ -23,15 +23,20 @@ def test_ordinary_and_country_wide_duty_by_hand(store):
 
 def test_a_proclamation_that_bars_drawback_is_quoted(store):
     """Heading 9903.82.02 (metals) allows manufacturing drawback only, and only on articles that meet conditions
-    (13)(a) and (13)(b). With a typed rate there is no HTS code to look orders up by, so both must be declared."""
+    (13)(a) to (13)(d). With a typed rate there is no HTS code to look orders up by, so (13)(a) and (13)(b) must be
+    declared, as must (13)(d); (13)(c) is decided by the origin, and goods of China are not of a Trade Agreement
+    Partner, so the heading's duty does not come back whatever is declared. Goods of Japan, all declared, get it."""
     result = assessed(store, ("9903.82.02",))
     unused = by_label(drawback.refunds(result, store.programs, 1.0, "unused"))["9903.82.02"]
     made = by_label(drawback.refunds(result, store.programs, 1.0, "manufacturing"))["9903.82.02"]
     assert unused.refunded == 0 and unused.why.startswith("only manufacturing drawback, document 2026-06960 (13)")
-    assert made.refunded == 0 and "condition (13)(a), (13)(b) is not met" in made.why
-    both = {"2026-06960 (13)(a)", "2026-06960 (13)(b)"}
-    declared = by_label(drawback.refunds(result, store.programs, 1.0, "manufacturing", None, both))["9903.82.02"]
-    assert declared.refunded == pytest.approx(0.99 * declared.paid) and "conditions (13)(a), (13)(b) met" in declared.why
+    assert made.refunded == 0 and "condition (13)(a), (13)(b), (13)(c), (13)(d) is not met" in made.why
+    declared = {"2026-06960 (13)(a)", "2026-06960 (13)(b)", "2026-06960 (13)(d)"}
+    china = by_label(drawback.refunds(result, store.programs, 1.0, "manufacturing", None, declared))["9903.82.02"]
+    assert china.refunded == 0 and "condition (13)(c) is not met" in china.why
+    japan = by_label(drawback.refunds(assessed(store, ("9903.82.02",), origin="JPN"), store.programs, 1.0,
+                                      "manufacturing", None, declared))["9903.82.02"]
+    assert japan.refunded == pytest.approx(0.99 * japan.paid) and "conditions (13)(a), (13)(b), (13)(c), (13)(d) met" in japan.why
 
 
 def test_deposits_and_fees_are_not_refunded(store):
@@ -86,7 +91,7 @@ def test_each_condition_is_the_stored_text_word_for_word_inside_its_own_paragrap
             assert condition["test"] in drawback.TESTS
             found.append("%s %s" % (rule["document"], condition["paragraph"]))
     assert found == ["2026-16979 (8)(a)", "2026-16979 (8)(b)", "2026-16979 (8)(c)",
-                     "2026-06960 (13)(a)", "2026-06960 (13)(b)"]
+                     "2026-06960 (13)(a)", "2026-06960 (13)(b)", "2026-06960 (13)(c)", "2026-06960 (13)(d)"]
 
 
 def test_the_partners_of_condition_8b_are_the_ones_the_sentence_names(store):
@@ -164,8 +169,13 @@ def test_the_rule_summary_names_each_heading_rule_and_condition(store):
     assert drawback.rule_summary(assessed(store), store.programs) == "9903.05.31: no rule stated"
 
 
-def test_the_stored_text_of_the_metals_proclamation_is_cut_off_and_the_data_says_so(store):
+def test_the_metals_proclamation_is_stored_whole_with_all_four_conditions_of_paragraph_13(store):
+    """Cut at a paragraph end before 24,000 characters, the stored text stopped after condition (13)(b), at character
+    23,745; stored whole, it gives (13)(c), a product of a Trade Agreement Partner (from character 23,750), and
+    (13)(d), metal smelted, cast, melted or poured in one (from 24,012)."""
     document = store.documents["2026-06960"]
     rule = next(p for p in store.programs if p["id"] == "s232-metals")["drawback"]
-    assert document["text_truncated"] and document["text"].rstrip().endswith("order(s);")
-    assert "cut off after condition (13)(b)" in rule["conditions_note"]
+    assert len(document["text"]) == document["text_chars"] == 31368
+    assert [c["paragraph"] for c in rule["conditions"]] == ["(13)(a)", "(13)(b)", "(13)(c)", "(13)(d)"]
+    assert "conditions_note" not in rule
+    assert [document["text"].find(c["quote"]) for c in rule["conditions"]] == [23341, 23551, 23750, 24012]
