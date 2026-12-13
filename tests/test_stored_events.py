@@ -130,7 +130,7 @@ def test_a_refresh_on_the_cached_returns_gives_the_stored_file(placebo_results):
     returns = french.cached(refresh.FRENCH_CACHE)
     if not returns:
         pytest.skip("no French returns in .cache/french")
-    assert json.loads(json.dumps(refresh.compute_placebo(returns))) == placebo_results
+    assert json.loads(json.dumps(refresh.compute_placebo(returns[12]))) == placebo_results
 
 
 def test_a_refresh_on_the_cached_returns_gives_the_stored_event_study(results):
@@ -140,4 +140,4 @@ def test_a_refresh_on_the_cached_returns_gives_the_stored_event_study(results):
     returns = french.cached(refresh.FRENCH_CACHE)
     if not returns:
         pytest.skip("no French returns in .cache/french")
-    assert json.loads(json.dumps(refresh.compute_events(returns))) == results
+    assert json.loads(json.dumps(refresh.compute_events(returns[12]))) == results

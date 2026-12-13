@@ -37,7 +37,8 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    `impact.py` (first-round price and quantity), `binding.py` (room under WTO bindings), `diversion.py` and `trade_shift.py` (where trade moves),
    `terms_of_trade.py`, `structure.py`, `ranking.py`, `events.py` (two windows, the t test, a calendar-time portfolio and a t test adjusted for
    shared days, counted again by `sql/shared_event_days.sql`), `placebo.py` (three placebo designs per window, the third
-   matched to each industry's volatility by a query in `sql/`) and `significance.py`, `recorded.py` (IMF imports
+   matched to each industry's volatility by a query in `sql/`), both run on the 12 and on the 49 French industries
+   (`market_refresh.py`), and `significance.py`, `recorded.py` (IMF imports
    by partner) and `model_check.py` (the diversion model against them), `retrieval.py`, and the
    chatbot in three parts: `question.py` (what a question names), `answers.py` (cited lines from the store) and `chat.py`
    (which rule answers).
@@ -85,6 +86,11 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    `scripts/refresh.py` also runs without Airflow. The tasks are weighted by each partner's 2025 US imports (IMF),
    largest first, share a one-slot pool `comtrade`, and are chosen with `TRADE_PARTNERS` and `TRADE_TOP_N`; a
    `report` task checks each partner's codes against its IMF total (`coverage_report.csv`).
+   `airflow/dags/refresh_markets.py` runs the markets refresh as a DAG of its own: `fetch` (the French factors and
+   the 12- and 49-industry files, retried, in a one-slot pool `french`), `events`, the three placebo designs as
+   parallel tasks (each starts its own generator from the seed, so they give the same figures apart), and `check`,
+   which counts shared days again in SQL and numpy and only then writes the placebo files. The steps are plain
+   Python in `market_refresh.py`, which `scripts/refresh.py events placebo` also runs without Airflow.
 6. `tariffatlas/spark/covered_shares.py`: a PySpark job in local mode that turns every partner's trade by code
    into a covered share per WITS product group (`data/comtrade/covered_shares.csv`), joining the lists of notes 50
    and 52 by code prefix; tests hold it to the SQLite query `exempt_trade.sql` to the dollar. In the same Spark
@@ -119,8 +125,9 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    writes. It signs in as an app with a certificate, only when its four `SHAREPOINT_*` settings are all set; with none
    the app is as before. Never run against a real tenant.
 8. Docker: `Dockerfile` (the app, non-root, a read-only copy of `data/`) and `airflow/Dockerfile` (Airflow
-   standalone, dbt, PySpark and Java 17), started together by `docker-compose.yml`, whose named volume holds the
-   per-call Comtrade cache so that the hours-long trade run can stop and resume. The DAG reads its pause and retry
+   standalone, dbt, PySpark and Java 17), started together by `docker-compose.yml`, whose named volumes hold the
+   per-call Comtrade cache, so that the hours-long trade run can stop and resume, and the French returns with the
+   placebo parts passed between the markets DAG's tasks. The DAG reads its pause and retry
    waits from `TRADE_*` environment variables, with its own values as defaults.
 
 ## Interface

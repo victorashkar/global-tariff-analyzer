@@ -113,10 +113,11 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   how patient both must be for free trade to hold when they meet every year.
 - **Tariff structure:** spread, peaks, a restrictiveness index, escalation, and an effective-protection calculator.
 - **Ranking and two countries:** every country under its own duty or a shared one, and any two side by side.
-- **US stocks:** an event study of 12 US industry portfolios around 27 signed tariff actions, over the signing day
+- **US stocks:** an event study of 12 or 49 US industry portfolios (the user picks) around 27 signed tariff
+  actions, over the signing day
   and the next and over the 10 trading days before signing (or before a dated announcement), with a t test, a
-  calendar-time portfolio and a t test adjusted for events that share days, two corrections for testing 48 averages
-  at once, and the same study on 2,000 sets of random placebo dates to show what luck looks like, once on any
+  calendar-time portfolio and a t test adjusted for events that share days, two corrections for testing many
+  averages at once (over all 48 averages of the 12, or all 196 of the 49), and the same study on 2,000 sets of random placebo dates to show what luck looks like, once on any
   ordinary days, once on days matched to the market move of the tariff days and once, for each industry, on days
   after weeks as stormy for that industry as those before the tariff days.
 - **Ask:** a question box that answers only from the stored sources and cites each line. It uses lookups and BM25 search.
@@ -170,7 +171,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | The same star schema, its list dimension, the monthly USMCA claims and a date table as CSV, for the Power BI model in `powerbi/` | written from the history by dbt (`scripts/warehouse.py`) | `data/powerbi` |
 
 Links, licences and retrieval dates are in [docs/DATA.md](docs/DATA.md); `data/manifest.json` records the link, date, record count and gaps of each. `data/programs.json` gives each tariff action a
-status; a test checks that its quote is in the stored document word for word. Raw French returns are not stored: a refresh keeps them in the git-ignored `.cache/french`, where the placebo step reads them.
+status; a test checks that its quote is in the stored document word for word. Raw French returns (the 12- and 49-industry daily files and the factors) are not stored: a refresh keeps them in the git-ignored `.cache/french`, where the placebo step reads them.
 
 Download everything again (the WITS part takes a while because requests are spaced out):
 
@@ -532,6 +533,29 @@ still flagged are all above the IMF total with chapter 99, none below, so no par
 Comtrade and the IMF count differently (the note of each row says which case it is). The 63 new partners with trade
 join the every-origin scenario on their own WITS groups, and Estonia and Cyprus, named by the EU's heading, on their
 own covered shares (86 partners, was 84); no partner with trade lacks a WITS table except Taiwan.
+**The event study with Airflow (`airflow/dags/refresh_markets.py`).** The markets refresh has a DAG of its own in
+the same image: `fetch` (the French factors and the 12- and 49-industry daily files, into the `french-cache`
+volume; 3 retries waiting 1, 2 and 4 minutes, in the one-slot pool `french`, which the image creates beside
+`comtrade`), `events` (both event studies), then the three placebo designs as parallel tasks (`placebo_any`,
+`placebo_matched`, `placebo_volatility_matched`), then `check`, which counts the shared days of every stored window
+again with `sql/shared_event_days.sql` and numpy and writes `placebo.json` and `placebo_49.json` only if they agree.
+The steps are `tariffatlas/market_refresh.py`; `python scripts/refresh.py events placebo` runs them in order without
+Airflow. `MARKETS_RUNS` sets the placebo runs per design (2,000 when blank).
+
+```
+AIRFLOW_UID=$(id -u) docker compose up -d --build airflow
+docker compose exec airflow airflow dags trigger refresh_markets
+```
+
+What has been run here, on the same Mac on 13 December 2026 (UTC): the image rebuilt, the container recreated with
+the new `french-cache` volume (the image's start command created the pools `comtrade` and `french`), and
+`refresh_markets` triggered at 05:58:23. It finished in **66 seconds**: `fetch` downloaded the three files in 4
+seconds, `events` took under a second, the three placebo tasks started within 0.06 seconds of each other and took 8,
+10 and 59 seconds (any day, matched to the market move, matched to each industry's volatility), and `check` took
+0.1 seconds. The four files it wrote into `data/markets/` are byte for byte the ones the same steps of
+`market_refresh.py` wrote without Airflow from the local cache of 10 and 12 December (the library's files are still the CRSP 202610 vintage); only the
+manifest's dates changed.
+
 CI builds both images (no push), checks `docker compose config`, starts the app container and runs the smoke test
 against it.
 
@@ -735,7 +759,9 @@ flowchart LR
   D --> SP["spark/covered_shares.py<br>spark/ordinary_rates.py<br>spark/unit_values.py<br>spark/unit_values_hts8.py<br>PySpark, local mode or a Databricks bundle<br>covered share, ordinary rate and AVE by group"]
   SP --> D
   R --> AF
-  R --> E["events.py<br>event study"]
+  K --> AM["airflow/dags/refresh_markets.py<br>market_refresh.py<br>fetch, events, three placebo designs in parallel, check"]
+  AM --> E
+  R --> E["events.py<br>event study, 12 and 49 industries"]
   E --> PL["placebo.py<br>placebo dates"]
   R --> WH["scripts/warehouse.py<br>warehouse/<br>dbt snapshots on DuckDB"]
   WH --> D
@@ -791,7 +817,8 @@ under Results.
 | `binding.py` | the binding overhang and its flags, the same rules as the dbt mart |
 | `events.py`, `sql/shared_event_days.sql` | event study over two windows (signing day and next; 10 days before signing or a dated announcement), with the t test, a calendar-time portfolio and a t test adjusted for shared days; numpy and the SQL query must count shared days the same |
 | `placebo.py` | the same study on random days outside every event window, any such day, days matched to the decile of the market move, and per industry days matched to the decile of its own volatility over the 60 days ending 11 before the window (numpy, checked against `sql/pre_event_volatility.sql` in SQLite to 1e-9): percentiles and empirical p-values |
-| `significance.py`, `market_tests.py` | p-values, rank tests, corrections; the stored study put through them |
+| `significance.py`, `market_tests.py` | p-values, rank tests, corrections; the stored study put through them, corrected over all averages of the set of industries chosen |
+| `market_refresh.py` | the steps of the markets refresh for the 12 and the 49 industries (fetch, events, one placebo design, the check of shared days that writes the placebo files), run by `scripts/refresh.py` and `airflow/dags/refresh_markets.py` |
 | `retrieval.py`, `question.py`, `answers.py`, `chat.py` | BM25 search; reading a question; the cited answer lines; the question box, which picks the first rule that answers |
 | `news.py` | live feeds and their states |
 | `web/` | one blueprint per subject, map (vendored D3), exports |
@@ -1064,6 +1091,19 @@ placebo windows share far fewer days than the real ones (1.3 against 18 in an av
 narrow, and the tests that allow for shared days give p 0.128 (calendar time) and 0.303 (adjusted t).
 Command: `.venv/bin/python scripts/results.py` (section 3).
 
+**The 49 industries.** The same study on the 49-industry file (same actions, days, market and fitting period) tests
+196 averages. 9 are below 5% by the t test, about the 9.8 that luck alone gives; 6 of the 98 signing-window averages
+pass, and 27.5% of placebo runs had 6 or more (97.2% had at least one, 4.31 per run on average). With Holm's and
+Benjamini-Hochberg's corrections over all 196, one average is left: healthcare (health services) after actions that
+raised duties, signing window, 17 actions, average 0.982 points, t 5.14, p 0.0000991, Holm and Benjamini-Hochberg
+0.019. The 12's "Health and drugs" hid it (-0.016), because drug makers fell (-0.286) as health services rose. It is
+not a finding yet: against placebo days its average has p 0.004 but 0.772 after Holm over the 196, and the
+calendar-time test gives 0.008 before correction (none survives correction there). The finer split shows where a
+duty lands on its own day: when steel duties were restored and raised (10 February 2025) steel works moved 3.958
+points over the two days (t 1.81), the 12's manufacturing 0.398, car makers -9.357. But steel works' average over
+the 17 actions that raised duties is -0.225 (t -0.32). Command: `.venv/bin/python scripts/results.py` (section 3,
+second part).
+
 ### What the data cannot show
 
 - Why trade moved. The IMF figures are totals by partner with no product detail, so a jump such as Switzerland's or
@@ -1093,7 +1133,7 @@ partners, unattended, in Docker").
 
 Tests: `.venv/bin/python -m pytest`. The dbt, Tableau extract and Power BI tests (`tests/test_warehouse.py`, `tests/test_tableau.py`, `tests/test_powerbi.py`) need
 `.venv/bin/pip install -r warehouse/requirements.txt`, the Snowflake compile test (`tests/test_snowflake_target.py`)
-`-r warehouse/requirements-snowflake.txt` as well, the Airflow tests (`tests/test_airflow_dag.py`)
+`-r warehouse/requirements-snowflake.txt` as well, the Airflow tests (`tests/test_airflow_dag.py`, `tests/test_markets_dag.py`)
 `-r airflow/requirements.txt` and the Spark and Databricks bundle tests (`tests/test_covered_shares.py`, `tests/test_ordinary_rates.py`,
 `tests/test_unit_values.py`, `tests/test_unit_values_hts8.py`, `tests/test_databricks_bundle.py`) `-r spark/requirements.txt` and
 Java 17 or 21 (`JAVA_HOME`), and the Terraform test (`tests/test_infra.py`) `-r infra/requirements.txt`; each is
@@ -1257,6 +1297,11 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   correction. The synthetic runs in `benchmarks/run.py` showed
   why the choice of test matters too: with heavy-tailed returns the rank test found a planted effect 42.0% of the time
   and the t test 35.1%.
+- **A finer split buys detail and pays for it in tests.** The 49 industries showed steel works rising 3.96 points
+  on the day steel duties went up while the 12's manufacturing barely moved, and health services rising after
+  duty increases while the 12's "Health and drugs" stayed flat. But 196 averages give about ten lucky passes, so
+  Holm's line moved from 48 times the p-value to 196 times; only one average cleared it, and not against placebo
+  days. I now decide the family of tests before looking at the results.
 - **Events that share days are fewer events than they look.** Before signing, 12 of 18 duty-raising actions share
   days with another. Health stocks before eased duties looked like the one find left after Holm against matched
   placebo days, but three of its nine windows cover the same weeks; the calendar-time test, which counts each day
@@ -1315,7 +1360,8 @@ Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
 3. Read the 32 lists of companies not examined that are printed without numbers or as exporter and producer pairs,
    and the 50 orders whose rates are not read yet (15 of them from notices covering several countries).
 4. Teach the rate parser the 65 headings it reads as `unread`.
-5. Run the event study on the 49-industry files, so that cars, steel and drugs are industries of their own.
+5. Draw the pre-event placebo windows so that they share days as the real ones do (the real set of windows moved
+   together by a random offset), so that its empirical p-values are not too small.
 6. Write a new question set for the question box before fixing any of its recorded misses.
 
 ## Licences

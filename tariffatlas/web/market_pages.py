@@ -1,29 +1,51 @@
-"""The event study of US industries and its exports."""
+"""The event study of US industries and its exports, for the 12 or the 49 industries of the French library.
+
+Every page and CSV takes ?industries=12 (the default) or 49. The corrections for testing many averages (Holm,
+Benjamini-Hochberg) run over all averages of the set chosen, so the same p-value is corrected more in the 49.
+"""
 import json
 
-from flask import Blueprint, render_template
+from flask import Blueprint, render_template, request
 
-from .. import charts, market_tests
+from .. import charts, market_refresh, market_tests
 from ..paths import DATA
-from ..sources.french import NAMES
+from ..sources.french import NAMES_BY_SET
 from .csvfile import csv_response
 from .formatting import day_text
 
 
+def read_set(text):
+    """(set of industries, error): 12 when the field is empty, the set named when it is 12 or 49, otherwise 12 with
+    a message naming the field."""
+    text = (text or "").strip()
+    if not text:
+        return 12, None
+    if text.isdigit() and int(text) in NAMES_BY_SET:
+        return int(text), None
+    return 12, "Industries: choose 12 or 49 (got %r); the 12 industries are shown." % text[:20]
+
+
 def market_pages(store):
     pages = Blueprint("market", __name__)
-    market = json.loads((DATA / "markets" / "event_study.json").read_text(encoding="utf-8"))
+    studies = {size: json.loads(market_refresh.study_file(DATA, size).read_text(encoding="utf-8"))
+               for size in NAMES_BY_SET}
+    placebos = {size: json.loads(market_refresh.placebo_file(DATA, size).read_text(encoding="utf-8"))
+                for size in NAMES_BY_SET}
     market_events = json.loads((DATA / "events.json").read_text(encoding="utf-8"))
-    placebo = json.loads((DATA / "markets" / "placebo.json").read_text(encoding="utf-8"))
+
+    def chosen():
+        size, error = read_set(request.args.get("industries"))
+        return size, error, studies[size], placebos[size], NAMES_BY_SET[size]
 
     @pages.get("/markets")
     def markets():
+        size, error, market, placebo, names = chosen()
         chart = {}
         for direction, block in market["directions"].items():
             rows = []
             for code, r in block["industries"].items():
                 if r["se"] is not None:
-                    rows.append((NAMES[code], r["mean_car"] - 2 * r["se"], r["mean_car"],
+                    rows.append((names[code], r["mean_car"] - 2 * r["se"], r["mean_car"],
                                  r["mean_car"] + 2 * r["se"]))
             chart[direction] = charts.intervals("Average abnormal return", sorted(rows, key=lambda r: r[2]), "")
         tests = market_tests.tabulate(market, placebo)
@@ -46,44 +68,49 @@ def market_pages(store):
         return render_template("markets.html", market=market, chart=chart, left_out=market_events["left_out"],
                                documents=store.documents, tests=tests, below=market_tests.count_below(tests),
                                through=day_text(market["data_through"]), source=store.manifest["events"],
-                               placebo=placebo, luck=luck, announced=announced, windows=market_tests.WINDOWS)
+                               placebo=placebo, luck=luck, announced=announced, windows=market_tests.WINDOWS,
+                               size=size, sizes=list(NAMES_BY_SET), error=error, industry_names=names,
+                               query="?industries=%d" % size if size != 12 else "")
 
     @pages.get("/export/events.csv")
     def export_events():
+        size, _, market, placebo, names = chosen()
         rows = []
         for e in market["events"]:
             for code, r in e["cars"].items():
                 before = e["pre"]["cars"].get(code)
-                rows.append([e["signed"], e["trading_day"], e["direction"], e["label"], NAMES[code],
+                rows.append([e["signed"], e["trading_day"], e["direction"], e["label"], names[code],
                              r and r["car"], r and r["t"], e["pre"]["anchor"], e["pre"]["trading_day"],
                              before and before["car"], before and before["t"], e["url"]])
-        return csv_response("event_study.csv", ["signed", "trading_day", "direction", "action", "industry",
+        return csv_response("event_study.csv" if size == 12 else "event_study_%d.csv" % size, ["signed", "trading_day", "direction", "action", "industry",
                                                 "abnormal_return_pct", "t", "pre_window_ends_before",
                                                 "pre_window_next_trading_day", "pre_abnormal_return_pct", "pre_t",
                                                 "document_url"], rows)
 
     @pages.get("/export/event-tests.csv")
     def export_event_tests():
+        size, _, market, placebo, names = chosen()
         header = ["window", "direction", "industry", "events", "events_sharing_days", "mean", "median", "t", "p",
                   "sign", "rank", "bh", "holm", "calendar_days", "calendar_mean", "calendar_t", "calendar_p",
                   "calendar_bh", "calendar_holm", "adjusted_t", "adjusted_p", "adjusted_bh", "adjusted_holm",
                   "placebo", "placebo_t", "placebo_holm", "matched", "matched_t", "matched_holm",
                   "volatility", "volatility_t", "volatility_holm"]
         tests = [dict(r, events_sharing_days=r["shared"]) for r in market_tests.tabulate(market, placebo)]
-        return csv_response("event_tests.csv", header,
+        return csv_response("event_tests.csv" if size == 12 else "event_tests_%d.csv" % size, header,
                             [[r[name] for name in header] for r in tests])
 
     @pages.get("/export/event-placebo.csv")
     def export_event_placebo():
+        size, _, market, placebo, names = chosen()
         header = ["window", "design", "direction", "industry", "real_average"] + ["placebo_p%s" % str(q).replace(".", "_")
                                                                        for q in placebo["percentiles"]]
         header += ["share_of_placebo_averages_below_real", "empirical_p_average", "real_t", "empirical_p_t"]
-        rows = [[window, design, direction, NAMES[code], r["real"]] + r["percentiles"]
+        rows = [[window, design, direction, names[code], r["real"]] + r["percentiles"]
                 + [r["share_below"], r["p"], r["real_t"], r["p_t"]]
                 for window, study in (("signing", placebo), ("pre", placebo["pre_event"]))
                 for design, found in (("any ordinary day", study), ("matched to the market move", study["matched"]),
                                       ("matched to each industry's own volatility", study["volatility_matched"]))
                 for direction, block in found["directions"].items() for code, r in block.items()]
-        return csv_response("event_placebo.csv", header, rows)
+        return csv_response("event_placebo.csv" if size == 12 else "event_placebo_%d.csv" % size, header, rows)
 
     return pages

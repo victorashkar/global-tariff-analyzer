@@ -45,12 +45,12 @@ jobs:
           SNOWFLAKE_WAREHOUSE: dummy
           SNOWFLAKE_DATABASE: dummy
         run: dbt compile --target snowflake --profiles-dir . --target-path target-snowflake --no-populate-cache --no-introspect
-      - name: The trade DAG parses in Airflow with no import errors
+      - name: The trade and markets DAGs parse in Airflow with no import errors
         env:
           AIRFLOW_HOME: ${{ runner.temp }}/airflow
           AIRFLOW__CORE__LOAD_EXAMPLES: "False"
         run: |
-          python -c "from airflow.models.dagbag import DagBag; b = DagBag('airflow/dags', include_examples=False); assert not b.import_errors, b.import_errors; print(sorted(b.dags), len(b.dags['refresh_trade'].tasks), 'tasks')"
+          python -c "from airflow.models.dagbag import DagBag; b = DagBag('airflow/dags', include_examples=False); assert not b.import_errors, b.import_errors; print(sorted(b.dags), len(b.dags['refresh_trade'].tasks), 'and', len(b.dags['refresh_markets'].tasks), 'tasks')"
       - name: Benchmark
         run: python benchmarks/run.py
   terraform:
@@ -82,10 +82,10 @@ jobs:
         run: docker build -t tariff-atlas-app .
       - name: Build the Airflow image (Airflow, dbt, PySpark, Java 17)
         run: docker build -f airflow/Dockerfile -t tariff-atlas-airflow .
-      - name: The Airflow image has Java 17 and parses the trade DAG
+      - name: The Airflow image has Java 17 and parses the trade and markets DAGs
         run: |
           docker run --rm tariff-atlas-airflow java -version
-          docker run --rm -v "$PWD/data:/opt/tariffatlas/data:ro" tariff-atlas-airflow python -c "from airflow.models.dagbag import DagBag; b = DagBag(include_examples=False); assert not b.import_errors, b.import_errors; print(len(b.dags['refresh_trade'].tasks), 'tasks')"
+          docker run --rm -v "$PWD/data:/opt/tariffatlas/data:ro" tariff-atlas-airflow python -c "from airflow.models.dagbag import DagBag; b = DagBag(include_examples=False); assert not b.import_errors, b.import_errors; print(len(b.dags['refresh_trade'].tasks), 'and', len(b.dags['refresh_markets'].tasks), 'tasks')"
       - name: Start the app container and request its pages
         run: |
           docker run -d --name app -p 127.0.0.1:5000:5000 tariff-atlas-app

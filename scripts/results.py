@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from tariffatlas import analysis, impact, market_tests, model_check, recorded, trade_shift   # noqa: E402
+from tariffatlas import analysis, impact, market_refresh, market_tests, model_check, recorded, trade_shift  # noqa: E402
 from tariffatlas.paths import DATA                                         # noqa: E402
 from tariffatlas.store import default_store                                # noqa: E402
 
@@ -52,11 +52,12 @@ def model_section(store):
     print()
 
 
-def event_section():
-    market = json.loads((DATA / "markets" / "event_study.json").read_text(encoding="utf-8"))
+def event_section(size=12):
+    market = json.loads(market_refresh.study_file(DATA, size).read_text(encoding="utf-8"))
     rows = market_tests.tabulate(market)
     below = market_tests.count_below(rows)
-    print("3. Event study of 12 US industries on real returns, two windows (signing day and next; ten days before)")
+    print("3. Event study of %d US industries on real returns, two windows (signing day and next; ten days before)"
+          % size)
     print("   Averages tested: %d; largest |t|: %.2f" % (len(rows), max(abs(r["t"]) for r in rows)))
     print("   Below 5%%: t test %d, calendar-time %d, adjusted t %d, sign %d, rank %d; after Holm %d, after "
           "Benjamini-Hochberg %d; calendar-time after Holm %d, after Benjamini-Hochberg %d" % (
@@ -79,7 +80,7 @@ def event_section():
     print("   Smallest calendar-time p: %s after %s (%s window), t %.2f over %d days, p %.3f, Holm %.3f" % (
         best["industry"], best["direction"], best["window"], best["calendar_t"], best["calendar_days"],
         best["calendar_p"], best["calendar_holm"]))
-    placebo = json.loads((DATA / "markets" / "placebo.json").read_text(encoding="utf-8"))
+    placebo = json.loads(market_refresh.placebo_file(DATA, size).read_text(encoding="utf-8"))
     rows = market_tests.tabulate(market, placebo)
     below = market_tests.count_below(rows)
     passed = placebo["passed"]
@@ -371,7 +372,8 @@ def main():
     store = default_store()
     recorded_section(store)
     model_section(store)
-    event_section()
+    for size in market_refresh.SIZES:
+        event_section(size)
     print()
     scenario_section(store)
     binding_section(store)

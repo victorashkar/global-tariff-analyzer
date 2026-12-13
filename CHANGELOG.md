@@ -4,6 +4,13 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The US stocks page and its CSV files offer 12 or 49 industries (`?industries=49`). The 49 come from Ken French's
+  49-industry daily file, through both windows, the calendar-time portfolio, the t test adjusted for shared days and
+  the three placebo designs, with Holm and Benjamini-Hochberg run over all 196 averages of the 49 (48 for the 12).
+  Steel works, machinery and fabricated products are industries of their own instead of parts of manufacturing.
+  The markets refresh is an Airflow DAG, `refresh_markets` (fetch, events, the three placebo designs in parallel, a
+  check that SQL and numpy count shared days alike), run by the docker compose Airflow image with the returns in a
+  `french-cache` volume; `scripts/refresh.py events placebo` runs the same steps without Airflow.
 - Drawback follows the conditions a proclamation sets on its own duty, each quoted with its document and paragraph:
   (8)(a) to (8)(c) of 2026-16979 on drones and (13)(a) and (13)(b) of 2026-06960 on metals. The heading's refund
   counts only when every condition is met; the app checks orders of the goods' type from any country and the

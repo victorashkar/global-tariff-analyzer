@@ -206,3 +206,37 @@ def test_markets_page_shows_the_third_design_and_the_question_each_answers(brows
                                              "matched to each industry's own volatility"}
     for r in spread:
         assert float(r["placebo_p2_5"]) <= float(r["placebo_p50"]) <= float(r["placebo_p97_5"])
+
+
+def test_markets_page_offers_12_or_49_industries_and_corrects_over_the_set_chosen(browser):
+    html = browser.text("/markets?industries=49")
+    assert "how far did each of 49 US industry portfolios" in html and "None" not in html
+    assert "196 averages of the 49 industries are tested (98 per window), and the corrections count all 196" in html
+    assert "1 by Benjamini-Hochberg, 1 by Holm (t test)" in html
+    assert "Steel works" in html and "Healthcare" in html and '<option value="49" selected>' in html
+    assert 'href="/export/event-tests.csv?industries=49"' in html and 'href="/export/events.csv?industries=49"' in html
+    assert not re.search(r"-0\.0+(?![0-9])", html)
+    # The 12 stay the default, with their own corrections over 48.
+    assert "48 averages of the 12 industries are tested" in browser.text("/markets")
+    assert "48 averages of the 12 industries" in browser.text("/markets?industries=12")
+
+
+def test_both_csvs_follow_the_set_chosen(browser):
+    rows = browser.rows("/export/event-tests.csv?industries=49")
+    assert len(rows) == 196 and len({r["industry"] for r in rows}) == 49
+    # Holm over 196: the smallest p (healthcare after duties were raised) times 196.
+    first = min(rows, key=lambda r: float(r["p"]))
+    assert first["industry"] == "Hlth" and float(first["holm"]) == pytest.approx(196 * float(first["p"]))
+    assert all(float(r["holm"]) >= float(r["p"]) and float(r["bh"]) >= float(r["p"]) for r in rows)
+    events = browser.rows("/export/events.csv?industries=49")
+    assert len(events) == 27 * 49
+    steel = next(r for r in events if r["industry"] == "Steel works" and r["trading_day"] == "20250210")
+    assert steel["abnormal_return_pct"] == "3.958"
+    spread = browser.rows("/export/event-placebo.csv?industries=49")
+    assert len(spread) == 2 * 3 * 98
+
+
+def test_an_unreadable_set_of_industries_names_the_field_and_shows_the_12(browser):
+    html = browser.text("/markets?industries=50")
+    assert "Industries: choose 12 or 49" in html and "how far did each of 12 US industry portfolios" in html
+    assert len(browser.rows("/export/event-tests.csv?industries=abc")) == 48

@@ -1106,6 +1106,82 @@ the 48 below 5% after Holm in any design. Yet three of its windows sit in the sa
 (calendar time) and 0.303 (adjusted t). The honest reading is that it is one stretch of health-stock gains counted
 up to three times, not a pattern.
 
+### Twelve industries or 49, and why more industries means stricter corrections
+
+The French library sorts the same US firms, by their SIC code, into 12 broad industries or 49 narrow ones. The 12
+pool very different goods: steel works, fabricated metal and machinery all sit in "Manufacturing", together with
+paper, textiles and much else. A duty on one product can then be averaged away. The US stocks page and its CSV
+files take either set (`/markets?industries=49`, `/export/event-tests.csv?industries=49`,
+`/export/events.csv?industries=49`); the study is the same, with the same 27 actions, windows, market and fitting
+period, and the stored results sit in `data/markets/event_study_49.json` and `placebo_49.json`.
+
+**One abnormal return of the 49, by hand: steel works when steel duties were restored and raised.** The
+proclamation was signed on Monday 10 February 2025, so the window is 10 and 11 February. The market model fitted on
+the 120 trading days from 2 August 2024 to 24 January 2025 gives an intercept of -0.1804 points a day and a beta
+of 1.2604: on an ordinary day steel works move 1.26 points for each point of the market. Then
+
+| Day | Steel works' return | Market return | Expected: -0.1804 + 1.2604 x market | Abnormal |
+|---|---|---|---|---|
+| 10 Feb 2025 | 4.22 | 0.68 | 0.6767 | 3.5433 |
+| 11 Feb 2025 | 0.07 | -0.13 | -0.3442 | 0.4142 |
+| Window | | | | **3.9575** |
+
+The stored figure is 3.958 points (t 1.81). The 12 industries' "Manufacturing" moved 0.398 points the same two
+days (t 0.50): steel's gain was diluted by the industries around it. Car makers (automobiles and trucks, which buy
+steel) fell 9.357. `tests/test_industries_49.py` checks this table against the stored file, and, where the
+returns are in the cache, the intercept, beta and the four returns against the library's files.
+
+**The price: four times as many tests.** Each average is tested at 5%, so about one in twenty passes by luck. The
+12 industries give 48 averages (12 x 2 directions x 2 windows), about 2.4 lucky passes; the 49 give 196, about 9.8.
+The placebo runs show it: on random days, at least one of the 98 signing-window averages of the 49 passed 5% in
+97.2% of runs (4.31 per run on average), against 61.1% of runs and 1.06 per run for the 24 of the 12. The real
+study had 6 such averages in the 49, and 27.5% of placebo runs had as many or more: no more than luck gives.
+
+So the corrections must be stricter, and they are run over every average of the set shown, 196 in the 49:
+
+- **Holm** sorts the p-values from smallest up and multiplies the smallest by the number of tests, the next by one
+  fewer, and so on (never letting a later one fall below an earlier one). It keeps the chance of even one false
+  find under 5%.
+- **Benjamini-Hochberg** multiplies the p-value of rank k by (number of tests / k). It keeps the expected share of
+  false finds among those called significant under 5%, so it is less strict.
+
+Two of the 49's averages show what that does:
+
+| Average | p | Rank among 196 | Holm, 196 tests | Benjamini-Hochberg, 196 tests | The same p among 48 |
+|---|---|---|---|---|---|
+| Healthcare after actions that raised duties, signing window (17 actions, average 0.982, t 5.14) | 0.0000991 | 1 | 196 x 0.0000991 = 0.019 | 0.019 | Holm 48 x 0.0000991 = 0.0048 |
+| Steel works in the 10 days before actions that eased duties (9 actions, average 2.507, t 3.45) | 0.0087 | 4 | (196 - 3) x 0.0087 = 1.68, so 1 | 0.0087 x 196 / 4 = 0.427 | BH 0.0087 x 48 / 4 = 0.105 |
+
+Healthcare (hospitals, clinics and other health services, which the 12 put in "Health and drugs" together with
+drug makers) is the one average of the 196 left below 5% after either correction by the t test. Drug makers fell
+(-0.286) as healthcare rose, so the 12's "Health and drugs" averaged -0.016: the move was averaged away. It is
+worth a look, not a finding: against placebo days its average has p 0.004, but 0.772 after Holm over the 196, and
+the calendar-time test gives 0.008 before correction. Steel works before eased duties, which looks striking alone
+(t 3.45), is ordinary once the 196 are counted. Splitting industries finds where a duty lands only if the effect is
+large enough to clear a bar 196 tests high.
+
+### The refresh as an Airflow DAG
+
+`airflow/dags/refresh_markets.py` runs the refresh of both sets in the Airflow image of part 13:
+
+    fetch -> events -> placebo_any, placebo_matched, placebo_volatility_matched (at once) -> check
+
+- `fetch` downloads the factors file and both industry files into the cache (`.cache/french`, a named volume in
+  docker compose). It is the only task that calls the library, so it alone retries (3 times, waiting 1, 2 and 4
+  minutes) and it runs in a one-slot pool, `french`, so two runs never download at once.
+- `events` computes both event studies from the cache.
+- The three placebo designs run as parallel tasks. They can, because each starts its own random generator from the
+  same seed, so run apart or one after another they give the same figures; a test checks this. Each keeps its part
+  in the cache.
+- `check` counts the shared days of every stored window of both sets with `tariffatlas/sql/shared_event_days.sql`
+  and with numpy. Only if the two agree exactly does it write `placebo.json` and `placebo_49.json` from the three
+  parts.
+
+`python scripts/refresh.py events placebo` runs the same steps of `tariffatlas/market_refresh.py` in order without
+Airflow. `tests/test_markets_dag.py` loads the DAG, checks the task order, the retries and the pool, and runs it once
+over a fake fetcher (made-up returns in the library's layout) whose first download is refused, so `fetch` takes two
+tries.
+
 The figures come from `python scripts/refresh.py events placebo` (which downloads the returns into the ignored
 `.cache/french`) and are printed by `python scripts/results.py`.
 
@@ -2641,6 +2717,11 @@ Terraform against mocked providers; it has never run on a Snowflake account.
 - *Why fetch the largest partners first, and only 40?* The 40 partners the US bought most from in 2025 are 94.4%
   of US imports by the IMF's count; the other 194 together are the rest. If a run is cut short, it should have the
   trade that moves the results. Each further partner is smaller than Ecuador's $9.0 billion.
+- *Why not always use the 49 industries?* Because each extra average is one more chance of a lucky pass, and the
+  corrections must count them all. With 196 averages, Holm multiplies the smallest p by 196 instead of 48, so an
+  effect has to be about four times as clear to count. The 49 show where a duty lands (steel works rose 3.96 points
+  when steel duties were raised; the 12's manufacturing 0.40); the 12 give each average a better chance of being
+  believed. The page offers both and corrects over the set shown.
 - *Why keep WITS and chapter 99 apart?* Different years and different scopes. Adding them would double count or mix dates.
 - *Why does Brazil show two headings?* Two actions name all its goods. The stored text does not say whether they add up, so
   the program uses the larger and shows both.
