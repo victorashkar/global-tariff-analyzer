@@ -4,8 +4,6 @@ What a trade-compliance analyst or customs broker would still need, most useful 
 its tests and its part of HOW_IT_WORKS.md.
 
 ## 1. Data the results wait for
-- The latest 12 months of USMCA claims on the diversion and every-origin pages too (they still pool all 19 months
-  off note 52's lists), and in the Power BI model (the monthly claims are in the Tableau star only).
 - The annexes of long Federal Register documents, now cut at 24,000 characters.
 - Bound rates by the 16 WITS product groups and a trade-weighted bound average. The public source gives simple
   averages for three groups only; finer bindings need the WTO's tariff data by line.
@@ -49,6 +47,16 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+The latest 12 months of USMCA claims on the diversion and every-origin pages and in Power BI (12 December 2026): both
+pages read Canada's and Mexico's share claimed off note 52's lists over November 2025 to October 2026 from
+`usmca_claimed_share_recent`, as the country page does, and show the all-months and weighted windows beside it with
+the result under each, in the page and in its CSV download. Canada's CES loss on its diversion page is $13.31 billion
+(75.55% claimed), against $12.62 billion over all 19 months and $14.04 billion weighted; with every origin at once
+Canada gains $0.22 billion (was $0.84 billion pooled). Canada's transport equipment is worked by hand from the stored
+monthly files (47.85% claimed, a loss of $7,433,971,719 in the group). The Power BI model gains the monthly claims
+(`tableau_usmca_claims`) and the mart as tables related to the country, product group and date tables on
+dbt-tested keys, measures of the claimed share by window that a test holds to the mart within 0.01 points for Canada
+and Mexico, and a page of their share by month.
 Partners' own list headings at their own rate (12 December 2026): the headings a list's note names as setting its duty
 for one partner (`stg_partner_list_rates`: 17 pairs of a list and a heading, 12 headings, 31 partners, such as
 9903.94.43, Japan's car parts at 15% in all) joined to `scenario_list_coverage` and `list_pair_overlap` on heading and

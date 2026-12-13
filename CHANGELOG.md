@@ -4,6 +4,12 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The diversion and every-origin pages read Canada's and Mexico's USMCA claims off note 52's lists over the latest 12
+  months, as the country page does, instead of pooling all 19 months, and show every month pooled and the weighted
+  window beside it with the share and the change under each; their CSV downloads carry the same. Canada's CES loss
+  on its diversion page is $13.31 billion (was $12.62 billion), Mexico's $25.42 billion (was $23.96 billion). The
+  Power BI model gains the monthly claims and the mart `usmca_claimed_share_recent` as tables, measures of the claimed
+  share by window and a page of Canada's and Mexico's share by month; its date table now starts in April 2025.
 - A product list charges each partner the rate of its own heading where the list's note names one: Japan, the EU,
   Korea and Taiwan pay 15% in all on cars and car parts (9903.94.41 to .67) instead of 25 points on top, the UK 10
   points on wood products. The list marts, the Tableau `lists` and Power BI `tableau_lists` dimension (now keyed on

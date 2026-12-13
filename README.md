@@ -167,7 +167,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Share of Canada's and Mexico's imports by group entered free under USMCA, on all trade, off the unconditional lists of US note 52 and off each product list, dated | the dbt mart `usmca_claimed_share`, over the incremental model `usmca_claims_monthly` | `data/history/usmca_claimed_share.csv` |
 | The same share over every month, the latest 12 months and weighted to recent months (half-life 6 months), also off both lists of each pair, with the lowest and highest month of each window, dated | the dbt mart `usmca_claimed_share_recent` | `data/history/usmca_claimed_share_recent.csv` |
 | The dated WITS averages, bound rates and overhang, list coverage and the monthly USMCA claims as a Tableau extract (a star schema), and a workbook | written from the history by dbt and the Tableau Hyper API | `data/tableau/tariff_history.hyper`, `tariff_history.twb` |
-| The same star schema, its list dimension and a date table as CSV, for the Power BI model in `powerbi/` | written from the history by dbt (`scripts/warehouse.py`) | `data/powerbi` |
+| The same star schema, its list dimension, the monthly USMCA claims and a date table as CSV, for the Power BI model in `powerbi/` | written from the history by dbt (`scripts/warehouse.py`) | `data/powerbi` |
 
 Links, licences and retrieval dates are in [docs/DATA.md](docs/DATA.md); `data/manifest.json` records the link, date, record count and gaps of each. `data/programs.json` gives each tariff action a
 status; a test checks that its quote is in the stored document word for word. Raw French returns are not stored: a refresh keeps them in the git-ignored `.cache/french`, where the placebo step reads them.
@@ -343,14 +343,18 @@ never been opened in Tableau, and the extract has been read only through the Hyp
 
 **The history in Power BI (`powerbi/`).** The same star schema serves Power BI, so the two programs show one set of
 figures. `powerbi/TariffHistory.pbip` is a Power BI Project saved as text: the semantic model in TMDL
-(`TariffHistory.SemanticModel/definition/`, one file per table) and a report of three pages in the PBIR JSON format
-(`TariffHistory.Report/`). The model has the four Tableau tables, the list dimension `tableau_lists`, a date table (the dbt model `powerbi_dates`, every
-day from the first to the last refresh), the marts `scenario_list_coverage` and `list_pair_overlap`, a What-if table
+(`TariffHistory.SemanticModel/definition/`, one file per table) and a report of four pages in the PBIR JSON format
+(`TariffHistory.Report/`). The model has the four Tableau tables, the list dimension `tableau_lists`, the monthly USMCA claims of the Tableau star
+(`tableau_usmca_claims`: the code-level rows of `usmca_claims_monthly` added up by month, partner, scope and product
+group, since a code has no product group key to relate on), a date table (the dbt model `powerbi_dates`, every
+day from the first month of claims, April 2025, to the last refresh), the marts `scenario_list_coverage`,
+`list_pair_overlap` and `usmca_claimed_share_recent`, a What-if table
 for a scenario duty (0 to 100 points), a What-if table for a good's column 1 rate (0 to 30 percent in steps of 0.01,
-which a rate in all, such as Japan's 15% on car parts, and a cap need) and a table to pick the earlier of two refresh dates. Ten relationships, each
+which a rate in all, such as Japan's 15% on car parts, and a cap need) and a table to pick the earlier of two refresh dates. Fifteen relationships, each
 many to one onto a key dbt tests unique: country (by reporter; the partner link is inactive), product group, refresh
-and date to the fact, country and group to the two list marts, and the list dimension (key `rate_key`, the list and the heading whose rate a partner pays) to
-`scenario_list_coverage`. Eighteen DAX measures, among them: `Covered share
+and date to the fact, country and group to the two list marts, the list dimension (key `rate_key`, the list and the heading whose rate a partner pays) to
+`scenario_list_coverage`, country, group and date (on the month's first day) to the claims, and country and group to
+`usmca_claimed_share_recent` (dbt `relationships` tests hold each of the new keys). Twenty-six DAX measures, among them: `Covered share
 (%)`, dollars on the list over dollars imported (never an average of shares); `Overhang (points)`, bound minus
 applied, blank where the mart's binding flag is not "fully bound"; `Listed duty change (points)` and `Heading behind
 the change`, between two refresh dates; `Overlap share of imports (%)` for two lists at once, which reads the pair
@@ -362,11 +366,15 @@ max(0, points - column 1), and for a pair `cap, then add` max(0, cap - column 1)
 other list's points on both (a test works Germany's machinery at a column 1 rate of 2.7%: 12.41 points, with the German
 car part at the EU's 15% in all; 25.08 when it paid 25 on top); `Listed duty (points)`, which also takes a rate in all
 with the column 1 rate chosen (Japan's car parts in Transportation at 2.40: 1.07 points, 2.13 at 25); and the What-if
-measures. The pages: a map of the overhang, coverage by group and list with the What-if and list slicers and the
-overlap of two lists, and what changed between two refresh dates. The model reads `data/powerbi/*.csv` (written by
-`scripts/warehouse.py` on every history build: 35,349 fact rows, 220 countries, 23 groups, 3 refreshes, 31 lists,
-10 days)
-and the two marts in `data/history/` from the folder in its `DataFolder` parameter; with `DataSource` set to
+measures; and the USMCA claimed share by window, `Claimed share, latest 12 months (%)`, `Claimed share, all months
+(%)` and `Claimed share, weighted (%)` (each month's dollars times 0.5 ^ (months before the latest / 6)), which ignore
+any month filter and read the scope chosen on a slicer (off note 52's lists when none is), beside `Claimed share (%)`
+for the months in view and `Claimed share, mart (%)`, the mart's own figure. The pages: a map of the overhang, coverage
+by group and list with the What-if and list slicers and the overlap of two lists, what changed between two refresh
+dates, and Canada's and Mexico's claimed share by month (a line per partner) with the three windows beside it. The
+model reads `data/powerbi/*.csv` (written by `scripts/warehouse.py` on every history build: 35,349 fact rows, 220
+countries, 23 groups, 3 refreshes, 31 lists, 1,178 rows of monthly claims, 619 days)
+and the three marts in `data/history/` from the folder in its `DataFolder` parameter; with `DataSource` set to
 `Snowflake` it reads the same tables from the `MARTS` schema with the `READER` role of `infra/`, where the two list
 marts hold only their latest date. The What changed page offers the project and its CSV files as one zip.
 What was run here: `tests/test_powerbi.py` reads the TMDL with a small parser and checks that every column a measure
@@ -376,7 +384,10 @@ the CSV files and holds it to the app's figures for Canada, Mexico and China by 
 (720 heading-and-group pairs for the covered share, the listed duty and the What-if duty at 40 points, 1,877 overlap
 rows, 9 overhangs; Mexico's metals under 9903.82.02 worked by hand: 57.99%, 29.00 points; China's truck parts and
 metals picked on the list slicer in either order), checks that the list dimension and its relationship sit on a
-dbt-tested unique key, and rebuilds the CSV
+dbt-tested unique key, follows each claims measure's rule on `tableau_usmca_claims.csv` to the mart's share for
+Canada and Mexico, by group and over all groups, for each window and for the scopes `note52` and `all`, within 0.01
+points (Canada off note 52's lists: 71.38% over the latest 12 months, 72.78% over all 19, 70.05% weighted; Mexico
+68.46%, 70.26%, 67.98%), and rebuilds the CSV
 files with dbt byte for byte, as CI does. Power BI Desktop was not available here (it runs on Windows only): the
 TMDL, the M queries and the report JSON were written by hand and have never been opened in Power BI, the DAX has
 never been evaluated by Power BI's engine, and the Snowflake connection has never been made.
@@ -771,7 +782,7 @@ under Results.
 | `history.py` | the dated history in `data/history/`: the state on a date and the changes between two dates, in plain Python |
 | `../warehouse/` | the dbt project that writes that history: staging models, two seeds, three snapshots, the `changes_between`, `binding_overhang`, `scenario_list_coverage`, `list_pair_overlap`, `usmca_claimed_share` and `usmca_claimed_share_recent` models, the incremental `usmca_claims_monthly`, the Tableau models, macros with a DuckDB and a Snowflake version, tests |
 | `../scripts/tableau_extract.py` | writes the Tableau models into `data/tableau/tariff_history.hyper` with the Hyper API |
-| `../powerbi/` | the Power BI project: the model in TMDL with its DAX measures and M queries (CSV or Snowflake), and a report of three pages (never opened in Power BI) |
+| `../powerbi/` | the Power BI project: the model in TMDL with its DAX measures and M queries (CSV or Snowflake), and a report of four pages (never opened in Power BI) |
 | `binding.py` | the binding overhang and its flags, the same rules as the dbt mart |
 | `events.py`, `sql/shared_event_days.sql` | event study over two windows (signing day and next; 10 days before signing or a dated announcement), with the t test, a calendar-time portfolio and a t test adjusted for shared days; numpy and the SQL query must count shared days the same |
 | `placebo.py` | the same study on random days outside every event window, any such day, days matched to the decile of the market move, and per industry days matched to the decile of its own volatility over the 60 days ending 11 before the window (numpy, checked against `sql/pre_event_volatility.sql` in SQLite to 1e-9): percentiles and empirical p-values |
@@ -855,7 +866,7 @@ that sold the US at least $5 billion in 2024:
 
 | Measure | Result |
 |---|---|
-| Model: all US imports | -6.66% |
+| Model: all US imports | -6.71% |
 | Record: all US imports, 2024 to 2025 | +4.54% |
 | Rank correlation (Spearman) of predicted and recorded % change | -0.148 (p = 0.27) |
 | Origins that gained or lost share as the model said | 30 of 58 |
@@ -864,8 +875,9 @@ that sold the US at least $5 billion in 2024:
 
 These figures use covered shares for 86 partners (rerun on 12 December 2026 after the last 63 partners with trade
 were merged: unchanged, since each sold the US less than $5 billion in 2024 and Estonia's and Cyprus's covered shares
-move the model's change in all imports from -$210.98 billion to -$210.97 billion, still -6.66%) and, for Canada and Mexico, the share of each group's trade off
-note 52's lists claimed under USMCA in place of half; with half they were -7.31%, -0.143 (p = 0.28) and 30 of 58. The three added last (Angola, Bahrain and Malta) sold the US less
+move the model's change in all imports from -$210.98 billion to -$210.97 billion, then -6.66%) and, for Canada and Mexico, the share of each group's trade off
+note 52's lists claimed under USMCA over the latest 12 months in place of half (over all 19 months, as until 12
+December 2026: -6.66%, the same rank correlation and hits; the 12 months move only the total); with half they were -7.31%, -0.143 (p = 0.28) and 30 of 58. The three added last (Angola, Bahrain and Malta) sold the US less
 than $5 billion each, so they change only the model's total for all imports (-7.32% with 81). With the 40 largest alone they were -7.54%, +0.219 (p = 0.10)
 and 36 of 58; with nine partners, -8.32%, +0.147 (p = 0.27) and 33 of 58; before the covered shares reached this
 model and Taiwan joined it, -10.03%, -0.018 (p = 0.90) and 32 of 57. Reading the lists for 41 more partners turned
@@ -942,27 +954,35 @@ what is left is the elasticity and pass-through. Taking a free entry under a spe
 but not in every group (vegetables 96.9% against 88.9%), because those codes also hold civil aircraft and free
 chapter 99 entries with no claim. Command: `.venv/bin/python scripts/results.py` (section 4).
 
-**The claims on the diversion and every-origin pages.** These pages now count as meeting the USMCA condition each
-group's share of the trade off note 52's unconditional lists that was claimed (scope `note52` of the mart), not half.
+**The claims on the diversion and every-origin pages.** These pages count as meeting the USMCA condition each
+group's share of the trade off note 52's unconditional lists that was claimed (scope `note52`), not half, over the
+latest 12 months (November 2025 to October 2026, the mart `usmca_claimed_share_recent`) as the country page does;
+until this change they pooled all 19 months.
 The share off the lists is the one that matters: goods on 52(b) (crude oil, gas, potash, gold) owe no country-wide
 duty claimed or not, so counting them would take goods that never needed a claim for goods that failed one. For
 Canada's stone and glass it is 94.36% off the lists against 87.87% of the whole group (unwrought gold, on 52(b), was
-70% claimed). Two-level CES, April 2025 to October 2026 claims:
+70% claimed). Two-level CES:
 
-| Diversion, CES, Canada's and Mexico's own heading | Half met, as before | Claims off note 52's lists |
-|---|---|---|
-| Canada's sales to the US | -$25.68 billion | -$12.62 billion |
-| Other origins' sales, Canada's page | +$9.33 billion | +$4.60 billion |
-| Mexico's sales to the US | -$40.88 billion | -$23.96 billion |
-| Other origins' sales, Mexico's page | +$14.07 billion | +$7.95 billion |
-| Every origin at once: Canada | -$12.09 billion | +$0.84 billion |
-| Every origin at once: Mexico | -$19.76 billion | -$2.84 billion |
-| Every origin at once: all US imports | -$231.75 billion | -$210.97 billion |
+| Diversion, CES, Canada's and Mexico's own heading | Half met | Claims, all 19 months | Claims, latest 12 months (used) | Claims, weighted |
+|---|---|---|---|---|
+| Canada's claimed share, groups the page reaches | | 76.93% | 75.55% | 74.11% |
+| Canada's sales to the US | -$25.68 billion | -$12.62 billion | -$13.31 billion | -$14.04 billion |
+| Other origins' sales, Canada's page | +$9.33 billion | +$4.60 billion | +$4.83 billion | +$5.11 billion |
+| Mexico's claimed share, groups the page reaches | | 70.93% | 69.20% | 68.79% |
+| Mexico's sales to the US | -$40.88 billion | -$23.96 billion | -$25.42 billion | -$25.62 billion |
+| Other origins' sales, Mexico's page | +$14.07 billion | +$7.95 billion | +$8.44 billion | +$8.50 billion |
+| Every origin at once: Canada | -$12.09 billion | +$0.84 billion | +$0.22 billion | -$0.55 billion |
+| Every origin at once: Mexico | -$19.76 billion | -$2.84 billion | -$4.32 billion | -$4.44 billion |
+| Every origin at once: all US imports | -$231.75 billion | -$210.97 billion | -$212.52 billion | -$213.16 billion |
 
-With most of its conditional trade claimed, Canada's duty reaches 14.2% of its trade, lighter than most origins', so
-in the every-origin scenario it gains from buyers turning away from the others. Both pages name the months and their
-CSV exports carry the share and the months. `tests/test_diversion_usmca.py` works Canada's stone and glass out by
-hand. Command: `.venv/bin/python scripts/results.py` (section 8).
+The shares are those of the country page, so the three pages now agree on the same group. With most of its
+conditional trade claimed, Canada's duty is lighter than most origins', so in the every-origin scenario it still
+gains a little from buyers turning away from the others over the latest 12 months, and loses once recent months weigh
+more. Both pages show all three windows with their shares and changes, and their CSV exports carry each group's
+share and change (the every-origin file each origin's) under each. `tests/test_diversion_usmca.py` works Canada's
+transport equipment out by hand from the stored monthly files (47.85% claimed over the latest 12 months, a loss of
+$7,433,971,719 in the group; [docs/WORKED_EXAMPLE_DIVERSION.md](docs/WORKED_EXAMPLE_DIVERSION.md)). Command:
+`.venv/bin/python scripts/results.py` (section 8).
 
 **Taiwan's own ordinary rate.** WITS gives no tariff average for Taiwan, so its scenarios used the US MFN average
 over all origins: 2.59% weighted, across all goods in 2023. Over the goods Taiwan really sold the US (UN Comtrade,
@@ -993,7 +1013,7 @@ lists too, each group cut into the goods on the list and the rest, with every ot
 list: on Japan's diversion page its listed transport parts lose $408.5 million against rivals paying 22.78 points on
 average, $1.31 billion had Japan paid 25. With the car parts list on the every-origin page, the listed goods of Japan
 lose 10.9%, Germany 11.0%, Taiwan 13.1% and Korea 14.5%, those of Mexico 30.7%, Canada 30.8% and China 30.2%; all US
-imports fall by $269.34 billion against $210.97 billion without the list
+imports fall by $270.57 billion against $212.52 billion without the list (the latest 12 months of USMCA claims)
 ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 18, worked by hand in `tests/test_partner_list_rates.py`).
 
 **Room to retaliate under WTO bindings.** Of the ten largest US suppliers of 2024, only three have a measurable
@@ -1283,14 +1303,13 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 
 Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
-1. Read the USMCA share off note 52's lists on the country page too, as the diversion pages now do, with more
-   weight on recent months since claims fell through 2026; and run the trade DAG for the 194 smaller partners left
-   (`TRADE_TOP_N` unset, in Docker, resuming from the cache), so that their scenarios use the exemption lists too.
+1. Read the annexes of long Federal Register documents, now cut at 24,000 characters, so that a status or a
+   product list printed in an annex can be quoted too.
 2. Store the 2025 duties by product and month and run the every-origin model on them, so it can be judged fairly
    against the recorded 2024 to 2025 imports instead of today's duties.
 3. Read the 32 lists of companies not examined that are printed without numbers or as exporter and producer pairs,
    and the 50 orders whose rates are not read yet (15 of them from notices covering several countries).
-4. Teach the rate parser the 65 headings it reads as `unread`, and read the annexes cut off at 24,000 characters.
+4. Teach the rate parser the 65 headings it reads as `unread`.
 5. Run the event study on the 49-industry files, so that cars, steel and drugs are industries of their own.
 6. Write a new question set for the question box before fixing any of its recorded misses.
 
