@@ -3,7 +3,8 @@
 A kept version is what the shipment page's "Keep this version" link holds: the form's inputs and the date of the
 stored data it was worked out on. `Library.publish` uploads its Excel workbook and PowerPoint brief to the library
 and fills the library's columns on both files; `Library.review` reads the library back, works every kept version
-out again on today's stored data and marks the files whose duty would change.
+out again on today's stored data and marks the files whose duty would change, or whose drawback rule or
+conditions (the 'Drawback rule' column) are no longer those in data/programs.json.
 
 Nothing here runs unless the four settings below are all set in the environment: the app signs in as an Entra ID
 app registration with a certificate (client credentials), never as a person, and no secret is ever written to a
@@ -19,7 +20,7 @@ import uuid
 from dataclasses import dataclass, field
 from urllib.parse import quote, unquote, urlencode, urlsplit
 
-from . import batch, deck, versions, workbook
+from . import batch, deck, drawback, versions, workbook
 from .reading import ReadingError
 
 GRAPH = "https://graph.microsoft.com/v1.0"
@@ -49,6 +50,7 @@ COLUMNS = (
     ("ChangedSinceKept", "Changed since kept", "Choice"),
     ("ChangeNote", "What changed", "Note"),
     ("DepositCompany", "Exporter and producer", "Text"),
+    ("DrawbackRule", "Drawback rule", "Note"),
 )
 TEXT_LIMIT = 255            # a SharePoint Text column holds at most 255 characters
 CHOICES = {"Document": tuple(DOCUMENTS.values()), "ChangedSinceKept": (NOT_CHANGED, CHANGED)}
@@ -191,6 +193,15 @@ class KeptVersion:
         """The Assessment of the kept inputs on today's stored data; ReadingError when they no longer read."""
         return batch.assess_text(store, versions.kept_fields(self.query))
 
+    def claim(self):
+        """The drawback.Claim the kept link holds (share exported, kind, conditions ticked), or None."""
+        from urllib.parse import parse_qsl
+        from werkzeug.datastructures import MultiDict
+        try:
+            return drawback.read_claim(MultiDict(parse_qsl(self.query)))
+        except drawback.DrawbackError:
+            return None
+
 
 def column_values(version, result, entry_date, document):
     """{internal name: value} written on one file of a kept version when it is published."""
@@ -198,7 +209,13 @@ def column_values(version, result, entry_date, document):
     return {"EntryDate": entry_date.isoformat(), "Origin": result.entry.origin, "HTSCode": code,
             "TotalDuty": round(result.owed, 2), "ScheduleDate": version.kept_on.isoformat(),
             "KeptVersionId": version.id, "KeptLink": version.query, "Document": document,
-            "ChangedSinceKept": NOT_CHANGED, "ChangeNote": "", "DepositCompany": deposit_company(result)}
+            "ChangedSinceKept": NOT_CHANGED, "ChangeNote": "", "DepositCompany": deposit_company(result),
+            "DrawbackRule": drawback.rule_summary(result, store_programs(result))}
+
+
+def store_programs(result):
+    """The programs the assessment's headings carry, each with its drawback rule as data/programs.json states it."""
+    return [s.layer.heading["program"] for s in result.steps if s.part == "chapter 99"]
 
 
 def deposit_company(result):
@@ -231,11 +248,18 @@ class Review:
     changes: list = field(default_factory=list)     # [history.Change] since kept_on that can move the duty
     problem: str = ""
     items: list = field(default_factory=list)       # [{"id", "name", "url", "flag", "note"}]
+    kept_drawback: str = None                       # the 'Drawback rule' column; None on files published before it
+    today_drawback: str = None
+
+    @property
+    def drawback_changed(self):
+        return (self.kept_drawback is not None and self.today_drawback is not None
+                and self.kept_drawback != self.today_drawback)
 
     @property
     def changed(self):
         moved = self.today_total is not None and abs(self.today_total - self.kept_total) >= 0.005
-        return bool(self.problem or self.changes or moved)
+        return bool(self.problem or self.changes or moved or self.drawback_changed)
 
     @property
     def note(self):
@@ -249,6 +273,9 @@ class Review:
         if self.changes:
             parts.append("Recorded since %s: %s." % (self.kept_on, "; ".join(
                 "%s %s" % (c.htsno, c.change) for c in self.changes)))
+        if self.drawback_changed:
+            parts.append("Drawback rule when kept: %s; now: %s." % (self.kept_drawback or "none",
+                                                                     self.today_drawback or "none"))
         return " ".join(parts)
 
 
@@ -317,8 +344,9 @@ class Library:
         result = version.assess(store)
         code = result.entry.schedule.code if result.entry.schedule else ""
         orders = store.orders_for(code, result.entry.origin)
-        files = {"xlsx": workbook.shipment_workbook(store, result, None, orders),
-                 "pptx": deck.shipment_deck(store, result, orders)}
+        claim = version.claim()
+        files = {"xlsx": workbook.shipment_workbook(store, result, claim, orders),
+                 "pptx": deck.shipment_deck(store, result, orders, claim=claim)}
         out = []
         for kind, name in file_names(version, result).items():
             item = self.upload(name, files[kind])
@@ -349,7 +377,8 @@ class Library:
             if version_id not in found:
                 kept_on = datetime.date.fromisoformat(values["ScheduleDate"][:10])
                 review = found[version_id] = Review(version_id, values.get("Origin", ""), values.get("HTSCode", ""),
-                                                    kept_on, float(values.get("TotalDuty") or 0))
+                                                    kept_on, float(values.get("TotalDuty") or 0),
+                                                    kept_drawback=values.get("DrawbackRule"))
                 version = KeptVersion(values.get("KeptLink", ""), kept_on)
                 try:
                     result = version.assess(store)
@@ -358,6 +387,7 @@ class Library:
                 else:
                     review.today_total = round(result.owed, 2)
                     review.changes = versions.schedule_changes(store.history, kept_on, result)
+                    review.today_drawback = drawback.rule_summary(result, store.programs)
             found[version_id].items.append({"id": item["id"], "name": values.get("FileLeafRef", ""),
                                             "url": item.get("webUrl", ""), "flag": values.get("ChangedSinceKept"),
                                             "note": values.get("ChangeNote") or ""})

@@ -14,8 +14,9 @@ its tests and its part of HOW_IT_WORKS.md.
   producer pairs, or in the text), and the rates of the 50 orders not read yet: 24 whose stored notices print no rate
   table, 15 from notices covering several countries that do not say which rows are whose. The scopes of orders whose
   notices predate the Federal Register's online text.
-- The conditions some proclamations set on drawback when the stored text states one (listed headings only). A rule
-  that refuses drawback on goods under an order is applied, but no stored proclamation states one yet.
+- Drawback conditions the stored text does not hold: the rest of paragraph (13) of 2026-06960 (cut off after
+  (13)(b)), the annexes (13)(a) points to, and polysilicon's paragraph (8) of 2026-16400, whose headings are not in
+  the stored schedule yet.
 - USMCA rules of origin, what is left: the 178 ways to qualify kept as text, production on non-originating materials
   in the region (Article 4.11.3, which needs the supplier's costs), the three items the rules name and Section C does
   not list (8483.50.aa, 8529.90.cc, 8702.90.bb), the 33 US lines of Section C renumbered since HS 2012 matched to
@@ -47,6 +48,15 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Drawback conditions a proclamation states on its listed headings (12 December 2026): the five conditions the stored
+text sets, (8)(a) to (8)(c) of 2026-16979 on drones and (13)(a) and (13)(b) of 2026-06960 on metals, are quoted with
+their paragraph in data/programs.json and a test holds each word for word inside its paragraph. A heading's drawback
+comes back only when every condition is met: no order of the goods' type from any country, an origin the paragraph
+names, and what the user ticks. The shipment page and its CSV show each condition and whether it is met; the Excel
+drawback line is a formula over a named 1/0 input per condition, quoted on the Sources sheet; the PowerPoint brief
+gains a drawback slide whose table and notes say which condition applied; the SharePoint library gains a *Drawback
+rule* column and flags kept versions whose rule has changed. UK drones, value 23,456, 60% used in exports: 2,786.58
+refunded with (8)(c) met, 1,393.29 without.
 The latest 12 months of USMCA claims on the diversion and every-origin pages and in Power BI (12 December 2026): both
 pages read Canada's and Mexico's share claimed off note 52's lists over November 2025 to October 2026 from
 `usmca_claimed_share_recent`, as the country page does, and show the all-months and weighted windows beside it with

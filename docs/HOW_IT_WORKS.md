@@ -183,11 +183,33 @@ same cost: take each group's rate squared, average by imports, take the square r
    an informal entry, which pays a flat processing fee instead ($2.77 when filed electronically in fiscal 2027). For a
    small formal entry the worksheet says how much the informal one would save. A formal entry filed on paper adds a
    surcharge, and other agencies charge too; who charges what is set out below.
-6. **Drawback.** If the goods, or goods made from them, leave the US again, 99% of the duty on the share exported can
-   be refunded. Each section 232 proclamation says whether its duty can be: some allow all drawback, some only when the
-   goods were used to make exports, some none. The worksheet quotes that sentence for each line. Antidumping and
-   countervailing duties are never refunded. A proclamation can also refuse drawback on goods under an order; the
-   drawback table uses the same order lookup to apply such a rule (none of the stored proclamations states one yet).
+6. **Drawback.** Drawback is a refund of import duty. If the goods leave the US again unused, or are used to make
+   goods that are exported, the importer can claim back 99% of the duty paid on the share exported (19 U.S.C. 1313).
+   The idea is that duty is meant to fall on goods used in the US, not on goods only passing through or built into
+   exports. Each section 232 proclamation says whether its own duty can be refunded: some allow all drawback, some
+   only when the goods were used to make exports, some none. The worksheet quotes that sentence for each line.
+   Antidumping and countervailing duties are never refunded.
+
+   **Why a condition changes it.** Two proclamations go further: they allow drawback of their duty only on goods that
+   meet conditions they list. On drones (document 2026-16979, paragraph (8)) the goods must not be of a type under any
+   antidumping or countervailing order, from any country; they must be a product of a partner the paragraph names
+   (the UK, the EU, Switzerland, Liechtenstein, Japan, Korea, Mexico, Canada); and at least 85% of their content must
+   come from those partners. On metals (2026-06960, paragraph (13)) the goods must be in an HTS provision of Annex I-B
+   or Annex III, and must not be of a type under an order (the stored text is cut off after that second condition, and
+   the page says so). A refund that ignored these would be overstated: it would promise money back that CBP will
+   refuse. So each condition is quoted word for word from the stored document with its paragraph, and the duty under
+   that heading comes back only when every condition is met. The app decides what it can see: whether an order's
+   scope names the goods' HTS code (from any country, since "without regard to whether the article is from the
+   country or countries listed in the order"), and whether the origin is a named partner. What it cannot see, such as
+   the 85% content or the annexes, the user ticks on the form. A condition nobody has checked counts as not met.
+
+   Worked by hand: drones of the UK (8806.22.00.00, free of ordinary duty), value $23,456, under 9903.08.23 at 10%
+   ($2,345.60) and the UK's country-wide 9903.05.81 at 10% ($2,345.60); owed $4,772.45 with the $81.25 processing fee.
+   60% are used to make exports. Each allowed line gives back 99% x 60% x 2,345.60 = $1,393.29. No stored order names
+   8806.22 and the UK is a partner, so (8)(a) and (8)(b) are met. With 85% partner content ticked, (8)(c) is met too
+   and both lines come back: $2,786.58, leaving $1,985.87. Without it, heading 9903.08.23's duty is refused and only
+   the country-wide line comes back: $1,393.29, leaving $3,379.16. Aluminum profiles of Germany (7604.29.10.90) under
+   9903.82.02 are refused even with (13)(a) ticked, because the orders on Chinese aluminum extrusions name 7604.29.
 
 Every step is a line of the worksheet with its reason. A file of shipments gives the same lines for each row, and a bad
 row is reported without stopping the others. [Worked by hand](WORKED_EXAMPLE_SHIPMENT.md). The sample file is synthetic.
@@ -200,15 +222,19 @@ stored on the server.
 files on a shared drive, and the question it asks every week is which of those files the latest proclamation has
 changed. So a kept version can also be published to a SharePoint document library
 (`scripts/sharepoint_library.py publish`). The library holds two files per kept version, its Excel workbook and its
-PowerPoint brief, and on each file eleven columns a broker can sort and filter: the entry date, the origin, the HTS
+PowerPoint brief, and on each file twelve columns a broker can sort and filter: the entry date, the origin, the HTS
 code, the total of duty and fees, the **schedule date** (the date of the stored tariff schedule the figures were
 worked out on), the kept version's id, the kept inputs themselves, which of the two files it is, two columns
 the program fills in later, **Changed since kept** and **What changed**, and the **exporter and producer** chosen
-for the deposits (each once, antidumping first), so that a team can find every kept version of one supplier. The inputs are there so that the program
+for the deposits (each once, antidumping first), so that a team can find every kept version of one supplier, and the
+**drawback rule** on each chapter 99 heading with the conditions its proclamation sets (for drones, "9903.08.23:
+manufacturing only (2026-16979 (8)) if (8)(a), (8)(b), (8)(c)"). The inputs are there so that the program
 can read the library back (`scripts/sharepoint_library.py changed`), work every kept version out again on today's
 stored schedule, and mark it *Changed* when the total is different, or when the stored history records, since its
 schedule date, a change to its own HTS line, to a chapter 99 heading on its worksheet or to any heading that names
-its origin (the same test as the shipment page's "Changes in the stored schedule"). The column turns red with a
+its origin (the same test as the shipment page's "Changes in the stored schedule"), or when the drawback rule or
+conditions stated today differ from the ones the file was made under, since a refund the client was promised may no
+longer hold. The column turns red with a
 warning sign, and hovering over it shows what changed. In the tests, the inputs of case A of the
 [worked example](WORKED_EXAMPLE_SHIPMENT.md) filed with a total of $7,650.14 (case D's) are worked out today at
 $8,624.18 and marked "Total 7650.14 when kept, 8624.18 on today's stored data (+974.04)"; the same inputs kept
@@ -264,6 +290,9 @@ $34.58 minimum, because 0.3464% of 5,000 is only $17.32; type 1,000,000 and it s
 Two things stay inputs because a formula cannot decide them: which chapter 99 headings apply to the goods (the app
 decides from the origin, the code and the exemption lists; a 0 in "counted" shows one that an exception, a list or
 the largest-heading rule took off), and whether each line's drawback rule allows a refund, unused or manufacturing.
+Each drawback condition a proclamation sets is a named 1/0 input too (`Drawback_2026_16979_8c` for the 85% content of
+drones, and so on), filled in from the page; the heading's drawback line multiplies its allowance by them, and the
+Sources sheet quotes each condition's sentence with its document and paragraph. Type 0 or 1 and the refund moves.
 If you change the HTS code or the origin, assess the shipment again on the page instead.
 
 The batch workbook has one row per shipment with the same formulas, a totals row of `SUM`s that gives the same
@@ -296,6 +325,10 @@ page and the workbook, so it cannot show a different figure. For one shipment it
 4. **Orders and deposits**: the antidumping and countervailing orders whose scope names the code, the deposit rate
    chosen under each and why (the company's own rate and the notice that set it, the all-others rate, or a rate
    typed in), and how many open cases on the origin could not be read.
+5. **Drawback**, when the page has a share exported: each duty line's paid and refunded amounts with the reason, and a
+   table of each condition a proclamation sets on drawback of its duty, met or not and why. The speaker notes quote
+   each condition word for word with its document and paragraph. For the UK drones above, 60% used to make exports,
+   heading 9903.08.23 reads $1,393.29 refunded with (8)(c) ticked and $0.00 without.
 
 The speaker notes say what the figures assume: US transaction value without freight and insurance, statuses as of
 the retrieval date, deposits that are estimates until Commerce reviews the entries, agreement rates not applied,
@@ -2641,7 +2674,8 @@ Terraform against mocked providers; it has never run on a Snowflake account.
   the company, and in China a rate belongs to an exporter and producer pair, so the wrong pair means the
   country-wide rate.
 - *Why are drawback rules quoted?* They differ by proclamation and change, so each rule is a sentence from the stored
-  document, and a test checks that the sentence is there word for word.
+  document, and a test checks that the sentence is there word for word. So is each condition a proclamation sets on
+  drawback, and the test also checks that it sits inside the paragraph it is quoted from.
 - *Does the US imports page prove the duties moved trade?* No. It shows recorded changes. Proving the cause needs
   product detail and a comparison with goods that got no duty.
 - *Was the diversion model right about 2025?* Not testably. On today's duties its order of origins has no relation

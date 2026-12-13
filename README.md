@@ -680,14 +680,17 @@ against a real tenant).** A kept version lives in the shipment page's link, whic
 its files in SharePoint and asks each week which of them the latest proclamation has changed.
 `scripts/sharepoint_library.py publish "<page link>" --entry-date YYYY-MM-DD` uploads a kept version's Excel workbook
 and PowerPoint brief to a document library through Microsoft Graph (one PUT up to 4 MB, an upload session in pieces
-of 3,276,800 bytes above it) and sets eleven library columns on each file: entry date, origin, HTS code, total duty and
+of 3,276,800 bytes above it) and sets twelve library columns on each file: entry date, origin, HTS code, total duty and
 fees, schedule date, the kept version's id (12 hex digits of SHA-256 of the sorted inputs and the schedule date), the
 kept inputs, which file it is, *Changed since kept*, *What changed*, and *Exporter and producer* (the companies chosen
-for the deposits, a Text column so that a view can filter the kept versions by company). `scripts/sharepoint_library.py changed`
+for the deposits, a Text column so that a view can filter the kept versions by company) and *Drawback rule* (the
+drawback rule of each chapter 99 heading and the paragraphs of the conditions its proclamation sets, a Note column).
+A kept link that carries a share exported publishes the workbook and the brief with that drawback claim. `scripts/sharepoint_library.py changed`
 reads the library back page by page, works every kept version out again on today's stored data and marks it
 *Changed* when its total differs or when the stored history records a change since its schedule date that can move
-it (the same check as the shipment page's), writing the two columns only where they differ. `sharepoint/provisioning.xml`
-is a PnP provisioning template of the library, its eleven columns and two views (all versions; changed only), and
+it (the same check as the shipment page's) or when the drawback rule or conditions in data/programs.json are no
+longer the ones in its *Drawback rule* column, writing the two columns only where they differ. `sharepoint/provisioning.xml`
+is a PnP provisioning template of the library, its twelve columns and two views (all versions; changed only), and
 `sharepoint/changed-since-kept.column-format.json` is the column formatting that colours *Changed* red and
 *Not changed* green with the reason on hover (the template carries the same JSON as the column's formatter).
 The app signs in as an Entra ID app registration with a certificate (client credentials with a signed client
@@ -699,7 +702,9 @@ is set, the shipment page links to the library beside "Keep this version". What 
 request's URL, method, headers and body: the upload session of a 5,000,000-byte file (pieces 0-3276799 and
 3276800-4999999, no bearer token on the session's address), the columns of case A of the
 [worked example](docs/WORKED_EXAMPLE_SHIPMENT.md) with code 7326.90.86 (total 8,624.18), the *Exporter and producer*
-of a lumber version (Absolute Lumber Products Ltd., once for both orders), the *Changed* flag of a
+of a lumber version (Absolute Lumber Products Ltd., once for both orders), the *Drawback rule* of a drone version
+kept with 60% used to make exports and its workbook's refund of 2,786.58, a version flagged because its *Drawback rule*
+predates the conditions of 2026-16979, the *Changed* flag of a
 version kept before a heading change in a history written for the test, that the template's columns are exactly the
 fields the code writes, and the client assertion signed by a certificate made in the test and checked with its
 public key. This code has never been run against a real SharePoint tenant or Microsoft Graph: no tenant, app
@@ -1183,9 +1188,9 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   Lakes and Cascadia fee or an exemption (a ferry's route, an aircraft's seats and catering), and which arrival of
   the year it is, is yours to say; a vessel that arrives sometimes as a barge and sometimes as a ship shares one
   yearly CBP limit across both, which the worksheet does not add up for you. FDA prior notice is shown as a step;
-  whether goods are food is yours to say. Drawback refunds duty only, since whether fees come back depends on the claim, and of the
-  conditions some proclamations set on it only a refusal for goods under an order is read, which no stored
-  proclamation states yet. An informal entry is only checked against the $2,500 limit.
+  whether goods are food is yours to say. Drawback refunds duty only, since whether fees come back depends on the claim. The conditions
+  a proclamation sets on drawback are read only where the stored text prints them: paragraph (13) of 2026-06960 is cut
+  off after (13)(b), and its annexes are not stored, so (13)(a) is yours to confirm. An informal entry is only checked against the $2,500 limit.
 - 229 of the 11,414 ordinary rates in chapters 1 to 97 are sentences the program does not compute (sugar by degree
   of polarization, "on contents and container", "the rate applicable to each garment in the ensemble"); those codes
   ask for the rate to be typed. Agreement rates are listed, not applied, and only free trade agreement partners are

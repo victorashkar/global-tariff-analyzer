@@ -5,7 +5,7 @@
 <pnp:Provisioning xmlns:pnp="http://schemas.dev.office.com/PnP/2022/09/ProvisioningSchema">
   <pnp:Preferences Generator="hand-written" />
   <pnp:Templates ID="KEPT-SHIPMENT-VERSIONS-CONTAINER">
-    <pnp:ProvisioningTemplate ID="KEPT-SHIPMENT-VERSIONS" Version="1" Scope="RootSite">
+    <pnp:ProvisioningTemplate ID="KEPT-SHIPMENT-VERSIONS" Version="2" Scope="RootSite">
       <pnp:SiteFields>
         <Field ID="{f7196f27-78da-4d42-9427-fd297af34179}" Name="EntryDate" StaticName="EntryDate" DisplayName="Entry date" Type="DateTime" Format="DateOnly" Group="Kept shipment versions" Description="The date the goods are, or are to be, entered, given when the version is published." />
         <Field ID="{ee2eac18-9620-4039-8f15-d19f87708a5b}" Name="Origin" StaticName="Origin" DisplayName="Origin" Type="Text" MaxLength="255" Group="Kept shipment versions" Description="Country of origin, ISO 3166 alpha-3." />
@@ -21,7 +21,7 @@
             <CHOICE>PowerPoint brief</CHOICE>
           </CHOICES>
         </Field>
-        <Field ID="{a523a2b2-8c2b-4608-844a-fd75cca22cf1}" Name="ChangedSinceKept" StaticName="ChangedSinceKept" DisplayName="Changed since kept" Type="Choice" FillInChoice="FALSE" CustomFormatter="{&quot;$schema&quot;:&quot;https://developer.microsoft.com/json-schemas/sp/v2/column-formatting.schema.json&quot;,&quot;elmType&quot;:&quot;div&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;=if(@currentField == 'Changed', 'sp-field-severity--severeWarning', if(@currentField == 'Not changed', 'sp-field-severity--good', ''))&quot;,&quot;title&quot;:&quot;[$ChangeNote]&quot;},&quot;children&quot;:[{&quot;elmType&quot;:&quot;span&quot;,&quot;style&quot;:{&quot;display&quot;:&quot;inline-block&quot;,&quot;padding&quot;:&quot;0 4px&quot;},&quot;attributes&quot;:{&quot;iconName&quot;:&quot;=if(@currentField == 'Changed', 'Warning', if(@currentField == 'Not changed', 'CheckMark', ''))&quot;}},{&quot;elmType&quot;:&quot;span&quot;,&quot;txtContent&quot;:&quot;@currentField&quot;}]}" Group="Kept shipment versions" Description="Set by the review: Changed when today's stored schedule gives another total or records a change that can move this duty.">
+        <Field ID="{a523a2b2-8c2b-4608-844a-fd75cca22cf1}" Name="ChangedSinceKept" StaticName="ChangedSinceKept" DisplayName="Changed since kept" Type="Choice" FillInChoice="FALSE" CustomFormatter="{&quot;$schema&quot;:&quot;https://developer.microsoft.com/json-schemas/sp/v2/column-formatting.schema.json&quot;,&quot;elmType&quot;:&quot;div&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;=if(@currentField == 'Changed', 'sp-field-severity--severeWarning', if(@currentField == 'Not changed', 'sp-field-severity--good', ''))&quot;,&quot;title&quot;:&quot;[$ChangeNote]&quot;},&quot;children&quot;:[{&quot;elmType&quot;:&quot;span&quot;,&quot;style&quot;:{&quot;display&quot;:&quot;inline-block&quot;,&quot;padding&quot;:&quot;0 4px&quot;},&quot;attributes&quot;:{&quot;iconName&quot;:&quot;=if(@currentField == 'Changed', 'Warning', if(@currentField == 'Not changed', 'CheckMark', ''))&quot;}},{&quot;elmType&quot;:&quot;span&quot;,&quot;txtContent&quot;:&quot;@currentField&quot;}]}" Group="Kept shipment versions" Description="Set by the review: Changed when today's stored schedule gives another total, records a change that can move this duty, or states another drawback rule or condition.">
           <Default>Not changed</Default>
           <CHOICES>
             <CHOICE>Not changed</CHOICE>
@@ -30,6 +30,7 @@
         </Field>
         <Field ID="{eab4ba5f-8d2f-410e-b250-a1a1fb00d5f8}" Name="ChangeNote" StaticName="ChangeNote" DisplayName="What changed" Type="Note" NumLines="4" RichText="FALSE" UnlimitedLengthInDocumentLibrary="TRUE" Group="Kept shipment versions" Description="Set by the review: what changed, in one line." />
         <Field ID="{e5045b7f-39a4-4809-bba9-3507fe57a4ad}" Name="DepositCompany" StaticName="DepositCompany" DisplayName="Exporter and producer" Type="Text" MaxLength="255" Group="Kept shipment versions" Description="The exporter and producer chosen for the AD/CVD deposits, as the worksheet names them (Exporter | Producer), each once; blank when none was chosen. Filter the kept versions by company here." />
+        <Field ID="{cb386a5d-1d73-4733-8eb9-7e8876976ded}" Name="DrawbackRule" StaticName="DrawbackRule" DisplayName="Drawback rule" Type="Note" NumLines="3" RichText="FALSE" UnlimitedLengthInDocumentLibrary="TRUE" Group="Kept shipment versions" Description="The drawback rule and the conditions its proclamation sets on each chapter 99 heading of the kept version, with the document and paragraph, as data/programs.json stated them when it was published. The review flags the version Changed when they differ from today's." />
       </pnp:SiteFields>
       <pnp:Lists>
         <pnp:ListInstance Title="Kept shipment versions" Description="Excel workbooks and PowerPoint briefs of kept shipment versions, with the stored schedule each was worked out on." TemplateType="101" Url="KeptShipmentVersions" EnableVersioning="true" MaxVersionLimit="50" OnQuickLaunch="true" RemoveExistingContentTypes="false">
@@ -45,6 +46,7 @@
                 <FieldRef Name="ScheduleDate" />
                 <FieldRef Name="TotalDuty" />
                 <FieldRef Name="DepositCompany" />
+                <FieldRef Name="DrawbackRule" />
                 <FieldRef Name="Document" />
                 <FieldRef Name="ChangeNote" />
               </ViewFields>
@@ -62,6 +64,7 @@
                 <FieldRef Name="ScheduleDate" />
                 <FieldRef Name="TotalDuty" />
                 <FieldRef Name="DepositCompany" />
+                <FieldRef Name="DrawbackRule" />
                 <FieldRef Name="Document" />
                 <FieldRef Name="ChangeNote" />
               </ViewFields>
@@ -81,6 +84,7 @@
             <pnp:FieldRef ID="a523a2b2-8c2b-4608-844a-fd75cca22cf1" Name="ChangedSinceKept" />
             <pnp:FieldRef ID="eab4ba5f-8d2f-410e-b250-a1a1fb00d5f8" Name="ChangeNote" />
             <pnp:FieldRef ID="e5045b7f-39a4-4809-bba9-3507fe57a4ad" Name="DepositCompany" />
+            <pnp:FieldRef ID="cb386a5d-1d73-4733-8eb9-7e8876976ded" Name="DrawbackRule" />
           </pnp:FieldRefs>
         </pnp:ListInstance>
       </pnp:Lists>
