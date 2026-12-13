@@ -39,6 +39,11 @@ Its candidate windows touch no day from ten days before any listed or left-out a
 announcement to the day after its signing. The real pre-event windows share days, so the placebo windows
 may too: a run draws distinct days and does not throw away draws whose windows overlap.
 
+Each design starts its own random generator from the seed, so the three can run apart (the Airflow DAG
+airflow/dags/refresh_markets.py runs them as parallel tasks) and give the figures they give together: `prepare`
+finds the candidate days and their abnormal returns, `run_design` runs one design, `assemble` puts the stored
+block together, and `run` does all three in turn.
+
 Only the distribution is stored: percentiles, the empirical p-values, and how many of the
 averages passed 5% in each run, for each design. The raw returns stay in the ignored cache.
 """
@@ -219,17 +224,16 @@ def compare(market, names, simulated):
     return out
 
 
-def summarize(market, names, simulated, seed, pool_dates, matched=None, volatility=None):
-    """The stored figures. `market` is the stored real study; its averages are compared with the runs.
-    `matched`, when given, is the block of the design matched to the market move, and `volatility` that of
-    the design matched to each industry's own volatility (see run)."""
-    runs = len(simulated["passed"])
+def summarize(market, runs, sizes, seed, pool_dates, compared, matched=None, volatility=None):
+    """The stored figures. `market` is the stored real study; `compared` is the first design's comparison of its
+    averages with the runs (see compare). `matched`, when given, is the block of the design matched to the market
+    move, and `volatility` that of the design matched to each industry's own volatility (see run)."""
     out = {"seed": seed, "runs": runs, "start": PLACEBO_START, "data_through": market["data_through"],
            "window": market["window"], "candidate_days": len(pool_dates),
            "first_day": int(pool_dates[0]), "last_day": int(pool_dates[-1]), "level": LEVEL,
-           "draw": dict(simulated["sizes"]),
+           "draw": dict(sizes),
            "percentiles": list(PERCENTILES)}
-    out.update(compare(market, names, simulated))
+    out.update(compared)
     if matched is not None:
         out["matched"] = matched
     if volatility is not None:
@@ -397,43 +401,78 @@ def by_direction(wanted, sizes):
     return counts
 
 
+# The three designs, by the key each is stored under ("any" is stored at the top level of the file).
+DESIGN_KEYS = ("any", "matched", "volatility_matched")
+
+
+def prepare(dates, industries, market_returns, market, blocked_dates, blocked_days=None):
+    """What every design of one window shares: {"window", "pool" (positions of the candidate days), "names",
+    "table" (industries x candidate days of abnormal returns), "sizes" (days drawn per direction)}.
+    `blocked_days`, when given, are the positions no candidate window may touch (instead of the windows of
+    `blocked_dates`)."""
+    window = tuple(market["window"])
+    pool = candidates(dates, event_indices(dates, blocked_dates), window=window, blocked_days=blocked_days)
+    pool, names, table = car_table(dates, industries, market_returns, pool, window)
+    sizes = {d: len(block["used_days"]) for d, block in market["directions"].items()}
+    return {"window": window, "pool": pool, "names": names, "table": table, "sizes": sizes}
+
+
+def run_design(key, dates, industries, market_returns, market, prepared, runs=RUNS, seed=SEED, separate=True):
+    """One design (a key of DESIGN_KEYS) on a prepared window: {"block": its stored figures, "shared": mean days
+    the drawn windows share per direction, or None when `separate`}. Each design starts its own generator from
+    `seed`, so the designs can run apart, in any order or at once, and give the same figures."""
+    window, pool, names, table, sizes = (prepared[k] for k in ("window", "pool", "names", "table", "sizes"))
+    if key == "any":
+        simulated = simulate(table, pool, sizes, runs, seed, window, separate=separate)
+        block = compare(market, names, simulated)
+    elif key == "matched":
+        simulated = simulate_matched(dates, market_returns, market, table, pool, sizes, runs, seed, window, separate)
+        found = simulated["matching"]
+        block = {"design": "each placebo day drawn from candidate days in the same decile of absolute market "
+                           "return over the window as the event day it stands in for",
+                 "cutoffs": [round(float(c), 4) for c in found["cutoffs"]],
+                 "candidates_by_decile": [len(found["bins"][d]) for d in range(1, 11)],
+                 "events_by_decile": by_direction(found["wanted"], sizes)}
+        block.update(compare(market, names, simulated))
+    elif key == "volatility_matched":
+        by_industry = volatility_matching(dates, {name: industries[name] for name in names}, market, pool, window)
+        simulated = simulate_volatility(table, names, pool, sizes, by_industry, runs, seed, window, separate)
+        block = {"design": "each industry's placebo days drawn from candidate days in the same decile of that "
+                           "industry's own volatility (standard deviation of daily returns over the %d trading "
+                           "days ending %d days before the window) as the event day each stands in for"
+                           % (VOLATILITY_DAYS, events.GAP_DAYS + 1),
+                 "volatility_days": VOLATILITY_DAYS, "gap_days": events.GAP_DAYS,
+                 "industries": {name: {"cutoffs": [round(float(c), 4) for c in f["cutoffs"]],
+                                       "candidates_by_decile": [len(f["bins"][d]) for d in range(1, 11)],
+                                       "events_by_decile": by_direction(f["wanted"], sizes)}
+                                for name, f in by_industry.items()}}
+        block.update(compare(market, names, simulated))
+    else:
+        raise ValueError("unknown placebo design %r; choose from %s" % (key, ", ".join(DESIGN_KEYS)))
+    return {"block": block, "shared": None if separate else shared_in_runs(simulated["draws"], pool, sizes, window)}
+
+
+def assemble(market, pool_days, sizes, parts, runs=RUNS, seed=SEED, separate=True):
+    """The stored placebo study of one window from its three designs (`parts`: key -> run_design result).
+    `pool_days`: the candidate days (YYYYMMDD) and `sizes` the days drawn per direction, as `prepare` gave them."""
+    out = summarize(market, runs, sizes, seed, pool_days, parts["any"]["block"],
+                    parts["matched"]["block"], parts["volatility_matched"]["block"])
+    out["separate_windows"] = separate
+    if not separate:
+        # Placebo windows may share days; how many they share in an average run, against the real windows.
+        out["shared_days"] = {"real": {d: b["overlap"]["shared_days"] for d, b in market["directions"].items()},
+                              "placebo": parts["any"]["shared"], "matched": parts["matched"]["shared"],
+                              "volatility_matched": parts["volatility_matched"]["shared"]}
+    return out
+
+
 def run(dates, industries, market_returns, market, blocked_dates, runs=RUNS, seed=SEED, blocked_days=None,
         separate=True):
     """The whole placebo study, all three designs, on returns already cut at the stored study's last day.
     `market` is the stored study of one window ({"window", "data_through", "directions"}). `blocked_days`, when
     given, are the positions no candidate window may touch (instead of the windows of `blocked_dates`);
     `separate` False lets placebo windows share days, as the real pre-event windows do."""
-    window = tuple(market["window"])
-    pool = candidates(dates, event_indices(dates, blocked_dates), window=window, blocked_days=blocked_days)
-    pool, names, table = car_table(dates, industries, market_returns, pool, window)
-    sizes = {d: len(block["used_days"]) for d, block in market["directions"].items()}
-    simulated = simulate(table, pool, sizes, runs, seed, window, separate=separate)
-    matched = simulate_matched(dates, market_returns, market, table, pool, sizes, runs, seed, window, separate)
-    found = matched["matching"]
-    block = {"design": "each placebo day drawn from candidate days in the same decile of absolute market "
-                       "return over the window as the event day it stands in for",
-             "cutoffs": [round(float(c), 4) for c in found["cutoffs"]],
-             "candidates_by_decile": [len(found["bins"][d]) for d in range(1, 11)],
-             "events_by_decile": by_direction(found["wanted"], sizes)}
-    block.update(compare(market, names, matched))
-    by_industry = volatility_matching(dates, {name: industries[name] for name in names}, market, pool, window)
-    stormy = simulate_volatility(table, names, pool, sizes, by_industry, runs, seed, window, separate)
-    volatility = {"design": "each industry's placebo days drawn from candidate days in the same decile of that "
-                            "industry's own volatility (standard deviation of daily returns over the %d trading "
-                            "days ending %d days before the window) as the event day each stands in for"
-                            % (VOLATILITY_DAYS, events.GAP_DAYS + 1),
-                  "volatility_days": VOLATILITY_DAYS, "gap_days": events.GAP_DAYS,
-                  "industries": {name: {"cutoffs": [round(float(c), 4) for c in f["cutoffs"]],
-                                        "candidates_by_decile": [len(f["bins"][d]) for d in range(1, 11)],
-                                        "events_by_decile": by_direction(f["wanted"], sizes)}
-                                 for name, f in by_industry.items()}}
-    volatility.update(compare(market, names, stormy))
-    out = summarize(market, names, simulated, seed, dates[pool], block, volatility)
-    out["separate_windows"] = separate
-    if not separate:
-        # Placebo windows may share days; how many they share in an average run, against the real windows.
-        out["shared_days"] = {"real": {d: b["overlap"]["shared_days"] for d, b in market["directions"].items()},
-                              "placebo": shared_in_runs(simulated["draws"], pool, sizes, window),
-                              "matched": shared_in_runs(matched["draws"], pool, sizes, window),
-                              "volatility_matched": shared_in_runs(stormy["draws"], pool, sizes, window)}
-    return out
+    prepared = prepare(dates, industries, market_returns, market, blocked_dates, blocked_days)
+    parts = {key: run_design(key, dates, industries, market_returns, market, prepared, runs, seed, separate)
+             for key in DESIGN_KEYS}
+    return assemble(market, dates[prepared["pool"]], prepared["sizes"], parts, runs, seed, separate)

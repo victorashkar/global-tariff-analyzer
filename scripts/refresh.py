@@ -20,11 +20,11 @@
                                            final results of the latest reviews and the order notices (slow)
     python scripts/refresh.py usmca        USMCA Annexes 4-A and 4-B (product-specific rules of origin, the table of
                                            Party-specific tariff items) and Articles 4.11-4.12, from the Chapter 4 PDF
-    python scripts/refresh.py events       the event study of 12 US industries; the raw French returns go to the
-                                           ignored .cache/french only
+    python scripts/refresh.py events       the event study of 12 and of 49 US industries; the raw French returns go
+                                           to the ignored .cache/french only
     python scripts/refresh.py placebo      the same study on random days outside every event window, any such day,
                                            days matched to the market move and days matched to each industry's own
-                                           prior volatility, from that cache
+                                           prior volatility, from that cache, for both sets
     python scripts/refresh.py history      only record the stored data in data/history/ (dbt, DuckDB) and write the
                                            Tableau extract data/tableau/tariff_history.hyper from it
     python scripts/refresh.py tableau      the same step under the name of what it leaves for Tableau users
@@ -40,7 +40,9 @@ scripts/tableau_extract.py). That step needs `pip install -r warehouse/requireme
 
 `comtrade` runs the steps of tariffatlas/trade_refresh.py in order: each partner with its own retries, then
 the merge, the manifest entry and the history. airflow/dags/refresh_trade.py runs the same steps as one
-Airflow task per partner; see the README.
+Airflow task per partner; see the README. `events placebo` runs the steps of tariffatlas/market_refresh.py in
+order: fetch, events, the three placebo designs, then the check of shared days in SQL and numpy that writes the
+placebo files; airflow/dags/refresh_markets.py runs the same steps with the three designs in parallel.
 """
 import csv
 import datetime
@@ -52,7 +54,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tariffatlas import countries, events, placebo, trade_refresh        # noqa: E402
+from tariffatlas import countries, market_refresh, trade_refresh       # noqa: E402
 from tariffatlas.customs import rates                                   # noqa: E402
 from tariffatlas.paths import CACHE, DATA, ROOT                          # noqa: E402
 from tariffatlas.tariff_book import company_key                           # noqa: E402
@@ -518,119 +520,52 @@ def refresh_imf():
 FRENCH_CACHE = CACHE / "french"
 
 
-def stored_documents():
-    return {d["document_number"]: d for d in map(
-        json.loads, (DATA / "federal_register" / "documents.jsonl").read_text().splitlines())}
-
-
-def anchor_date(item, document):
-    """The day the pre-event window ends before: the first dated public announcement a stored document gives
-    (events.json "announced"), otherwise the signing date."""
-    return item["announced"]["date"] if item.get("announced") else document["signing_date"]
-
-
 def compute_events(returns):
-    """The stored event study from these returns (dates, industries, market): the signing window, the pre-event
-    window and every event's abnormal returns. Stops if the SQL query and numpy count shared days differently."""
-    documents = stored_documents()
-    listed = json.loads((DATA / "events.json").read_text())["events"]
-    dates, industries, market = returns
-    out = {"data_through": int(dates[-1]), "window": list(events.WINDOW),
-           "estimation_days": events.ESTIMATION_DAYS, "gap_days": events.GAP_DAYS,
-           "directions": {}, "events": [],
-           "pre_event": {"window": list(events.PRE_WINDOW), "directions": {}}}
-    for direction in ("raise", "ease"):
-        chosen = [e for e in listed if e["direction"] == direction]
-        days = [documents[e["document"]]["signing_date"] for e in chosen]
-        out["directions"][direction] = events.study(dates, industries, market, days)
-        anchors = [anchor_date(e, documents[e["document"]]) for e in chosen]
-        out["pre_event"]["directions"][direction] = events.study(dates, industries, market, anchors,
-                                                                 events.PRE_WINDOW, keep_overlaps=True)
-    events.check_overlap_sql({"signing": out["directions"], "pre": out["pre_event"]["directions"]})
-    for item in listed:
-        document = documents[item["document"]]
-        index = events.event_index(dates, document["signing_date"])
-        anchor = anchor_date(item, document)
-        before = events.event_index(dates, anchor)
-        cars, pre_cars = {}, {}
-        for name, series in industries.items():
-            if index is not None:
-                result = events.abnormal(dates, series, market, index)
-                cars[name] = result and {"car": round(result["car"], 3), "t": round(result["t"], 2)}
-            if before is not None:
-                result = events.abnormal(dates, series, market, before, events.PRE_WINDOW)
-                pre_cars[name] = result and {"car": round(result["car"], 3), "t": round(result["t"], 2)}
-        out["events"].append(dict(item, signed=document["signing_date"], url=document["html_url"],
-                                  trading_day=None if index is None else int(dates[index]), cars=cars,
-                                  pre={"anchor": anchor, "trading_day": None if before is None else int(dates[before]),
-                                       "cars": pre_cars}))
-    return out
-
-
-def refresh_events():
-    """Compute the event study. The raw returns go to the ignored cache only; results are stored."""
-    listed = json.loads((DATA / "events.json").read_text())["events"]
-    out = compute_events(french.fetch(cache=FRENCH_CACHE))
-    write_json(DATA / "markets" / "event_study.json", out)
-    record("events", source="Computed from the Kenneth R. French data library (12 industry portfolios, daily)",
-           url=french.LIBRARY_URL, files=["data/markets/event_study.json"], records=len(listed),
-           gaps=sum(e["trading_day"] is None for e in out["events"]),
-           licence="Returns copyright E. F. Fama and K. R. French; only computed results are stored")
+    """The stored event study of one set of industries from its returns (market_refresh.compute_events)."""
+    return market_refresh.compute_events(returns, DATA)
 
 
 def compute_placebo(returns):
-    """The three placebo designs on these returns (dates, industries, market), cut at the stored study's last day,
-    for the signing window and, under "pre_event", for the pre-event window.
-    Refuses returns that do not give the stored study's averages."""
-    study = json.loads((DATA / "markets" / "event_study.json").read_text())
-    documents = stored_documents()
-    listed = json.loads((DATA / "events.json").read_text())
-    blocked = [documents[e["document"]]["signing_date"] for e in listed["events"] + listed["left_out"]]
-    by_direction = {d: [documents[e["document"]]["signing_date"] for e in listed["events"] if e["direction"] == d]
-                    for d in study["directions"]}
-    anchors = {d: [anchor_date(e, documents[e["document"]]) for e in listed["events"] if e["direction"] == d]
-               for d in study["directions"]}
-    returns = placebo.cut(*returns, study["data_through"])
-    pre = dict(study["pre_event"], data_through=study["data_through"])
-    if not (placebo.same_returns(*returns, study, by_direction)
-            and placebo.same_returns(*returns, pre, anchors, keep_overlaps=True)):
-        raise http.FetchError("the cached returns are not the ones the stored study used (the library revises "
-                              "past returns); run: python scripts/refresh.py events placebo")
-    out = placebo.run(*returns, study, blocked)
-    # Pre-event placebo windows touch no day from ten days before any action's announcement or signing to the day
-    # after its signing.
-    dates = returns[0]
-    taken = set()
-    for item in listed["events"] + listed["left_out"]:
-        document = documents[item["document"]]
-        first = events.event_index(dates, anchor_date(item, document))
-        last = events.event_index(dates, document["signing_date"])
-        if first is not None and last is not None:
-            taken.update(range(max(0, first + events.PRE_WINDOW[0]), min(len(dates), last + events.WINDOW[1] + 1)))
-    out["pre_event"] = placebo.run(*returns, pre, blocked, blocked_days=sorted(taken), separate=False)
-    return out
+    """The three placebo designs of one set, both windows, against the set's stored study."""
+    return market_refresh.compute_placebo(returns, DATA)
+
+
+def refresh_events():
+    """Download the French files (factors, 12 and 49 industries) and compute both event studies. The raw returns go
+    to the ignored cache only; results are stored. The same steps as the fetch and events tasks of
+    airflow/dags/refresh_markets.py."""
+    print("  downloaded: %s" % market_refresh.fetch(FRENCH_CACHE))
+    print("  events in the data, by set of industries: %s" % market_refresh.run_events(DATA, FRENCH_CACHE))
 
 
 def refresh_placebo():
     """The event study on random days outside every event window, drawn from any such day, matched to
-    the market move and matched to each industry's own prior volatility. Reads the returns the events step cached (downloading them if the cache is empty)."""
-    out = compute_placebo(french.cached(FRENCH_CACHE) or french.fetch(cache=FRENCH_CACHE))
-    write_json(DATA / "markets" / "placebo.json", out)
-    record("placebo", source="Computed from the Kenneth R. French data library (12 industry portfolios, daily)",
-           url=french.LIBRARY_URL, files=["data/markets/placebo.json"], records=out["runs"],
-           gaps=0, licence="Returns copyright E. F. Fama and K. R. French; only computed results are stored")
-    print("  placebo: %d runs on %d candidate days; %d of %d averages passed in the real study, "
-          "as many or more in %.1f%% of runs" % (out["runs"], out["candidate_days"], out["passed"]["real"],
-                                                 out["passed"]["tested"], 100 * out["passed"]["share_at_least_real"]))
-    print("  matched to the market move: event days by decile %s; at least one average below 5%% in %.1f%% of runs"
-          % ({d: n for d, n in out["matched"]["events_by_decile"].items()},
-             100 * (1 - out["matched"]["passed"]["runs_by_count"].get("0", 0) / out["runs"])))
-    print("  matched to each industry's own volatility: at least one average below 5%% in %.1f%% of runs"
-          % (100 * (1 - out["volatility_matched"]["passed"]["runs_by_count"].get("0", 0) / out["runs"])))
-    pre = out["pre_event"]
-    print("  pre-event window: %d runs on %d candidate days; %d of %d averages passed in the real study, "
-          "as many or more in %.1f%% of runs" % (pre["runs"], pre["candidate_days"], pre["passed"]["real"],
-                                                 pre["passed"]["tested"], 100 * pre["passed"]["share_at_least_real"]))
+    the market move and matched to each industry's own prior volatility, for both sets of industries. Reads the
+    returns the events step cached (downloading them if the cache is empty). The three designs run one after the
+    other, then the check of shared days in SQL and numpy, and only then are the files written: the steps of the
+    Airflow DAG without Airflow."""
+    if french.cached(FRENCH_CACHE) is None:
+        market_refresh.fetch(FRENCH_CACHE)
+    for key in market_refresh.DESIGNS:
+        print("  placebo design %s: averages below 5%% in the real study, by set: %s"
+              % (key, market_refresh.run_design(DATA, FRENCH_CACHE, key)))
+    print("  checked and written: %s" % market_refresh.check(DATA, FRENCH_CACHE))
+    for size in market_refresh.SIZES:
+        out = json.loads(market_refresh.placebo_file(DATA, size).read_text())
+        print("  %d industries, placebo: %d runs on %d candidate days; %d of %d averages passed in the real study, "
+              "as many or more in %.1f%% of runs" % (size, out["runs"], out["candidate_days"], out["passed"]["real"],
+                                                     out["passed"]["tested"],
+                                                     100 * out["passed"]["share_at_least_real"]))
+        print("    matched to the market move: event days by decile %s; at least one average below 5%% in %.1f%% of "
+              "runs" % ({d: n for d, n in out["matched"]["events_by_decile"].items()},
+                        100 * (1 - out["matched"]["passed"]["runs_by_count"].get("0", 0) / out["runs"])))
+        print("    matched to each industry's own volatility: at least one average below 5%% in %.1f%% of runs"
+              % (100 * (1 - out["volatility_matched"]["passed"]["runs_by_count"].get("0", 0) / out["runs"])))
+        pre = out["pre_event"]
+        print("    pre-event window: %d runs on %d candidate days; %d of %d averages passed in the real study, "
+              "as many or more in %.1f%% of runs" % (pre["runs"], pre["candidate_days"], pre["passed"]["real"],
+                                                     pre["passed"]["tested"],
+                                                     100 * pre["passed"]["share_at_least_real"]))
 
 
 def refresh_history():
