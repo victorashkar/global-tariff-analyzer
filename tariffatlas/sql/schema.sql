@@ -273,8 +273,9 @@ CREATE TABLE census_line (
 );
 
 -- The parts of each ordinary rate text as unit_rates.census_rate_parts reads them: one or two amounts per unit
--- (kg, each, doz., liter, bbl, pf.liter, pr., m2, gross, line/gross, thousand, kg content, kg sugars, clean kg)
--- and the ad valorem part; unit1 is NULL, with the reason, otherwise.
+-- (kg, t, kg contents, each, doz., liter, bbl, pf.liter, pr., m2, gross, line/gross, thousand, kg content, kg sugars,
+-- clean kg) and the ad valorem part; unit1 is NULL, with the reason, otherwise. by_line is 1 for a rate measured
+-- line by line (two metal contents, the parts of a watch: census_line_rule).
 CREATE TABLE census_rate_part (
     rate_text   TEXT PRIMARY KEY,
     unit1       TEXT,
@@ -282,7 +283,23 @@ CREATE TABLE census_rate_part (
     unit2       TEXT,
     usd2        REAL,
     ad_valorem  REAL,
-    reason      TEXT NOT NULL
+    reason      TEXT NOT NULL,
+    by_line     INTEGER NOT NULL DEFAULT 0
+);
+
+-- What each statistical suffix of a subheading measured line by line owes (unit_rates.census_line_rules): usd per
+-- unit of quantity 1, which must then be in census_unit, plus percent of the line's value; slot 1 or 2 is the part
+-- whose quantity the line counts. A subheading the rule cannot place has one row with suffix '' and the reason.
+CREATE TABLE census_line_rule (
+    sub8         TEXT NOT NULL,
+    suffix       TEXT NOT NULL,
+    usd          REAL,
+    percent      REAL,
+    census_unit  TEXT,
+    slot         INTEGER,
+    missing      TEXT,
+    reason       TEXT NOT NULL,
+    PRIMARY KEY (sub8, suffix)
 );
 
 -- Which Census units measure a rate's unit, and how many units of the rate one of them is (unit_rates.CENSUS_UNITS).

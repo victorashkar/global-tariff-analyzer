@@ -260,8 +260,10 @@ class TariffBook:
             for text in sorted(texts):
                 p = unit_rates.census_rate_parts(text)
                 (u1, d1), (u2, d2) = (p["parts"] + [(None, None), (None, None)])[:2]
-                census_parts.append((text, u1, d1, u2, d2, p["ad_valorem"], p["reason"]))
-            self.connection.executemany("INSERT INTO census_rate_part VALUES (?, ?, ?, ?, ?, ?, ?)", census_parts)
+                census_parts.append((text, u1, d1, u2, d2, p["ad_valorem"], p["reason"], int(bool(p["lines"]))))
+            self.connection.executemany("INSERT INTO census_rate_part VALUES (?, ?, ?, ?, ?, ?, ?, ?)", census_parts)
+            self.connection.executemany("INSERT INTO census_line_rule VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                                        unit_rates.census_line_rules(lines))
             self.connection.executemany(
                 "INSERT INTO census_unit VALUES (?, ?, ?)",
                 [(unit, code, f) for unit, codes in unit_rates.CENSUS_UNITS.items() for code, f in codes.items()])
@@ -492,6 +494,13 @@ class TariffBook:
         value, AVE, subheadings of the code)] of each subheading at a rate that is not ad valorem; see
         unit_values.sql. Quantity, unit value and AVE are None where the rate or Comtrade's unit does not allow one."""
         return self._rows("unit_values.sql", partner=partner, year=year)
+
+    def census_line_rules(self):
+        """Rows of unit_rates.RULE_FIELDS: what each statistical line of a subheading measured line by line owes
+        (for the Spark job, which reads no schedule of its own)."""
+        with self.lock:
+            return self.connection.execute(
+                "SELECT %s FROM census_line_rule ORDER BY sub8, suffix" % ", ".join(unit_rates.RULE_FIELDS)).fetchall()
 
     def unit_values_hts8(self, partner, year):
         """[(product group, subheading, rate text, trade, Census value of the lines counted, quantity in the rate's

@@ -1954,31 +1954,85 @@ exactly where the duty is largest. Census counts them in pairs, so the AVE by su
 Census reports 65,318 kg of ore holding **40,498 content kilograms** of molybdenum, for $1,339,188. The duty is on
 the molybdenum, so the unit value is per kilogram of it: 1,339,188 / 40,498 = $33.07, and the AVE 0.128 / 33.07 x 100
 + 1.8 = 0.39 + 1.8 = **2.19%**. Dividing by the net weight instead ($20.50 a kg of ore) would give 2.42%, a duty
-charged on ore that is not molybdenum. Where Census gives only the net weight of such a line, or a rate names two
-metals (0.7¢/kg on copper content + 0.7¢/kg on lead content, with one content quantity per line), the line gets no
-AVE and says why. Raw cane sugar of 1703 is converted from Census's kilograms of total sugars, and wool of 5101 and
-5102 from its clean yield kilograms. No rate per kilogram of butterfat is among the lines these partners sold.
+charged on ore that is not molybdenum. Where Census gives only the net weight of such a line, the line gets no AVE
+and says why. Raw cane sugar of 1703 is converted from Census's kilograms of total sugars, and wool of 5101 and 5102
+from its clean yield kilograms. No rate per kilogram of butterfat is among the lines these partners sold.
+
+### A watch, a ton of barytes, canned beans and two metals
+
+**What an ad valorem equivalent is, with a watch.** "Ad valorem" means "by value": a 5% duty takes 5 cents of every
+dollar. Many US rates are not written that way. A cheap wrist watch of 9102.11.30 pays **44 cents each, plus 6% of
+the value of its case, 2.8% of its strap and 5.3% of its battery**. To compare that with a plain percentage, add up
+what a year's imports really paid and divide it by what they were worth. That share is the ad valorem equivalent.
+
+Importers of watches declare each part on its own 10-digit line, so Census reports them apart: suffix 10 the
+movement (one per watch, so its count is the number of watches), 20 the case, 30 the strap, band or bracelet, and then
+the battery. China, 2025 (`tests/test_unit_values_hts8.py`):
+
+| Line | What it is | Quantity | Value | Duty |
+|---|---|---|---|---|
+| 9102113010 | movements | 707,615 | $1,330,451 | 44¢ x 707,615 = $311,350.60 |
+| 9102113020 | cases | 10,676 | $96,238 | 6% = $5,774.28 |
+| 9102113030 | straps, bands, bracelets | 1,286,241 | $2,825,497 | 2.8% = $79,113.92 |
+| 9102113040 | batteries | 1,375 | $13,033 | 5.3% = $690.75 |
+| | all four | | **$4,265,219** | **$396,929.55** |
+
+- AVE: 396,929.55 / 4,265,219 x 100 = **9.31%**. The watches average $6.03 each (4,265,219 / 707,615), so the 44
+  cents alone is 0.44 / 6.03 = 7.30 points of it. On a Swiss watch of the same subheading (103,978 watches for
+  $6,850,399, $65.88 each) the same rate comes to **1.42%**: a fixed amount per watch weighs most on cheap watches.
+- Before, these lines were listed apart, as "a rate on the case of a watch", and left out of the averages. 517
+  watch lines now have an AVE ($5.19 billion of trade at Comtrade's split), 2.65% weighted by trade.
+- The stored schedule prints no 10-digit lines under the watch subheadings, so the order of the parts is the one the
+  stored Census file shows; a test checks that every watch line it holds (headings 9101, 9102 and 9108) has a suffix
+  the subheading's rate names. Clocks and clock movements (9103 to 9106, 9109, 9110) number their lines another way,
+  so their 429 lines keep the reason.
+
+**A ton** (China, 2511.10.50, natural barium sulfate, **$1.25 a metric ton**). Census counts it in tons (or in kilograms,
+divided by 1,000): 151,125 tons for $23,187,636, so $153.43 a ton and an AVE of 1.25 / 153.43 x 100 = **0.81%**.
+21 lines per ton (sugar beet and cane, barytes, vegetable materials of 1404.90.20) now have one.
+
+**Canned beans** (China, 2005.51.20, shelled black-eye cowpeas, **1.5 cents a kg on the entire contents of the
+container**). The entire contents are the beans with their liquid, without the can: what Census's net kilograms weigh.
+44,137 kg for $68,143 is $1.54 a kg and an AVE of 0.015 / 1.54 x 100 = **0.97%**. 139 such lines have one now. Two
+other forms stay apart, each with its reason: a rate **on drained weight** (canned mushrooms, olives) is charged on
+the solids without the liquid, which the net weight overstates (643 lines), and a rate **on contents and container**
+(olive oil in small containers) on the weight with the container, which the net weight leaves out (126 lines).
+Neither weight is in the stored files, and guessing a share would invent data.
+
+**Two metals** (Canada, 2620.19.60, ash and residues, **0.7 cents a kg on copper content + 0.7 cents a kg on lead
+content**). The schedule gives the subheading one 10-digit line per metal (.10 copper kg, .20 lead kg, .30 zinc kg),
+so each metal's content is reported on its own line. Canada's only line is lead: 91,634 kg of lead for $6,350. Duty
+0.007 x 91,634 = $641.44, and the AVE 641.44 / 6,350 x 100 = **10.10%**: the ash is cheap for the lead it holds. A
+partner whose only line is zinc (Mexico, Saudi Arabia) gets no AVE, with the reason that neither charged metal is
+reported.
 
 **What it gives** (217 partners, the subheadings of `non_ad_valorem.csv`). Of 39,354 lines ($328.7 billion of trade
-at Comtrade's split), 11,100 get an AVE by subheading ($271.6 billion): 7,797 per kilogram, 1,260 per liter, 937 per
-item, 368 per barrel ($198.0 billion of fuels), 232 per pair ($2.03 billion), 123 per dozen, 96 per proof liter,
-84 per gross, 55 per square meter, 50 per kilogram of a metal content, 34 per thousand, 28 per kilogram of sugars,
-25 per line per gross, 10 per clean kilogram and one of two amounts. The 518 in the new units ($3.80 billion) had no
-AVE by code at all. Weighted by trade, the AVE of the 232 footwear lines per pair is **41.46%**. The AVE by code
-reached more lines (27,370) but fewer dollars ($80.3 billion), because it had no barrels. 22,906 lines ($42.5
-billion) have no Census imports from that partner in 2025: Comtrade's even split gives every subheading of a code a
-share, but many were not bought at all. 5,258 lines are rates in another form (per kg on drained weight or on the
-container, on a watch's case, two metal contents, sugars Census counts only in kilograms) and 90 are counted in pieces
-instead of items. Where both levels give an AVE (9,016 lines), they differ by more than a point on 2,045 and by more
-than five on 630. On the stored data every barrel and proof-liter line Census counts is in barrels or proof liters,
-so no line needed a density or a strength; the rule is tested on a small schedule.
+at Comtrade's split), 11,784 get an AVE by subheading ($277.2 billion): 7,797 per kilogram, 1,260 per liter, 937 per
+item, 517 watches by their parts ($5.19 billion) and 6 watch movements charged only by percentages, 368 per barrel
+($198.0 billion of fuels), 232 per pair ($2.03 billion), 139 per kilogram of the entire contents of a can, 123 per
+dozen, 96 per proof liter, 84 per gross, 55 per square meter, 50 per kilogram of a metal content, 34 per thousand,
+28 per kilogram of sugars, 25 per line per gross, 21 per ton, 10 per clean kilogram, one on two metals and one of
+two amounts. Weighted by trade, the AVE of the 232 footwear lines per pair is **41.46%**. The AVE by code reached
+more lines (27,370) but fewer dollars ($80.3 billion), because it had no barrels. 24,227 lines ($42.6 billion) have
+no Census imports from that partner in 2025: Comtrade's even split gives every subheading of a code a share, but many
+were not bought at all. The other 3,343 keep a reason: 1,986 are rates of another form (on the jewels of a clock, a
+rifle and its telescopic sight, "the rate applicable to" another article, sugar by degree), 643 are per kg on
+drained weight, 429 charge the parts of a clock, 126 are per kg on contents and container, 90 are counted in pieces
+instead of items, 47 watch lines have no movement line to count the watches, 19 are sugars Census counts only in
+kilograms, 2 report neither metal a two-metal rate charges and 1 has no quantity. Where both levels give an AVE
+(9,016 lines), they differ by more than a point on 2,045 and by more than five on 630. On the stored data every
+barrel and proof-liter line Census counts is in barrels or proof liters, so no line needed a density or a strength;
+the rule is tested on a small schedule.
 
 The averages go into `ordinary_rates.csv` as four more columns (`ave_hts8_usd`, `ave_hts8_lines`,
 `simple_average_with_ave_hts8`, `weighted_average_with_ave_hts8`) by the same formulas, with the same Comtrade trade
 weights, so the two sets differ only by the AVEs and the lines that have one. Footwear shows the difference: China's
 weighted average with AVE is 10.93% by code and **13.35%** by subheading, Vietnam's 12.01% and **14.40%**, because the
-per-pair lines now count. `tariffatlas/sql/unit_values_hts8.sql` computes the same AVEs in SQLite, and a test holds
-Spark and SQLite to 0.01 points on every line (they agree on all 11,100).
+per-pair lines now count. Watches do the same for Switzerland: its miscellaneous group (chapters 90 to 99) was
+covered 58.0% by subheading with a weighted average of 0.63%; with the watch lines it is covered 99.8% and averages
+**1.37%**. `tariffatlas/sql/unit_values_hts8.sql` computes the same AVEs in SQLite (the watches and the two metals
+line by line, from a table of what each 10-digit suffix owes), and a test holds Spark and SQLite to 0.01 points on
+every line (they agree on all 11,784).
 
 **Which averages a scenario starts from.** A finer unit value is better, but only if it covers about as much of the
 trade. Three more columns say how much each covers and which one is used:
@@ -1991,7 +2045,7 @@ trade. Three more columns say how much each covers and which one is used:
 The tolerance is one percentage point of the group's trade (`unit_rates.SCENARIO_TOLERANCE`). Of 2,802 partner and
 group rows, 2,319 start from the averages by subheading, 480 keep those by code and 3 have neither. For Taiwan, the one
 partner whose country scenario runs on its trade by code, food products keep the code averages (7.54%: the
-subheading ones cover 78.1% of the group's trade against 92.7%) and so do vegetable products (90.0% covered
+subheading ones cover 78.3% of the group's trade against 92.7%) and so do vegetable products (90.0% covered
 against 100.0%); footwear takes the subheading average, **5.22%** instead of 4.94% (97.1% covered against 96.0%), and fuels
 2.22% instead of 4.33% (63.4% covered against 30.7%: Census counts Taiwan's fuels in barrels, Comtrade only in
 kilograms). Taiwan's lost sales in the scenario barely move, $5.3312 billion against $5.3312 billion by code
