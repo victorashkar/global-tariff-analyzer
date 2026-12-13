@@ -80,7 +80,17 @@ sources:
       - name: documents
         description: >
           data/federal_register/documents.jsonl, the Federal Register documents the store quotes, one per line, with
-          their text (cut at a paragraph end after 24,000 characters, text_truncated).
+          their whole text (text_chars characters, annexes included).
         meta:
           external_location: >-
             read_json('{{ var('data_dir') }}/federal_register/documents.jsonl', format = 'newline_delimited')
+      - name: document_parts
+        description: >
+          data/federal_register/document_parts.jsonl, each stored document cut into its body and its annexes by the
+          annex headings in its text (tariffatlas/sources/fedreg.py, split_parts): one line per part with the
+          document number, title, part ('body', 'Annex I', 'Annex (page images)' for a proclamation's annex printed
+          only as page images), heading, the part's characters char_start to char_end of the text (0-based, end
+          excluded) and the page images in it.
+        meta:
+          external_location: >-
+            read_json('{{ var('data_dir') }}/federal_register/document_parts.jsonl', format = 'newline_delimited')

@@ -78,6 +78,7 @@ def write_refresh(folder):
     # The seed stacking_rules quotes stored Federal Register documents; the build reads them from here.
     (folder / "federal_register").mkdir(exist_ok=True)
     shutil.copy(STORED_DOCUMENTS, folder / "federal_register" / "documents.jsonl")
+    shutil.copy(STORED_DOCUMENTS.with_name("document_parts.jsonl"), folder / "federal_register" / "document_parts.jsonl")
     (folder / "countries.csv").write_text("iso3,numeric,name,wits_code,wits_year\n")
     (folder / "hts" / "chapter99.json").write_text(json.dumps({"release": {"name": "test"}, "headings": [HEADING]}))
     (folder / "hts" / "chapters.jsonl").write_text("".join(

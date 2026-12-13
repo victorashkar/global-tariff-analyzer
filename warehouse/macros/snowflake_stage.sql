@@ -54,7 +54,10 @@
          'columns': ['subdivision', 'heading', 'lifts', 'hts_prefix', 'entry', 'condition_text']},
         {'table': 'documents', 'path': 'federal_register/documents.jsonl', 'format': 'json',
          'columns': {'document_number': 'varchar', 'citation': 'varchar', 'title': 'varchar',
-                     'publication_date': 'varchar', 'text': 'varchar'}}
+                     'publication_date': 'varchar', 'text': 'varchar', 'text_chars': 'integer'}},
+        {'table': 'document_parts', 'path': 'federal_register/document_parts.jsonl', 'format': 'json',
+         'columns': {'document_number': 'varchar', 'title': 'varchar', 'part': 'varchar', 'heading': 'varchar',
+                     'char_start': 'integer', 'char_end': 'integer', 'page_images': 'integer'}}
     ]) }}
 {% endmacro %}
 

@@ -112,6 +112,19 @@ models:
     columns:
       - name: document_number
         data_tests: [unique, not_null]
+  - name: stg_document_parts
+    description: >
+      One row per part of a stored document: the body, then each annex by the heading printed in the text, with its
+      character range and words (part_text). The test documents_are_stored_whole holds the parts end to end.
+    data_tests:
+      - unique_together: {arguments: {columns: [document_number, char_start]}}
+    columns:
+      - name: document_number
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_documents'), field: document_number}}
+      - name: part
+        data_tests: [not_null]
   - name: stg_list_codes
     description: One row per heading and code; the test unique_together holds the codes unique per heading.
     data_tests:
