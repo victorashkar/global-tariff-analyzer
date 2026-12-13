@@ -344,3 +344,49 @@ def test_a_company_named_only_in_an_appendix_gives_the_same_deposits_in_the_brie
     assert "2026-23520" in chosen[2][3]
     bars, table = stack(presentation)
     assert bars["Antidumping deposit"] == 10640.00 and bars["Countervailing deposit"] == 14080.00
+
+
+DRONES = {"origin": "GBR", "hts": "8806.22.00.00", "price": "23456", "terms": "FOB", "transport": "air",
+          "product_lists": "9903.08.23"}
+
+
+@pytest.mark.parametrize("declared,heading,refunded,after", [({"2026-16979 (8)(c)"}, "$1,393.29", "$2,786.58",
+                                                              "$1,985.87"),
+                                                             (set(), "$0.00", "$1,393.29", "$3,379.16")])
+def test_the_drawback_slide_says_which_condition_applied(store, declared, heading, refunded, after):
+    """The drones of tests/test_customs_drawback.py, 60% used to make exports, worked by hand there: 1,393.29 a
+    10% line when allowed; heading 9903.08.23's only with (8)(c) declared. The table holds the amounts to the cent;
+    the conditions table and the notes say which of (8)(a)-(c) were met and quote each."""
+    from tariffatlas.customs import drawback
+    result = batch.assess_text(store, DRONES)
+    claim = drawback.Claim(0.6, "manufacturing", frozenset(declared))
+    slide, = titled(opened(deck.shipment_deck(store, result, [], claim=claim)).slides, "Drawback on the share")
+    lines, conditions = tables_of(slide)
+    found = {row[0]: row[1:] for row in lines[1:]}
+    assert found["9903.08.23"][:2] == ["$2,345.60", heading] and found["9903.05.81"][:2] == ["$2,345.60", "$1,393.29"]
+    assert found["Refunded"][1] == refunded
+    assert found["9903.08.23"][2] == ("conditions (8)(a), (8)(b), (8)(c) met" if declared else
+                                      "refused: condition (8)(c) not met")
+    assert [row[:3] for row in conditions[1:]] == [["9903.08.23", "(8)(a) of 2026-16979", "met"],
+                                                   ["9903.08.23", "(8)(b) of 2026-16979", "met"],
+                                                   ["9903.08.23", "(8)(c) of 2026-16979",
+                                                    "met" if declared else "not met"]]
+    text = " ".join(shape.text_frame.text for shape in slide.shapes if shape.has_text_frame)
+    assert "60% of the goods used to make goods that were exported" in text and after in text
+    notes = slide.notes_slide.notes_text_frame.text
+    assert ("Heading 9903.08.23, condition (8)(c) of Federal Register 2026-16979 (%s): “At least 85 percent of the "
+            "content of the article is a product of Trade Agreement Partners”" % ("met" if declared else "not met")
+            ) in notes
+
+
+def test_no_drawback_slide_without_a_share_exported(store):
+    result = batch.assess_text(store, DRONES)
+    assert titled(opened(deck.shipment_deck(store, result, [])).slides, "Drawback") == []
+
+
+def test_the_brief_link_carries_the_drawback_claim(client):
+    query = "&".join("%s=%s" % kv for kv in DRONES.items()) + "&exported=60&drawback=manufacturing"
+    response = client.get("/export/shipment.pptx?" + query)
+    assert response.status_code == 200
+    slide, = titled(opened(response.data).slides, "Drawback on the share")
+    assert "not met" in slide.notes_slide.notes_text_frame.text

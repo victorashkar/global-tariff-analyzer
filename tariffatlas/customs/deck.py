@@ -12,6 +12,8 @@ with them. It has four kinds of slide:
     sources             each rule and Federal Register document behind a line, with its link
     orders and deposits the antidumping and countervailing orders found, the deposit rate chosen and why, and
                         in a file the rows that could not be read
+    drawback            when a share exported is given: each duty line's refund, and each condition a
+                        proclamation sets on drawback of its duty, met or not; the notes quote the conditions
 
 Every slide's speaker notes say what its figures assume.
 """
@@ -24,7 +26,7 @@ from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE
 from pptx.util import Inches, Pt
 
-from . import deposits, fees, rates
+from . import deposits, drawback, fees, rates
 from .entry import CBP_FEE_NAMES, deposit_basis
 from .workbook import VALUATION_RULE, source_rows
 from ..sources import adcvd
@@ -316,8 +318,9 @@ def assumptions(store, schedule=fees.FISCAL_2027):
         NOT_A_RULING]
 
 
-def shipment_deck(store, result, orders=(), schedule=fees.FISCAL_2027):
-    """Bytes of a .pptx brief of one Assessment. orders: the [Order] the page lists for its code and origin."""
+def shipment_deck(store, result, orders=(), schedule=fees.FISCAL_2027, claim=None):
+    """Bytes of a .pptx brief of one Assessment. orders: the [Order] the page lists for its code and origin;
+    claim: a drawback.Claim, which adds the drawback slide, or None."""
     entry, deck = result.entry, _new_deck()
     _title_slide(deck, "Duty brief: goods of %s" % store.name(entry.origin), [
         describe(store, entry),
@@ -342,7 +345,55 @@ def shipment_deck(store, result, orders=(), schedule=fees.FISCAL_2027):
                   "heading running, word for word. Links open the document itself.", "No sources.")
 
     _orders_slide(deck, store, result, orders)
+    if claim is not None and claim.share > 0:
+        _drawback_slide(deck, store, result, claim)
     return _save(deck)
+
+
+def short_reason(refund):
+    """Why a line is or is not refunded, short enough for a table cell; the notes give the whole sentence."""
+    failed = [c.condition.paragraph for c in refund.checks if not c.met]
+    if failed:
+        return "refused: condition %s not met" % ", ".join(failed)
+    if refund.checks:
+        return "conditions %s met" % ", ".join(c.condition.paragraph for c in refund.checks)
+    return refund.why if len(refund.why) <= 90 else refund.why[:87] + "..."
+
+
+def drawback_rows(store, result, claim):
+    """(refunds, [(label, paid, refunded, reason)], [(heading, condition, met, why)]) for the drawback slide."""
+    refunds = drawback.refunds(result, store.programs, claim.share, claim.kind,
+                               drawback.orders_of_type(store, result), claim.declared)
+    lines = [(r.label.split(",")[0], dollars(r.paid), dollars(r.refunded), short_reason(r)) for r in refunds]
+    checks = [(htsno, "%s of %s" % (c.condition.paragraph, c.condition.document), "met" if c.met else "not met",
+               c.reason) for htsno, c in drawback.checks_for(store, result, claim.declared)]
+    return refunds, lines, checks
+
+
+def _drawback_slide(deck, store, result, claim):
+    refunds, lines, checks = drawback_rows(store, result, claim)
+    back = sum(r.refunded for r in refunds)
+    notes = ["Drawback refunds 99% of the duty on the share of the goods exported (19 U.S.C. 1313). Deposits and fees "
+             "are not refunded here. A claim is filed within five years of import, with proof of export."]
+    for htsno, check in drawback.checks_for(store, result, claim.declared):
+        condition = check.condition
+        notes.append("Heading %s, condition %s of Federal Register %s (%s): \u201c%s\u201d" % (
+            htsno, condition.paragraph, condition.document, "met" if check.met else "not met", condition.quote))
+        notes.append("  Why: %s." % check.reason)
+    notes += sorted({c.condition.note for _, c in drawback.checks_for(store, result, claim.declared)
+                     if c.condition.note})
+    slide = _blank(deck, "Drawback on the share exported", "\n".join(notes))
+    _text_box(slide, Inches(0.5), Inches(1.2), WIDE - Inches(1), Inches(0.6), [
+        "%s%% of the goods %s. Refunded %s; duty and fees owed after drawback %s." % (
+            format(100 * claim.share, "g"), drawback.KINDS[claim.kind], dollars(back), dollars(result.owed - back))],
+        13)
+    top = Inches(1.9)
+    _table(slide, Inches(0.5), top, WIDE - Inches(1), ("Duty", "Paid", "Refunded", "Why"),
+           lines + [("Refunded", "", dollars(back), "99% at most")], (3.0, 1.5, 1.5, 6.3), 10, numeric=(1, 2))
+    top += Inches(0.35) * (len(lines) + 2) + Inches(0.3)
+    if checks:
+        _table(slide, Inches(0.5), top, WIDE - Inches(1), ("Heading", "Condition", "Met?", "Why"), checks,
+               (1.4, 2.4, 1.0, 7.5), 10)
 
 
 def _orders_slide(deck, store, result, orders):

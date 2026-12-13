@@ -129,15 +129,49 @@ def test_the_workbook_agrees_with_the_app(store, changes):
 
 @pytest.mark.parametrize("kind", ["unused", "manufacturing"])
 def test_drawback_in_the_workbook_matches_the_app(store, kind):
-    """Steel articles of China under 9903.82.02, 40% exported: 99% x 40% x 1,500 = 594.00 of ordinary duty,
-    and 99% x 40% x 25,000 = 9,900.00 of the 50% heading, refunded only for manufacturing drawback."""
+    """Steel articles of China under 9903.82.02, 40% exported: 99% x 40% x 1,500 = 594.00 of ordinary duty, and
+    99% x 40% x 25,000 = 9,900.00 of the 50% heading, refunded only for manufacturing drawback and only when
+    conditions (13)(a) and (13)(b) are met. A typed rate gives no HTS code to look orders up by, so both inputs
+    start at 0; set to 1 they let the heading's refund through."""
     result, book = book_for(store, wanted=(0.4, kind), product_lists="9903.82.02")
     sheet = Evaluator(book)
     refunds = drawback.refunds(result, store.programs, 0.4, kind)
     assert sheet.name("Refunded") == pytest.approx(sum(r.refunded for r in refunds), abs=1e-6)
+    assert sheet.name("Refunded") == pytest.approx(594.00, abs=1e-6)
+    assert sheet.name("Drawback_2026_06960_13a") == 0 and sheet.name("Drawback_2026_06960_13b") == 0
+    sheet.set_name("Drawback_2026_06960_13a", 1)
+    sheet.set_name("Drawback_2026_06960_13b", 1)
     assert sheet.name("Refunded") == pytest.approx(594.00 + (9900.00 if kind == "manufacturing" else 0), abs=1e-6)
     sheet.set_name("Drawback_kind", "unused" if kind == "manufacturing" else "manufacturing")
     assert sheet.name("Refunded") == pytest.approx(594.00 + (9900.00 if kind == "unused" else 0), abs=1e-6)
+
+
+DRONES = {"origin": "GBR", "hts": "8806.22.00.00", "price": "23456", "terms": "FOB", "transport": "air",
+          "product_lists": "9903.08.23"}
+
+
+@pytest.mark.parametrize("declared,refunded,after", [({"2026-16979 (8)(c)"}, 2786.58, 1985.87),
+                                                     (set(), 1393.29, 3379.16)])
+def test_the_drone_conditions_in_the_workbook_by_hand(store, declared, refunded, after):
+    """The drones of tests/test_customs_drawback.py, 60% used to make exports: each 10% line of 2,345.60 gives back
+    99% x 60% x 2,345.60 = 1,393.29. Heading 9903.08.23's line is a formula over the three named 1/0 inputs of
+    paragraph (8) of 2026-16979; (8)(a) and (8)(b) are 1 (no order names 8806.22, the UK is a partner) and (8)(c)
+    is what the user declared. Flipping (8)(c) moves the refund by exactly 1,393.29."""
+    claim = drawback.Claim(0.6, "manufacturing", frozenset(declared))
+    result, book = book_for(store, DRONES, wanted=claim)
+    sheet = Evaluator(book)
+    assert (sheet.name("Drawback_2026_16979_8a"), sheet.name("Drawback_2026_16979_8b")) == (1, 1)
+    assert sheet.name("Drawback_2026_16979_8c") == (1 if declared else 0)
+    assert sheet.name("Refunded") == pytest.approx(refunded, abs=1e-9)
+    assert sheet.name("Owed_after_drawback") == pytest.approx(after, abs=1e-9)
+    sheet.set_name("Drawback_2026_16979_8c", 0 if declared else 1)
+    assert sheet.name("Refunded") == pytest.approx(refunded + (-1393.29 if declared else 1393.29), abs=1e-9)
+    line = [row[1].value for row in book["Worksheet"].iter_rows() if row[0].value == "Heading 9903.08.23"][1]
+    assert line.startswith('=IF(IF(Drawback_kind="manufacturing",D') and line.count("*Drawback_2026_16979_8") == 3
+    sources = {row[0].value: row[1].value for row in book["Sources"].iter_rows(min_row=2)}
+    assert sources["Drawback condition (8)(c)"].endswith(
+        "paragraph (8)(c): \u201cAt least 85 percent of the content of the article is a product of Trade Agreement "
+        "Partners\u201d (input Drawback_2026_16979_8c)")
 
 
 def batch_book(store, raw, synthetic=False):
