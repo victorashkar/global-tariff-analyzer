@@ -86,5 +86,5 @@ def test_next_steps_point_at_the_roadmap_and_name_its_first_item():
     assert re.findall(r"^(\d)\. ", steps, re.M) == [str(i) for i in range(1, 7)]
     roadmap = (ROOT / "docs" / "ROADMAP.md").read_text()
     first = roadmap.split("\n- ", 1)[1].split("\n- ", 1)[0]
-    assert "24,000 characters" in first and "24,000 characters" in steps.split("\n2. ")[0]
+    assert "page images" in first and "page images" in steps.split("\n2. ")[0]
     assert "notes 50 and 52" in roadmap.split("## Done", 1)[1]

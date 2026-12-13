@@ -4,7 +4,8 @@ What a trade-compliance analyst or customs broker would still need, most useful 
 its tests and its part of HOW_IT_WORKS.md.
 
 ## 1. Data the results wait for
-- The annexes of long Federal Register documents, now cut at 24,000 characters.
+- The product lists of the 38 proclamations whose annexes are printed only as page images (read from the PDF's
+  images, then matched to the US notes the lists now come from).
 - Bound rates by the 16 WITS product groups and a trade-weighted bound average. The public source gives simple
   averages for three groups only; finer bindings need the WTO's tariff data by line.
 - Partner measures against the US from WTO notifications.
@@ -14,8 +15,7 @@ its tests and its part of HOW_IT_WORKS.md.
   producer pairs, or in the text), and the rates of the 50 orders not read yet: 24 whose stored notices print no rate
   table, 15 from notices covering several countries that do not say which rows are whose. The scopes of orders whose
   notices predate the Federal Register's online text.
-- Drawback conditions the stored text does not hold: the rest of paragraph (13) of 2026-06960 (cut off after
-  (13)(b)), the annexes (13)(a) points to, and polysilicon's paragraph (8) of 2026-16400, whose headings are not in
+- Drawback conditions the stored text does not hold: the annexes (13)(a) of 2026-06960 points to (page images), and polysilicon's paragraph (8) of 2026-16400, whose headings are not in
   the stored schedule yet.
 - USMCA rules of origin, what is left: the 178 ways to qualify kept as text, production on non-originating materials
   in the region (Article 4.11.3, which needs the supplier's costs), the three items the rules name and Section C does
@@ -45,6 +45,16 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Federal Register documents stored whole with their annexes (13 December 2026): the 21 texts that were cut at 24,000
+characters are read again whole (`scripts/refresh.py fedreg_texts`), every document is split into its body and its
+annexes by the annex headings in its text (`document_parts.jsonl`, 199 parts, 74 annexes in 61 documents, 38 of them
+proclamations' page images), and a test holds every stored text to its length and its own filing line. The dbt
+staging model `stg_document_parts` gives each part's words, a dbt test holds the parts end to end, and a stacking
+rule may quote an annex by name. The Brazil action's status quotes a sentence of Annex I at character 55,259; the
+question box finds it and names the annex. The annexes of Proclamation 11021 (58 page images) and of notice
+2026-14542 (Annex I as text, Annex II with 86 page images) are counted by hand against the Federal Register's pages.
+Reading the whole metals proclamation added drawback conditions (13)(c) and (13)(d), so steel of China no longer gets
+the heading's refund.
 Three product lists at once (12 December 2026): the dbt mart `list_triple_overlap` gives, per partner, WITS group and
 set of three live lists that name a unit in common (19 sets, 1,616 rows over 200 partners), the dollars on each of the
 seven parts on the split of `int_list_units`, with each pair's rule from `int_list_pair_rules` (the seed
