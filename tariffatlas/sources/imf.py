@@ -61,3 +61,53 @@ def is_aggregate(code):
 
 def fetch(**kwargs):
     return parse(http.get_text(url(), **kwargs))
+
+
+# -- What the IMF says about its US figures -----------------------------------------------------------------------
+#
+# The IMF publishes no footnote per partner for US imports. What it does publish is in the data message itself:
+# the attributes of the dataset, the indicator group, each series and each observation, whose codes are explained
+# in the IMF's codelists. `series_notes` reads them from one answer for a few partners (NOTES_PARTNERS) and
+# `code_text` the name and description of a code. scripts/refresh.py trade_notes stores both in data/imf/notes.json.
+NOTES_PARTNERS = ("FJI", "PAN")
+NOTES_YEAR = 2023
+CODELIST = "https://api.imf.org/external/sdmx/2.1/codelist/IMF/%s"
+# The attribute -> codelist of each coded attribute the notes explain.
+CODELISTS = {"VALUATION": "CL_VALUATION", "OVERLAP": "CL_OVERLAP", "DERIVATION_TYPE": "CL_DERIVATION_TYPE"}
+
+
+def notes_url(partners=NOTES_PARTNERS, year=NOTES_YEAR, reporter="USA"):
+    return "%s%s.%s.%s.A?startPeriod=%d&endPeriod=%d" % (API, reporter, INDICATOR, "+".join(partners), year, year)
+
+
+def series_notes(text):
+    """{"dataset": {...}, "indicator": {...}, "series": {partner: {...}}} of one IMTS answer: the dataset's
+    publisher, source citation and update date, the indicator group's name and valuation, and per series its
+    methodology, overlap flag and the derivation type of its observations. ValueError when there is no series."""
+    root = ElementTree.fromstring(text.encode("utf-8") if isinstance(text, str) else text)
+    out = {"dataset": {}, "indicator": {}, "series": {}}
+    for node in root.iter():
+        tag = _local(node.tag)
+        if tag == "DataSet":
+            out["dataset"] = {k: node.get(k) for k in ("PUBLISHER", "SHORT_SOURCE_CITATION", "UPDATE_DATE")}
+        elif tag == "Group" and node.get("INDICATOR") == INDICATOR:
+            out["indicator"] = {k: node.get(k) for k in ("INDICATOR", "SERIES_NAME", "VALUATION", "UNIT")}
+        elif tag == "Series":
+            code = node.get("COUNTERPART_COUNTRY")
+            out["series"][ALIASES.get(code, code)] = {
+                "METHODOLOGY": node.get("METHODOLOGY"), "OVERLAP": node.get("OVERLAP"), "SCALE": node.get("SCALE"),
+                "DERIVATION_TYPE": sorted({o.get("DERIVATION_TYPE") for o in node if _local(o.tag) == "Obs"})}
+    if not out["series"]:
+        raise ValueError("the IMF answer holds no series")
+    return out
+
+
+def code_text(text, code):
+    """(name, description) of one code of an SDMX codelist message; ValueError when the code is not in it."""
+    root = ElementTree.fromstring(text.encode("utf-8") if isinstance(text, str) else text)
+    for node in root.iter():
+        if _local(node.tag) == "Code" and node.get("id") == code:
+            parts = {_local(child.tag): " ".join((child.text or "").split()) for child in node
+                     if child.get("{http://www.w3.org/XML/1998/namespace}lang") in (None, "en")}
+            return parts.get("Name", ""), parts.get("Description", "")
+    raise ValueError("the codelist has no code %s" % code)

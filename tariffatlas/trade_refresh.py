@@ -8,6 +8,7 @@ steps that know nothing of any scheduler:
     merge           every partner CSV into data/comtrade/us_imports_hs6.csv, the others into gaps.csv
     record_manifest the manifest entry: partners asked, partners got, gaps with their reasons
     fetch_chapter99 each partner's total in Comtrade's chapter 99 (goods not specified), one call each
+    fetch_totals    every partner's total over all goods at CIF and at FOB (customs value), one call for all
     coverage_report each partner's codes against its IMF total, and how much of the gap chapter 99 explains
 
 airflow/dags/refresh_trade.py runs fetch_partner as one Airflow task per partner, so a refused partner is
@@ -66,6 +67,9 @@ class Unusable(http.FetchError):
 
 def is_throttle(message):
     return any(sign in message for sign in ("429", "403", "quota"))
+# data/comtrade/totals.csv: each partner's total over all goods in `year`, at CIF (what primaryValue, and so every
+# stored code, is) and at FOB (the customs value the US appraises duty on); WLD is the world.
+TOTALS_FIELDS = ["partner", "partner_code", "year", "cif_usd", "fob_usd"]
 
 
 def plain_reason(message):
@@ -206,6 +210,28 @@ def gap_explained(codes_usd, imf_usd, chapter99_usd, tolerance=TOLERANCE):
 
     The gap is the IMF total minus the codes. Chapter 99 accounts for min(chapter 99, gap) / gap of it; where the
     codes already reach the IMF total there is no gap to explain (None). The flag is on what is left once chapter
+def totals_path(data):
+    return data / "comtrade" / "totals.csv"
+
+
+def fetch_totals(data, year=YEAR, cache=None, pause=PAUSE, log=print):
+    """Ask Comtrade once for every partner's total over all goods in `year` (cmdCode=TOTAL), at CIF and at FOB,
+    and write data/comtrade/totals.csv; return its rows. Partners are named by data/comtrade/partner_codes.csv, and
+    Comtrade's areas that no partner there has (\"other Asia, nes\" is Taiwan's and is named) are left out; code 0
+    is stored as WLD. A refusal raises Refused and leaves the stored file alone."""
+    names = {int(code): iso3 for iso3, code in partners(data) if code is not None}
+    names[0] = "WLD"
+    try:
+        found = comtrade.fetch_totals(year, pause=pause, log=log, cache=cache)
+    except http.FetchError as exc:
+        raise (Refused if is_throttle(str(exc)) else Unusable)(str(exc)) from exc
+    rows = sorted(({"partner": names[code], "partner_code": code, "year": year, "cif_usd": "%.0f" % v["cif_usd"],
+                    "fob_usd": "%.0f" % v["fob_usd"]} for code, v in found.items() if code in names),
+                  key=lambda r: r["partner"])
+    _write(totals_path(data), rows, TOTALS_FIELDS)
+    return rows
+
+
     99 is added: (codes + chapter 99) / IMF total further than `tolerance` from 1."""
     gap = imf_usd - codes_usd
     part = min(chapter99_usd, gap) / gap if gap > 0 else None

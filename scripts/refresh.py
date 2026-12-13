@@ -21,6 +21,13 @@
     python scripts/refresh.py census_hts10 the value of US imports from every country by 10-digit line in chapters
                                            44, 87 and 94 (where the passenger-vehicle and wood lists name their
                                            codes), and the same lines by 6-digit code, all of 2025, same file
+    python scripts/refresh.py comtrade_totals every partner's total over all goods in 2023 at CIF and at FOB (one
+                                           Comtrade call), for the reconciliation with the IMF
+    python scripts/refresh.py census_totals each country's 2023 and 2025 imports on every basis Census publishes
+                                           (general and for consumption; customs value, charges, CIF) and the
+                                           general imports CIF of HTS chapters 98 and 99, from the December files
+    python scripts/refresh.py trade_notes  what the IMF says about its US series (valuation, overlap, derivation)
+                                           and Census's definitions of what its totals count (data/imf/notes.json)
     python scripts/refresh.py adcvd        Commerce's AD/CVD orders in force and the HTS codes of their scopes
     python scripts/refresh.py rates        each producer's and exporter's deposit rate under those orders, from the
                                            final results of the latest reviews and the order notices (slow)
@@ -442,6 +449,67 @@ def refresh_census_hts10(cache=None, data=None):
     return len(lines)
 
 
+def refresh_comtrade_totals():
+    """Every partner's US imports in the year of the stored codes over all goods, at CIF and at FOB, in one call
+    (trade_refresh.fetch_totals): the dbt mart comtrade_imf_reconciliation steps from the IMF's figure to the codes
+    with them."""
+    rows = trade_refresh.fetch_totals(DATA, cache=trade_refresh.settings(os.environ, ROOT)["cache"])
+    record("comtrade_totals", source="UN Comtrade, US imports over all goods (cmdCode=TOTAL) by partner, CIF and "
+                                     "FOB values (public preview API)",
+           url=comtrade.totals_url(trade_refresh.YEAR), files=["data/comtrade/totals.csv"], records=len(rows),
+           year=trade_refresh.YEAR, licence="UN Comtrade terms of use; cite UN Comtrade")
+    print("  comtrade_totals: %d partners and the world" % (len(rows) - 1))
+
+
+def refresh_census_totals(cache=None, data=None):
+    """Each country's US imports in 2023 and 2025 (the December files' year to date) on every basis Census
+    publishes, with the general imports CIF of HTS chapters 98 and 99 (census.country_totals)."""
+    cache, data = Path(cache or CACHE / "census"), Path(data or DATA)
+    rows, files = [], []
+    for year in census.TOTALS_YEARS:
+        archive = census.fetch(year, 12, cache)
+        countries_by_code = census.totals_countries(census.zipped_lines(archive, census.COUNTRIES),
+                                                    census_countries(archive))
+        rows += census.country_totals(census.zipped_lines(archive, census.COUNTRY_TOTALS),
+                                      census.special_lines(archive), countries_by_code, year)
+        files.append(census.monthly_url(year, 12))
+    write_csv(data / "census" / census.TOTALS_FILE, rows, census.TOTALS_FIELDNAMES)
+    record("census_totals", source="US Census Bureau, U.S. Imports of Merchandise (IMDB), each country's general "
+                                   "imports and imports for consumption at customs value, charges and CIF value "
+                                   "(IMP_CTY.TXT), and the general imports CIF of HTS chapters 98 and 99 "
+                                   "(IMP_DETL.TXT)",
+           url=census.PAGE, files=["data/census/" + census.TOTALS_FILE], records=len(rows),
+           years=list(census.TOTALS_YEARS), monthly_files=files, layout=census.LAYOUT, licence="US government work")
+    print("  census_totals: %d rows" % len(rows))
+    return rows
+
+
+def refresh_trade_notes():
+    """What the IMF publishes about its US import series (the attributes of the data message and the codelists that
+    explain them) and Census's definitions of what its totals count, in data/imf/notes.json."""
+    series = imf.series_notes(http.get_text(imf.notes_url()))
+    codes = {}
+    for attribute, codelist in imf.CODELISTS.items():
+        text = http.get_text(imf.CODELIST % codelist)
+        wanted = set(series["series"][imf.NOTES_PARTNERS[0]].get(attribute) or []) if attribute == "DERIVATION_TYPE" \
+            else {series["indicator"].get(attribute) or series["series"][imf.NOTES_PARTNERS[0]].get(attribute)}
+        if attribute == "VALUATION":
+            wanted.add("FOB")
+        for code in sorted(wanted):
+            name, description = imf.code_text(text, code)
+            codes["%s=%s" % (attribute, code)] = {"name": name, "description": description, "codelist": codelist}
+    notes = {"imf": dict(series, codes=codes, url=imf.notes_url(), codelist_url=imf.CODELIST % "<codelist>"),
+             "census": {"url": census.GUIDE,
+                        "definitions": census.definitions(census.guide_text(http.get_text(census.GUIDE)))},
+             "retrieved": today()}
+    write_json(DATA / "imf" / "notes.json", notes)
+    record("trade_notes", source="IMF IMTS data message attributes and codelists for US imports; US Census Bureau, "
+                                 "Guide to Foreign Trade Statistics, section 2",
+           url=imf.notes_url(), files=["data/imf/notes.json"], records=len(codes) + len(notes["census"]["definitions"]),
+           licence="IMF terms for statistical data; US government work")
+    print("  trade_notes: %d IMF codes, %d Census definitions" % (len(codes), len(notes["census"]["definitions"])))
+
+
 def refresh_adcvd(log=print):
     """ITA's AD/CVD case list and, for each open case, the Federal Register notice that prints its scope.
     Gaps are the open cases the lookup cannot find, each with its reason, kept in data/adcvd/gaps.csv."""
@@ -664,7 +732,8 @@ SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes"
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "census_units": refresh_census_units,
-         "census_hts10": refresh_census_hts10, "adcvd": refresh_adcvd,
+         "census_hts10": refresh_census_hts10, "comtrade_totals": refresh_comtrade_totals,
+         "census_totals": refresh_census_totals, "trade_notes": refresh_trade_notes, "adcvd": refresh_adcvd,
          "rates": refresh_deposit_rates, "usmca": refresh_usmca,
          "fedreg": refresh_fedreg, "fedreg_texts": refresh_fedreg_texts, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "placebo": refresh_placebo, "history": refresh_history, "tableau": refresh_history}

@@ -96,6 +96,25 @@
   "url": "https://www.census.gov/foreign-trade/data/IMDB.html",
   "year": 2025
  },
+ "census_totals": {
+  "files": [
+   "data/census/country_totals.csv"
+  ],
+  "layout": "https://www.census.gov/foreign-trade/reference/products/layouts/imdb.html",
+  "licence": "US government work",
+  "monthly_files": [
+   "https://www.census.gov/trade/downloads/2023/Merch/im_m/IMDB2312.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2512.ZIP"
+  ],
+  "records": 436,
+  "retrieved": "2026-12-13",
+  "source": "US Census Bureau, U.S. Imports of Merchandise (IMDB), each country's general imports and imports for consumption at customs value, charges and CIF value (IMP_CTY.TXT), and the general imports CIF of HTS chapters 98 and 99 (IMP_DETL.TXT)",
+  "url": "https://www.census.gov/foreign-trade/data/IMDB.html",
+  "years": [
+   2023,
+   2025
+  ]
+ },
  "census_units": {
   "countries": 223,
   "files": [
@@ -382,6 +401,17 @@
   "url": "https://comtradeapi.un.org/public/v1/preview/C/A/HS",
   "year": 2023
  },
+ "comtrade_totals": {
+  "files": [
+   "data/comtrade/totals.csv"
+  ],
+  "licence": "UN Comtrade terms of use; cite UN Comtrade",
+  "records": 218,
+  "retrieved": "2026-12-13",
+  "source": "UN Comtrade, US imports over all goods (cmdCode=TOTAL) by partner, CIF and FOB values (public preview API)",
+  "url": "https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=842&period=2023&flowCode=M&cmdCode=TOTAL",
+  "year": 2023
+ },
  "countries": {
   "files": [
    "data/countries.csv"
@@ -573,6 +603,16 @@
   "retrieved": "2026-12-13",
   "source": "Computed from the Kenneth R. French data library (12 and 49 industry portfolios, daily)",
   "url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html"
+ },
+ "trade_notes": {
+  "files": [
+   "data/imf/notes.json"
+  ],
+  "licence": "IMF terms for statistical data; US government work",
+  "records": 11,
+  "retrieved": "2026-12-13",
+  "source": "IMF IMTS data message attributes and codelists for US imports; US Census Bureau, Guide to Foreign Trade Statistics, section 2",
+  "url": "https://api.imf.org/external/sdmx/2.1/data/IMF.STA,IMTS/USA.MG_CIF_USD.FJI+PAN.A?startPeriod=2023&endPeriod=2023"
  },
  "usmca": {
   "files": [
