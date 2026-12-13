@@ -26,6 +26,13 @@ conditional list is the goods entered free under USMCA, the share that meets the
 known: a group carries `claimed_share`, the share of its imports entered free under USMCA (the
 dbt mart usmca_claimed_share, from Census), which replaces the condition_met assumption.
 
+Passenger vehicles and wood products pay their own section 232 heading, and the country-wide headings leave them
+out (9903.05.90). A group holding chapters 44, 87 or 94 carries `off_vehicles_wood`, the share of its trade off those
+lists (the dbt mart vehicles_wood_off_lists: each 6-digit code split by Census's 10-digit lines), and its coverage is
+multiplied by it, so a car is charged its section 232 duty or nothing, never the country-wide duty as well:
+
+    coverage = (cover_high - condition_met * (cover_high - cover_low)) * off_vehicles_wood
+
 A product-list duty (section 232 metals or vehicles, the section 301 lists on China) reaches only the
 codes its list names. A group with such a part carries `list_share`, the share of its trade on the list
 (the dbt mart scenario_list_coverage), `list_rate`, the list's extra rate, and `list_stacks`, whether the
@@ -179,11 +186,14 @@ def averaged_extra(group, coverage):
 
 def group_coverage(group, coverage, condition_met):
     """Coverage of one group: from its code-level shares when it has them, else the flat assumption. The share
-    meeting the condition is the group's own claimed_share when it has one, else condition_met."""
+    meeting the condition is the group's own claimed_share when it has one, else condition_met. Times the group's
+    off_vehicles_wood when it has one: the share of its trade off the passenger-vehicle and wood lists, whose goods
+    pay their own section 232 heading and no country-wide duty (the dbt mart vehicles_wood_off_lists)."""
+    off = group.get("off_vehicles_wood", 1.0)
     if "cover_high" not in group:
-        return coverage
+        return coverage * off
     met = group.get("claimed_share", condition_met)
-    return group["cover_high"] - met * (group["cover_high"] - group["cover_low"])
+    return (group["cover_high"] - met * (group["cover_high"] - group["cover_low"])) * off
 
 
 def total_effect(groups, elasticity, pass_through, coverage, condition_met=0.5):

@@ -2,6 +2,7 @@
 
     fetch_<ISO3> (one task per partner, largest US imports first) -> merge -> manifest -> history -> shares -> report
                                                                        merge -> chapter_99 ------------------> report
+    census_hts10 ----------------------------------------------------------------------> history
 
 Why one task per partner: the Comtrade preview has no key and throttles hard (HTTP 429, then 403 for some
 minutes). As one loop, the first long refusal would stop every partner after it. As separate tasks, a refused
@@ -19,6 +20,14 @@ points elsewhere. `report` then writes data/comtrade/coverage_report.csv: for ea
 imports the IMF records from it that its Comtrade codes add up to, and how much of the shortfall Comtrade's chapter
 99 ("commodities not specified according to kind") accounts for, flagged when the codes and chapter 99 together
 still differ from the IMF total by more than 5%.
+
+`census_hts10` downloads Census's December 2025 U.S. Imports of Merchandise file (about 300 MB, kept in
+.cache/census, so a rerun reads it from there), writes every country's 10-digit lines of chapters 44, 87 and 94
+and their 6-digit totals (scripts/refresh.py census_hts10), and builds the dbt models that take passenger vehicles
+and wood products out of the country-wide scenarios (+vehicles_wood_off_lists, with stg_census_hs6) with their
+tests in a scratch database, so a file whose 10-digit lines do not add up to its 6-digit totals fails here, before
+`history` records anything. Like `shares`, it writes the repository's data/ and steps aside for a TRADE_DATA_DIR
+copy; `history` then runs all the same (trigger rule none_failed).
 
 `chapter_99` asks Comtrade for each partner that came in for its chapter 99 total, one call a partner, largest
 first, in the same pool and answer cache as the fetch tasks and with their retries: a refusal fails the try (the
@@ -104,6 +113,16 @@ def shares():
     spark.run_all()
 
 
+def census_hts10():
+    """The Census 10-digit lines of chapters 44, 87 and 94, then a dbt build of the models that read them."""
+    if DATA.resolve() != (ROOT / "data").resolve():
+        raise AirflowSkipException("the Census file is written to %s, not TRADE_DATA_DIR" % (ROOT / "data"))
+    import refresh
+    import warehouse
+    lines = refresh.refresh_census_hts10()
+    return {"lines": lines, "built": warehouse.build_models("+vehicles_wood_off_lists stg_census_hs6")}
+
+
 def chapter_99(ti, pause=trade_refresh.PAUSE):
     """Each partner that came in, largest first: its chapter 99 total. Refused fails the try, and Airflow retries."""
     got = ti.xcom_pull(task_ids="merge")["got"]
@@ -148,7 +167,11 @@ with DAG(
     ]
     merged = PythonOperator(task_id="merge", python_callable=merge, trigger_rule="all_done")
     recorded = PythonOperator(task_id="manifest", python_callable=manifest)
-    dated = PythonOperator(task_id="history", python_callable=history)
+    # After the Census task too, which steps aside for a TRADE_DATA_DIR copy: a skip there must not skip the history.
+    dated = PythonOperator(task_id="history", python_callable=history, trigger_rule="none_failed")
+    # One download from census.gov, not Comtrade: outside the comtrade pool, and last in line (max_active_tasks=1).
+    census_lines = PythonOperator(task_id="census_hts10", python_callable=census_hts10, priority_weight=0,
+                                  weight_rule="absolute")
     spark = PythonOperator(task_id="shares", python_callable=shares)
     # One call a partner to the same address, so in the same pool, with the fetch tasks' retries and waits.
     unspecified = PythonOperator(
@@ -166,3 +189,4 @@ with DAG(
     checked = PythonOperator(task_id="report", python_callable=report, trigger_rule="all_done")
     fetches >> merged >> recorded >> dated >> spark >> checked
     merged >> unspecified >> checked
+    census_lines >> dated

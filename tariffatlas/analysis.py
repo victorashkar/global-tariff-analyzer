@@ -57,8 +57,9 @@ def excepted_groups(heading):
     """{product group: reason} that the heading's own action does not reach.
 
     The exception for section 232 goods covers articles of steel, aluminum and copper, which
-    are nearly all of the WITS group Metals. It also covers vehicles and wood products, but
-    the groups Transportation and Wood hold much else (aircraft, pulp, paper) and stay in.
+    are nearly all of the WITS group Metals. It also covers passenger vehicles and wood products, but
+    the groups Transportation, Wood and Miscellaneous hold much else (aircraft, pulp, paper, metal
+    furniture) and stay in, charged on their share off those lists only (vehicles_wood_fields).
     """
     number = SECTION_232_EXCEPTION.get(heading["program"]["id"]) if heading else None
     if number is None:
@@ -72,6 +73,51 @@ def excepted_groups(heading):
 CONDITION_MET = impact.US_IMPORTS["condition_met"].mid
 
 
+# The section 232 headings whose goods a country-wide heading leaves out by an exception heading of
+# SECTION_232_EXCEPTION (9903.05.90: "passenger vehicles ... and light trucks; ... wood products") and whose code
+# lists name 8- and 10-digit lines that trade by 6-digit code cannot separate: passenger vehicles and light trucks
+# (US note 33(b)) and the three wood-product lists (note 37(b), (d) and (f)). The dbt model int_vehicles_wood_lines
+# names the same four headings.
+VEHICLES_WOOD_HEADINGS = ("9903.94.01", "9903.76.01", "9903.76.02", "9903.76.03")
+
+
+def vehicles_wood_fields(store, iso3, heading):
+    """{product group: {vehicles_wood_share, off_vehicles_wood, ...}} of the mart vehicles_wood_off_lists: the share
+    of each group's trade on the passenger-vehicle and wood-product lists (each 6-digit code split by Census's
+    10-digit lines) and the share off them, which the country-wide duty reaches. {} when the heading does not leave
+    section 232 goods out (it has no exception heading in SECTION_232_EXCEPTION) or the mart has no row."""
+    if heading is None or heading.get("program", {}).get("id") not in SECTION_232_EXCEPTION:
+        return {}
+    rows = store.vehicles_wood(iso3) if hasattr(store, "vehicles_wood") else {}
+    return {group: {"vehicles_wood_share": 1.0 - row["off_lists_share"], "off_vehicles_wood": row["off_lists_share"],
+                    "vehicles_usd": row["vehicles_usd"], "wood_usd": row["wood_usd"],
+                    "vehicles_wood_year": row["census_year"]}
+            for group, row in rows.items()}
+
+
+def off_vehicles_wood(on_share, removed=0.0):
+    """Share of the trade the country-wide duty still charges that is off the passenger-vehicle and wood lists.
+    on_share: the group's share on those lists; removed: the share of the group already cut out as a listed slice
+    of one of those lists the country-wide duty does not stack on (the scenario's own list part), so not charged
+    twice nor taken out twice. Of the rest, 1 - removed, what is still on the lists is on_share - removed:
+
+        off = 1 - max(0, on_share - removed) / (1 - removed)
+
+    With no list part this is 1 - on_share."""
+    rest = 1.0 - removed
+    if rest <= 1e-12:
+        return 1.0
+    return 1.0 - max(0.0, on_share - removed) / rest
+
+
+def with_vehicles_wood(group, removed=0.0):
+    """The group with off_vehicles_wood set for the listed share already removed (off_vehicles_wood above); the
+    group unchanged when it has no share on the lists."""
+    if "vehicles_wood_share" not in group:
+        return group
+    return dict(group, off_vehicles_wood=off_vehicles_wood(group["vehicles_wood_share"], removed))
+
+
 def code_coverage(store, iso3, heading):
     """{product group: shares} of the heading's reach, from data/comtrade/covered_shares.csv.
 
@@ -80,11 +126,17 @@ def code_coverage(store, iso3, heading):
     alone decides are taken out, and cover_low, the share left if every conditional list (civil aircraft,
     pharmaceutical use, USMCA) were met as well. {} when the file has no row for this partner and heading:
     then the flat coverage assumption applies.
+
+    Where the heading leaves section 232 goods out (every country-wide heading stored does, by 9903.05.07 or
+    9903.05.90), the groups holding chapters 44, 87 and 94 also carry the share on the passenger-vehicle and wood
+    lists and off them (vehicles_wood_fields): impact.group_coverage charges the country-wide duty on the share off
+    them only, since those goods pay their own section 232 heading instead.
     """
     if heading is None:
         return {}
+    off = vehicles_wood_fields(store, iso3, heading)
     return {group: {"cover_high": row["covered_share"], "cover_low": row["covered_share_if_conditions_met"],
-                    "code_trade": row["imports_usd"], "code_year": row["year"]}
+                    "code_trade": row["imports_usd"], "code_year": row["year"], **off.get(group, {})}
             for group, row in store.covered_shares(iso3, heading["htsno"]).items()}
 
 
@@ -275,6 +327,13 @@ def triple_slices(triple, group, parts, old_percent):
     return out
 
 
+def takes_out(part):
+    """Whether a list part is one of the passenger-vehicle and wood lists (VEHICLES_WOOD_HEADINGS) that the
+    country-wide duty does not stack on: its listed slice is then the trade the vehicles and wood shares take out
+    of the country-wide duty already (off_vehicles_wood)."""
+    return part["heading"] in VEHICLES_WOOD_HEADINGS and not part["stacks"]
+
+
 def list_fields(part, group, old_percent, second=None, pair=None):
     """The list fields of one group, {} when the part names none of its trade. With a second part and the pair,
     the group's trade on either list is cut into three slices (list_slices): first only, second only, both. With a
@@ -285,16 +344,20 @@ def list_fields(part, group, old_percent, second=None, pair=None):
             return {}
         points = impact.effective_extra(part["points"], part["rate_kind"], old_percent)
         return {"list_share": row["covered_share"], "list_rate": points / 100, "list_points": points,
-                "list_stacks": part["stacks"], "list_codes": row["codes_named"]}
+                "list_stacks": part["stacks"], "list_codes": row["codes_named"],
+                "vehicles_wood_listed": row["covered_share"] if takes_out(part) else 0.0}
     if pair.get("kind") == "triple":
         slices = triple_slices(pair, group, pair["parts"], old_percent)
         if not slices:
             return {}
         shares = [share for share, _, _ in slices]
+        parts = pair["parts"]
+        listed = sum(share for share, roles in zip(shares, TRIPLE_PARTS)
+                     if any(takes_out(parts[r]) for r in roles) and not all(parts[r]["stacks"] for r in roles))
         return {"list_share": sum(shares), "list_points": slices[0][1] * 100, "second_points": slices[1][1] * 100,
                 "third_points": slices[2][1] * 100, "all_points": slices[6][1] * 100,
                 "one_list_share": sum(shares[:3]), "two_lists_share": sum(shares[3:6]), "all_three_share": shares[6],
-                "list_slices": slices}
+                "list_slices": slices, "vehicles_wood_listed": listed}
     row = pair["groups"].get(group)
     if not row:
         return {}
@@ -302,8 +365,11 @@ def list_fields(part, group, old_percent, second=None, pair=None):
     other = impact.effective_extra(second["points"], second["rate_kind"], old_percent)
     both = both_points(pair, first, other)
     shares = (row["first_only_share"], row["second_only_share"], row["both_share"])
+    listed = ((shares[0] if takes_out(part) else 0.0) + (shares[1] if takes_out(second) else 0.0)
+              + (shares[2] if (takes_out(part) or takes_out(second)) and not pair["stacks"] else 0.0))
     return {"list_share": sum(shares), "list_points": first, "second_points": other, "both_points": both,
             "first_only_share": shares[0], "second_only_share": shares[1], "both_share": shares[2],
+            "vehicles_wood_listed": listed,
             "list_slices": [(shares[0], first / 100, part["stacks"]), (shares[1], other / 100, second["stacks"]),
                             (shares[2], both / 100, pair["stacks"])]}
 
@@ -313,7 +379,9 @@ def build_groups(table, kind, points, excepted=None, cover=None, part=None, seco
 
     A group the country-wide action excepts (Metals, under the section 232 exception) stays out, unless the
     list part names some of its trade: then it is kept with no country-wide duty and the list duty on its
-    listed share."""
+    listed share. A group with a share on the passenger-vehicle and wood lists (code_coverage) is charged the
+    country-wide duty off those lists only; when the list part is one of them, its listed slice is not taken out a
+    second time (with_vehicles_wood)."""
     excepted, cover = excepted or {}, cover or {}
     groups, skipped = [], []
     for row in table.products():
@@ -327,9 +395,10 @@ def build_groups(table, kind, points, excepted=None, cover=None, part=None, seco
             skipped.append((row["group"], "no tariff average reported"))
         else:
             extra = 0.0 if row["group"] in excepted else impact.effective_extra(points, kind, rate)
-            groups.append({"group": row["group"], "imports": row["import_kusd"] * 1000,
-                           "old_rate": rate / 100, "extra_rate": extra / 100,
-                           "extra_points": extra, "measure": measure, **cover.get(row["group"], {}), **listed})
+            groups.append(with_vehicles_wood(
+                {"group": row["group"], "imports": row["import_kusd"] * 1000, "old_rate": rate / 100,
+                 "extra_rate": extra / 100, "extra_points": extra, "measure": measure, **cover.get(row["group"], {}),
+                 **listed}, listed.get("vehicles_wood_listed", 0.0)))
     return groups, skipped
 
 
@@ -381,12 +450,13 @@ def groups_from_code_trade(store, iso3, kind, points, excepted=None, cover=None,
         else:
             extra = 0.0 if row["group"] in excepted else impact.effective_extra(points, kind, rate)
             converted = rates.get(AVERAGE_COLUMNS[basis][2]) or 0.0
-            groups.append({"group": row["group"], "imports": shares["code_trade"], "old_rate": rate / 100,
-                           "extra_rate": extra / 100, "extra_points": extra, "measure": "own trade by code",
-                           "simple_rate": rates[AVERAGE_COLUMNS[basis][0]],
-                           "with_ave": basis != "ad valorem", "ave_basis": basis,
-                           "other_share": (rates["other_usd"] - converted) / rates["imports_usd"], **shares,
-                           **listed})
+            groups.append(with_vehicles_wood(
+                {"group": row["group"], "imports": shares["code_trade"], "old_rate": rate / 100,
+                 "extra_rate": extra / 100, "extra_points": extra, "measure": "own trade by code",
+                 "simple_rate": rates[AVERAGE_COLUMNS[basis][0]],
+                 "with_ave": basis != "ad valorem", "ave_basis": basis,
+                 "other_share": (rates["other_usd"] - converted) / rates["imports_usd"], **shares,
+                 **listed}, listed.get("vehicles_wood_listed", 0.0)))
     return groups, skipped
 
 

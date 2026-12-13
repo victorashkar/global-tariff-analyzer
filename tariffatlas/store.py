@@ -93,6 +93,7 @@ class Store:
         self.list_triples = self._load_list_triples(data)
         self.usmca_claims, self.usmca_claims_date = self._load_usmca_claims(data)
         self.usmca_windows = self._load_usmca_windows(data)
+        self.vehicles_wood_shares, self.vehicles_wood_date = self._load_vehicles_wood(data)
         self.ordinary = defaultdict(dict)
         rates = data / "comtrade" / "ordinary_rates.csv"
         for row in _csv(rates) if rates.exists() else []:
@@ -182,6 +183,44 @@ class Store:
                 out[r["partner"]][r["scope"]][r["product_group"]] = dict(
                     r, codes_claimed=int(r["codes_claimed"]), codes=int(r["codes"]), **{f: float(r[f]) for f in money})
         return out, newest
+
+    @staticmethod
+    def _load_vehicles_wood(data):
+        """({partner: {product group: row}}, as_of) of the newest date in data/history/vehicles_wood_off_lists.csv,
+        the dbt mart of each partner's trade per group off the passenger-vehicle and wood-product lists; ({}, None)
+        without it."""
+        path = data / "history" / "vehicles_wood_off_lists.csv"
+        rows = _csv(path) if path.exists() else []
+        if not rows:
+            return {}, None
+        newest = max(r["as_of"] for r in rows)
+        money = ("imports_usd", "split_usd", "unsplit_usd", "vehicles_usd", "wood_usd", "off_lists_usd",
+                 "off_lists_share", "census_usd", "census_vehicles_usd", "census_wood_usd", "census_off_lists_usd")
+        out = defaultdict(dict)
+        for r in rows:
+            if r["as_of"] == newest:
+                out[r["partner"]][r["product_group"]] = dict(
+                    r, year=int(r["year"]), census_year=int(r["census_year"]) if r["census_year"] else None, codes_on_lists=int(r["codes_on_lists"]),
+                    **{f: float(r[f]) for f in money})
+        return out, newest
+
+    def vehicles_wood(self, iso3):
+        """{product group: row} of the mart vehicles_wood_off_lists for one partner: its trade by code in the group
+        (imports_usd, Comtrade's year), the dollars on the passenger-vehicle list (vehicles_usd) and on the
+        wood-product lists (wood_usd), each 6-digit code split by Census's 10-digit lines, and the dollars and
+        share off both (off_lists_usd, off_lists_share). {} for a partner the mart has no row for."""
+        return self.vehicles_wood_shares.get(iso3, {})
+
+    def vehicles_wood_citation(self):
+        """The source of the shares off the passenger-vehicle and wood-product lists."""
+        entry = self.manifest.get("census_hts10", {})
+        return {"source": "US Census Bureau, US imports for consumption by country and 10-digit HTS number, "
+                          "chapters 44, 87 and 94 (December 2025 U.S. Imports of Merchandise file, year to date), "
+                          "matched to the lists of US notes 33(b) and 37(b), (d) and (f) and applied to trade by "
+                          "6-digit code by the dbt mart vehicles_wood_off_lists",
+                "url": entry.get("url", census.PAGE), "period": entry.get("months", ""),
+                "retrieved": entry.get("retrieved", ""), "as_of": self.vehicles_wood_date or "",
+                "file": "data/history/vehicles_wood_off_lists.csv"}
 
     @staticmethod
     def _load_usmca_windows(data):

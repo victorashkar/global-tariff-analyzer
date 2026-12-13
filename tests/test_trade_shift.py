@@ -85,9 +85,14 @@ def test_the_coverage_assumption_reaches_only_origins_without_covered_shares(sto
     # of $4,872,581,814 (16.3%); and Canada, whose trade on the USMCA condition meets it in the share Census
     # recorded as claimed off note 52's lists: its duty reaches $56.2 billion of its $395.3 billion (14.2%), and it
     # gains $838 million. Slovenia gained $6.0 million while half of Canada's and Mexico's conditional trade was
-    # taken to pay; now that they lose less, fewer buyers turn to the others and it loses $6.1 million.
+    # taken to pay; now that they lose less, fewer buyers turn to the others and it loses $6.1 million. Slovakia
+    # gains too since its cars pay their own section 232 heading and no country-wide duty: 98.0% of its $6.65 billion
+    # of transport equipment is on the car list (data/history/vehicles_wood_off_lists.csv), so its duty reaches $1.47
+    # billion of its $8.35 billion (17.7%), and it gains $34.3 million.
     gainers = {r["iso3"] for r in result["rows"] if r["iso3"] in by_code and r["change"] >= 0}
-    assert gainers == {"CAN", "LBY", "RUS"}
+    assert gainers == {"CAN", "LBY", "RUS", "SVK"}
+    slovakia = next(r for r in result["rows"] if r["iso3"] == "SVK")
+    assert round(slovakia["change"] / 1e5) == 343
     assert all(r["change"] > 0 for r in result["rows"] if r["iso3"] not in by_code and r["before"] > 1e9)
 
 
