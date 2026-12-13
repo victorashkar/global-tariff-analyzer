@@ -2,12 +2,16 @@
 #
 #     AIRFLOW_UID=$(id -u) docker compose up -d --build
 #     docker compose exec airflow airflow dags trigger refresh_trade
+#     docker compose exec airflow airflow dags trigger refresh_markets
 #
 # app      the web app on http://127.0.0.1:5000, with the data/ it was built with
 # airflow  Airflow standalone on http://127.0.0.1:8080 running airflow/dags/refresh_trade.py: one task per
-#          partner, then merge, manifest, history and the Spark job. It writes into ./data.
+#          partner, then merge, manifest, history and the Spark job, and airflow/dags/refresh_markets.py: the
+#          French returns, the event study of 12 and 49 industries, three placebo designs in parallel and the
+#          check of shared days. Both write into ./data.
 # comtrade-cache keeps every Comtrade answer, so a container that stops mid-run asks again only for what is
-#          missing; airflow-home keeps Airflow's database (which tasks are done) and its generated password.
+#          missing; french-cache keeps the French returns (never written into ./data) and the placebo parts
+#          between tasks; airflow-home keeps Airflow's database (which tasks are done) and its generated password.
 name: tariff-atlas
 
 services:
@@ -51,13 +55,18 @@ services:
       # VM of 6 GB with Airflow standalone running, a 6GB ceiling let the build be killed (SIGKILL) instead of failing
       # with a message. The full build of 217 partners runs within 2,500 MB.
       TARIFF_WAREHOUSE_MEMORY: ${TARIFF_WAREHOUSE_MEMORY:-2500MB}
+      # The markets DAG: where the French returns are kept, and the placebo runs per design (2,000 when blank).
+      MARKETS_CACHE_DIR: /opt/tariffatlas/.cache/french
+      MARKETS_RUNS: ${MARKETS_RUNS:-}
     volumes:
       - ./airflow/dags:/opt/tariffatlas/airflow/dags:ro
       - ./data:/opt/tariffatlas/data
       - comtrade-cache:/opt/tariffatlas/.cache/comtrade
+      - french-cache:/opt/tariffatlas/.cache/french
       - airflow-home:/opt/airflow
     restart: unless-stopped
 
 volumes:
   comtrade-cache:
+  french-cache:
   airflow-home:

@@ -10,16 +10,10 @@ import datetime
 import os
 import subprocess
 import sys
-import tempfile
-from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parent.parent
-DAGS = ROOT / "airflow" / "dags"
-HOME = tempfile.mkdtemp(prefix="airflow-home-")
-os.environ.update(AIRFLOW_HOME=HOME, AIRFLOW__CORE__LOAD_EXAMPLES="False", AIRFLOW__CORE__DAGS_FOLDER=str(DAGS),
-                  AIRFLOW__CORE__UNIT_TEST_MODE="True")
+from airflow_home import DAGS, ROOT
 
 pytest.importorskip("airflow.sdk")
 from airflow.models.dagbag import DagBag                     # noqa: E402
@@ -48,7 +42,7 @@ def rows(path):
 
 def test_the_dag_imports_without_errors():
     bag = DagBag(dag_folder=str(DAGS), include_examples=False)
-    assert bag.import_errors == {} and list(bag.dags) == ["refresh_trade"]
+    assert bag.import_errors == {} and sorted(bag.dags) == ["refresh_markets", "refresh_trade"]
 
 
 def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_chapter_99_and_report(monkeypatch):
