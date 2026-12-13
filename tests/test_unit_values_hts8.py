@@ -24,6 +24,11 @@ STORED = DATA / "census" / "imports_hts10_units.csv"
 
 GROUPS = [("01", "05", "Animal"), ("06", "15", "Vegetable"), ("16", "24", "Food Products"), ("25", "26", "Minerals"),
           ("27", "27", "Fuels"), ("64", "67", "Footwear"), ("68", "71", "Stone and Glass"), ("90", "99", "Miscellaneous")]
+def stat(htsno, unit):
+    """A statistical line: no rate of its own, the unit of quantity the schedule names for it."""
+    return dict(line(htsno, ""), units=[unit])
+
+
 SCHEDULE = [line("0409.00.00", "1.9¢/kg"),
             line("0709.99.05", "30.9¢/kg + 14.9%"), line("0709.99.10", "11.3%"),
             line("2204.30.00", "4.4¢/liter + 31.4¢/pf. liter"),
@@ -35,12 +40,24 @@ SCHEDULE = [line("0409.00.00", "1.9¢/kg"),
             line("2613.10.00", "12.8¢/kg on molybdenum content + 1.8%"),
             line("6403.99.60", "90¢/pr. + 20%"),
             line("7005.29.18", "14.5¢/m2"),
-            line("9609.10.00", "14¢/gross + 4.3%")]
+            line("9609.10.00", "14¢/gross + 4.3%"),
+            line("1212.93.00", "$1.24/t"),
+            line("1509.20.20", "5¢/kg on contents and container"),
+            line("2005.51.20", "1.5¢/kg on entire contents of container"),
+            line("2005.70.04", "3.7¢/kg on drained weight"),
+            line("2620.19.60", "0.7¢/kg on copper content + 0.7¢/kg on lead content"),
+            stat("2620.19.60.10", "Cu kg"), stat("2620.19.60.20", "Pb kg"), stat("2620.19.60.30", "Zn kg"),
+            line("9102.11.30", "44¢ each + 6% on the case + 2.8% on the strap, band or bracelet + 5.3% on the battery"),
+            line("9102.99.20", "20¢ each + 3% on the case"),
+            line("9105.11.40", "3.9% on the movement and case + 5.3% on the battery")]
 # Comtrade: partner, year, hs6, value (the trade weights, split evenly over each code's subheadings).
 TRADE = [("AAA", 2023, "040900", 900.0), ("AAA", 2023, "070999", 600.0), ("AAA", 2023, "220430", 500.0),
          ("AAA", 2023, "220710", 400.0), ("AAA", 2023, "220890", 1000.0), ("AAA", 2023, "270900", 2000.0),
          ("AAA", 2023, "271019", 300.0), ("AAA", 2023, "640399", 600.0), ("AAA", 2023, "260300", 100.0),
-         ("AAA", 2023, "261310", 300.0), ("AAA", 2023, "700529", 200.0), ("AAA", 2023, "960910", 400.0)]
+         ("AAA", 2023, "261310", 300.0), ("AAA", 2023, "700529", 200.0), ("AAA", 2023, "960910", 400.0),
+         ("AAA", 2023, "121293", 200.0), ("AAA", 2023, "150920", 200.0), ("AAA", 2023, "200551", 300.0),
+         ("AAA", 2023, "200570", 300.0), ("AAA", 2023, "262019", 100.0), ("AAA", 2023, "910211", 800.0),
+         ("AAA", 2023, "910299", 100.0), ("AAA", 2023, "910511", 100.0)]
 # Census: partner, year, 10-digit number, unit 1, quantity 1, unit 2, quantity 2, value.
 CENSUS = [("AAA", 2025, "0709990500", "KG", 400.0, "", 0.0, 1000.0),
           ("AAA", 2025, "0709990590", "KG", 0.0, "", 0.0, 500.0),      # no quantity: left out of the unit value
@@ -58,6 +75,19 @@ CENSUS = [("AAA", 2025, "0709990500", "KG", 400.0, "", 0.0, 1000.0),
           ("AAA", 2025, "2613100000", "KG", 1000.0, "CKG", 500.0, 10000.0),
           ("AAA", 2025, "7005291810", "M2", 400.0, "", 0.0, 1000.0),
           ("AAA", 2025, "9609100000", "NO", 14400.0, "", 0.0, 1000.0),    # 14,400 pencils = 100 gross
+          ("AAA", 2025, "1212930000", "T", 100.0, "", 0.0, 5000.0),        # metric tons
+          ("AAA", 2025, "1509202030", "KG", 1000.0, "", 0.0, 4000.0),     # net kg: no container weight
+          ("AAA", 2025, "2005512020", "KG", 2000.0, "", 0.0, 3000.0),     # net kg: the entire contents
+          ("AAA", 2025, "2005700430", "KG", 1000.0, "", 0.0, 2000.0),     # net kg: not the drained weight
+          ("AAA", 2025, "2620196010", "CKG", 1000.0, "", 0.0, 3000.0),    # copper content
+          ("AAA", 2025, "2620196020", "CKG", 2000.0, "", 0.0, 1000.0),    # lead content
+          ("AAA", 2025, "2620196030", "CKG", 4000.0, "", 0.0, 1000.0),    # zinc content: not charged
+          ("AAA", 2025, "9102113010", "NO", 100.0, "", 0.0, 5000.0),      # movements: one per watch
+          ("AAA", 2025, "9102113020", "NO", 100.0, "", 0.0, 1000.0),      # cases
+          ("AAA", 2025, "9102113030", "NO", 100.0, "", 0.0, 2000.0),      # straps, bands or bracelets
+          ("AAA", 2025, "9102113040", "NO", 100.0, "", 0.0, 500.0),       # batteries
+          ("AAA", 2025, "9102992020", "NO", 5.0, "", 0.0, 100.0),         # cases only: no movement line
+          ("AAA", 2025, "9105114010", "NO", 10.0, "", 0.0, 100.0),        # a clock, not a watch
           ("BBB", 2025, "2208908010", "PFL", 1.0, "", 0.0, 1000000.0)]  # another partner: never mixed in
 
 # Worked by hand. Over the 10-digit lines of the subheading that have a quantity in the rate's unit:
@@ -81,32 +111,52 @@ CENSUS = [("AAA", 2025, "0709990500", "KG", 400.0, "", 0.0, 1000.0),
 #   7005.29.18  14.5¢/m2           400 square meters for $1,000: $2.50 a m2; 0.145 / 2.5 x 100 = 5.8%
 #   9609.10.00  14¢/gross + 4.3%   14,400 pencils counted by number = 100 gross (144 each) for $1,000:
 #                                  $10 a gross; 0.14 / 10 x 100 + 4.3 = 1.4 + 4.3 = 5.7%
+#   1212.93.00  $1.24/t            100 metric tons for $5,000: $50 a ton; 1.24 / 50 x 100 = 2.48%
+#   2005.51.20  1.5¢/kg on entire contents of container   2,000 net kg (beans and liquid, no can) for $3,000:
+#                                  $1.50 a kg; 0.015 / 1.5 x 100 = 1.0%
+#   2620.19.60  0.7¢/kg on copper content + 0.7¢/kg on lead content   three lines of the same ash: 1,000 kg of
+#                                  copper ($3,000), 2,000 kg of lead ($1,000) and 4,000 kg of zinc ($1,000, no duty):
+#                                  duty 0.007 x 1,000 + 0.007 x 2,000 = $21 on $5,000 = 0.42%
+#                                  (unit value $5 a kg of copper, the first content the rate names)
+#   9102.11.30  44¢ each + 6% on the case + 2.8% on the strap + 5.3% on the battery   100 watches: movements $5,000,
+#                                  cases $1,000, straps $2,000, batteries $500, $8,500 in all ($85 a watch):
+#                                  duty 0.44 x 100 + 6% x 1,000 + 2.8% x 2,000 + 5.3% x 500 = 44 + 60 + 56 + 26.5
+#                                  = $186.50; 186.5 / 8,500 x 100 = 2.194118%
 HAND = {"07099905": (2.5, 27.26), "22043000": (2.0, 5.34), "22089080": (8.0, 2.6375), "27090010": (60.0, 0.0875),
         "27090020": (70.0, 0.15), "26131000": (20.0, 2.44), "64039960": (20.0, 24.5), "70052918": (2.5, 5.8),
-        "96091000": (10.0, 5.7)}
+        "96091000": (10.0, 5.7), "12129300": (50.0, 2.48), "20055120": (1.5, 1.0), "26201960": (5.0, 0.42),
+        "91021130": (85.0, 186.5 / 8500 * 100)}
 WHY = {"04090000": "Census records no imports of this subheading from this partner in 2025",
        "22071030": "the rate is per proof liter but Census reports this subheading in L; the stored files state no "
                    "alcohol strength to turn liters into proof liters",
        "27101930": "the rate is per barrel but Census reports this subheading in KG; the stored files state no "
                    "density to turn kilograms into barrels",
        "26030000": "the rate is per kilogram of a metal content but Census reports this subheading in KG; the stored "
-                   "files state no metal content to turn kilograms into content kilograms"}
+                   "files state no metal content to turn kilograms into content kilograms",
+       "15092020": unit_rates.CONTAINER_REASON, "20057004": unit_rates.DRAINED_REASON,
+       "91029920": "Census reports no movement line (suffix 10) of this subheading from this partner, so the number "
+                   "of watches the amount each is charged on is not known",
+       "91051140": unit_rates.WATCH_HEADING_REASON}
 # The group averages with AVE by subheading, by hand (the trade weights are Comtrade's):
 #
-# Vegetable: 0709.99.10 11.3% ($300) and 0709.99.05's AVE 27.26% ($300):
-#   simple = (11.3 + 27.26) / 2 = 19.28%; weighted = (300 x 11.3 + 300 x 27.26) / 600 = 19.28%
-# Food Products: no ad valorem line; 2204.30.00 5.34% ($500), 2208.90.80 2.6375% ($1,000), 2207.10.30 none:
-#   simple = (5.34 + 2.6375) / 2 = 3.98875%; weighted = (500 x 5.34 + 1,000 x 2.6375) / 1,500 = 5,307.5 / 1,500
-#   = 3.538333%
+# Vegetable: 0709.99.10 11.3% ($300), 0709.99.05's AVE 27.26% ($300) and 1212.93.00's 2.48% ($200); 1509.20.20 none:
+#   simple = (11.3 + 27.26 + 2.48) / 3 = 13.68%; weighted = (300 x 11.3 + 300 x 27.26 + 200 x 2.48) / 800
+#   = 12,064 / 800 = 15.08%
+# Food Products: no ad valorem line; 2204.30.00 5.34% ($500), 2208.90.80 2.6375% ($1,000), 2005.51.20 1.0% ($300);
+#   2207.10.30 and 2005.70.04 none: simple = (5.34 + 2.6375 + 1.0) / 3 = 2.9925%;
+#   weighted = (500 x 5.34 + 1,000 x 2.6375 + 300 x 1.0) / 1,800 = 5,607.5 / 1,800 = 3.115278%
 # Fuels: 2709.00.10 0.0875% ($1,000) and 2709.00.20 0.15% ($1,000); 2710.19.30 none:
 #   simple = weighted = (0.0875 + 0.15) / 2 = 0.11875%
-# Minerals: 2613.10.00 2.44% ($300); 2603.00.00 none: simple = weighted = 2.44%
-# Footwear 24.5% ($600), Stone and Glass 5.8% ($200), Miscellaneous 5.7% ($400): one AVE each.
+# Minerals: 2613.10.00 2.44% ($300) and 2620.19.60 0.42% ($100); 2603.00.00 none: simple = (2.44 + 0.42) / 2
+#   = 1.43%; weighted = (300 x 2.44 + 100 x 0.42) / 400 = 774 / 400 = 1.935%
+# Miscellaneous: 9609.10.00 5.7% ($400) and 9102.11.30 2.194118% ($800); the other two none:
+#   simple = (5.7 + 2.194118) / 2 = 3.947059%; weighted = (400 x 5.7 + 800 x 2.194118) / 1,200 = 3.362745%
+# Footwear 24.5% ($600) and Stone and Glass 5.8% ($200): one AVE each.
 # Animal: no AVE and no ad valorem line, so no average.
-AVERAGES = {"Animal": (None, None, 0.0, 0), "Vegetable": (19.28, 19.28, 300.0, 1),
-            "Food Products": (3.98875, 3.538333, 1500.0, 2), "Minerals": (2.44, 2.44, 300.0, 1),
+AVERAGES = {"Animal": (None, None, 0.0, 0), "Vegetable": (13.68, 15.08, 500.0, 2),
+            "Food Products": (2.9925, 3.115278, 1800.0, 3), "Minerals": (1.43, 1.935, 400.0, 2),
             "Fuels": (0.11875, 0.11875, 2000.0, 2), "Footwear": (24.5, 24.5, 600.0, 1),
-            "Stone and Glass": (5.8, 5.8, 200.0, 1), "Miscellaneous": (5.7, 5.7, 400.0, 1)}
+            "Stone and Glass": (5.8, 5.8, 200.0, 1), "Miscellaneous": (3.947059, 3.362745, 1200.0, 2)}
 
 
 # -- The rate's parts and Census's units ---------------------------------------
@@ -122,23 +172,60 @@ AVERAGES = {"Animal": (None, None, 0.0, 0), "Vegetable": (19.28, 19.28, 300.0, 1
     ("20¢/thousand + 3.5%", [("thousand", 0.2)], 3.5), ("10¢/1,000 pins + 3.5%", [("thousand", 0.1)], 3.5),
     ("$1.34/1000", [("thousand", 1.34)], 0.0), ("1.7¢/kg on lead content", [("kg content", 0.017)], 0.0),
     ("14.8¢/kg on magnesium content + 3.5%", [("kg content", 0.148)], 3.5),
-    ("0.01¢/kg of total sugars", [("kg sugars", 0.0001)], 0.0), ("18.7¢/clean kg", [("clean kg", 0.187)], 0.0)])
+    ("0.01¢/kg of total sugars", [("kg sugars", 0.0001)], 0.0), ("18.7¢/clean kg", [("clean kg", 0.187)], 0.0),
+    ("$1.24/t", [("t", 1.24)], 0.0), ("39.7¢/t", [("t", 0.397)], 0.0),
+    ("1.5¢/kg on entire contents of container", [("kg contents", 0.015)], 0.0)])
 def test_rates_per_barrel_proof_liter_pair_area_count_content_and_of_two_amounts_are_read(text, parts, percent):
     found = unit_rates.census_rate_parts(text)
-    assert found["reason"] == "" and found["ad_valorem"] == percent
+    assert found["reason"] == "" and found["ad_valorem"] == percent and found["lines"] == []
     assert [u for u, _ in found["parts"]] == [u for u, _ in parts]
     assert [d for _, d in found["parts"]] == pytest.approx([d for _, d in parts])
 
 
 @pytest.mark.parametrize("text, reason", [
-    ("$1.24/t", unit_rates.NOT_PER_CENSUS_UNIT), ("3.7¢/kg on drained weight", unit_rates.CENSUS_PART_REASON),
-    ("5¢/kg on contents and container", unit_rates.CENSUS_PART_REASON),
+    ("3.7¢/kg on drained weight", unit_rates.DRAINED_REASON),
+    ("6¢/kg on drained weight + 8.5%", unit_rates.DRAINED_REASON),
+    ("5¢/kg on contents and container", unit_rates.CONTAINER_REASON),
     ("2.5% on the value of the lead content", unit_rates.NOT_PER_CENSUS_UNIT),
-    ("0.7¢/kg on copper content + 0.7¢/kg on lead content", unit_rates.TWO_CONTENTS % "copper and lead"),
     ("13.5¢/kg + 6.3% + 1.9¢/article", unit_rates.NOT_PER_CENSUS_UNIT),
+    ("36¢ each + 5.6% + 2¢/jewel", unit_rates.NOT_PER_CENSUS_UNIT),
+    ("57¢ each + 3.7¢/jewel over 7 + 4.9% on the case", unit_rates.NOT_PER_CENSUS_UNIT),
+    ("3.9% on the apparatus + 5.3% on the battery", unit_rates.NOT_PER_CENSUS_UNIT),
     ("The rate applicable to the natural juice in heading 2009", unit_rates.NOT_PER_CENSUS_UNIT)])
 def test_other_forms_are_not_converted_and_say_why(text, reason):
-    assert unit_rates.census_rate_parts(text) == {"parts": [], "ad_valorem": None, "reason": reason}
+    assert unit_rates.census_rate_parts(text) == {"parts": [], "ad_valorem": None, "reason": reason, "lines": []}
+
+
+@pytest.mark.parametrize("text, lines", [
+    ("$1.75 each + 4.8% on the case + 2.2% on the strap, band or bracelet",
+     [("movement", 1.75, 0.0), ("case", 0.0, 4.8), ("strap, band or bracelet", 0.0, 2.2)]),
+    ("51¢ each + 6.25% on the case and strap, band or bracelet + 5.3% on the battery",
+     [("movement", 0.51, 0.0), ("case", 0.0, 6.25), ("strap, band or bracelet", 0.0, 6.25), ("battery", 0.0, 5.3)]),
+    ("76¢ each + 6% on the case + 5.3% on the battery",
+     [("movement", 0.76, 0.0), ("case", 0.0, 6.0), ("battery", 0.0, 5.3)]),
+    ("3.9% on the movement and case+ 5.3% on the battery", [("movement", 0.0, 3.9), ("battery", 0.0, 5.3)]),
+    ("36¢ each + 5.3% on the battery", [("movement", 0.36, 0.0), ("battery", 0.0, 5.3)]),
+    ("0.7¢/kg on copper content + 0.7¢/kg on lead content", [("copper", 0.007, 0.0), ("lead", 0.007, 0.0)])])
+def test_watch_parts_and_two_metal_contents_are_read_line_by_line(text, lines):
+    found = unit_rates.census_rate_parts(text)
+    assert found["reason"] == "" and found["ad_valorem"] == 0.0
+    assert [(p, round(d, 6), r) for p, d, r in found["lines"]] == lines
+
+
+def test_the_line_rules_place_each_part_on_its_statistical_line():
+    """Copper on .10 and lead on .20 at 0.7¢ a content kg, zinc on .30 at nothing; a watch's movement on 10 with
+    the amount each, then case, strap and battery with their percentages; a clock's parts are not placed."""
+    rules = {(r[0], r[1]): r[2:] for r in TariffBook(SCHEDULE, RELEASE).census_line_rules()}
+    assert {k: (round(v[0], 6),) + v[1:4] + (v[5],) for k, v in rules.items() if k[0] == "26201960"} == {
+        ("26201960", "10"): (0.007, 0.0, "CKG", 1, ""), ("26201960", "20"): (0.007, 0.0, "CKG", 2, ""),
+        ("26201960", "30"): (0.0, 0.0, "", 0, "")}
+    assert {k[1]: v[:4] for k, v in rules.items() if k[0] == "91021130"} == {
+        "10": (0.44, 0.0, "NO", 1), "20": (0.0, 6.0, "", 0), "30": (0.0, 2.8, "", 0), "40": (0.0, 5.3, "", 0)}
+    assert rules["91051140", ""] == (None, None, None, None, None, unit_rates.WATCH_HEADING_REASON)
+    # Two metals with no line naming each in the schedule cannot be split.
+    alone = TariffBook([line("2620.19.60", "0.7¢/kg on copper content + 0.7¢/kg on lead content")], RELEASE)
+    assert alone.census_line_rules() == [("26201960", "", None, None, None, None, None,
+                                          unit_rates.TWO_CONTENTS % "copper and lead")]
 
 
 def test_a_census_unit_measures_a_rate_only_by_a_fixed_number():
@@ -220,11 +307,13 @@ def test_the_stored_file_covers_the_partners_with_trade_by_code_that_sold_such_g
 def spark_run(spark):  # noqa: F811
     from tariffatlas.spark import ordinary_rates, unit_values_hts8
     trade = spark.createDataFrame(TRADE, "partner string, year int, hs6 string, value_usd double")
-    lines = spark.createDataFrame([(digits(r["htsno"]), r["general"]) for r in SCHEDULE], "code string, general string")
+    lines = spark.createDataFrame([(digits(r["htsno"]), r["general"]) for r in SCHEDULE if r["general"]],
+                                  "code string, general string")
     groups = spark.createDataFrame(GROUPS, "first_chapter string, last_chapter string, product_group string")
     averages, listed = ordinary_rates.ordinary_rates(trade, lines, groups)
     lines10 = spark.createDataFrame(CENSUS, unit_values_hts8.CENSUS_SCHEMA)
-    values = unit_values_hts8.unit_values_hts8(spark, listed, lines10).cache()
+    rules = TariffBook(SCHEDULE, RELEASE).census_line_rules()
+    values = unit_values_hts8.unit_values_hts8(spark, listed, lines10, rules=rules).cache()
     return values.collect(), unit_values_hts8.with_ave_hts8(averages, values).collect()
 
 
@@ -247,6 +336,11 @@ def test_the_spark_job_gives_the_hand_computed_aves(by_hand):
     assert found["27090020"].quantity == pytest.approx(1000.0)
     assert (found["64039960"].quantity, found["64039960"].census_lines) == (160.0, 2)
     assert found["96091000"].quantity == pytest.approx(100.0) and found["26131000"].quantity == 500.0
+    assert found["12129300"].quantity == 100.0 and found["20055120"].unit == "kg contents"
+    assert (found["26201960"].quantity, found["26201960"].second_quantity, found["26201960"].census_lines) == (
+        1000.0, 2000.0, 3)
+    assert (found["91021130"].unit, found["91021130"].specific_usd, found["91021130"].quantity) == ("each", 0.44, 100.0)
+    assert found["91021130"].value_usd == found["91021130"].census_value_usd == 8500.0
 
 
 def test_lines_without_an_ave_keep_the_reason(by_hand):
@@ -361,6 +455,77 @@ def test_a_pair_a_square_meter_and_a_kg_of_content_worked_by_hand_from_the_censu
     assert job["BRA", "6402.99.80"]["ave_hs6"] == ""
 
 
+def test_a_ton_two_metals_and_a_watch_worked_by_hand_from_the_census_quantities():
+    """From data/census/imports_hts10_units.csv, 2025:
+
+    China, 2511.10.50 natural barium sulfate (barytes), $1.25/t: one line, 151,125 metric tons (T) for $23,187,636,
+      $153.4335 a ton; AVE = 1.25 / 153.4335 x 100 = 0.8147%.
+    Canada, 2620.19.60 ash and residues of copper and lead, 0.7¢/kg on copper content + 0.7¢/kg on lead content: the
+      schedule gives the subheading a line per metal (.10 Cu kg, .20 Pb kg, .30 Zn kg); Canada's only line is .20,
+      91,634 kg of lead content for $6,350, and no copper line, so no copper is charged:
+      duty 0.007 x 91,634 = $641.44, AVE = 641.44 / 6,350 x 100 = 10.1014%.
+    China, 9102.11.30 wrist watches, 44¢ each + 6% on the case + 2.8% on the strap, band or bracelet + 5.3% on the
+      battery: 9102113010 707,615 movements (one per watch) for $1,330,451, 20 cases $96,238, 30 straps $2,825,497,
+      40 batteries $13,033, $4,265,219 in all ($6.0276 a watch);
+      duty 0.44 x 707,615 + 0.06 x 96,238 + 0.028 x 2,825,497 + 0.053 x 13,033
+         = 311,350.60 + 5,774.28 + 79,113.92 + 690.75 = $396,929.55; AVE = 396,929.55 / 4,265,219 x 100 = 9.3062%,
+      of which the 44 cents alone is 0.44 / 6.0276 x 100 = 7.30 points."""
+    rows = {(r["partner"], r["hts10"]): r for r in stored_rows()}
+    barytes = rows["CHN", "2511105000"]
+    assert (barytes["unit1"], barytes["quantity1"], barytes["value_usd"]) == ("T", "151125", "23187636")
+    ash = [r for (p, code), r in rows.items() if p == "CAN" and code.startswith("26201960")]
+    assert [(r["hts10"], r["unit1"], r["quantity1"], r["value_usd"]) for r in ash] == [
+        ("2620196020", "CKG", "91634", "6350")]
+    watches = [rows["CHN", "91021130%d0" % n] for n in (1, 2, 3, 4)]
+    assert [(r["unit1"], r["quantity1"], r["value_usd"]) for r in watches] == [
+        ("NO", "707615", "1330451"), ("NO", "10676", "96238"), ("NO", "1286241", "2825497"), ("NO", "1375", "13033")]
+    assert round(23187636 / 151125, 4) == 153.4335 and round(1.25 / (23187636 / 151125) * 100, 4) == 0.8147
+    assert round(0.007 * 91634, 2) == 641.44 and round(0.007 * 91634 / 6350 * 100, 4) == 10.1014
+    duty = 0.44 * 707615 + 0.06 * 96238 + 0.028 * 2825497 + 0.053 * 13033
+    assert round(duty, 3) == 396929.545 and round(duty / 4265219 * 100, 4) == 9.3062
+    assert round(4265219 / 707615, 4) == 6.0276 and round(0.44 / (4265219 / 707615) * 100, 2) == 7.30
+    with (DATA / "comtrade" / "unit_values_hts8.csv").open(newline="", encoding="utf-8") as handle:
+        job = {(r["partner"], r["subheading"]): r for r in csv.DictReader(handle)}
+    assert (job["CHN", "2511.10.50"]["unit"], round(float(job["CHN", "2511.10.50"]["ave"]), 4)) == ("t", 0.8147)
+    assert round(float(job["CAN", "2620.19.60"]["ave"]), 4) == 10.1014
+    assert job["CAN", "2620.19.60"]["second_quantity"] == "91634.000" and job["CAN", "2620.19.60"]["quantity"] == ""
+    watch = job["CHN", "9102.11.30"]
+    assert (watch["unit"], watch["quantity"], watch["value_usd"], watch["census_lines"]) == (
+        "each", "707615.000", "4265219", "4")
+    assert round(float(watch["ave"]), 4) == 9.3062 and round(float(watch["unit_value_usd"]), 4) == 6.0276
+
+
+def test_every_stored_watch_line_has_a_suffix_its_rate_names(store):
+    """The schedule stored prints no statistical lines under the watch subheadings, so the layout (10 movement,
+    20 case, 30 strap or battery, 40 battery) is checked against every 9101, 9102 and 9108 line Census reports."""
+    rules = {}
+    for r in store.book.census_line_rules():
+        if r[0][:4] in unit_rates.WATCH_HEADINGS:
+            rules.setdefault(r[0], set()).add(r[1])
+    checked = 0
+    for r in stored_rows():
+        if r["hts10"][:8] in rules:
+            assert r["hts10"][8:] in rules[r["hts10"][:8]], r
+            assert r["unit1"] == "NO", r
+            checked += 1
+    assert checked == 1354
+
+
+def test_every_stored_line_without_an_ave_keeps_a_reason():
+    with (DATA / "comtrade" / "unit_values_hts8.csv").open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    counts = {}
+    for r in rows:
+        assert bool(r["ave"]) != bool(r["reason"]), r
+        if not r["ave"]:
+            key = r["reason"] if not r["reason"].startswith("the rate is per ") or "Census reports this" not in \
+                r["reason"] else "unit"
+            counts[key] = counts.get(key, 0) + 1
+    assert counts[unit_rates.DRAINED_REASON] == 643 and counts[unit_rates.CONTAINER_REASON] == 126
+    assert counts[unit_rates.WATCH_HEADING_REASON] == 429
+    assert sum(counts.values()) == len(rows) - 11784
+
+
 def test_the_scenario_basis_by_hand(spark):  # noqa: F811
     """Three groups whose ad valorem trade is $900 of $1,000. Their averages by code cover $900 + $50 = 95%;
     by subheading, A's $50 (95%, equal), B's $41 (94.1%, 0.9 points less: within the 1-point tolerance) and C's $30
@@ -404,7 +569,7 @@ def stored(spark, store):  # noqa: F811
     _, listed = ordinary_rates.ordinary_rates(*ordinary_rates.inputs(
         spark, store, trade.select("partner", "year", "hs6", "value_usd")))
     lines10 = spark.read.csv(str(STORED), header=True, schema=unit_values_hts8.CENSUS_SCHEMA)
-    return unit_values_hts8.unit_values_hts8(spark, listed, lines10).collect()
+    return unit_values_hts8.unit_values_hts8(spark, listed, lines10, rules=store.book.census_line_rules()).collect()
 
 
 def test_the_spark_job_and_the_sql_query_give_the_same_aves_on_every_line(stored, store):
@@ -426,7 +591,7 @@ def test_the_spark_job_and_the_sql_query_give_the_same_aves_on_every_line(stored
             if r.ave is not None:
                 assert abs(r.ave - other) < 0.01, (partner, code)
                 converted += 1
-    assert converted == sum(1 for r in stored if r.ave is not None) == 11100
+    assert converted == sum(1 for r in stored if r.ave is not None) == 11784
 
 
 # -- The committed files ------------------------------------------------------
@@ -469,7 +634,7 @@ def test_the_entry_point_runs_as_a_plain_script_in_local_mode(tmp_path):
     done = subprocess.run([sys.executable, str(ROOT / "spark" / "jobs" / "unit_values_hts8.py"), "--base",
                            str(tmp_path)], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=600)
     assert done.returncode == 0, done.stderr[-2000:]
-    assert "11100 with an AVE from Census's 10-digit quantities" in done.stdout
+    assert "11784 with an AVE from Census's 10-digit quantities" in done.stdout
     for name in ("unit_values_hts8.csv", "ordinary_rates.csv"):
         assert filecmp.cmp(tmp_path / "comtrade" / name, DATA / "comtrade" / name, shallow=False), name
 
@@ -492,13 +657,13 @@ def test_the_country_page_says_which_level_each_ave_comes_from(browser, store):
 
 def test_the_taiwan_page_says_which_averages_its_scenario_used_and_why(browser, store):
     """Taiwan's scenario runs on its trade by code. Food products keep the averages by code (by subheading they cover
-    78.1% of the group's trade against 92.7%), footwear takes those by subheading (97.1% against 96.0%)."""
+    78.3% of the group's trade against 92.7%), footwear takes those by subheading (97.1% against 96.0%)."""
     own = store.ordinary_rates("TWN")
     assert (own["Food Products"]["scenario_basis"], own["Footwear"]["scenario_basis"]) == ("code", "subheading")
     assert round(own["Footwear"]["weighted_average_with_ave_hts8"], 2) == 5.22
     html = browser.text("/country/TWN")
     for words in ("Scenario starts from", "Covered, by code", "Covered, by subheading",
-                  "AVE by code: by subheading covers 78.1%, more than 1 point under the 92.7% by code",
+                  "AVE by code: by subheading covers 78.3%, more than 1 point under the 92.7% by code",
                   "AVE by subheading: covers 97.1%, at least the 96.0% by code",
                   "less 1 point; otherwise those by code", "own trade by code, with AVE by subheading",
                   "own trade by code, with AVE by code"):
