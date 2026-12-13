@@ -223,14 +223,14 @@ def test_the_canada_figures_in_the_readme(store):
     assert sum(g["imports"] * g["cover_low"] for g in groups) == pytest.approx(0.0, abs=1.0)
     # With each group's share entered free under USMCA off note 52's lists, November 2025 to October 2026
     # (tests/test_usmca_scenario.py) ...
-    assert result["imports"]["central"]["lost_sales"] / 1e9 == pytest.approx(13.67, abs=0.005)
+    assert result["imports"]["central"]["lost_sales"] / 1e9 == pytest.approx(8.82, abs=0.005)
     # ... and, as before it, with half the trade on the USMCA condition taken to meet it.
     claims, store.usmca_windows = store.usmca_windows, {}
     try:
         midpoint = analysis.analyse(store, "CAN")
     finally:
         store.usmca_windows = claims
-    assert midpoint["imports"]["central"]["lost_sales"] / 1e9 == pytest.approx(26.37, abs=0.005)
+    assert midpoint["imports"]["central"]["lost_sales"] / 1e9 == pytest.approx(21.21, abs=0.005)
 
 
 def store_rows(partner):

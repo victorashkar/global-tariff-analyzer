@@ -341,10 +341,15 @@ def every_origin(store, coverage=0.75, sigma=diversion.SIGMA, eta=diversion.ETA,
         total, inside = row["import_kusd"] * 1000, sum(g["imports"] for _, g in listed)
         average = sum(g["imports"] * g["old_rate"] for _, g in listed) / inside
         rest_rate = diversion.rest_of_world_rate(total, rate / 100, inside, average)
-        wide = {iso3: g["extra_rate"] * analysis.covered(g, coverage)[0] for iso3, g in listed}
         world_share = world_list_share(store, list_heading, row["group"]) if chosen else None
         on_list = {iso3: (own[iso3]["shares"].get(row["group"], 0.0) if own.get(iso3) else 0.0) if world_share else 0.0
                    for iso3, _ in listed}
+        # A passenger-vehicle or wood list chosen here is already out of the country-wide duty's reach in the goods
+        # on no list, so the shares off those lists (analysis.with_vehicles_wood) are not taken out a second time.
+        taken = {iso3: on_list[iso3] if own.get(iso3) and list_heading in analysis.VEHICLES_WOOD_HEADINGS
+                 and not own[iso3]["stacks"] else 0.0 for iso3, _ in listed}
+        wide = {iso3: g["extra_rate"] * analysis.covered(analysis.with_vehicles_wood(g, taken[iso3]), coverage)[0]
+                for iso3, g in listed}
         nests = [("off", {iso3: g["imports"] * (1 - on_list[iso3]) for iso3, g in listed}, wide,
                   max(0.0, total * (1 - (world_share[0] if world_share else 0.0)) - sum(
                       g["imports"] * (1 - on_list[iso3]) for iso3, g in listed)), 0.0)]

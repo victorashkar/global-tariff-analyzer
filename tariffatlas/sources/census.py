@@ -337,3 +337,49 @@ def unit_lines(lines, units, countries, subheadings, year=UNITS_YEAR, month=UNIT
     return [{"partner": iso3, "year": year, "hts10": code, "unit1": units[code][0], "quantity1": q1,
              "unit2": units[code][1], "quantity2": q2, "value_usd": value}
             for (iso3, code), (q1, q2, value) in sorted(sums.items()) if value or q1 or q2]
+
+
+# -- Chapters 44, 87 and 94 by partner and 10-digit number ------------------------------------------------------
+#
+# The section 232 lists of passenger vehicles and light trucks (US note 33(b), heading 9903.94.01) and of wood
+# products (note 37(b), (d) and (f): softwood timber and lumber, upholstered wooden furniture, kitchen cabinets and
+# vanities) name codes of 8 and 10 digits in chapters 44, 87 and 94 only. Trade by 6-digit code cannot tell a car
+# from a truck in 8703 and 8704, or lumber from other wood in 4407, or an upholstered wooden seat from a metal one in
+# 9401. `chapter_lines` reads, for every country, the year-to-date value of each 10-digit line of those chapters
+# (added up over districts, programs and rate provisions), and, in the same pass but added up on their own, the
+# same lines' totals by 6-digit code. The dbt models stg_census_hts10 and int_vehicles_wood_lines mark each line
+# on the two lists or not; a dbt test holds the 10-digit lines to the 6-digit totals, so a line the list join
+# dropped or counted twice shows. The year stored is all of 2025, the December file's year to date (LISTS_YEAR).
+LISTS_YEAR, LISTS_MONTH = 2025, 12
+LIST_CHAPTERS = ("44", "87", "94")
+HTS10_FIELDNAMES = ["partner", "year", "hts10", "value_usd"]
+HS6_FIELDNAMES = ["partner", "year", "hs6", "value_usd"]
+HTS10_FILE = "imports_hts10_ch44_87_94.csv"
+HS6_FILE = "imports_hs6_ch44_87_94.csv"
+
+
+def chapter_lines(lines, countries, chapters=LIST_CHAPTERS, year=LISTS_YEAR, month=LISTS_MONTH):
+    """([row of HTS10_FIELDNAMES], [row of HS6_FIELDNAMES]): the year-to-date value of imports for consumption of
+    every 10-digit line in `chapters` from each country of `countries` ({Census code: iso3}), added up over
+    districts, programs and rate provisions, and the same lines added up by 6-digit code. Two Census countries of
+    one ISO code (Gaza and the West Bank) are added up. A line of another year or month, or a short line, raises
+    CensusError. A row whose value is 0 is dropped. Sorted by partner and code."""
+    by_line, by_code = {}, {}
+    for number, line in enumerate(lines, 1):
+        if not line.strip() or line[:2] not in chapters:
+            continue
+        iso3 = countries.get(field(line, "cty_code"))
+        if iso3 is None:
+            continue
+        if len(line) < FIELDS["con_val_yr"][1]:
+            raise CensusError("line %d of %s has %d characters, fewer than the layout" % (number, DETAIL, len(line)))
+        if (int(field(line, "year")), int(field(line, "month"))) != (year, month):
+            raise CensusError("line %d is of %s-%s, not %d-%02d" % (number, field(line, "year"), field(line, "month"),
+                                                                    year, month))
+        code, value = field(line, "commodity"), int(field(line, "con_val_yr"))
+        if len(code) != 10 or not code.isdigit():
+            raise CensusError("line %d has number %r, not 10 digits" % (number, code))
+        by_line[iso3, code] = by_line.get((iso3, code), 0) + value
+        by_code[iso3, code[:6]] = by_code.get((iso3, code[:6]), 0) + value
+    return ([{"partner": p, "year": year, "hts10": c, "value_usd": v} for (p, c), v in sorted(by_line.items()) if v],
+            [{"partner": p, "year": year, "hs6": c, "value_usd": v} for (p, c), v in sorted(by_code.items()) if v])

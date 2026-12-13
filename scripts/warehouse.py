@@ -92,6 +92,20 @@ def record(data_dir=DATA, history_dir=None, start_date="", end_date="", database
         return read_changes(database)
 
 
+def build_models(selector, data_dir=DATA):
+    """`dbt build --select selector` on the stored files in data_dir, in a scratch DuckDB file: the selected models
+    and seeds (selector: dbt's syntax, such as '+model' for a model and all upstream of it) and the tests whose every
+    model is selected (indirect selection 'cautious'). Nothing is written to data/history/. Returns the
+    number of nodes dbt ran (models, seeds and tests); raises WarehouseError when one fails. The Airflow task
+    census_hts10 builds +vehicles_wood_off_lists and stg_census_hs6 this way right after the Census file is read, so that a file whose
+    10-digit lines do not add up to its 6-digit totals stops the run before the history is recorded."""
+    with tempfile.TemporaryDirectory() as scratch:
+        result = dbt("build", "--select", *selector.split(), "--indirect-selection", "cautious",
+                     data_dir=Path(data_dir).resolve(),
+                     history_dir=Path(scratch) / "history", database=Path(scratch) / "build.duckdb")
+        return len(result.results)
+
+
 def export_powerbi(database, folder):
     """Write each model of POWERBI_TABLES from the DuckDB file dbt built to folder/<model>.csv, sorted by its key;
     return {model: row count}."""

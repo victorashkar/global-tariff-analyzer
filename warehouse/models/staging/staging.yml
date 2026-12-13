@@ -177,6 +177,35 @@ models:
         data_tests: [not_null]
       - name: kind
         data_tests: [not_null]
+  - name: stg_census_hts10
+    description: >
+      US imports for consumption in 2025 from every country by 10-digit HTS number, chapters 44, 87 and 94
+      (Census, data/census/imports_hts10_ch44_87_94.csv), with the 6-digit code and the chapter of each line.
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, year, hts10]}}
+    columns:
+      - name: partner
+        data_tests: [not_null]
+      - name: hts10
+        data_tests: [not_null]
+      - name: chapter
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['44', '87', '94']
+      - name: value_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1.0e13}}
+  - name: stg_census_hs6
+    description: >
+      The same Census lines added up by partner and 6-digit code (data/census/imports_hs6_ch44_87_94.csv).
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, year, hs6]}}
+    columns:
+      - name: value_usd
+        data_tests: [not_null]
   - name: stg_note52_lists
     description: >
       The unconditional lists of US note 52 (data/hts/note52_lists.csv): each code whose entry alone lifts a

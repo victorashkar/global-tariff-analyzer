@@ -56,6 +56,10 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     assert dag.get_task("merge").upstream_task_ids == fetches
     assert dag.get_task("merge").downstream_task_ids == {"manifest", "chapter_99"}
     assert dag.get_task("manifest").downstream_task_ids == {"history"}
+    # The Census 10-digit lines of chapters 44, 87 and 94 come in on their own branch, before the history.
+    assert dag.get_task("census_hts10").upstream_task_ids == set()
+    assert dag.get_task("history").upstream_task_ids == {"manifest", "census_hts10"}
+    assert dag.get_task("history").trigger_rule == "none_failed" and dag.get_task("census_hts10").pool != "comtrade"
     assert dag.get_task("history").downstream_task_ids == {"shares"}
     assert dag.get_task("shares").downstream_task_ids == {"report"}
     # Chapter 99 asks only for the partners the merge found, so it comes after every fetch task, through the merge.
@@ -197,7 +201,9 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
     assert tries == {"fetch_CAN": ("success", 2), "fetch_MEX": ("failed", 7), "fetch_VIR": ("failed", 1),
                      "merge": ("success", 1), "manifest": ("success", 1), "history": ("success", 1),
                      # The Spark job reads the repository's data/, never a TRADE_DATA_DIR copy, so it steps aside.
-                     "shares": ("skipped", 1), "chapter_99": ("success", 2), "report": ("success", 1)}
+                     "shares": ("skipped", 1), "chapter_99": ("success", 2), "report": ("success", 1),
+                     # So does the Census task, and the history runs all the same.
+                     "census_hts10": ("skipped", 1)}
     assert len(calls) == 11 and histories == ["ran"]
     assert rows(data / "comtrade" / "chapter99.csv") == [
         {"partner": "CAN", "partner_code": "124", "year": "2023", "chapter99_usd": "6702042016", "reason": ""}]

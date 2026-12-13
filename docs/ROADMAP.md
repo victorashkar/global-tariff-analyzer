@@ -34,7 +34,9 @@ its tests and its part of HOW_IT_WORKS.md.
   pairs them where a proclamation settles it, the scenario still takes them alone); a share for a list on a stated
   condition instead of all or nothing; the UK's cars within its quota (9903.94.31) at their own rate, once the quota
   is stored; an importer's choice where a good on two lists pays "one of the two".
-- Passenger vehicles and wood products taken out of country-wide scenarios, when finer trade data allow it.
+- USMCA claims by list: the share of Canada's and Mexico's cars claimed, apart from the rest of the group, from the
+  monthly Census files by 10-digit number, so that the claimed share and the share off the car list stop being taken
+  as independent. Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025.
 
 ## 4. Event study
 - Placebo draws for the pre-event window that share days as the real windows do (for example the real set of
@@ -45,6 +47,19 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Passenger vehicles and wood products taken out of country-wide scenarios (13 December 2026): every country's 2025
+imports by 10-digit number in chapters 44, 87 and 94 (Census's December file, 22,538 lines from 187 countries, with
+their 8,972 totals by 6-digit code, `scripts/refresh.py census_hts10`) feed the dbt models `stg_census_hts10`,
+`int_vehicles_wood_lines` (each line on the car list of note 33(b), the wood lists of note 37(b), (d) and (f), or
+neither) and the mart `vehicles_wood_off_lists` (558 rows: each partner's trade per group off both lists, each 6-digit
+code split by its own lines). dbt tests hold the lines to the 6-digit totals and the dollars off the lists under the
+group's imports. The country, diversion and every-origin pages charge the country-wide duty on the share off the lists
+only, since heading 9903.05.90 leaves those goods to their section 232 heading. Japan's transport equipment is 22.1%
+off the car list ($11,625,897,514 of $52,521,848,207, by hand), and its central lost sales fall from $26.27 billion to
+$18.24 billion. The car list splits no 6-digit code; furniture codes are split (9401.61, 90.25% on the list for Japan).
+On Snowflake the file lands in `RAW.CENSUS_HTS10`, created by Terraform with its own file format and grants (LOADER
+inserts, TRANSFORMER selects) and appended by one COPY INTO; `terraform test` plans it against mocked providers. The
+Airflow task `census_hts10` of `refresh_trade` fetches the file and builds the models.
 Federal Register documents stored whole with their annexes (13 December 2026): the 21 texts that were cut at 24,000
 characters are read again whole (`scripts/refresh.py fedreg_texts`), every document is split into its body and its
 annexes by the annex headings in its text (`document_parts.jsonl`, 199 parts, 74 annexes in 61 documents, 38 of them

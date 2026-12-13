@@ -82,6 +82,7 @@ def country_pages(store):
                                bindings=store.bindings(iso3), bound_citation=store.bound_citation(),
                                own_rates=own, tolerance=unit_rates.SCENARIO_TOLERANCE, other_lines=store.non_ad_valorem_lines(iso3),
                                world_table=store.table(US, WORLD), list_citation=store.list_citation(),
+                               vehicles_wood=store.vehicles_wood_citation(),
                                own_citation=store.ordinary_citation(iso3, next(iter(own.values()))["year"]) if own else None,
                                claims=store.usmca_recent(iso3, result["usmca_scope"], analysis.SCENARIO_WINDOW)
                                if result["usmca_scope"] else {},
@@ -183,7 +184,9 @@ def country_pages(store):
                              g.get("one_list_share", 0.0) if third else "",
                              g.get("two_lists_share", 0.0) if third else "",
                              g.get("all_three_share", 0.0) if third else "",
-                             g.get("all_points", "") if third and g.get("all_three_share") else ""])
+                             g.get("all_points", "") if third and g.get("all_three_share") else "",
+                             g.get("vehicles_wood_share", "") if side == "imports" else "",
+                             g.get("off_vehicles_wood", "") if side == "imports" else ""])
         return csv_response("analysis_%s.csv" % iso3, [
             "side", "product_group", "trade_before_usd", "old_rate_pct", "extra_points", "list_heading",
             "list_share", "list_points", "list_duty_usd", "lost_sales_usd",
@@ -191,7 +194,7 @@ def country_pages(store):
             "second_list_points", "first_only_share", "second_only_share", "both_share", "both_points",
             "usmca_claimed_share", "usmca_claims_scope", "usmca_claims_months", "third_list_heading",
             "third_list_points", "one_list_only_share", "two_lists_only_share", "all_three_share",
-            "all_three_points"], rows)
+            "all_three_points", "vehicles_wood_share", "off_vehicles_wood_charged"], rows)
 
     @pages.get("/export/headings/<iso3>.csv")
     def export_headings(iso3):

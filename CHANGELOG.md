@@ -4,6 +4,18 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Passenger vehicles and wood products are taken out of the country-wide scenarios. They pay their own section 232
+  heading, and the country-wide headings leave them out (9903.05.90). The country page charged Japan's country-wide
+  duty on all of its transport equipment; it is now charged on the 22.1% off the car list, from Census's 2025 lines by
+  10-digit number. Japan's central figures, US imports side: lost sales $18.24 billion (was $26.27 billion), extra
+  duty $6.91 billion (was $9.78 billion), and lost sales in Transportation $2.67 billion (was $10.70 billion). Korea's
+  lost sales are $14.13 billion (was $21.62 billion), Germany's $16.85 billion (was $20.66 billion), Canada's $8.82
+  billion (was $13.67 billion) and Mexico's $18.65 billion (was $27.26 billion). The diversion and every-origin pages
+  use the same shares: Canada's diversion page shows -$8.62 billion (was -$13.31 billion), and all US imports in the
+  every-origin scenario fall by $185.29 billion (was $212.52 billion). The page says each group's share off the lists, and the analysis CSV
+  gains `vehicles_wood_share` and `off_vehicles_wood_charged`. New: `scripts/refresh.py census_hts10`, the dbt mart
+  `vehicles_wood_off_lists` (`data/history/vehicles_wood_off_lists.csv`), the Snowflake table `RAW.CENSUS_HTS10` in
+  Terraform, and the Airflow task `census_hts10`.
 - Federal Register documents are stored whole instead of cut at 24,000 characters (21 of 125 were cut), each split
   into its body and its annexes (`data/federal_register/document_parts.jsonl`, 74 annexes in 61 documents; a dbt
   staging model `stg_document_parts`). The question box searches each annex and names it in the source, a status can

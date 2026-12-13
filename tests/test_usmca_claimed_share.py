@@ -104,6 +104,10 @@ def write_refresh(folder, months=MONTHS):
     names = ("hts", "fedreg", "chapters", "wits", "wits_bound", "lists", "comtrade")
     manifest = {n: {"files": [], "retrieved": DAY} for n in names}
     manifest["census"] = {"files": [], "retrieved": DAY}
+    manifest["census_hts10"] = {"files": [], "retrieved": DAY}
+    (folder / "census").mkdir(parents=True, exist_ok=True)
+    (folder / "census" / "imports_hts10_ch44_87_94.csv").write_text("partner,year,hts10,value_usd\n")
+    (folder / "census" / "imports_hs6_ch44_87_94.csv").write_text("partner,year,hs6,value_usd\n")
     (folder / "manifest.json").write_text(json.dumps(manifest))
     (folder / "programs.json").write_text(json.dumps(PROGRAMS))
     # The seed stacking_rules quotes stored Federal Register documents; the build reads them from here.

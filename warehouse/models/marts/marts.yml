@@ -296,6 +296,58 @@ models:
         data_tests:
           - not_null
           - not_above: {arguments: {ceiling: imports_usd}}
+  - name: vehicles_wood_off_lists
+    description: >
+      Per partner and WITS product group holding chapter 44, 87 or 94 (Wood, Transportation, Miscellaneous): the
+      partner's trade by code (Comtrade, its latest year), the dollars on the passenger-vehicle list and on the
+      wood-product lists, each 6-digit code split by the partner's 2025 Census 10-digit lines
+      (int_vehicles_wood_lines), and the dollars and share off both lists, the trade a country-wide heading still
+      reaches (heading 9903.05.90 leaves the listed goods to their section 232 heading). unsplit_usd: dollars of
+      codes in those chapters Census has no 2025 line of for the partner, counted off the lists. The census_*
+      columns give the same split in Census's dollars. Kept as data/history/vehicles_wood_off_lists.csv with the
+      date of its inputs (as_of).
+    data_tests:
+      - unique_together: {arguments: {columns: [as_of, partner, product_group]}}
+    columns:
+      - name: as_of
+        data_tests: [not_null]
+      - name: product_group
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Wood', 'Transportation', 'Miscellaneous']
+      - name: imports_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1.0e13}}
+      - name: off_lists_usd
+        description: The group's dollars off both lists; never below zero and never above its imports.
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: -0.01, high: 1.0e13}}
+          - not_above: {arguments: {ceiling: imports_usd}}
+      - name: off_lists_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
+      - name: vehicles_usd
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: split_usd}}
+      - name: wood_usd
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: split_usd}}
+      - name: split_usd
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: imports_usd}}
+      - name: census_off_lists_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: -0.01, high: 1.0e13}}
+          - not_above: {arguments: {ceiling: census_usd}}
   - name: usmca_claimed_share
     description: >
       Per partner (Canada, Mexico), scope and WITS product group: US imports for consumption over every month

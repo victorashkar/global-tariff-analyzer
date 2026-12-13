@@ -115,7 +115,7 @@ def test_canadas_lost_sales_under_each_window_of_months(store, canada):
     assert (round(windows["all months"]["share"], 4), round(windows["latest 12 months"]["share"], 4),
             round(windows["weighted"]["share"], 4)) == (0.7693, 0.7555, 0.7411)
     assert (round(windows["all months"]["lost_sales"] / 1e9, 2), round(windows["latest 12 months"]["lost_sales"] / 1e9, 2),
-            round(windows["weighted"]["lost_sales"] / 1e9, 2)) == (12.93, 13.67, 14.4)
+            round(windows["weighted"]["lost_sales"] / 1e9, 2)) == (8.21, 8.82, 9.29)
     assert windows["latest 12 months"]["months"] == "2025-11 to 2026-10"
     assert windows["weighted"]["weighting"].endswith("half-life 6 months")
     # Less claimed in recent months leaves more trade under the duty, so more sales lost.
@@ -134,7 +134,7 @@ def test_the_page_shows_one_figure_per_group_with_its_source(browser):
         assert "all months (2025-04 to 2026-10)" in page and "half-life 6 months" in page
         assert "condition met" not in page
     page = browser.text("/country/CAN")
-    assert "$12.9 billion" in page and "$13.7 billion" in page and "$14.4 billion" in page
+    assert "$8.2 billion" in page and "$8.8 billion" in page and "$9.3 billion" in page
     assert 'id="usmca"' not in browser.text("/country/CHN")
 
 
@@ -161,9 +161,9 @@ def test_the_worked_group_of_how_it_works(store, canada):
     assert (reach[0.0] / 1e9, reach[0.5] / 1e9, reach[1.0]) == (pytest.approx(8.342, abs=5e-4),
                                                                  pytest.approx(4.495, abs=5e-4), 0.0)
     band = analysis.analyse(store, "CAN")["imports"]["band"]["lost_sales"]
-    assert canada["imports"]["central"]["lost_sales"] / 1e9 == pytest.approx(13.67, abs=0.005)
-    assert (round(band["p5"] / 1e9, 2), round(band["p95"] / 1e9, 2)) == (9.92, 16.67)
+    assert canada["imports"]["central"]["lost_sales"] / 1e9 == pytest.approx(8.82, abs=0.005)
+    assert (round(band["p5"] / 1e9, 2), round(band["p95"] / 1e9, 2)) == (6.36, 10.81)
     mexico = analysis.analyse(store, "MEX")["imports"]
-    assert mexico["central"]["lost_sales"] / 1e9 == pytest.approx(27.26, abs=0.005)
+    assert mexico["central"]["lost_sales"] / 1e9 == pytest.approx(18.65, abs=0.005)
     assert (round(mexico["band"]["lost_sales"]["p5"] / 1e9, 2), round(mexico["band"]["lost_sales"]["p95"] / 1e9, 2)) == \
-        (19.8, 33.2)
+        (13.46, 22.85)
