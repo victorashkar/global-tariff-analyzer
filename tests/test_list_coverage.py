@@ -32,6 +32,7 @@ By hand:
                             on the list 300 * 1 + 1,600 * 1/8 + 100 * 1 = 300 + 200 + 100 = 600
                             share 600 / 2,000 = 0.3, three codes named
 """
+import reconciliation_inputs  # noqa: E402
 import csv
 import json
 import shutil
@@ -76,6 +77,7 @@ def write_refresh(folder):
     (folder / "census" / "usmca_monthly" / "2025-04.csv").write_text("year,month,partner,hs6,program,rate_provision,kind,value_usd,dutiable_usd,duty_usd\n")
     (folder / "census" / "imports_hts10_ch44_87_94.csv").write_text("partner,year,hts10,value_usd\n")
     (folder / "census" / "imports_hs6_ch44_87_94.csv").write_text("partner,year,hs6,value_usd\n")
+    reconciliation_inputs.write_empty(folder)
     (folder / "hts" / "note52_lists.csv").write_text("subdivision,heading,lifts,hts_prefix,entry,condition_text\n")
     (folder / "programs.json").write_text(json.dumps(PROGRAMS))
     # The seed stacking_rules quotes stored Federal Register documents; the build reads them from here.

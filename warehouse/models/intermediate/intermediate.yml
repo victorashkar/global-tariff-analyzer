@@ -83,3 +83,14 @@ models:
       Each set for each partner every list of it reaches, with the partner's own rate on each list.
     data_tests:
       - unique_together: {arguments: {columns: [list_set, partner, heading]}}
+  - name: int_reconciliation_inputs
+    description: >
+      Per partner with Comtrade codes and an IMF figure in the reconciliation year: the IMF figure, Comtrade's
+      total at FOB and CIF, its chapter 99 and its codes, Census's chapter 98 and 99 lines, its customs value,
+      charges and imports for consumption, and the Census customs value of places Comtrade counts inside the
+      partner (seed partner_areas), all in whole dollars.
+    columns:
+      - name: partner
+        data_tests: [unique, not_null]
+      - name: imf_usd
+        data_tests: [not_null]

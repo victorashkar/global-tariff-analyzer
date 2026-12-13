@@ -167,7 +167,9 @@ def test_copy_into_loads_each_stored_csv_by_the_position_of_its_header(capsys, t
     statements = show_load(capsys, tmp_path, monkeypatch)
     files = {"wits": "wits/tariffs.csv", "wits_bound": "wits/bound.csv", "lists": "hts/lists.csv",
              "list_codes": "hts/list_codes.csv", "code_trade": "comtrade/us_imports_hs6.csv",
-             "countries": "countries.csv", "note52_lists": "hts/note52_lists.csv"}
+             "countries": "countries.csv", "note52_lists": "hts/note52_lists.csv", "imf_imports": "imf/us_imports.csv",
+             "comtrade_chapter99": "comtrade/chapter99.csv", "comtrade_totals": "comtrade/totals.csv",
+             "census_country_totals": "census/country_totals.csv"}
     for table, path in files.items():
         with (DATA / path).open() as handle:
             header = next(csv.reader(handle))

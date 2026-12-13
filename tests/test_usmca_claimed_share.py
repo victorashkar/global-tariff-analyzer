@@ -47,6 +47,7 @@ Off the list of 9903.82.02 (scope '9903.82.02'), each dollar of 730630 counts fo
 Run month by month, April alone and then May added (twice), usmca_claims_monthly and the mart are those of one
 build of both months to the dollar.
 """
+import reconciliation_inputs  # noqa: E402
 import csv
 import json
 import shutil
@@ -108,6 +109,7 @@ def write_refresh(folder, months=MONTHS):
     (folder / "census").mkdir(parents=True, exist_ok=True)
     (folder / "census" / "imports_hts10_ch44_87_94.csv").write_text("partner,year,hts10,value_usd\n")
     (folder / "census" / "imports_hs6_ch44_87_94.csv").write_text("partner,year,hs6,value_usd\n")
+    reconciliation_inputs.write_empty(folder)
     (folder / "manifest.json").write_text(json.dumps(manifest))
     (folder / "programs.json").write_text(json.dumps(PROGRAMS))
     # The seed stacking_rules quotes stored Federal Register documents; the build reads them from here.

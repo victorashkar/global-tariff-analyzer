@@ -27,6 +27,7 @@ In this made-up schedule neither heading's text excepts the other and lists.csv 
 goods are not subject to, so on the overlap both add: 50 + 25 = 75 points. (The real note 33(f) says auto parts
 "shall not be subject to" heading 9903.82.02; the test with parts_apart reads it like that.)
 """
+import reconciliation_inputs  # noqa: E402
 import csv
 import json
 import shutil
@@ -87,6 +88,7 @@ def write_refresh(folder, metals=METALS, parts=PARTS, parts_apart=""):
     (folder / "census" / "usmca_monthly" / "2025-04.csv").write_text("year,month,partner,hs6,program,rate_provision,kind,value_usd,dutiable_usd,duty_usd\n")
     (folder / "census" / "imports_hts10_ch44_87_94.csv").write_text("partner,year,hts10,value_usd\n")
     (folder / "census" / "imports_hs6_ch44_87_94.csv").write_text("partner,year,hs6,value_usd\n")
+    reconciliation_inputs.write_empty(folder)
     (folder / "hts" / "note52_lists.csv").write_text("subdivision,heading,lifts,hts_prefix,entry,condition_text\n")
     (folder / "programs.json").write_text(json.dumps(PROGRAMS))
     # The seed stacking_rules quotes stored Federal Register documents; the build reads them from here.

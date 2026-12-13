@@ -6,6 +6,7 @@ does not change. Vietnam's bound average for all products goes from 11.38 to 11.
 the bound rates; its manufactured products do not change. dbt runs here, so these tests need
 warehouse/requirements.txt installed (CI installs it).
 """
+import reconciliation_inputs  # noqa: E402
 import csv
 import json
 import shutil
@@ -68,6 +69,7 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     (folder / "census" / "usmca_monthly" / "2025-04.csv").write_text("year,month,partner,hs6,program,rate_provision,kind,value_usd,dutiable_usd,duty_usd\n")
     (folder / "census" / "imports_hts10_ch44_87_94.csv").write_text("partner,year,hts10,value_usd\n")
     (folder / "census" / "imports_hs6_ch44_87_94.csv").write_text("partner,year,hs6,value_usd\n")
+    reconciliation_inputs.write_empty(folder)
     (folder / "hts" / "note52_lists.csv").write_text("subdivision,heading,lifts,hts_prefix,entry,condition_text\n")
     (folder / "wits" / "tariffs.csv").write_text(
         "reporter,partner,year,group,import_kusd,ahs_simple,ahs_weighted,mfn_simple,mfn_weighted,"

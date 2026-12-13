@@ -512,3 +512,25 @@ models:
       - name: max_month_share
         data_tests:
           - within_range: {arguments: {low: 0, high: 1}}
+  - name: comtrade_imf_reconciliation
+    description: >
+      Why UN Comtrade's US imports from a partner differ from the IMF's: from the IMF figure to the partner's
+      Comtrade codes in seven named bridges in whole dollars (partner attribution, revision vintage, valuation basis,
+      HTS chapter 98, HTS 9999.95 low-value estimate, the rest of Comtrade's chapter 99, unexplained remainder),
+      with where each step starts and ends for a waterfall and the largest of bridges 1, 2, 3 and 7 marked as the
+      reason. Written to data/comtrade/comtrade_imf_reconciliation.csv by scripts/warehouse.py and read by the
+      report of tariffatlas/trade_refresh.py.
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, step]}}
+      - unique_together: {arguments: {columns: [partner, bridge]}}
+    columns:
+      - name: partner
+        data_tests: [not_null]
+      - name: bridge
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['partner_attribution', 'revision_vintage', 'valuation_basis', 'chapter_98',
+                         'chapter_99_low_value', 'chapter_99_other', 'unexplained_remainder']
+      - name: usd
+        data_tests: [not_null]

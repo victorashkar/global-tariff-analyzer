@@ -26,6 +26,8 @@ vars:
   # usmca_claims_monthly takes in only the months it does not hold. 'YYYY-MM' takes that month and every later one
   # in again (Census revises a year's months once a year); blank takes in new months only.
   census_reload_from: ""
+  # comtrade_imf_reconciliation: the year whose Comtrade codes are set against the IMF (trade_refresh.YEAR).
+  reconciliation_year: 2023
 
 # On Snowflake each layer has its own schema (raw for the loaded files, staging, marts), so that the READER role
 # can be given the marts alone; the snapshots and restored history go to the profile's schema, staging.

@@ -84,6 +84,35 @@ sources:
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/census/imports_hs6_ch44_87_94.csv', header = true, all_varchar = true)
+      - name: imf_imports
+        description: >
+          data/imf/us_imports.csv: US imports from each partner by year as the IMF publishes them (IMTS, series
+          MG_CIF_USD; the US figure is its customs value, see comtrade_imf_reconciliation). WLD is the world.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/imf/us_imports.csv', header = true, all_varchar = true)
+      - name: comtrade_chapter99
+        description: >
+          data/comtrade/chapter99.csv: each partner's US imports in Comtrade's chapter 99 ("commodities not
+          specified according to kind"), at CIF like every Comtrade value; blank where Comtrade did not answer.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/comtrade/chapter99.csv', header = true, all_varchar = true)
+      - name: comtrade_totals
+        description: >
+          data/comtrade/totals.csv: each partner's US imports over all goods (cmdCode=TOTAL) at CIF and at FOB, one
+          Comtrade call for every partner (scripts/refresh.py comtrade_totals). WLD is the world.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/comtrade/totals.csv', header = true, all_varchar = true)
+      - name: census_country_totals
+        description: >
+          data/census/country_totals.csv: each country's US imports in 2023 and 2025 (December IMDB files, year to
+          date, as Census keeps them today) as general imports and imports for consumption, each at customs value,
+          charges and CIF, and the general imports CIF of HTS chapters 98 and 99 (scripts/refresh.py census_totals).
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/census/country_totals.csv', header = true, all_varchar = true)
       - name: note52_lists
         description: >
           data/hts/note52_lists.csv, every entry of US note 52 to chapter 99 (read from the chapter 99 PDF by
