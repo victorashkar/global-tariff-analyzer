@@ -57,6 +57,15 @@ relationship triple_group
 	fromColumn: list_triple_overlap.product_group
 	toColumn: tableau_product_groups.product_group
 
+/// The list-set mart by partner and group, as the three-list mart; its measure reads the lists picked.
+relationship set_partner
+	fromColumn: list_set_overlap.partner
+	toColumn: tableau_countries.country_iso3
+
+relationship set_group
+	fromColumn: list_set_overlap.product_group
+	toColumn: tableau_product_groups.product_group
+
 /// The monthly USMCA claims by partner, product group and month (the first day of each month) ...
 relationship claims_partner
 	fromColumn: tableau_usmca_claims.partner_iso3

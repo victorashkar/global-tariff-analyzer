@@ -30,8 +30,8 @@ its tests and its part of HOW_IT_WORKS.md.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
-- Four or more lists at once; the certified drones of note 43(d) paired with other lists on the country page (the mart
-  pairs them where a proclamation settles it, the scenario still takes them alone); a share for a list on a stated
+- The certified drones of note 43(d) paired with other lists on the country page (the marts
+  pair them where a proclamation settles it, the scenario still takes them alone, so no set of five lists qualifies); a share for a list on a stated
   condition instead of all or nothing; the UK's cars within its quota (9903.94.31) at their own rate, once the quota
   is stored; an importer's choice where a good on two lists pays "one of the two".
 - USMCA claims by list: the share of Canada's and Mexico's cars claimed, apart from the rest of the group, from the
@@ -47,6 +47,18 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Four or more product lists at once (13 December 2026): the dbt mart `list_set_overlap` splits every set of live lists
+that one unit is named by (and every smaller set whose pairs the rules settle) into its 2^n - 1 exclusive parts by
+bitmask, with the pair rules folded over each part and each charged list at the partner's own rate in
+`list_set_rates`: 66 sets (43 of two, 19 of three, 4 of four, all China's), 11,059 rows over 205 partners. dbt tests
+hold the parts to the union, each part non-negative, and the pairs and triples to `list_pair_overlap` and
+`list_triple_overlap` within a cent; a four-list set is worked by hand from a five-code refresh ($3,675 of duty, not
+$6,375). The PySpark job `list_sets` writes the same 11,059 parts within a cent and is the fifth task of the
+Databricks bundle and of the Terraform job, after covered_shares (neither deployed). The country page takes a fourth
+list and more, the Tableau extract a fifth fact with a sheet, and the Power BI model the measure "Duty on chosen lists
+(points)" driven by the list slicer, followed in Python to the app within 0.01 points in 866 set-and-group
+comparisons. China's Metals on truck parts, metals, list 3 and car parts: 45.46 points, the same as on three lists,
+since every such good on the truck parts list is also on the car parts list and pays one of the two.
 Passenger vehicles and wood products taken out of country-wide scenarios (13 December 2026): every country's 2025
 imports by 10-digit number in chapters 44, 87 and 94 (Census's December file, 22,538 lines from 187 countries, with
 their 8,972 totals by 6-digit code, `scripts/refresh.py census_hts10`) feed the dbt models `stg_census_hts10`,

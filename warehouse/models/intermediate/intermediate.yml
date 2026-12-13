@@ -65,3 +65,21 @@ models:
         data_tests: [not_null]
       - name: on_wood
         data_tests: [not_null]
+  - name: int_list_set_members
+    description: >
+      The sets of live list headings that name some unit of int_list_units in common, every pair of them a row of
+      int_list_pair_rules; one row per set and list, with the list's bit (1, 2, 4, ... in number order).
+    data_tests:
+      - unique_together: {arguments: {columns: [list_set, heading]}}
+      - unique_together: {arguments: {columns: [list_set, bit]}}
+  - name: int_list_set_parts
+    description: >
+      The pair rules folded over each exclusive part of each set that some unit falls in: one row per set, part
+      (mask) and list of the part, with whether the list is charged and the part's rule (on_part).
+    data_tests:
+      - unique_together: {arguments: {columns: [list_set, mask, heading]}}
+  - name: int_list_set_reach
+    description: >
+      Each set for each partner every list of it reaches, with the partner's own rate on each list.
+    data_tests:
+      - unique_together: {arguments: {columns: [list_set, partner, heading]}}

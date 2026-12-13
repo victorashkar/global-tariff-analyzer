@@ -149,7 +149,7 @@ def test_every_fact_row_joins_to_its_dimensions(built):
         ("rates", "refresh_date"): 0, ("list_coverage", "rate_key"): 0, ("list_coverage", "partner_iso3"): 0,
         ("list_coverage", "product_group"): 0, ("usmca_claims", "partner_iso3"): 0,
         ("usmca_claims", "product_group"): 0, ("list_triples", "partner_iso3"): 0,
-        ("list_triples", "product_group"): 0}
+        ("list_triples", "product_group"): 0, ("list_sets", "partner_iso3"): 0, ("list_sets", "product_group"): 0}
 
 
 def test_the_list_dimension_reads_back_from_the_extract_with_each_new_list(built):
@@ -290,7 +290,8 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
     root = ElementTree.parse(str(WORKBOOK)).getroot()
     sources = root.findall("datasources/datasource")
     assert [d.get("name") for d in sources] == ["federated.tariff_history", "federated.list_coverage",
-                                                "federated.usmca_claims", "federated.list_triples"]
+                                                "federated.usmca_claims", "federated.list_triples",
+                                                "federated.list_sets"]
     fields, used_tables = {}, set()
     for datasource in sources:
         connection = datasource.find("connection/named-connections/named-connection/connection")
@@ -314,14 +315,15 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
             if column.find("calculation") is not None:
                 assert set(bracketed(column.find("calculation").get("formula"))) <= mapped, name
         fields[datasource.get("name")] = mapped | calculated
-    # Between them the four data sources read every table of the extract.
+    # Between them the five data sources read every table of the extract.
     assert sorted(used_tables) == sorted(columns)
     # The sheets: every field on a shelf, in a filter, an encoding or a column instance is one of those.
     sheets = root.findall("worksheets/worksheet")
     assert [s.get("name") for s in sheets] == ["Overhang by country and group", "Applied against bound over time",
                                                "Headings added or ended per refresh",
                                                "Share of trade on each product list", "USMCA claimed share by month",
-                                               "Trade on all three of three product lists"]
+                                               "Trade on all three of three product lists",
+                                               "Trade in each exclusive part of a set of lists"]
     for sheet in sheets:
         used = [i.get("column") for i in sheet.iter("column-instance")]
         used += [c.get("name") for c in sheet.iter("column") if c.get("name")]
@@ -476,3 +478,38 @@ def test_the_three_list_sheet_shows_the_share_on_all_three_by_set_and_country():
     source = next(d for d in root.findall("datasources/datasource") if d.get("name") == "federated.list_triples")
     again = source.find("column[@name='[Calculation_counted_again]']/calculation").get("formula")
     assert again == "SUM([ab_only_usd]) + SUM([ac_only_usd]) + SUM([bc_only_usd]) + 2 * SUM([abc_usd])"
+
+
+# The fifth fact: any number of lists.
+
+def test_the_list_set_fact_reads_back_as_the_mart_of_the_build(built):
+    """The extract's list_sets holds the newest date of list_set_overlap row for row, read back with the Hyper API;
+    each set's parts add up to its dollars on any of its lists, and China's set of four is there."""
+    facts = built["tables"]["list_sets"]
+    history = read_csv(built["history"] / "list_set_overlap.csv")
+    newest = max(r["as_of"] for r in history)
+    mart = {(r["list_set"], r["partner"], r["product_group"], int(r["mask"])): r for r in history if r["as_of"] == newest}
+    assert len(facts) == len(mart) == built["counts"]["list_sets"] > 0
+    sums = {}
+    for f in facts:
+        row = mart[f["list_set"], f["partner_iso3"], f["product_group"], f["mask"]]
+        assert f["set_key"] == f["list_set"].replace(" ", " + ") and f["part_key"] == row["part"].replace(" ", " + ")
+        assert (f["as_of"], f["part_usd"], f["on_part"]) == (day(newest), float(row["part_usd"]), row["on_part"])
+        key = f["list_set"], f["partner_iso3"], f["product_group"]
+        sums[key] = (sums.get(key, (0.0, f["union_usd"]))[0] + f["part_usd"], f["union_usd"])
+    assert all(abs(total - union) < 0.005 * 32 for total, union in sums.values())
+    four = [f for f in facts if f["lists"] == 4 and f["partner_iso3"] == "CHN" and f["mask"] == 15]
+    assert {f["set_key"] for f in four} >= {"9903.74.08 + 9903.82.02 + 9903.88.03 + 9903.94.05"}
+
+
+def test_the_list_set_sheet_shows_the_dollars_of_each_part_by_set_and_country():
+    root = ElementTree.parse(str(WORKBOOK)).getroot()
+    sheet = next(s for s in root.findall("worksheets/worksheet")
+                 if s.get("name") == "Trade in each exclusive part of a set of lists")
+    assert sheet.find("table/cols").text == "[federated.list_sets].[none:country_name:nk]"
+    assert "[federated.list_sets].[none:part_key:nk]" in sheet.find("table/rows").text
+    assert sheet.find(".//encodings/text").get("column") == "[federated.list_sets].[sum:part_usd:qk]"
+    source = next(d for d in root.findall("datasources/datasource") if d.get("name") == "federated.list_sets")
+    again = source.find("column[@name='[Calculation_counted_again]']/calculation").get("formula")
+    assert again == "SUM(([part_lists] - 1) * [part_usd])"      # a part on k lists is counted k - 1 times too many
+

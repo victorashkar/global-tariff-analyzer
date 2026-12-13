@@ -1,4 +1,5 @@
-"""The Databricks asset bundle, read as YAML: one job of four tasks in order on one job cluster, each running an
+"""The Databricks asset bundle, read as YAML: one job of five tasks on one job cluster (four in order, the fifth
+beside them after the first), each running an
 entry point that exists and calls a job of tariffatlas/spark/ with the base path. It is never deployed here; the
 last test runs one entry point as a plain script in local mode instead."""
 import ast
@@ -31,16 +32,17 @@ def bundle():
     return main, jobs
 
 
-def test_one_job_of_four_tasks_in_order_on_one_job_cluster():
+def test_one_job_of_five_tasks_on_one_job_cluster():
     main, jobs = bundle()
     assert main["bundle"]["name"] == "tariffatlas" and list(jobs) == ["trade_by_code"]
     job, _ = jobs["trade_by_code"]
     tasks = job["tasks"]
     assert [t["task_key"] for t in tasks] == list(JOBS) == ["covered_shares", "ordinary_rates", "unit_values",
-                                                            "unit_values_hts8"]
+                                                            "unit_values_hts8", "list_sets"]
     assert "depends_on" not in tasks[0]
-    for before, task in zip(tasks, tasks[1:]):
+    for before, task in zip(tasks[:4], tasks[1:4]):
         assert task["depends_on"] == [{"task_key": before["task_key"]}]
+    assert tasks[4]["depends_on"] == [{"task_key": "covered_shares"}]
     clusters = [c["job_cluster_key"] for c in job["job_clusters"]]
     assert clusters == ["spark"] and {t["job_cluster_key"] for t in tasks} == {"spark"}
     assert job["job_clusters"][0]["new_cluster"]["data_security_mode"] == "SINGLE_USER"
@@ -91,6 +93,21 @@ def test_the_fourth_task_waits_for_unit_values_and_takes_the_same_parameters():
         "unit_values_hts8.py"
     assert task["spark_python_task"]["parameters"] == ["--base", "${var.base_path}", "--partners",
                                                        "{{job.parameters.partners}}"]
+
+
+def test_the_fifth_task_waits_for_covered_shares_alone_and_takes_the_same_parameters():
+    """list_sets reads what the dbt build wrote to <base>/list_sets/ and the trade by code, nothing the other tasks
+    write: it waits for the first task only, so on the cluster it runs beside ordinary_rates and the two after it."""
+    _, jobs = bundle()
+    job, folder = jobs["trade_by_code"]
+    task = job["tasks"][4]
+    assert task["task_key"] == "list_sets" and task["depends_on"] == [{"task_key": "covered_shares"}]
+    assert (folder / task["spark_python_task"]["python_file"]).resolve() == ROOT / "spark" / "jobs" / "list_sets.py"
+    assert task["spark_python_task"]["parameters"] == ["--base", "${var.base_path}", "--partners",
+                                                       "{{job.parameters.partners}}"]
+    written = {t["task_key"] for t in job["tasks"][:4]}
+    reads = import_module("tariffatlas.spark.list_sets").__doc__
+    assert "list_sets/" in reads and not any(name + ".csv" in reads for name in written)
 
 
 def test_every_variable_used_is_declared():

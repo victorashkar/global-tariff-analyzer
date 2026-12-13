@@ -1,0 +1,198 @@
+/// Per set of two to five live list headings that name a good in common, partner, group and exclusive part (the goods on exactly those lists of the set): the dollars in the part and what a good in it pays, kept by as_of in data/history/ (dbt mart list_set_overlap).
+table list_set_overlap
+
+	/// The as_of date of list_set_overlap the list-set measure reads, chosen like 'Overlap date': the latest on or
+	/// before the refresh picked, over every row.
+	measure 'List set date' =
+			VAR EndRefresh =
+				IF (
+					ISFILTERED ( tableau_refreshes[refreshed_on] ),
+					MAX ( tableau_refreshes[refreshed_on] ),
+					DATE ( 9999, 12, 31 )
+				)
+			RETURN
+				CALCULATE (
+					MAX ( list_set_overlap[as_of] ),
+					REMOVEFILTERS ( list_set_overlap ),
+					list_set_overlap[as_of] <= EndRefresh
+				)
+		formatString: yyyy-mm-dd
+		displayFolder: Any number of lists
+
+	/// Duty on the trade on any of the lists picked on the list slicer (tableau_lists, two or more), in points above the
+	/// column 1 rate, trade-weighted. The set is the picked headings in number order joined by spaces (list_set). Each
+	/// exclusive part pays its lists by the rule folded from the pair rules (on_part, and per list of the part in
+	/// list_set_rates whether it is charged and one of a mutually exclusive pair): every list at the partner's own rate
+	/// above column 1 (a rate of kind "total" adds MAX ( 0, points - column 1 ), an additive one its points; the column
+	/// 1 rate from 'Column 1 rate'), the lists charged added, less the smaller of a mutually exclusive pair, or the
+	/// largest list of the part where on_part is 'not settled', as the app does. Dollars times points summed over the
+	/// parts, then divided by the dollars in all of them (the trade on any of the lists). BLANK with fewer than two
+	/// lists picked, or a set the mart does not hold.
+	measure 'Duty on chosen lists (points)' =
+			VAR AsOf = [List set date]
+			VAR Picked = VALUES ( tableau_lists[heading] )
+			VAR ListSet = CONCATENATEX ( Picked, tableau_lists[heading], " ", tableau_lists[heading], ASC )
+			VAR Column1 = [Column 1 rate (%)]
+			VAR Rows =
+				CALCULATETABLE (
+					list_set_overlap,
+					list_set_overlap[as_of] = AsOf,
+					list_set_overlap[list_set] = ListSet
+				)
+			VAR Dollars = SUMX ( Rows, list_set_overlap[part_usd] )
+			RETURN
+				IF (
+					COUNTROWS ( Picked ) >= 2 && Dollars > 0,
+					DIVIDE (
+						SUMX (
+							Rows,
+							VAR Part = list_set_overlap[mask]
+							VAR Partner = list_set_overlap[partner]
+							VAR Lists =
+								FILTER (
+									ALL ( list_set_rates ),
+									list_set_rates[as_of] = AsOf
+										&& list_set_rates[list_set] = ListSet
+										&& list_set_rates[partner] = Partner
+										&& list_set_rates[mask] = Part
+								)
+							VAR Effective =
+								ADDCOLUMNS (
+									Lists,
+									"@eff",
+										IF (
+											list_set_rates[rate_kind] = "total",
+											MAX ( 0, list_set_rates[points] - Column1 ),
+											list_set_rates[points]
+										)
+								)
+							VAR Points =
+								IF (
+									list_set_overlap[on_part] = "not settled",
+									MAXX ( Effective, [@eff] ),
+									SUMX ( FILTER ( Effective, list_set_rates[charged] ), [@eff] )
+										- IF (
+											list_set_overlap[one_of] <> "",
+											MINX ( FILTER ( Effective, list_set_rates[in_one_of] ), [@eff] ),
+											0
+										)
+								)
+							RETURN
+								list_set_overlap[part_usd] * Points
+						),
+						Dollars
+					)
+				)
+		formatString: 0.00
+		displayFolder: Any number of lists
+
+	column as_of
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: as_of
+
+	/// The headings of the set in number order, joined by spaces: what the measure builds from the list slicer.
+	column list_set
+		dataType: string
+		summarizeBy: none
+		sourceColumn: list_set
+
+	column lists
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: lists
+
+	column partner
+		dataType: string
+		summarizeBy: none
+		sourceColumn: partner
+
+	column year
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: year
+
+	column product_group
+		dataType: string
+		summarizeBy: none
+		sourceColumn: product_group
+
+	/// The part as a bitmask over the set's lists in number order (the lowest heading 1, then 2, 4, 8, 16).
+	column mask
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: mask
+
+	column part
+		dataType: string
+		summarizeBy: none
+		sourceColumn: part
+
+	column part_lists
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: part_lists
+
+	column imports_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: imports_usd
+
+	column union_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: union_usd
+
+	/// Dollars on exactly the lists of the part and no other list of the set; the parts add up to union_usd.
+	column part_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: part_usd
+
+	column part_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: part_share
+
+	column codes
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: codes
+
+	/// What a good in the part pays, the pair rules folded over its lists.
+	column on_part
+		dataType: string
+		summarizeBy: none
+		sourceColumn: on_part
+
+	column charged_headings
+		dataType: string
+		summarizeBy: none
+		sourceColumn: charged_headings
+
+	column one_of
+		dataType: string
+		summarizeBy: none
+		sourceColumn: one_of
+
+	column cap_heading
+		dataType: string
+		summarizeBy: none
+		sourceColumn: cap_heading
+
+	column part_points
+		dataType: double
+		summarizeBy: none
+		sourceColumn: part_points
+
+	partition list_set_overlap = m
+		mode: import
+		source =
+				let
+				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "history\list_set_overlap.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
+				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "LIST_SET_OVERLAP", Kind = "Table"]}[Data], Text.Lower),
+				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
+				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"list_set", type text}, {"lists", Int64.Type}, {"partner", type text}, {"year", Int64.Type}, {"product_group", type text}, {"mask", Int64.Type}, {"part", type text}, {"part_lists", Int64.Type}, {"imports_usd", type number}, {"union_usd", type number}, {"part_usd", type number}, {"part_share", type number}, {"codes", Int64.Type}, {"on_part", type text}, {"charged_headings", type text}, {"one_of", type text}, {"cap_heading", type text}, {"part_points", type number}}, "en-US")
+				in
+				    Typed

@@ -13,6 +13,8 @@ ref table powerbi_dates
 ref table scenario_list_coverage
 ref table list_pair_overlap
 ref table list_triple_overlap
+ref table list_set_overlap
+ref table list_set_rates
 ref table tableau_usmca_claims
 ref table usmca_claimed_share_recent
 ref table 'Scenario duty'

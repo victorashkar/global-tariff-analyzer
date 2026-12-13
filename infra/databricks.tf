@@ -1,5 +1,5 @@
 # The Databricks job of resources/trade_by_code_job.yml, for a team that keeps its jobs in Terraform rather than
-# deploying the asset bundle: the same four tasks in the same order on one job cluster, each a file of
+# deploying the asset bundle: the same five tasks with the same dependencies on one job cluster, each a file of
 # spark/jobs/ with --base on a Unity Catalog volume. Use one of the two, not both, or the workspace has two jobs.
 #
 # The bundle uploads the repository; here the job checks out git_url at git_branch instead, so the tasks import
@@ -79,6 +79,22 @@ resource "databricks_job" "trade_by_code" {
     spark_python_task {
       source      = "GIT"
       python_file = "spark/jobs/unit_values_hts8.py"
+      parameters  = ["--base", var.databricks_base_path, "--partners", "{{job.parameters.partners}}"]
+    }
+  }
+
+  # Every set of live product lists that name a good in common, split into its exclusive parts. It reads the files
+  # the dbt build writes to list_sets/ under the base path and the trade by code, nothing the other tasks write, so it
+  # waits for covered_shares alone and runs beside the other three.
+  task {
+    task_key        = "list_sets"
+    job_cluster_key = "spark"
+    depends_on {
+      task_key = "covered_shares"
+    }
+    spark_python_task {
+      source      = "GIT"
+      python_file = "spark/jobs/list_sets.py"
       parameters  = ["--base", var.databricks_base_path, "--partners", "{{job.parameters.partners}}"]
     }
   }

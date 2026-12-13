@@ -117,7 +117,7 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    (`data/census/imports_hts10_units.csv`), which also converts rates per barrel, proof liter, pair, square meter,
    gross, thousand and kilogram of a content, adds four more columns of averages and three that say how much trade
    each level covers and which one the scenarios start from; `unit_values_hts8.sql` gives the same AVEs. Each job reads and writes under `--base`
-   (`data/` locally); `databricks.yml` and `resources/` run the four as one Databricks job of four tasks on a job
+   (`data/` locally); `databricks.yml` and `resources/` run the five (with `list_sets.py`, the exclusive parts of each set of lists) as one Databricks job of five tasks on a job
    cluster over a Unity Catalog volume (written, never deployed). The app reads the CSVs.
    `infra/` is Terraform for both: the Snowflake database with one schema per dbt layer (RAW, STAGING, MARTS), an
    XSMALL warehouse that suspends after 60 seconds under a monthly credit monitor, the stage and file formats, three

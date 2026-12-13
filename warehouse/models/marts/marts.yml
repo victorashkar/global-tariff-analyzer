@@ -267,6 +267,77 @@ models:
         data_tests:
           - accepted_values:
               arguments: {values: ['A B', 'A C', 'B C', '']}
+  - name: list_set_overlap
+    description: >
+      Any number of lists at once. Per set of live product-list headings that all name some unit in common (two,
+      three, four or five lists), partner every list reaches and WITS product group: the dollars on each exclusive
+      part of the set (the goods on exactly those lists of the set), a part written as a bitmask over the set's
+      lists in number order (mask), worked out unit by unit on the split of int_list_units. The 2^n - 1 parts add up
+      to the dollars on any list of the set (union_usd). on_part, charged_headings, one_of and cap_heading say what
+      a good in the part pays, folded from the pair rules of int_list_pair_rules (int_list_set_parts). For two and
+      three lists the parts are list_pair_overlap's and list_triple_overlap's. Kept as
+      data/history/list_set_overlap.csv with the date of its inputs (as_of).
+    data_tests:
+      - unique_together: {arguments: {columns: [as_of, list_set, partner, product_group, mask]}}
+    columns:
+      - name: list_set
+        description: The headings of the set in number order, joined by spaces.
+        data_tests: [not_null]
+      - name: lists
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 2, high: 10}}
+      - name: mask
+        description: The part, as the sum of the bits of its lists (list 1 of the set is 1, list 2 is 2, list 3 is 4, ...).
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 1, high: 1023}}
+      - name: part
+        description: The headings of the part, in number order.
+        data_tests: [not_null]
+      - name: imports_usd
+        data_tests: [not_null]
+      - name: union_usd
+        description: Dollars on any list of the set, summed on its own from every unit any list names.
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: imports_usd}}
+      - name: part_usd
+        description: Dollars on exactly the lists of the part and on no other list of the set; never negative.
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1.0e13}}
+          - not_above: {arguments: {ceiling: union_usd}}
+      - name: part_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
+      - name: on_part
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['one only', 'all add', 'the others add', 'one of the two', 'one of two, plus the others',
+                         'cap, then add', 'not settled']
+  - name: list_set_rates
+    description: >
+      Each list of each part of list_set_overlap for each partner, with the rate the partner is charged on it
+      (rate_kind 'additive' or 'total') and whether it is charged and one of a mutually exclusive pair: what the app
+      and the Power BI measure 'Duty on chosen lists (points)' work a part's points out from for a column 1 rate.
+      Kept as data/history/list_set_rates.csv with the date of its inputs (as_of).
+    data_tests:
+      - unique_together: {arguments: {columns: [as_of, list_set, partner, mask, heading]}}
+    columns:
+      - name: heading
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_lists'), field: heading}}
+      - name: rate_kind
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['additive', 'total']}}
+      - name: points
+        data_tests: [not_null]
   - name: usmca_claims_monthly
     description: >
       Incremental by month: US imports from Canada and Mexico by year, month and 6-digit code, with the dollars

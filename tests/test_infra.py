@@ -240,7 +240,7 @@ def test_the_job_has_the_bundles_tasks_in_its_order():
     main, bundled, folder = bundle_job()
     job = resources("databricks_job")["trade_by_code"]
     assert [t["task_key"] for t in job["task"]] == [t["task_key"] for t in bundled["tasks"]] == [
-        "covered_shares", "ordinary_rates", "unit_values", "unit_values_hts8"]
+        "covered_shares", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets"]
     for ours, theirs in zip(job["task"], bundled["tasks"]):
         key = ours["task_key"]
         assert [d["task_key"] for d in ours.get("depends_on", [])] == [
@@ -273,6 +273,21 @@ def test_the_fourth_task_runs_after_unit_values_with_the_base_path_and_the_partn
     assert python["parameters"] == ["--base", "${var.databricks_base_path}", "--partners", "{{job.parameters.partners}}"]
     assert theirs["spark_python_task"]["parameters"] == ["--base", "${var.base_path}", "--partners",
                                                          "{{job.parameters.partners}}"]
+
+
+def test_the_fifth_task_waits_for_covered_shares_alone_with_the_base_path_and_the_partners():
+    """list_sets: it reads the dbt build's files and the trade by code, nothing the other tasks write, so it waits for
+    the first task only and runs beside the other three, in Terraform as in the bundle."""
+    _, bundled, folder = bundle_job()
+    job = resources("databricks_job")["trade_by_code"]
+    ours, theirs = job["task"][4], bundled["tasks"][4]
+    assert ours["task_key"] == theirs["task_key"] == "list_sets"
+    assert ours["depends_on"] == [{"task_key": "covered_shares"}] == theirs["depends_on"]
+    (python,) = ours["spark_python_task"]
+    assert python["python_file"] == "spark/jobs/list_sets.py" and (ROOT / python["python_file"]).is_file()
+    assert python["parameters"] == ["--base", "${var.databricks_base_path}", "--partners", "{{job.parameters.partners}}"]
+    waiting = {t["task_key"]: [d["task_key"] for d in t.get("depends_on", [])] for t in job["task"]}
+    assert [key for key, before in waiting.items() if "covered_shares" in before] == ["ordinary_rates", "list_sets"]
 
 
 def test_the_job_cluster_is_sized_by_variables_with_the_bundles_defaults():

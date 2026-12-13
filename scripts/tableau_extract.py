@@ -25,8 +25,11 @@ reading of the CSV files:
                      product group, the dollars on each of the seven parts the three lists cut the group's imports
                      into (each list only, each pair only, all three) and what a good on all three pays (the mart
                      list_triple_overlap of this build)
+    list_sets        the fifth fact: per set of two to five product lists that name a good in common, partner,
+                     product group and exclusive part (the goods on exactly those lists of the set), the dollars in
+                     the part and what a good in it pays (the mart list_set_overlap of this build)
 
-All eight sit in the schema "Extract" of data/tableau/tariff_history.hyper. The workbook
+All nine sit in the schema "Extract" of data/tableau/tariff_history.hyper. The workbook
 data/tableau/tariff_history.twb reads them from the file beside it.
 
 The Hyper API is a free library (Apache 2.0) that runs Tableau's Hyper engine locally; it needs no Tableau
@@ -53,6 +56,7 @@ TABLES = {
     "lists": ("tableau_lists", ["rate_key"]),
     "usmca_claims": ("tableau_usmca_claims", ["month", "partner_iso3", "scope", "product_group"]),
     "list_triples": ("tableau_list_triples", ["heading_a", "heading_b", "heading_c", "partner_iso3", "product_group"]),
+    "list_sets": ("tableau_list_sets", ["list_set", "partner_iso3", "product_group", "mask"]),
 }
 
 # How each fact joins its dimensions: (fact table, fact column, dimension table, dimension column).
@@ -65,7 +69,9 @@ JOINS = [("rates", "reporter_iso3", "countries", "country_iso3"), ("rates", "par
          ("usmca_claims", "partner_iso3", "countries", "country_iso3"),
          ("usmca_claims", "product_group", "product_groups", "product_group"),
          ("list_triples", "partner_iso3", "countries", "country_iso3"),
-         ("list_triples", "product_group", "product_groups", "product_group")]
+         ("list_triples", "product_group", "product_groups", "product_group"),
+         ("list_sets", "partner_iso3", "countries", "country_iso3"),
+         ("list_sets", "product_group", "product_groups", "product_group")]
 
 
 class ExtractError(RuntimeError):
