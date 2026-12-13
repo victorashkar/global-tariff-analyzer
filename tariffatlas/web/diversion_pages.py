@@ -8,6 +8,9 @@ from .inputs import read_number, read_points
 
 NAMES = {"single": "One elasticity", "ces": "Two-level CES", "smart": "SMART"}
 
+# The windows of months of the USMCA claims (analysis.USMCA_WINDOWS) and the suffix of their columns in the CSV files.
+WINDOW_COLUMNS = {"latest 12 months": "latest_12_months", "all months": "all_months", "weighted": "weighted"}
+
 
 def settings(args):
     """Keyword arguments for trade_shift.run; ValueError carries a message for the page."""
@@ -78,19 +81,33 @@ def diversion_pages(store):
             return Response(str(exc), status=400, mimetype="text/plain")
         claims = result["usmca"]
         chosen = result["list"]
+        windows = {w["window"]: w for w in result["usmca_windows"] or []}
+
+        def by_window(iso3):
+            """The claimed share and the change of Canada or Mexico under each window; blanks for the others."""
+            out = []
+            for name in WINDOW_COLUMNS:
+                origin = windows[name]["origins"].get(iso3) if name in windows else None
+                out += [round(origin["share"], 9), round(origin["change"])] if origin else ["", ""]
+            return out
+
         rows = [[r["iso3"], store.name(r["iso3"]), r["heading"]["htsno"] if r["heading"] else "", round(r["before"]),
                  round(r["change"]), r["source"], r["covered_from"],
                  claims[r["iso3"]]["months"] if r["iso3"] in claims else "",
+                 claims[r["iso3"]]["window"] if r["iso3"] in claims else "",
                  chosen["heading"] if chosen else "", r["list_rate"]["rate_heading"] if r["list_rate"] else "",
-                 round(r["listed_before"]) if chosen else "", round(r["listed_change"]) if chosen else ""]
+                 round(r["listed_before"]) if chosen else "", round(r["listed_change"]) if chosen else "",
+                 *by_window(r["iso3"])]
                 for r in result["rows"]]
         rows.append(["", "origins without a usable rate, pooled", "", round(result["rest"]["before"]),
-                     round(result["rest"]["change"]), "", "", "", chosen["heading"] if chosen else "", "", "", ""])
-        return csv_response("diversion_every_origin.csv", ["iso3", "origin", "heading", "imports_before_usd",
-                                                           "change_usd", "imports_from", "covered_share_from",
-                                                           "usmca_claims_months", "list_heading",
-                                                           "list_rate_heading", "listed_before_usd",
-                                                           "listed_change_usd"], rows)
+                     round(result["rest"]["change"]), "", "", "", "", chosen["heading"] if chosen else "", "", "", "",
+                     *[""] * (2 * len(WINDOW_COLUMNS))])
+        return csv_response("diversion_every_origin.csv", [
+            "iso3", "origin", "heading", "imports_before_usd", "change_usd", "imports_from", "covered_share_from",
+            "usmca_claims_months", "usmca_claims_window", "list_heading", "list_rate_heading", "listed_before_usd",
+            "listed_change_usd",
+            *[c for name in WINDOW_COLUMNS for c in ("usmca_claimed_share_%s" % WINDOW_COLUMNS[name],
+                                                     "change_usd_%s" % WINDOW_COLUMNS[name])]], rows)
 
     def country_or_404(iso3):
         place = store.find_country(iso3)
@@ -118,18 +135,33 @@ def diversion_pages(store):
         if result["problem"]:
             return Response(result["problem"], status=404, mimetype="text/plain")
         months = result["usmca"]["months"] if result["usmca"] else ""
+        window = result["usmca"]["window"] if result["usmca"] else ""
         lists = " ".join(p["heading"] for p in (result["list_part"], result["second_part"]) if p)
+        windows = {w["window"]: w for w in result["usmca_windows"] or []}
+
+        def by_window(group, method):
+            """The group's claimed share and the change for the country and the others under each window."""
+            out = []
+            for name in WINDOW_COLUMNS:
+                g = windows[name]["groups"].get(group) if name in windows else None
+                out += ["" if g["claimed_share"] is None else g["claimed_share"], round(g[method]["target"]),
+                        round(g[method]["rest"])] if g else ["", "", ""]
+            return out
+
         rows = [[g["group"], round(g["imports"]), round(g["share"], 4), round(g["extra"] * 100, 4), method,
                  round(g[method]["target"]), round(g[method]["rest"]), g[method]["capped"], result["basis"],
                  result["rest_points"], "" if g["claimed_share"] is None else g["claimed_share"],
-                 months if g["claimed_share"] is not None else "", lists,
+                 months if g["claimed_share"] is not None else "", window if g["claimed_share"] is not None else "",
+                 lists,
                  round(sum(s["imports"] for s in g["slices"] if s["name"] != "off the lists") / g["imports"], 6)
-                 if g["slices"] else ""]
+                 if g["slices"] else "", *by_window(g["group"], method)]
                 for g in result["groups"] for method in diversion.METHODS]
         return csv_response("diversion_%s.csv" % iso3, [
             "product_group", "imports_usd", "share_of_us_imports", "extra_points_after_coverage", "method",
             "change_for_country_usd", "change_for_others_usd", "capped", "scenario",
-            "extra_points_on_others", "usmca_claimed_share_off_note52", "usmca_claims_months", "list_headings",
-            "share_on_the_lists"], rows)
+            "extra_points_on_others", "usmca_claimed_share_off_note52", "usmca_claims_months", "usmca_claims_window",
+            "list_headings", "share_on_the_lists",
+            *[c % WINDOW_COLUMNS[name] for name in WINDOW_COLUMNS
+              for c in ("usmca_claimed_share_%s", "change_for_country_usd_%s", "change_for_others_usd_%s")]], rows)
 
     return pages

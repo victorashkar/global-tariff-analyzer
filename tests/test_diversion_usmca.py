@@ -1,148 +1,292 @@
-"""The diversion and every-origin pages for Canada and Mexico with the USMCA claims off note 52's lists.
+"""The diversion and every-origin pages for Canada and Mexico with the USMCA claims off note 52's lists, read over
+the latest 12 months as on the country page, beside every month pooled and the weighted window.
 
-Before, both pages took half of the trade on a conditional list as meeting its condition (analysis.CONDITION_MET).
-For Canada and Mexico that condition is entry free under USMCA, and the dbt mart usmca_claimed_share records, per
-group, the share of the trade off the unconditional lists of US note 52 (scope note52) that met it.
+Before the claims, both pages took half of the trade on a conditional list as meeting its condition
+(analysis.CONDITION_MET). For Canada and Mexico that condition is entry free under USMCA, and the dbt mart
+usmca_claimed_share_recent records, per group and window of months, the share of the trade off the unconditional
+lists of US note 52 (scope note52) that met it. The pages used to pool all 19 months; they now read the latest 12
+(2025-11 to 2026-10), so the diversion pages and the country page agree on the same group.
 
-Worked by hand for Canada, Stone and Glass, heading 9903.05.29 (+10 points), from the stored files:
+1. Worked by hand from the stored monthly files: Canada, Transportation (HS 86 to 89), heading 9903.05.29 (+10
+   points). Note 52's lists take none of it, so the trade off them is the whole group, and every month of
+   data/census/usmca_monthly/ can be summed in plain Python (claimed: program S or S+ on a rate provision that is
+   not dutiable, the seed rate_provisions):
 
-    covered share by code (Comtrade 2023)         cover_high = 0.345378645, cover_low = 0   (covered_shares.csv)
-    Census, Apr 2025 to Oct 2026, whole group     $13,659,479,081 claimed of $15,544,401,566 = 0.878739463
-    Census, the same, off note 52's lists         $6,010,529,366.50 claimed of $6,369,576,528.50 = 0.943630921
-                                                  (gold and other goods of 52(b) owe no country-wide duty, claimed
-                                                  or not, so they are not in the share)
+    month     imports ($)       claimed ($)      share
+    2025-11   4,001,806,430     2,282,038,393    0.5703
+    2025-12   5,340,181,269     3,776,801,693    0.7072
+    ...
+    2026-06   4,724,968,475     1,496,319,596    0.3167
+    2026-10   4,391,834,558     1,457,317,955    0.3318
 
-    extra rate, half met (before)    0.10 x 0.345378645 x (1 - 0.5)         = 0.017268932
-    extra rate, claims (now)         0.10 x 0.345378645 x (1 - 0.943630921) = 0.001946868
+    latest 12 months   24,657,207,134 / 51,526,791,551 = 0.478531777   (2025-11 to 2026-10)
+    all 19 months      39,448,332,198 / 81,744,579,594 = 0.482580403   (2025-04 to 2026-10)
+    weighted           0.5 ^ (months before Oct 2026 / 6) on each month  = 0.441128231
 
-Two-level CES (sigma 2.53, eta 1.53), Canada's imports M = $13,220,402,130 (WITS 2023) at 0%, the other origins'
-R = $98,266,605,830 at r = 1.41% x $111,487,007,960 / R = 1.5997% (the rate that keeps the world average):
+    covered share by code (Comtrade 2023): cover_high = 1, cover_low = 0 (all of it is on the USMCA condition)
+    extra rate = 0.10 x 1 x (1 - claimed share)
+        latest 12 months   0.052146822
+        all months         0.051741960
+        weighted           0.055887177
+
+   Two-level CES (sigma 2.53, eta 1.53), Canada's imports M = $65,234,383,980 (WITS 2023) at 0%, the other origins'
+   R = $352,694,217,080 at r = 0.82% x $417,928,601,060 / R = 0.97167% (the rate that keeps the world average):
 
     k = 1 + extra;  s = M / (M + R (1 + r));  P = (s k^(1 - 2.53) + 1 - s)^(1 / (1 - 2.53))
     Canada's change = M (k^-2.53 P^(2.53 - 1.53) - 1);  the others' = R (P^(2.53 - 1.53) - 1)
 
-    half met:  Canada -$535,367,929   others +$194,670,028
-    claims:    Canada  -$61,906,570   others  +$22,322,269
+    latest 12 months   Canada -$7,433,971,719   others +$2,696,327,860
+    all months         Canada -$7,380,890,301   others +$2,676,502,116
+    weighted           Canada -$7,921,191,400   others +$2,878,711,707
 
-The page's change for Canada in this group moves by $473,461,359 and the others' by -$172,347,759.
+   The page differs from these by a few dollars at most: it reads the mart's share rounded to nine decimals.
+   Claims on transport equipment fell to about a third of the trade from June 2026, so the 12 months lose Canada
+   $53 million more than pooling all 19, and the weighted window $540 million more.
+
+2. Stone and Glass, the group the earlier version of this file worked by hand, keeps its all-months figures under
+   window='all months' (0.943630921 off note 52's lists; the latest 12 months give 0.945910889).
 """
+import csv
+
 import pytest
 
 from tariffatlas import analysis, diversion, trade_shift
+from tariffatlas.paths import DATA, ROOT
 
-M, R, RATE_RATIO = 13220402130.0, 98266605830.0, 0.0141 * 111487007960.0 / 98266605830.0
-COVER_HIGH, CLAIMED_OFF, CLAIMED_ALL = 0.345378645, 0.943630921, 0.878739463
+M, R, RATE_RATIO = 65234383980.0, 352694217080.0, 0.0082 * 417928601060.0 / 352694217080.0
+STONE_M, STONE_R = 13220402130.0, 98266605830.0
+STONE_RATIO = 0.0141 * 111487007960.0 / 98266605830.0
+STONE_COVER, STONE_ALL_MONTHS, STONE_12 = 0.345378645, 0.943630921, 0.945910889
 
 
-def ces_by_hand(extra):
+def ces_by_hand(extra, m=M, r=R, ratio=RATE_RATIO):
     k = 1 + extra
-    share = M / (M + R * (1 + RATE_RATIO))
+    share = m / (m + r * (1 + ratio))
     index = (share * k ** (1 - 2.53) + 1 - share) ** (1 / (1 - 2.53))
-    return M * (k ** -2.53 * index ** (2.53 - 1.53) - 1), R * (index ** (2.53 - 1.53) - 1)
+    return m * (k ** -2.53 * index ** (2.53 - 1.53) - 1), r * (index ** (2.53 - 1.53) - 1)
+
+
+def read_csv(path):
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+@pytest.fixture(scope="module")
+def transport_months():
+    """[(month, imports, claimed)] of Canada's HS 86 to 89 in every stored monthly Census file."""
+    kinds = {r["rate_provision"]: r["kind"] for r in read_csv(ROOT / "warehouse" / "seeds" / "rate_provisions.csv")}
+    out = []
+    for path in sorted((DATA / "census" / "usmca_monthly").glob("*.csv")):
+        imports = claimed = 0.0
+        for r in read_csv(path):
+            if r["partner"] == "CAN" and "86" <= r["hs6"][:2] <= "89":
+                imports += float(r["value_usd"])
+                if r["program"] in ("S", "S+") and kinds[r["rate_provision"]] != "dutiable":
+                    claimed += float(r["value_usd"])
+        out.append((path.stem, imports, claimed))
+    return out
 
 
 def without_claims(store, call):
-    claims, store.usmca_claims = store.usmca_claims, {}
+    claims, store.usmca_windows = store.usmca_windows, {}
     try:
         return call()
     finally:
-        store.usmca_claims = claims
+        store.usmca_windows = claims
 
 
-def stone(result):
-    return next(g for g in result["groups"] if g["group"] == "Stone and Glass")
+def group(result, name):
+    return next(g for g in result["groups"] if g["group"] == name)
 
 
-def test_the_mart_gives_the_share_off_note_52s_lists_and_it_is_not_the_whole_groups(store):
-    off, whole = store.usmca_claimed("CAN", "note52")["Stone and Glass"], store.usmca_claimed("CAN")["Stone and Glass"]
-    assert (off["claimed_usd"], off["imports_usd"], off["claimed_share"]) == (6010529366.5, 6369576528.5, CLAIMED_OFF)
-    assert (whole["claimed_usd"], whole["imports_usd"], whole["claimed_share"]) == (13659479081.0, 15544401566.0,
-                                                                                    CLAIMED_ALL)
-    assert off["claimed_usd"] / off["imports_usd"] == pytest.approx(CLAIMED_OFF, abs=5e-10)
-    assert off["months"] == whole["months"] == "2025-04 to 2026-10"
+def test_canadas_transport_equipment_month_by_month_and_by_window(transport_months, store):
+    assert len(transport_months) == 19 and transport_months[-12][0] == "2025-11"
+    latest = transport_months[-12:]
+    assert (sum(m[1] for m in latest), sum(m[2] for m in latest)) == (51526791551.0, 24657207134.0)
+    assert (sum(m[1] for m in transport_months), sum(m[2] for m in transport_months)) == (81744579594.0,
+                                                                                           39448332198.0)
+    weights = [0.5 ** ((len(transport_months) - 1 - k) / 6) for k in range(len(transport_months))]
+    weighted = sum(w * m[2] for w, m in zip(weights, transport_months)) / \
+        sum(w * m[1] for w, m in zip(weights, transport_months))
+    by_hand = {"latest 12 months": 24657207134 / 51526791551, "all months": 39448332198 / 81744579594,
+               "weighted": weighted}
+    for window, share in by_hand.items():
+        row = store.usmca_recent("CAN", "note52", window)["Transportation"]
+        assert row["claimed_share"] == pytest.approx(share, abs=5e-10)
+        # Note 52's lists take none of it: the trade off them is the whole group.
+        assert row["imports_usd"] == store.usmca_recent("CAN", "all", window)["Transportation"]["imports_usd"]
+    assert round(by_hand["weighted"], 9) == 0.441128231
 
 
-def test_canadas_diversion_page_changes_by_the_amounts_worked_out_by_hand(store):
-    now = trade_shift.run(store, "CAN")
-    before = without_claims(store, lambda: trade_shift.run(store, "CAN"))
-    assert store.covered_shares("CAN", "9903.05.29")["Stone and Glass"]["covered_share"] == COVER_HIGH
-    market = dict(trade_shift.markets_for(store, "CAN", "additive", 10.0, 0.75)[0])["Stone and Glass"]
+def test_canadas_diversion_page_for_transport_equipment_under_each_window(store):
+    result = trade_shift.run(store, "CAN")
+    assert store.covered_shares("CAN", "9903.05.29")["Transportation"]["covered_share"] == 1.0
+    market = dict(trade_shift.markets_for(store, "CAN", "additive", 10.0, 0.75)[0])["Transportation"]
     assert (market.target, market.rest, market.target_rate) == (M, R, 0.0)
     assert market.rest_rate == pytest.approx(RATE_RATIO, rel=1e-12)
+    windows = {w["window"]: w for w in result["usmca_windows"]}
+    assert [w["window"] for w in result["usmca_windows"]] == ["all months", "latest 12 months", "weighted"]
+    assert [w["used"] for w in result["usmca_windows"]] == [False, True, False]
+    assert group(result, "Transportation") is windows["latest 12 months"]["groups"]["Transportation"]
+    for window, extra, country, others in (("latest 12 months", 0.052146822, -7433971719, 2696327860),
+                                           ("all months", 0.051741960, -7380890301, 2676502116),
+                                           ("weighted", 0.055887177, -7921191400, 2878711707)):
+        g = windows[window]["groups"]["Transportation"]
+        assert g["extra"] == pytest.approx(extra, abs=5e-10)
+        assert [round(x) for x in ces_by_hand(0.10 * (1 - g["claimed_share"]))] == [
+            pytest.approx(country, abs=10), pytest.approx(others, abs=10)]
+        assert g["ces"]["target"] == pytest.approx(country, abs=10)
+        assert g["ces"]["rest"] == pytest.approx(others, abs=10)
+    assert round(windows["latest 12 months"]["groups"]["Transportation"]["ces"]["target"]
+                 - windows["all months"]["groups"]["Transportation"]["ces"]["target"], -6) == -53e6
 
-    assert stone(before)["extra"] == pytest.approx(0.1 * COVER_HIGH * 0.5, abs=1e-12)
-    assert stone(now)["extra"] == pytest.approx(0.1 * COVER_HIGH * (1 - CLAIMED_OFF), abs=1e-12)
-    assert stone(now)["claimed_share"] == CLAIMED_OFF and stone(before)["claimed_share"] is None
 
-    for result, extra, country, others in ((before, 0.017268932, -535367929, 194670028),
-                                           (now, 0.001946868, -61906570, 22322269)):
-        assert stone(result)["extra"] == pytest.approx(extra, abs=5e-10)
-        by_hand = ces_by_hand(stone(result)["extra"])
+def test_stone_and_glass_keeps_its_all_months_figures_under_that_window(store):
+    """The amounts the earlier version of this file worked by hand, now under window='all months'."""
+    before = without_claims(store, lambda: trade_shift.run(store, "CAN"))
+    pooled = trade_shift.run(store, "CAN", window="all months")
+    now = trade_shift.run(store, "CAN")
+    assert group(before, "Stone and Glass")["extra"] == pytest.approx(0.1 * STONE_COVER * 0.5, abs=1e-12)
+    assert group(pooled, "Stone and Glass")["claimed_share"] == STONE_ALL_MONTHS
+    assert group(now, "Stone and Glass")["claimed_share"] == STONE_12
+    for result, country, others in ((before, -535367929, 194670028), (pooled, -61906570, 22322269)):
+        by_hand = ces_by_hand(group(result, "Stone and Glass")["extra"], STONE_M, STONE_R, STONE_RATIO)
         assert (round(by_hand[0]), round(by_hand[1])) == (country, others)
-        assert stone(result)["ces"]["target"] == pytest.approx(by_hand[0], rel=1e-9)
-        assert stone(result)["ces"]["rest"] == pytest.approx(by_hand[1], rel=1e-9)
-    assert round(stone(now)["ces"]["target"] - stone(before)["ces"]["target"]) == 473461359
-    assert round(stone(now)["ces"]["rest"] - stone(before)["ces"]["rest"]) == -172347759
+        assert group(result, "Stone and Glass")["ces"]["target"] == pytest.approx(by_hand[0], rel=1e-9)
+    assert group(now, "Stone and Glass")["extra"] == pytest.approx(0.1 * STONE_COVER * (1 - STONE_12), abs=1e-12)
 
 
 @pytest.mark.parametrize("iso3", ["CAN", "MEX"])
-def test_every_group_with_trade_off_the_lists_uses_its_own_claimed_share(store, iso3):
+def test_every_group_with_trade_off_the_lists_uses_its_own_claimed_share_of_the_latest_12_months(store, iso3):
     result = trade_shift.run(store, iso3)
-    claims = store.usmca_claimed(iso3, analysis.CLAIMS_OFF_LISTS)
-    assert result["usmca"]["months"] == "2025-04 to 2026-10" and result["usmca"]["scope"] == "note52"
+    claims = store.usmca_recent(iso3, analysis.CLAIMS_OFF_LISTS, "latest 12 months")
+    assert result["usmca"]["months"] == "2025-11 to 2026-10" and result["usmca"]["scope"] == "note52"
+    assert result["usmca"]["window"] == analysis.SCENARIO_WINDOW == "latest 12 months"
+    assert result["usmca"]["citation"]["file"] == "data/history/usmca_claimed_share_recent.csv"
     for g in result["groups"]:
         if g["group"] in claims:
             assert g["claimed_share"] == claims[g["group"]]["claimed_share"]
     # Fuels lie wholly on 52(b) (crude oil, natural gas): nothing is left off the lists, so nothing is measured, and
     # the assumed half applies to a covered share of zero.
     assert result["usmca"]["assumed"] == ["Fuels"]
-    assert next(g for g in result["groups"] if g["group"] == "Fuels")["covered"] == 0
+    assert group(result, "Fuels")["covered"] == 0
+    # The share over the page's groups is dollars over dollars of the mart's rows (Metals, kept out by the
+    # section 232 exception heading, is not among them).
+    rows = [claims[g["group"]] for g in result["groups"] if g["group"] in claims]
+    assert "Metals" not in {g["group"] for g in result["groups"]}
+    assert result["usmca"]["share"] == pytest.approx(sum(r["claimed_usd"] for r in rows) /
+                                                     sum(r["imports_usd"] for r in rows), rel=1e-12)
 
 
-def test_the_whole_diversion_totals_move_with_the_claims(store):
-    """From scripts/results.py, section 8: Canada's CES loss falls from $25.68 billion to $12.62 billion and
-    Mexico's from $40.88 billion to $23.96 billion, because more than half of their trade off the lists was claimed
-    in every group but transport equipment."""
-    for iso3, before_bn, now_bn in (("CAN", -25.68, -12.62), ("MEX", -40.88, -23.96)):
-        now = trade_shift.run(store, iso3)["totals"]["ces"]["target"]
-        before = without_claims(store, lambda: trade_shift.run(store, iso3))["totals"]["ces"]["target"]
-        assert (round(before / 1e9, 2), round(now / 1e9, 2)) == (before_bn, now_bn)
+def test_the_whole_diversion_totals_under_each_window(store):
+    """From scripts/results.py, section 8, CES change for the country in billions: with no claims, Canada -25.68 and
+    Mexico -40.88; with the claims of all 19 months -12.62 and -23.96 (the figures before this change); of the
+    latest 12 months -13.31 and -25.42; weighted -14.04 and -25.62. Claims fell, so more trade pays the duty."""
+    expected = {"CAN": (-25.68, -12.62, -13.31, -14.04, 75.6), "MEX": (-40.88, -23.96, -25.42, -25.62, 69.2)}
+    for iso3, (none, pooled, latest, weighted, share) in expected.items():
+        result = trade_shift.run(store, iso3)
+        windows = {w["window"]: w for w in result["usmca_windows"]}
+        before = without_claims(store, lambda: trade_shift.run(store, iso3))
+        assert before["usmca"] is None and before["usmca_windows"] is None
+        assert round(before["totals"]["ces"]["target"] / 1e9, 2) == none
+        assert round(result["totals"]["ces"]["target"] / 1e9, 2) == latest
+        assert [round(windows[w]["totals"]["ces"]["target"] / 1e9, 2)
+                for w in ("all months", "latest 12 months", "weighted")] == [pooled, latest, weighted]
+        assert round(windows["latest 12 months"]["share"] * 100, 1) == share
+        assert windows["all months"]["share"] > windows["latest 12 months"]["share"] > windows["weighted"]["share"]
 
 
-def test_the_every_origin_page_gives_canada_and_mexico_the_same_reach_and_cites_the_months(store):
+def test_the_every_origin_page_reads_the_latest_12_months_and_shows_the_other_windows(store):
     heading = analysis.default_heading(store, "CAN")
     groups, _, _ = analysis.inbound_groups(store, "CAN", heading["kind"], heading["points"],
                                            analysis.excepted_groups(heading))
     g = next(g for g in groups if g["group"] == "Stone and Glass")
-    assert analysis.covered(g, 0.75)[0] * g["extra_rate"] == pytest.approx(0.1 * COVER_HIGH * (1 - CLAIMED_OFF),
+    assert analysis.covered(g, 0.75)[0] * g["extra_rate"] == pytest.approx(0.1 * STONE_COVER * (1 - STONE_12),
                                                                            abs=1e-12)
     result = trade_shift.every_origin(store)
     before = without_claims(store, lambda: trade_shift.every_origin(store))
-    assert set(result["usmca"]) == {"CAN", "MEX"} and before["usmca"] == {}
-    assert {u["months"] for u in result["usmca"].values()} == {"2025-04 to 2026-10"}
+    assert set(result["usmca"]) == {"CAN", "MEX"} and before["usmca"] == {} and before["usmca_windows"] is None
+    assert {u["months"] for u in result["usmca"].values()} == {"2025-11 to 2026-10"}
     change = {r["iso3"]: r["change"] for r in result["rows"]}
     was = {r["iso3"]: r["change"] for r in before["rows"]}
-    # From scripts/results.py, section 8. With most of its conditional trade claimed, Canada's own duty is lighter
-    # than most origins', and it gains from buyers turning away from the others.
-    assert (round(was["CAN"] / 1e9, 2), round(change["CAN"] / 1e9, 2)) == (-12.09, 0.84)
-    assert (round(was["MEX"] / 1e9, 2), round(change["MEX"] / 1e9, 2)) == (-19.76, -2.84)
-    assert (round(before["change"] / 1e9, 2), round(result["change"] / 1e9, 2)) == (-231.75, -210.97)
+    assert (round(was["CAN"] / 1e9, 2), round(change["CAN"] / 1e9, 2)) == (-12.09, 0.22)
+    assert (round(was["MEX"] / 1e9, 2), round(change["MEX"] / 1e9, 2)) == (-19.76, -4.32)
+    assert (round(before["change"] / 1e9, 2), round(result["change"] / 1e9, 2)) == (-231.75, -212.52)
+    # From scripts/results.py, section 8. All 19 months give the figures from before this change; Canada gains
+    # under them and under the latest 12, and loses once recent months weigh more.
+    windows = {w["window"]: w for w in result["usmca_windows"]}
+    assert [(w, round(windows[w]["origins"]["CAN"]["change"] / 1e9, 2), round(windows[w]["origins"]["MEX"]["change"] / 1e9, 2),
+             round(windows[w]["change"] / 1e9, 2)) for w in ("all months", "latest 12 months", "weighted")] == [
+        ("all months", 0.84, -2.84, -210.97), ("latest 12 months", 0.22, -4.32, -212.52),
+        ("weighted", -0.55, -4.44, -213.16)]
+    assert windows["latest 12 months"]["used"] and windows["latest 12 months"]["origins"]["CAN"]["change"] == change["CAN"]
+    assert round(windows["latest 12 months"]["origins"]["CAN"]["share"] * 100, 1) == 75.6
 
 
-def test_the_pages_and_exports_name_the_claimed_share_and_the_months(browser):
+def test_the_pages_and_exports_name_the_windows_shares_and_changes(browser):
     page = browser.text("/diversion/CAN")
-    assert "Meets USMCA" in page and "2025-04 to 2026-10" in page and "94.4%" in page
+    assert "Meets USMCA, latest 12 months" in page and "2025-11 to 2026-10" in page and "94.6%" in page
     assert "note 52&#39;s unconditional lists" in page or "note 52's unconditional lists" in page
     assert "Fuels had no such trade in those months" in page
+    assert 'id="usmca-windows"' in page and "latest 12 months (2025-11 to 2026-10), used above" in page
+    assert "all months (2025-04 to 2026-10)" in page and "half-life 6 months" in page
+    assert "-$13.3 billion" in page and "-$12.6 billion" in page and "-$14.0 billion" in page
     china = browser.text("/diversion/CHN")
     assert "Meets USMCA" not in china and "with half the trade on lists that have a condition" in china
+    assert 'id="usmca-windows"' not in china
     rows = browser.rows("/export/diversion/CAN.csv")
-    glass = next(r for r in rows if r["product_group"] == "Stone and Glass" and r["method"] == "ces")
-    assert (glass["usmca_claimed_share_off_note52"], glass["usmca_claims_months"]) == ("0.943630921",
-                                                                                        "2025-04 to 2026-10")
-    assert round(float(glass["extra_points_after_coverage"]), 4) == 0.1947
+    transport = next(r for r in rows if r["product_group"] == "Transportation" and r["method"] == "ces")
+    assert (transport["usmca_claimed_share_off_note52"], transport["usmca_claims_months"],
+            transport["usmca_claims_window"]) == ("0.478531777", "2025-11 to 2026-10", "latest 12 months")
+    assert (transport["usmca_claimed_share_latest_12_months"], transport["usmca_claimed_share_all_months"],
+            transport["usmca_claimed_share_weighted"]) == ("0.478531777", "0.482580403", "0.441128231")
+    assert transport["change_for_country_usd"] == transport["change_for_country_usd_latest_12_months"]
+    for window, country, others in (("latest_12_months", -7433971719, 2696327860),
+                                    ("all_months", -7380890301, 2676502116), ("weighted", -7921191400, 2878711707)):
+        assert int(transport["change_for_country_usd_%s" % window]) == pytest.approx(country, abs=10)
+        assert int(transport["change_for_others_usd_%s" % window]) == pytest.approx(others, abs=10)
+    china_rows = browser.rows("/export/diversion/CHN.csv")
+    assert {r["usmca_claimed_share_all_months"] for r in china_rows} == {""}
+
     every = browser.text("/diversion/every-origin")
-    assert "except for Canada and Mexico" in every and "Canada 2025-04 to 2026-10" in every
+    assert "except for Canada and Mexico" in every and "Canada 2025-11 to 2026-10" in every
+    assert 'id="usmca-windows"' in every and "latest 12 months (2025-11 to 2026-10), used here" in every
     rows = {r["iso3"]: r for r in browser.rows("/export/diversion/every-origin.csv")}
-    assert rows["CAN"]["usmca_claims_months"] == rows["MEX"]["usmca_claims_months"] == "2025-04 to 2026-10"
-    assert rows["CHN"]["usmca_claims_months"] == ""
+    assert rows["CAN"]["usmca_claims_months"] == rows["MEX"]["usmca_claims_months"] == "2025-11 to 2026-10"
+    assert rows["CAN"]["usmca_claims_window"] == "latest 12 months"
+    assert rows["CHN"]["usmca_claims_months"] == rows["CHN"]["change_usd_all_months"] == ""
+    assert [round(int(rows["CAN"]["change_usd_%s" % w]) / 1e9, 2) for w in ("latest_12_months", "all_months",
+                                                                            "weighted")] == [0.22, 0.84, -0.55]
+    assert rows["CAN"]["change_usd"] == rows["CAN"]["change_usd_latest_12_months"]
+    assert rows["MEX"]["usmca_claimed_share_latest_12_months"] == "0.692008583"
+
+
+def test_another_window_is_the_same_scenario_with_only_the_claims_changed(store):
+    """China has no USMCA claims: its page is the same whatever the window."""
+    assert trade_shift.run(store, "CHN", window="weighted")["totals"] == trade_shift.run(store, "CHN")["totals"]
+    assert trade_shift.run(store, "CHN")["usmca_windows"] is None
+    assert diversion.SIGMA == 2.53 and diversion.ETA == 1.53
+
+
+def test_the_worked_example_doc_gives_the_pages_figures(store, transport_months):
+    """The doc works from the shares summed out of the monthly files; the page reads the mart's, rounded to nine
+    decimals, and lands within $10."""
+    doc = (ROOT / "docs" / "WORKED_EXAMPLE_DIVERSION.md").read_text(encoding="utf-8")
+    section = doc.split("## With real data: Canada's transport equipment")[1]
+    windows = {w["window"]: w for w in trade_shift.run(store, "CAN")["usmca_windows"]}
+    weights = [0.5 ** ((len(transport_months) - 1 - k) / 6) for k in range(len(transport_months))]
+    shares = {"latest 12 months": sum(m[2] for m in transport_months[-12:]) / sum(m[1] for m in transport_months[-12:]),
+              "all months": sum(m[2] for m in transport_months) / sum(m[1] for m in transport_months),
+              "weighted": sum(w * m[2] for w, m in zip(weights, transport_months)) /
+              sum(w * m[1] for w, m in zip(weights, transport_months))}
+    for label, window in (("Latest 12 months (used)", "latest 12 months"), ("All months", "all months"),
+                          ("Weighted", "weighted")):
+        extra = 0.10 * (1 - shares[window])
+        by_hand = ces_by_hand(extra)
+        line = "| %s | %.2f | -$%s | +$%s |" % (label, extra * 100, format(round(-by_hand[0]), ","),
+                                                 format(round(by_hand[1]), ","))
+        assert line in section
+        g = windows[window]["groups"]["Transportation"]
+        assert abs(g["ces"]["target"] - by_hand[0]) < 10 and abs(g["ces"]["rest"] - by_hand[1]) < 10
+    assert "| Latest 12, November 2025 to October 2026 (used) | $24,657,207,134 | $51,526,791,551 | 47.85% |" in section
+    assert "from $12.62 billion\nto $13.31 billion" in section

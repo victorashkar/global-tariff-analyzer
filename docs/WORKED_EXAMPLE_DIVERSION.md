@@ -50,3 +50,42 @@ the gap between the two duties, and both duties make the group dearer.
 
 The one-elasticity method has no other origins, so their duty cannot enter it. With the same duty on everybody, CES and
 SMART divert nothing: each origin only loses what the dearer group costs it.
+
+## With real data: Canada's transport equipment and the months of USMCA claims
+
+On Canada's diversion page the country-wide duty (heading 9903.05.29, 10 points) does not reach goods entered free
+under USMCA. How much of Canada's trade is entered that way depends on which months are counted, and the page now
+counts the latest 12, as the country page does. Transport equipment (HS chapters 86 to 89) can be checked with a
+calculator, because none of it is on note 52's lists, so the trade the claims are measured on is the whole group.
+
+**1. The claimed share, from the stored monthly Census files** (`data/census/usmca_monthly/`; a dollar counts as
+claimed when its program is S or S+ and its rate provision is not dutiable):
+
+| Months | Claimed | Imports | Share claimed |
+|---|---|---|---|
+| Latest 12, November 2025 to October 2026 (used) | $24,657,207,134 | $51,526,791,551 | 47.85% |
+| All 19, April 2025 to October 2026 | $39,448,332,198 | $81,744,579,594 | 48.26% |
+| Weighted, each month 0.5 ^ (months before October 2026 / 6) | | | 44.11% |
+
+The monthly share was 57.0% in November 2025 and 70.7% in December 2025, then fell to 31.7% in June 2026 and 33.2%
+in October 2026: the weighted window, which leans on the latest months, gives the lowest share.
+
+**2. The extra duty.** All of Canada's transport trade is on the USMCA condition (covered share 1 before claims,
+0 if every good met it), so the duty reaches the part not claimed: 10 x (1 - 0.4785) = 5.21 points with the latest
+12 months, 5.17 with all months, 5.59 weighted.
+
+**3. Two-level CES** (elasticities 2.53 and 1.53). Canada sells $65,234,383,980 at 0%; the other origins
+$352,694,217,080 at 0.97% (the rate that keeps the world's 0.82% average). With k = 1 + extra, Canada's share
+s = 65.23 / (65.23 + 352.69 x 1.0097) = 0.1548, the group's cost index P = (s k^-1.53 + 1 - s)^(-1/1.53), Canada's
+change 65.23 bn x (k^-2.53 x P - 1) and the others' 352.69 bn x (P - 1):
+
+| Months of claims | Extra points | Change for Canada | Change for others |
+|---|---|---|---|
+| Latest 12 months (used) | 5.21 | -$7,433,971,719 | +$2,696,327,860 |
+| All months | 5.17 | -$7,380,890,301 | +$2,676,502,116 |
+| Weighted | 5.59 | -$7,921,191,400 | +$2,878,711,707 |
+
+The page gives the same within a few dollars (it reads the share rounded to nine decimals), shows all three windows
+under the totals, and its CSV export carries each group's share and change under each. Reading the latest 12 months
+instead of all 19 costs Canada $53 million more in this group; over all its groups the loss goes from $12.62 billion
+to $13.31 billion. `tests/test_diversion_usmca.py` repeats every number here.

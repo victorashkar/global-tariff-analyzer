@@ -73,9 +73,10 @@ def test_the_stored_data_gives_the_readme_figures(store):
     assert check["n"] == 58
     assert check["hits"] == 30                      # 86 partners on covered shares (84 with 154, 81 with 99, 36 with 40)
     assert sum(p["record_says_lost"] for p in check["pairs"]) == 36
-    assert round(check["spearman"], 3) == -0.148    # -0.143 (p 0.28) and -7.31% with half the USMCA condition met
+    # -0.143 (p 0.28) and -7.31% with half the USMCA condition met; -6.66% with the claims of all 19 months pooled
+    assert round(check["spearman"], 3) == -0.148
     assert round(check["p"], 2) == 0.27
-    assert round(check["model_pct"], 2) == -6.66 and round(check["record_pct"], 2) == 4.54
+    assert round(check["model_pct"], 2) == -6.71 and round(check["record_pct"], 2) == 4.54
 
 
 def test_the_results_script_prints_them():

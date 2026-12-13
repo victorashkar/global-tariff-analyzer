@@ -88,11 +88,11 @@ def code_coverage(store, iso3, heading):
             for group, row in store.covered_shares(iso3, heading["htsno"]).items()}
 
 
-# The window of months the country page reads the USMCA claimed share over (the dbt mart
-# usmca_claimed_share_recent): one full year, the latest 12 months held. Claims have moved a lot since 2025
+# The window of months the country page and the two diversion pages read the USMCA claimed share over (the dbt
+# mart usmca_claimed_share_recent): one full year, the latest 12 months held. Claims have moved a lot since 2025
 # (Canada's fell from 84.4% of its trade in December 2025 to 69.4% in October 2026), so pooling every month gives
-# old months as much say as the latest; a full year still counts each calendar month once. The page also shows
-# the lost sales under every month pooled and under the weighted window, each with the share it used.
+# old months as much say as the latest; a full year still counts each calendar month once. The pages also show
+# the lost sales (or diverted trade) under every month pooled and under the weighted window, each with its share.
 SCENARIO_WINDOW = "latest 12 months"
 USMCA_WINDOWS = ("all months", "latest 12 months", "weighted")
 
@@ -332,19 +332,22 @@ def groups_from_code_trade(store, iso3, kind, points, excepted=None, cover=None,
 CLAIMS_OFF_LISTS = "note52"
 
 
-def inbound_groups(store, iso3, kind, points, excepted=None, part=None, second=None, pair=None):
+def inbound_groups(store, iso3, kind, points, excepted=None, part=None, second=None, pair=None,
+                   window=SCENARIO_WINDOW):
     """(groups, skipped, source) of US imports from one partner, with the covered shares of its country-wide
     heading where the Spark job wrote them. source is "WITS" when the partner's WITS table has rates, "trade by
     code" when it has none but covered shares exist, and None (with no groups) when it has neither.
 
     For Canada and Mexico each group with trade off note 52's unconditional lists also carries claimed_share, the
-    share of that trade entered free under USMCA (CLAIMS_OFF_LISTS), which replaces the assumed share meeting the
-    condition (impact.group_coverage); a group the mart has no such trade for keeps the assumption.
+    share of that trade entered free under USMCA (CLAIMS_OFF_LISTS) over the window of months of the mart
+    usmca_claimed_share_recent (the latest 12 months unless another of USMCA_WINDOWS is given, as on the country
+    page), which replaces the assumed share meeting the condition (impact.group_coverage); a group the mart has no
+    such trade for keeps the assumption.
 
     part, second and pair (list_part, list_pair) add the list fields of build_groups, at the partner's own rate on
     each list, as the country page does."""
     cover = code_coverage(store, iso3, default_heading(store, iso3))
-    claims = store.usmca_claimed(iso3, CLAIMS_OFF_LISTS)
+    claims = store.usmca_recent(iso3, CLAIMS_OFF_LISTS, window)
     if cover and claims:
         cover = with_claims(cover, claims, CLAIMS_OFF_LISTS)
     table = store.table(US, iso3)
