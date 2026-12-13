@@ -53,8 +53,9 @@ table list_triple_overlap
 	/// charged its partner's own rate (a rate of kind "total" adds MAX ( 0, points - column 1 ), an additive one its
 	/// points; the column 1 rate from 'Column 1 rate'). A part on one list pays that list's; a part on two lists the
 	/// pair's rule, as 'Duty on two lists (points)' does (on_ab, on_ac, on_bc: 'both add' and 'cap, then add' the two
-	/// added, 'A only' and 'B only' the one, otherwise the larger); the part on all three the headings charged
-	/// (charged) added, less the smaller of a 'one of the two' pair (one_of), or the largest of the three where
+	/// added, 'A only' and 'B only' the one, 'one of the two' the heading claimed in 'Claimed heading', otherwise the
+	/// larger); the part on all three the headings charged (charged) added, less the one of a 'one of the two' pair
+	/// (one_of) not claimed (by default the smaller), or the largest of the three where
 	/// on_all_three is 'not settled', as the app does. Dollars times points summed over the seven parts, then
 	/// divided by the dollars on any of the three. The set is chosen as for 'Share on all three lists (%)'.
 	measure 'Duty on three lists (points)' =
@@ -78,6 +79,7 @@ table list_triple_overlap
 					list_triple_overlap[heading_c] = HeadingC
 				)
 			VAR Column1 = [Column 1 rate (%)]
+			VAR Claim = [Heading claimed]
 			RETURN
 				IF (
 					NOT ISBLANK ( HeadingA ) && NOT ISBLANK ( HeadingB ) && NOT ISBLANK ( HeadingC ),
@@ -109,6 +111,14 @@ table list_triple_overlap
 									"cap, then add", EffA + EffB,
 									"A only", EffA,
 									"B only", EffB,
+									"one of the two",
+										SWITCH (
+											TRUE (),
+											Claim = HeadingA, EffA,
+											Claim = HeadingB, EffB,
+											Claim = "lower", MIN ( EffA, EffB ),
+											MAX ( EffA, EffB )
+										),
 									MAX ( EffA, EffB )
 								)
 							VAR PairAC =
@@ -118,6 +128,14 @@ table list_triple_overlap
 									"cap, then add", EffA + EffC,
 									"A only", EffA,
 									"B only", EffC,
+									"one of the two",
+										SWITCH (
+											TRUE (),
+											Claim = HeadingA, EffA,
+											Claim = HeadingC, EffC,
+											Claim = "lower", MIN ( EffA, EffC ),
+											MAX ( EffA, EffC )
+										),
 									MAX ( EffA, EffC )
 								)
 							VAR PairBC =
@@ -127,15 +145,35 @@ table list_triple_overlap
 									"cap, then add", EffB + EffC,
 									"A only", EffB,
 									"B only", EffC,
+									"one of the two",
+										SWITCH (
+											TRUE (),
+											Claim = HeadingB, EffB,
+											Claim = HeadingC, EffC,
+											Claim = "lower", MIN ( EffB, EffC ),
+											MAX ( EffB, EffC )
+										),
 									MAX ( EffB, EffC )
 								)
 							VAR Charged = list_triple_overlap[charged]
 							VAR OneOf =
 								SWITCH (
 									list_triple_overlap[one_of],
-									"A B", MIN ( EffA, EffB ),
-									"A C", MIN ( EffA, EffC ),
-									"B C", MIN ( EffB, EffC ),
+									"A B",
+										IF (
+											Claim = HeadingA, EffB,
+											IF ( Claim = HeadingB, EffA, IF ( Claim = "lower", MAX ( EffA, EffB ), MIN ( EffA, EffB ) ) )
+										),
+									"A C",
+										IF (
+											Claim = HeadingA, EffC,
+											IF ( Claim = HeadingC, EffA, IF ( Claim = "lower", MAX ( EffA, EffC ), MIN ( EffA, EffC ) ) )
+										),
+									"B C",
+										IF (
+											Claim = HeadingB, EffC,
+											IF ( Claim = HeadingC, EffB, IF ( Claim = "lower", MAX ( EffB, EffC ), MIN ( EffB, EffC ) ) )
+										),
 									0
 								)
 							VAR All =

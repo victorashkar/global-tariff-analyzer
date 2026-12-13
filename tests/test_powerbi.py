@@ -35,6 +35,16 @@ PARTNERS = ("CAN", "MEX", "CHN")
 CLOSE = 0.01                              # points (percent): the issue's tolerance
 
 
+def stated_headings():
+    """The headings tableau_lists marks needs_statement: the lists given by a condition no code can show, which the
+    measures charge on the share chosen in 'Condition share' only."""
+    with open(EXPORTS / "tableau_lists.csv", newline="", encoding="utf-8") as handle:
+        return {r["heading"] for r in csv.DictReader(handle) if r["needs_statement"] == "true"}
+
+
+STATED = stated_headings()
+
+
 @pytest.fixture(scope="module")
 def model():
     return tmdl.read(DEFINITION)
@@ -85,7 +95,7 @@ def test_the_model_lists_every_table_and_parameter_it_defines(model):
     assert sorted(name for kind, name in model.refs if kind == "expression") == sorted(model.expressions)
     assert set(model.tables) == {"tableau_rates", "tableau_countries", "tableau_product_groups", "tableau_refreshes",
                                  "tableau_lists", "powerbi_dates", "scenario_list_coverage", "list_pair_overlap", "list_triple_overlap", "list_set_overlap", "list_set_rates", "Scenario duty",
-                                 "Compare from", "Column 1 rate", "tableau_usmca_claims", "usmca_claimed_share_recent"}
+                                 "Compare from", "Column 1 rate", "Condition share", "Claimed heading", "tableau_usmca_claims", "usmca_claimed_share_recent"}
     assert model.properties["model"].get("discourageImplicitMeasures") is True
 
 
@@ -360,20 +370,23 @@ class Rules:
         """IF ( kind = "total", MAX ( 0, points - Column1 ), points ): the points a rate adds above column 1."""
         return max(0.0, points - column_1) if kind == "total" else points
 
-    def duty_on(self, view, as_of, column_1=0.0):
-        """Sum of covered dollars times the points each row's rate adds above column 1, over the rows in force,
-        over the imports, on one as_of."""
+    def duty_on(self, view, as_of, column_1=0.0, share=1.0):
+        """Sum of covered dollars (times share on a row whose list needs a statement) times the points each row's
+        rate adds above column 1, over the rows in force, over the imports, on one as_of."""
         rows = [r for r in view if r["as_of"] == as_of]
         imports = sum(r["imports_usd"] for r in rows)
-        listed = sum(r["covered_usd"] * self.above_column_1(r["points"], r.get("rate_kind"), column_1)
+        listed = sum(r["covered_usd"] * (share if r.get("needs_statement") == "true" else 1)
+                     * self.above_column_1(r["points"], r.get("rate_kind"), column_1)
                      for r in rows if r["status"] == "in force")
         return listed / imports if rows and imports else None
 
-    def listed_duty(self, view, end=None, column_1=None):
-        """'Listed duty (points)', with the column 1 rate chosen in 'Column 1 rate' (column_1_rate: 0 when none)."""
+    def listed_duty(self, view, end=None, column_1=None, share=None):
+        """'Listed duty (points)', with the column 1 rate chosen in 'Column 1 rate' (column_1_rate: 0 when none) and
+        the share of 'Condition share' (condition_share: 100 when none)."""
         if not self.one(view, "heading"):
             return None
-        return self.duty_on(view, self.coverage_date(end), self.column_1_rate(column_1))
+        return self.duty_on(view, self.coverage_date(end), self.column_1_rate(column_1),
+                            self.condition_share(share) / 100)
 
     def refresh_dates(self):
         return sorted(r["refreshed_on"] for r in self.refreshes)
@@ -436,12 +449,34 @@ class Rules:
         """'Column 1 rate (%)' = SELECTEDVALUE ( 'Column 1 rate'[Column 1 rate], 0 )."""
         return 0 if chosen is None else chosen
 
-    def duty_two_lists(self, view, end=None, picked=None, column_1=None):
+    @staticmethod
+    def condition_share(chosen=None):
+        """'Condition share (%)' = SELECTEDVALUE ( 'Condition share'[Condition share], 100 )."""
+        return 100 if chosen is None else chosen
+
+    @staticmethod
+    def heading_claimed(chosen=None):
+        """'Heading claimed' = SELECTEDVALUE ( 'Claimed heading'[Claimed heading], "higher" )."""
+        return "higher" if chosen is None else chosen
+
+    @staticmethod
+    def one_of(claim, x, y, eff_x, eff_y):
+        """The points of a 'one of the two' pair charged: SWITCH ( TRUE (), Claim = HeadingX, EffX, Claim = HeadingY,
+        EffY, Claim = "lower", MIN, MAX )."""
+        if claim == x:
+            return eff_x
+        if claim == y:
+            return eff_y
+        return min(eff_x, eff_y) if claim == "lower" else max(eff_x, eff_y)
+
+    def duty_two_lists(self, view, end=None, picked=None, column_1=None, claim=None, share=None):
         """'Duty on two lists (points)': over the rows of one pair on the overlap date, each side at the points its
         partner's own rate adds above column 1 (EffA, EffB: MAX(0, points - column 1) for a rate of kind "total",
         else the points; A's is MAX(0, cap - column 1) on a row with cap_points), A only at EffA, B only at EffB, and
         both by on_both (SWITCH: 'both add' and 'cap, then add' EffA + EffB, 'A only' EffA, 'B only' EffB, else the
-        larger), summed, over the dollars on either list, with the column 1 rate of 'Column 1 rate'."""
+        larger; 'one of the two' the heading claimed), summed, over the dollars on either list, with the column 1 rate of
+        'Column 1 rate'. A list of STATED charges the share of 'Condition share' (MetA, MetB): A only at EffA * MetA,
+        B only at EffB * MetB, both at MetA * MetB * Both + (1 - MetA) * EffB + (1 - MetB) * EffA."""
         if picked is not None and len(set(picked)) == 2:
             a, b = sorted(set(picked))
             view = [r for r in view if (r["heading_a"], r["heading_b"]) == (a, b)]
@@ -451,7 +486,10 @@ class Rules:
         union = sum(r["union_usd"] for r in rows)
         if not rows or not union:
             return None
-        column_1 = self.column_1_rate(column_1)
+        column_1, claim = self.column_1_rate(column_1), self.heading_claimed(claim)
+        share = self.condition_share(share) / 100
+        a, b = rows[0]["heading_a"], rows[0]["heading_b"]
+        met_a, met_b = (share if a in STATED else 1), (share if b in STATED else 1)
         total = 0.0
         for r in rows:
             if r.get("cap_points") is not None:
@@ -459,9 +497,10 @@ class Rules:
             else:
                 eff_a = self.above_column_1(r["points_a"], r.get("rate_kind_a"), column_1)
             eff_b = self.above_column_1(r["points_b"], r.get("rate_kind_b"), column_1)
-            both = {"both add": eff_a + eff_b, "cap, then add": eff_a + eff_b, "A only": eff_a,
-                    "B only": eff_b}.get(r.get("on_both"), max(eff_a, eff_b))
-            total += r["a_only_usd"] * eff_a + r["b_only_usd"] * eff_b + r["both_usd"] * both
+            both = {"both add": eff_a + eff_b, "cap, then add": eff_a + eff_b, "A only": eff_a, "B only": eff_b,
+                    "one of the two": self.one_of(claim, a, b, eff_a, eff_b)}.get(r.get("on_both"), max(eff_a, eff_b))
+            total += (r["a_only_usd"] * eff_a * met_a + r["b_only_usd"] * eff_b * met_b
+                      + r["both_usd"] * (met_a * met_b * both + (1 - met_a) * eff_b + (1 - met_b) * eff_a))
         return total / union
 
     # tableau_rates and tableau_refreshes
@@ -506,28 +545,32 @@ class TripleRules:
         imports = sum(r["imports_usd"] for r in rows or [])
         return sum(r["abc_usd"] for r in rows) / imports * 100 if rows and imports else None
 
-    def duty(self, view, end=None, picked=None, column_1=None):
+    def duty(self, view, end=None, picked=None, column_1=None, claim=None):
         """'Duty on three lists (points)': EffA, EffB and EffC as in 'Duty on two lists (points)'; each pair's part
-        by its rule (SWITCH on on_ab, on_ac, on_bc); the part on all three the charged sides' points added, less the
-        smaller of the one_of pair, or the largest of the three when 'not settled'; over the dollars on any."""
+        by its rule (SWITCH on on_ab, on_ac, on_bc; 'one of the two' the heading claimed); the part on all three the
+        charged sides' points added, less the one of the one_of pair not claimed (by default the smaller), or the
+        largest of the three when 'not settled'; over the dollars on any."""
         rows = self.chosen(view, end, picked)
         union = sum(r["union_usd"] for r in rows or [])
         if not rows or not union:
             return None
-        column_1 = Rules.column_1_rate(column_1)
+        column_1, claim = Rules.column_1_rate(column_1), Rules.heading_claimed(claim)
         total = 0.0
         for r in rows:
             eff = {x: Rules.above_column_1(r["points_" + x], r["rate_kind_" + x], column_1) for x in "abc"}
 
             def pair(x, y):
                 return {"both add": eff[x] + eff[y], "cap, then add": eff[x] + eff[y], "A only": eff[x],
-                        "B only": eff[y]}.get(r["on_" + x + y], max(eff[x], eff[y]))
+                        "B only": eff[y],
+                        "one of the two": Rules.one_of(claim, r["heading_" + x], r["heading_" + y], eff[x], eff[y])
+                        }.get(r["on_" + x + y], max(eff[x], eff[y]))
             if r["on_all_three"] == "not settled":
                 every = max(eff.values())
             else:
                 every = sum(eff[x.lower()] for x in "ABC" if x in r["charged"])
                 if r["one_of"]:
-                    every -= min(eff[x.lower()] for x in r["one_of"].split())
+                    x, y = (v.lower() for v in r["one_of"].split())
+                    every -= eff[x] + eff[y] - Rules.one_of(claim, r["heading_" + x], r["heading_" + y], eff[x], eff[y])
             paid = (eff["a"], eff["b"], eff["c"], pair("a", "b"), pair("a", "c"), pair("b", "c"), every)
             total += sum(r[part] * points for part, points in zip(self.PARTS, paid))
         return total / union
@@ -549,29 +592,58 @@ class SetRules:
     def set_date(self, end=None):
         return max((r["as_of"] for r in self.rows if end is None or r["as_of"] <= end), default=None)
 
-    def duty(self, view, picked, end=None, column_1=None):
+    @staticmethod
+    def points(lists, on_part, has_one_of, column_1, claim):
+        """Points: the charged lists' @eff added, less NotClaimed of the in_one_of pair ('lower': the larger; a claimed
+        heading of the pair: the other; else the smaller), or MAXX where on_part is 'not settled'."""
+        eff = [(Rules.above_column_1(x["points"], x["rate_kind"], column_1), x) for x in lists]
+        if on_part == "not settled":
+            return max(e for e, _ in eff)
+        points = sum(e for e, x in eff if x["charged"])
+        if has_one_of:
+            pair = [(e, x) for e, x in eff if x["in_one_of"]]
+            if claim == "lower":
+                points -= max(e for e, _ in pair)
+            elif any(x["heading"] == claim for _, x in pair):
+                points -= sum(e for e, x in pair if x["heading"] != claim)
+            else:
+                points -= min(e for e, _ in pair)
+        return points
+
+    def duty(self, view, picked, end=None, column_1=None, claim=None, share=None):
         """'Duty on chosen lists (points)': each part's lists (list_set_rates of its set, partner and mask) at the
-        points they add above column 1 (Effective, @eff); the charged ones added, less the smallest of the
-        mutually exclusive pair, or the largest where on_part is 'not settled'; dollars times points over the dollars
-        of every part."""
+        points they add above column 1 (Effective, @eff); the charged ones added, less the one of the mutually
+        exclusive pair not claimed, or the largest where on_part is 'not settled' (points). A part holding a list of
+        STATED (its bit: the heading's place in the set name, (SEARCH - 1) / 11) pays Met * Points + (1 - Met) *
+        RestPoints, Met the share of 'Condition share' and RestPoints those of the part without that bit (the
+        largest other list's when the mart has no such part, 0 when it is empty). Dollars times points over the
+        dollars of every part."""
         picked = sorted(set(picked))
         as_of, name = self.set_date(end), " ".join(picked)
         rows = [r for r in view if r["as_of"] == as_of and r["list_set"] == name]
         dollars = sum(r["part_usd"] for r in rows)
         if len(picked) < 2 or not dollars > 0:
             return None
-        column_1 = Rules.column_1_rate(column_1)
+        column_1, claim = Rules.column_1_rate(column_1), Rules.heading_claimed(claim)
+        share = Rules.condition_share(share) / 100
+        stated = min((h for h in picked if h in STATED), default=None)
+        bit = 2 ** (name.index(stated) // 11) if stated else 0
         total = 0.0
         for r in rows:
             lists = self.rates[as_of, name, r["partner"], r["mask"]]
-            eff = [(Rules.above_column_1(x["points"], x["rate_kind"], column_1), x) for x in lists]
-            if r["on_part"] == "not settled":
-                points = max(e for e, _ in eff)
-            else:
-                points = sum(e for e, x in eff if x["charged"])
-                if r["one_of"] != "":
-                    points -= min(e for e, x in eff if x["in_one_of"])
-            total += r["part_usd"] * points
+            points = self.points(lists, r["on_part"], r["one_of"] != "", column_1, claim)
+            met = share if bit and r["mask"] // bit % 2 == 1 else 1
+            rest_points = 0.0
+            rest = r["mask"] - (bit if met < 1 else 0)
+            if met != 1 and rest != 0:
+                rest_lists = self.rates.get((as_of, name, r["partner"], rest))
+                if not rest_lists:
+                    rest_points = max(Rules.above_column_1(x["points"], x["rate_kind"], column_1) for x in lists
+                                      if x["heading"] != stated)
+                else:
+                    rest_points = self.points(rest_lists, max(x["on_part"] for x in rest_lists),
+                                              any(x["in_one_of"] for x in rest_lists), column_1, claim)
+            total += r["part_usd"] * (met * points + (1 - met) * rest_points)
         return total / dollars
 
 
@@ -648,7 +720,8 @@ MEASURES = {
     "Listed duty change (points)": Rules.listed_duty_change, "Heading behind the change": Rules.heading_behind_the_change,
     "Scenario duty (points)": Rules.scenario_duty, "Scenario duty, trade-weighted (points)": Rules.scenario_trade_weighted,
     "Scenario duty on listed trade (USD)": Rules.scenario_usd, "Overlap date": Rules.overlap_date,
-    "Column 1 rate (%)": Rules.column_1_rate,
+    "Column 1 rate (%)": Rules.column_1_rate, "Condition share (%)": Rules.condition_share,
+    "Heading claimed": Rules.heading_claimed,
     "Overlap share of imports (%)": Rules.overlap_share, "Overlap share of list A (%)": Rules.overlap_share,
     "Duty on two lists (points)": Rules.duty_two_lists, "Three lists date": TripleRules.triple_date,
     "Share on all three lists (%)": TripleRules.all_three_share, "Duty on three lists (points)": TripleRules.duty,
@@ -830,7 +903,7 @@ def test_the_duty_on_three_lists_matches_the_app_for_every_set_and_group(triples
     rate of kind "total" (Japan's car parts, 9903.94.43) only above it."""
     dax = model.tables["list_triple_overlap"].measures["Duty on three lists (points)"]["expression"]
     assert "COUNTROWS ( Picked ) = 3" in dax and "MINX ( FILTER ( Picked, tableau_lists[heading] > HeadingA )" in dax
-    assert 'CONTAINSSTRING ( Charged, "A" )' in dax and '"A B", MIN ( EffA, EffB )' in dax
+    assert 'CONTAINSSTRING ( Charged, "A" )' in dax and 'Claim = "lower", MAX ( EffA, EffB ), MIN ( EffA, EffB )' in dax
     assert "list_triple_overlap[abc_usd] * All" in dax and "SUMX ( Rows, list_triple_overlap[union_usd] )" in dax
     compared = 0
     for iso3 in PARTNERS + ("JPN",):
@@ -879,10 +952,10 @@ def sets():
     return SetRules(read_csv(DATA / "history" / "list_set_overlap.csv"), read_csv(DATA / "history" / "list_set_rates.csv"))
 
 
-def app_set(store, iso3, headings):
+def app_set(store, iso3, headings, share=1.0):
     """The app's lists for a set of any size, as the country page takes them: the first heading's part, then the
-    pair, the triple, or the set of four or more."""
-    parts = [analysis.list_part(store, iso3, h) for h in headings]
+    pair, the triple, or the set of four or more; a list on a stated condition taken with share of its trade."""
+    parts = [analysis.list_part(store, iso3, h, stated=True, share=share) for h in headings]
     if len(parts) == 2:
         return parts, analysis.list_pair(store, iso3, *parts)
     if len(parts) == 3:
@@ -896,36 +969,39 @@ def test_the_duty_on_chosen_lists_matches_the_app_for_every_set_and_group(sets, 
     China, Japan or Germany, group by group, within 0.01 points. The lists are picked in another order than the
     app's, as a slicer does not keep one. Each group's old rate is the column 1 rate chosen, so that Japan's and the
     EU's car parts at 15% in all are charged only above it, as in the app. A set with a list taken on a stated
-    condition (the EU drones' cap, 9903.08.24) is left out: the app takes such a list alone."""
+    condition (the certified drones of note 43(d) with car parts) is compared with 40% of its trade meeting it, and
+    every set again with the lower heading claimed on a 'one of the two' pair."""
     dax = " ".join(model.tables["list_set_overlap"].measures["Duty on chosen lists (points)"]["expression"].split())
     assert 'CONCATENATEX ( Picked, tableau_lists[heading], " ", tableau_lists[heading], ASC )' in dax
     assert "FILTER ( ALL ( list_set_rates )," in dax and "MAXX ( Effective, [@eff] )" in dax
-    assert "MINX ( FILTER ( Effective, list_set_rates[in_one_of] ), [@eff] )" in dax
+    assert "VAR OneOf = FILTER ( Effective, list_set_rates[in_one_of] )" in dax and "MINX ( OneOf, [@eff] )" in dax
     assert "COUNTROWS ( Picked ) >= 2" in dax
-    compared, sizes = 0, set()
+    compared, sizes, stated_sets = 0, set(), 0
     for iso3 in PARTNERS + ("JPN", "DEU"):
         table = store.table("USA", iso3)
         rates = {row["group"]: analysis.usable_rate(row)[0] for row in table.products()} if table else {}
         names = sorted({r["list_set"] for r in sets.rows if r["partner"] == iso3})
         for name in names:
             headings = name.split()[::-1]
-            if any(store.list_part(iso3, h).get("statement") for h in headings):
-                continue               # the app takes a list on a stated condition alone (the EU drones' cap)
-            parts, lists = app_set(store, iso3, headings)
-            for group in lists["groups"]:
-                old = rates.get(group)
-                if old is None:
-                    continue
-                app = analysis.list_fields(parts[0], group, old, parts[1], lists)
-                if not app:
-                    continue
-                want = sum(share * rate * 100 for share, rate, _ in app["list_slices"]) / app["list_share"]
-                view = Rules.view(sets.rows, partner={iso3}, product_group={group})
-                got = sets.duty(view, picked=headings, column_1=old)
-                assert got == pytest.approx(want, abs=CLOSE), (iso3, name, group)
-                compared += 1
-                sizes.add(len(headings))
-    assert compared >= 300 and sizes == {2, 3, 4}
+            stated = any(store.list_part(iso3, h).get("statement") for h in headings)
+            share = 0.4 if stated else 1.0
+            parts, lists = app_set(store, iso3, headings, share)
+            for claim in ("higher", "lower"):
+                for group in lists["groups"]:
+                    old = rates.get(group)
+                    if old is None:
+                        continue
+                    app = analysis.list_fields(parts[0], group, old, parts[1], lists, claim)
+                    if not app:
+                        continue
+                    want = sum(part * rate * 100 for part, rate, _ in app["list_slices"]) / app["union_share"]
+                    view = Rules.view(sets.rows, partner={iso3}, product_group={group})
+                    got = sets.duty(view, picked=headings, column_1=old, claim=claim, share=share * 100)
+                    assert got == pytest.approx(want, abs=CLOSE), (iso3, name, group, claim)
+                    compared += 1
+                    sizes.add(len(headings))
+                    stated_sets += stated
+    assert compared >= 600 and sizes == {2, 3, 4} and stated_sets >= 4
 
 
 def test_chinas_metals_on_four_lists_worked_by_hand(sets):
@@ -1302,3 +1378,76 @@ def test_the_duty_on_chosen_lists_gives_the_two_list_measure_for_every_pair_and_
                     compared += 1
     assert compared > 100
     assert any(r["cap_heading"] == "9903.08.24" for r in sets.rows if r["partner"] == "DEU")
+
+
+# The What-if parameters 'Condition share' and 'Claimed heading' (issue 113) ----------------------------------------
+
+def test_the_condition_share_and_the_claimed_heading_are_what_if_parameters(model):
+    share = model.tables["Condition share"]
+    assert share.partitions["Condition share"]["source"] == "GENERATESERIES ( 0, 100, 1 )"
+    assert "extendedProperty ParameterMetadata" in share.columns["Condition share"]
+    assert share.measures["Condition share (%)"]["expression"] == "SELECTEDVALUE ( 'Condition share'[Condition share], 100 )"
+    claimed = model.tables["Claimed heading"]
+    source = " ".join(claimed.partitions["Claimed heading"]["source"].split())
+    assert 'DATATABLE ( "Claimed heading", STRING, { { "higher" }, { "lower" } } )' in source
+    assert 'SELECTCOLUMNS ( tableau_lists, "Claimed heading", tableau_lists[heading] )' in source
+    assert claimed.measures["Heading claimed"]["expression"] == \
+        'SELECTEDVALUE ( \'Claimed heading\'[Claimed heading], "higher" )'
+    for table, measure in (("scenario_list_coverage", "Listed duty (points)"),
+                           ("list_pair_overlap", "Duty on two lists (points)"),
+                           ("list_set_overlap", "Duty on chosen lists (points)")):
+        assert "[Condition share (%)] / 100" in model.tables[table].measures[measure]["expression"]
+    for table, measure in (("list_pair_overlap", "Duty on two lists (points)"),
+                           ("list_triple_overlap", "Duty on three lists (points)"),
+                           ("list_set_overlap", "Duty on chosen lists (points)")):
+        assert "VAR Claim = [Heading claimed]" in model.tables[table].measures[measure]["expression"]
+    assert STATED == {"9903.08.23", "9903.08.24", "9903.74.09", "9903.91.12", "9903.91.14"}
+
+
+def test_the_listed_duty_of_a_stated_list_follows_the_share_as_the_app_does(rules, store):
+    """The UK's certified drones (9903.08.23, + 10) and Germany's (9903.08.24, 15% in all) alone, at 0%, 40% and 100%
+    certified, group by group: 'Listed duty (points)' against the app's list share times its points. A list with no
+    condition is not moved by the share."""
+    compared = 0
+    for iso3, heading in (("GBR", "9903.08.23"), ("DEU", "9903.08.24")):
+        for percent in (0, 40, 100):
+            part = analysis.list_part(store, iso3, heading, stated=True, share=percent / 100)
+            for group in part["groups"]:
+                view = rules.view(rules.coverage, partner={iso3}, product_group={group}, heading={heading})
+                fields = analysis.list_fields(part, group, None)
+                app = fields["list_share"] * fields["list_points"] if fields else 0.0
+                assert rules.listed_duty(view, share=percent) == pytest.approx(app, abs=CLOSE), (iso3, percent, group)
+                compared += 1
+    assert compared == 2 * 3 * 16
+    # Germany's cars (9903.94.01, no condition) pay the same at any share.
+    view = rules.view(rules.coverage, partner={"DEU"}, product_group={"Transportation"}, heading={"9903.94.01"})
+    assert rules.listed_duty(view, share=0) == rules.listed_duty(view)
+
+
+def test_the_duty_on_two_lists_follows_the_drone_share_and_the_claimed_heading_as_the_app_does(rules, store):
+    """'Duty on two lists (points)' followed in Python against the app's slices (analysis.list_fields), group by
+    group, within 0.01 points: the certified drones with the car parts list for the UK and Germany at 0%, 40% and
+    100% certified (the pairs the mart holds, by Proclamation 11055), and passenger vehicles against trucks
+    (9903.74.01 and 9903.94.01, one of the two) for Japan and Germany under each claim. Each group's old rate is the
+    column 1 rate chosen, so that the EU's and Japan's 15% in all are charged only above it, as in the app."""
+    compared = 0
+    cases = [(iso3, (drone, "9903.94.05"), percent, "higher") for iso3, drone in (("GBR", "9903.08.23"),
+                                                                                  ("DEU", "9903.08.24"))
+             for percent in (0, 40, 100)]
+    cases += [(iso3, ("9903.74.01", "9903.94.01"), 100, claim) for iso3 in ("JPN", "DEU")
+              for claim in ("higher", "lower", "9903.74.01", "9903.94.01")]
+    for iso3, headings, percent, claim in cases:
+        rates = {row["group"]: analysis.usable_rate(row)[0] for row in store.table("USA", iso3).products()}
+        first, second = (analysis.list_part(store, iso3, h, stated=True, share=percent / 100) for h in headings)
+        pair = analysis.list_pair(store, iso3, first, second)
+        for group in pair["groups"]:
+            old = rates.get(group)
+            app = analysis.list_fields(first, group, old, second, pair, claim) if old is not None else {}
+            if not app or not app["union_share"]:
+                continue
+            want = sum(part * rate * 100 for part, rate, _ in app["list_slices"]) / app["union_share"]
+            view = rules.view(rules.overlap, partner={iso3}, product_group={group})
+            got = rules.duty_two_lists(view, picked=list(headings)[::-1], column_1=old, claim=claim, share=percent)
+            assert got == pytest.approx(want, abs=CLOSE), (iso3, headings, percent, claim, group)
+            compared += 1
+    assert compared == 2 * 3 * 6 + 2 * 4    # drone pairs: two partners, three shares, six groups; trucks: two x four claims

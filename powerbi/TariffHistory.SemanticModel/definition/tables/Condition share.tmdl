@@ -1,0 +1,25 @@
+/// The What-if parameter of the list measures: the share of the listed trade of a list given by a condition no code
+/// can show (needs_statement: the certified drones of note 43(d), certified truck parts 9903.74.09, intermodal chassis,
+/// ship-to-shore cranes) that meets it, from 0 to 100 percent in steps of 1, chosen with a slicer. The rest of that
+/// trade is charged as if off the list, by the other list picked, as the country page charges it.
+table 'Condition share'
+
+	/// The share chosen on the slicer, in percent; 100 (all of it, as before the parameter) when none or several are.
+	measure 'Condition share (%)' = SELECTEDVALUE ( 'Condition share'[Condition share], 100 )
+		formatString: 0
+		displayFolder: Coverage
+
+	column 'Condition share'
+		dataType: double
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: [Value]
+
+		extendedProperty ParameterMetadata =
+				{
+				  "version": 0
+				}
+
+	partition 'Condition share' = calculated
+		mode: import
+		source = GENERATESERIES ( 0, 100, 1 )
