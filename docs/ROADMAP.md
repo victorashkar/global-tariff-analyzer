@@ -35,8 +35,8 @@ its tests and its part of HOW_IT_WORKS.md.
   tariff does not depend on the other's; a model where it does needs general equilibrium.
 - Three lists at once; the certified drones of note 43(d) paired with other lists on the country page (the mart
   pairs them where a proclamation settles it, the scenario still takes them alone); a share for a list on a stated
-  condition instead of all or nothing;
-  the same parts on the diversion pages, and the partners' own headings for a list (Japan, the EU, Korea, the UK) at their own rate.
+  condition instead of all or nothing; the UK's cars within its quota (9903.94.31) at their own rate, once the quota
+  is stored; an importer's choice where a good on two lists pays "one of the two".
 - Passenger vehicles and wood products taken out of country-wide scenarios, when finer trade data allow it.
 
 ## 4. Event study
@@ -49,6 +49,14 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Partners' own list headings at their own rate (12 December 2026): the headings a list's note names as setting its duty
+for one partner (`stg_partner_list_rates`: 17 pairs of a list and a heading, 12 headings, 31 partners, such as
+9903.94.43, Japan's car parts at 15% in all) joined to `scenario_list_coverage` and `list_pair_overlap` on heading and
+partner, a dbt test holding one rate per heading and partner; the Tableau `lists` and Power BI `tableau_lists`
+dimension keyed on the list and the rate heading (48 rows) and the overlap measure charging each side its own rate;
+and the list parts and their stacking on the diversion pages. Japan's listed transport parts pay 12.60 points on the
+country page and lose $408.5 million on the diversion page ($1.31 billion at 25), worked by hand; the Power BI
+measure gives 1.07 points for the group, as the app.
 USMCA origin by Party-specific tariff items (12 December 2026): the table of Annex 4-B Section C read from the stored
 Chapter 4 PDF in pypdf's layout mode (140 items, 236 US lines, the row count tested against the stored text and three
 rows by hand), so a good whose US line an item lists takes the item's rule (Section A(c)) and a material is matched on

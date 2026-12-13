@@ -4,6 +4,11 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- A product list charges each partner the rate of its own heading where the list's note names one: Japan, the EU,
+  Korea and Taiwan pay 15% in all on cars and car parts (9903.94.41 to .67) instead of 25 points on top, the UK 10
+  points on wood products. The list marts, the Tableau `lists` and Power BI `tableau_lists` dimension (now keyed on
+  `rate_key`, 48 rows) and the overlap measure take these rates, and the diversion and every-origin pages take product
+  lists, cutting each group into the goods on the list and the rest.
 - The origin page applies the rule of a USMCA Party-specific tariff item to the good's US line: the table of Annex
   4-B Section C (140 items, 236 US lines) is read from the stored Chapter 4 PDF, so an electric fork-lift truck of
   8427.10.40 takes the rule of 8427.10.aa (which excepts 85.01 motors) instead of the rule of 8427.10, and a material is

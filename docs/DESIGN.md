@@ -51,8 +51,13 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    has one (each quoting its stored Federal Register document), else from the headings' "Except as provided in"
    clauses, the notes' "not subject to" lists and note 43's mutually exclusive headings (`A only`, `B only`,
    `one of the two`, `both add`, `cap, then add` for a cap that counts the column 1 rate applied before an addition, or
-   `not settled`); `customs/stacking.py` reads the same seed to apply such a cap on a shipment as a line of its own. The Tableau star and the
-   Power BI model take the lists as a dimension keyed on the heading, so one overlap measure serves any pair. The mart `usmca_claimed_share` gives, per WITS group, the share of Canada's and
+   `not settled`); `customs/stacking.py` reads the same seed to apply such a cap on a shipment as a line of its own. Both list marts charge each
+   partner its own rate on a list where a heading the list's note names sets one (`stg_partner_list_rates`: the 15%
+   in all of Japan, the EU, Korea and Taiwan on cars, car parts and wood products, the UK's 10 points on wood
+   products), and the diversion pages cut a group into the goods on the chosen lists and the rest, each a market with
+   every other origin at its own rate (`trade_shift.group_markets`, `every_origin`). The Tableau star and the
+   Power BI model take the lists as a dimension keyed on the list and the heading whose rate a partner pays
+   (`rate_key`), so a slicer on the heading picks a list and one overlap measure serves any pair. The mart `usmca_claimed_share` gives, per WITS group, the share of Canada's and
    Mexico's US imports entered free with a USMCA claim (Census, by code, program indicator and rate provision,
    read by `sources/census.py` from the monthly import files, one stored file per month from April 2025), on all
    trade, off the unconditional lists of US note 52 (`stg_note52_lists`, `int_note52_code_shares`) and off each
