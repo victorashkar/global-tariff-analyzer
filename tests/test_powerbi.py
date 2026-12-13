@@ -84,7 +84,7 @@ def test_the_model_lists_every_table_and_parameter_it_defines(model):
     assert sorted(name for kind, name in model.refs if kind == "table") == sorted(model.tables)
     assert sorted(name for kind, name in model.refs if kind == "expression") == sorted(model.expressions)
     assert set(model.tables) == {"tableau_rates", "tableau_countries", "tableau_product_groups", "tableau_refreshes",
-                                 "tableau_lists", "powerbi_dates", "scenario_list_coverage", "list_pair_overlap", "list_triple_overlap", "Scenario duty",
+                                 "tableau_lists", "powerbi_dates", "scenario_list_coverage", "list_pair_overlap", "list_triple_overlap", "list_set_overlap", "list_set_rates", "Scenario duty",
                                  "Compare from", "Column 1 rate", "tableau_usmca_claims", "usmca_claimed_share_recent"}
     assert model.properties["model"].get("discourageImplicitMeasures") is True
 
@@ -114,7 +114,7 @@ def test_a_measure_name_is_not_also_a_column_name(model):
 
 def test_each_imported_table_reads_a_csv_whose_header_is_its_columns_in_order(model):
     imported = [t for t in model.tables.values() if next(iter(t.partitions.values()))["kind"] == "m"]
-    assert len(imported) == 11
+    assert len(imported) == 13
     for table in imported:
         path = csv_file(table)
         assert path is not None and path.exists(), table.name
@@ -155,7 +155,7 @@ def test_every_relationship_is_many_to_one_on_a_key_dbt_tests_unique(model):
     models = dbt_models()
     files = {name: read_csv(csv_file(table)) for name, table in model.tables.items() if csv_file(table)}
     active = {}
-    assert len(model.relationships) == 17
+    assert len(model.relationships) == 19
     for name, relationship in model.relationships.items():
         many_table, many_column = relationship["fromColumn"].split(".")
         one_table, one_column = relationship["toColumn"].split(".")
@@ -281,6 +281,7 @@ def test_each_page_shows_what_the_issue_asks_for():
     assert ("coverage_matrix", "scenario_list_coverage", "Covered share (%)") in by_page["coverage"]
     assert ("overlap_matrix", "list_pair_overlap", "Overlap share of imports (%)") in by_page["coverage"]
     assert ("three_lists_card", "list_triple_overlap", "Duty on three lists (points)") in by_page["coverage"]
+    assert ("chosen_lists_card", "list_set_overlap", "Duty on chosen lists (points)") in by_page["coverage"]
     assert ("list_slicer", "tableau_lists", "what") in by_page["coverage"] and kinds["list_slicer"] == "slicer"
     assert ("refresh_slicer", "tableau_refreshes", "refreshed_on") in by_page["what_changed"]
     assert ("compare_slicer", "Compare from", "Compare from") in by_page["what_changed"]
@@ -532,6 +533,48 @@ class TripleRules:
         return total / union
 
 
+class SetRules:
+    """The list-set measures of list_set_overlap and list_set_rates as Python. picked: the headings picked on the list
+    slicer; the set is theirs in number order joined by spaces (CONCATENATEX ... ASC), BLANK with fewer than two."""
+
+    def __init__(self, parts, rates):
+        self.rows = [dict(r, as_of=day(r["as_of"]), mask=int(r["mask"]), part_usd=float(r["part_usd"]))
+                     for r in parts]
+        self.rates = {}
+        for r in rates:
+            key = (day(r["as_of"]), r["list_set"], r["partner"], int(r["mask"]))
+            self.rates.setdefault(key, []).append(dict(r, points=float(r["points"]), charged=r["charged"] == "true",
+                                                       in_one_of=r["in_one_of"] == "true"))
+
+    def set_date(self, end=None):
+        return max((r["as_of"] for r in self.rows if end is None or r["as_of"] <= end), default=None)
+
+    def duty(self, view, picked, end=None, column_1=None):
+        """'Duty on chosen lists (points)': each part's lists (list_set_rates of its set, partner and mask) at the
+        points they add above column 1 (Effective, @eff); the charged ones added, less the smallest of the
+        mutually exclusive pair, or the largest where on_part is 'not settled'; dollars times points over the dollars
+        of every part."""
+        picked = sorted(set(picked))
+        as_of, name = self.set_date(end), " ".join(picked)
+        rows = [r for r in view if r["as_of"] == as_of and r["list_set"] == name]
+        dollars = sum(r["part_usd"] for r in rows)
+        if len(picked) < 2 or not dollars > 0:
+            return None
+        column_1 = Rules.column_1_rate(column_1)
+        total = 0.0
+        for r in rows:
+            lists = self.rates[as_of, name, r["partner"], r["mask"]]
+            eff = [(Rules.above_column_1(x["points"], x["rate_kind"], column_1), x) for x in lists]
+            if r["on_part"] == "not settled":
+                points = max(e for e, _ in eff)
+            else:
+                points = sum(e for e, x in eff if x["charged"])
+                if r["one_of"] != "":
+                    points -= min(e for e, x in eff if x["in_one_of"])
+            total += r["part_usd"] * points
+        return total / dollars
+
+
 class ClaimsRules:
     """The USMCA claims measures as Python, on tableau_usmca_claims.csv and usmca_claimed_share_recent.csv. A view
     is the rows left by the filters in view (partner, group); the measures of the windows drop any filter on the
@@ -609,6 +652,7 @@ MEASURES = {
     "Overlap share of imports (%)": Rules.overlap_share, "Overlap share of list A (%)": Rules.overlap_share,
     "Duty on two lists (points)": Rules.duty_two_lists, "Three lists date": TripleRules.triple_date,
     "Share on all three lists (%)": TripleRules.all_three_share, "Duty on three lists (points)": TripleRules.duty,
+    "List set date": SetRules.set_date, "Duty on chosen lists (points)": SetRules.duty,
     "Overhang (points)": Rules.overhang, "Headings added": Rules.headings, "Headings ended": Rules.headings,
 }
 
@@ -828,6 +872,89 @@ def test_chinas_metals_on_metals_list_3_and_car_parts_worked_by_hand(triples):
         row["abc_usd"] / row["imports_usd"] * 100, abs=1e-9)
     # With not exactly three lists picked and several sets in view, the measures are BLANK.
     assert triples.duty(view, picked=["9903.82.02", "9903.94.05"]) is None
+
+
+@pytest.fixture(scope="module")
+def sets():
+    return SetRules(read_csv(DATA / "history" / "list_set_overlap.csv"), read_csv(DATA / "history" / "list_set_rates.csv"))
+
+
+def app_set(store, iso3, headings):
+    """The app's lists for a set of any size, as the country page takes them: the first heading's part, then the
+    pair, the triple, or the set of four or more."""
+    parts = [analysis.list_part(store, iso3, h) for h in headings]
+    if len(parts) == 2:
+        return parts, analysis.list_pair(store, iso3, *parts)
+    if len(parts) == 3:
+        return parts, analysis.list_triple(store, iso3, *parts)
+    return parts, analysis.list_set(store, iso3, parts)
+
+
+def test_the_duty_on_chosen_lists_matches_the_app_for_every_set_and_group(sets, store, model):
+    """'Duty on chosen lists (points)', followed in Python, against the app's slices (analysis.list_fields with the
+    pair, the triple or the set of four of the same lists) for every set in the mart that reaches Canada, Mexico,
+    China, Japan or Germany, group by group, within 0.01 points. The lists are picked in another order than the
+    app's, as a slicer does not keep one. Each group's old rate is the column 1 rate chosen, so that Japan's and the
+    EU's car parts at 15% in all are charged only above it, as in the app. A set with a list taken on a stated
+    condition (the EU drones' cap, 9903.08.24) is left out: the app takes such a list alone."""
+    dax = " ".join(model.tables["list_set_overlap"].measures["Duty on chosen lists (points)"]["expression"].split())
+    assert 'CONCATENATEX ( Picked, tableau_lists[heading], " ", tableau_lists[heading], ASC )' in dax
+    assert "FILTER ( ALL ( list_set_rates )," in dax and "MAXX ( Effective, [@eff] )" in dax
+    assert "MINX ( FILTER ( Effective, list_set_rates[in_one_of] ), [@eff] )" in dax
+    assert "COUNTROWS ( Picked ) >= 2" in dax
+    compared, sizes = 0, set()
+    for iso3 in PARTNERS + ("JPN", "DEU"):
+        table = store.table("USA", iso3)
+        rates = {row["group"]: analysis.usable_rate(row)[0] for row in table.products()} if table else {}
+        names = sorted({r["list_set"] for r in sets.rows if r["partner"] == iso3})
+        for name in names:
+            headings = name.split()[::-1]
+            if any(store.list_part(iso3, h).get("statement") for h in headings):
+                continue               # the app takes a list on a stated condition alone (the EU drones' cap)
+            parts, lists = app_set(store, iso3, headings)
+            for group in lists["groups"]:
+                old = rates.get(group)
+                if old is None:
+                    continue
+                app = analysis.list_fields(parts[0], group, old, parts[1], lists)
+                if not app:
+                    continue
+                want = sum(share * rate * 100 for share, rate, _ in app["list_slices"]) / app["list_share"]
+                view = Rules.view(sets.rows, partner={iso3}, product_group={group})
+                got = sets.duty(view, picked=headings, column_1=old)
+                assert got == pytest.approx(want, abs=CLOSE), (iso3, name, group)
+                compared += 1
+                sizes.add(len(headings))
+    assert compared >= 300 and sizes == {2, 3, 4}
+
+
+def test_chinas_metals_on_four_lists_worked_by_hand(sets):
+    """China, Metals, truck parts 9903.74.08 (+ 25), metals 9903.82.02 (+ 50), list 3 9903.88.03 (+ 25) and car parts
+    9903.94.05 (+ 25), column 1 at 0. In number order the bits are 1, 2, 4 and 8. Truck and car parts are not subject
+    to the metals duty (notes 38 and 33(f)) and are one of the two on a part on both (Proclamation 10984, clause (12)),
+    so each part pays:
+
+        1 T 25    2 M 50    4 L 25    8 C 25    3 T M 25 (M left out)    5 T L 50    6 M L 75    9 T C 25
+        10 M C 25    12 L C 50    7 T M L 50    11 T M C 25    13 T L C 50    14 M L C 50    15 all four 50
+
+    The parts' dollars come from the mart; the duty is dollars times points over the dollars in every part."""
+    points = {1: 25, 2: 50, 4: 25, 8: 25, 3: 25, 5: 50, 6: 75, 9: 25, 10: 25, 12: 50, 7: 50, 11: 25, 13: 50,
+              14: 50, 15: 50}
+    name = "9903.74.08 9903.82.02 9903.88.03 9903.94.05"
+    rows = [r for r in sets.rows if (r["partner"], r["product_group"], r["list_set"]) == ("CHN", "Metals", name)
+            and r["as_of"] == sets.set_date()]
+    assert rows and {r["mask"] for r in rows} <= set(points) and 15 in {r["mask"] for r in rows}
+    by_hand = sum(r["part_usd"] * points[r["mask"]] for r in rows) / sum(r["part_usd"] for r in rows)
+    view = Rules.view(sets.rows, partner={"CHN"}, product_group={"Metals"})
+    got = sets.duty(view, picked=["9903.94.05", "9903.88.03", "9903.82.02", "9903.74.08"])
+    assert got == pytest.approx(by_hand, abs=1e-9)
+    # List by list, each list's dollars at its own rate, the duty would count the goods on two or more lists again.
+    alone = {1: 25, 2: 50, 4: 25, 8: 25}
+    again = sum(r["part_usd"] * sum(p for bit, p in alone.items() if r["mask"] & bit) for r in rows)
+    assert again / sum(r["part_usd"] for r in rows) > got
+    # One list picked: BLANK; a set the mart does not hold: BLANK.
+    assert sets.duty(view, picked=["9903.94.05"]) is None
+    assert sets.duty(view, picked=["9903.94.05", "9903.91.03", "9903.82.02"]) is None
 
 
 def test_japans_car_parts_pay_their_own_rate_in_the_measures_as_in_the_app(rules, store, model):
@@ -1119,7 +1246,7 @@ def test_the_exported_files_are_the_ones_dbt_rebuilds(rebuilt):
     for path in EXPORTS.glob("*.csv"):
         assert (rebuilt / "powerbi" / path.name).read_bytes() == path.read_bytes(), path.name
     for name in ("scenario_list_coverage.csv", "list_pair_overlap.csv", "list_triple_overlap.csv",
-                 "usmca_claimed_share_recent.csv"):
+                 "list_set_overlap.csv", "list_set_rates.csv", "usmca_claimed_share_recent.csv"):
         assert (rebuilt / "history" / name).read_bytes() == (DATA / "history" / name).read_bytes(), name
 
 
@@ -1146,7 +1273,8 @@ def test_the_what_changed_page_offers_the_project_with_its_files(browser, client
     assert project <= names and "powerbi/TariffHistory.pbip" in names
     assert {"data/powerbi/tableau_rates.csv", "data/powerbi/powerbi_dates.csv",
             "data/history/scenario_list_coverage.csv", "data/history/list_pair_overlap.csv",
-            "data/history/list_triple_overlap.csv",
+            "data/history/list_triple_overlap.csv", "data/history/list_set_overlap.csv",
+            "data/history/list_set_rates.csv",
             "data/powerbi/tableau_usmca_claims.csv", "data/history/usmca_claimed_share_recent.csv"} <= names
     assert archive.read("data/powerbi/tableau_rates.csv") == (EXPORTS / "tableau_rates.csv").read_bytes()
     # Every file the model reads in CSV mode is in the download, where DataFolder will find it.
@@ -1154,3 +1282,23 @@ def test_the_what_changed_page_offers_the_project_with_its_files(browser, client
         if csv_file(table):
             assert csv_file(table).relative_to(ROOT).as_posix() in names, table.name
     assert client.get("/download/tariff_history_powerbi.zip").get_data() == response.get_data()
+
+
+def test_the_duty_on_chosen_lists_gives_the_two_list_measure_for_every_pair_and_column_1_rate(sets, rules):
+    """For two lists the measure must be 'Duty on two lists (points)' of the same pair, the EU drones' cap included
+    (9903.08.24, 15 in all with column 1, before car parts' 15 in all for Germany): for every pair of the set mart
+    that reaches Germany, Japan or China, group by group, at column 1 rates of 0, 2.5 and 20."""
+    compared = 0
+    for iso3 in ("DEU", "JPN", "CHN"):
+        for name in sorted({r["list_set"] for r in sets.rows if r["partner"] == iso3 and r["lists"] == "2"}):
+            a, b = name.split()
+            for group in sorted({r["product_group"] for r in sets.rows if r["partner"] == iso3 and r["list_set"] == name}):
+                for column_1 in (0.0, 2.5, 20.0):
+                    two = rules.duty_two_lists(rules.view(rules.overlap, partner={iso3}, product_group={group}),
+                                               picked=[b, a], column_1=column_1)
+                    got = sets.duty(Rules.view(sets.rows, partner={iso3}, product_group={group}), picked=[b, a],
+                                    column_1=column_1)
+                    assert got == pytest.approx(two, abs=CLOSE), (iso3, name, group, column_1)
+                    compared += 1
+    assert compared > 100
+    assert any(r["cap_heading"] == "9903.08.24" for r in sets.rows if r["partner"] == "DEU")
