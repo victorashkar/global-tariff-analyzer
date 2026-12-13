@@ -37,6 +37,8 @@ CHECKS = [
     ("/export/event-placebo.csv", None, "matched to each industry's own volatility,"),
     ("/markets", None, "Before signing: the 10 trading days before each action"),
     ("/export/event-tests.csv", None, "window,direction,industry,events,events_sharing_days"),
+    ("/markets?industries=49", None, "196 averages of the 49 industries are tested"),
+    ("/export/events.csv?industries=49", None, "Steel works"),
     ("/changes", None, "Chapter 99 headings</td><td>2026-12-01"),
     ("/export/changes.csv", None, "start_date,end_date,part,htsno,change,field")]
 
