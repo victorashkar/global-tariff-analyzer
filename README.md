@@ -263,6 +263,26 @@ hand: $1,675, not the $1,725 of charging each list on its own dollars. China's r
 springs on all three, paying car parts and list 3 (50 points, not 100); see
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 18. The country page takes a third list after two.
 
+**Four lists or more (`list_set_overlap`).** The leaf spring is on a fourth list too, the truck parts list. Rather
+than a mart per number of lists, `list_set_overlap` splits any set of lists into its exclusive parts (the goods on
+exactly those lists of the set and no other) by bitmask: in number order the lists get 1, 2, 4, 8, ..., a unit's part
+is the sum of the numbers of the lists naming it, and n lists have 2^n - 1 parts. A recursive CTE
+(`int_list_set_members`) finds every set of live lists that one unit is named by, and every smaller set of them, whose
+pairs `int_list_pair_rules` all settle; `int_list_set_parts` folds the pair rules over each part (a list another list
+of the part leaves out is not charged; the rest add, or one of a pair, or a cap first; the largest where a pair is not
+settled), and the mart `list_set_rates` gives each part's charged lists at the partner's own rate. On 2026-12-12:
+66 sets (43 of two lists, 19 of three, 4 of four, all four China's), 11,059 rows over 205 partners; no set of five
+qualifies, as the drone lists among the seven units on five lists are taken only on a stated condition. dbt tests
+hold the parts to the dollars on any list of the set, each part to at least 0, and the parts of every pair and triple
+to `list_pair_overlap` and `list_triple_overlap` within a cent. `tests/test_list_set_overlap.py` builds a five-code
+refresh with four lists and checks ten parts to the dollar and the duty by hand: $3,675 on China's trade, not the
+$6,375 of charging each list on its own dollars. China's real Metals on the four lists: $34,288,276 of leaf springs on
+all four (part 15, 50 points), 45.46 points over the $16,425,452,080.81 on any of them. The PySpark job
+`tariffatlas/spark/list_sets.py` writes the same split from the inputs each build exports to `data/list_sets/`, into
+`data/list_sets/parts.csv`: the same 11,059 keys, rules and points as dbt, and dollars equal to the cent (246 of
+33,177 figures one cent apart, the same products added in another order). The country page takes "And list 4" and
+more after three lists, offering only lists that make a stored set, and shows each part with what a good in it pays.
+
 **How much of Canada's and Mexico's trade entered free under USMCA (`usmca_claimed_share`).** Their country-wide
 duties (9903.05.29 and 9903.05.55) do not apply to goods "entered free of duty under" USMCA (US note 52(g) and (h)),
 a condition no HTS code settles. The US Census Bureau records, for each import line, the special program the
@@ -373,15 +393,18 @@ partner pays on it, the 31 lists' own and 17 partners' own headings, keyed on `r
 status, number of codes, the note's condition and the headings its goods are not subject to). The overhang uses the same dbt macro as the mart
 `binding_overhang`, and a dbt test holds the fact's latest date to that mart. A fourth fact, `list_triples`, holds the
 mart `list_triple_overlap` of the build (1,616 rows: the seven parts of each set of three lists by partner and group,
-and what a good on all three pays). `data/tableau/tariff_history.twb`,
-kept in the repository, joins each fact to its dimensions (four data sources) and has six sheets: overhang by
+and what a good on all three pays), and a fifth, `list_sets`, the mart `list_set_overlap` (11,059 rows: each exclusive
+part of each set of lists by partner and group, with the rule it pays). `data/tableau/tariff_history.twb`,
+kept in the repository, joins each fact to its dimensions (five data sources) and has seven sheets: overhang by
 country and group, applied against bound over time, headings added or ended per refresh, the share of each
 partner's imports on each product list in force, Canada's and Mexico's USMCA claimed share by month (summed
 claimed dollars over summed imports, whole trade), and the share of each partner's imports on all three lists of
-each set of three, by set and country (dollars on all three over dollars imported). The What changed page links to both files.
+each set of three, by set and country (dollars on all three over dollars imported), and the dollars in each exclusive
+part of a set of lists, by set and country. The What changed page links to both files.
 `tests/test_tableau.py` reads the extract back with the Hyper API and checks its row counts against
 `data/history/*.csv`, that every row of every fact joins to its dimensions, that the three-list fact read back is the
-mart's newest date row for row with its seven parts adding up to its dollars on any of the three, that the `lists` dimension read back
+mart's newest date row for row with its seven parts adding up to its dollars on any of the three, that the list-set fact is the mart's
+newest date with its parts adding up to its dollars on any list of the set, that the `lists` dimension read back
 holds each of the 31 lists with its code count, condition and stated condition as stored, that the monthly
 claims add up to the stored Census months (Canada 84.4% in December 2025 and 69.4% in October 2026) and to the
 windows kept in `data/history/usmca_claimed_share_recent.csv`, two overhangs worked by hand (Mexico's
@@ -397,13 +420,13 @@ figures. `powerbi/TariffHistory.pbip` is a Power BI Project saved as text: the s
 (`tableau_usmca_claims`: the code-level rows of `usmca_claims_monthly` added up by month, partner, scope and product
 group, since a code has no product group key to relate on), a date table (the dbt model `powerbi_dates`, every
 day from the first month of claims, April 2025, to the last refresh), the marts `scenario_list_coverage`,
-`list_pair_overlap`, `list_triple_overlap` and `usmca_claimed_share_recent`, a What-if table
+`list_pair_overlap`, `list_triple_overlap`, `list_set_overlap`, `list_set_rates` and `usmca_claimed_share_recent`, a What-if table
 for a scenario duty (0 to 100 points), a What-if table for a good's column 1 rate (0 to 30 percent in steps of 0.01,
-which a rate in all, such as Japan's 15% on car parts, and a cap need) and a table to pick the earlier of two refresh dates. Seventeen relationships, each
+which a rate in all, such as Japan's 15% on car parts, and a cap need) and a table to pick the earlier of two refresh dates. Nineteen relationships, each
 many to one onto a key dbt tests unique: country (by reporter; the partner link is inactive), product group, refresh
-and date to the fact, country and group to the three list marts, the list dimension (key `rate_key`, the list and the heading whose rate a partner pays) to
+and date to the fact, country and group to the three list marts and to `list_set_overlap`, the list dimension (key `rate_key`, the list and the heading whose rate a partner pays) to
 `scenario_list_coverage`, country, group and date (on the month's first day) to the claims, and country and group to
-`usmca_claimed_share_recent` (dbt `relationships` tests hold each of the new keys). Twenty-nine DAX measures, among them: `Covered share
+`usmca_claimed_share_recent` (dbt `relationships` tests hold each of the new keys). Thirty-one DAX measures, among them: `Covered share
 (%)`, dollars on the list over dollars imported (never an average of shares); `Overhang (points)`, bound minus
 applied, blank where the mart's binding flag is not "fully bound"; `Listed duty change (points)` and `Heading behind
 the change`, between two refresh dates; `Overlap share of imports (%)` for two lists at once, which reads the pair
@@ -416,7 +439,10 @@ other list's points on both (a test works Germany's machinery at a column 1 rate
 car part at the EU's 15% in all; 25.08 when it paid 25 on top); `Duty on three lists (points)`, the same for three
 lists picked on the list slicer (the middle heading found as the smallest above the lowest), each of the seven parts at
 the rule of the lists it is on and the part on all three at the headings charged (China's Metals on the metals list,
-list 3 and car parts: 45.46 points at a column 1 rate of 0, 45.63 if each list were charged on its own); `Listed duty (points)`, which also takes a rate in all
+list 3 and car parts: 45.46 points at a column 1 rate of 0, 45.63 if each list were charged on its own); `Duty on
+chosen lists (points)`, the same for any number of lists picked on the list slicer: it joins their headings in
+number order into the set's name and charges each part its folded rule from `list_set_rates` (the sum of the charged
+lists above column 1, less the smaller of a one-of-two pair, or the largest where a pair is not settled); `Listed duty (points)`, which also takes a rate in all
 with the column 1 rate chosen (Japan's car parts in Transportation at 2.40: 1.07 points, 2.13 at 25); and the What-if
 measures; and the USMCA claimed share by window, `Claimed share, latest 12 months (%)`, `Claimed share, all months
 (%)` and `Claimed share, weighted (%)` (each month's dollars times 0.5 ^ (months before the latest / 6)), which ignore
@@ -437,7 +463,9 @@ the CSV files and holds it to the app's figures for Canada, Mexico and China by 
 rows, 9 overhangs; Mexico's metals under 9903.82.02 worked by hand: 57.99%, 29.00 points; China's truck parts and
 metals picked on the list slicer in either order; the duty on three lists for 255 sets and groups of Canada,
 Mexico, China and Japan, the three picked in any order, with China's Metals on the metals list, list 3 and car parts
-worked by hand), checks that the list dimension and its relationship sit on a
+worked by hand; the duty on chosen lists in 866 comparisons of a set and group of Canada, Mexico, China, Japan and
+Germany, sets of two, three and four lists, with China's Metals on the four lists worked by hand, and equal to the
+two-list measure for every pair reaching Germany, Japan or China at column 1 rates of 0, 2.5 and 20), checks that the list dimension and its relationship sit on a
 dbt-tested unique key, follows each claims measure's rule on `tableau_usmca_claims.csv` to the mart's share for
 Canada and Mexico, by group and over all groups, for each window and for the scopes `note52` and `all`, within 0.01
 points (Canada off note 52's lists: 71.38% over the latest 12 months, 72.78% over all 19, 70.05% weighted; Mexico
@@ -502,7 +530,7 @@ The setup is two images. The app image runs `python -m tariffatlas` as a user th
 not root, with the pinned `requirements.txt` and a read-only copy of `data/`. The Airflow image adds
 `airflow/requirements.txt`, `warehouse/requirements.txt`, `spark/requirements.txt` and a Java 17 runtime, and runs
 `airflow standalone` with `airflow/dags` mounted, so after the fetch tasks, `merge`, `manifest` and `history`, the
-DAG's `shares` task runs the four Spark jobs (covered shares, ordinary rates, unit values by code and by subheading) and `report` checks the
+DAG's `shares` task runs the five Spark jobs (covered shares, ordinary rates, unit values by code and by subheading, list sets) and `report` checks the
 totals. `data/` is mounted from the
 repository, so the results land where git sees them. Every Comtrade answer goes to a named volume
 (`comtrade-cache`); a container that stops mid-run loses nothing it got, and the next run asks only for the
@@ -686,17 +714,21 @@ Brazil, China, Canada), read 34 real Census
 lines, and work barrels, liters to barrels, dozen pairs, items to gross, a rate of two amounts, the scenario
 tolerance and the density, strength and content reasons on a small schedule ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 17).
 
-**The four jobs as a Databricks job (`databricks.yml`, `resources/trade_by_code_job.yml`).** Each job takes
+**The five jobs as a Databricks job (`databricks.yml`, `resources/trade_by_code_job.yml`).** Each job takes
 `--base`, a folder laid out like `data/`, so the same code reads and writes the same CSVs on another file system.
-The Databricks asset bundle defines one job of four tasks in order (covered_shares, ordinary_rates, unit_values,
-unit_values_hts8, which also reads `census/imports_hts10_units.csv` under the base path)
+The Databricks asset bundle defines one job of five tasks (covered_shares, ordinary_rates, unit_values,
+unit_values_hts8, which also reads `census/imports_hts10_units.csv` under the base path, and list_sets, which waits
+only for covered_shares and reads `list_sets/` under the base path)
 on one job cluster (Databricks Runtime 17.3, Spark 4), each task a file of `spark/jobs/` that takes the cluster's
 Spark session and passes `--base` pointing at a Unity Catalog volume (`/Volumes/main/tariffatlas/data` by default).
 The app has no Databricks code path; locally the jobs still run in Spark's local mode. What was run here: tests
 parse the bundle and check the tasks, their order and that each entry point exists and calls its job, and run
 `spark/jobs/unit_values.py` and `spark/jobs/unit_values_hts8.py` as plain scripts in local mode on a copy of the
 data, which write the committed `unit_values.csv`, `unit_values_hts8.csv` and `ordinary_rates.csv` again byte for
-byte. The bundle was written for the Databricks CLI (`databricks bundle validate`,
+byte; and run `spark/jobs/list_sets.py` the same way, whose parts are held to the dbt mart's on all 11,059 keys
+within a cent. The list_sets task, its dependency on covered_shares and its Terraform twin were written for this
+project and checked only by these tests, `terraform validate` and `terraform test` (a plan with mock providers); they
+have never run on Databricks. The bundle was written for the Databricks CLI (`databricks bundle validate`,
 `databricks bundle deploy`) but has never been validated by that CLI, deployed or run against a Databricks
 workspace, since none was used for this project. The job takes the partner list as a job parameter, `partners` (a
 comma list of ISO codes, the same as the DAG's `TRADE_PARTNERS`; empty for every file), which each task passes on as
@@ -728,7 +760,7 @@ time. `infra/` is Terraform with two providers at exact versions (`Snowflake-Lab
 | Role `LOADER` | usage on the warehouse, database and `RAW`, create table in `RAW`, read and write on the stage, insert and select on `RAW.CENSUS_MONTHLY` and `RAW.CENSUS_HTS10` and their file formats | `load_stored_files`, `load_census_months`, `load_census_hts10` |
 | Role `TRANSFORMER` | the same usage, select on the tables of `RAW` (and by name on `RAW.CENSUS_MONTHLY` and `RAW.CENSUS_HTS10`, so the grants do not depend on the order objects are created in), read on the stage, create table and view in `STAGING` and `MARTS` | dbt (the profile's default role); the incremental model needs nothing more, since it merges into its own table in `MARTS` |
 | Role `READER` | usage on the warehouse, database and `MARTS`, select on its tables and views (now and future) | Tableau and Power BI |
-| Databricks job | `tariffatlas trade by code`: the bundle's four tasks in order on one job cluster of `databricks_num_workers` workers (1) of `databricks_node_type_id` (`m5d.large`), Runtime 17.3, checked out from this repository | the same job as `databricks.yml`, for a team that keeps jobs in Terraform; use one or the other |
+| Databricks job | `tariffatlas trade by code`: the bundle's five tasks on one job cluster of `databricks_num_workers` workers (1) of `databricks_node_type_id` (`m5d.large`), Runtime 17.3, checked out from this repository | the same job as `databricks.yml`, for a team that keeps jobs in Terraform; use one or the other |
 
 No credential is in the configuration: each provider reads its own environment variables (`SNOWFLAKE_*` with
 `SNOWFLAKE_ROLE=ACCOUNTADMIN`, since only that role may create a resource monitor; `DATABRICKS_HOST` and
@@ -861,9 +893,9 @@ under Results.
 | `tariff_book.py`, `sql/` | chapters 1 to 97, the exemption lists of notes 50 and 52, US imports by code, the AD/CVD orders with their scope's HTS numbers and the deposit rate of each company and notice (the newest per company by a window query), and the USMCA rules of origin with their ways to qualify, codes and de minimis exceptions, in an in-memory SQLite database; schema and every query are plain `.sql` files |
 | `impact.py` | price, quantity, duty and cost formulas; simulation; sensitivity |
 | `analysis.py` | a country's scenario and the US industries it touches |
-| `spark/covered_shares.py`, `spark/ordinary_rates.py`, `spark/unit_values.py`, `spark/unit_values_hts8.py` | the PySpark jobs that write each partner's covered share, the simple and trade-weighted ordinary rate of its own goods by product group, and the ad valorem equivalents of its rates per unit from each 6-digit code's and each 8-digit subheading's unit value; each takes `--base` |
+| `spark/covered_shares.py`, `spark/ordinary_rates.py`, `spark/unit_values.py`, `spark/unit_values_hts8.py`, `spark/list_sets.py` | the PySpark jobs that write each partner's covered share, the simple and trade-weighted ordinary rate of its own goods by product group, and the ad valorem equivalents of its rates per unit from each 6-digit code's and each 8-digit subheading's unit value, and the exclusive parts of every set of lists by bitmask; each takes `--base` |
 | `unit_rates.py` | the parts of a rate per unit (amount per kg, item, dozen or liter and a percentage) and which Comtrade unit may measure each |
-| `../databricks.yml`, `../resources/`, `../spark/jobs/` | the Databricks asset bundle: the four jobs as one job of four tasks on a job cluster (never deployed) |
+| `../databricks.yml`, `../resources/`, `../spark/jobs/` | the Databricks asset bundle: the five jobs as one job of five tasks on a job cluster (never deployed) |
 | `../infra/` | Terraform: the Snowflake database, schemas, warehouse, resource monitor, stage and roles, and the Databricks job (validated, never applied) |
 | `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, the SharePoint library of kept versions (`sharepoint.py`), regional value content, the USMCA tariff shift with de minimis, Party-specific items and accumulation, its Excel workbook (`origin_workbook.py`), which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |

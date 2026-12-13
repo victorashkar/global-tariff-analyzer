@@ -4,6 +4,12 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The country page takes a fourth product list and more ("And list 4", offering only lists that make a stored set).
+  Each group is cut into the exclusive parts of the lists chosen (the goods on exactly those lists), each part paying
+  the rule of its lists, and a table shows the parts. China's Metals on truck parts, metals, list 3 and car parts pay
+  45.46 points of the listed trade, not 46.63 list by list. The analysis CSV has the further lists' headings and the
+  share and points on all lists. The Tableau extract has a fifth fact of the parts, and the Power BI model the measure
+  "Duty on chosen lists (points)".
 - Passenger vehicles and wood products are taken out of the country-wide scenarios. They pay their own section 232
   heading, and the country-wide headings leave them out (9903.05.90). The country page charged Japan's country-wide
   duty on all of its transport equipment; it is now charged on the 22.1% off the car list, from Census's 2025 lines by

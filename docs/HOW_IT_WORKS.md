@@ -2104,11 +2104,11 @@ column "Scenario starts from", which average it used and why.
 Census values are customs values; lines with value but no quantity (Census estimates low-value shipments without
 one) are left out of the unit value.
 
-**Running it on Databricks.** The four Spark jobs (covered shares, ordinary rates, unit values by code, unit values
-by subheading) each take `--base`, a folder laid out like `data/`; locally it is `data/` and
-`python -m tariffatlas.spark` runs the four in one Spark session in local mode. `databricks.yml` and
-`resources/trade_by_code_job.yml` are a Databricks asset bundle: one job of four tasks in that order on one job
-cluster, each a small file of `spark/jobs/` that takes the
+**Running it on Databricks.** The five Spark jobs (covered shares, ordinary rates, unit values by code, unit values
+by subheading, and the exclusive parts of each set of lists of section 18) each take `--base`, a folder laid out like `data/`; locally it is `data/` and
+`python -m tariffatlas.spark` runs the five in one Spark session in local mode. `databricks.yml` and
+`resources/trade_by_code_job.yml` are a Databricks asset bundle: one job of five tasks on one job
+cluster (the list sets wait only for the covered shares), each a small file of `spark/jobs/` that takes the
 cluster's Spark session and points `--base` at a Unity Catalog volume. The bundle was written and is checked by
 tests (its tasks, their order, that each entry point exists and runs in local mode), but it has never been deployed
 to a Databricks workspace.
@@ -2434,7 +2434,7 @@ uses, may read that room and build tables in the next two (`STAGING` for cleaned
 tables). `READER`, the key Tableau and Power BI use, may only look at `MARTS`: it can select and nothing else. The
 warehouse is the smallest size (XSMALL, 1 credit per hour of running), switches itself off after 60 idle seconds, and a
 "resource monitor" switches it off for the rest of the month once 10 credits are used, so a forgotten query cannot run
-up a bill. The same file sets up the Databricks job: the four Spark steps in order on a small cluster (one worker by
+up a bill. The same file sets up the Databricks job: the five Spark steps in order on a small cluster (one worker by
 default; a variable changes it).
 
 A test reads the Terraform files and compares them with the dbt project: the rooms must be dbt's layers, the key and
@@ -2665,6 +2665,122 @@ Canada and Mexico the USMCA claims are then read off the first two lists, the ne
 Tableau extract carries the mart as a fourth fact with a sheet of the share on all three by set and country, and the
 Power BI measure "Duty on three lists (points)" charges the seven parts the same way for the three lists picked on the
 list slicer; a test follows it in Python to the app's figures within 0.01 points.
+
+### Four lists or more: exclusive parts, written as bitmasks
+
+The same Chinese leaf spring (7320.10) is on a fourth list too: the truck parts list (9903.74.08, 25 points). A good
+on four lists cannot be priced by a mart of pairs or of triples, and writing a fifth mart for four lists, with fifteen
+columns and its own adding and taking away, would only move the problem to five.
+
+**Exclusive parts.** Draw the lists as circles again. Every region of the drawing is an *exclusive part*: the goods
+on exactly those lists and on no other list of the set. Give each list a number that doubles, 1, 2, 4, 8, ..., and
+name each region by adding up the numbers of the lists it is inside. With three lists:
+
+    three circles: metals (1), list 3 (2), car parts (4)
+
+    region 1  metals only                 region 3  metals and list 3        (1 + 2)
+    region 2  list 3 only                 region 5  metals and car parts     (1 + 4)
+    region 4  car parts only              region 6  list 3 and car parts     (2 + 4)
+                                          region 7  all three                (1 + 2 + 4)
+
+Region 3 is "on metals and list 3, not car parts" (1 + 2), region 6 "on list 3 and car parts, not metals" (2 + 4), and
+region 7 is on all three (1 + 2 + 4). Each number from 1 to 7 is one region and each region one number, because a
+number has only one way to be written as a sum of different powers of two. A fourth list gets the number 8 and cuts
+every region in two (with or without truck parts): regions 1 to 15. Five lists give 31. In general n lists give
+2^n - 1 regions (and the goods on none, outside them all). The number is called a bitmask: written in binary, each
+digit says whether the good is on one list (15 is 1111, on all four; 9 is 1001, on lists 1 and 4).
+
+**Why this makes any number of lists the same job.** The three-list mart found its seven parts by adding and taking
+away overlaps (A only = A - AB - AC + ABC); with four lists that rule has fifteen lines, with five thirty-one. The
+bitmask does not need it. For each unit of trade (a 10-digit line, a subheading or a code, with its weight in its
+6-digit code, as for one list) the mart adds up the numbers of the lists that name it, and that sum *is* the part the
+unit belongs to. Then it adds up dollars by part. Every unit lands in exactly one part, so the parts add up to the
+trade on any list of the set, and a dbt test checks that they do.
+
+**What a good in a part pays** is folded from the pair rules, as for three lists: a list that another list of the part
+leaves out is not charged (car parts and truck parts are both "not subject to" the metals duty); the lists left add,
+or one of a mutually exclusive pair is charged (truck parts against car parts, Proclamation 10984, clause (12)), or a
+cap comes first and the others on top. Where any pair of the part is not settled, the part takes the largest rate.
+
+**By hand, five codes** (`tests/test_list_set_overlap.py` builds exactly this with dbt). Four lists in number order:
+truck parts T (bit 1, 25 points), metals M (bit 2, 50), list 3 L (bit 4, 25), car parts C (bit 8, 25). China sells
+$1,000 of 7208.10, $800 of 7326.90, $5,000 of 8708.99, $2,000 of 8708.30 and $600 of 4011.10. Each line's part is the
+sum of the bits of the lists naming it:
+
+| Line | Lists | Part | Weight in its code | Dollars |
+|---|---|---|---|---|
+| 7208.10.15 | M L | 2 + 4 = 6 | 1/2 of $1,000 | 500 |
+| 7208.10.30 | M | 2 | 1/2 of $1,000 | 500 |
+| 7326.90.10 | L | 4 | 1/2 of $800 | 400 |
+| 7326.90.86.10 | M L C | 14 | 1/8 of $800 | 100 |
+| 7326.90.86.30 and .90 | M L | 6 | 2/8 of $800 | 200 |
+| 7326.90.86.88 | T M L C | 15 | 1/8 of $800 | 100 |
+| 8708.99.68 | T M C | 11 | 1/2 of $5,000 | 2,500 |
+| 8708.99.81 | T L C | 13 | 1/2 of $5,000 | 2,500 |
+| 8708.30.10 | T L | 5 | 1/2 of $2,000 | 1,000 |
+| 8708.30.50 | T | 1 | 1/2 of $2,000 | 1,000 |
+| 4011.10.10 | T C | 9 | 1/2 of $600 | 300 |
+
+Ten of the fifteen parts have trade. What each pays, with column 1 at zero:
+
+    part 1 T 25, 2 M 50, 4 L 25, 5 T L 25 + 25 = 50, 6 M L 50 + 25 = 75, 9 T C one of the two = 25,
+    part 11 T M C: metals left out, T and C one of the two = 25
+    part 13 T L C: T and C one of the two, L on top = 50
+    part 14 M L C: metals left out by car parts, L and C add = 50
+    part 15 all four: metals left out, T and C one of the two, L on top = 50
+
+    Metals          $500 x 50% + $400 x 25% + $700 x 75% + $100 x 50% + $100 x 50%   =   $975
+    Transportation  $1,000 x 25% + $1,000 x 50% + $2,500 x 25% + $2,500 x 50%        = $2,625
+    Plastic/Rubber  $300 x 25%                                                       =    $75
+                                                                                       ------
+                                                                                       $3,675
+
+Charging each list on its own dollars would give T $7,400 x 25% + M $3,900 x 50% + L $4,800 x 25% + C $5,500 x 25% =
+$6,375: the goods on several lists counted again, and the metals duty on goods the parts notes keep out of it.
+
+**On the stored data.** The dbt mart `list_set_overlap` holds every set of live lists that one traded unit is named
+by, and every smaller set of those lists, whose pairs the stored rules all settle: 66 sets (43 of two lists, 19 of
+three, 4 of four), 11,059 rows of a set, partner, group and part, over 205 partners. Seven units are named by five
+lists, but those include the certified drones of note 43(d), which a scenario takes only on a stated condition and
+the rules pair only where a proclamation settles it, so no set of five qualifies. For two and three lists the parts
+are those of `list_pair_overlap` and `list_triple_overlap` within a cent, and a dbt test checks it.
+
+All four sets of four reach China only (each holds a section 301 list). China's Metals on truck parts, metals, list 3
+and car parts, from `data/history/list_set_overlap.csv`:
+
+| Part | Lists | Dollars | What a good pays |
+|---|---|---|---|
+| 2 | metals | $3,040,734,139.33 | 50 |
+| 4 | list 3 | $7,790,993,819.52 | 25 |
+| 6 | metals, list 3 | $4,932,707,962.13 | 75 |
+| 9 | truck parts, car parts | $105,984,128.33 | 25 (one of the two) |
+| 11 | truck parts, metals, car parts | $21,828,107.50 | 25 |
+| 13 | truck parts, list 3, car parts | $498,915,648.00 | 50 |
+| 15 | all four | $34,288,276.00 | 50 |
+| any of the four | | $16,425,452,080.81 of $24,522,508,063.00 | |
+
+The leaf springs of 7320.10 are part 15: all four lists, $34,288,276. Every Chinese good in Metals on the truck parts
+list is also on the car parts list, and the two are one of the two, so the fourth list adds no dollar and no duty in
+Metals: the duty is 45.46 points of the listed trade, as with three lists, against 46.63 if each list were charged on
+its own. In Transportation the fourth list does matter: $932,332,020.48 of China's trade there is on truck parts and
+list 3 only, and pays 25 + 25.
+
+**The same parts in Spark.** `tariffatlas/spark/list_sets.py` does the split as a PySpark job, from the files each dbt
+build writes to `data/list_sets/` (the units with their weights, the pair rules, the partners' own rates): it collects
+each unit's lists, makes the sets, gives each unit its mask with a join and a sum, and adds up dollars by part with two
+aggregations; the rules are folded in Python (`tariffatlas/list_sets.py`), since a set of n lists has at most 2^n - 1
+parts. On the stored data it writes the same 11,059 parts in about 15 seconds on a laptop, Spark's start included; 246
+of the 33,177 dollar figures differ from dbt's by one cent, because the two add the same products in another order
+before rounding. It is the fifth task of the Databricks job (it waits only for `covered_shares`, since it needs nothing
+the other tasks write) and of its Terraform twin; neither has been deployed.
+
+On the country page, after three lists, "And list 4" offers the lists that make a stored set with them, and so on; a
+table gives each part with what a good in it pays, and the scenario runs each group as the rest plus its parts. The
+Tableau extract carries the mart as a fifth fact with a sheet of the dollars in each part by set and country. In the
+Power BI model the measure "Duty on chosen lists (points)" takes the lists picked on the list slicer, joins their
+headings in number order into the set's name, and charges each part its folded rule at each list's own rate above the
+column 1 rate, reading the lists of each part from a second table, `list_set_rates`; a test follows it in Python to the
+app within 0.01 points for every set of two, three and four lists reaching Canada, Mexico, China, Japan or Germany.
 
 ### Why a car is not charged twice: passenger vehicles and wood products off the country-wide duty
 
