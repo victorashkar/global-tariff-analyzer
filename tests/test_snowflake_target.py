@@ -98,6 +98,20 @@ def test_the_snowflake_sql_uses_snowflakes_own_functions(compiled):
     assert "cast(_exploded_span.value[1] as varchar) as high" in programs
 
 
+def test_the_three_list_mart_compiles_with_the_dispatched_macros(compiled):
+    """list_triple_overlap's DuckDB-only SQL (list_contains, string_split, sum ... order by, struct fields) sits
+    behind the macros of macros/portable.sql, so its Snowflake form uses array_contains, split, a plain sum and a
+    VARIANT path, and reads the pair rules and units from the staging schema."""
+    triple = (compiled / "models" / "marts" / "list_triple_overlap.sql").read_text()
+    assert "array_contains(t.partner::variant, split(r.countries_c, ' '))" in triple
+    assert re.search(r"sum\(t\.value_usd \* s\.share_abc\)", triple)
+    assert 'cast(lists:"retrieved" as date)' in triple
+    assert re.search(r"from dummy\.staging\.int_list_pair_rules\b", triple)
+    assert re.search(r"join dummy\.staging\.int_list_units\b", triple)
+    rules = (compiled / "models" / "intermediate" / "int_list_pair_rules.sql").read_text()
+    assert "regexp_substr(h.description, $$" in rules and "array_contains(b.heading::variant" in rules
+
+
 def test_the_same_models_compile_with_duckdbs_functions_locally():
     """The DuckDB side of each macro is what the local build runs; scripts/warehouse.py rebuilds the committed
     history with it in CI (git diff --exit-code data/history)."""

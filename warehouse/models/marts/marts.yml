@@ -157,6 +157,116 @@ models:
           - relationships:
               arguments: {to: ref('stg_documents'), field: document_number}
               config: {where: "on_both_document <> ''"}
+  - name: list_triple_overlap
+    description: >
+      Per set of three live product-list headings (A before B before C) that name some unit in common, partner and
+      WITS product group: the dollars on each of the seven parts the three lists cut the group's trade into (A only,
+      B only, C only, A and B only, A and C only, B and C only, all three), worked out unit by unit on the split of
+      int_list_units, with each pair's rule (on_ab, on_ac, on_bc, from int_list_pair_rules) and what a good on all
+      three pays (on_all_three, charged, one_of). Kept as data/history/list_triple_overlap.csv with the date of its
+      inputs (as_of).
+    data_tests:
+      - unique_together: {arguments: {columns: [as_of, heading_a, heading_b, heading_c, partner, product_group]}}
+    columns:
+      - name: heading_a
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_lists'), field: heading}}
+      - name: heading_b
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_lists'), field: heading}}
+      - name: heading_c
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_lists'), field: heading}}
+      - name: imports_usd
+        data_tests: [not_null]
+      - name: union_usd
+        description: Dollars on any of the three lists, summed on its own; never above the group's imports.
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: imports_usd}}
+      - name: a_only_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: -0.01, high: 1.0e13}}
+          - not_above: {arguments: {ceiling: imports_usd}}
+      - name: a_only_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
+      - name: b_only_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: -0.01, high: 1.0e13}}
+          - not_above: {arguments: {ceiling: imports_usd}}
+      - name: b_only_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
+      - name: c_only_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: -0.01, high: 1.0e13}}
+          - not_above: {arguments: {ceiling: imports_usd}}
+      - name: c_only_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
+      - name: ab_only_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: -0.01, high: 1.0e13}}
+          - not_above: {arguments: {ceiling: imports_usd}}
+      - name: ab_only_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
+      - name: ac_only_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: -0.01, high: 1.0e13}}
+          - not_above: {arguments: {ceiling: imports_usd}}
+      - name: ac_only_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
+      - name: bc_only_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: -0.01, high: 1.0e13}}
+          - not_above: {arguments: {ceiling: imports_usd}}
+      - name: bc_only_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
+      - name: abc_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: -0.01, high: 1.0e13}}
+          - not_above: {arguments: {ceiling: imports_usd}}
+      - name: abc_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
+      - name: on_all_three
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['all three add', 'two add', 'one only', 'one of two, plus the third', 'one of the two',
+                         'cap, then add', 'not settled']
+      - name: charged
+        description: The headings a good on all three pays ('A B C', 'B C', ...); blank only where nothing is settled.
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['A B C', 'A B', 'A C', 'B C', 'A', 'B', 'C', '']}
+      - name: one_of
+        description: The two charged headings of a 'one of the two' pair, of which a good pays one; blank otherwise.
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['A B', 'A C', 'B C', '']}
   - name: usmca_claims_monthly
     description: >
       Incremental by month: US imports from Canada and Mexico by year, month and 6-digit code, with the dollars

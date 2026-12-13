@@ -156,6 +156,16 @@
                           'both_share': 'double', 'codes_on_both': 'bigint', 'on_both_points': 'double',
                           'cap_points': 'double', 'after_cap_points': 'double'},
                          {'rate_heading_a': 'heading_a', 'rate_heading_b': 'heading_b'}) }}
+    {{ export_dated_mart('list_triple_overlap', 'heading_a, heading_b, heading_c, partner, product_group',
+                         {'as_of': 'date', 'points_a': 'double', 'points_b': 'double', 'points_c': 'double',
+                          'year': 'integer', 'imports_usd': 'double', 'list_a_usd': 'double', 'list_b_usd': 'double',
+                          'list_c_usd': 'double', 'a_only_usd': 'double', 'b_only_usd': 'double',
+                          'c_only_usd': 'double', 'ab_only_usd': 'double', 'ac_only_usd': 'double',
+                          'bc_only_usd': 'double', 'abc_usd': 'double', 'union_usd': 'double',
+                          'a_only_share': 'double', 'b_only_share': 'double', 'c_only_share': 'double',
+                          'ab_only_share': 'double', 'ac_only_share': 'double', 'bc_only_share': 'double',
+                          'abc_share': 'double', 'codes_on_all_three': 'bigint', 'on_all_three_points': 'double',
+                          'cap_points': 'double'}) }}
     {{ export_dated_mart('usmca_claimed_share', 'partner, scope, product_group',
                          {'as_of': 'date', 'imports_usd': 'double', 'claimed_usd': 'double',
                           'claimed_dutiable_usd': 'double', 'program_free_usd': 'double', 'dutiable_usd': 'double',
@@ -169,7 +179,7 @@
 {% endmacro %}
 
 
-{#- The marts scenario_list_coverage, list_pair_overlap, usmca_claimed_share and usmca_claimed_share_recent are kept in data/history/ with the date of their inputs
+{#- The marts scenario_list_coverage, list_pair_overlap, list_triple_overlap, usmca_claimed_share and usmca_claimed_share_recent are kept in data/history/ with the date of their inputs
     (as_of): the rows of earlier dates stay, the rows of the same date are replaced. types: the columns that are
     not text, as the CSV file is read back. fill: {column: expression} for a column added to the model since an
     earlier date was kept, so that the earlier rows say what that date's mart did (until December 2026 every

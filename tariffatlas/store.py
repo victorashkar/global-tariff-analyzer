@@ -90,6 +90,7 @@ class Store:
                 "year": int(row["year"]), **{f: float(row[f]) for f in COVERED_FIELDS}}
         self.list_coverage, self.list_coverage_date = self._load_list_coverage(data)
         self.list_overlaps = self._load_list_overlaps(data)
+        self.list_triples = self._load_list_triples(data)
         self.usmca_claims, self.usmca_claims_date = self._load_usmca_claims(data)
         self.usmca_windows = self._load_usmca_windows(data)
         self.ordinary = defaultdict(dict)
@@ -239,6 +240,35 @@ class Store:
                                    side["a"] + "_only_share": r["a_only_share"],
                                    side["b"] + "_only_share": r["b_only_share"]}
                            for group, r in groups.items()}}
+
+    @staticmethod
+    def _load_list_triples(data):
+        """{(partner, heading A, heading B, heading C): {product group: row}} of the newest date in
+        data/history/list_triple_overlap.csv, the dbt mart of three lists at once; {} without it."""
+        path = data / "history" / "list_triple_overlap.csv"
+        rows = _csv(path) if path.exists() else []
+        if not rows:
+            return {}
+        newest = max(r["as_of"] for r in rows)
+        out = defaultdict(dict)
+        for r in rows:
+            if r["as_of"] == newest:
+                out[r["partner"], r["heading_a"], r["heading_b"], r["heading_c"]][r["product_group"]] = r
+        return out
+
+    def list_triple(self, iso3, first, second, third):
+        """Three lists at once for one partner, from the dbt mart list_triple_overlap, in the order the lists were
+        chosen in (triple_view). None when the mart has no row for the set: one list does not reach the partner,
+        a pair of them is not one the pair mart takes, or the three name no good in common."""
+        groups = self.list_triples.get((iso3, *sorted((first, second, third))))
+        return triple_view(groups, (first, second, third)) if groups else None
+
+    def triple_thirds(self, iso3, first, second):
+        """The list headings that make a set of three in the mart list_triple_overlap with first and second for
+        this partner, sorted: the third lists the country page offers."""
+        pair = {first, second}
+        return sorted({h for key in self.list_triples if key[0] == iso3 and pair < set(key[1:])
+                       for h in key[1:]} - pair)
 
     def _load_orders(self, folder):
         """Load the AD/CVD orders and the deposit rates under them into the tariff book; return the open cases
@@ -576,3 +606,44 @@ class Store:
 @lru_cache(maxsize=1)
 def default_store():
     return Store()
+
+
+# The seven parts of a set of three lists, by the roles of the lists in the order they were chosen (0 the first,
+# 1 the second, 2 the third), in the order list_fields and the page show them.
+TRIPLE_PARTS = [(0,), (1,), (2,), (0, 1), (0, 2), (1, 2), (0, 1, 2)]
+
+
+def triple_view(groups, chosen):
+    """The rows of one set of three in the mart list_triple_overlap ({product group: row}, A, B and C the headings
+    in number order) turned to the order the lists were chosen in (chosen, three headings):
+
+        {headings, as_of, year, on_all_three, charged (the roles a good on all three pays), one_of (the two roles
+         of a 'one of the two' pair among them, or ()), rules ({(i, j): the rule of the pair of roles i < j, with
+         'A only' and 'B only' turned into 'first only' or 'second only' of i and j}), basis, documents,
+         groups: {product group: {imports_usd, union_usd, codes_on_all_three, parts: {roles: {usd, share}}}}}"""
+    row = next(iter(groups.values()))
+    letters = {letter: chosen.index(row["heading_" + letter.lower()]) for letter in "ABC"}
+
+    def roles(text):
+        return tuple(sorted(letters[letter] for letter in text.split()))
+
+    rules = {}
+    for x, y in ("AB", "AC", "BC"):
+        i, j = letters[x], letters[y]
+        rule = row["on_" + (x + y).lower()]
+        if rule in ("A only", "B only"):
+            kept = letters[x] if rule == "A only" else letters[y]
+            rule = "first only" if kept == min(i, j) else "second only"
+        rules[min(i, j), max(i, j)] = rule
+    names = {"a_only": "A", "b_only": "B", "c_only": "C", "ab_only": "A B", "ac_only": "A C", "bc_only": "B C",
+             "abc": "A B C"}
+    return {"headings": tuple(chosen), "as_of": row["as_of"], "year": int(row["year"]),
+            "on_all_three": row["on_all_three"], "charged": roles(row["charged"]), "one_of": roles(row["one_of"]),
+            "rules": rules, "basis": row["on_all_three_basis"],
+            "documents": row["on_all_three_documents"].split(),
+            "groups": {group: {"imports_usd": float(r["imports_usd"]), "union_usd": float(r["union_usd"]),
+                               "codes_on_all_three": int(r["codes_on_all_three"]),
+                               "parts": {roles(letters_of): {"usd": float(r[name + "_usd"]),
+                                                             "share": float(r[name + "_share"])}
+                                         for name, letters_of in names.items()}}
+                       for group, r in groups.items()}}
