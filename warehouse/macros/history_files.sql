@@ -166,6 +166,13 @@
                           'ab_only_share': 'double', 'ac_only_share': 'double', 'bc_only_share': 'double',
                           'abc_share': 'double', 'codes_on_all_three': 'bigint', 'on_all_three_points': 'double',
                           'cap_points': 'double'}) }}
+    {{ export_dated_mart('list_set_overlap', 'list_set, partner, product_group, mask',
+                         {'as_of': 'date', 'lists': 'integer', 'year': 'integer', 'mask': 'integer',
+                          'part_lists': 'integer', 'imports_usd': 'double', 'union_usd': 'double',
+                          'part_usd': 'double', 'part_share': 'double', 'codes': 'bigint', 'part_points': 'double'}) }}
+    {{ export_dated_mart('list_set_rates', 'list_set, partner, mask, heading',
+                         {'as_of': 'date', 'mask': 'integer', 'charged': 'boolean', 'in_one_of': 'boolean',
+                          'points': 'double'}) }}
     {{ export_dated_mart('usmca_claimed_share', 'partner, scope, product_group',
                          {'as_of': 'date', 'imports_usd': 'double', 'claimed_usd': 'double',
                           'claimed_dutiable_usd': 'double', 'program_free_usd': 'double', 'dutiable_usd': 'double',
@@ -182,6 +189,31 @@
                           'wood_usd': 'double', 'off_lists_usd': 'double', 'off_lists_share': 'double',
                           'census_usd': 'double', 'census_vehicles_usd': 'double', 'census_wood_usd': 'double',
                           'census_off_lists_usd': 'double', 'codes_on_lists': 'bigint'}) }}
+    {{ export_list_set_inputs() }}
+{% endmacro %}
+
+
+{#- What the Spark job tariffatlas/spark/list_sets.py reads, written to <data_dir>/list_sets/ by each local build: the
+    split of int_list_units (units.csv: which heading names which unit of which 6-digit code, with the unit's
+    weight), the pair rules of int_list_pair_rules (pair_rules.csv) and each partner's own rate on a list
+    (partner_rates.csv, stg_partner_list_rates). The job splits the trade into the exclusive parts of every set from
+    these, as list_set_overlap does, and the tests hold the two to the dollar. Sorted by a key, so that a rebuild
+    gives the same files. scripts/warehouse.py makes the folder (DuckDB's COPY does not). -#}
+{% macro export_list_set_inputs() %}
+    {%- set folder = var('data_dir') ~ '/list_sets' -%}
+    {%- set files = {
+        'units': "select distinct heading, hs6, unit, weight from " ~ ref('int_list_units') ~ " order by heading, unit",
+        'pair_rules': "select heading_a, heading_b, on_both, rate_kind_a, points_a, coalesce(countries_a, '') as countries_a, "
+                      ~ "rate_kind_b, points_b, coalesce(countries_b, '') as countries_b from " ~ ref('int_list_pair_rules')
+                      ~ " order by heading_a, heading_b",
+        'partner_rates': "select heading, partner, rate_heading, rate_kind, points from " ~ ref('stg_partner_list_rates')
+                         ~ " order by heading, partner"} -%}
+    {%- for name, query in files.items() %}
+    {% call statement('export_list_set_' ~ name) %}
+        copy ({{ query }}) to '{{ folder }}/{{ name }}.csv' (format csv, header true)
+    {% endcall %}
+    {{ log('wrote ' ~ folder ~ '/' ~ name ~ '.csv', info=true) }}
+    {%- endfor %}
 {% endmacro %}
 
 

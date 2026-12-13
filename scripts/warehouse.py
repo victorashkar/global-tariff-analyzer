@@ -11,7 +11,9 @@ scripts/refresh.py calls `record` after every refresh. The steps:
 2. `dbt build` cleans the stored files (staging models), adds a period wherever a checked column changed
    (snapshots), lists the changes between two dates (the changes_between model) and runs every test.
 3. `dbt run-operation export_history` writes the snapshots back to data/history/*.csv, with the marts
-   scenario_list_coverage and list_pair_overlap kept by the date of their inputs.
+   scenario_list_coverage and list_pair_overlap kept by the date of their inputs, and the inputs of the Spark job
+   tariffatlas/spark/list_sets.py to data/list_sets/ (the split of int_list_units, the pair rules, the partners'
+   own rates on the lists).
 4. The command line (and scripts/refresh.py) also writes the tables of the Power BI model in powerbi/ that are
    not in data/history/ to data/powerbi/*.csv: the Tableau star schema, its list dimension tableau_lists, the
    monthly USMCA claims tableau_usmca_claims and the date table powerbi_dates.
@@ -86,6 +88,7 @@ def record(data_dir=DATA, history_dir=None, start_date="", end_date="", database
         paths = dict(data_dir=Path(data_dir).resolve(), history_dir=history_dir.resolve(), database=database)
         dbt("run-operation", "restore_history", **paths)
         dbt("build", **paths, start_date=start_date, end_date=end_date, census_reload_from=census_reload_from)
+        (paths["data_dir"] / "list_sets").mkdir(exist_ok=True)
         dbt("run-operation", "export_history", **paths)
         if powerbi_dir is not None:
             export_powerbi(database, powerbi_dir)
