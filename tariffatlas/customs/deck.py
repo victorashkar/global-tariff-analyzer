@@ -26,7 +26,7 @@ from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE
 from pptx.util import Inches, Pt
 
-from . import deposits, drawback, fees, rates
+from . import deposits, drawback, fees, rates, stacking
 from .entry import CBP_FEE_NAMES, deposit_basis
 from .workbook import VALUATION_RULE, source_rows
 from ..sources import adcvd
@@ -163,9 +163,10 @@ def _table_slides(deck, title, header, rows, widths, notes, empty, size=9):
             _text_box(slide, Inches(0.5), Inches(1.4), WIDE - Inches(1), Inches(1), [empty])
 
 
-def _duty_slide(deck, title, bars, totals, notes, listed=()):
+def _duty_slide(deck, title, bars, totals, notes, listed=(), choices=()):
     """bars: [(label, amount)] drawn and listed; listed: lines with no fee, in the table only; totals: the first
-    above the lines and the others below them, in bold."""
+    above the lines and the others below them, in bold; choices: [(label, text)] of the inputs the lines were worked
+    out with (choice_rows), in the table after the totals."""
     slide = _blank(deck, title, notes)
     data = CategoryChartData(number_format="#,##0.00")
     data.categories = [label for label, _ in bars]
@@ -189,6 +190,7 @@ def _duty_slide(deck, title, bars, totals, notes, listed=()):
     plot.series[0].format.fill.solid()
     plot.series[0].format.fill.fore_color.rgb = BLUE
     rows = [(label, dollars(amount)) for label, amount in totals[:1] + bars + list(listed) + totals[1:]]
+    rows += list(choices)
     size = 11 if len(rows) <= 14 else 9
     table = _table(slide, Inches(8.0), Inches(1.4), Inches(4.9), ("Line", "US dollars"), rows, (3.2, 1.7), size,
                    numeric=(1,))
@@ -219,6 +221,30 @@ def describe(store, entry):
         parts.append("%s %s" % (format(entry.quantity, ",g"), entry.rate.unit or "units"))
     parts.append("by %s, %s entry" % (entry.transport, entry.entry_type))
     return ", ".join(parts)
+
+
+def choice_rows(store, result):
+    """[(label, text)] of the two choices a chapter 99 line may rest on, for the duty table: the share of the value
+    stated to meet a stated condition, where a heading of one is chosen, and the heading claimed of a pair a
+    proclamation makes 'one of the two', where both are chosen (stacking.layers)."""
+    entry, rows = result.entry, []
+    layers = [s.layer for s in result.steps if s.part == "chapter 99"]
+    conditioned = [layer.heading["htsno"] for layer in layers if stacking.stated(store, layer.heading)]
+    if conditioned:
+        rows.append(("Share meeting the condition (heading %s)" % ", ".join(conditioned),
+                     "%g%%" % round(entry.condition_share * 100, 4)))
+    rules = stacking.one_of_the_two_rules(store)
+    chosen = [layer.heading["htsno"] for layer in layers]
+    for pair, rule in rules.items():
+        if pair <= set(chosen):
+            kept = next((layer.heading["htsno"] for layer in layers
+                         if layer.heading["htsno"] in pair and layer.counted), None)
+            if kept is None:
+                continue
+            how = "named" if entry.claim == kept else "the %s of the two" % entry.claim
+            rows.append(("Heading claimed, one of %s (%s)" % (" and ".join(sorted(pair)), rule["clause"]),
+                         "%s, %s" % (kept, how)))
+    return rows
 
 
 def shipment_sources(store, result, orders=()):
@@ -335,7 +361,8 @@ def shipment_deck(store, result, orders=(), schedule=fees.FISCAL_2027, claim=Non
     notes = ["How each line is worked out:"] + ["%s: %s" % (line_label(s), s.rule) for s in result.steps
                                                 if s.part != "value"]
     notes += [""] + arrival_fee_notes(entry) + [""] + result.notes
-    slide = _duty_slide(deck, "Duty and fees on this shipment", bars, totals, "\n".join(notes), listed)
+    slide = _duty_slide(deck, "Duty and fees on this shipment", bars, totals, "\n".join(notes), listed,
+                        choice_rows(store, result))
     slide.notes_slide.notes_text_frame.text += "\nDuty alone is %.2f%% of the entered value." % (
         100 * result.effective_rate)
 

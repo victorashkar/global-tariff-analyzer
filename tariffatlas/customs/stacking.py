@@ -27,6 +27,18 @@ rate of duty applies pursuant to clause (4)", so the cap line is
 and that heading, when chosen too, is not counted (note 43(a): no more than one of 9903.08.21 to .26).
 An addition the rule names (the car parts list, 9903.94.05) comes after the cap at its full points,
 since clause (3) adds the drone duty to any other duty.
+
+Two headings a proclamation makes "one of the two" (the rules of that name in stacking_rules: passenger vehicles
+against trucks, car parts against truck parts, Proclamation 10984, clauses (9) and (12)) are not both charged. The
+importer of record declares which applies; `claim` is 'higher' (the larger, the most the goods can owe), 'lower' or
+one of the two headings, and the other is shown and not counted.
+
+A heading whose note gives a condition no code can show (the certified drones of note 43(d), certified truck parts,
+chassis, cranes) may be met by part of a shipment only: `condition_share` is the part of the value the importer
+states meets it. That part pays the heading; the rest pays the heading the condition would replace where the note
+names one (note 43(a)'s mutually exclusive drone headings: for a cap, the duty without the cap), else nothing of it:
+
+    points = share x the heading's points + (1 - share) x the replaced heading's points
 """
 from dataclasses import dataclass
 
@@ -37,6 +49,10 @@ SECTION_232_EXCEPTION = {"s301-brazil": "9903.05.07", "s301-forced-labor": "9903
 EXCEPTED_LISTS = frozenset(["s232-metals", "s232-autos", "s232-trucks", "s232-wood", "s232-pharma", "s232-chips"])
 TOTAL_TWIN = "rate of duty under column 1 equal to or greater than"
 TWO_HEADINGS = ("largest", "add")
+
+
+CLAIMS = ("higher", "lower")
+ONE_OF_THE_TWO = "one of the two"
 
 
 class StackingError(ValueError):
@@ -53,6 +69,7 @@ class Layer:
     cap: float = None         # a cap that counts the column 1 rate (15 for 9903.08.24); None on other layers
     uncapped: float = None    # with a cap: the points the goods would pay without it
     uncapped_heading: str = ""  # with a cap: the heading those points are printed on
+    share: float = None       # a heading on a stated condition met by part of the value: that part (0 to 1)
 
 
 def product_list_choices(store, iso3):
@@ -127,15 +144,24 @@ def _pick(choices, htsno, what):
     raise StackingError("Heading %s is not a live %s for this origin." % (htsno, what))
 
 
-def layers(store, iso3, ordinary_percent, product_lists=(), exception=None, two_headings="largest", code=None):
+def layers(store, iso3, ordinary_percent, product_lists=(), exception=None, two_headings="largest", code=None,
+           claim="higher", condition_share=1.0):
     """Layers for goods of one origin, zero layers included so that each can be explained.
 
-    code: the HTS code of the goods, when known; it decides the unconditional lists of notes 50 and 52.
+    code: the HTS code of the goods, when known; it decides the unconditional lists of notes 50 and 52. claim: the
+    heading claimed on a 'one of the two' pair (_claimed_of_two); condition_share: the part of the value that meets
+    the condition of a heading on a stated condition (_shared).
     """
     if two_headings not in TWO_HEADINGS:
         raise StackingError("Two country-wide headings can be combined as 'largest' or 'add'.")
     chosen = [_pick(product_list_choices(store, iso3), number, "product-list heading")
               for number in dict.fromkeys(product_lists)]
+    claim = (claim or "higher").strip().lower()
+    if claim not in CLAIMS and claim not in [h["htsno"] for h in chosen]:
+        raise StackingError("Heading claimed: %r is not 'higher', 'lower' or one of the product-list headings chosen."
+                            % claim)
+    if not 0 <= condition_share <= 1:
+        raise StackingError("Share meeting the condition must be from 0 to 100 percent.")
     excepted = {}
     if exception:
         heading = _pick(exception_choices(store, iso3), exception, "exception heading")
@@ -146,6 +172,8 @@ def layers(store, iso3, ordinary_percent, product_lists=(), exception=None, two_
             excepted.setdefault(program, "heading %s keeps goods under %s out of this action"
                                 % (number, on_232[0]["htsno"]))
     out = _capped(store, iso3, [_layer(h, ordinary_percent, "") for h in chosen], ordinary_percent, code)
+    out = _shared(store, iso3, out, condition_share, code)
+    out = _claimed_of_two(store, out, claim)
     wide = [_layer(h, ordinary_percent, excepted.get(h["program"]["id"], "") or _on_list(store, iso3, code, h))
             for h in store.country_wide(iso3)]
     if two_headings == "largest":
@@ -221,6 +249,84 @@ def _capped(store, iso3, out, ordinary_percent, code):
         else:
             after.append(layer)
     return first + middle + after
+
+
+def stated(store, heading):
+    """Whether a heading's note gives a condition no code can show (store.stored_lists' statement)."""
+    return bool(store.stored_lists.get(heading["htsno"], {}).get("statement"))
+
+
+def _shared(store, iso3, out, share, code):
+    """The layers with each counted heading on a stated condition charged on `share` of the value at its own points
+    and on the rest at the points of the heading it replaces (uncapped_heading: for a cap, the duty without it; for
+    note 43(d)'s British heading, the uncertified drone heading); unchanged at share 1. A replaced heading chosen too
+    is not counted, since its points are in this line."""
+    if share >= 1 or not any(layer.counted and stated(store, layer.heading) for layer in out):
+        return out
+    chosen = [layer.heading for layer in out]
+    taken, gone = [], {}
+    for layer in out:
+        heading = layer.heading
+        if not (layer.counted and stated(store, heading)):
+            taken.append(layer)
+            continue
+        if layer.cap is not None:
+            rest, rest_heading = layer.uncapped, layer.uncapped_heading
+        else:
+            other = uncapped_heading(store, iso3, heading, chosen, code)
+            rest, rest_heading = (other["points"], other["htsno"]) if other else (0.0, "")
+            if other is not None and other in chosen:
+                gone[other["htsno"]] = heading["htsno"]
+        points = share * layer.points + (1 - share) * rest
+        why = ("%g%% of the value is stated to meet the condition of US note %s%s and pays %g points; the other "
+               "%g%% pays %s: %g x %g + %g x %g = %g points; %s" % (
+                   round(share * 100, 4), store.stored_lists[heading["htsno"]]["note"],
+                   store.stored_lists[heading["htsno"]]["subdivision"], round(layer.points, 4),
+                   round((1 - share) * 100, 4),
+                   ("heading %s's %g points, which the condition would replace" % (rest_heading, rest)
+                    if rest_heading else "nothing of this heading"),
+                   round(share, 4), round(layer.points, 4), round(1 - share, 4), rest, round(points, 4), layer.why))
+        taken.append(Layer(heading, points, why, cap=layer.cap,
+                           uncapped=rest if layer.cap is not None or rest_heading else 0.0,
+                           uncapped_heading=rest_heading, share=share))
+    return [layer if layer.heading["htsno"] not in gone else Layer(
+        layer.heading, 0.0, "the part of the value that does not meet the condition of heading %s pays this "
+        "heading's points in that heading's line" % gone[layer.heading["htsno"]], counted=False) for layer in taken]
+
+
+def one_of_the_two_rules(store):
+    """{frozenset of two headings: rule row} of the seed stacking_rules whose rule is 'one of the two'."""
+    return {frozenset((r["heading_a"], r["heading_b"])): r for r in store.stacking_rules
+            if r["on_both"] == ONE_OF_THE_TWO}
+
+
+def _claimed_of_two(store, out, claim):
+    """The layers with the heading not claimed of each 'one of the two' pair chosen shown and not counted: of two
+    headings a proclamation makes mutually exclusive, the importer declares one. 'higher' keeps the one of more
+    points, 'lower' the one of fewer (of equal points, the first chosen), a heading number that heading."""
+    rules = one_of_the_two_rules(store)
+    counted = [layer for layer in out if layer.counted]
+    dropped = {}
+    for i, first in enumerate(counted):
+        for second in counted[i + 1:]:
+            rule = rules.get(frozenset((first.heading["htsno"], second.heading["htsno"])))
+            if rule is None or first.heading["htsno"] in dropped or second.heading["htsno"] in dropped:
+                continue
+            if claim == second.heading["htsno"]:
+                kept = second
+            elif claim == first.heading["htsno"]:
+                kept = first
+            elif claim == "lower":
+                kept = second if second.points < first.points else first
+            else:
+                kept = second if second.points > first.points else first
+            other = second if kept is first else first
+            how = ("named" if claim == kept.heading["htsno"] else "the %s of the two" % claim)
+            dropped[other.heading["htsno"]] = (
+                "one of the two: the importer claims heading %s (%s) instead; %s, %s: \u201c%s\u201d" % (
+                    kept.heading["htsno"], how, rule["citation"], rule["clause"], rule["quote"]))
+    return [layer if layer.heading["htsno"] not in dropped else
+            Layer(layer.heading, 0.0, dropped[layer.heading["htsno"]], counted=False) for layer in out]
 
 
 def _claimed(store, heading, code):

@@ -47,6 +47,8 @@ class Entry:
     product_lists: tuple = ()
     exception: str = None
     two_headings: str = "largest"
+    claim: str = "higher"                 # the heading claimed of two a proclamation makes "one of the two"
+    condition_share: float = 1.0          # part of the value stated to meet a stated condition (note 43(d) etc.)
     antidumping: float = 0.0              # cash deposit rates of the producer, fractions of entered value
     countervailing: float = 0.0
     antidumping_case: str = ""            # Commerce's case number of the order, e.g. A-570-900
@@ -176,7 +178,7 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
                       fees.cents(ordinary), entry.schedule.url if entry.schedule else ""))
     code = entry.schedule.code if entry.schedule else None
     for layer in stacking.layers(store, entry.origin, percent, entry.product_lists, entry.exception,
-                                 entry.two_headings, code):
+                                 entry.two_headings, code, entry.claim, entry.condition_share):
         heading = layer.heading
         label = "%s, %s" % (heading["htsno"], heading["program"]["name"])
         if layer.cap is not None:
