@@ -377,7 +377,8 @@ class TariffBook:
                         self._rows("deposit_counts.sql")[0]))
 
     def orders_for(self, code, iso3):
-        """[Order] on goods of this origin whose scope names an HTS number matching the code by prefix."""
+        """[Order] on goods of this origin (of any origin when iso3 is None) whose scope names an HTS number
+        matching the code by prefix."""
         code = digits(code)
         if len(code) < 4 or not code.isdigit():
             return []
