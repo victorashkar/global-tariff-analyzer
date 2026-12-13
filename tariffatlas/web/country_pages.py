@@ -18,6 +18,21 @@ def band_chart(run):
     return charts.intervals("5th to 95th percentile", rows, " bn")
 
 
+def more_lists(args):
+    """The fourth and further lists of the query: list4, list5, ... up to the first one missing or blank."""
+    out, n = [], 4
+    while (args.get("list%d" % n) or "").strip():
+        out.append(args.get("list%d" % n).strip())
+        n += 1
+    return out
+
+
+def chosen_headings(result):
+    """The headings of the lists of a scenario, in the order chosen."""
+    parts = [result.get(k) for k in ("list_part", "second_part", "third_part")] + list(result.get("more_parts") or [])
+    return [p["heading"] for p in parts if p]
+
+
 def country_pages(store):
     pages = Blueprint("country", __name__)
 
@@ -56,7 +71,8 @@ def country_pages(store):
         third = (request.args.get("list3") or "").strip() or None
         stated = request.args.get("stated") == "1"
         return analysis.analyse(store, iso3, points, retaliation, list_heading=heading, list_points=list_points,
-                                second_list=second, list_stated=stated, third_list=third)
+                                second_list=second, list_stated=stated, third_list=third,
+                                more_lists=more_lists(request.args))
 
     @pages.get("/country/<iso3>")
     def country(iso3):
@@ -89,6 +105,8 @@ def country_pages(store):
                                thirds=store.triple_thirds(iso3, result["list_part"]["heading"],
                                                           result["second_part"]["heading"])
                                if result["list_pair"] else [],
+                               nexts=store.set_nexts(iso3, chosen_headings(result))
+                               if result["list_triple"] and (result["list_set"] or not result["more_parts"]) else [],
                                triple_parts=TRIPLE_PARTS, documents=store.documents, is_us=iso3 == US,
                                args=request.args)
 
@@ -164,6 +182,7 @@ def country_pages(store):
                 part = result["list_part"] if side == "imports" else None
                 second = result["second_part"] if side == "imports" else None
                 third = result["third_part"] if side == "imports" else None
+                found = result["list_set"] if side == "imports" else None
                 rows.append([side, g["group"], g["imports"], g["old_rate"] * 100, g["extra_points"],
                              part["heading"] if part else "", g.get("list_share", 0.0) if part else "",
                              g.get("list_points", 0.0) if part else "",
@@ -186,7 +205,10 @@ def country_pages(store):
                              g.get("all_three_share", 0.0) if third else "",
                              g.get("all_points", "") if third and g.get("all_three_share") else "",
                              g.get("vehicles_wood_share", "") if side == "imports" else "",
-                             g.get("off_vehicles_wood", "") if side == "imports" else ""])
+                             g.get("off_vehicles_wood", "") if side == "imports" else "",
+                             " ".join(p["heading"] for p in result["more_parts"]) if found else "",
+                             g.get("all_lists_share", 0.0) if found else "",
+                             g.get("all_points", "") if found and g.get("all_lists_share") else ""])
         return csv_response("analysis_%s.csv" % iso3, [
             "side", "product_group", "trade_before_usd", "old_rate_pct", "extra_points", "list_heading",
             "list_share", "list_points", "list_duty_usd", "lost_sales_usd",
@@ -194,7 +216,8 @@ def country_pages(store):
             "second_list_points", "first_only_share", "second_only_share", "both_share", "both_points",
             "usmca_claimed_share", "usmca_claims_scope", "usmca_claims_months", "third_list_heading",
             "third_list_points", "one_list_only_share", "two_lists_only_share", "all_three_share",
-            "all_three_points", "vehicles_wood_share", "off_vehicles_wood_charged"], rows)
+            "all_three_points", "vehicles_wood_share", "off_vehicles_wood_charged", "more_list_headings",
+            "all_lists_share", "all_lists_points"], rows)
 
     @pages.get("/export/headings/<iso3>.csv")
     def export_headings(iso3):

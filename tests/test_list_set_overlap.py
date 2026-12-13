@@ -263,3 +263,84 @@ def test_the_committed_mart_agrees_with_the_pair_and_triple_marts():
             assert all(abs(g - w) <= 0.011 for g, w in zip(got, want))
             compared += 1
     assert compared > 1000
+
+
+# -- the country scenario with four lists -------------------------------------------
+
+CHOSEN = ("9903.94.05", "9903.82.02", "9903.88.03", "9903.74.08")      # car parts, metals, list 3, truck parts
+
+
+def test_the_store_turns_the_marts_masks_into_the_order_the_lists_were_chosen_in(store):
+    rows = [r for r in read(DATA / "history" / "list_set_overlap.csv") if r["partner"] == "CHN"
+            and r["list_set"] == FOUR and r["product_group"] == "Metals"]
+    rows = [r for r in rows if r["as_of"] == max(x["as_of"] for x in rows)]
+    found = store.list_set("CHN", CHOSEN)
+    # The mart's bits are in number order (truck parts 1, metals 2, list 3 4, car parts 8); chosen as car parts,
+    # metals, list 3, truck parts the roles are 0, 1, 2, 3, so mask 9 (truck and car parts) is roles (0, 3).
+    role = {h: CHOSEN.index(h) for h in CHOSEN}
+    for r in rows:
+        roles = tuple(sorted(role[h] for h in r["part"].split()))
+        assert found["groups"]["Metals"]["parts"][roles]["usd"] == float(r["part_usd"])
+        assert found["rules"][roles]["charged"] == tuple(sorted(role[h] for h in r["charged_headings"].split()))
+    assert found["rules"][(0, 1, 2, 3)] == {"on_part": "one of two, plus the others", "charged": (0, 2, 3),
+                                           "one_of": (0, 3)}
+    assert store.set_nexts("CHN", CHOSEN[:3]) == ["9903.74.08"]
+    assert store.list_set("DEU", CHOSEN) is None                              # list 3 names China only
+
+
+def test_a_country_scenario_with_four_lists_charges_each_part_its_folded_rule(store):
+    """China, Metals, at the headings' own rates (car parts 25, metals 50, list 3 25, truck parts 25, all additive).
+    The goods on all four pay car parts + list 3 + truck parts less one of the mutually exclusive car and truck parts:
+    25 + 25 + 25 - 25 = 50; metals is left out by both parts lists."""
+    from tariffatlas import analysis
+    result = analysis.analyse(store, "CHN", list_heading=CHOSEN[0], second_list=CHOSEN[1], third_list=CHOSEN[2],
+                              more_lists=[CHOSEN[3]], draws=100)
+    found = result["list_set"]
+    metals = next(g for g in result["imports"]["groups"] if g["group"] == "Metals")
+    points = [25.0, 50.0, 25.0, 25.0]
+    for roles, share, rate, _ in metals["set_slices"]:
+        assert share == found["groups"]["Metals"]["parts"][roles]["share"]
+        assert rate * 100 == list_sets.points(found["rules"][roles], {r: points[r] for r in roles})
+    assert metals["all_points"] == 50.0 and metals["all_lists_share"] > 0
+    row = found["groups"]["Metals"]
+    assert metals["list_share"] == pytest.approx(row["union_usd"] / row["imports_usd"], abs=1e-6)
+    # Each part of the three lists is the part of the four without truck parts plus the one with it.
+    triple = store.list_triple("CHN", *CHOSEN[:3])["groups"]["Metals"]["parts"]
+    for roles, part in triple.items():
+        alone = row["parts"].get(roles, {"share": 0.0})["share"]
+        with_trucks = row["parts"].get(roles + (3,), {"share": 0.0})["share"]
+        assert alone + with_trucks == pytest.approx(part["share"], abs=3e-9)
+    # The fourth list adds to the union only its goods on no other of the four.
+    three = analysis.analyse(store, "CHN", list_heading=CHOSEN[0], second_list=CHOSEN[1], third_list=CHOSEN[2],
+                             draws=100)
+    before = next(g for g in three["imports"]["groups"] if g["group"] == "Metals")["list_share"]
+    assert metals["list_share"] == pytest.approx(before + row["parts"].get((3,), {"share": 0.0})["share"], abs=1e-6)
+    summary = result["list_summary"]
+    assert summary["counted_twice"] > summary["listed_trade"] > summary["all_lists_trade"] > 0
+
+
+def test_a_fourth_list_must_differ_and_form_a_stored_set(store):
+    from tariffatlas import analysis
+    with pytest.raises(ValueError, match="Choose 4 different product lists"):
+        analysis.analyse(store, "CHN", list_heading=CHOSEN[0], second_list=CHOSEN[1], third_list=CHOSEN[2],
+                         more_lists=[CHOSEN[1]], draws=100)
+    with pytest.raises(ValueError, match="name no good of China in common"):
+        analysis.analyse(store, "CHN", list_heading=CHOSEN[0], second_list=CHOSEN[1], third_list=CHOSEN[2],
+                         more_lists=["9903.91.03"], draws=100)
+
+
+def test_the_country_page_takes_a_fourth_list_and_shows_its_parts(browser):
+    url = "/country/CHN?list=9903.94.05&list2=9903.82.02&list3=9903.88.03&list4=9903.74.08"
+    page = browser.text(url)
+    lists = page[page.index('id="list-set"'):]
+    assert 'href="https://hts.usitc.gov/search?query=9903.74.08"' in lists and "list_set_overlap.csv" in lists
+    assert ("9903.94.05 + 9903.82.02 + 9903.88.03 + 9903.74.08</td><td>one of two, plus the others: heading "
+            "9903.94.05 + heading 9903.88.03 + heading 9903.74.08, one of 9903.94.05 and 9903.74.08") in lists
+    assert '<option value="9903.74.08" selected>' in page[page.index('name="list4"'):]
+    assert "<th>On all 4</th>" in page and "<th>On 3 lists only</th>" in page
+    rows = browser.rows("/export/analysis/CHN.csv?list=9903.94.05&list2=9903.82.02&list3=9903.88.03&list4=9903.74.08")
+    metals = next(r for r in rows if r["side"] == "imports" and r["product_group"] == "Metals")
+    assert (metals["more_list_headings"], metals["all_lists_points"]) == ("9903.74.08", "50.0")
+    # With three lists the fourth is offered, not chosen.
+    three = browser.text("/country/CHN?list=9903.94.05&list2=9903.82.02&list3=9903.88.03")
+    assert 'name="list4"' in three and 'id="list-set"' not in three

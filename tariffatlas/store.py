@@ -91,6 +91,7 @@ class Store:
         self.list_coverage, self.list_coverage_date = self._load_list_coverage(data)
         self.list_overlaps = self._load_list_overlaps(data)
         self.list_triples = self._load_list_triples(data)
+        self.list_set_parts = self._load_list_sets(data)
         self.usmca_claims, self.usmca_claims_date = self._load_usmca_claims(data)
         self.usmca_windows = self._load_usmca_windows(data)
         self.vehicles_wood_shares, self.vehicles_wood_date = self._load_vehicles_wood(data)
@@ -318,6 +319,36 @@ class Store:
         pair = {first, second}
         return sorted({h for key in self.list_triples if key[0] == iso3 and pair < set(key[1:])
                        for h in key[1:]} - pair)
+
+    @staticmethod
+    def _load_list_sets(data):
+        """{(partner, list_set): {product group: {mask: row}}} of the newest date in data/history/list_set_overlap.csv,
+        the dbt mart of any number of lists at once; {} without it."""
+        path = data / "history" / "list_set_overlap.csv"
+        rows = _csv(path) if path.exists() else []
+        if not rows:
+            return {}
+        newest = max(r["as_of"] for r in rows)
+        out = defaultdict(lambda: defaultdict(dict))
+        for r in rows:
+            if r["as_of"] == newest:
+                out[r["partner"], r["list_set"]][r["product_group"]][int(r["mask"])] = r
+        return {key: dict(groups) for key, groups in out.items()}
+
+    def list_set(self, iso3, chosen):
+        """Any number of lists at once for one partner, from the dbt mart list_set_overlap, in the order the lists were
+        chosen in (set_view). None when the mart has no row for the set: a list does not reach the partner, a pair of
+        them is not one the pair mart takes, or the lists name no good in common."""
+        groups = self.list_set_parts.get((iso3, " ".join(sorted(chosen))))
+        return set_view(groups, tuple(chosen)) if groups else None
+
+    def set_nexts(self, iso3, chosen):
+        """The list headings that make a set of the mart list_set_overlap with all of chosen for this partner, sorted:
+        the next list the country page offers."""
+        chosen = set(chosen)
+        return sorted({h for partner, name in self.list_set_parts if partner == iso3
+                       for h in name.split() if len(name.split()) == len(chosen) + 1 and chosen < set(name.split())}
+                      - chosen)
 
     def _load_orders(self, folder):
         """Load the AD/CVD orders and the deposit rates under them into the tariff book; return the open cases
@@ -696,3 +727,39 @@ def triple_view(groups, chosen):
                                                              "share": float(r[name + "_share"])}
                                          for name, letters_of in names.items()}}
                        for group, r in groups.items()}}
+
+
+def set_view(groups, chosen):
+    """The rows of one set in the mart list_set_overlap ({product group: {mask: row}}, the mask's bits the set's
+    headings in number order) turned to the order the lists were chosen in (chosen: the headings):
+
+        {headings, as_of, year, combos (the roles of each part, in TRIPLE_PARTS's order: by how many lists, then by
+         role), rules ({roles: {on_part, charged (roles charged), one_of (the two roles of a mutually exclusive
+         pair, or ())}}), groups: {product group: {imports_usd, union_usd, parts: {roles: {usd, share, codes}}}},
+         totals: {roles: dollars over every group}}
+
+    A part the group has no trade in is left out of its parts; a part no group has is left out of rules."""
+    order = sorted(chosen)
+    role = {h: chosen.index(h) for h in chosen}
+
+    def roles(mask):
+        return tuple(sorted(role[h] for i, h in enumerate(order) if mask >> i & 1))
+
+    def of(text):
+        return tuple(sorted(role[h] for h in text.split()))
+
+    rules, out, first = {}, {}, None
+    for group, parts in groups.items():
+        for mask, r in parts.items():
+            first = first or r
+            rules[roles(mask)] = {"on_part": r["on_part"], "charged": of(r["charged_headings"]), "one_of": of(r["one_of"])}
+        row = next(iter(parts.values()))
+        out[group] = {"imports_usd": float(row["imports_usd"]), "union_usd": float(row["union_usd"]),
+                      "parts": {roles(mask): {"usd": float(r["part_usd"]), "share": float(r["part_share"]),
+                                              "codes": int(r["codes"])} for mask, r in parts.items()}}
+    totals = defaultdict(float)
+    for row in out.values():
+        for part, amount in row["parts"].items():
+            totals[part] += amount["usd"]
+    return {"headings": tuple(chosen), "as_of": first["as_of"], "year": int(first["year"]),
+            "combos": sorted(rules, key=lambda r: (len(r), r)), "rules": rules, "groups": out, "totals": dict(totals)}

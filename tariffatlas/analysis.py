@@ -1,5 +1,5 @@
 """Turns the stored figures for one country into a scenario, its effects and who is exposed."""
-from . import impact
+from . import impact, list_sets
 from .customs.stacking import EXCEPTED_LISTS, SECTION_232_EXCEPTION, named_exceptions
 from .store import TRIPLE_PARTS, US, WORLD
 
@@ -327,6 +327,45 @@ def triple_slices(triple, group, parts, old_percent):
     return out
 
 
+def list_set(store, iso3, parts):
+    """Four or more product-list parts at once (parts: list_part's, in the order chosen) and the exclusive parts their
+    lists cut each group's trade into (store.list_set, from the dbt mart list_set_overlap): 15 for four lists, 31 for
+    five. A good in a part pays the pair rules folded over the part's lists (list_sets.fold, as the mart folds them):
+    a list another of the part leaves out is not charged, the others add, one of a mutually exclusive pair is
+    charged, or a cap comes first. A list taken on a stated condition is not taken."""
+    headings = [p["heading"] for p in parts]
+    if len(set(headings)) < len(headings):
+        raise ValueError("Choose %d different product lists." % len(headings))
+    stated = next((p["heading"] for p in parts if p.get("stated")), None)
+    if stated:
+        raise ValueError("A list taken on a stated condition (heading %s) is offered as the scenario's only list."
+                         % stated)
+    found = store.list_set(iso3, headings)
+    if found is None:
+        raise ValueError("Headings %s name no good of %s in common in the stored data (or a pair of them is not one "
+                         "the stored rules settle), so list %d adds nothing fewer lists would not show; choose fewer "
+                         "of them." % (", ".join(headings), store.name(iso3), len(headings)))
+    return dict(found, kind="set", parts=tuple(parts), stacks=all(p["stacks"] for p in parts))
+
+
+def set_slices(found, group, parts, old_percent):
+    """[(roles, share, rate, stacks)] of one group's exclusive parts (list_set), [] when the mart has no row for the
+    group. A part's rate is list_sets.points of its rule with each list's effective points (impact.effective_extra:
+    a rate of kind 'total' adds what it is above the group's ordinary rate)."""
+    row = found["groups"].get(group)
+    if not row:
+        return []
+    points = [impact.effective_extra(p["points"], p["rate_kind"], old_percent) for p in parts]
+    out = []
+    for roles in found["combos"]:
+        if roles not in row["parts"]:
+            continue
+        rule = found["rules"][roles]
+        paid = list_sets.points(rule, {r: points[r] for r in roles})
+        out.append((roles, row["parts"][roles]["share"], paid / 100, all(parts[r]["stacks"] for r in roles)))
+    return out
+
+
 def takes_out(part):
     """Whether a list part is one of the passenger-vehicle and wood lists (VEHICLES_WOOD_HEADINGS) that the
     country-wide duty does not stack on: its listed slice is then the trade the vehicles and wood shares take out
@@ -346,6 +385,21 @@ def list_fields(part, group, old_percent, second=None, pair=None):
         return {"list_share": row["covered_share"], "list_rate": points / 100, "list_points": points,
                 "list_stacks": part["stacks"], "list_codes": row["codes_named"],
                 "vehicles_wood_listed": row["covered_share"] if takes_out(part) else 0.0}
+    if pair.get("kind") == "set":
+        slices = set_slices(pair, group, pair["parts"], old_percent)
+        if not slices:
+            return {}
+        parts, n = pair["parts"], len(pair["parts"])
+        by_count = {k: sum(share for roles, share, _, _ in slices if len(roles) == k) for k in range(1, n + 1)}
+        every = [(share, rate) for roles, share, rate, _ in slices if len(roles) == n]
+        listed = sum(share for roles, share, _, stacks in slices
+                     if any(takes_out(parts[r]) for r in roles) and not stacks)
+        return {"list_share": sum(by_count.values()), "list_points": impact.effective_extra(
+                    parts[0]["points"], parts[0]["rate_kind"], old_percent),
+                "by_count": by_count, "all_lists_share": every[0][0] if every else 0.0,
+                "all_points": every[0][1] * 100 if every else None,
+                "set_slices": slices, "list_slices": [(share, rate, stacks) for _, share, rate, stacks in slices],
+                "vehicles_wood_listed": listed}
     if pair.get("kind") == "triple":
         slices = triple_slices(pair, group, pair["parts"], old_percent)
         if not slices:
@@ -544,15 +598,17 @@ def exposure_by_industry(import_run, export_run):
 
 
 def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=None, list_points=None,
-            second_list=None, list_stated=False, third_list=None):
+            second_list=None, list_stated=False, third_list=None, more_lists=()):
     """Scenario for one country. points=None uses the live country-wide heading. list_heading adds a
     product-list part: that heading's duty (list_points, or the heading's own rate) on the listed share of
     each group only. second_list adds a second list at its heading's own rate: the trade on both lists pays the
     two duties as a proclamation or the headings' texts and notes combine them (list_pair). list_stated: the user
     states the condition of a list whose note gives one no code can show (store.list_parts' statement). third_list,
     with a second list, adds a third at its heading's rate: each group's trade is cut into the seven parts of the
-    three lists (list_triple), each paying the rule of the lists it is on. The USMCA claims of Canada and Mexico are
-    then read off the first two lists, the nearest scope the claims mart holds."""
+    three lists (list_triple), each paying the rule of the lists it is on. more_lists, with a third list, adds a fourth
+    and further lists at their headings' rates: the trade is then cut into the 2^n - 1 exclusive parts of the n lists
+    (list_set). The USMCA claims of Canada and Mexico are then read off the first two lists, the nearest scope the
+    claims mart holds."""
     heading, kind, points, basis = starting_duty(store, iso3, points)
     wide = default_heading(store, iso3)
     part = list_part(store, iso3, list_heading, list_points, wide, list_stated) if list_heading and iso3 != US else None
@@ -560,10 +616,13 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=
     pair = list_pair(store, iso3, part, second) if second else None
     third = list_part(store, iso3, third_list, None, wide) if pair and third_list else None
     triple = list_triple(store, iso3, part, second, third) if third else None
-    lists = triple or pair
+    more = [list_part(store, iso3, h, None, wide) for h in more_lists] if triple else []
+    found = list_set(store, iso3, [part, second, third, *more]) if more else None
+    lists = found or triple or pair
     out = {"iso3": iso3, "kind": kind, "points": points, "basis": basis, "heading": heading,
            "list_part": part, "second_part": second, "list_pair": pair,
-           "third_part": third, "list_triple": triple, "list_parts": store.list_parts(iso3),
+           "third_part": third, "list_triple": triple, "more_parts": more, "list_set": found,
+           "list_parts": store.list_parts(iso3),
            "exceptions": named_exceptions(store, iso3) if heading else [],
            "other_headings": [h for h in store.country_wide(iso3) if h is not heading],
            "retaliation": retaliation, "imports": None, "exports": None, "problems": [],
@@ -625,7 +684,11 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=
             "list_duty": sum(g["list_duty"] for g in listed),
             "lost_sales": sum(g["lost_sales"] for g in listed),
             "averaged_lost_sales": sum(g["averaged_lost_sales"] for g in listed)}
-        if triple:
+        if found:
+            out["list_summary"].update(
+                all_lists_trade=sum(g["imports"] * g["all_lists_share"] for g in listed),
+                counted_twice=sum(g["imports"] * sum(k * share for k, share in g["by_count"].items()) for g in listed))
+        elif triple:
             out["list_summary"].update(
                 all_three_trade=sum(g["imports"] * g["all_three_share"] for g in listed),
                 counted_twice=sum(g["imports"] * (g["one_list_share"] + 2 * g["two_lists_share"]
