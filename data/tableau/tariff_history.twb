@@ -306,6 +306,70 @@
         <calculation class='tableau' formula='SUM([ab_only_usd]) + SUM([ac_only_usd]) + SUM([bc_only_usd]) + 2 * SUM([abc_usd])' />
       </column>
     </datasource>
+    <datasource caption='List sets' inline='true' name='federated.list_sets' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='tariff_history.hyper' name='hyper.tariff_history'>
+            <connection authentication='auth-none' author-locale='en_US' class='hyper' dbname='tariff_history.hyper' default-settings='hyper' schema='Extract' sslmode='' username='tableau_internal_user' />
+          </named-connection>
+        </named-connections>
+        <relation join='inner' type='join'>
+          <clause type='join'>
+            <expression op='='>
+              <expression op='[list_sets].[product_group]' />
+              <expression op='[product_groups].[product_group]' />
+            </expression>
+          </clause>
+          <relation join='inner' type='join'>
+            <clause type='join'>
+              <expression op='='>
+                <expression op='[list_sets].[partner_iso3]' />
+                <expression op='[countries].[country_iso3]' />
+              </expression>
+            </clause>
+            <relation connection='hyper.tariff_history' name='list_sets' table='[Extract].[list_sets]' type='table' />
+            <relation connection='hyper.tariff_history' name='countries' table='[Extract].[countries]' type='table' />
+          </relation>
+          <relation connection='hyper.tariff_history' name='product_groups' table='[Extract].[product_groups]' type='table' />
+        </relation>
+        <cols>
+          <map key='[set_key]' value='[list_sets].[set_key]' />
+          <map key='[lists]' value='[list_sets].[lists]' />
+          <map key='[partner_iso3]' value='[list_sets].[partner_iso3]' />
+          <map key='[product_group]' value='[list_sets].[product_group]' />
+          <map key='[as_of]' value='[list_sets].[as_of]' />
+          <map key='[mask]' value='[list_sets].[mask]' />
+          <map key='[part_key]' value='[list_sets].[part_key]' />
+          <map key='[part_lists]' value='[list_sets].[part_lists]' />
+          <map key='[imports_usd]' value='[list_sets].[imports_usd]' />
+          <map key='[part_usd]' value='[list_sets].[part_usd]' />
+          <map key='[on_part]' value='[list_sets].[on_part]' />
+          <map key='[charged_headings]' value='[list_sets].[charged_headings]' />
+          <map key='[part_points]' value='[list_sets].[part_points]' />
+          <map key='[country_name]' value='[countries].[country_name]' />
+          <map key='[group_kind]' value='[product_groups].[group_kind]' />
+        </cols>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='Set of lists' datatype='string' name='[set_key]' role='dimension' type='nominal' />
+      <column caption='Lists in the set' datatype='integer' name='[lists]' role='dimension' type='ordinal' />
+      <column caption='Partner' datatype='string' name='[partner_iso3]' role='dimension' type='nominal' />
+      <column caption='Product group' datatype='string' name='[product_group]' role='dimension' type='nominal' />
+      <column caption='Date of the inputs' datatype='date' name='[as_of]' role='dimension' type='ordinal' />
+      <column caption='Part (bitmask of its lists)' datatype='integer' name='[mask]' role='dimension' type='ordinal' />
+      <column caption='On exactly these lists' datatype='string' name='[part_key]' role='dimension' type='nominal' />
+      <column caption='Lists in the part' datatype='integer' name='[part_lists]' role='dimension' type='ordinal' />
+      <column caption='US imports of the group (USD)' datatype='real' name='[imports_usd]' role='measure' type='quantitative' />
+      <column caption='In the part (USD)' datatype='real' name='[part_usd]' role='measure' type='quantitative' />
+      <column caption='What a good in the part pays' datatype='string' name='[on_part]' role='dimension' type='nominal' />
+      <column caption='Headings charged in the part' datatype='string' name='[charged_headings]' role='dimension' type='nominal' />
+      <column caption='Points above column 1' datatype='real' name='[part_points]' role='measure' type='quantitative' />
+      <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
+      <column caption='Kind of group' datatype='string' name='[group_kind]' role='dimension' type='nominal' />
+      <column caption='Dollars a list-by-list count adds again (USD)' datatype='real' name='[Calculation_counted_again]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM(([part_lists] - 1) * [part_usd])' />
+      </column>
+    </datasource>
   </datasources>
   <worksheets>
     <worksheet name='Overhang by country and group'>
@@ -607,6 +671,50 @@
         <cols>[federated.list_triples].[none:country_name:nk]</cols>
       </table>
     </worksheet>
+    <worksheet name='Trade in each exclusive part of a set of lists'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run>Each partner&apos;s US imports on exactly the lists of each part of each set of lists that name a good in common, counted once (dollars in the part, all groups)</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='List sets' name='federated.list_sets' />
+          </datasources>
+          <datasource-dependencies datasource='federated.list_sets'>
+            <column caption='In the part (USD)' datatype='real' name='[part_usd]' role='measure' type='quantitative' />
+            <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
+            <column caption='Set of lists' datatype='string' name='[set_key]' role='dimension' type='nominal' />
+            <column caption='On exactly these lists' datatype='string' name='[part_key]' role='dimension' type='nominal' />
+            <column caption='What a good in the part pays' datatype='string' name='[on_part]' role='dimension' type='nominal' />
+            <column-instance column='[part_usd]' derivation='Sum' name='[sum:part_usd:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[country_name]' derivation='None' name='[none:country_name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[set_key]' derivation='None' name='[none:set_key:nk]' pivot='key' type='nominal' />
+            <column-instance column='[part_key]' derivation='None' name='[none:part_key:nk]' pivot='key' type='nominal' />
+            <column-instance column='[on_part]' derivation='None' name='[none:on_part:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Square' />
+            <encodings>
+              <color column='[federated.list_sets].[sum:part_usd:qk]' />
+              <text column='[federated.list_sets].[sum:part_usd:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.list_sets].[none:set_key:nk] / ([federated.list_sets].[none:part_key:nk] / [federated.list_sets].[none:on_part:nk]))</rows>
+        <cols>[federated.list_sets].[none:country_name:nk]</cols>
+      </table>
+    </worksheet>
   </worksheets>
   <windows source-height='30'>
     <window class='worksheet' maximized='true' name='Overhang by country and group'>
@@ -731,6 +839,28 @@
       </cards>
     </window>
     <window class='worksheet' name='Trade on all three of three product lists'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+    </window>
+    <window class='worksheet' name='Trade in each exclusive part of a set of lists'>
       <cards>
         <edge name='left'>
           <strip size='160'>

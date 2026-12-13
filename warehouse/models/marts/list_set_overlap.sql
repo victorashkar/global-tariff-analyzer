@@ -75,7 +75,7 @@ part_points as (
 
 -- Each unit any list of a set names, with its part: the sum of the bits of the set's lists that name it.
 unit_masks as (
-    select m.list_set, u.hs6, u.unit, max(u.weight) as weight, sum(m.bit) as mask
+    select m.list_set, u.hs6, u.unit, max(u.weight) as weight, cast(sum(m.bit) as integer) as mask
     from {{ ref('int_list_set_members') }} as m
     join (select distinct heading, hs6, unit, weight from {{ ref('int_list_units') }}) as u on u.heading = m.heading
     group by m.list_set, u.hs6, u.unit

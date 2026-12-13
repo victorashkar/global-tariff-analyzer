@@ -27,7 +27,7 @@ rules as (
 ),
 
 masks as (
-    select distinct m.list_set, u.unit, sum(m.bit) as mask
+    select distinct m.list_set, u.unit, cast(sum(m.bit) as integer) as mask
     from members as m
     join (select distinct heading, unit from {{ ref('int_list_units') }}) as u on u.heading = m.heading
     group by m.list_set, u.unit
