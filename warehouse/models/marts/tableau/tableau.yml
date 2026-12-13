@@ -78,10 +78,20 @@ models:
       - name: refreshed_on
         data_tests: [unique, not_null]
   - name: tableau_lists
+    description: >
+      One row per list heading and heading whose rate a partner pays on it: the list's general row and one per
+      partner's own heading (stg_partner_list_rates). Keyed on rate_key, heading/rate_heading.
+    data_tests:
+      - unique_together: {arguments: {columns: [heading, rate_heading]}}
     columns:
+      - name: rate_key
+        data_tests: [unique, not_null]
       - name: heading
         data_tests:
-          - unique
+          - not_null
+          - relationships: {arguments: {to: ref('stg_lists'), field: heading}}
+      - name: rate_heading
+        data_tests:
           - not_null
           - relationships: {arguments: {to: ref('stg_headings'), field: htsno}}
       - name: legal_basis
@@ -99,6 +109,10 @@ models:
         data_tests:
           - not_null
           - relationships: {arguments: {to: ref('tableau_lists'), field: heading}}
+      - name: rate_key
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_lists'), field: rate_key}}
       - name: partner_iso3
         data_tests:
           - not_null

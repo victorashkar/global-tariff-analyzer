@@ -86,12 +86,17 @@ named as (
 grouped as (
     select
         r.heading, r.list_key, r.note, r.subdivision, r.what, r.program_id, r.program_name, r.status,
-        r.rate_kind, r.points, r.needs_statement, r.partner, r.year, i.product_group, i.first_chapter,
+        coalesce(o.rate_heading, r.heading) as rate_heading,
+        coalesce(o.rate_kind, r.rate_kind) as rate_kind,
+        coalesce(o.points, r.points) as points,
+        r.rate_kind as list_rate_kind, r.points as list_points,
+        r.needs_statement, r.partner, r.year, i.product_group, i.first_chapter,
         i.imports_usd, coalesce(n.covered_usd, 0.0) as covered_usd, coalesce(n.codes_named, 0) as codes_named
     from reach as r
     join imports as i on i.partner = r.partner and i.year = r.year
     left join named as n
         on n.heading = r.heading and n.partner = r.partner and n.year = r.year and n.product_group = i.product_group
+    left join {{ ref('stg_partner_list_rates') }} as o on o.heading = r.heading and o.partner = r.partner
 )
 
 select
@@ -102,7 +107,11 @@ select
     round(covered_usd, 2) as covered_usd,
     round(case when imports_usd > 0 then covered_usd / imports_usd end, 9) as covered_share,
     codes_named,
-    needs_statement
+    needs_statement,
+    rate_heading,
+    list_rate_kind,
+    list_points,
+    heading || '/' || rate_heading as rate_key
 from grouped
 cross join as_of as a
 where imports_usd > 0

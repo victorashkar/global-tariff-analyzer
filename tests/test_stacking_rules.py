@@ -118,12 +118,17 @@ def test_maltas_brakes_on_both_lists_now_pay_one_duty_to_the_dollar(malta):
     assert (float(row["list_a_usd"]), float(row["list_b_usd"]), float(row["both_usd"])) == \
         (5222089.50, 6962786.0, 5222089.50)
     assert (float(row["a_only_usd"]), float(row["b_only_usd"])) == (0.0, 1740696.50)
-    assert (row["on_both"], float(row["on_both_points"]), row["on_both_document"]) == \
-        ("one of the two", 25.0, "2025-19639")
+    assert (row["on_both"], row["on_both_document"]) == ("one of the two", "2025-19639")
     assert "clause (12)" in row["on_both_basis"]
+    # Malta is a member of the EU, so its car parts pay 9903.94.53, 15% in all, on the car parts list: what that
+    # adds depends on the good's column 1 rate, so the mart leaves on_both_points blank and says how to work it out.
+    assert (row["rate_heading_a"], row["rate_kind_a"], row["points_a"]) == ("9903.74.08", "additive", "25.0")
+    assert (row["rate_heading_b"], row["rate_kind_b"], row["points_b"]) == ("9903.94.53", "total", "15.0")
+    assert row["on_both_points"] == ""
+    # One of the two duties, the larger: the truck parts' 25 points, whatever the column 1 rate.
     cents = Decimal("0.01")
-    owed = (Decimal(row["both_usd"]) * Decimal(row["on_both_points"]) / 100).quantize(cents, ROUND_HALF_UP)
-    added = (Decimal(row["both_usd"]) * (Decimal(row["points_a"]) + Decimal(row["points_b"])) / 100).quantize(cents)
+    owed = (Decimal(row["both_usd"]) * Decimal(25) / 100).quantize(cents, ROUND_HALF_UP)
+    added = (Decimal(row["both_usd"]) * (Decimal(row["points_a"]) + Decimal(25)) / 100).quantize(cents)
     assert (owed, added) == (Decimal("1305522.38"), Decimal("2611044.75"))
 
 
@@ -134,7 +139,12 @@ def test_the_rule_moves_every_group_of_the_pair_and_no_other_pair(malta):
     seeded = {(r["heading_a"], r["heading_b"]) for r in read_csv(SEED)}
     assert ruled <= seeded and ("9903.74.08", "9903.94.05") in ruled
     pair = [r for r in rows if r["as_of"] == newest and (r["heading_a"], r["heading_b"]) == ("9903.74.08", "9903.94.05")]
-    assert pair and all(r["on_both"] == "one of the two" and r["on_both_points"] == "25.0" for r in pair)
+    assert pair and all(r["on_both"] == "one of the two" for r in pair)
+    # 25 points on both where each side charges 25 on top; blank where the partner's car parts pay its own 15% in
+    # all (the EU's members, Japan, Korea, Taiwan), which the app and the Power BI measure work out from column 1.
+    assert all(r["on_both_points"] == ("" if r["rate_kind_b"] == "total" else "25.0") for r in pair)
+    assert {r["rate_heading_b"] for r in pair if r["rate_kind_b"] == "total"} == {"9903.94.53", "9903.94.43",
+                                                                                 "9903.94.63", "9903.94.67"}
 
 
 def test_the_app_charges_25_points_on_maltas_parts_on_both_lists(store):
@@ -143,7 +153,12 @@ def test_the_app_charges_25_points_on_maltas_parts_on_both_lists(store):
     pair = analysis.list_pair(store, "MLT", first, second)
     assert (pair["on_both"], pair["on_both_document"]) == ("one of the two", "2025-19639")
     fields = analysis.list_fields(first, "Transportation", 0.0, second, pair)
-    assert (fields["list_points"], fields["second_points"], fields["both_points"]) == (25.0, 25.0, 25.0)
+    # The car parts list at the EU's 15% in all (9903.94.53), 15 points above a column 1 rate of 0; on both lists
+    # one of the two, the larger, 25.
+    assert second["rate_heading"] == "9903.94.53"
+    assert (fields["list_points"], fields["second_points"], fields["both_points"]) == (25.0, 15.0, 25.0)
+    fields = analysis.list_fields(first, "Transportation", 2.5, second, pair)
+    assert (fields["list_points"], fields["second_points"], fields["both_points"]) == (25.0, 12.5, 25.0)
     assert fields["both_share"] == pytest.approx(5222089.50 / 7634675.0, abs=1e-9)
     # In the other order the rule is the same.
     assert analysis.list_pair(store, "MLT", second, first)["on_both"] == "one of the two"
@@ -176,6 +191,11 @@ def test_the_country_page_asks_for_the_statement_and_quotes_the_proclamation(bro
     part = page[page.index('id="list-part"'):]
     assert "The note gives a condition instead of a code list" in part
     page = browser.text("/country/MLT?list=9903.74.08&list2=9903.94.05")
+    pair = page[page.index('id="list-pair"'):]
+    assert "one heading's duty, not both; the code cannot show which, so the larger" in pair
+    assert "(a proclamation sets it: Proclamation 10984" in pair
+    assert "9903.94.53" in pair and "15% in all" in pair
+    page = browser.text("/country/MEX?list=9903.74.08&list2=9903.94.05")
     pair = page[page.index('id="list-pair"'):]
     assert "one heading's duty, not both: 25 points either way (a proclamation sets it: Proclamation 10984" in pair
     assert "https://www.federalregister.gov/d/2025-19639" in pair

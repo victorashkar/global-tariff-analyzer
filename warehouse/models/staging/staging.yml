@@ -83,6 +83,31 @@ models:
           - unique
           - not_null
           - relationships: {arguments: {to: ref('stg_headings'), field: htsno}}
+  - name: stg_partner_list_rates
+    description: >
+      The headings that set a list's duty for one partner (the agreed 15% of Japan, the EU, Korea and Taiwan on cars,
+      car parts and wood products, the UK's 10 on wood products), read from the headings each list's introducing
+      sentence names. One rate per list heading and partner.
+    data_tests:
+      - unique_together: {arguments: {columns: [heading, partner]}}
+    columns:
+      - name: heading
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_lists'), field: heading}}
+      - name: partner
+        data_tests: [not_null]
+      - name: rate_heading
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_headings'), field: htsno}}
+      - name: rate_kind
+        data_tests:
+          - accepted_values: {arguments: {values: ['additive', 'total']}}
+      - name: points
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1000}}
   - name: stg_documents
     columns:
       - name: document_number

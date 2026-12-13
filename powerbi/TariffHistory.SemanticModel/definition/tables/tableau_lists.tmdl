@@ -1,12 +1,19 @@
-/// Dimension: one row per product-list heading, with its note, legal basis, rate, status, number of codes, the note's
-/// sentence that narrows the list and the headings its goods are not subject to (dbt model tableau_lists, key heading).
-/// A slicer on it picks one list for the coverage measures (through the relationship coverage_list) or two lists for
-/// the overlap measures, which read the two headings picked.
+/// Dimension: one row per product-list heading and heading whose rate a partner pays on it (the list's general row,
+/// and one per partner's own heading: 9903.94.43 for Japan's car parts, 9903.76.22 for the EU's furniture), with its
+/// note, legal basis, rate, status, number of codes, the note's sentence that narrows the list and the headings its
+/// goods are not subject to (dbt model tableau_lists, key rate_key = heading/rate_heading). A slicer on heading picks
+/// one list, with its partners' rows, for the coverage measures (through the relationship coverage_list) or two lists
+/// for the overlap measures, which read the two headings picked.
 table tableau_lists
+
+	column rate_key
+		dataType: string
+		isKey
+		summarizeBy: none
+		sourceColumn: rate_key
 
 	column heading
 		dataType: string
-		isKey
 		summarizeBy: none
 		sourceColumn: heading
 
@@ -98,6 +105,25 @@ table tableau_lists
 		summarizeBy: none
 		sourceColumn: statement
 
+	/// The heading whose rate the row gives: the list heading on its general row, a partner's own heading
+	/// on the others.
+	column rate_heading
+		dataType: string
+		summarizeBy: none
+		sourceColumn: rate_heading
+
+	/// True on a partner's own heading's row.
+	column partner_rate
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: partner_rate
+
+	/// The partner heading's own text (blank on the general row).
+	column rate_description
+		dataType: string
+		summarizeBy: none
+		sourceColumn: rate_description
+
 	partition tableau_lists = m
 		mode: import
 		source =
@@ -105,6 +131,6 @@ table tableau_lists
 				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "powerbi\tableau_lists.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
 				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "TABLEAU_LISTS", Kind = "Table"]}[Data], Text.Lower),
 				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
-				    Typed = Table.TransformColumnTypes(Raw, {{"heading", type text}, {"list_key", type text}, {"note", type text}, {"subdivision", type text}, {"what", type text}, {"legal_basis", type text}, {"program_id", type text}, {"program_name", type text}, {"status", type text}, {"rate_kind", type text}, {"points", type number}, {"countries", type text}, {"codes", Int64.Type}, {"has_condition", type logical}, {"condition", type text}, {"not_subject_to", type text}, {"needs_statement", type logical}, {"statement", type text}}, "en-US")
+				    Typed = Table.TransformColumnTypes(Raw, {{"rate_key", type text}, {"heading", type text}, {"list_key", type text}, {"note", type text}, {"subdivision", type text}, {"what", type text}, {"legal_basis", type text}, {"program_id", type text}, {"program_name", type text}, {"status", type text}, {"rate_kind", type text}, {"points", type number}, {"countries", type text}, {"codes", Int64.Type}, {"has_condition", type logical}, {"condition", type text}, {"not_subject_to", type text}, {"needs_statement", type logical}, {"statement", type text}, {"rate_heading", type text}, {"partner_rate", type logical}, {"rate_description", type text}}, "en-US")
 				in
 				    Typed

@@ -1,4 +1,4 @@
-/// Per product-list heading, partner and WITS product group: the partner's US imports and the dollars the heading's list names, kept by the date of the inputs (as_of) in data/history/ (dbt mart scenario_list_coverage).
+/// Per product-list heading, partner and WITS product group: the partner's US imports, the dollars the heading's list names and the rate this partner pays on the list (its own heading's, such as 9903.94.43 for Japan's car parts, else the list heading's), kept by the date of the inputs (as_of) in data/history/ (dbt mart scenario_list_coverage).
 table scenario_list_coverage
 
 	/// The as_of date the coverage measures read: the latest one on or before the refresh date chosen in
@@ -50,11 +50,14 @@ table scenario_list_coverage
 		formatString: 0.00
 		displayFolder: Coverage
 
-	/// The heading's duty spread over all the trade in view, in points: covered dollars times the heading's points
-	/// over imports, counting a heading only while it is in force. One heading only; adding headings would count
-	/// a good on two lists twice.
+	/// The list's duty spread over all the trade in view, in points: covered dollars times the points each partner
+	/// pays above its column 1 rate, over imports, counting a heading only while it is in force. Each row carries
+	/// the partner's own rate on the list (Japan's car parts: 9903.94.43, 15% in all); a rate of kind "total"
+	/// adds MAX ( 0, points - column 1 ), with the column 1 rate chosen in 'Column 1 rate' (0 when none is), an
+	/// additive one its points. One heading only; adding headings would count a good on two lists twice.
 	measure 'Listed duty (points)' =
 			VAR AsOf = [Coverage date]
+			VAR Column1 = [Column 1 rate (%)]
 			RETURN
 				IF (
 					HASONEVALUE ( scenario_list_coverage[heading] ),
@@ -62,7 +65,12 @@ table scenario_list_coverage
 						CALCULATE (
 							SUMX (
 								FILTER ( scenario_list_coverage, scenario_list_coverage[status] = "in force" ),
-								scenario_list_coverage[covered_usd] * scenario_list_coverage[points]
+								scenario_list_coverage[covered_usd]
+									* IF (
+										scenario_list_coverage[rate_kind] = "total",
+										MAX ( 0, scenario_list_coverage[points] - Column1 ),
+										scenario_list_coverage[points]
+									)
 							),
 							scenario_list_coverage[as_of] = AsOf
 						),
@@ -76,6 +84,7 @@ table scenario_list_coverage
 	/// one chosen in 'Compare from', or else the refresh before the one in view. A heading with no row on a date
 	/// counts 0 there. BLANK when the earlier date has no coverage recorded.
 	measure 'Listed duty change (points)' =
+			VAR Column1 = [Column 1 rate (%)]
 			VAR EndRefresh = MAX ( tableau_refreshes[refreshed_on] )
 			VAR StartRefresh =
 				IF (
@@ -99,7 +108,12 @@ table scenario_list_coverage
 					CALCULATE (
 						SUMX (
 							FILTER ( scenario_list_coverage, scenario_list_coverage[status] = "in force" ),
-							scenario_list_coverage[covered_usd] * scenario_list_coverage[points]
+							scenario_list_coverage[covered_usd]
+								* IF (
+									scenario_list_coverage[rate_kind] = "total",
+									MAX ( 0, scenario_list_coverage[points] - Column1 ),
+									scenario_list_coverage[points]
+								)
 						),
 						scenario_list_coverage[as_of] = EndAsOf
 					),
@@ -110,7 +124,12 @@ table scenario_list_coverage
 					CALCULATE (
 						SUMX (
 							FILTER ( scenario_list_coverage, scenario_list_coverage[status] = "in force" ),
-							scenario_list_coverage[covered_usd] * scenario_list_coverage[points]
+							scenario_list_coverage[covered_usd]
+								* IF (
+									scenario_list_coverage[rate_kind] = "total",
+									MAX ( 0, scenario_list_coverage[points] - Column1 ),
+									scenario_list_coverage[points]
+								)
 						),
 						scenario_list_coverage[as_of] = StartAsOf
 					),
@@ -235,6 +254,30 @@ table scenario_list_coverage
 		summarizeBy: none
 		sourceColumn: needs_statement
 
+	/// The heading whose rate this partner pays on the list: its own (9903.94.43, Japan's car parts) or the list
+	/// heading.
+	column rate_heading
+		dataType: string
+		summarizeBy: none
+		sourceColumn: rate_heading
+
+	/// The list heading's own rate, which partners with no heading of their own pay.
+	column list_rate_kind
+		dataType: string
+		summarizeBy: none
+		sourceColumn: list_rate_kind
+
+	column list_points
+		dataType: double
+		summarizeBy: none
+		sourceColumn: list_points
+
+	/// heading/rate_heading, the key of tableau_lists.
+	column rate_key
+		dataType: string
+		summarizeBy: none
+		sourceColumn: rate_key
+
 	partition scenario_list_coverage = m
 		mode: import
 		source =
@@ -242,6 +285,6 @@ table scenario_list_coverage
 				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "history\scenario_list_coverage.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
 				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "SCENARIO_LIST_COVERAGE", Kind = "Table"]}[Data], Text.Lower),
 				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
-				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"heading", type text}, {"list_key", type text}, {"note", type text}, {"subdivision", type text}, {"what", type text}, {"program_id", type text}, {"program_name", type text}, {"status", type text}, {"rate_kind", type text}, {"points", type number}, {"partner", type text}, {"year", Int64.Type}, {"product_group", type text}, {"imports_usd", type number}, {"covered_usd", type number}, {"covered_share", type number}, {"codes_named", Int64.Type}, {"needs_statement", type logical}}, "en-US")
+				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"heading", type text}, {"list_key", type text}, {"note", type text}, {"subdivision", type text}, {"what", type text}, {"program_id", type text}, {"program_name", type text}, {"status", type text}, {"rate_kind", type text}, {"points", type number}, {"partner", type text}, {"year", Int64.Type}, {"product_group", type text}, {"imports_usd", type number}, {"covered_usd", type number}, {"covered_share", type number}, {"codes_named", Int64.Type}, {"needs_statement", type logical}, {"rate_heading", type text}, {"list_rate_kind", type text}, {"list_points", type number}, {"rate_key", type text}}, "en-US")
 				in
 				    Typed

@@ -145,14 +145,17 @@
     {%- endfor -%}
     {{ export_dated_mart('scenario_list_coverage', 'heading, partner, product_group',
                          {'as_of': 'date', 'points': 'double', 'year': 'integer', 'imports_usd': 'double',
-                          'covered_usd': 'double', 'covered_share': 'double', 'codes_named': 'bigint'}) }}
+                          'covered_usd': 'double', 'covered_share': 'double', 'codes_named': 'bigint'},
+                         {'rate_heading': 'heading', 'list_rate_kind': 'rate_kind', 'list_points': 'points',
+                          'rate_key': "heading || '/' || heading"}) }}
     {{ export_dated_mart('list_pair_overlap', 'heading_a, heading_b, partner, product_group',
                          {'as_of': 'date', 'points_a': 'double', 'points_b': 'double', 'year': 'integer',
                           'imports_usd': 'double', 'list_a_usd': 'double', 'list_b_usd': 'double',
                           'a_only_usd': 'double', 'b_only_usd': 'double', 'both_usd': 'double',
                           'union_usd': 'double', 'a_only_share': 'double', 'b_only_share': 'double',
                           'both_share': 'double', 'codes_on_both': 'bigint', 'on_both_points': 'double',
-                          'cap_points': 'double', 'after_cap_points': 'double'}) }}
+                          'cap_points': 'double', 'after_cap_points': 'double'},
+                         {'rate_heading_a': 'heading_a', 'rate_heading_b': 'heading_b'}) }}
     {{ export_dated_mart('usmca_claimed_share', 'partner, scope, product_group',
                          {'as_of': 'date', 'imports_usd': 'double', 'claimed_usd': 'double',
                           'claimed_dutiable_usd': 'double', 'program_free_usd': 'double', 'dutiable_usd': 'double',
@@ -168,8 +171,10 @@
 
 {#- The marts scenario_list_coverage, list_pair_overlap, usmca_claimed_share and usmca_claimed_share_recent are kept in data/history/ with the date of their inputs
     (as_of): the rows of earlier dates stay, the rows of the same date are replaced. types: the columns that are
-    not text, as the CSV file is read back. -#}
-{% macro export_dated_mart(model, order_by, types) %}
+    not text, as the CSV file is read back. fill: {column: expression} for a column added to the model since an
+    earlier date was kept, so that the earlier rows say what that date's mart did (until December 2026 every
+    partner was charged the list heading's own rate: rate_heading = heading). -#}
+{% macro export_dated_mart(model, order_by, types, fill={}) %}
     {%- set path = var('history_dir') ~ '/' ~ model ~ '.csv' -%}
     {%- set present = run_query("select count(*) from glob('" ~ path ~ "')").columns[0].values()[0] -%}
     {%- set typed = [] -%}
@@ -183,6 +188,11 @@
         where as_of not in (select as_of from {{ target.schema }}.{{ model }})
         {%- endif %}
     {% endcall %}
+    {%- for column, expression in fill.items() %}
+    {% call statement('fill_' ~ model ~ '_' ~ column) %}
+        update kept_{{ model }} set {{ column }} = {{ expression }} where {{ column }} is null
+    {% endcall %}
+    {%- endfor %}
     {% call statement('export_' ~ model) %}
         copy (
             select * replace (strftime(as_of, '%Y-%m-%d') as as_of)

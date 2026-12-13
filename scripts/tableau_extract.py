@@ -12,9 +12,12 @@ reading of the CSV files:
     product_groups   one row per product group, with how WITS cuts the trade into it
     refreshes        one row per refresh date, with the headings and ordinary lines added and ended on it
     list_coverage    the second fact: per product-list heading, partner and product group, the partner's US
-                     imports and the dollars the list names (the mart scenario_list_coverage of this build)
-    lists            one row per product-list heading: its note, rate, status, number of codes, the note's
-                     sentence that narrows it and the headings its goods are not subject to
+                     imports, the dollars the list names and the rate the partner pays on it (the mart
+                     scenario_list_coverage of this build)
+    lists            one row per product-list heading and heading whose rate a partner pays on it (the list's
+                     general row, and one per partner's own heading such as 9903.94.43 for Japan's car parts),
+                     keyed on rate_key: its note, rate, status, number of codes, the note's sentence that narrows
+                     it and the headings its goods are not subject to
     usmca_claims     the third fact: US imports from Canada and Mexico by month, scope (the whole trade, or the
                      trade off note 52's unconditional lists) and product group, with the dollars entered free
                      under USMCA (the model tableau_usmca_claims, from the Census files of data/census/)
@@ -43,7 +46,7 @@ TABLES = {
     "product_groups": ("tableau_product_groups", ["product_group"]),
     "refreshes": ("tableau_refreshes", ["refreshed_on"]),
     "list_coverage": ("tableau_list_coverage", ["heading", "partner_iso3", "product_group"]),
-    "lists": ("tableau_lists", ["heading"]),
+    "lists": ("tableau_lists", ["rate_key"]),
     "usmca_claims": ("tableau_usmca_claims", ["month", "partner_iso3", "scope", "product_group"]),
 }
 
@@ -51,7 +54,7 @@ TABLES = {
 JOINS = [("rates", "reporter_iso3", "countries", "country_iso3"), ("rates", "partner_iso3", "countries", "country_iso3"),
          ("rates", "product_group", "product_groups", "product_group"),
          ("rates", "refresh_date", "refreshes", "refreshed_on"),
-         ("list_coverage", "heading", "lists", "heading"),
+         ("list_coverage", "rate_key", "lists", "rate_key"),
          ("list_coverage", "partner_iso3", "countries", "country_iso3"),
          ("list_coverage", "product_group", "product_groups", "product_group"),
          ("usmca_claims", "partner_iso3", "countries", "country_iso3"),

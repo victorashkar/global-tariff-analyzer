@@ -50,7 +50,11 @@
 --   both directions, or a heading that is not additive          on_both = 'not settled'
 --
 -- on_both_points: A's plus B's for 'both add', the one heading's for 'A only' and 'B only', and for 'one of the
--- two' the points both headings share (25 for truck and car parts), blank where they differ.
+-- two' the points both headings share (25 for truck and car parts), blank where they differ. Blank too where a
+-- side is charged a partner's own rate of kind 'total' (Japan's 15% in all): its points above column 1 depend on the good's column 1 rate,
+-- which the mart does not hold, so rate_kind_a and rate_kind_b say how to work it out (the app and the Power BI
+-- measure put the column 1 rate in, max(0, points - column 1)). rate_heading_a and rate_heading_b name the heading
+-- whose rate each side is charged.
 --
 -- A list a user has to state a condition for (stg_lists.statement: certified truck parts, chassis, cranes, the
 -- certified drones of note 43(d)) is paired only where a proclamation's rule in the seed settles the pair (the
@@ -94,10 +98,27 @@ partners as (
     select distinct partner, year from {{ ref('stg_code_trade') }}
 ),
 
+-- Each side is charged the partner's own rate on its list where a heading sets one (stg_partner_list_rates, as in
+-- scenario_list_coverage): Japan's car parts pay 9903.94.43's 15% in all, not 9903.94.05's 25 on top. What a good
+-- on both pays (on_both) stays the rule of the two list headings: the agreed rate changes the rate, not whether
+-- the two lists add up, exclude each other or cap.
 reach as (
-    select p.*, t.partner, t.year
+    select
+        p.heading_a, p.heading_b, p.what_a, p.what_b, p.program_a, p.program_b,
+        coalesce(oa.rate_heading, p.heading_a) as rate_heading_a,
+        coalesce(ob.rate_heading, p.heading_b) as rate_heading_b,
+        coalesce(oa.rate_kind, p.rate_kind_a) as rate_kind_a,
+        coalesce(ob.rate_kind, p.rate_kind_b) as rate_kind_b,
+        coalesce(oa.points, p.points_a) as points_a,
+        coalesce(ob.points, p.points_b) as points_b,
+        p.rate_kind_a as list_rate_kind_a, p.rate_kind_b as list_rate_kind_b,
+        p.a_excepts_b, p.b_excepts_a, p.a_not_subject_to_b, p.b_not_subject_to_a, p.exclusive,
+        p.rule_on_both, p.rule_document, p.rule_basis,
+        t.partner, t.year
     from pairs as p
     cross join partners as t
+    left join {{ ref('stg_partner_list_rates') }} as oa on oa.heading = p.heading_a and oa.partner = t.partner
+    left join {{ ref('stg_partner_list_rates') }} as ob on ob.heading = p.heading_b and ob.partner = t.partner
     where {{ reaches('p.countries_a', 't.partner') }}
       and {{ reaches('p.countries_b', 't.partner') }}
 ),
@@ -162,6 +183,7 @@ pair_sums as (
 grouped as (
     select
         r.heading_a, r.heading_b, r.what_a, r.what_b, r.program_a, r.program_b, r.rate_kind_a, r.rate_kind_b,
+        r.list_rate_kind_a, r.list_rate_kind_b, r.rate_heading_a, r.rate_heading_b,
         r.points_a, r.points_b, r.a_excepts_b, r.b_excepts_a, r.a_not_subject_to_b, r.b_not_subject_to_a,
         r.exclusive, r.rule_on_both, r.rule_document, r.rule_basis,
         r.partner, r.year, i.product_group, i.first_chapter, i.imports_usd,
@@ -181,7 +203,7 @@ ruled as (
             when exclusive then 'one of the two'
             when b_excepts_a or a_not_subject_to_b then 'A only'
             when a_excepts_b or b_not_subject_to_a then 'B only'
-            when rate_kind_a = 'additive' and rate_kind_b = 'additive' then 'both add'
+            when list_rate_kind_a = 'additive' and list_rate_kind_b = 'additive' then 'both add'
             else 'not settled'
         end as on_both
     from grouped
@@ -203,11 +225,14 @@ select
     round(both_usd / imports_usd, 9) as both_share,
     codes_on_both,
     on_both,
-    case on_both
-        when 'both add' then points_a + points_b
-        when 'A only' then points_a
-        when 'B only' then points_b
-        when 'one of the two' then case when points_a = points_b then points_a end
+    case when (rate_heading_a = heading_a or rate_kind_a = 'additive')
+          and (rate_heading_b = heading_b or rate_kind_b = 'additive') then
+        case on_both
+            when 'both add' then points_a + points_b
+            when 'A only' then points_a
+            when 'B only' then points_b
+            when 'one of the two' then case when points_a = points_b then points_a end
+        end
     end as on_both_points,
     case when on_both = 'cap, then add' then points_a end as cap_points,
     case when on_both = 'cap, then add' then points_b end as after_cap_points,
@@ -227,7 +252,11 @@ select
                                      || heading_a end
         else 'the two headings'' texts do not settle it'
     end as on_both_basis,
-    rule_document as on_both_document
+    rule_document as on_both_document,
+    rate_heading_a,
+    rate_heading_b,
+    rate_kind_a,
+    rate_kind_b
 from ruled
 cross join as_of as a
 where imports_usd > 0 and union_usd > 0

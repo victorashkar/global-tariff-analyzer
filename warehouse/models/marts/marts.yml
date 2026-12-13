@@ -50,12 +50,20 @@ models:
   - name: scenario_list_coverage
     description: >
       Per product-list heading, partner and WITS product group: the partner's US imports, the dollars whose codes
-      the heading's list names and their share, with the heading's rate and status, and whether a scenario may take
-      the list only once the user states its note's condition (needs_statement). Kept as
+      the heading's list names and their share, with the rate this partner pays on the list (its own heading's,
+      stg_partner_list_rates, where one names it; else the list heading's) and the heading's status, and whether a
+      scenario may take the list only once the user states its note's condition (needs_statement). Kept as
       data/history/scenario_list_coverage.csv with the date of its inputs (as_of).
     data_tests:
       - unique_together: {arguments: {columns: [as_of, heading, partner, product_group]}}
     columns:
+      - name: rate_heading
+        data_tests: [not_null]
+      - name: rate_key
+        description: heading/rate_heading, the key of the list dimension tableau_lists.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_lists'), field: rate_key}}
       - name: as_of
         data_tests: [not_null]
       - name: heading
