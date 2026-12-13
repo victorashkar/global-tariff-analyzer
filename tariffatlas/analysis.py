@@ -332,23 +332,27 @@ def groups_from_code_trade(store, iso3, kind, points, excepted=None, cover=None,
 CLAIMS_OFF_LISTS = "note52"
 
 
-def inbound_groups(store, iso3, kind, points, excepted=None):
+def inbound_groups(store, iso3, kind, points, excepted=None, part=None, second=None, pair=None):
     """(groups, skipped, source) of US imports from one partner, with the covered shares of its country-wide
     heading where the Spark job wrote them. source is "WITS" when the partner's WITS table has rates, "trade by
     code" when it has none but covered shares exist, and None (with no groups) when it has neither.
 
     For Canada and Mexico each group with trade off note 52's unconditional lists also carries claimed_share, the
     share of that trade entered free under USMCA (CLAIMS_OFF_LISTS), which replaces the assumed share meeting the
-    condition (impact.group_coverage); a group the mart has no such trade for keeps the assumption."""
+    condition (impact.group_coverage); a group the mart has no such trade for keeps the assumption.
+
+    part, second and pair (list_part, list_pair) add the list fields of build_groups, at the partner's own rate on
+    each list, as the country page does."""
     cover = code_coverage(store, iso3, default_heading(store, iso3))
     claims = store.usmca_claimed(iso3, CLAIMS_OFF_LISTS)
     if cover and claims:
         cover = with_claims(cover, claims, CLAIMS_OFF_LISTS)
     table = store.table(US, iso3)
     if table is not None and table.has_rates:
-        return build_groups(table, kind, points, excepted, cover) + ("WITS",)
+        return build_groups(table, kind, points, excepted, cover, part, second, pair) + ("WITS",)
     if cover:
-        return groups_from_code_trade(store, iso3, kind, points, excepted, cover) + ("trade by code",)
+        return groups_from_code_trade(store, iso3, kind, points, excepted, cover, part, second, pair) + \
+            ("trade by code",)
     return [], [], None
 
 
