@@ -1424,14 +1424,15 @@ of the gap and the 4.02% left is within 5%.
 | The codes alone are within 5% (or already pass the IMF total) | 112 | nothing to explain |
 | More than 5% short on codes, and chapter 99 closes the gap | 34 (Singapore, the Netherlands, Ireland, Hong Kong ...) | not missing data: the goods are there, only unclassified |
 | Below the IMF total even with chapter 99 | 0 | the case that would mean a batch is missing; no partner is in it |
-| Above the IMF total by more than 5% with chapter 99 | 57 (Chile, Turkey, Peru, Fiji ...) | flagged, but nothing is missing: Comtrade counts more than the IMF does |
+| Above the IMF total by more than 5% with chapter 99 | 57 (Chile, Turkey, Peru, Fiji ...) | flagged, but nothing is missing: Comtrade counts more than the IMF does, and the note says why in dollars (next section) |
 | No IMF figure for 2023 | 14 (Andorra, the Cayman Islands ...) | cannot be judged |
 
 So the 42 partners whose codes fall more than 5% short were two different things: for 34, chapter 99 is the whole
 answer, and the other 8 (Panama, French Polynesia, Turkmenistan, Bhutan, Seychelles, South Sudan, Anguilla and
 Suriname) overshoot the IMF total once chapter 99 is added (Panama: 71.6% on codes, 105.0% with chapter 99). None
 is short after chapter 99, so the download is complete; what stays flagged is the two publications counting
-differently (the report does not guess why), and a reader can see that from the note without opening the data.
+differently, and a reader can see that from the note without opening the data. Why they count differently is the
+next section.
 
 **What the run gave.** `TRADE_TOP_N=40 docker compose up -d`, then the DAG triggered once, ran from 13:03 to 14:28
 (UTC) on 11 December 2026: 1 hour 24 minutes. The partners whose answers were already in the cache (the nine, and
@@ -1452,6 +1453,109 @@ calls, no refusal), and after a stop to fix the dbt step's memory (README), `his
 42 seconds. It ended at 14:11, 19 minutes after the trigger. `gaps.csv` now lists only the US Virgin Islands; 217
 partners have trade by code (154,337 codes), and 16 answered with none (Puerto Rico among them: it is inside the US
 customs territory, so the US records no imports from it).
+
+### Why Comtrade counts more than the IMF: CIF against customs value
+
+The 57 partners still flagged are all above the IMF total, from 105.0% for Panama to 138.2% for Fiji. A reader who
+sees Fiji at 138.2% cannot tell whether the trade data are wrong. They are not: the two figures put a different price
+on the same goods.
+
+**Two prices for one shipment.** A crate of bottled water leaves Suva. What the American buyer pays the Fijian seller
+for it is its **customs value**: the price "actually paid or payable for merchandise when sold for exportation to the
+United States, excluding U.S. import duties, freight, insurance, and other charges incurred in bringing the
+merchandise to the United States" (Census's definition, stored in `data/imf/notes.json`). Customs charges duty on
+that value. Then someone pays a ship to carry the crate across the Pacific and an insurer to cover it. Add those
+**charges** and you have the **CIF value** (cost, insurance and freight): what the crate is worth on the dock in Los
+Angeles, still before duty. CIF minus customs value is the cost of getting there.
+
+For most goods the difference is small: a smartphone is worth a lot and weighs little, so its airfreight is a
+fraction of a percent of its price. For heavy, cheap goods far away, it is large. Water is mostly weight, and Fiji is
+about 9,000 km from California.
+
+**Which price each source uses.** Every value Comtrade publishes for US imports, and so every code stored here, is
+CIF: its `primaryValue` equals its `cifvalue` (US imports of bottled water from Fiji in 2023: 351,902 dollars in both,
+and 242,854 in `fobvalue`). The IMF's US figure is the customs value, although the IMF labels its series "Imports of
+goods, Cost insurance freight (CIF)" (its own codes for the series, stored beside Census's definitions). One call to
+Comtrade for every partner's total over all goods (`data/comtrade/totals.csv`) gives both prices, and for 114 of the
+203 partners the total at FOB (Comtrade's name for the customs value here) is the IMF's figure to the dollar. Panama
+is one of them.
+
+**From the IMF figure to the codes, in bridges.** The dbt mart `comtrade_imf_reconciliation` starts every partner at
+its IMF figure and adds seven named steps, in whole dollars, until it reaches the dollars of its Comtrade codes. A
+dbt test holds each partner to arrive exactly.
+
+| Step | Bridge | What it is |
+|---|---|---|
+| 1 | Partner attribution | a place Comtrade counts inside the partner that the IMF counts on its own (the seed `partner_areas`) |
+| 2 | Revision vintage | Comtrade's total at FOB less the IMF figure: the same US customs value, copied at different times |
+| 3 | Valuation basis | Comtrade's total at CIF less at FOB: freight and insurance |
+| 4 | HTS chapter 98 | minus the special provisions (US goods returned, repairs abroad), from Census's lines |
+| 5 | HTS 9999.95 | minus Census's estimate of shipments below $2,000, not sorted into a code |
+| 6 | Rest of chapter 99 | minus what is left of Comtrade's chapter 99 after steps 4 and 5 (Census has revised it since) |
+| 7 | Unexplained remainder | the codes and chapter 99 less Comtrade's own total at CIF: what no stored figure explains |
+
+Steps 4 to 6 add up to minus Comtrade's chapter 99, so steps 1, 2, 3 and 7 are the whole difference between the IMF
+figure and Comtrade's count with chapter 99, which is what the flag measures. The largest of those four is the
+partner's reason; the Airflow task `reconcile` builds the mart before `report`, which writes the reason, its dollars
+and the remainder into `coverage_report.csv` (columns `reason`, `reason_usd`, `unexplained_usd`, and the note).
+
+**Panama by hand** (105.0%), from the stored files. The IMF figure is $527,130,936, and Comtrade's total at FOB is
+$527,130,936: no revision. At CIF it is $553,633,326, so freight and insurance are 553,633,326 - 527,130,936 =
+$26,502,390, 5.0% of the goods' value. Comtrade's chapter 99 is $176,184,715. Census's lines for Panama in 2023 put
+$168,661,141 in chapter 98 (mostly US goods sent back) and $6,783,013 in the low-value estimate, which leaves
+176,184,715 - 168,661,141 - 6,783,013 = $740,561. So:
+
+527,130,936 + 0 + 26,502,390 - 168,661,141 - 6,783,013 - 740,561 = 377,448,611
+
+which is the codes to the dollar, and the remainder is 377,448,611 + 176,184,715 - 553,633,326 = 0. With chapter 99
+Comtrade counts 553,633,326 / 527,130,936 = 1.050 of the IMF figure, and every cent of the extra 5.0% is freight and
+insurance. Panama's codes alone were 71.6%, because almost a third of what the US bought from Panama was US goods
+coming back, which have no product code.
+
+**Fiji by hand** (138.2%). The IMF figure is $259,519,979; Comtrade's FOB is $259,299,981, $219,998 lower (a
+revision between the copy the IMF holds and the one Comtrade holds). At CIF Comtrade has $358,778,631, so freight
+and insurance are 358,778,631 - 259,299,981 = $99,478,650: 99,478,650 / 259,299,981 = 38.4% on top of the goods'
+value. Census's own charges for Fiji in 2023, as it keeps the year today, are $99,481,358, $2,708 apart, so the
+figure is not an artefact of Comtrade. Chapter 99, $2,238,554, is Census's chapter 98 ($1,033,814) and low-value
+estimate ($1,204,740) exactly. So:
+
+259,519,979 - 219,998 + 99,478,650 - 1,033,814 - 1,204,740 = 356,540,077
+
+the codes, with nothing unexplained, and (356,540,077 + 2,238,554) / 259,519,979 = 1.382. Freight and insurance are
+the whole 38.2%.
+
+**What the 57 flagged partners come to.** For 56 the reason is valuation basis, from Fiji (38.4% of the goods'
+value), the Palestinian territories (36.2%) and the Maldives (33.8%) to Panama (5.0%). Every one of them has an
+unexplained remainder of $0. The 57th is Serbia (118.96%): Comtrade's Serbia at FOB is $833,968,362 against the IMF's
+$731,262,705, and Census, which counts Kosovo apart, has $102,535,262 from Kosovo in 2023. Comtrade's area 688
+(Serbia) takes Kosovo in, so its reason is partner attribution; what is left after it, $170,395, is a revision.
+Across all 203 partners, only Canada has a remainder: its codes and chapter 99 are $81,700,422 below Comtrade's own
+total at CIF, a gap of 0.02% between two answers of the same service.
+
+**In Tableau.** The extract carries the bridges as a sixth fact, `reconciliation`, and the workbook has a waterfall
+sheet, one partner a page: each bridge is a Gantt bar placed where its step ends and reaching back by its dollars to
+where the step started, so the bars climb from the IMF figure to the top of the valuation step and step down through
+chapters 98 and 99 to the codes; the reason has its own colour. A footnote under a chart of Fiji's imports can then
+say "Comtrade values are CIF; $99.5 million of freight and insurance" instead of "the sources differ".
+
+**What the bridges do not settle.**
+
+- Partner attribution by country of origin: Census credits imports to "the country where the merchandise was grown,
+  mined, or manufactured", and to the country of shipment only when that is unknown. Comtrade and the IMF take the
+  US figures by the same rule, so origin does not move a dollar between them; it only shows as attribution where an
+  area differs (Serbia).
+- General imports against imports for consumption: general imports count goods when they arrive, including those
+  put into a bonded warehouse or a foreign trade zone; imports for consumption count them when they clear into the
+  US market. The IMF and Comtrade both use general imports, so this is not a bridge either; Census's imports for
+  consumption are stored beside them (`data/census/country_totals.csv`, 2023 and 2025) for a reader who wants it.
+- Census revises the last three years every June, so its 2023 figures today are not the ones the IMF and Comtrade
+  copied. Census's customs value for 2023 equals the IMF figure for only 28 of 201 partners. That is why steps 2 and
+  3 use Comtrade's own totals, of the same vintage as its codes, and Census only splits chapter 99 (step 6 holds the
+  difference).
+- Taken at FOB, so that both sides are customs value, three partners are still more than 5% from the IMF: Serbia
+  (Kosovo), and Australia and Samoa, whose Comtrade FOB is 6.7% and 7.8% below the IMF. Their freight happens to
+  cancel the gap at CIF, so the report, which compares CIF with customs value, does not flag them. ROADMAP has the
+  change.
 
 ### Own goods against all origins: why the two averages differ
 
