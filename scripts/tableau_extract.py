@@ -21,8 +21,12 @@ reading of the CSV files:
     usmca_claims     the third fact: US imports from Canada and Mexico by month, scope (the whole trade, or the
                      trade off note 52's unconditional lists) and product group, with the dollars entered free
                      under USMCA (the model tableau_usmca_claims, from the Census files of data/census/)
+    list_triples     the fourth fact: per set of three product lists that name a good in common, partner and
+                     product group, the dollars on each of the seven parts the three lists cut the group's imports
+                     into (each list only, each pair only, all three) and what a good on all three pays (the mart
+                     list_triple_overlap of this build)
 
-All seven sit in the schema "Extract" of data/tableau/tariff_history.hyper. The workbook
+All eight sit in the schema "Extract" of data/tableau/tariff_history.hyper. The workbook
 data/tableau/tariff_history.twb reads them from the file beside it.
 
 The Hyper API is a free library (Apache 2.0) that runs Tableau's Hyper engine locally; it needs no Tableau
@@ -48,6 +52,7 @@ TABLES = {
     "list_coverage": ("tableau_list_coverage", ["heading", "partner_iso3", "product_group"]),
     "lists": ("tableau_lists", ["rate_key"]),
     "usmca_claims": ("tableau_usmca_claims", ["month", "partner_iso3", "scope", "product_group"]),
+    "list_triples": ("tableau_list_triples", ["heading_a", "heading_b", "heading_c", "partner_iso3", "product_group"]),
 }
 
 # How each fact joins its dimensions: (fact table, fact column, dimension table, dimension column).
@@ -58,7 +63,9 @@ JOINS = [("rates", "reporter_iso3", "countries", "country_iso3"), ("rates", "par
          ("list_coverage", "partner_iso3", "countries", "country_iso3"),
          ("list_coverage", "product_group", "product_groups", "product_group"),
          ("usmca_claims", "partner_iso3", "countries", "country_iso3"),
-         ("usmca_claims", "product_group", "product_groups", "product_group")]
+         ("usmca_claims", "product_group", "product_groups", "product_group"),
+         ("list_triples", "partner_iso3", "countries", "country_iso3"),
+         ("list_triples", "product_group", "product_groups", "product_group")]
 
 
 class ExtractError(RuntimeError):

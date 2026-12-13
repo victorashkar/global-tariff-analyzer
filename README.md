@@ -128,7 +128,7 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
 - **What changed:** two dates in, and out come the chapter 99 headings added, ended, re-rated, with a new status
   (linked to the Federal Register document the status quotes) or naming other countries, and the ordinary lines
   whose rate text changed, from the dated history of each refresh. Exports CSV. The page also offers the whole
-  history as a Tableau extract (.hyper) with a workbook of five sheets, and as a Power BI project (text files,
+  history as a Tableau extract (.hyper) with a workbook of six sheets, and as a Power BI project (text files,
   never opened in Power BI) with the CSV files it reads.
 - **Sources and gaps:** every dataset, its retrieval date, and every missing table with its reason.
 
@@ -165,6 +165,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Dated history of the headings, ordinary rates, WITS averages, duty-free shares and bound rates | written from the files above by dbt | `data/history` |
 | Share of each partner's US imports by group on each product list, dated | the dbt mart `scenario_list_coverage` | `data/history/scenario_list_coverage.csv` |
 | Dollars on list A only, on list B only and on both, per pair of live lists, partner and group, dated | the dbt mart `list_pair_overlap` | `data/history/list_pair_overlap.csv` |
+| Dollars on each of the seven parts of three lists (each only, each pair only, all three), per set of three live lists that name a good in common, partner and group, dated | the dbt mart `list_triple_overlap` | `data/history/list_triple_overlap.csv` |
 | Share of Canada's and Mexico's imports by group entered free under USMCA, on all trade, off the unconditional lists of US note 52 and off each product list, dated | the dbt mart `usmca_claimed_share`, over the incremental model `usmca_claims_monthly` | `data/history/usmca_claimed_share.csv` |
 | The same share over every month, the latest 12 months and weighted to recent months (half-life 6 months), also off both lists of each pair, with the lowest and highest month of each window, dated | the dbt mart `usmca_claimed_share_recent` | `data/history/usmca_claimed_share_recent.csv` |
 | The dated WITS averages, bound rates and overhang, list coverage and the monthly USMCA claims as a Tableau extract (a star schema), and a workbook | written from the history by dbt and the Tableau Hyper API | `data/tableau/tariff_history.hyper`, `tariff_history.twb` |
@@ -239,6 +240,25 @@ never exceed either list's, that A only + B only + both equals the dollars on ei
 cent), that every share lies between 0 and 1, and that each list's dollars in a pair equal its row in
 `scenario_list_coverage`; `tests/test_list_pair_overlap.py` builds a five-code refresh by hand and checks each of
 the three amounts to the dollar ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 18).
+
+**Three lists at once (`list_triple_overlap`).** A good can sit on three lists: a Chinese steel leaf spring (7320.10)
+is on the metals list, section 301 list 3 and the car parts list. The mart takes each set of three live lists whose
+three pairs `list_pair_overlap` takes and whose lists name at least one unit in common (19 sets, 1,616 rows over 200
+partners on 2026-12-12; a set with no unit in common has an empty part on all three, and its other parts are already
+in the one- and two-list marts), and for each partner and group adds up, on the units of `int_list_units`, the dollars
+on each list, on each pair and on all three, then takes the overlaps out (A only = A - AB - AC + ABC), so each dollar
+sits in one of seven parts. Each pair keeps its rule, now settled once in `int_list_pair_rules` (the seed
+`stacking_rules` first, then the headings' exceptions and the notes) and read by both marts; a good on all three pays
+the headings no other of the three leaves out, by the rules of their pairs (`all three add`, `two add`, `one only`,
+`one of two, plus the third`, `one of the two`, `cap, then add` or `not settled`), each side at the partner's own
+heading's rate (`stg_partner_list_rates`). Its DuckDB-only SQL sits behind the dispatched macros, so it compiles for
+Snowflake too (never run there). dbt tests hold the seven parts to the dollars on any of the three (summed apart),
+each part between 0 and the group's imports, each list's four parts to `scenario_list_coverage`, and every pair of the
+three to `list_pair_overlap` (dollars on both, on each side alone, and the rule). `tests/test_list_triple_overlap.py`
+builds a five-code refresh and checks the seven parts to the dollar, and China's Metals duty on the three lists by
+hand: $1,675, not the $1,725 of charging each list on its own dollars. China's real Metals: $34,288,276 of leaf
+springs on all three, paying car parts and list 3 (50 points, not 100); see
+[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 18. The country page takes a third list after two.
 
 **How much of Canada's and Mexico's trade entered free under USMCA (`usmca_claimed_share`).** Their country-wide
 duties (9903.05.29 and 9903.05.55) do not apply to goods "entered free of duty under" USMCA (US note 52(g) and (h)),
@@ -327,13 +347,17 @@ product group and scope, whole trade or off note 52's lists (1,178 rows: 19 mont
 and ordinary lines in the schedule, added and ended on each) and `lists` (48: one row per list and heading whose rate a
 partner pays on it, the 31 lists' own and 17 partners' own headings, keyed on `rate_key`; note, legal basis, rate,
 status, number of codes, the note's condition and the headings its goods are not subject to). The overhang uses the same dbt macro as the mart
-`binding_overhang`, and a dbt test holds the fact's latest date to that mart. `data/tableau/tariff_history.twb`,
-kept in the repository, joins each fact to its dimensions (three data sources) and has five sheets: overhang by
+`binding_overhang`, and a dbt test holds the fact's latest date to that mart. A fourth fact, `list_triples`, holds the
+mart `list_triple_overlap` of the build (1,616 rows: the seven parts of each set of three lists by partner and group,
+and what a good on all three pays). `data/tableau/tariff_history.twb`,
+kept in the repository, joins each fact to its dimensions (four data sources) and has six sheets: overhang by
 country and group, applied against bound over time, headings added or ended per refresh, the share of each
-partner's imports on each product list in force, and Canada's and Mexico's USMCA claimed share by month (summed
-claimed dollars over summed imports, whole trade). The What changed page links to both files.
+partner's imports on each product list in force, Canada's and Mexico's USMCA claimed share by month (summed
+claimed dollars over summed imports, whole trade), and the share of each partner's imports on all three lists of
+each set of three, by set and country (dollars on all three over dollars imported). The What changed page links to both files.
 `tests/test_tableau.py` reads the extract back with the Hyper API and checks its row counts against
-`data/history/*.csv`, that every row of both facts joins to its dimensions, that the `lists` dimension read back
+`data/history/*.csv`, that every row of every fact joins to its dimensions, that the three-list fact read back is the
+mart's newest date row for row with its seven parts adding up to its dollars on any of the three, that the `lists` dimension read back
 holds each of the 31 lists with its code count, condition and stated condition as stored, that the monthly
 claims add up to the stored Census months (Canada 84.4% in December 2025 and 69.4% in October 2026) and to the
 windows kept in `data/history/usmca_claimed_share_recent.csv`, two overhangs worked by hand (Mexico's
@@ -349,13 +373,13 @@ figures. `powerbi/TariffHistory.pbip` is a Power BI Project saved as text: the s
 (`tableau_usmca_claims`: the code-level rows of `usmca_claims_monthly` added up by month, partner, scope and product
 group, since a code has no product group key to relate on), a date table (the dbt model `powerbi_dates`, every
 day from the first month of claims, April 2025, to the last refresh), the marts `scenario_list_coverage`,
-`list_pair_overlap` and `usmca_claimed_share_recent`, a What-if table
+`list_pair_overlap`, `list_triple_overlap` and `usmca_claimed_share_recent`, a What-if table
 for a scenario duty (0 to 100 points), a What-if table for a good's column 1 rate (0 to 30 percent in steps of 0.01,
-which a rate in all, such as Japan's 15% on car parts, and a cap need) and a table to pick the earlier of two refresh dates. Fifteen relationships, each
+which a rate in all, such as Japan's 15% on car parts, and a cap need) and a table to pick the earlier of two refresh dates. Seventeen relationships, each
 many to one onto a key dbt tests unique: country (by reporter; the partner link is inactive), product group, refresh
-and date to the fact, country and group to the two list marts, the list dimension (key `rate_key`, the list and the heading whose rate a partner pays) to
+and date to the fact, country and group to the three list marts, the list dimension (key `rate_key`, the list and the heading whose rate a partner pays) to
 `scenario_list_coverage`, country, group and date (on the month's first day) to the claims, and country and group to
-`usmca_claimed_share_recent` (dbt `relationships` tests hold each of the new keys). Twenty-six DAX measures, among them: `Covered share
+`usmca_claimed_share_recent` (dbt `relationships` tests hold each of the new keys). Twenty-nine DAX measures, among them: `Covered share
 (%)`, dollars on the list over dollars imported (never an average of shares); `Overhang (points)`, bound minus
 applied, blank where the mart's binding flag is not "fully bound"; `Listed duty change (points)` and `Heading behind
 the change`, between two refresh dates; `Overlap share of imports (%)` for two lists at once, which reads the pair
@@ -365,7 +389,10 @@ rule (a proclamation's where the seed `stacking_rules` has one; a test holds it 
 0.01 points for Canada, Mexico, Malta and Japan), each side at its partner's own rate, a rate in all as
 max(0, points - column 1), and for a pair `cap, then add` max(0, cap - column 1) on the capped list and that plus the
 other list's points on both (a test works Germany's machinery at a column 1 rate of 2.7%: 12.41 points, with the German
-car part at the EU's 15% in all; 25.08 when it paid 25 on top); `Listed duty (points)`, which also takes a rate in all
+car part at the EU's 15% in all; 25.08 when it paid 25 on top); `Duty on three lists (points)`, the same for three
+lists picked on the list slicer (the middle heading found as the smallest above the lowest), each of the seven parts at
+the rule of the lists it is on and the part on all three at the headings charged (China's Metals on the metals list,
+list 3 and car parts: 45.46 points at a column 1 rate of 0, 45.63 if each list were charged on its own); `Listed duty (points)`, which also takes a rate in all
 with the column 1 rate chosen (Japan's car parts in Transportation at 2.40: 1.07 points, 2.13 at 25); and the What-if
 measures; and the USMCA claimed share by window, `Claimed share, latest 12 months (%)`, `Claimed share, all months
 (%)` and `Claimed share, weighted (%)` (each month's dollars times 0.5 ^ (months before the latest / 6)), which ignore
@@ -375,8 +402,8 @@ by group and list with the What-if and list slicers and the overlap of two lists
 dates, and Canada's and Mexico's claimed share by month (a line per partner) with the three windows beside it. The
 model reads `data/powerbi/*.csv` (written by `scripts/warehouse.py` on every history build: 35,349 fact rows, 220
 countries, 23 groups, 3 refreshes, 31 lists, 1,178 rows of monthly claims, 619 days)
-and the three marts in `data/history/` from the folder in its `DataFolder` parameter; with `DataSource` set to
-`Snowflake` it reads the same tables from the `MARTS` schema with the `READER` role of `infra/`, where the two list
+and the four marts in `data/history/` from the folder in its `DataFolder` parameter; with `DataSource` set to
+`Snowflake` it reads the same tables from the `MARTS` schema with the `READER` role of `infra/`, where the three list
 marts hold only their latest date. The What changed page offers the project and its CSV files as one zip.
 What was run here: `tests/test_powerbi.py` reads the TMDL with a small parser and checks that every column a measure
 names is a column of its table, every table's columns are its CSV file's header in order, and every relationship is
@@ -384,7 +411,9 @@ many to one on a dbt-tested unique key that the files bear out; it then works ea
 the CSV files and holds it to the app's figures for Canada, Mexico and China by product group within 0.01 points
 (720 heading-and-group pairs for the covered share, the listed duty and the What-if duty at 40 points, 1,877 overlap
 rows, 9 overhangs; Mexico's metals under 9903.82.02 worked by hand: 57.99%, 29.00 points; China's truck parts and
-metals picked on the list slicer in either order), checks that the list dimension and its relationship sit on a
+metals picked on the list slicer in either order; the duty on three lists for 255 sets and groups of Canada,
+Mexico, China and Japan, the three picked in any order, with China's Metals on the metals list, list 3 and car parts
+worked by hand), checks that the list dimension and its relationship sit on a
 dbt-tested unique key, follows each claims measure's rule on `tableau_usmca_claims.csv` to the mart's share for
 Canada and Mexico, by group and over all groups, for each window and for the scopes `note52` and `all`, within 0.01
 points (Canada off note 52's lists: 71.38% over the latest 12 months, 72.78% over all 19, 70.05% weighted; Mexico
@@ -811,7 +840,7 @@ under Results.
 | `recorded.py` | recorded US imports by partner: change and share between two years |
 | `model_check.py` | the every-origin model against recorded imports: rank correlation and direction |
 | `history.py` | the dated history in `data/history/`: the state on a date and the changes between two dates, in plain Python |
-| `../warehouse/` | the dbt project that writes that history: staging models, two seeds, three snapshots, the `changes_between`, `binding_overhang`, `scenario_list_coverage`, `list_pair_overlap`, `usmca_claimed_share` and `usmca_claimed_share_recent` models, the incremental `usmca_claims_monthly`, the Tableau models, macros with a DuckDB and a Snowflake version, tests |
+| `../warehouse/` | the dbt project that writes that history: staging models, two seeds, three snapshots, the `changes_between`, `binding_overhang`, `scenario_list_coverage`, `list_pair_overlap`, `list_triple_overlap`, `usmca_claimed_share` and `usmca_claimed_share_recent` models, the incremental `usmca_claims_monthly`, the Tableau models, macros with a DuckDB and a Snowflake version, tests |
 | `../scripts/tableau_extract.py` | writes the Tableau models into `data/tableau/tariff_history.hyper` with the Hyper API |
 | `../powerbi/` | the Power BI project: the model in TMDL with its DAX measures and M queries (CSV or Snowflake), and a report of four pages (never opened in Power BI) |
 | `binding.py` | the binding overhang and its flags, the same rules as the dbt mart |

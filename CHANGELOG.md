@@ -4,6 +4,13 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The country page takes a third product list after two ("And a third list", `?list3=`): each group's trade is cut
+  into seven parts (each list only, each pair only, all three), counted once, each paying the rule of the lists it is
+  on, with the analysis CSV gaining the third list's columns. A Chinese steel leaf spring on the metals list, list 3
+  and the car parts list pays car parts and list 3 (50 points), not all three (100). The dbt mart
+  `list_triple_overlap` (`data/history/list_triple_overlap.csv`) holds the 19 sets of three that name a good in
+  common; the Tableau extract gains it as a fourth fact with a sheet, and the Power BI model a table and the measure
+  "Duty on three lists (points)" for three lists picked on the list slicer.
 - The US stocks page and its CSV files offer 12 or 49 industries (`?industries=49`). The 49 come from Ken French's
   49-industry daily file, through both windows, the calendar-time portfolio, the t test adjusted for shared days and
   the three placebo designs, with Holm and Benjamini-Hochberg run over all 196 averages of the 49 (48 for the 12).

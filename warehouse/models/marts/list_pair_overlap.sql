@@ -59,39 +59,9 @@
 -- A list a user has to state a condition for (stg_lists.statement: certified truck parts, chassis, cranes, the
 -- certified drones of note 43(d)) is paired only where a proclamation's rule in the seed settles the pair (the
 -- EU's and the UK's certified drones against the car parts list); otherwise a scenario takes it as its one list.
-with live as (
-    select
-        l.heading, l.list_key, l.note, l.subdivision, l.what,
-        h.rate_kind, h.points, h.countries, h.program_id, h.status, h.description, l.not_subject_to,
-        l.exclusive_with, l.needs_statement,
-        {{ regex_group('h.description',
-                       '^Except[a-z ]* headings? ([0-9][0-9., ]*((and|or) [0-9][0-9., ]*)*)', 1) }} as excepted
-    from {{ ref('stg_lists') }} as l
-    join {{ ref('stg_headings') }} as h on h.htsno = l.heading
-    where h.status = 'in force'
-),
-
-pairs as (
-    select
-        a.heading as heading_a, b.heading as heading_b,
-        a.what as what_a, b.what as what_b,
-        a.program_id as program_a, b.program_id as program_b,
-        a.rate_kind as rate_kind_a, b.rate_kind as rate_kind_b,
-        a.points as points_a, b.points as points_b,
-        a.countries as countries_a, b.countries as countries_b,
-        coalesce(a.excepted like '%' || b.heading || '%', false) as a_excepts_b,
-        coalesce(b.excepted like '%' || a.heading || '%', false) as b_excepts_a,
-        {{ has_word('a.not_subject_to', 'b.heading') }} as a_not_subject_to_b,
-        {{ has_word('b.not_subject_to', 'a.heading') }} as b_not_subject_to_a,
-        {{ has_word('a.exclusive_with', 'b.heading') }} or {{ has_word('b.exclusive_with', 'a.heading') }}
-            as exclusive,
-        r.on_both as rule_on_both,
-        coalesce(r.document_number, '') as rule_document,
-        r.citation || ', ' || r.clause || ': "' || r.quote || '"' as rule_basis
-    from live as a
-    join live as b on a.heading < b.heading
-    left join {{ ref('stacking_rules') }} as r on r.heading_a = a.heading and r.heading_b = b.heading
-    where not (a.needs_statement or b.needs_statement) or r.on_both is not null
+-- The pairs and their rule come from int_list_pair_rules, which list_triple_overlap reads as well.
+with pairs as (
+    select * from {{ ref('int_list_pair_rules') }}
 ),
 
 partners as (
@@ -113,7 +83,7 @@ reach as (
         coalesce(ob.points, p.points_b) as points_b,
         p.rate_kind_a as list_rate_kind_a, p.rate_kind_b as list_rate_kind_b,
         p.a_excepts_b, p.b_excepts_a, p.a_not_subject_to_b, p.b_not_subject_to_a, p.exclusive,
-        p.rule_on_both, p.rule_document, p.rule_basis,
+        p.rule_on_both, p.rule_document, p.rule_basis, p.on_both, p.on_both_basis,
         t.partner, t.year
     from pairs as p
     cross join partners as t
@@ -185,28 +155,13 @@ grouped as (
         r.heading_a, r.heading_b, r.what_a, r.what_b, r.program_a, r.program_b, r.rate_kind_a, r.rate_kind_b,
         r.list_rate_kind_a, r.list_rate_kind_b, r.rate_heading_a, r.rate_heading_b,
         r.points_a, r.points_b, r.a_excepts_b, r.b_excepts_a, r.a_not_subject_to_b, r.b_not_subject_to_a,
-        r.exclusive, r.rule_on_both, r.rule_document, r.rule_basis,
+        r.exclusive, r.rule_on_both, r.rule_document, r.rule_basis, r.on_both, r.on_both_basis,
         r.partner, r.year, i.product_group, i.first_chapter, i.imports_usd,
         p.list_a_usd, p.list_b_usd, p.both_usd, p.union_usd, p.codes_on_both
     from reach as r
     join pair_sums as p on p.heading_a = r.heading_a and p.heading_b = r.heading_b
                        and p.partner = r.partner and p.year = r.year
     join group_imports as i on i.partner = p.partner and i.year = p.year and i.product_group = p.product_group
-),
-
-ruled as (
-    select
-        *,
-        case
-            when rule_on_both is not null then rule_on_both
-            when (b_excepts_a or a_not_subject_to_b) and (a_excepts_b or b_not_subject_to_a) then 'not settled'
-            when exclusive then 'one of the two'
-            when b_excepts_a or a_not_subject_to_b then 'A only'
-            when a_excepts_b or b_not_subject_to_a then 'B only'
-            when list_rate_kind_a = 'additive' and list_rate_kind_b = 'additive' then 'both add'
-            else 'not settled'
-        end as on_both
-    from grouped
 )
 
 select
@@ -236,28 +191,13 @@ select
     end as on_both_points,
     case when on_both = 'cap, then add' then points_a end as cap_points,
     case when on_both = 'cap, then add' then points_b end as after_cap_points,
-    case
-        when rule_on_both is not null then 'a proclamation sets it: ' || rule_basis
-        when on_both = 'one of the two'
-            then 'the note says headings ' || heading_a || ' and ' || heading_b || ' are mutually exclusive: a good '
-                 || 'pays one of the two, by a fact its code does not show'
-        when on_both = 'both add' then 'neither heading''s text or note excepts the other; both add their points to the subheading''s duty'
-        when on_both = 'A only' then case when b_excepts_a
-                                then 'heading ' || heading_b || ' excepts heading ' || heading_a || ' in its own text'
-                                else 'the note of heading ' || heading_a || ' says its goods are not subject to heading '
-                                     || heading_b end
-        when on_both = 'B only' then case when a_excepts_b
-                                then 'heading ' || heading_a || ' excepts heading ' || heading_b || ' in its own text'
-                                else 'the note of heading ' || heading_b || ' says its goods are not subject to heading '
-                                     || heading_a end
-        else 'the two headings'' texts do not settle it'
-    end as on_both_basis,
+    on_both_basis,
     rule_document as on_both_document,
     rate_heading_a,
     rate_heading_b,
     rate_kind_a,
     rate_kind_b
-from ruled
+from grouped
 cross join as_of as a
 where imports_usd > 0 and union_usd > 0
 order by heading_a, heading_b, partner, first_chapter

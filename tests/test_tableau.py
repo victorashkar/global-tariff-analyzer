@@ -148,7 +148,8 @@ def test_every_fact_row_joins_to_its_dimensions(built):
         ("rates", "reporter_iso3"): 0, ("rates", "partner_iso3"): 0, ("rates", "product_group"): 0,
         ("rates", "refresh_date"): 0, ("list_coverage", "rate_key"): 0, ("list_coverage", "partner_iso3"): 0,
         ("list_coverage", "product_group"): 0, ("usmca_claims", "partner_iso3"): 0,
-        ("usmca_claims", "product_group"): 0}
+        ("usmca_claims", "product_group"): 0, ("list_triples", "partner_iso3"): 0,
+        ("list_triples", "product_group"): 0}
 
 
 def test_the_list_dimension_reads_back_from_the_extract_with_each_new_list(built):
@@ -289,7 +290,7 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
     root = ElementTree.parse(str(WORKBOOK)).getroot()
     sources = root.findall("datasources/datasource")
     assert [d.get("name") for d in sources] == ["federated.tariff_history", "federated.list_coverage",
-                                                "federated.usmca_claims"]
+                                                "federated.usmca_claims", "federated.list_triples"]
     fields, used_tables = {}, set()
     for datasource in sources:
         connection = datasource.find("connection/named-connections/named-connection/connection")
@@ -313,13 +314,14 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
             if column.find("calculation") is not None:
                 assert set(bracketed(column.find("calculation").get("formula"))) <= mapped, name
         fields[datasource.get("name")] = mapped | calculated
-    # Between them the three data sources read every table of the extract.
+    # Between them the four data sources read every table of the extract.
     assert sorted(used_tables) == sorted(columns)
     # The sheets: every field on a shelf, in a filter, an encoding or a column instance is one of those.
     sheets = root.findall("worksheets/worksheet")
     assert [s.get("name") for s in sheets] == ["Overhang by country and group", "Applied against bound over time",
                                                "Headings added or ended per refresh",
-                                               "Share of trade on each product list", "USMCA claimed share by month"]
+                                               "Share of trade on each product list", "USMCA claimed share by month",
+                                               "Trade on all three of three product lists"]
     for sheet in sheets:
         used = [i.get("column") for i in sheet.iter("column-instance")]
         used += [c.get("name") for c in sheet.iter("column") if c.get("name")]
@@ -434,3 +436,43 @@ def test_the_what_changed_page_links_to_the_extract_and_the_workbook(browser, cl
     assert response.status_code == 200 and response.get_data() == WORKBOOK.read_bytes()
     assert client.get("/download/manifest.json").status_code == 404
     assert client.get("/download/..%2Fmanifest.json").status_code == 404
+
+
+# The fourth fact: three lists at once.
+
+def test_the_three_list_fact_reads_back_as_the_mart_of_the_build(built):
+    """The extract's list_triples holds the newest date of list_triple_overlap row for row, read back with the
+    Hyper API, and each row's seven parts add up to its dollars on any of the three."""
+    facts = built["tables"]["list_triples"]
+    history = read_csv(built["history"] / "list_triple_overlap.csv")
+    newest = max(r["as_of"] for r in history)
+    mart = {(r["heading_a"], r["heading_b"], r["heading_c"], r["partner"], r["product_group"]): r
+            for r in history if r["as_of"] == newest}
+    assert len(facts) == len(mart) == built["counts"]["list_triples"] > 0
+    parts = ("a_only_usd", "b_only_usd", "c_only_usd", "ab_only_usd", "ac_only_usd", "bc_only_usd", "abc_usd")
+    for f in facts:
+        row = mart[f["heading_a"], f["heading_b"], f["heading_c"], f["partner_iso3"], f["product_group"]]
+        assert f["set_key"] == "%s + %s + %s" % (f["heading_a"], f["heading_b"], f["heading_c"])
+        assert f["as_of"] == day(newest) and f["on_all_three"] == row["on_all_three"]
+        assert [f[p] for p in parts] == [float(row[p]) for p in parts]
+        assert abs(sum(f[p] for p in parts) - f["union_usd"]) <= 0.04
+    # China, Metals, metals + list 3 + car parts: the dollars on all three, counted once.
+    china = next(f for f in facts if (f["set_key"], f["partner_iso3"], f["product_group"])
+                 == ("9903.82.02 + 9903.88.03 + 9903.94.05", "CHN", "Metals"))
+    assert (china["abc_usd"], china["charged"], china["on_all_three_points"]) == (
+        float(mart["9903.82.02", "9903.88.03", "9903.94.05", "CHN", "Metals"]["abc_usd"]), "B C", 50.0)
+
+
+def test_the_three_list_sheet_shows_the_share_on_all_three_by_set_and_country():
+    root = ElementTree.parse(str(WORKBOOK)).getroot()
+    sheet = next(s for s in root.findall("worksheets/worksheet")
+                 if s.get("name") == "Trade on all three of three product lists")
+    assert sheet.find("table/cols").text == "[federated.list_triples].[none:country_name:nk]"
+    assert "[federated.list_triples].[none:set_key:nk]" in sheet.find("table/rows").text
+    assert sheet.find(".//encodings/text").get("column") == \
+        "[federated.list_triples].[usr:Calculation_all_three_share:qk]"
+    formula = sheet.find(".//column[@name='[Calculation_all_three_share]']/calculation").get("formula")
+    assert formula == "SUM([abc_usd]) / SUM([imports_usd])"          # dollars over dollars, never an average
+    source = next(d for d in root.findall("datasources/datasource") if d.get("name") == "federated.list_triples")
+    again = source.find("column[@name='[Calculation_counted_again]']/calculation").get("formula")
+    assert again == "SUM([ab_only_usd]) + SUM([ac_only_usd]) + SUM([bc_only_usd]) + 2 * SUM([abc_usd])"

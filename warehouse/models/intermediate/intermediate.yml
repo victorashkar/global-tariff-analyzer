@@ -39,3 +39,16 @@ models:
         data_tests:
           - not_null
           - within_range: {arguments: {low: 0, high: 600}}
+  - name: int_list_pair_rules
+    description: >
+      One row per pair of live list headings list_pair_overlap and list_triple_overlap take, with what a good on both
+      pays (on_both): the seed stacking_rules first, then the headings' exceptions and the notes.
+    data_tests:
+      - unique_together: {arguments: {columns: [heading_a, heading_b]}}
+    columns:
+      - name: on_both
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['both add', 'A only', 'B only', 'one of the two', 'cap, then add', 'not settled']

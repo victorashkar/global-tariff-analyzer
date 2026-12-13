@@ -1,7 +1,7 @@
 version: 2
 
-# The star schema that scripts/tableau_extract.py writes into data/tableau/tariff_history.hyper: three facts
-# (tableau_rates, tableau_list_coverage and tableau_usmca_claims) and four dimensions (tableau_countries, tableau_product_groups,
+# The star schema that scripts/tableau_extract.py writes into data/tableau/tariff_history.hyper: four facts
+# (tableau_rates, tableau_list_coverage, tableau_usmca_claims and tableau_list_triples) and four dimensions (tableau_countries, tableau_product_groups,
 # tableau_refreshes, and tableau_lists, which the Power BI model also reads).
 models:
   - name: tableau_rates
@@ -128,3 +128,20 @@ models:
       - name: covered_share
         data_tests:
           - within_range: {arguments: {low: 0, high: 1}}
+  - name: tableau_list_triples
+    description: >
+      The mart list_triple_overlap of this build as a fact: per set of three lists, partner and product group, the
+      dollars on each of the seven parts and what a good on all three pays.
+    data_tests:
+      - unique_together: {arguments: {columns: [heading_a, heading_b, heading_c, partner_iso3, product_group]}}
+    columns:
+      - name: set_key
+        data_tests: [not_null]
+      - name: partner_iso3
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_countries'), field: country_iso3}}
+      - name: product_group
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_product_groups'), field: product_group}}

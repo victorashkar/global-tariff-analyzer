@@ -52,7 +52,10 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    has one (each quoting its stored Federal Register document), else from the headings' "Except as provided in"
    clauses, the notes' "not subject to" lists and note 43's mutually exclusive headings (`A only`, `B only`,
    `one of the two`, `both add`, `cap, then add` for a cap that counts the column 1 rate applied before an addition, or
-   `not settled`); `customs/stacking.py` reads the same seed to apply such a cap on a shipment as a line of its own. Both list marts charge each
+   `not settled`; the rule of each pair is settled once in `int_list_pair_rules`), and the mart `list_triple_overlap` cuts each set of
+   three lists that name a good in common into seven parts the same way (each list only, each pair only, all three), a
+   good on all three paying the headings no other of the three leaves out, by the rules of their pairs, for a scenario
+   with three lists; `customs/stacking.py` reads the same seed to apply such a cap on a shipment as a line of its own. Both list marts charge each
    partner its own rate on a list where a heading the list's note names sets one (`stg_partner_list_rates`: the 15%
    in all of Japan, the EU, Korea and Taiwan on cars, car parts and wood products, the UK's 10 points on wood
    products), and the diversion pages cut a group into the goods on the chosen lists and the rest, each a market with
