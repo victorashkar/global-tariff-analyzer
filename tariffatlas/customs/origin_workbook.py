@@ -354,9 +354,10 @@ def _concordance_sheet(book, sheet, store):
 def _items_sheet(book, sheet, store, wanted):
     """One block per item: its US lines in column C, each block a named range Item_<digits and letters>."""
     for col, text in enumerate(("Tariff item", "Description (Section C)", "US line (digits)", "As printed",
-                                "Still in the stored schedule"), 1):
+                                "Still in the stored schedule", "Where the lines come from"), 1):
         sheet.cell(1, col, text).font = BOLD
     sheet.column_dimensions["B"].width = 60
+    sheet.column_dimensions["F"].width = 60
     names, row = {}, 2
     for item in wanted:
         found = store.book.origin_items(item=item)
@@ -369,6 +370,7 @@ def _items_sheet(book, sheet, store, wanted):
             if row == start:
                 _text(sheet.cell(row, 2), entry.description).font = PLAIN
                 sheet.cell(row, 2).alignment = Alignment(wrap_text=True)
+                _text(sheet.cell(row, 6), entry.lines_from).font = PLAIN
             _text(sheet.cell(row, 3), line.line).font = PLAIN
             _text(sheet.cell(row, 4), line.printed + (" (ex.: part of the line)" if line.partial else "")).font = PLAIN
             _text(sheet.cell(row, 5), "yes" if line.in_schedule else "no: renumbered, see the rows below").font = PLAIN
@@ -385,7 +387,9 @@ def _items_sheet(book, sheet, store, wanted):
         row += 1
     note = sheet.cell(row + 1, 1, "Annex 4-B, Section C (Revised Tariff Items, HS 2012): the US lines each Party-specific "
                                   "tariff item stands for, and below a line no longer in the schedule the lines of "
-                                  "today the USITC change records renumbered it to (the Concordance sheet).")
+                                  "today the USITC change records renumbered it to (the Concordance sheet). Three items "
+                                  "the rules name are not in the table (8483.50.aa, 8529.90.cc, 8702.90.bb); their lines "
+                                  "are those HTSUS General Note 11 prints, quoted on the Sources sheet.")
     note.font = PLAIN
     return names
 
@@ -524,6 +528,12 @@ def _sources_sheet(sheet, store, shift, materials):
                        store.book.origin_item_lines(shift.item.item) if who == party]
             rows.append(("Section C, %s, %s lines" % (shift.item.printed, label), ", ".join(printed)))
         rows.append(("Section C, %s, description" % shift.item.printed, shift.item.description))
+    for item in shift.named:
+        if item.source is not None:
+            rows.append(("%s, US lines (%s)" % (item.printed, item.source.lines_source), item.source.lines_quote))
+            rows.append(("  named in Chapter 4", item.source.mentioned_in))
+            rows.append(("  description (%s)" % item.source.description_source, item.description))
+            rows.append(("  note", item.source.note))
     for item, step in shift.paths:
         rows.append(("Renumbering of %s" % tariff_shift.dotted(step.section_c_line), step.path))
         rows.append(("  change records' entries", step.entries))

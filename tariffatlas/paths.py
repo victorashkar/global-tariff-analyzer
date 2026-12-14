@@ -11,3 +11,4 @@ STACKING_RULES = ROOT / "warehouse" / "seeds" / "stacking_rules.csv"
 # The dbt seed that follows the US lines of USMCA Annex 4-B Section C no longer in the schedule to today's lines,
 # step by step through the USITC change records; the origin rules read it too.
 SECTION_C_CONCORDANCE = ROOT / "warehouse" / "seeds" / "section_c_concordance.csv"
+SECTION_C_SUPPLEMENT = ROOT / "warehouse" / "seeds" / "section_c_supplement.csv"

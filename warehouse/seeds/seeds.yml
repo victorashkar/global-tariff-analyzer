@@ -74,6 +74,27 @@ seeds:
     columns:
       - name: includes
         data_tests: [unique, not_null]
+  - name: section_c_supplement
+    description: >
+      The three Party-specific tariff items the rules of USMCA Annex 4-B Section B name that the table of Section C
+      gives no lines (8483.50.aa, 8529.90.cc, 8702.90.bb), one row per item: its description and where those words
+      are from, the Chapter 4 text that names it (mentioned_in, quoted from data/usmca/chapter4_annexes.txt), its US
+      lines as HTSUS General Note 11 prints them with the passage quoted (lines_quote, from
+      data/usmca/general_note_11_items.txt), and the lines General Note 11 prints that are no longer in the schedule
+      followed to today's (renumbered, "old > new", quoting the USITC change record's entries in record_entries).
+      tests/test_section_c_supplement.py holds every quote to the stored text; tariff_book.py loads the file into
+      SQLite, so a material is matched on the lines as on those of Section C.
+    config:
+      column_types: {item: varchar, description: varchar, description_source: varchar, mentioned_in: varchar,
+                     us_lines: varchar, lines_source: varchar, lines_quote: varchar, renumbered: varchar,
+                     record: varchar, record_entries: varchar, note: varchar}
+    columns:
+      - name: item
+        data_tests: [unique, not_null]
+      - name: us_lines
+        data_tests: [not_null]
+      - name: lines_quote
+        data_tests: [not_null]
   - name: section_c_concordance
     description: >
       The 33 US lines of the table of USMCA Annex 4-B Section C that are no longer lines of the schedule, followed

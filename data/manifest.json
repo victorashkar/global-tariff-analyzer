@@ -646,6 +646,26 @@
   "source": "USMCA Chapter 4 (Rules of Origin), Annex 4-A, Annex 4-B Sections A, B and C, and Articles 4.11 and 4.12, USTR",
   "url": "https://ustr.gov/sites/default/files/files/agreements/FTA/USMCA/Text/04%20Rules%20of%20Origin.pdf"
  },
+ "usmca_chapter6": {
+  "files": [
+   "data/usmca/chapter6_article_6_1.txt"
+  ],
+  "licence": "US government work",
+  "records": 3,
+  "retrieved": "2026-12-13",
+  "source": "USMCA Chapter 6 (Textile and Apparel Goods), Article 6.1 paragraphs 1 to 3, USTR",
+  "url": "https://ustr.gov/sites/default/files/files/agreements/FTA/USMCA/Text/06%20Textiles%20and%20Apparel.pdf"
+ },
+ "usmca_general_note_11": {
+  "files": [
+   "data/usmca/general_note_11_items.txt"
+  ],
+  "licence": "US government work",
+  "records": 3,
+  "retrieved": "2026-12-13",
+  "source": "HTSUS General Note 11 (USMCA), three passages naming the US lines of tariff items 8483.50.aa, 8529.90.cc and 8702.90.bb, USITC",
+  "url": "https://hts.usitc.gov/reststop/file?release=currentRelease&filename=General%20Notes"
+ },
  "wits": {
   "files": [
    "data/wits/tariffs.csv",

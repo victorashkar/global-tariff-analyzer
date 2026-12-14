@@ -23,7 +23,9 @@ Party-specific tariff items. Some rules are printed for a tariff item with lette
 Section C of the annex lists the 8-digit lines of each Party's schedule each one stands for (for the
 United States, 8427.10.aa is 8427.10.40). When the good's US line is one of them, the item's rule is the
 good's rule, in place of its subheading's (Section A(c)). A material checked against an item named in a
-rule ("except from tariff item 7321.90.aa") is matched on those US lines; a material given with 6 digits
+rule ("except from tariff item 7321.90.aa") is matched on those US lines;
+the rules name three items the table leaves out (8483.50.aa, 8529.90.cc, 8702.90.bb), whose US lines are read from
+HTSUS General Note 11 instead (warehouse/seeds/section_c_supplement.csv) and matched the same way; a material given with 6 digits
 only is matched on the whole subheading, which is stricter, and the result says so. A change "from any
 other tariff item" asks that the material's line is not one of the good's item.
 
@@ -118,6 +120,7 @@ class Assessment:
     paths: list = field(default_factory=list)          # [(item, tariff_book.Successor)]: the good's line of today
                                                        # reached from a Section C line through the change records
     displaced: list = field(default_factory=list)      # [OriginRule] of the code's subheading an item's rule displaces
+    named: list = field(default_factory=list)          # [PartyItem] the applied rules' words name, with their lines
 
     @property
     def renumbered(self):
@@ -211,9 +214,14 @@ def _item_note(code, low, item_lines):
     if item_match_is_exact(code, low, item_lines):
         origin = getattr(item_lines, "origin", None)
         found = origin(low, code[:8]) if origin else None
+        entry = item_lines.item(low) if hasattr(item_lines, "item") else None
+        printed_in = "Section C's" if entry is None or entry.source is None else "General Note 11's"
         if found:
-            return (" (a Party-specific tariff item: %s is one of its US lines, Section C's %s as renumbered: %s)"
-                    % (dotted(code[:8]), dotted(found.section_c_line), found.path))
+            return (" (a Party-specific tariff item: %s is one of its US lines, %s %s as renumbered: %s)"
+                    % (dotted(code[:8]), printed_in, dotted(found.section_c_line), found.path))
+        if entry is not None and entry.source is not None:
+            return (" (a Party-specific tariff item Section C leaves out: %s is one of its US lines in %s)"
+                    % (dotted(code[:8]), entry.source.lines_source))
         return " (a Party-specific tariff item: %s is one of its US lines in Section C)" % dotted(code[:8])
     return " (a Party-specific tariff item; the whole subheading is taken, which is stricter than the item)"
 
@@ -358,8 +366,32 @@ def item_lookup(book):
         lines(item)
         entry = found_items.get(item)
         return next((s for l in (entry.us_lines if entry else []) for s in l.today if s.line == line), None)
+
+    def item(key):
+        lines(key)
+        return found_items.get(key)
     lines.origin = origin
+    lines.item = item
     return lines
+
+
+ITEM_CODE = re.compile(r"\b\d{4}\.\d{2}\.[a-z]{2}\b")
+
+
+def named_items(rules, lines):
+    """[PartyItem] the rules' words and notes name, in the order first named, each with its US lines: so the page can
+    say which US lines an item named in an exception or in a way's words is, and where those lines were read."""
+    out, seen = [], set()
+    for rule in rules:
+        for code in ITEM_CODE.findall(" ".join([rule.text, rule.note or ""])):
+            key = digits(code)
+            if key in seen:
+                continue
+            seen.add(key)
+            entry = lines.item(key)
+            if entry is not None:
+                out.append(entry)
+    return out
 
 
 def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=()):
@@ -393,7 +425,7 @@ def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=()):
     quoted = [rule for rule, applies, _ in item_rows if not applies]
     return Assessment(good, results, quoted, materials, unlisted, item=item, items=book.origin_items(code=good),
                       accumulated=list(accumulated), partial=partial, applying=items, paths=book.renumbered_to(good),
-                      displaced=book.origin_rules(good) if applying else [])
+                      displaced=book.origin_rules(good) if applying else [], named=named_items(rules, lines))
 
 
 def figure(amount):

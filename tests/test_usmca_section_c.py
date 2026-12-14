@@ -73,6 +73,7 @@ def test_headings_above_a_row_and_references_to_another_item(items):
 
 
 def test_every_item_a_rule_names_is_in_the_table_but_three(items):
+    # The three have their lines from HTSUS General Note 11 instead (tests/test_section_c_supplement.py).
     rules_text = usmca.annex_4b((DATA / "usmca" / "chapter4_annexes.txt").read_text(encoding="utf-8"))
     named = {usmca.digits(c) for c in re.findall(r"\d{4}\.\d{2}\.[a-z]{2}", rules_text)}
     table = {i["code"] for i in items.values()}
@@ -86,7 +87,7 @@ def test_the_store_counts_the_table_and_the_lines_renumbered_since_2012(store):
     # 236 US lines; 33 of them are no longer lines of the stored schedule (for example 8473.10.20 and 8473.10.40),
     # and the concordance of the change records follows all 33 to 45 lines of today (tests/test_section_c_concordance.py).
     assert counts == {"items": 140, "us_lines": 236, "us_lines_renumbered": 33, "us_lines_followed": 33,
-                      "today_lines": 45}
+                      "today_lines": 45, "supplement_items": 3, "supplement_us_lines": 8}
     (parts,) = [i for i in store.book.origin_items(code="847310") if i.printed == "8473.10.aa"]
     assert [(l.printed, l.in_schedule) for l in parts.us_lines] == [("8473.10.20", False), ("8473.10.40", False)]
     assert [[s.printed for s in l.today] for l in parts.us_lines] == [["8473.40.21"], ["8473.40.41"]]
