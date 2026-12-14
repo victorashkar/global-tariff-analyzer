@@ -1,0 +1,187 @@
+"""A short PowerPoint brief of a USMCA origin check, for a client who will not read the workbook.
+
+Drawn from the same result as the origin page (web.origin_pages.assess), so its figures cannot disagree with it:
+
+    title               the good, its code, and what the check found
+    automotive tests    for a passenger vehicle or light truck: the four tests of the Appendix to Annex 4-B as a
+                        native clustered bar chart PowerPoint can edit (the vehicle's figure beside the figure asked,
+                        steel and aluminum each a bar), and a table of the same figures with the result and the
+                        provision behind each; the notes quote each provision as stored
+    core parts          each core part's regional value content by net cost and the super-core of Article 3.9
+    labor value content the purchases counted at US$16 an hour or more, and the three parts of the content
+    value content       the regional value content by each method at the agreement's usual thresholds, and the
+                        product-specific rule's verdict when the code has one
+
+Every slide's speaker notes say what its figures assume.
+"""
+from pptx.chart.data import CategoryChartData
+from pptx.dml.color import RGBColor
+from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
+from pptx.util import Inches, Pt
+
+from . import automotive, tariff_shift
+from .deck import MIMETYPE, WIDE, BLUE, _blank, _new_deck, _save, _table, _text_box, _title_slide
+
+GREY = RGBColor(0xA0, 0xA8, 0xB2)
+__all__ = ["MIMETYPE", "origin_deck"]
+VERDICTS = {"meets": "meets", "fails": "does not meet", "unchecked": "meets, if its conditions hold,",
+            "unread": "cannot be decided here for", "depends": "may or may not meet"}
+NOT_A_RULING = ("A learning tool, not a ruling or a certification of origin. The figures are the producer's own as "
+                "typed into the page; the program does not trace suppliers' certificates.")
+
+
+def _chart_rows(vehicle):
+    """[(label, the vehicle's percent, the percent asked)] of the four tests; a test not given is left out."""
+    req = vehicle.requirements
+    out = []
+    for label, value, measure in (("Regional value content", vehicle.rvc, "vehicle_rvc_net_cost"),
+                                  ("Core parts (%s)" % ("each" if vehicle.each_part_passes else "super-core"),
+                                   vehicle.core_content, "core_part_rvc_net_cost"),
+                                  ("Steel originating", vehicle.steel_share, "steel_originating"),
+                                  ("Aluminum originating", vehicle.aluminum_share, "aluminum_originating"),
+                                  ("Labor value content", vehicle.lvc, "lvc")):
+        if value is not None:
+            out.append((label, round(value, 2), req[measure].value))
+    return out
+
+
+def _tests_slide(deck, vehicle):
+    rules = {"rvc": [vehicle.requirements["vehicle_rvc_net_cost"]], "core": [vehicle.requirements["core_part_rvc_net_cost"]],
+             "steel": [vehicle.requirements["steel_originating"], vehicle.requirements["aluminum_originating"]],
+             "lvc": [vehicle.requirements["lvc"]]}
+    notes = ["The rule behind each test, as stored from the Appendix to Annex 4-B:"]
+    for t in vehicle.tests:
+        notes += ["%s (%s): %s" % (t.name, t.status, line) for line in t.lines]
+        notes += ["  %s: “%s”" % (r.provision, r.quote) for r in t.rules]
+    slide = _blank(deck, "The Appendix's four tests: %s" % vehicle.vehicle, "\n".join(notes))
+    bars = _chart_rows(vehicle)
+    if bars:
+        data = CategoryChartData(number_format='0.00"%"')
+        data.categories = [label for label, _, _ in bars]
+        data.add_series("The vehicle", [value for _, value, _ in bars])
+        data.add_series("Asked (at least)", [asked for _, _, asked in bars])
+        chart = slide.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(0.4), Inches(1.3), Inches(6.4),
+                                       Inches(5.8), data).chart
+        chart.has_title = True
+        chart.chart_title.text_frame.text = "Percent: the vehicle and the Appendix's threshold"
+        chart.chart_title.text_frame.paragraphs[0].runs[0].font.size = Pt(14)
+        chart.has_legend = True
+        chart.legend.position, chart.legend.include_in_layout = XL_LEGEND_POSITION.BOTTOM, False
+        chart.category_axis.reverse_order = True
+        chart.category_axis.tick_labels.font.size = Pt(11)
+        chart.value_axis.minimum_scale, chart.value_axis.maximum_scale = 0, 100
+        chart.value_axis.tick_labels.font.size = Pt(10)
+        plot = chart.plots[0]
+        plot.gap_width = 60
+        plot.has_data_labels = True
+        plot.data_labels.number_format, plot.data_labels.number_format_is_linked = '0.00"%"', False
+        plot.data_labels.font.size = Pt(9)
+        for series, color in zip(plot.series, (BLUE, GREY)):
+            series.format.fill.solid()
+            series.format.fill.fore_color.rgb = color
+    rows = []
+    for (test, figure, asked, status), key in zip(automotive.rows(vehicle), ("rvc", "core", "steel", "steel", "lvc")):
+        rule = rules[key][1] if test.startswith("Aluminum") else rules[key][0]
+        rows.append((test, figure or "not given", asked, status, rule.provision))
+    table = _table(slide, Inches(7.0), Inches(1.4), Inches(6.0), ("Test", "Vehicle", "Asked", "Result", "Rule"), rows,
+                   (1.9, 0.9, 1.5, 0.8, 0.9), 10, numeric=(1,))
+    _text_box(slide, Inches(7.0), Inches(5.6), Inches(6.0), Inches(1.4), [
+        "Verdict: the %s %s." % (vehicle.vehicle, {"meets": "meets all four tests", "fails": "does not meet the Appendix",
+                                                   "incomplete": "is not shown to meet the Appendix"}[vehicle.verdict])],
+              size=14)
+    return table
+
+
+def _core_slide(deck, vehicle):
+    level = vehicle.requirements["core_part_rvc_net_cost"]
+    rows = []
+    for p in vehicle.parts:
+        rows.append((p.label, "%s%s" % ("Ex " if p.core.ex else "", p.core.printed), tariff_shift.figure(p.net_cost),
+                     tariff_shift.figure(p.non_originating),
+                     "excepted (Article 3.3)" if p.battery else "%.2f%%" % p.content))
+    if vehicle.super_core:
+        nc, vnm, content = vehicle.super_core
+        rows.append(("Super-core (Article 3.9)", "all above", tariff_shift.figure(nc), tariff_shift.figure(vnm),
+                     "%.2f%%" % content))
+    notes = ["%s: “%s”" % (level.provision, level.quote),
+             "Each part's figures are the producer's. A part marked Ex in Table A.1 is a core part only for the goods "
+             "its description names."]
+    slide = _blank(deck, "Core parts of Table A.1: %s" % vehicle.test("core").status, "\n".join(notes))
+    if rows:
+        _table(slide, Inches(0.5), Inches(1.3), WIDE - Inches(1), ("Part", "Table A.1", "Net cost", "Non-originating",
+                                                                   "Content (net cost)"), rows,
+               (4.0, 1.6, 2.0, 2.0, 2.73), 11, numeric=(2, 3, 4))
+    _text_box(slide, Inches(0.5), Inches(1.5) + Inches(0.32) * (len(rows) + 1), WIDE - Inches(1), Inches(1.4),
+              vehicle.test("core").lines[-1:] + ["Asked: at least %s%% by net cost (%s)." % (
+                  tariff_shift.figure(level.value), level.provision)], size=13)
+
+
+def _lvc_slide(deck, vehicle):
+    req = vehicle.requirements
+    wage = req["high_wage_rate"].value
+    rows = [(p.name or "purchase", tariff_shift.figure(p.value), "US$%s" % tariff_shift.figure(p.wage),
+             "yes" if p.wage >= wage else "no") for p in vehicle.purchases]
+    notes = ["%s: “%s”" % (r.provision, r.quote) for r in (req["lvc"], req["high_wage_rate"])]
+    slide = _blank(deck, "Labor value content: %s" % vehicle.test("lvc").status, "\n".join(notes))
+    if rows:
+        _table(slide, Inches(0.5), Inches(1.3), Inches(7.0), ("Purchase", "Value", "Wage an hour", "Counted"), rows,
+               (3.4, 1.4, 1.2, 1.0), 11, numeric=(1, 2))
+    if vehicle.lvc is not None:
+        parts = [("Material and manufacturing", vehicle.material_points, "at least %s" % tariff_shift.figure(
+                     req["lvc_material_manufacturing"].value)),
+                 ("Technology", vehicle.technology_points, "at most %s" % tariff_shift.figure(req["lvc_technology"].value)),
+                 ("Assembly credit", vehicle.assembly_points, "at most %s" % tariff_shift.figure(req["lvc_assembly"].value)),
+                 ("Labor value content", vehicle.lvc, "at least %s" % tariff_shift.figure(req["lvc"].value))]
+        _table(slide, Inches(7.9), Inches(1.3), Inches(5.0), ("Part", "Points", "Asked"),
+               [(label, "%.2f" % value, asked) for label, value, asked in parts], (2.4, 1.0, 1.6), 11, numeric=(1,))
+    _text_box(slide, Inches(7.9), Inches(3.4), Inches(5.0), Inches(3.5), vehicle.test("lvc").lines[-3:], size=12)
+
+
+def _value_slide(deck, result):
+    shift = result["shift"]
+    rows = [(t.score.method, t.score.formula, "%.2f%%" % t.score.content, "%g%%" % t.threshold,
+             "yes" if t.passes else "no") for t in result["tests"]]
+    rows += [(method, "not scored: " + reason, "", "", "") for method, reason in result["skipped"]]
+    lines = []
+    if shift is not None:
+        if shift.rules:
+            lines.append("The good %s the product-specific rule of %s (Annex 4-B)." % (
+                VERDICTS.get(shift.verdict, shift.verdict), tariff_shift.dotted(shift.good)))
+        elif "8701" <= shift.good[:4] <= "8708":
+            lines.append("Section B of Annex 4-B prints no rule for %s: the Appendix gives the rules of headings "
+                         "87.01 to 87.08." % tariff_shift.dotted(shift.good))
+        else:
+            lines.append("No rule of Annex 4-B was found for %s." % tariff_shift.dotted(shift.good))
+    slide = _blank(deck, "Regional value content at the agreement's usual thresholds",
+                   "These are the usual pair of thresholds of %s; a product-specific rule, or the automotive Appendix, "
+                   "can set others." % result["code"])
+    _table(slide, Inches(0.5), Inches(1.3), WIDE - Inches(1), ("Method", "Formula", "Content", "Threshold", "Passes"),
+           rows, (2.0, 6.33, 1.4, 1.4, 1.2), 11, numeric=(2, 3))
+    if lines:
+        _text_box(slide, Inches(0.5), Inches(1.6) + Inches(0.35) * (len(rows) + 1), WIDE - Inches(1), Inches(1), lines)
+
+
+def origin_deck(store, result):
+    """Bytes of a .pptx brief of one origin check (web.origin_pages.assess without a problem)."""
+    deck = _new_deck()
+    vehicle, shift = result.get("vehicle"), result["shift"]
+    what = "USMCA origin brief" if result["code"] == "USMCA" else "%s origin brief" % result["code"]
+    lines = []
+    if shift is not None:
+        lines.append("HTS %s" % tariff_shift.dotted(shift.good))
+    lines.append("Value %s, non-originating materials %s." % (tariff_shift.figure(result["costs"].value),
+                                                              tariff_shift.figure(result["costs"].non_originating)))
+    if vehicle is not None:
+        lines.append("A %s under the Appendix to Annex 4-B: %s." % (vehicle.vehicle, {
+            "meets": "meets all four tests", "fails": "does not meet the Appendix",
+            "incomplete": "not shown to meet the Appendix"}[vehicle.verdict]))
+    citation = store.appendix_citation() if vehicle is not None else store.origin_rules_citation()
+    if citation:
+        lines.append("Rules from %s, retrieved %s." % (citation["source"], citation["retrieved"]))
+    _title_slide(deck, what, lines, NOT_A_RULING)
+    if vehicle is not None:
+        _tests_slide(deck, vehicle)
+        _core_slide(deck, vehicle)
+        _lvc_slide(deck, vehicle)
+    _value_slide(deck, result)
+    return _save(deck)

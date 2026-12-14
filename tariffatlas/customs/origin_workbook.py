@@ -44,6 +44,13 @@ blue type):
                                           the rule of a line Section C prints, or of the subheading)
                     and a cell says whether the way sheets apply that rule, so a reviewer who types another
                     code sees when they no longer fit.
+    Automotive      for a passenger vehicle or light truck, the four tests of the Appendix to Annex 4-B, each a
+                    formula over named inputs: RVC_met (RVC_net_cost of this sheet >= Vehicle_RVC_threshold),
+                    Core_parts_met (every core part's (NC - VNM) / NC >= Core_part_threshold, or the super-core's,
+                    a battery of 8507.60 left out), Steel_aluminum_met (both shares >= 70%) and LVC_met
+                    (Material_points + MIN(technology share, 10%) + assembly credit >= LVC_threshold, with
+                    Material_points >= LVC_material_threshold, purchases counted only from plants paying at least
+                    High_wage_rate); the thresholds that differ for a light truck are IF formulas on Vehicle_type.
     Sources         the rule's words, Section A(a) and (c) of the annex when an item's rule applies, the
                     item's row of Section C (or, for the three items Section C leaves out, the passage of
                     General Note 11 that gives their lines), Articles 4.11 and 4.12, Articles 6.1.2 and 6.1.3
@@ -58,7 +65,7 @@ from openpyxl.styles import Alignment
 from openpyxl.workbook.defined_name import DefinedName
 
 from ..sources import usmca
-from . import tariff_shift
+from . import automotive, tariff_shift
 from .workbook import BOLD, INPUT_LEGEND, MONEY, PERCENT, PLAIN, TITLE, _input, _name, _save, _text
 
 KG = "0.000##"
@@ -328,8 +335,17 @@ def origin_workbook(store, result):
         _row(check, row, "Verdict", "No rule of Annex 4-B was found for this code; only the value content is shown.")
         row += 1
 
+    if result.get("vehicle") is not None:
+        automotive_sheet(book, book.create_sheet(AUTOMOTIVE), store, result["vehicle"])
     _sources_sheet(book.create_sheet(SOURCES), store, shift, materials)
-    order = {CHECK: 0, ITEMS: 2, CONCORDANCE: 3, SOURCES: 4}
+    if result.get("vehicle") is not None:
+        sources = book[SOURCES]
+        row = sources.max_row + 1
+        sources.cell(row, 1, "Appendix as stored").font = BOLD
+        _text(sources.cell(row, 2), "data/usmca/appendix_automotive.txt (Articles 1, 3, 6 and 7 and Tables A.1 and A.2 "
+                                    "of the Appendix to Annex 4-B), from %s; the thresholds are the dbt seed "
+                                    "warehouse/seeds/automotive_thresholds.csv" % usmca.PDF_URL).font = PLAIN
+    order = {CHECK: 0, AUTOMOTIVE: 0.5, ITEMS: 2, CONCORDANCE: 3, SOURCES: 4}
     book._sheets.sort(key=lambda ws: order.get(ws.title, 1))
     return _save(book)
 
@@ -627,3 +643,212 @@ def _sources_sheet(sheet, store, shift, materials):
         sheet.cell(index, 1, label).font = BOLD if not label.startswith("  ") else PLAIN
         cell = _text(sheet.cell(index, 2), words)
         cell.font, cell.alignment = PLAIN, Alignment(wrap_text=True, vertical="top")
+
+
+# -- The automotive Appendix ------------------------------------------------------------------------------------------
+
+AUTOMOTIVE = "Automotive"
+AUTOMOTIVE_FIRST_PART_ROW = 30
+
+
+def _threshold_formula(requirements, measure):
+    """A threshold as a fraction: a formula on Vehicle_type when the two vehicles differ, else the one value."""
+    passenger, truck = requirements["passenger vehicle"][measure].value, requirements["light truck"][measure].value
+    if passenger == truck:
+        return None, passenger / 100
+    return '=IF(Vehicle_type="light truck",%s,%s)' % (truck / 100, passenger / 100), None
+
+
+def automotive_sheet(book, sheet, store, vehicle):
+    """The four tests of the Appendix to Annex 4-B as formulas over named inputs (see the module docstring of
+    customs/automotive.py); returns the defined name of the verdict cell. The vehicle's net cost and regional value
+    content are the Origin check's (Net_cost, RVC_net_cost)."""
+    requirements = {v: store.book.automotive_requirements(v) for v in automotive.VEHICLES}
+    req = vehicle.requirements
+    for col, width in zip("ABCDEFGHIJ", (44, 16, 14, 16, 60, 10, 14, 10, 14, 14)):
+        sheet.column_dimensions[col].width = width
+    sheet["A1"] = "USMCA automotive Appendix: the four tests of a passenger vehicle or light truck"
+    sheet["A1"].font = TITLE
+    _text(sheet["A2"], INPUT_LEGEND).font = PLAIN
+
+    def put(row, name, label, value, number_format=None, as_input=False, note=""):
+        sheet.cell(row, 1, label).font = PLAIN
+        cell = sheet.cell(row, 2)
+        if as_input:
+            _input(cell, value, number_format)
+        else:
+            _formula(cell, value, number_format)
+        if note:
+            _text(sheet.cell(row, 3), note).font = PLAIN
+        _name(book, name, sheet, cell.coordinate)
+        return cell
+
+    row = 4
+    sheet.cell(row, 1, "The vehicle and the Appendix's thresholds").font = BOLD
+    row += 1
+    put(row, "Vehicle_type", "Kind of vehicle (passenger vehicle or light truck)", vehicle.vehicle, as_input=True,
+        note="Article 1: a passenger vehicle is of 8703.21 to 8703.90, a light truck of 8704.21 or 8704.31")
+    row += 1
+    thresholds = [
+        ("Vehicle_RVC_threshold", "Regional value content of the vehicle, net cost", "vehicle_rvc_net_cost"),
+        ("Core_part_threshold", "Regional value content of a core part, net cost", "core_part_rvc_net_cost"),
+        ("Steel_threshold", "Originating steel purchases", "steel_originating"),
+        ("Aluminum_threshold", "Originating aluminum purchases", "aluminum_originating"),
+        ("LVC_threshold", "Labor value content", "lvc"),
+        ("LVC_material_threshold", "Of which material and manufacturing, at least", "lvc_material_manufacturing"),
+        ("LVC_technology_cap", "Technology counted, at most", "lvc_technology"),
+        ("LVC_assembly_cap", "Assembly credit, at most", "lvc_assembly"),
+    ]
+    for name, label, measure in thresholds:
+        formula, value = _threshold_formula(requirements, measure)
+        rule = req[measure]
+        note = "%s (%s)" % (rule.provision, "the light truck's and the passenger vehicle's differ" if formula else
+                            "the same for both")
+        put(row, name, label, formula or value, PERCENT, as_input=formula is None, note=note)
+        row += 1
+    put(row, "High_wage_rate", "High wage, US dollars an hour, at least", req["high_wage_rate"].value, MONEY,
+        as_input=True, note=req["high_wage_rate"].provision)
+    row += 2
+
+    sheet.cell(row, 1, "(a) Regional value content of the vehicle (Article 3.1)").font = BOLD
+    row += 1
+    put(row, "Vehicle_RVC", "(NC - VNM) / NC, from the Origin check", "=RVC_net_cost", PERCENT,
+        note="Net_cost and Non_originating_total of the Origin check sheet")
+    row += 1
+    put(row, "RVC_met", "Met (1 or 0)", "=IF(AND(Net_cost>0,ROUND(Vehicle_RVC,6)>=Vehicle_RVC_threshold),1,0)")
+    row += 2
+
+    # (b) Core parts: a table at a fixed row, so that a reviewer can add a part below the last.
+    sheet.cell(row, 1, "(b) Core parts of Table A.1 (Articles 3.2, 3.3, 3.7 and 3.9)").font = BOLD
+    header_row = max(row + 1, AUTOMOTIVE_FIRST_PART_ROW - 1)
+    header = ("Part", "Code (digits)", "Net cost", "Non-originating", "Table A.1 row (as stored)",
+              "Battery of 8507.60 (1 or 0)", "Content, net cost", "Passes (1 or 0)", "Net cost counted",
+              "Non-originating counted")
+    for col, text in enumerate(header, 1):
+        sheet.cell(header_row, col, text).font = BOLD
+    first = header_row + 1
+    parts = vehicle.parts or [None]
+    for index, p in enumerate(parts):
+        r = first + index
+        _input(sheet.cell(r, 1), p.label if p else "")
+        _input(sheet.cell(r, 2), p.code if p else "")
+        _input(sheet.cell(r, 3), p.net_cost if p else None, MONEY)
+        _input(sheet.cell(r, 4), p.non_originating if p else None, MONEY)
+        _text(sheet.cell(r, 5), p.core.table_row if p else "").font = PLAIN
+        _formula(sheet.cell(r, 6), '=IF(B%d="","",IF(LEFT(B%d,6)="%s",1,0))' % (r, r, automotive.BATTERY))
+        _formula(sheet.cell(r, 7), '=IF(F%d=0,(C%d-D%d)/C%d,"")' % (r, r, r, r), PERCENT)
+        _formula(sheet.cell(r, 8), '=IF(F%d=0,IF(ROUND(G%d,6)>=Core_part_threshold,1,0),"")' % (r, r))
+        _formula(sheet.cell(r, 9), "=IF(F%d=0,C%d,0)" % (r, r), MONEY)
+        _formula(sheet.cell(r, 10), "=IF(F%d=0,D%d,0)" % (r, r), MONEY)
+    last = first + len(parts) - 1
+    row = last + 2
+    put(row, "Core_parts_tested", "Core parts tested", "=COUNTIF(F%d:F%d,0)" % (first, last),
+        note="a battery of 8507.60 that propels the vehicle is excepted from the 75% (Article 3.3)")
+    row += 1
+    put(row, "Core_parts_failing", "Core parts below the threshold alone", "=COUNTIF(H%d:H%d,0)" % (first, last))
+    row += 1
+    put(row, "Super_core_net_cost", "Super-core net cost", "=SUM(I%d:I%d)" % (first, last), MONEY,
+        note="Article 3.9: the parts as a single part")
+    row += 1
+    put(row, "Super_core_non_originating", "Super-core non-originating materials", "=SUM(J%d:J%d)" % (first, last), MONEY)
+    row += 1
+    put(row, "Super_core_RVC", "Super-core content, net cost",
+        "=IF(Super_core_net_cost>0,(Super_core_net_cost-Super_core_non_originating)/Super_core_net_cost,0)", PERCENT)
+    row += 1
+    put(row, "Core_parts_met", "Met (1 or 0)",
+                   "=IF(Core_parts_tested=0,0,IF(OR(Core_parts_failing=0,ROUND(Super_core_RVC,6)>=Core_part_threshold),1,0))",
+                   note="every part alone, or the super-core; 0 when no part is listed")
+    row += 2
+
+    sheet.cell(row, 1, "(c) Steel and aluminum purchases (Article 6.1)").font = BOLD
+    row += 1
+    metals = [("Steel_purchases", "Steel purchases in North America, US dollars", vehicle_input(vehicle, "steel_total")),
+              ("Steel_originating", "Of which originating", vehicle_input(vehicle, "steel_originating")),
+              ("Aluminum_purchases", "Aluminum purchases in North America, US dollars",
+               vehicle_input(vehicle, "aluminum_total")),
+              ("Aluminum_originating", "Of which originating", vehicle_input(vehicle, "aluminum_originating"))]
+    for name, label, value in metals:
+        put(row, name, label, value, MONEY, as_input=True,
+            note="the producer's purchases over one of the periods of Article 6.2" if name.endswith("purchases") else "")
+        row += 1
+    put(row, "Steel_share", "Steel originating, share", "=IF(Steel_purchases>0,Steel_originating/Steel_purchases,0)",
+        PERCENT)
+    row += 1
+    put(row, "Aluminum_share", "Aluminum originating, share",
+        "=IF(Aluminum_purchases>0,Aluminum_originating/Aluminum_purchases,0)", PERCENT)
+    row += 1
+    put(row, "Steel_aluminum_met", "Met (1 or 0)",
+                     "=IF(AND(Steel_purchases>0,Aluminum_purchases>0,ROUND(Steel_share,6)>=Steel_threshold,"
+                     "ROUND(Aluminum_share,6)>=Aluminum_threshold),1,0)", note="both shares at least the threshold")
+    row += 2
+
+    sheet.cell(row, 1, "(d) Labor value content (Article 7)").font = BOLD
+    row += 1
+    for col, text in enumerate(("Purchase", "Annual purchase value", "Wage an hour", "Counted"), 1):
+        sheet.cell(row, col, text).font = BOLD
+    top = row + 1
+    purchases = vehicle.purchases or [None]
+    for index, p in enumerate(purchases):
+        r = top + index
+        _input(sheet.cell(r, 1), (p.name or "purchase") if p else "")
+        _input(sheet.cell(r, 2), p.value if p else None, MONEY)
+        _input(sheet.cell(r, 3), p.wage if p else None, MONEY)
+        _formula(sheet.cell(r, 4), "=IF(C%d>=High_wage_rate,B%d,0)" % (r, r), MONEY)
+    bottom = top + len(purchases) - 1
+    row = bottom + 2
+    put(row, "LVC_base_given", "Base of the purchases, US dollars (0: the vehicle's net cost)",
+        vehicle_input(vehicle, "lvc_base") or 0, MONEY, as_input=True,
+        note="Article 7.3(a): the vehicle's net cost, or the plant's total assembly purchases (footnote 78)")
+    row += 1
+    put(row, "LVC_base", "Base used", "=IF(LVC_base_given>0,LVC_base_given,Net_cost)", MONEY)
+    row += 1
+    put(row, "High_wage_total", "High-wage purchases", "=SUM(D%d:D%d)" % (top, bottom), MONEY,
+        note="plants paying at least High_wage_rate an hour")
+    row += 1
+    put(row, "Material_points", "Material and manufacturing points", "=IF(LVC_base>0,High_wage_total/LVC_base,0)",
+        PERCENT)
+    row += 1
+    put(row, "Technology_wages", "R&D and IT wages in North America, US dollars",
+        vehicle_input(vehicle, "technology_wages") or 0, MONEY, as_input=True, note="Article 7.3(b)")
+    row += 1
+    put(row, "Production_wages", "Production wages in North America, US dollars",
+        vehicle_input(vehicle, "production_wages") or 0, MONEY, as_input=True)
+    row += 1
+    put(row, "Technology_points", "Technology points counted",
+        "=IF(Production_wages>0,MIN(Technology_wages/Production_wages,LVC_technology_cap),0)", PERCENT)
+    row += 1
+    put(row, "Assembly_credit", "Assembly credit claimed (1 or 0)", vehicle_input(vehicle, "assembly"), as_input=True,
+        note="Article 7.3(c): an engine, transmission or advanced battery plant paying at least the high wage")
+    row += 1
+    put(row, "Assembly_points", "Assembly points", "=IF(Assembly_credit=1,LVC_assembly_cap,0)", PERCENT)
+    row += 1
+    put(row, "Labor_value_content", "Labor value content", "=Material_points+Technology_points+Assembly_points", PERCENT)
+    row += 1
+    put(row, "LVC_met", "Met (1 or 0)",
+                  "=IF(AND(ROUND(Labor_value_content,6)>=LVC_threshold,ROUND(Material_points,6)>=LVC_material_threshold),1,0)",
+                  note="the total and the material and manufacturing points")
+    row += 2
+
+    verdict = put(row, "Automotive_verdict", "The four tests of the Appendix",
+                  '=IF(AND(RVC_met=1,Core_parts_met=1,Steel_aluminum_met=1,LVC_met=1),"meets","does not meet")',
+                  note="every test met; a test without figures counts as not met")
+    verdict.font = BOLD
+    row += 2
+    sheet.cell(row, 1, "The rules, as stored (data/usmca/appendix_automotive.txt)").font = BOLD
+    row += 1
+    quoted = []
+    for t in vehicle.tests:
+        for rule in t.rules:
+            if (rule.provision, rule.quote) not in quoted:
+                quoted.append((rule.provision, rule.quote))
+    for provision, quote in quoted:
+        sheet.cell(row, 1, provision).font = PLAIN
+        cell = _text(sheet.cell(row, 2), quote)
+        cell.font = PLAIN
+        row += 1
+    return "Automotive_verdict"
+
+
+def vehicle_input(vehicle, key):
+    """The figure the page was given for one input of the Automotive sheet."""
+    return vehicle.inputs.get(key)

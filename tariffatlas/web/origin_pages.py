@@ -1,10 +1,11 @@
 """Page and export that test a good's origin under a trade agreement: its regional value content by each
-method, and under USMCA the product-specific rule of its code (change of tariff classification, de minimis,
-and value content where the rule asks for it)."""
+method, under USMCA the product-specific rule of its code (change of tariff classification, de minimis,
+and value content where the rule asks for it), and for a passenger vehicle or light truck the four tests of the
+Appendix to Annex 4-B (customs/automotive.py)."""
 from flask import Blueprint, Response, render_template, request
 
 from .. import charts
-from ..customs import origin_workbook, tariff_shift
+from ..customs import automotive, origin_deck, origin_workbook, tariff_shift
 from ..customs.workbook import MIMETYPE
 from ..customs.regional_value import AGREEMENTS, METHODS, ContentError, Costs, qualify
 from .csvfile import csv_response
@@ -39,6 +40,25 @@ RENUMBERED_EXAMPLE = {"agreement": "USMCA", "hts": "2202.99.10", "value": "10000
 TEXTILE_EXAMPLE = {"agreement": "USMCA", "hts": "6105.10.00", "value": "12", "total_cost": "10", "excluded_costs": "0.5",
                    "weight": "0.2",
                    "materials": "5402.45.00, 0.40, nylon filament yarn, 0.016 kg\n9606.21.40, 0.30, plastic buttons"}
+# An invented passenger vehicle of 8703.23.01 made in Mexico, worked by hand in docs/HOW_IT_WORKS.md: regional value
+# content (30,000 - 2,000 - 7,000) / 28,000 = 75% exactly; four core parts, the gear box below 75% alone but the
+# super-core at 78%; 72% originating steel and 75% aluminum; labor value content 27 + 9 + 5 = 41.
+AUTO_EXAMPLE = {"agreement": "USMCA", "hts": "8703.23.01", "value": "32000", "non_originating": "7000",
+                "total_cost": "30000", "excluded_costs": "2000", "auto_vehicle": "passenger vehicle",
+                "auto_parts": "8407.34, 4000, 800, engine\n8708.40, 2500, 700, gear box\n8708.80, 1500, 300, suspension\n"
+                              "8708.29, 2000, 400, body stampings",
+                "auto_steel_total": "50000000", "auto_steel_originating": "36000000",
+                "auto_aluminum_total": "10000000", "auto_aluminum_originating": "7500000",
+                "auto_purchases": "5600, 24.50, engine plant, Ohio\n1400, 19.00, transmission plant, Ontario\n"
+                                  "3000, 8.20, seats and wiring, Mexico\n560, 16.00, assembly labour (elected)",
+                "auto_technology_wages": "135000000", "auto_production_wages": "1500000000", "auto_assembly": "1"}
+# The same car buying 65% originating steel; with R&D and IT wages of 6% of production wages (labor value content
+# 27 + 6 + 5 = 38); and as a light truck of 8704.21.01 whose engine plant sells it 6,440 (30 + 9 + 5 = 44, short of 45).
+AUTO_STEEL_EXAMPLE = dict(AUTO_EXAMPLE, auto_steel_originating="32500000")
+AUTO_LVC_EXAMPLE = dict(AUTO_EXAMPLE, auto_technology_wages="90000000")
+TRUCK_EXAMPLE = dict(AUTO_EXAMPLE, hts="8704.21.01", auto_vehicle="light truck",
+                     auto_purchases=AUTO_EXAMPLE["auto_purchases"].replace("5600, 24.50", "6440, 24.50"))
+AUTO_EXAMPLES = (AUTO_EXAMPLE, AUTO_STEEL_EXAMPLE, AUTO_LVC_EXAMPLE, TRUCK_EXAMPLE)
 MAX_WEIGHT = 1e6                # kg
 VERDICTS = {"meets": "meets", "fails": "does not meet", "unchecked": "meets, if the conditions below hold,",
             "unread": "cannot be decided here for", "depends": "may or may not meet, depending on which goods of the code it is,"}
@@ -105,13 +125,20 @@ def assess(args, store=None):
                                             read_weight(args))
         elif materials:
             shift_note = "Enter the good's HTS code to test the materials against the rule of origin of that code."
+        vehicle, vehicle_note = None, ""
+        if automotive.wanted(args):
+            if code != "USMCA":
+                vehicle_note = "The automotive Appendix is part of USMCA; choose USMCA to run its tests."
+            elif store is not None:
+                vehicle = automotive.assess(args, costs, store.book, tariff_shift.digits(args.get("hts", "")))
     except (ValueError, ContentError) as exc:
         return {"problem": str(exc)}
     tests, skipped = qualify(costs, thresholds)
     return {"problem": None, "code": code, "agreement": AGREEMENTS[code], "costs": costs, "tests": tests,
             "skipped": skipped, "passing": [t.score.method for t in tests if t.passes], "shift": shift,
             "shift_note": shift_note, "materials": materials, "unlisted": unlisted, "accumulated": accumulated,
-            "accumulate": accumulating(args), "marked": [m for m in materials if m.party]}
+            "accumulate": accumulating(args), "marked": [m for m in materials if m.party], "vehicle": vehicle,
+            "vehicle_note": vehicle_note}
 
 
 def shift_rows(result):
@@ -130,6 +157,15 @@ def shift_rows(result):
     return rows
 
 
+def vehicle_rows(result):
+    """CSV rows for the automotive Appendix: one per test, steel and aluminum each on its own row."""
+    vehicle = result.get("vehicle")
+    if not vehicle:
+        return []
+    return [[result["code"], "Appendix: %s" % test, "", figure.rstrip("%"), asked, status, "", "", ""]
+            for test, figure, asked, status in automotive.rows(vehicle)]
+
+
 def origin_pages(store=None):
     pages = Blueprint("origin", __name__)
 
@@ -143,11 +179,16 @@ def origin_pages(store=None):
             [(t.score.method, t.score.content, t.threshold) for t in result["tests"]], ("content", "threshold"))
         given = request.args.to_dict()
         given.pop("accumulate", None)
-        invented = example or given in (SHIFT_EXAMPLE, ITEM_EXAMPLE, RENUMBERED_EXAMPLE, TEXTILE_EXAMPLE)
+        invented = example or given in (SHIFT_EXAMPLE, ITEM_EXAMPLE, RENUMBERED_EXAMPLE, TEXTILE_EXAMPLE) + AUTO_EXAMPLES
         return render_template("origin.html", result=result, args=args, example=invented, agreements=AGREEMENTS,
                                methods=METHODS, figures=FIGURES, field_name=field_name, chart=chart,
                                shift_example=SHIFT_EXAMPLE, item_example=ITEM_EXAMPLE,
                                renumbered_example=RENUMBERED_EXAMPLE, textile_example=TEXTILE_EXAMPLE,
+                               auto_example=AUTO_EXAMPLE, auto_steel_example=AUTO_STEEL_EXAMPLE,
+                               auto_lvc_example=AUTO_LVC_EXAMPLE, truck_example=TRUCK_EXAMPLE,
+                               vehicles=automotive.VEHICLES, vehicle_rows=automotive.rows,
+                               core_parts=store.book.core_parts() if store else [],
+                               appendix_source=store.appendix_citation() if store else None,
                                parties=tariff_shift.PARTIES,
                                verdicts=VERDICTS, dotted=tariff_shift.dotted,
                                rules_source=store.origin_rules_citation() if store else None)
@@ -162,6 +203,7 @@ def origin_pages(store=None):
                 for t in result["tests"]]
         rows += [[result["code"], method, reason, "", "", "not scored", "", "", ""] for method, reason in result["skipped"]]
         rows += shift_rows(result)
+        rows += vehicle_rows(result)
         return csv_response("regional_value_content.csv", [
             "agreement", "method", "formula", "content_percent", "threshold_percent", "passes",
             "material_counted", "margin_usd", "findings"], rows)
@@ -176,6 +218,15 @@ def origin_pages(store=None):
                             "good's code.", status=400, mimetype="text/plain")
         name = "usmca_origin_%s.xlsx" % result["shift"].good
         return Response(origin_workbook.origin_workbook(store, result), mimetype=MIMETYPE,
+                        headers={"Content-Disposition": 'attachment; filename="%s"' % name})
+
+    @pages.get("/export/origin.pptx")
+    def export_deck():
+        result = assess(request.args, store)
+        if result["problem"]:
+            return Response(result["problem"], status=400, mimetype="text/plain")
+        name = "origin_brief_%s.pptx" % (result["shift"].good if result["shift"] else result["code"].lower())
+        return Response(origin_deck.origin_deck(store, result), mimetype=origin_deck.MIMETYPE,
                         headers={"Content-Disposition": 'attachment; filename="%s"' % name})
 
     return pages
