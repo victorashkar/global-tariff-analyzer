@@ -4,6 +4,13 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The origin page tests a passenger vehicle or light truck against the four tests of the USMCA automotive Appendix:
+  regional value content of 75% by net cost, the core parts of Table A.1 at 75% each or averaged as one super-core,
+  70% originating steel and aluminum among the producer's purchases, and labor value content of 40% (45% for a light
+  truck) from purchases at US$16 an hour or more, R&D and IT wages (at most 10 points) and the assembly credit (5).
+  Each threshold quotes the stored Appendix. The origin workbook gains an Automotive sheet whose four tests are
+  formulas over named inputs, and a new PowerPoint brief of the origin check shows the tests as a chart PowerPoint can
+  edit. Four invented vehicles are linked from the page.
 - The USMCA origin check knows the US lines of the three Party-specific items the rules name but Section C does not
   list: 8483.50.aa (8483.50.40, .60, .90), 8529.90.cc (8529.90.83, .93 and .99, now .98) and 8702.90.bb (8702.90.30
   and .60, now .31 and .61), read from HTSUS General Note 11 and kept in the dbt seed `section_c_supplement` with each

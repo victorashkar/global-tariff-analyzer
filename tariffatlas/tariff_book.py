@@ -271,6 +271,29 @@ class PartyItem:
         return frozenset([l.line for l in self.us_lines if l.line] + [s.line for l in self.us_lines for s in l.today])
 
 
+@dataclass(frozen=True)
+class CorePart:
+    """A row of Table A.1 of the Appendix to USMCA Annex 4-B (core parts for passenger vehicles and light trucks)."""
+    position: int
+    subheading: str             # digits
+    printed: str                # '8407.31'
+    ex: int                     # 1: only the goods the description names
+    description: str
+    table_row: str
+
+
+@dataclass(frozen=True)
+class Threshold:
+    """One threshold of the Appendix's tests, with the words of the provision it is quoted from."""
+    measure: str
+    test: str
+    bound: str                  # 'at least' or 'at most'
+    value: float
+    unit: str
+    provision: str
+    quote: str
+
+
 class TariffBook:
     """Lines of the schedule and their special-program rates, with the release they came from."""
 
@@ -280,7 +303,8 @@ class TariffBook:
         self.chapter6 = ""          # Article 6.1 of USMCA Chapter 6, quoted by de minimis by weight; set by the store
         self.connection = sqlite3.connect(":memory:", check_same_thread=False)
         self.lock = threading.Lock()
-        self.connection.executescript(query("schema.sql") + query("programs.sql") + query("usmca_de_minimis.sql"))
+        self.connection.executescript(query("schema.sql") + query("programs.sql") + query("usmca_de_minimis.sql")
+                                      + query("automotive.sql"))
         lines = joined_lines(rows)
         with self.connection:
             self.connection.executemany(
@@ -515,6 +539,32 @@ class TariffBook:
             self.connection.executemany("INSERT INTO origin_item_line VALUES (?, ?, ?, ?, ?)", lines)
             self.connection.executemany("INSERT INTO origin_item_supplement VALUES (?, ?, ?, ?, ?, ?)", sources)
             self.connection.executemany("INSERT INTO origin_item_concordance VALUES (%s)" % ", ".join("?" * 13), steps)
+
+    def add_automotive(self, parts, thresholds):
+        """rows of warehouse/seeds/automotive_core_parts.csv (Table A.1 of the Appendix to Annex 4-B) and of
+        automotive_thresholds.csv (the thresholds of its Articles 3, 6 and 7)."""
+        with self.lock, self.connection:
+            self.connection.executemany(
+                "INSERT INTO automotive_core_part VALUES (?, ?, ?, ?, ?, ?)",
+                [(int(r["position"]), digits(r["subheading"]), r["subheading"], int(r["ex"] == "yes"), r["description"],
+                  r["table_row"]) for r in parts])
+            self.connection.executemany(
+                "INSERT INTO automotive_threshold VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                [(r["test"], r["measure"], r["vehicle"], r["bound"], float(r["value"]), r["unit"], r["provision"],
+                  r["quote"]) for r in thresholds])
+
+    def core_part(self, code):
+        """The CorePart of Table A.1 a part's code falls in (by its first six digits), or None."""
+        found = self._rows("automotive_core_part.sql", code=digits(code))
+        return CorePart(*found[0]) if found else None
+
+    def core_parts(self):
+        """[CorePart] of Table A.1, in the order printed."""
+        return [CorePart(*row) for row in self._rows("automotive_core_parts.sql")]
+
+    def automotive_requirements(self, vehicle):
+        """{measure: Threshold} the Appendix sets a 'passenger vehicle' or a 'light truck'; {} when not loaded."""
+        return {row[0]: Threshold(*row) for row in self._rows("automotive_requirements.sql", vehicle=vehicle)}
 
     def add_concordance(self, rows):
         """rows of warehouse/seeds/section_c_concordance.csv: the steps from each Section C line no longer in the

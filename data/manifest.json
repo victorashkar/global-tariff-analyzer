@@ -646,6 +646,16 @@
   "source": "USMCA Chapter 4 (Rules of Origin), Annex 4-A, Annex 4-B Sections A, B and C, and Articles 4.11 and 4.12, USTR",
   "url": "https://ustr.gov/sites/default/files/files/agreements/FTA/USMCA/Text/04%20Rules%20of%20Origin.pdf"
  },
+ "usmca_appendix": {
+  "files": [
+   "data/usmca/appendix_automotive.txt"
+  ],
+  "licence": "US government work",
+  "records": 17,
+  "retrieved": "2026-12-14",
+  "source": "USMCA Chapter 4, Appendix to Annex 4-B (Provisions Related to the Product-Specific Rules of Origin for Automotive Goods), Articles 1, 3, 6 and 7 and Tables A.1 and A.2, USTR",
+  "url": "https://ustr.gov/sites/default/files/files/agreements/FTA/USMCA/Text/04%20Rules%20of%20Origin.pdf"
+ },
  "usmca_chapter6": {
   "files": [
    "data/usmca/chapter6_article_6_1.txt"

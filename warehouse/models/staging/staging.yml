@@ -236,3 +236,12 @@ models:
         data_tests: [not_null]
       - name: today_line
         data_tests: [not_null]
+  - name: stg_automotive_requirements
+    description: >
+      The thresholds of the Appendix to USMCA Annex 4-B for a passenger vehicle and for a light truck, one row per
+      vehicle, from the seed automotive_thresholds, with the number of core parts Table A.1 lists (the seed
+      automotive_core_parts). The test automotive_requirements_complete holds every threshold present and the three
+      parts of labor value content adding up to the whole.
+    columns:
+      - name: vehicle
+        data_tests: [unique, not_null]

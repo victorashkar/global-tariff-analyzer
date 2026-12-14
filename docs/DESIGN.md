@@ -36,7 +36,11 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    to today's lines by the recursive view `origin_item_successor` over the seed `section_c_concordance` (the dbt model
    `stg_section_c_concordance` walks the same steps), so `customs/tariff_shift.py` applies an item's rule to them. The
    three items the rules name and Section C leaves out come from the seed `section_c_supplement` (US lines quoted
-   from HTSUS General Note 11) into the same tables, with a table `origin_item_supplement` of where each was read.
+   from HTSUS General Note 11) into the same tables, with a table `origin_item_supplement` of where each was read. The
+   automotive Appendix to Annex 4-B comes from two seeds quoting its stored text, `automotive_core_parts` (Table A.1)
+   and `automotive_thresholds` (Articles 3, 6 and 7), into the tables of `sql/automotive.sql`, which
+   `customs/automotive.py` reads by SQL for the four tests of a passenger vehicle or light truck (the dbt model
+   `stg_automotive_requirements` sets the same thresholds out one row per vehicle).
 3. Domain modules, each one idea: `customs/` (value, rates, stacking, deposits, fees, drawback, origin content),
    `impact.py` (first-round price and quantity), `binding.py` (room under WTO bindings), `diversion.py` and `trade_shift.py` (where trade moves),
    `terms_of_trade.py`, `structure.py`, `ranking.py`, `events.py` (two windows, the t test, a calendar-time portfolio and a t test adjusted for
@@ -141,7 +145,8 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    the same Databricks job checked out from git. Validated and planned against mocked providers in CI, never applied.
 7. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports; the shipment pages also
    export an Excel workbook (`customs/workbook.py`) and a PowerPoint brief (`customs/deck.py`) from the same
-   computed entry. The map is vendored D3, so
+   computed entry; the origin page exports its workbook (`customs/origin_workbook.py`, with an Automotive sheet for a
+   vehicle) and a brief of its own (`customs/origin_deck.py`) from the same result. The map is vendored D3, so
    nothing is loaded from the internet except the News tab. A kept version lives in the page's link; for a team,
    `customs/sharepoint.py` (run by `scripts/sharepoint_library.py`) publishes its workbook and brief to a SharePoint
    document library through Microsoft Graph with eleven columns (entry date, origin, HTS code, total, schedule date,
