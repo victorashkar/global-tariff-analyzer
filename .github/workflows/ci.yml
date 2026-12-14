@@ -31,7 +31,7 @@ jobs:
       - name: dbt build and tests rebuild the committed history, the Power BI CSV files and the reconciliation exactly
         run: |
           python scripts/warehouse.py
-          git diff --exit-code data/history data/powerbi data/list_sets data/comtrade/comtrade_imf_reconciliation.csv
+          git diff --exit-code data/history data/powerbi data/list_sets data/comtrade/comtrade_imf_reconciliation.csv data/comtrade/valuation_basis.csv
           test -z "$(git status --porcelain data/history data/powerbi data/list_sets data/comtrade)"
       # The second dbt target. Dummy credentials and no connection: --no-populate-cache and --no-introspect let dbt
       # render every model in Snowflake's SQL without logging in. No Snowflake account is used anywhere.

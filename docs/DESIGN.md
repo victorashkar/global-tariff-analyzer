@@ -105,7 +105,10 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    `report` task checks each partner's codes against its IMF total (`coverage_report.csv`), after a `reconcile` task
    has built the dbt mart `comtrade_imf_reconciliation` (seven bridges in whole dollars from each partner's IMF figure
    to its Comtrade codes, from Comtrade's totals at CIF and FOB, Census's totals by country and its chapter 98 and 99
-   lines, and the seed `partner_areas`), whose largest bridge is the reason the report gives a flagged partner.
+   lines, and the seed `partner_areas`), whose largest bridge is the reason the report gives a flagged partner, and
+   the model `int_valuation_basis` (each partner's FOB / CIF from Comtrade's totals). The report scales the codes
+   by that ratio, so the flag compares customs value with customs value (`flagged`), and keeps the flag at CIF
+   beside it (`flagged_cif`); the reason at FOB is the largest bridge once valuation is taken out.
    `airflow/dags/refresh_markets.py` runs the markets refresh as a DAG of its own: `fetch` (the French factors and
    the 12- and 49-industry files, retried, in a one-slot pool `french`), `events`, the four placebo designs as
    parallel tasks (each starts its own generator from the seed, so they give the same figures apart), and `check`,
@@ -119,16 +122,19 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    `non_ad_valorem.csv`); tests hold it to `ordinary_rates.sql` within 0.01 points. A third job,
    `tariffatlas/spark/unit_values.py`, turns the rates per kg, item, dozen or liter into ad valorem equivalents from
    the net weight and quantity Comtrade gives with each code (only in the rate's own unit; any other line keeps its
-   reason in `unit_values.csv`) and adds averages with them to `ordinary_rates.csv`; `unit_values.sql` gives the same
-   AVEs. A fourth, `tariffatlas/spark/unit_values_hts8.py`, does the same from each 8-digit subheading's own unit
+   reason in `unit_values.csv`), each unit value scaled from CIF to FOB by the partner's ratio of Comtrade's totals
+   (US duty is charged on customs value; `ordinary_rates.csv` shows the ratio as `fob_to_cif`), and adds averages
+   with them to `ordinary_rates.csv`; `unit_values.sql` gives the same AVEs. A fourth, `tariffatlas/spark/unit_values_hts8.py`, does the same from each 8-digit subheading's own unit
    value, Census's 2025 imports by 10-digit number with their quantities and units added up to the subheading
    (`data/census/imports_hts10_units.csv`), which also converts rates per barrel, proof liter, pair, square meter,
    gross, thousand and kilogram of a content, adds four more columns of averages and three that say how much trade
-   each level covers and which one the scenarios start from; `unit_values_hts8.sql` gives the same AVEs. Each job reads and writes under `--base`
+   each level covers and which one the scenarios start from; `unit_values_hts8.sql` gives the same AVEs (Census's
+   values are customs value already, so these are not scaled). Each job reads and writes under `--base`
    (`data/` locally); `databricks.yml` and `resources/` run the five (with `list_sets.py`, the exclusive parts of each set of lists) as one Databricks job of five tasks on a job
    cluster over a Unity Catalog volume (written, never deployed). The app reads the CSVs.
    `infra/` is Terraform for both: the Snowflake database with one schema per dbt layer (RAW, STAGING, MARTS), an
-   XSMALL warehouse that suspends after 60 seconds under a monthly credit monitor, the stage and file formats, three
+   XSMALL warehouse that suspends after 60 seconds under a monthly credit monitor, the stage and file formats, the
+   typed RAW tables of the Census files and of Comtrade's totals (`COMTRADE_TOTALS`, emptied and refilled by LOADER), three
    roles with the least privileges (LOADER, TRANSFORMER for dbt, READER for dashboards, select on MARTS only), and
    the same Databricks job checked out from git. Validated and planned against mocked providers in CI, never applied.
 7. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports; the shipment pages also

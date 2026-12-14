@@ -23,11 +23,8 @@ its tests and its part of HOW_IT_WORKS.md.
   and CAFTA-DR by code.
 
 ## 3. Models
-- Flag the coverage report on a like-for-like basis: the 5% test sets Comtrade's codes at CIF against the IMF's
-  customs value, so freight decides most flags. At FOB only Serbia (Kosovo), Australia (93.3%) and Samoa (92.2%) are
-  more than 5% off, and the last two are not flagged today. The same holds for the ad valorem equivalents of rates
-  per unit: they divide by Comtrade's CIF unit values, while duty is charged on customs value, so they come out low
-  by the freight share (38.4% of the value for Fiji, 2.9% for the world).
+- Freight by code instead of one ratio per partner: water and chips from one country carry very different freight
+  per dollar, but Comtrade gives FOB only for its totals; Census's charges by 10-digit line would give it.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
@@ -48,6 +45,15 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+The coverage report and the AVEs on a like-for-like valuation basis (13 December 2026): the dbt model
+`int_valuation_basis` takes each partner's FOB / CIF from `data/comtrade/totals.csv` (Fiji 0.7227, freight 38.4% of
+the customs value; the world 0.9721, 2.9%). The report scales the codes and chapter 99 by it before setting them
+against the IMF's customs value: at FOB only Serbia (Kosovo), Australia (93.27%) and Samoa (92.15%) are flagged, the
+last two for the revision vintage and worked by hand in a test, with the CIF columns, flag and reason kept beside
+them. The Spark job `unit_values.py` and `unit_values.sql` divide rates per unit by unit values at FOB (Fiji's
+mineral water 0.3855% instead of 0.2786%), `ordinary_rates.py` and `ordinary_rates.sql` write the ratio into
+`ordinary_rates.csv`, and the country page states the basis; Spark and SQLite agree within 0.01 points on all 27,370
+AVEs. Comtrade's totals have their own typed Snowflake RAW table in Terraform (never applied).
 Placebo draws for the pre-event window that share days as the real windows do (13 December 2026): a fourth design
 in `tariffatlas/placebo.py` moves the whole set of 27 real pre-event windows by one random offset of trading days
 (same seed, 2,000 runs), drawn from the 1,892 offsets that keep every moved window a candidate window, so each run
