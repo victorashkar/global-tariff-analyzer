@@ -1,0 +1,260 @@
+APPENDIX TO ANNEX 4-B: PROVISIONS RELATED TO THE PRODUCT-SPECIFIC RULES OF ORIGIN FOR AUTOMOTIVE GOODS (Articles 1, 3, 6 and 7, Tables A.1 and A.2)
+
+Article 1: Definitions
+
+For purposes of this Appendix:
+
+Advanced Technology Vehicle means:
+
+(a) an electric vehicle, including a hybrid electric vehicle; fuel cell vehicle; or other type of advanced propulsion vehicle (e.g., zero emission vehicle); or
+
+(b) an autonomous vehicle of heading 87.03 or 87.04 classified as a Level 4 or Level 5 automated vehicle in accordance with SAE International SAEJ3016-2016 (Taxonomy and Definitions for Terms Related to Driving Automation Systems for On-Road Motor Vehicles), as amended;
+
+class of motor vehicles means one of the following categories of motor vehicles:
+
+(a) motor vehicles of subheading 8701.20, motor vehicles for the transport of 16 or more persons of subheading 8702.10 or 8702.90, or motor vehicles of subheading 8704.10, 8704.22, 8704.23, 8704.32 or 8704.90, or heading 87.05 or 87.06;
+
+(b) motor vehicles of subheading 8701.10 or 8701.30 through 8701.90;
+
+(c) motor vehicles for the transport of 15 or fewer persons of subheading 8702.10 or 8702.90, or motor vehicles of subheading 8704.21 or 8704.31; or
+
+(d) motor vehicles of subheading 8703.21 through 8703.90;
+
+heavy truck means a vehicle of subheading 8701.20, 8704.22, 8704.23, 8704.32, 8704.90, or 87.06,51 except for a vehicle that is solely or principally for off-road use;52
+
+light truck means a vehicle of subheading 8704.21 or 8704.31, except for a vehicle that is solely or principally for off-road use;53
+
+marque means the trade name used by a separate marketing division of a motor vehicle assembler;
+
+model line means a group of motor vehicles having the same platform or model name;
+
+motor vehicle assembler means a producer of motor vehicles and any related persons or joint ventures in which the producer participates;
+
+new building means a new construction, including at least the pouring or construction of new foundation and floor, the erection of a new structure and roof, and installation of new plumbing, electrical and other utilities to house a complete vehicle assembly process;
+
+passenger vehicle means a vehicle of subheading 8703.21 through 8703.90, except for:
+
+(a) a vehicle with a compression-ignition engine classified in subheading 8703.31 through 8703.33 or a vehicle of 8703.90 with both a compression-ignition engine and an electric motor for propulsion;
+
+(b) a three or four-wheeled motorcycle;
+
+(c) an all-terrain vehicle;54 or
+
+(d) a motorhome or entertainer coach;55
+
+refit means a plant closure, for purposes of plant conversion or retooling, that lasts at least three months; and
+
+super-core means the parts listed in the left column of Table A.2 of this Appendix, which are considered as a single part for the purposes of performing a Regional Value Content calculation in accordance with Article 5.2 (Averaging).
+
+Article 3: Regional Value Content for Passenger Vehicles, Light Trucks, and Parts Thereof
+
+1. Notwithstanding Article 2 (Product-Specific Rules of Origin for Vehicles), each Party shall provide that the regional value content requirement for a passenger vehicle or a light truck is:
+
+(a) 66 percent under the net cost method, beginning on January 1, 2020, or the date of entry into force of this Agreement, whichever is later;
+
+(b) 69 percent under the net cost method, beginning on January 1, 2021, or one year after the date of entry into force of this Agreement, whichever is later;
+
+(c) 72 percent under the net cost method, beginning on January 1, 2022, or two years after the date of entry into force of this Agreement, whichever is later; and
+
+(d) 75 percent under the net cost method, beginning on January 1, 2023, or three years after the date of entry into force of this Agreement, whichever is later, and thereafter.
+
+2. Notwithstanding Article 2 (Product-Specific Rules of Origin for Vehicles) and the Product-Specific Rules of Origin in Annex 4-B, each Party shall provide that the regional value content requirement for a part listed in Table A.1 of this Appendix that is for use in a passenger vehicle or light truck is:
+
+(a) 66 percent under the net cost method or 76 percent under the transaction value method, if the corresponding rule includes a transaction value method, beginning on January 1, 2020, or the date of entry into force of this Agreement, whichever is later;
+
+(b) 69 percent under the net cost method or 79 percent under the transaction value method, if the corresponding rule includes a transaction value method, beginning on January 1, 2021, or one year after the date of entry into force of this Agreement, whichever is later;
+
+(c) 72 percent under the net cost method or 82 percent under the transaction value method, if the corresponding rule includes a transaction value method, beginning on January 1, 2022, or two years after the date of entry into force of this Agreement, whichever is later; or
+
+(d) 75 percent under the net cost method or 85 percent under the transaction value method, if the corresponding rule includes a transaction value method, beginning on January 1, 2023, or three years after the date of entry into force of this Agreement, whichever is later, and thereafter.
+
+3. Notwithstanding Article 2 (Product-Specific Rules of Origin for Vehicles) and the Product-Specific Rules of Origin in Annex 4-B, each Party shall provide that a part listed in Table A.1 of this Appendix that is for use in a passenger vehicle or light truck is originating only if it satisfies the regional value content requirement in paragraph 2, except for batteries of subheading 8507.60 that are used as the primary source of electrical power for the propulsion of an electric passenger vehicle or light truck.
+
+4. Notwithstanding Article 2 (Product-Specific Rules of Origin for Vehicles) and the Product-Specific Rules of Origin in Annex 4-B, each Party shall provide that the regional value content requirement for a part listed in Table B of this Appendix that is for use in a passenger vehicle or light truck is:
+
+(a) 62.5 percent under the net cost method or 72.5 percent under the transaction value method, if the corresponding rule includes a transaction value method, beginning on January 1, 2020 or the date of entry into force of this Agreement, whichever is later;
+
+(b) 65 percent under the net cost method or 75 percent under the transaction value method, if the corresponding rule includes a transaction value method, beginning on January 1, 2021 or one year after the date of entry into force of this Agreement, whichever is later;
+
+(c) 67.5 percent under the net cost method or 77.5 percent under the transaction value method, if the corresponding rule includes a transaction value method, beginning on January 1, 2022 or two years after the date of entry into force of this Agreement, whichever is later; or
+
+(d) 70 percent under the net cost method or 80 percent under the transaction value method, if the corresponding rule includes a transaction value method, beginning on January 1, 2023 or three years after the date of entry into force of this Agreement, whichever is later, and thereafter.
+
+Notwithstanding any regional value content requirement in this paragraph, a part listed in Table B is originating if it meets the applicable change in tariff classification requirement provided in Annex 4-B.
+
+5. Notwithstanding the Product-Specific Rules of Origin in Annex 4-B, each Party shall provide that the regional value content requirement for a part listed in Table C of this Appendix that is for use in a passenger vehicle or light truck is:
+
+(a) 62 percent under the net cost method or 72 percent under the transaction value method, if the corresponding rule includes a transaction value method, beginning on January 1, 2020 or the date of entry into force of this Agreement, whichever is later;
+
+(b) 63 percent under the net cost method or 73 percent under the transaction value method, if the corresponding rule includes a transaction value method, beginning on January 1, 2021 or one year after the date of entry into force of this Agreement, whichever is later;
+
+(c) 64 percent under the net cost method or 74 percent under the transaction value method, if the corresponding rule includes a transaction value method, beginning on January 1, 2022 or two years after the date of entry into force of this Agreement, whichever is later; or
+
+(d) 65 percent under the net cost method or 75 percent under the transaction value method, if the corresponding rule includes a transaction value method, beginning on January 1, 2023 or three years after the date of entry into force of this Agreement, whichever is later, and thereafter.
+
+Notwithstanding any regional value content requirement in this paragraph, a part listed in Table C is originating if it meets the applicable change in tariff classification requirement provided in Annex 4-B.
+
+6. For the purposes of calculating the regional value content under paragraphs 1 through 5, Article 4.5 (Regional Value Content), Article 4.6 (Value of Materials Used in Production), Article 4.7 (Further Adjustments to the Value of Materials), and Article 4.8 (Intermediate Materials) and Article 5 (Averaging) apply.
+
+7. Each Party shall provide that a passenger vehicle or light truck is originating only if the parts under Column 1 of Table A.2 of this Appendix used in the production of a passenger vehicle or light truck are originating. Such a part is originating only if it satisfies the regional value content requirement in paragraph 2, except for an advanced battery. The Parties, as appropriate, shall provide in the Uniform Regulations additional description or other clarification to the list of the parts and components under Table A.2 of this Appendix, such as by tariff provision or product description, to facilitate implementation of this requirement.
+
+8. Each Party shall provide that for the purposes of calculating the regional value content under Article 4.5 (Regional Value Content) for a part under Column 1 of Table A.2 of this Appendix, the value of non-originating materials (VNM) is, at the vehicle producer’s option:
+
+(a) the value of all non-originating materials used in the production of the part; or
+
+(b) the value of any non-originating components used in the production of the part that are listed under Column 2 of Table A.2 of this Appendix.
+
+9. Further to paragraph 8, each Party shall provide that the regional value content may also be calculated, at the producer’s option, for all parts under Column 1 of Table A.2 of this Appendix as a single part, using the sum of the net cost of each part listed under Column 1 of Table A.2 of this Appendix, and when calculating the VNM, at the producer’s option:
+
+(a) the sum of the value of all non-originating materials used in the production of the parts listed under Column 1; or
+
+(b) the sum of the value of only those non-originating components under Column 2 of Table A.2 of this Appendix, used in the production of the parts listed under Column 1.
+
+If this regional value content meets the required threshold under paragraph 2, then each Party shall provide that all parts under Table A.2 of this Appendix are originating and the passenger vehicle or light truck will be considered to have met the requirement under paragraph 7.
+
+10. The Parties are encouraged to develop any additional description or other modification to the list of the parts and components of the parts and components in Table A.2 of this Appendix for a passenger vehicle or light truck that is an Advanced Technology Vehicle. Upon request of one of the Parties, the Parties shall discuss and agree on any appropriate modifications to Table A.2 of this Appendix for such a vehicle to ensure that the requirements in paragraph 7 remain relevant in light of technological changes and to facilitate the use of originating core parts.
+
+Article 6: Steel and Aluminum
+
+1. In addition to the Product-Specific Rules of Origin in Annex 4-B or other requirements in this Appendix, each Party shall provide that a passenger vehicle, light truck, or heavy truck is originating only if, during a time period provided for in paragraph 2, at least 70 percent of:
+
+(a) the vehicle producer’s purchases of steel by value in the territories of the Parties; and
+
+(b) the vehicle producer’s purchases of aluminum by value in the territories of the Parties,
+
+are of originating goods.73, 74
+
+2. Each Party shall provide that, for the purposes of determining the vehicle producer’s purchases of steel or aluminium in paragraph 1, the producer may calculate the purchases:
+
+(a) over the previous fiscal year of the producer;
+
+(b) over the previous calendar year;
+
+(c) over the quarter or month to date in which the vehicle is exported;
+
+(d) over the producer’s fiscal year to date in which the vehicle is exported; or
+
+(e) over the calendar year to date in which the vehicle is exported.
+
+A steel or aluminum calculation based on the producer’s previous fiscal year is valid for the duration of the producer’s current fiscal year.
+
+A steel or aluminum calculation based on the previous calendar year is valid for the duration of the current calendar year.
+
+3. The Parties shall endeavor to develop any additional description or other modification of steel and aluminum subject to paragraph 1, if needed, to facilitate implementation of this requirement. Upon request of one of the Parties, the Parties shall discuss and agree on any appropriate modifications to the description of steel and aluminum. The Parties, as appropriate, shall provide in the Uniform Regulations additional description for steel and aluminum subject to paragraph 1, such as by tariff provision or product description, to facilitate implementation of this requirement.
+
+4. The Parties shall include any certification or verification provisions for this requirement in Uniform Regulations.
+
+Article 7: Labor Value Content
+
+1. In addition to the Product-Specific Rules of Origin in Annex 4-B or other requirements in this Appendix, each Party shall provide that a passenger vehicle is originating only if the vehicle producer certifies that its production meets a Labor Value Content (LVC) requirement of:
+
+(a) 30 percent, consisting of at least 15 percentage points of high-wage material and manufacturing expenditures, no more than 10 percentage points of high-wage technology expenditures, and no more than 5 percentage points of high-wage assembly expenditures, beginning on January 1, 2020, or the date of entry into force of this Agreement, whichever is later;
+
+(b) 33 percent, consisting of at least 18 percentage points of high-wage material and manufacturing expenditures, no more than 10 percentage points of technology expenditures, and no more than 5 percentage points of high-wage assembly expenditures, beginning on January 1, 2021, or one year after the date of entry into force of this Agreement, whichever is later;
+
+(c) 36 percent, consisting of at least 21 percentage points of high-wage material and manufacturing expenditures, no more than 10 percentage points of technology expenditures, and no more than 5 percentage points of high-wage assembly expenditures, beginning on January 1, 2022, or two years after the date of entry into force of this Agreement, whichever is later;
+
+(d) 40 percent, consisting of at least 25 percentage points of high-wage material and manufacturing expenditures, no more than 10 percentage points of technology expenditures, and no more than 5 percentage points of high-wage assembly expenditures, beginning on January 1, 2023, or three years after the date of entry into force of this Agreement, whichever is later, and thereafter.
+
+2. In addition to the Product-Specific Rules of Origin in Annex 4-B or other requirements in this Appendix, each Party shall provide that a light truck or heavy truck is originating only if the vehicle producer certifies that its production meets an LVC requirement of 45 percent, consisting of at least 30 percentage points of high-wage material and manufacturing expenditures, no more than 10 percentage points of high-wage technology expenditures, and no more than 5 percentage points of high-wage assembly expenditures.
+
+3. Each Party shall provide that high-wage material or manufacturing expenditures, high-wage technology expenditures, and high-wage assembly expenditures described under paragraphs 1 and 2 are calculated as follows:
+
+(a) for high-wage material and manufacturing expenditures, the Annual Purchase Value (APV) 75 of purchased parts or materials 76 produced in a plant or facility, and, if the producer elects, any labor costs in the vehicle assembly plant or facility, that is located in North America with a production wage rate that is at least US$16/hour77 as a percentage of the net cost of the vehicle, or the total vehicle plant assembly APV, including, if the producer elects, any labor costs in the vehicle assembly plant or facility;78
+
+(b) for high-wage technology expenditures, the annual vehicle producer expenditures in North America on wages for research and development (R&D)79 or information technology (IT)80 as a percentage of total annual vehicle producer expenditures on production wages in North America; and
+
+(c) for high-wage assembly expenditures, a single credit of no more than 5 percentage points if the vehicle producer demonstrates that it has an engine assembly, transmission assembly, or an advanced battery assembly plant, or has long term contracts with such a plant,81 located in North America with an average production wage of at least US$16 per hour.
+
+4. Each Party shall provide that, for the purposes of calculating the LVC of a passenger vehicle, light truck, or heavy truck, the calculation may be averaged using any one of the following categories, on the basis of either all motor vehicles in the category or only those vehicles in the category that are exported to the territory of one or more of the other Parties:
+
+(a) the same model line of motor vehicles in the same class of vehicles produced in the same plant in the territory of a Party;
+
+(b) the same class of motor vehicles produced in the same plant in the territory of a Party;
+
+(c) the same model line of motor vehicles or same class of motor vehicles produced in the territory of a Party; or
+
+(d) any other category as the Parties may decide.
+
+5. Each Party shall provide that, for the purposes of determining the LVC in paragraphs 1 or 2, the producer may calculate the LVC over one of the following periods:
+
+(a) the previous fiscal year of the producer;
+
+(b) the previous calendar year;
+
+(c) the quarter or month to date in which the vehicle is produced or exported;
+
+(d) the producer’s fiscal year to date in which the vehicle is produced or exported; or
+
+(e) the calendar year to date in which the vehicle is produced or exported.
+
+An LVC calculation based on the producer’s previous fiscal year is valid for the duration of the producer’s current fiscal year.
+
+An LVC calculation based on the previous calendar year is valid for the duration of the current calendar year.
+
+6. Each Party shall provide that for the period ending January 1, 2027 or seven years after entry into force of this Agreement, whichever is later, if a vehicle producer certifies a Labor Value Content for a heavy truck that is higher than 45 percent by increasing the amount of high wage material and manufacturing expenditures above 30 percentage points, the producer may use the points above 30 percentage points as a credit towards the regional value content percentages under Article 4.1 of this Appendix, provided that the regional value content percentage is not below 60 percent.
+
+7. The Parties shall include any additional certification or verification provisions for this Article in the Uniform Regulations.
+
+TABLE A.1
+CORE PARTS FOR PASSENGER VEHICLES AND LIGHT TRUCKS
+Note: The Regional Value Content requirements set out in Article 3 of this Appendix apply to a good for use in a passenger vehicle or light truck.
+HS 2012 DESCRIPTION
+8407.31 Reciprocating piston engines of a kind used for the propulsion of passenger vehicles of Chapter 87, of a cylinder capacity not exceeding 50 cc
+8407.32 Reciprocating piston engines of a kind used for the propulsion of vehicles of Chapter 87, of a cylinder capacity exceeding 50 cc but not exceeding 250 cc
+8407.33 Reciprocating piston engines of a kind used for the propulsion of vehicles of Chapter 87, of a cylinder capacity exceeding 250 cc but not exceeding 1,000 cc
+8407.34 Reciprocating piston engines of a kind used for the propulsion of vehicles of Chapter 87, of a cylinder capacity exceeding 1,000 cc
+Ex 8408.20 Compression-ignition internal combustion piston engines of a kind used for the propulsion of vehicles of subheading 8704.21 or 8704.31
+8409.91 Parts suitable for use solely or principally with the engines of heading 84.07 or 84.08, suitable for use solely or principally with spark-ignition internal combustion piston engines
+8409.99 Parts suitable for use solely or principally with the engines of heading 84.07 or 84.08, other
+8507.60 Lithium-ion batteries
+8706.00 Chassis fitted with engines, for the motor vehicles of heading 87.03 or subheading 8704.21 or 8704.31
+8707.10 Bodies for the vehicles of heading 87.03
+8707.90 Bodies for the vehicles of subheading 8704.21 or 8704.31
+Ex 8708.29 Body stampings
+8708.40 Gear boxes and parts thereof
+8708.50 Drive axles with differential, whether or not provided with other transmission components, and non-driving axles; parts thereof
+8708.80 Suspension systems and parts thereof (including shock absorbers)
+8708.94 Steering wheels, steering columns, and steering boxes; parts thereof
+Ex 8708.99 Chassis frames
+TABLE A.2
+PARTS AND COMPONENTS FOR DETERMINING THE ORIGIN OF PASSENGER VEHICLES AND LIGHT TRUCKS UNDER ARTICLE 3 OF THIS APPENDIX
+Column 1 Column 2
+PARTS COMPONENTS
+ENGINE Heads, Blocks, Crankshafts, Crankcases, Pistons, Rods, Head subassembly
+TRANSMISSION Transmission cases, Torque converters, Torque converter housings, Gears and gear blanks, Clutches, Valve body assembly
+BODY AND CHASSIS Major body panels, Secondary panels, Structural panels, Frames
+AXLE Axle shafts, Axle housings, Axle hubs, Carriers, Differentials
+SUSPENSION SYSTEM Shock absorbers, Struts, Control arms, Sway bars, Knuckles, Coil springs, Leaf springs
+STEERING SYSTEM Steering columns, Steering gears/racks, Control units
+ADVANCED BATTERY Cells, Modules/arrays, Assembled packs
+
+Footnotes
+
+51 A good of heading 87.06, for the purposes of this definition, means a chassis fitted with engines for a vehicle under subheading 8701.20, 8704.22, 8704.23, 8704.32, 8704.90, except for a vehicle that is solely or principally designed for off-road use.
+
+52 A vehicle that is solely or principally for off-road use is defined as a vehicle that does not meet U.S. federal safety and emissions standards permitting unrestricted on-road use or the equivalent Mexican and Canadian on-road standards. The Parties shall develop any additional description or other modification, if necessary.
+
+53 A vehicle that is solely or principally for off-road use is defined as a vehicle that does not meet U.S. federal safety and emissions standards permitting unrestricted on-road use or the equivalent Mexican and Canadian on-road standards. The Parties shall develop any additional description or other modification, if necessary.
+
+54 An all-terrain vehicle is defined as a vehicle that does not meet U.S. federal safety and emissions standards permitting unrestricted on-road use or the equivalent Mexican and Canadian on-road standards. The Parties shall develop any additional description or other modification, if necessary.
+
+55 A motorhome or entertainer coach is defined as a vehicle built on a self-propelled motor vehicle chassis that is solely or principally designed as temporary living quarters for recreational, camping, entertainment, corporate, or seasonal use. The Parties shall develop any additional description or other modification, if necessary.
+
+73 This requirement will apply to a vehicle producer’s corporate purchases throughout the territories of the Parties, including if the producer has more than one location in a Party where steel and aluminum is purchased. Such purchases of steel and aluminum include direct purchases, purchases through a services center, and purchases contracted through a supplier.
+
+74 Notwithstanding any other provision of this Agreement, beginning seven years after entry into force of this Agreement, for steel to be considered as originating under this Article, all steel manufacturing processes must occur in one or more of the Parties, except for metallurgical processes involving the refinement of steel additives. Such processes include the initial melting and mixing and continues through the coating stage. This requirement does not apply to raw materials used in the steel manufacturing process, including steel scrap; iron ore; pig iron; reduced, processed, or pelletized iron ore; or raw alloys. Ten years after entry into force of this Agreement, the Parties shall consider appropriate requirements that are in the interests of all three Parties for aluminum to be considered as originating under this Article.
+
+75 High-wage transportation or related costs for shipping a part or component may be used to calculate high-wage material and manufacturing costs if those costs are not otherwise included in the APV.
+
+76 These parts or materials include parts or materials used in the production of a vehicle or in the production of an auto part or material that is used in the production of an intermediate or self-produced part that is used in the production of a vehicle.
+
+77 The production wage rate is the average hourly base wage rate, not including benefits, of employees directly involved in the production of the part or component used to calculate the LVC, and does not include salaries of management, R&D, engineering, or other workers who are not involved in the direct production of the parts or in the operation of production lines.
+
+78 High wage material and manufacturing expenses can also be calculated by taking the Annual Purchase Value of purchased parts of materials produced in a plant or facility located in the territories of the Parties with a production wage rate that is at least US$16/hour as a percentage of total vehicle plant assembly APV.
+
+79 R&D expenditures include expenditures on research and development including prototype development, design, engineering, testing, or certifying operations.
+
+80 IT expenditures include expenditures on software development, technology integration, vehicle communications, and information technology support operations.
+
+81 In the case of a passenger vehicle or light truck, a high wage engine assembly or transmission assembly plant must have a production capacity of at least 100,000 originating engines or transmissions and an advanced battery assembly plant must have a production capacity of at least 25,000 originating assembled advanced battery packs, in order to receive this credit. In the case of a heavy truck, a high-wage engine, transmission, or battery assembly plant must have a production capacity of at least 20,000 originating engines, transmissions, or assembled advanced battery packs to receive this credit. Engines, transmissions, or advanced battery packs need not separately qualify as originating in order to meet this requirement.

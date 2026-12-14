@@ -12,3 +12,7 @@ STACKING_RULES = ROOT / "warehouse" / "seeds" / "stacking_rules.csv"
 # step by step through the USITC change records; the origin rules read it too.
 SECTION_C_CONCORDANCE = ROOT / "warehouse" / "seeds" / "section_c_concordance.csv"
 SECTION_C_SUPPLEMENT = ROOT / "warehouse" / "seeds" / "section_c_supplement.csv"
+# The dbt seeds of the Appendix to USMCA Annex 4-B: Table A.1's core parts and the thresholds of the four tests a
+# passenger vehicle or light truck must meet, each quoting data/usmca/appendix_automotive.txt; the origin page reads them.
+AUTOMOTIVE_CORE_PARTS = ROOT / "warehouse" / "seeds" / "automotive_core_parts.csv"
+AUTOMOTIVE_THRESHOLDS = ROOT / "warehouse" / "seeds" / "automotive_thresholds.csv"

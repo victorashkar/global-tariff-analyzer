@@ -675,3 +675,159 @@ def chapter6_paragraph(text, number):
     """The words of paragraph `number` of Article 6.1 in the stored excerpt."""
     match = re.search(r"(?ms)^%d\. (.*?)(?=\n\n|\Z)" % number, text)
     return re.sub(r"\s+", " ", match.group(1)).strip()
+
+
+# -- The Appendix to Annex 4-B: core parts, steel and aluminum, and labor value content of passenger vehicles and light trucks
+
+# Section B sends headings 87.01 to 87.08 to the Appendix that follows Section C in the same Chapter 4 PDF. For a passenger
+# vehicle or a light truck it adds four tests to the rule of its code: regional value content of 75 percent by net cost
+# (Article 3.1), core parts of Table A.1 that are themselves originating at 75 percent, alone or averaged as one
+# super-core (Articles 3.2, 3.7 and 3.9), 70 percent originating steel and aluminum among the producer's purchases
+# (Article 6) and a labor value content of 40 or 45 percent (Article 7). `appendix_excerpt` keeps Articles 1, 3, 6 and 7
+# and Tables A.1 and A.2 as text: paragraphs joined across page breaks, page numbers left out, the footnotes of those
+# articles gathered at the end, a table row on one line; warehouse/seeds/automotive_core_parts.csv and
+# automotive_thresholds.csv quote it.
+APPENDIX_PARTS = (("Article 1:", "Article 2:"), ("Article 3:", "Article 4:"), ("Article 6:", "Article 8:"),
+                  ("TABLE A.1", "TABLE B"))
+APPENDIX_PAGE = re.compile(r"^4-B-1-\d+$")
+APPENDIX_SPLITS = (("wi th", "with"), ("pourin g", "pouring"), ("permi tting", "permitting"), ("on -road", "on-road"),
+                   ("off -road", "off-road"), ("off- road", "off-road"), ("compression -ignition", "compression-ignition"),
+                   ("compression- ignition", "compression-ignition"), ("entertainmen t", "entertainment"),
+                   ("high- wage", "high-wage"), ("high -wage", "high-wage"), ("regi onal", "regional"),
+                   ("r egional", "regional"), ("alum inum", "aluminum"), ("sub ject", "subject"), ("discus s", "discuss"),
+                   ("expe nditures", "expenditures"), ("prod uction", "production"), ("no t ", "not "),
+                   ("cas e", "case"), ("p rovide", "provide"), ("ir on", "iron"), ("in to force", "into force"),
+                   ("Annex 4- B", "Annex 4-B"), ("Product -Specific", "Product-Specific"),
+                   ("Product- Specific", "Product-Specific"), ("high - wage", "high-wage"), ("High -wage", "High-wage"), ("all -terrain", "all-terrain"),
+                   ("self -propelled", "self-propelled"), ("SAEJ3016- 2016", "SAEJ3016-2016"),
+                   ("off -", "off-"), (" ,", ","))
+TABLE_ROW = re.compile(r"^(?:Ex )?\d{4}\.\d{2} (?=[A-Z])")
+SUPER_CORE_ROW = re.compile(r"^[A-Z][A-Z ]*[A-Z] (?=[A-Z][a-z])")
+LIST_START = re.compile(r"^(?:\([a-z]+\)|\d+\.|Article \d|TABLE|Note:)")
+
+
+def _appendix_lines(text):
+    """The Appendix's lines from its title to Table B, as (line, page_break_before, page), without page numbers, and
+    its footnotes as {number: (words, page)}. A run of spaces alone on a line starts the footnotes at the foot of a
+    page; the page number ends them."""
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.strip() == "APPENDIX"
+                 and i > next(j for j, l in enumerate(lines) if l.strip().startswith(SECTION_C_TITLE[:9])))
+    end = next(i for i in range(start, len(lines)) if lines[i].strip() == "TABLE B")
+    body, notes, in_notes, broke, current, page = [], {}, False, False, None, 0
+    for raw in lines[start:end]:
+        line = re.sub(r"\s+", " ", raw).strip()
+        if APPENDIX_PAGE.match(line):
+            in_notes, broke, page = False, True, page + 1
+            continue
+        if not line and len(raw) >= 20:
+            in_notes = True
+            continue
+        if in_notes:
+            mark = re.match(r"^(\d{2,3}) (?=[A-Z])(.*)$", line)
+            if mark and (current is None or int(mark.group(1)) == current + 1 or int(mark.group(1)) not in notes):
+                current = int(mark.group(1))
+                notes[current] = [mark.group(2), page]
+            elif line and current is not None:
+                notes[current][0] += " " + line
+            continue
+        if line:
+            body.append((line, broke, page))
+            broke = False
+        elif not broke:
+            body.append(("", False, page))
+    return body, notes
+
+
+def _fix(words):
+    words = re.sub(r"\s+", " ", words).strip()
+    for split, whole in APPENDIX_SPLITS:
+        words = words.replace(split, whole)
+    return words
+
+
+def appendix_excerpt(text):
+    """Articles 1, 3, 6 and 7 and Tables A.1 and A.2 of the Appendix to Annex 4-B (the Chapter 4 PDF's text), see above.
+    ValueError when a part is not found, so a changed text is not stored in part."""
+    body, notes = _appendix_lines(text)
+    out, kept_notes = [], []
+    for first, stop in APPENDIX_PARTS:
+        at = next((i for i, (line, _, _) in enumerate(body) if line.startswith(first)), None)
+        if at is None:
+            raise ValueError("Appendix: %r was not found" % first)
+        until = next((i for i in range(at + 1, len(body)) if body[i][0].startswith(stop)), len(body))
+        table = first.startswith("TABLE")
+        blocks, block = [], []
+        pages = {page for _, _, page in body[at:until]}
+        for line, broke, _ in body[at:until]:
+            if table:
+                if not line:
+                    continue
+                if line.startswith("TABLE") or TABLE_ROW.match(line) or SUPER_CORE_ROW.match(line) or not block \
+                        or block[-1].endswith(("APPENDIX", "TRUCKS")) or line.startswith(("Note:", "HS 2012", "Column 1",
+                                                                                          "PARTS ", "CORE PARTS")):
+                    block.append(line)
+                else:
+                    block[-1] += " " + line
+                continue
+            if not line:
+                if block:
+                    blocks.append(block)
+                block = []
+                continue
+            if broke:
+                previous = " ".join(block or (blocks[-1] if blocks else []))
+                ends = re.search(r"(?:[.;:]\d*(?:, \d+)*| or| and)$", previous) or LIST_START.match(line)
+                if block and ends:
+                    blocks.append(block)
+                    block = []
+                elif not block and blocks and not ends:
+                    block = blocks.pop()
+            block.append(line)
+        if block:
+            blocks.append(block)
+        if table:
+            out.append("\n".join(_fix(line) for line in block))
+        else:
+            out += [_fix(" ".join(b)) for b in blocks]
+            for paragraph in out[-len(blocks):]:
+                kept_notes += [int(n) for n in re.findall(r"(?<=[A-Za-z.;,)$])\s?(\d{2})(?=[\s,;.]|$)", paragraph)
+                               if int(n) in notes and notes[int(n)][1] in pages]
+    out = ["APPENDIX TO ANNEX 4-B: PROVISIONS RELATED TO THE PRODUCT-SPECIFIC RULES OF ORIGIN FOR AUTOMOTIVE GOODS "
+           "(Articles 1, 3, 6 and 7, Tables A.1 and A.2)"] + out
+    if kept_notes:
+        out.append("Footnotes")
+        out += ["%d %s" % (n, _fix(notes[n][0])) for n in sorted(set(kept_notes))]
+    return "\n\n".join(out) + "\n"
+
+
+def core_parts(text):
+    """[{subheading, ex, description, row}] of Table A.1 in the stored excerpt, in the order printed: subheading as
+    printed ('8407.31'), ex True for a row marked "Ex" (only some goods of the subheading are core parts: the
+    description says which), row the line as stored."""
+    table = text[text.index("TABLE A.1"):text.index("TABLE A.2")]
+    out = []
+    for line in table.splitlines():
+        match = re.match(r"^(Ex )?(\d{4}\.\d{2}) (.*)$", line)
+        if match:
+            out.append({"subheading": match.group(2), "ex": bool(match.group(1)), "description": match.group(3),
+                        "row": line})
+    return out
+
+
+def super_core_parts(text):
+    """[(part, components)] of Table A.2 in the stored excerpt: Column 1 (the parts averaged as one super-core under
+    Article 3.9) and Column 2 (the components whose value may be counted alone under Article 3.8(b))."""
+    table = text[text.index("TABLE A.2"):]
+    table = table[:table.index("\n\n")] if "\n\n" in table else table
+    out = []
+    for line in table.splitlines():
+        match = SUPER_CORE_ROW.match(line)
+        if match:
+            out.append((match.group(0).strip(), line[match.end():].strip()))
+    return out
+
+
+def appendix_flat(text):
+    """The stored excerpt with every run of whitespace made one space, for finding a quote that crosses lines."""
+    return re.sub(r"\s+", " ", text)

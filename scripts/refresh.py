@@ -33,6 +33,8 @@
                                            final results of the latest reviews and the order notices (slow)
     python scripts/refresh.py usmca        USMCA Annexes 4-A and 4-B (product-specific rules of origin, the table of
                                            Party-specific tariff items) and Articles 4.11-4.12, from the Chapter 4 PDF
+    python scripts/refresh.py usmca_appendix  the Appendix to Annex 4-B (core parts of Table A.1, steel and aluminum,
+                                           labor value content of passenger vehicles and light trucks), same PDF
     python scripts/refresh.py hts_changes  the four USITC change records of the schedule (2005 Supplement 1, 2007,
                                            2017 and 2022) the concordance of USMCA Section C's renumbered US lines
                                            cites, as text (data/hts/change_records/)
@@ -339,6 +341,22 @@ def refresh_usmca_texts():
            records=len(usmca.GENERAL_NOTE_11_PASSAGES), licence="US government work")
     record("usmca_chapter6", source="USMCA Chapter 6 (Textile and Apparel Goods), Article 6.1 paragraphs 1 to 3, USTR",
            url=usmca.CHAPTER_6_URL, files=["data/usmca/chapter6_article_6_1.txt"], records=3,
+           licence="US government work")
+
+
+def refresh_usmca_appendix():
+    """The Appendix to Annex 4-B, from the same Chapter 4 PDF: Articles 1, 3, 6 and 7 and Tables A.1 and A.2, the four
+    tests of a passenger vehicle or light truck (regional value content, core parts, steel and aluminum, labor value
+    content). warehouse/seeds/automotive_core_parts.csv and automotive_thresholds.csv quote the stored text."""
+    excerpt = usmca.appendix_excerpt(usmca.pdf_text(usmca.fetch()))
+    parts = usmca.core_parts(excerpt)
+    if len(parts) < 10:
+        raise SystemExit("only %d core parts read from Table A.1; refusing to replace the stored file" % len(parts))
+    (DATA / "usmca" / "appendix_automotive.txt").write_text(excerpt, encoding="utf-8")
+    record("usmca_appendix", source="USMCA Chapter 4, Appendix to Annex 4-B (Provisions Related to the Product-Specific "
+                                    "Rules of Origin for Automotive Goods), Articles 1, 3, 6 and 7 and Tables A.1 and "
+                                    "A.2, USTR",
+           url=usmca.PDF_URL, files=["data/usmca/appendix_automotive.txt"], records=len(parts),
            licence="US government work")
 
 
@@ -785,7 +803,8 @@ STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "census_units": refresh_census_units,
          "census_hts10": refresh_census_hts10, "comtrade_totals": refresh_comtrade_totals,
          "census_totals": refresh_census_totals, "trade_notes": refresh_trade_notes, "adcvd": refresh_adcvd,
-         "rates": refresh_deposit_rates, "usmca": refresh_usmca, "usmca_texts": refresh_usmca_texts, "hts_changes": refresh_hts_changes,
+         "rates": refresh_deposit_rates, "usmca": refresh_usmca, "usmca_texts": refresh_usmca_texts,
+         "usmca_appendix": refresh_usmca_appendix, "hts_changes": refresh_hts_changes,
          "fedreg": refresh_fedreg, "fedreg_texts": refresh_fedreg_texts, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "placebo": refresh_placebo, "history": refresh_history, "tableau": refresh_history}
 

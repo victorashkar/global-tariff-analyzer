@@ -8,7 +8,8 @@ from functools import cached_property, lru_cache
 from . import binding, history, programs
 from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
-from .paths import DATA, SECTION_C_CONCORDANCE, SECTION_C_SUPPLEMENT, STACKING_RULES
+from .paths import (AUTOMOTIVE_CORE_PARTS, AUTOMOTIVE_THRESHOLDS, DATA, SECTION_C_CONCORDANCE, SECTION_C_SUPPLEMENT,
+                    STACKING_RULES)
 from .sources import adcvd, census, comtrade, deposit_rates, fedreg, notes, usmca, wits
 
 US = "USA"
@@ -85,6 +86,10 @@ class Store:
         chapter6 = data / "usmca" / "chapter6_article_6_1.txt"
         self.usmca_chapter6 = chapter6.read_text(encoding="utf-8") if chapter6.exists() else ""
         self.book.chapter6 = self.usmca_chapter6
+        appendix = data / "usmca" / "appendix_automotive.txt"
+        self.usmca_appendix = appendix.read_text(encoding="utf-8") if appendix.exists() else ""
+        if self.usmca_appendix and AUTOMOTIVE_CORE_PARTS.exists() and AUTOMOTIVE_THRESHOLDS.exists():
+            self.book.add_automotive(_csv(AUTOMOTIVE_CORE_PARTS), _csv(AUTOMOTIVE_THRESHOLDS))
         trade = data / "comtrade" / "us_imports_hs6.csv"
         rows = [dict(r, year=int(r["year"]), value_usd=float(r["value_usd"])) for r in _csv(trade)] if trade.exists() else []
         self.book.add_trade(rows)
@@ -404,6 +409,13 @@ class Store:
             return None
         return {"source": entry["source"], "url": entry["url"], "retrieved": entry["retrieved"],
                 **self.book.origin_counts(), **self.book.origin_item_counts()}
+
+    def appendix_citation(self):
+        """Where the Appendix to Annex 4-B was read from, or None."""
+        entry = self.manifest.get("usmca_appendix")
+        if not entry:
+            return None
+        return {"source": entry["source"], "url": entry["url"], "retrieved": entry["retrieved"]}
 
     def orders_citation(self):
         entry = self.manifest.get("adcvd")

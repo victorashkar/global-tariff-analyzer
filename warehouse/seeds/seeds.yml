@@ -125,3 +125,50 @@ seeds:
                 values: ['2005_supplement_1', '2007_basic', '2017_basic', '2022_basic']
       - name: record_entries
         data_tests: [not_null]
+  - name: automotive_core_parts
+    description: >
+      Table A.1 of the Appendix to USMCA Annex 4-B (Core Parts for Passenger Vehicles and Light Trucks), one row per
+      subheading in the order printed: the subheading of HS 2012, ex ('yes' when the table marks it "Ex": only the
+      goods its description names are core parts) and the description, with table_row the row word for word as
+      stored in data/usmca/appendix_automotive.txt (tests/test_automotive_appendix.py holds every row to the stored
+      text and three of them to words typed by hand). tariff_book.py loads the file into SQLite, where the origin
+      page looks up a vehicle's core parts by their first six digits.
+    config:
+      column_types: {position: integer, subheading: varchar, ex: varchar, description: varchar, table_row: varchar}
+    columns:
+      - name: subheading
+        data_tests: [unique, not_null]
+      - name: ex
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['yes', 'no']
+      - name: table_row
+        data_tests: [not_null]
+  - name: automotive_thresholds
+    description: >
+      The thresholds of the four tests the Appendix to USMCA Annex 4-B sets a passenger vehicle or light truck, as
+      they stand from January 1, 2023: regional value content by net cost (Article 3.1(d)), the regional value
+      content of each core part (Article 3.2(d)), originating steel and aluminum among the producer's purchases
+      (Article 6.1) and labor value content with its three parts and the high wage of US$16 an hour (Articles 7.1(d),
+      7.2 and 7.3(a)). One row per measure and vehicle ('both' for a measure the Appendix sets alike for the two),
+      each quoting the stored text (data/usmca/appendix_automotive.txt); stg_automotive_requirements sets them out
+      one row per vehicle, and tariff_book.py loads the file into SQLite for the origin page.
+    config:
+      column_types: {test: varchar, measure: varchar, vehicle: varchar, bound: varchar, value: double, unit: varchar,
+                     provision: varchar, quote: varchar}
+    data_tests:
+      - unique_together: {arguments: {columns: [measure, vehicle]}}
+    columns:
+      - name: vehicle
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['passenger vehicle', 'light truck', 'both']
+      - name: bound
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['at least', 'at most']
+      - name: quote
+        data_tests: [not_null]
