@@ -34,9 +34,9 @@ its tests and its part of HOW_IT_WORKS.md.
   9903.08.21 and .22 beside note 43(d)'s headings, truck parts of 9903.74.08 beside 9903.74.09), which needs the marts
   to pair mutually exclusive headings; the UK's cars within its quota (9903.94.31) at their own rate, once the quota
   is stored.
-- USMCA claims by list: the share of Canada's and Mexico's cars claimed, apart from the rest of the group, from the
-  monthly Census files by 10-digit number, so that the claimed share and the share off the car list stop being taken
-  as independent. Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025.
+- Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025. USMCA claims by 10-digit
+  number outside chapters 44, 87 and 94, for the lists of 8- and 10-digit lines elsewhere (steel and aluminum
+  derivatives, truck parts), where the claims are still split evenly over a code's subheadings.
 
 ## 4. Event study
 - Placebo windows after the real actions as well as before them, once the data run far enough past August 2026 for
@@ -47,6 +47,13 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+USMCA claims by list from the monthly Census files by 10-digit number (14 December 2026): the claims of Canada and
+Mexico in chapters 44, 87 and 94 are stored by line (`data/census/usmca_monthly_hts10/`, the incremental dbt model
+`usmca_claims_monthly_hts10`, a Snowflake RAW table from Terraform, an Airflow task), each line marked on or off the
+car and wood lists, and the claimed share is read off those lists line by line: Canada's transport equipment off the
+car list 71.09% claimed over the latest 12 months instead of the whole group's 47.85%, its central lost sales $6.56
+billion instead of $8.82 billion.
+
 USMCA automotive Appendix for passenger vehicles and light trucks (14 December 2026): the Appendix to Annex 4-B
 (Articles 1, 3, 6 and 7, Tables A.1 and A.2) stored from the Chapter 4 PDF, Table A.1 (17 core parts) and 15
 thresholds as dbt seeds quoting it, read through SQL in the SQLite book; the origin page tests regional value content
