@@ -101,10 +101,14 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   exclusions), and adds the rule's own value test where it asks for one, as an alternative or as an addition.
   Each result row quotes the rule's words. Where the good's US 8-digit line is one the table of Annex 4-B Section C
   gives a Party-specific tariff item (such as 8427.10.aa for 8427.10.40, 140 items read from the PDF), the item's
-  rule applies in place of the subheading's, and an item named in an exception is matched on its own US lines. A
+  rule applies in place of the subheading's, and an item named in an exception is matched on its own US lines.
+  The 33 US lines of the table no longer in the schedule are followed to today's lines through the stored USITC
+  change records (a dbt seed of 49 steps, each quoting its record), so a good on a renumbered line such as
+  2202.99.10 (once 2202.90.10) takes the item's rule, and the page shows the path. A
   material marked CA, MX or US counts as originating when accumulation (Article 4.11.2) is ticked. Exports a CSV,
   or an Excel workbook of the origin check in which each material's tariff-shift test, de minimis and regional
-  value content by both methods are formulas over named inputs, with an Accumulation switch and a Sources sheet
+  value content by both methods are formulas over named inputs, with an Accumulation switch, a Concordance sheet
+  that the rule applied is looked up in, and a Sources sheet
   quoting the rule, the item's row and Articles 4.11 and 4.12.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
   its own US duty at once (Taiwan included, from its imports by code), each reaching the covered share of its goods
@@ -147,6 +151,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Bound rates (simple mean), share of lines bound, MFN simple mean of the same year | World Bank indicators computed with WITS from the WTO's IDB and CTS | `data/wits/bound.csv` |
 | Ordinary US rates, chapters 1 to 97 (26,246 lines) | USITC Harmonized Tariff Schedule | `data/hts/chapters.jsonl` |
 | Extra US duties, headings 9903 | USITC Harmonized Tariff Schedule | `data/hts/chapter99.json` |
+| Change records of the schedule (lines deleted, added and redesignated, with date and source; 4 editions, 13,161 entries) and the 33 Section C lines followed through them | USITC Harmonized Tariff Schedule | `data/hts/change_records/`, `warehouse/seeds/section_c_concordance.csv` |
 | Exemption lists of US notes 50 and 52 (10,877 entries) | USITC HTS, chapter 99 PDF | `data/hts/notes_50_52.txt` |
 | USMCA product-specific rules of origin (Annex 4-B, 1,037 rules), the exceptions to de minimis (Annex 4-A), the table of Party-specific tariff items (Annex 4-B Section C, 140 items) and Articles 4.11 and 4.12 | USTR, USMCA Chapter 4 PDF | `data/usmca/chapter4_annexes.txt`, `data/usmca/annex_4b_section_c.txt`, `data/usmca/articles_4_11_4_12.txt` |
 | US imports by 6-digit code from 233 partners (217 with trade), the 40 largest among them, 2023 (154,337 codes), each partner's chapter 99 total, and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |

@@ -27,6 +27,11 @@ rule ("except from tariff item 7321.90.aa") is matched on those US lines; a mate
 only is matched on the whole subheading, which is stricter, and the result says so. A change "from any
 other tariff item" asks that the material's line is not one of the good's item.
 
+Renumbered lines. Section C is printed in an old schedule: 33 of its US lines are no longer lines today. The seed
+warehouse/seeds/section_c_concordance.csv follows each through the USITC change records to the lines of today
+(split, merged or renumbered), and a good or material on one of those lines is on the item, as if Section C printed
+it: an item's lines are those it prints and those they became.
+
 Accumulation (Article 4.11.2). A material marked as originating in one of the three countries (CA, MX or
 US) counts as originating when accumulation is applied: it takes no shift test and leaves the value of
 non-originating materials. The page moves its value from VNM to VOM before scoring; `assess` is told which
@@ -107,12 +112,22 @@ class Assessment:
     item: object = None         # tariff_book.PartyItem whose rule applies, when the good's US line is one of its
     items: list = field(default_factory=list)          # [PartyItem] of the good's subheading
     accumulated: list = field(default_factory=list)    # [Material] counted as originating under Article 4.11
-    partial: bool = False       # the good's line is marked "ex." under its item: only part of it is the item
+    partial: bool = False       # the good's line is marked "ex." under its item, or holds goods that were never the
+                                # item's since a renumbering: only part of it is the item
+    applying: list = field(default_factory=list)       # [PartyItem] whose rule applies (two where a merge joined them)
+    paths: list = field(default_factory=list)          # [(item, tariff_book.Successor)]: the good's line of today
+                                                       # reached from a Section C line through the change records
+    displaced: list = field(default_factory=list)      # [OriginRule] of the code's subheading an item's rule displaces
 
     @property
     def renumbered(self):
         """US lines Section C gives the subheading's items that are no longer in the stored schedule."""
         return [l for i in self.items for l in i.us_lines if l.line and not l.in_schedule]
+
+    def path_of(self, item):
+        """[Successor] by which the good's line became a line of `item` (digits and letters); [] when Section C
+        prints the line itself."""
+        return [s for key, s in self.paths if key == item]
 
     @property
     def verdict(self):
@@ -194,6 +209,11 @@ def _item_note(code, low, item_lines):
     if low.isdigit():
         return ""
     if item_match_is_exact(code, low, item_lines):
+        origin = getattr(item_lines, "origin", None)
+        found = origin(low, code[:8]) if origin else None
+        if found:
+            return (" (a Party-specific tariff item: %s is one of its US lines, Section C's %s as renumbered: %s)"
+                    % (dotted(code[:8]), dotted(found.section_c_line), found.path))
         return " (a Party-specific tariff item: %s is one of its US lines in Section C)" % dotted(code[:8])
     return " (a Party-specific tariff item; the whole subheading is taken, which is stricter than the item)"
 
@@ -323,14 +343,22 @@ def _de_minimis(book, good, failing, unlisted, failing_value, limit, costs, line
 
 
 def item_lookup(book):
-    """item -> frozenset of its US lines, read once per item."""
-    cache = {}
+    """item -> frozenset of its US lines (those Section C prints and those they were renumbered to), read once per
+    item. lines.origin(item, line) is the Successor by which a line of today became one of the item's, or None."""
+    cache, found_items = {}, {}
 
     def lines(item):
         if item not in cache:
             found = book.origin_items(item=item)
+            found_items[item] = found[0] if found else None
             cache[item] = found[0].lines if found else frozenset()
         return cache[item]
+
+    def origin(item, line):
+        lines(item)
+        entry = found_items.get(item)
+        return next((s for l in (entry.us_lines if entry else []) for s in l.today if s.line == line), None)
+    lines.origin = origin
     return lines
 
 
@@ -340,23 +368,32 @@ def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=()):
     as originating under Article 4.11 (left out of materials and of the costs' VNM already).
 
     When Section C lists the good's US line under a Party-specific tariff item that has a rule, that rule is
-    applied instead of the subheading's (Annex 4-B, Section A(c))."""
+    applied instead of the subheading's (Annex 4-B, Section A(c)). So it is when the line Section C lists was
+    renumbered to the good's line of today (the concordance of the change records, tariff_book.renumbered_to): the
+    rules are written in HS 2012, and a good on 2202.99.10, the chocolate milk drink of 2202.90.10 until 2017, has
+    no subheading rule of its own to fall back on. Where a merge joined the lines of two items into one line of
+    today (8473.40.41), both items' rules are applied, each with its own item, and the verdict can depend on which
+    goods of the line it is."""
     good = read_code(good_text, "the good's code")
     item_rows = book.origin_item_rules(good)
     applying = [(rule, partial) for rule, applies, partial in item_rows if applies]
-    item, partial = None, False
+    item, partial, items = None, False, []
     if applying:
         rules = [rule for rule, _ in applying]
         partial = any(p for _, p in applying)
-        item = next(iter(book.origin_items(item=rules[0].first)), None)
+        items = [found[0] for found in (book.origin_items(item=rule.first) for rule in rules) if found]
+        item = items[0] if items else None
     else:
         rules = book.origin_rules(good)
+    by_item = {i.item: i for i in items}
     lines = item_lookup(book)
-    results = [RuleResult(rule, [assess_alternative(book, rule, a, good, materials, unlisted, costs, lines, item)
+    results = [RuleResult(rule, [assess_alternative(book, rule, a, good, materials, unlisted, costs, lines,
+                                                    by_item.get(rule.first, item))
                                  for a in rule.alternatives]) for rule in rules]
     quoted = [rule for rule, applies, _ in item_rows if not applies]
     return Assessment(good, results, quoted, materials, unlisted, item=item, items=book.origin_items(code=good),
-                      accumulated=list(accumulated), partial=partial)
+                      accumulated=list(accumulated), partial=partial, applying=items, paths=book.renumbered_to(good),
+                      displaced=book.origin_rules(good) if applying else [])
 
 
 def figure(amount):

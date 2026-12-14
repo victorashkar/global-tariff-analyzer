@@ -14,6 +14,7 @@ stored copies are committed, so the tests and the app run offline.
 | USITC Harmonized Tariff Schedule, 2026 Revision 24, chapter 99 PDF: the text of US notes 50 and 52 (the goods lists of the exceptions to the country-wide headings 9903.05.01 and 9903.05.20 to 9903.05.84) | https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099 | US government work | 2026-12-10 | 10,877 list entries | `data/hts/notes_50_52.txt`, `data/hts/note52_lists.csv` (note 52's 8,751 entries as parsed, for dbt) |
 | The same chapter 99 PDF (Revision 24), downloaded again: the code lists behind 31 product-list headings, US note 16(c)(i) to (v) (heading 9903.82.02, section 232 metals), note 33(b) and (g) (9903.94.01 and 9903.94.05, section 232 vehicles and parts), note 20(b), (d), (f) and (s)(i) (9903.88.01, .02, .03 and .15, section 301 lists 1 to 4A on China), notes 37 to 40 (section 232 wood, trucks, chips, patented medicines) note 31(b) to (l) (the 2024 section 301 increases on China, with the chassis and cranes of (k) and (l)), note 38(j) (certified truck parts), note 43(c) (drones, 9903.08.21 and .22) and note 43(d) (certified drones of the UK and of the EU and others, 9903.08.23 and .24), each with the sentence that introduces it, the sentence that narrows it where the note has one, and the headings its goods are not subject to (see "Product lists" below) | https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099 | US government work | 2026-12-11 | 11,366 codes (9903.08.21 16, 9903.08.22 6, 9903.08.23 16, 9903.08.24 16, 9903.74.09 94 chapters, 9903.91.12 3, 9903.91.14 1, 9903.04.60 149, 9903.74.01 25, 9903.74.02 10, 9903.74.08 182, 9903.76.01 15, 9903.76.02 4, 9903.76.03 3, 9903.79.01 3, 9903.82.02 280, 9903.88.01 856, 9903.88.02 283, 9903.88.03 5906, 9903.88.15 2958, 9903.91.01 348, .02 2, .03 10, .04 1, .05 18, .06 5, .07 5, .08 1, .11 3, 9903.94.01 17, 9903.94.05 130) | `data/hts/notes_lists.txt` (the excerpt), `data/hts/lists.csv` (one row per list), `data/hts/list_codes.csv` (one row per code) |
 | USMCA Chapter 4 (Rules of Origin) PDF, USTR: the text of Annex 4-A (exceptions to de minimis) and Sections A and B of Annex 4-B (product-specific rules of origin), without page numbers and the vehicle footnote; the table of Section C (Party-specific tariff items) in pypdf's layout mode; Articles 4.11 and 4.12 | https://ustr.gov/sites/default/files/files/agreements/FTA/USMCA/Text/04%20Rules%20of%20Origin.pdf | US government work | 2026-12-10 | 1,037 rules with 1,417 ways to qualify; 178 ways kept as text only; 140 Party-specific tariff items with 236 US lines | `data/usmca/chapter4_annexes.txt`, `data/usmca/annex_4b_section_c.txt`, `data/usmca/articles_4_11_4_12.txt` |
+| USITC change records of the Harmonized Tariff Schedule, four editions: 2005 Supplement 1, 2007, 2017 Basic and 2022 (each a table of the lines a revision deleted, added or redesignated, with the date and the proclamation or law), as the text pypdf reads, no-break spaces as plain spaces | https://www.usitc.gov/publications/docs/tata/hts/bychapter/0510chgs.pdf, https://www.usitc.gov/publications/docs/tata/hts/bychapter/0700chgs.pdf, https://hts.usitc.gov/reststop/file?release=basicCorrections2&filename=Change%20Record, https://hts.usitc.gov/reststop/file?release=2022HTSABasic&filename=Change%20Record | US government work | 2026-12-13 | 13,161 entries | `data/hts/change_records/2005_supplement_1.txt`, `data/hts/change_records/2007_basic.txt`, `data/hts/change_records/2017_basic.txt`, `data/hts/change_records/2022_basic.txt` |
 | UN Comtrade, public preview API (no key): US imports in 2023 by 6-digit HS code from every partner Comtrade has a code for (233 of 234: the 40 largest and 193 more), one file per partner, the one partner not got with its reason, and each partner's chapter 99 total ("commodities not specified") | https://comtradeapi.un.org/public/v1/preview/C/A/HS | UN Comtrade terms of use; cite UN Comtrade | 2026-12-12 (Canada, Mexico and China first on 2026-12-09, six more on 2026-12-10, most of the rest on 2026-12-11, the last 88 on 2026-12-12; chapter 99 on 2026-12-12) | 154,337 | `data/comtrade/us_imports_hs6.csv`, `data/comtrade/gaps.csv`, `data/comtrade/partners/`, `data/comtrade/chapter99.csv`, `data/comtrade/coverage_report.csv` |
 | UN Comtrade reference list of partner areas: Comtrade's code for each place of the map but the US | https://comtradeapi.un.org/files/v1/app/reference/partnerAreas.json | UN Comtrade terms of use; cite UN Comtrade | 2026-12-10 | 234 (1 without a current code) | `data/comtrade/partner_codes.csv` |
 | ITA AD/CVD case list (the data behind the AD/CVD search at https://access.trade.gov/adcvd): every case with its number, status, country and product; and, for each open case, the newest ITA notice in the Federal Register that prints the order's scope (case numbers, scope text and background paragraph kept) | https://accessmanagement-apim.azure-api.net/api/public/cases and https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-09 | 907 orders with HTS numbers, from 416 notices | `data/adcvd/cases.json`, `data/adcvd/notices.jsonl`, `data/adcvd/gaps.csv` |
@@ -142,8 +143,11 @@ and stores that excerpt (309 KB). At start `tariffatlas/sources/usmca.py` reads 
   marked "ex." (only part of the line), which is kept as `partial`; 8414.59.aa sends Canada and Mexico to
   8414.80.aa ("see"). A description heading that ends in a colon ("Parts: Of stoves or ranges (other than
   portable):") is put in front of the rows below it printed further right.
-- 33 of the 236 US lines are no longer lines of the stored schedule (renumbered since HS 2012, such as 8473.10.20
-  and 8473.10.40); the page says so when a good's subheading has one. The rules name 118 items; three of them,
+- 33 of the 236 US lines are no longer lines of the stored schedule, such as 8473.10.20 and 8473.10.40. The table
+  is older than its "(HS 2012)" headers say: 13 of the 33 were already gone from the 2012 schedule (8708.29.20 in
+  December 2004, 8473.30.10 and six lines of 8708.99 in February 2007). The dbt seed
+  `warehouse/seeds/section_c_concordance.csv` follows each to today's lines (see "Change records of the schedule"
+  below), and a good or material on one of those lines takes the item. The rules name 118 items; three of them,
   8483.50.aa, 8529.90.cc and 8702.90.bb, have no row in the table, so an exception naming one is still applied to
   its whole subheading, which is stricter than the item.
 - The same refresh stores Articles 4.11 (Accumulation) and 4.12 (De Minimis) as `data/usmca/articles_4_11_4_12.txt`,
@@ -151,6 +155,26 @@ and stores that excerpt (309 KB). At start `tariffatlas/sources/usmca.py` reads 
   copy of the PDF retrieved on 2026-12-10.
 - Annex 4-A (materials de minimis cannot save) is typed in by hand as code ranges in
   `tariffatlas/sql/usmca_de_minimis.sql`; a test checks that each quote is in the stored excerpt word for word.
+
+## Change records of the schedule (USITC)
+
+`python scripts/refresh.py hts_changes` downloads the four change records `tariffatlas/sources/hts_changes.py`
+lists and stores each whole as text in `data/hts/change_records/` (2005 Supplement 1, 2007, 2017 Basic, 2022; 13,161
+entries in all). Each is the schedule's own record of what an edition changed: "8708.29.2000 Deleted 2004/12/18
+P.L. 108-429", "1901.90.38 Redesignated as 1901.90.60 January 1, 2017 PP 9549". The 2017 record also covers the
+changes of July 1, 2016 (the Information Technology Agreement's expansion, PP 9466). The two older records come from
+www.usitc.gov's file archive, which answers 403 to the project's user agent and 200 to Python's own, so those two
+are asked for with Python's default one; nothing else differs.
+
+What a record does not say is where the goods of a deleted line went: it lists the line deleted and the lines
+added. The concordance takes that from the words of the lines in the editions before and after (the 2005, 2006 and
+2007 chapter PDFs, the 2012 and 2016 delimited files, the 2017 preliminary and 2021 and 2022 CSV files of the USITC
+archive at https://www.usitc.gov/harmonized_tariff_information/hts/archive/list), which were read for this and are
+not stored; each step's `from_words` and `to_words` quote them. The seed has 49 steps for the 33 lines, each with
+`record_entries`, the record's entries quoted as stored (a test finds every one in the stored text, with its date
+and source), `share` (which goods of a split line took this one) and `to_holds_more` (goods the new line holds that
+were never the old line's, so the item covers only part of it). The dbt model `stg_section_c_concordance` walks the
+steps to 45 lines of today, all in the stored schedule (the dbt test `section_c_lines_resolve_to_live_lines`).
 
 ## US imports by code (UN Comtrade)
 

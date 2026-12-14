@@ -223,3 +223,16 @@ models:
           - accepted_values:
               arguments:
                 values: [2, 4, 6, 8, 10]
+  - name: stg_section_c_concordance
+    description: >
+      Each of the 33 US lines of USMCA Annex 4-B Section C no longer in the schedule, with the lines of today it
+      ends on through the steps of the seed section_c_concordance (a recursive walk), the path with each step's
+      revision and date, and what each step did (renumbered, split, merged). The test
+      section_c_lines_resolve_to_live_lines holds every end to today's stored schedule.
+    data_tests:
+      - unique_together: {arguments: {columns: [section_c_line, today_line]}}
+    columns:
+      - name: section_c_line
+        data_tests: [not_null]
+      - name: today_line
+        data_tests: [not_null]

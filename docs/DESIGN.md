@@ -32,7 +32,9 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    copies.
 2. `store.py` and `programs.py`: stored data, a citation for each figure, and the status of each tariff action backed
    by a quoted document. `tariff_book.py` loads chapters 1 to 97 into an in-memory SQLite database whose tables and
-   queries are plain SQL files in `tariffatlas/sql/`.
+   queries are plain SQL files in `tariffatlas/sql/`. The USMCA Section C lines no longer in the schedule are followed
+   to today's lines by the recursive view `origin_item_successor` over the seed `section_c_concordance` (the dbt model
+   `stg_section_c_concordance` walks the same steps), so `customs/tariff_shift.py` applies an item's rule to them.
 3. Domain modules, each one idea: `customs/` (value, rates, stacking, deposits, fees, drawback, origin content),
    `impact.py` (first-round price and quantity), `binding.py` (room under WTO bindings), `diversion.py` and `trade_shift.py` (where trade moves),
    `terms_of_trade.py`, `structure.py`, `ranking.py`, `events.py` (two windows, the t test, a calendar-time portfolio and a t test adjusted for

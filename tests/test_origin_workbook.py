@@ -25,7 +25,7 @@ def workbook_for(store, **extra):
 def test_the_workbook_reaches_the_pages_verdict_and_percentages_by_its_formulas(store):
     for extra, verdict, tv, nc in (({}, "does not meet", 0.56, 12300 / 25500), ({"accumulate": "1"}, "meets", 0.66, 0.6)):
         result, book = workbook_for(store, **extra)
-        assert book.sheetnames == ["Origin check", "Way 1", "Way 2", "Items", "Sources"]
+        assert book.sheetnames == ["Origin check", "Way 1", "Way 2", "Items", "Concordance", "Sources"]
         calc = Evaluator(book)
         assert calc.name("Verdict") == verdict
         assert {"fails": "does not meet", "meets": "meets"}[result["shift"].verdict] == verdict

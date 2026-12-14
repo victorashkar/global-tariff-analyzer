@@ -27,6 +27,12 @@ ITEM_EXAMPLE = {"agreement": "USMCA", "hts": "8427.10.40", "value": "30000", "to
                 "materials": "8501.52.80, 2400, traction motor\n8431.20.00, 3000, mast assembly, US\n"
                              "8507.60.00, 6000, lithium-ion battery\n7325.99.10, 1200, cast iron counterweight\n"
                              "4012.90.10, 600, solid tyres"}
+# An invented good on a line Section C does not print, worked by hand in docs/HOW_IT_WORKS.md: a chocolate milk drink
+# of 2202.99.10, which was 2202.90.10 (tariff item 2202.90.cc) until HS 2017, made in Mexico from imported milk powder.
+RENUMBERED_EXAMPLE = {"agreement": "USMCA", "hts": "2202.99.10", "value": "10000", "total_cost": "9000",
+                      "excluded_costs": "500",
+                      "materials": "0402.10.00, 3000, skimmed milk powder\n1805.00.00, 500, cocoa powder\n"
+                                   "1701.99.10, 400, sugar"}
 VERDICTS = {"meets": "meets", "fails": "does not meet", "unchecked": "meets, if the conditions below hold,",
             "unread": "cannot be decided here for", "depends": "may or may not meet, depending on which goods of the code it is,"}
 
@@ -122,10 +128,11 @@ def origin_pages(store=None):
             [(t.score.method, t.score.content, t.threshold) for t in result["tests"]], ("content", "threshold"))
         given = request.args.to_dict()
         given.pop("accumulate", None)
-        invented = example or given in (SHIFT_EXAMPLE, ITEM_EXAMPLE)
+        invented = example or given in (SHIFT_EXAMPLE, ITEM_EXAMPLE, RENUMBERED_EXAMPLE)
         return render_template("origin.html", result=result, args=args, example=invented, agreements=AGREEMENTS,
                                methods=METHODS, figures=FIGURES, field_name=field_name, chart=chart,
-                               shift_example=SHIFT_EXAMPLE, item_example=ITEM_EXAMPLE, parties=tariff_shift.PARTIES,
+                               shift_example=SHIFT_EXAMPLE, item_example=ITEM_EXAMPLE,
+                               renumbered_example=RENUMBERED_EXAMPLE, parties=tariff_shift.PARTIES,
                                verdicts=VERDICTS, dotted=tariff_shift.dotted,
                                rules_source=store.origin_rules_citation() if store else None)
 

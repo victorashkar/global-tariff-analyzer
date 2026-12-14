@@ -497,6 +497,24 @@
   "source": "USITC Harmonized Tariff Schedule, 2026 HTS Revision 23, headings 9903",
   "url": "https://hts.usitc.gov/reststop/exportList?from=9903&to=9904&format=JSON&styles=false"
  },
+ "hts_changes": {
+  "files": [
+   "data/hts/change_records/2005_supplement_1.txt",
+   "data/hts/change_records/2007_basic.txt",
+   "data/hts/change_records/2017_basic.txt",
+   "data/hts/change_records/2022_basic.txt"
+  ],
+  "licence": "US government work",
+  "records": 13161,
+  "retrieved": "2026-12-13",
+  "source": "USITC, change records of the Harmonized Tariff Schedule (2005 Supplement 1, 2007, 2017 Basic and 2022 editions)",
+  "urls": {
+   "2005_supplement_1": "https://www.usitc.gov/publications/docs/tata/hts/bychapter/0510chgs.pdf",
+   "2007_basic": "https://www.usitc.gov/publications/docs/tata/hts/bychapter/0700chgs.pdf",
+   "2017_basic": "https://hts.usitc.gov/reststop/file?release=basicCorrections2&filename=Change%20Record",
+   "2022_basic": "https://hts.usitc.gov/reststop/file?release=2022HTSABasic&filename=Change%20Record"
+  }
+ },
  "imf": {
   "files": [
    "data/imf/us_imports.csv"
