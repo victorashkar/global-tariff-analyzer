@@ -98,7 +98,14 @@ def group_markets(store, iso3, g, total, rate, coverage, rest_points, part=None,
     others = others_on_lists(store, iso3, part, second, g["group"], rest_rate)
     if others is None:
         others = [(share, 0.0) for share, _, _ in slices]
-    names = ("on the list",) if len(slices) == 1 else ("first only", "second only", "on both")
+    if second is None and len(slices) > 1:
+        # One list charged at two rates (a tariff-rate quota: the UK's cars within it and beyond): the other origins'
+        # goods on the list are one pool, shared between the slices in proportion to this country's.
+        listed = sum(share for share, _, _ in slices)
+        others = [(others[0][0] * share / listed, others[0][1]) for share, _, _ in slices]
+        names = tuple(g.get("slice_names") or ["on the list, part %d" % (i + 1) for i in range(len(slices))])
+    else:
+        names = ("on the list",) if len(slices) == 1 else ("first only", "second only", "on both")
     out = []
     for name, (share, extra, stacks), (other_share, other_points) in zip(names, slices, others):
         if share > 0:

@@ -322,10 +322,17 @@ class Rules:
 
     def __init__(self, coverage, overlap, rates, refreshes):
         self.coverage = [dict(r, as_of=day(r["as_of"]), points=number(r["points"]) or 0.0,
-                              imports_usd=float(r["imports_usd"]),
-                              covered_usd=float(r["covered_usd"])) for r in coverage]
+                              imports_usd=float(r["imports_usd"]), covered_usd=float(r["covered_usd"]),
+                              **{k: number(r[k]) for k in ("paired_usd", "paired_points", "paired_points_lower",
+                                                           "quota_points", "within_quota_usd")})
+                         for r in coverage]
         self.overlap = [dict(r, as_of=day(r["as_of"]), on_both_points=number(r["on_both_points"]),
                              cap_points=number(r["cap_points"]), after_cap_points=number(r["after_cap_points"]),
+                             **{k: number(r[k]) for k in ("stated_only_paired_usd", "both_paired_usd",
+                                                          "stated_only_paired_points",
+                                                          "stated_only_paired_points_lower", "both_paired_points",
+                                                          "both_paired_points_lower", "quota_points",
+                                                          "quota_only_within_usd", "both_within_usd")},
                              **{k: float(r[k]) for k in ("imports_usd", "list_a_usd", "both_usd", "a_only_usd",
                                                          "b_only_usd", "union_usd", "points_a", "points_b")})
                         for r in overlap]
@@ -372,7 +379,8 @@ class Rules:
 
     def duty_on(self, view, as_of, column_1=0.0, share=1.0):
         """Sum of covered dollars (times share on a row whose list needs a statement) times the points each row's
-        rate adds above column 1, over the rows in force, over the imports, on one as_of."""
+        rate adds above column 1, over the rows in force, over the imports, on one as_of (as in 'Listed duty change
+        (points)', which charges neither the share, the paired heading nor the quota)."""
         rows = [r for r in view if r["as_of"] == as_of]
         imports = sum(r["imports_usd"] for r in rows)
         listed = sum(r["covered_usd"] * (share if r.get("needs_statement") == "true" else 1)
@@ -380,13 +388,57 @@ class Rules:
                      for r in rows if r["status"] == "in force")
         return listed / imports if rows and imports else None
 
-    def listed_duty(self, view, end=None, column_1=None, share=None):
-        """'Listed duty (points)', with the column 1 rate chosen in 'Column 1 rate' (column_1_rate: 0 when none) and
-        the share of 'Condition share' (condition_share: 100 when none)."""
+    def certified_on(self, view, as_of, column_1=0.0, share=1.0):
+        """'Listed duty, certified (points)' on one as_of: as duty_on, with a row's within_quota_usd (a list without
+        a condition only) at its quota points (QuotaEff) and the rest of its covered dollars at its own."""
+        rows = [r for r in view if r["as_of"] == as_of]
+        imports = sum(r["imports_usd"] for r in rows)
+        total = 0.0
+        for r in rows:
+            if r["status"] != "in force":
+                continue
+            stated = r.get("needs_statement") == "true"
+            within = 0.0 if stated else (r.get("within_quota_usd") or 0.0)
+            quota = self.above_column_1(r.get("quota_points") or 0.0, r.get("quota_rate_kind"), column_1)
+            total += ((r["covered_usd"] - within) * (share if stated else 1)
+                      * self.above_column_1(r["points"], r.get("rate_kind"), column_1) + within * quota)
+        return total / imports if rows and imports else None
+
+    def uncertified_on(self, view, as_of, share=1.0, claim="higher"):
+        """'Listed duty, uncertified (points)' on one as_of: on the rows in force of a list given by a condition,
+        paired_usd times 1 - share times the paired heading's points (paired_points_lower when the claim is "lower"
+        and the row has one), over the imports; 0 (BLANK + 0) where no such row is."""
+        rows = [r for r in view if r["as_of"] == as_of]
+        imports = sum(r["imports_usd"] for r in rows)
+        total = 0.0
+        for r in rows:
+            if r["status"] != "in force" or r.get("needs_statement") != "true":
+                continue
+            points = r["paired_points_lower"] if claim == "lower" and r.get("paired_points_lower") is not None \
+                else (r.get("paired_points") or 0.0)
+            total += (r.get("paired_usd") or 0.0) * (1 - share) * points
+        return total / imports if rows and imports else 0.0
+
+    def listed_certified(self, view, end=None, column_1=None, share=None):
         if not self.one(view, "heading"):
             return None
-        return self.duty_on(view, self.coverage_date(end), self.column_1_rate(column_1),
-                            self.condition_share(share) / 100)
+        return self.certified_on(view, self.coverage_date(end), self.column_1_rate(column_1),
+                                 self.condition_share(share) / 100)
+
+    def listed_uncertified(self, view, end=None, share=None, claim=None):
+        if not self.one(view, "heading"):
+            return None
+        return self.uncertified_on(view, self.coverage_date(end), self.condition_share(share) / 100,
+                                   self.heading_claimed(claim))
+
+    def listed_duty(self, view, end=None, column_1=None, share=None, claim=None):
+        """'Listed duty (points)' = 'Listed duty, certified (points)' + 'Listed duty, uncertified (points)', with the
+        column 1 rate chosen in 'Column 1 rate' (column_1_rate: 0 when none), the share of 'Condition share'
+        (condition_share: 100 when none) and the heading of 'Claimed heading'."""
+        if not self.one(view, "heading"):
+            return None
+        certified = self.listed_certified(view, end, column_1, share)
+        return None if certified is None else certified + self.listed_uncertified(view, end, share, claim)
 
     def refresh_dates(self):
         return sorted(r["refreshed_on"] for r in self.refreshes)
@@ -475,8 +527,11 @@ class Rules:
         else the points; A's is MAX(0, cap - column 1) on a row with cap_points), A only at EffA, B only at EffB, and
         both by on_both (SWITCH: 'both add' and 'cap, then add' EffA + EffB, 'A only' EffA, 'B only' EffB, else the
         larger; 'one of the two' the heading claimed), summed, over the dollars on either list, with the column 1 rate of
-        'Column 1 rate'. A list of STATED charges the share of 'Condition share' (MetA, MetB): A only at EffA * MetA,
-        B only at EffB * MetB, both at MetA * MetB * Both + (1 - MetA) * EffB + (1 - MetB) * EffA."""
+        'Column 1 rate'. A list of STATED charges the share of 'Condition share' (MetA, MetB) at its own points; of the
+        rest, the dollars its paired heading names (stated_only_paired_usd, both_paired_usd) pay the paired points
+        (the lower on a "lower" claim), on both by paired_on_both with the other side's points, and the others pay
+        nothing alone and the other side's points on both. The side that is quota_list charges its dollars within the
+        quota (quota_only_within_usd, both_within_usd) at quota_points in its place (EffAQ, EffBQ, BothQ)."""
         if picked is not None and len(set(picked)) == 2:
             a, b = sorted(set(picked))
             view = [r for r in view if (r["heading_a"], r["heading_b"]) == (a, b)]
@@ -497,10 +552,38 @@ class Rules:
             else:
                 eff_a = self.above_column_1(r["points_a"], r.get("rate_kind_a"), column_1)
             eff_b = self.above_column_1(r["points_b"], r.get("rate_kind_b"), column_1)
-            both = {"both add": eff_a + eff_b, "cap, then add": eff_a + eff_b, "A only": eff_a, "B only": eff_b,
-                    "one of the two": self.one_of(claim, a, b, eff_a, eff_b)}.get(r.get("on_both"), max(eff_a, eff_b))
-            total += (r["a_only_usd"] * eff_a * met_a + r["b_only_usd"] * eff_b * met_b
-                      + r["both_usd"] * (met_a * met_b * both + (1 - met_a) * eff_b + (1 - met_b) * eff_a))
+
+            def rule(x, y):
+                return {"both add": x + y, "cap, then add": x + y, "A only": x, "B only": y,
+                        "one of the two": self.one_of(claim, a, b, x, y)}.get(r.get("on_both"), max(x, y))
+            both = rule(eff_a, eff_b)
+            quota_a, quota_b = r.get("quota_list") == a, r.get("quota_list") == b
+            eff_aq = r.get("quota_points") if quota_a else eff_a
+            eff_bq = r.get("quota_points") if quota_b else eff_b
+            within_a = (r.get("quota_only_within_usd") or 0.0) if quota_a else 0.0
+            within_b = (r.get("quota_only_within_usd") or 0.0) if quota_b else 0.0
+            within_both = (r.get("both_within_usd") or 0.0) if quota_a or quota_b else 0.0
+            paired_a, paired_b = r.get("stated_heading") == a, r.get("stated_heading") == b
+            only_paired, both_paired = r.get("stated_only_paired_usd") or 0.0, r.get("both_paired_usd") or 0.0
+
+            def paired_points(high, low):
+                return low if claim == "lower" and low is not None else (high or 0.0)
+            only_points = paired_points(r.get("stated_only_paired_points"), r.get("stated_only_paired_points_lower"))
+            both_points = paired_points(r.get("both_paired_points"), r.get("both_paired_points_lower"))
+            other = eff_b if paired_a else eff_a
+            paid = {"paired only": both_points, "other only": other,
+                    "one of the two": min(both_points, other) if claim == "lower" else max(both_points, other),
+                    "both add": both_points + other, "cap, then add": both_points + other}.get(
+                        r.get("paired_on_both"), max(both_points, other))
+            total += (met_a * ((r["a_only_usd"] - within_a) * eff_a + within_a * eff_aq)
+                      + (1 - met_a) * (only_paired * only_points if paired_a else 0.0)
+                      + met_b * ((r["b_only_usd"] - within_b) * eff_b + within_b * eff_bq)
+                      + (1 - met_b) * (only_paired * only_points if paired_b else 0.0)
+                      + met_a * met_b * ((r["both_usd"] - within_both) * both + within_both * rule(eff_aq, eff_bq))
+                      + (1 - met_a) * ((r["both_usd"] - both_paired) * eff_b + both_paired * paid if paired_a
+                                       else r["both_usd"] * eff_b)
+                      + (1 - met_b) * ((r["both_usd"] - both_paired) * eff_a + both_paired * paid if paired_b
+                                       else r["both_usd"] * eff_a))
         return total / union
 
     # tableau_rates and tableau_refreshes
@@ -581,7 +664,9 @@ class SetRules:
     slicer; the set is theirs in number order joined by spaces (CONCATENATEX ... ASC), BLANK with fewer than two."""
 
     def __init__(self, parts, rates):
-        self.rows = [dict(r, as_of=day(r["as_of"]), mask=int(r["mask"]), part_usd=float(r["part_usd"]))
+        self.rows = [dict(r, as_of=day(r["as_of"]), mask=int(r["mask"]), part_usd=float(r["part_usd"]),
+                          **{k: number(r[k]) for k in ("paired_usd", "paired_points", "paired_points_lower",
+                                                       "quota_points", "within_quota_usd")})
                      for r in parts]
         self.rates = {}
         for r in rates:
@@ -593,10 +678,12 @@ class SetRules:
         return max((r["as_of"] for r in self.rows if end is None or r["as_of"] <= end), default=None)
 
     @staticmethod
-    def points(lists, on_part, has_one_of, column_1, claim):
+    def points(lists, on_part, has_one_of, column_1, claim, quota_list=None, quota_points=None):
         """Points: the charged lists' @eff added, less NotClaimed of the in_one_of pair ('lower': the larger; a claimed
-        heading of the pair: the other; else the smaller), or MAXX where on_part is 'not settled'."""
-        eff = [(Rules.above_column_1(x["points"], x["rate_kind"], column_1), x) for x in lists]
+        heading of the pair: the other; else the smaller), or MAXX where on_part is 'not settled'. With quota_list,
+        that list's @eff is quota_points (QuotaEffective, WithinPoints)."""
+        eff = [(quota_points if x["heading"] == quota_list else
+                Rules.above_column_1(x["points"], x["rate_kind"], column_1), x) for x in lists]
         if on_part == "not settled":
             return max(e for e, _ in eff)
         points = sum(e for e, x in eff if x["charged"])
@@ -616,8 +703,10 @@ class SetRules:
         exclusive pair not claimed, or the largest where on_part is 'not settled' (points). A part holding a list of
         STATED (its bit: the heading's place in the set name, (SEARCH - 1) / 11) pays Met * Points + (1 - Met) *
         RestPoints, Met the share of 'Condition share' and RestPoints those of the part without that bit (the
-        largest other list's when the mart has no such part, 0 when it is empty). Dollars times points over the
-        dollars of every part."""
+        largest other list's when the mart has no such part, 0 when it is empty), except its paired_usd, which pays
+        PairedPaid: the paired points (Mine, the lower on a "lower" claim) alone, by paired_on_part with one other
+        list, the largest with more. A part's within_quota_usd pays WithinPoints, its lists with quota_list at
+        quota_points, in place of Points. Dollars times points over the dollars of every part."""
         picked = sorted(set(picked))
         as_of, name = self.set_date(end), " ".join(picked)
         rows = [r for r in view if r["as_of"] == as_of and r["list_set"] == name]
@@ -643,7 +732,27 @@ class SetRules:
                 else:
                     rest_points = self.points(rest_lists, max(x["on_part"] for x in rest_lists),
                                               any(x["in_one_of"] for x in rest_lists), column_1, claim)
-            total += r["part_usd"] * (met * points + (1 - met) * rest_points)
+            quota_list = r.get("quota_list") or None
+            within = (r["within_quota_usd"] or 0.0) if quota_list else 0.0
+            within_points = self.points(lists, r["on_part"], r["one_of"] != "", column_1, claim, quota_list,
+                                        r.get("quota_points") or 0.0)
+            paired_usd = (r["paired_usd"] or 0.0) if met < 1 else 0.0
+            mine = r["paired_points_lower"] if claim == "lower" and r["paired_points_lower"] is not None \
+                else (r["paired_points"] or 0.0)
+            others = [Rules.above_column_1(x["points"], x["rate_kind"], column_1) for x in lists
+                      if x["heading"] != stated]
+            if not others:
+                paid = mine
+            elif len(others) > 1:
+                paid = max(mine, max(others))
+            else:
+                other = others[0]
+                paid = {"paired only": mine, "other only": other,
+                        "one of the two": min(mine, other) if claim == "lower" else max(mine, other),
+                        "both add": mine + other, "cap, then add": mine + other}.get(r["paired_on_part"],
+                                                                                    max(mine, other))
+            total += (met * ((r["part_usd"] - within) * points + within * within_points)
+                      + (1 - met) * ((r["part_usd"] - paired_usd) * rest_points + paired_usd * paid))
         return total / dollars
 
 
@@ -717,6 +826,8 @@ MEASURES = {
     "Claimed share, mart (%)": ClaimsRules.mart_share,
     "Coverage date": Rules.coverage_date, "Imports (USD)": Rules.imports, "Covered (USD)": Rules.covered,
     "Covered share (%)": Rules.covered_share, "Listed duty (points)": Rules.listed_duty,
+    "Listed duty, certified (points)": Rules.listed_certified,
+    "Listed duty, uncertified (points)": Rules.listed_uncertified,
     "Listed duty change (points)": Rules.listed_duty_change, "Heading behind the change": Rules.heading_behind_the_change,
     "Scenario duty (points)": Rules.scenario_duty, "Scenario duty, trade-weighted (points)": Rules.scenario_trade_weighted,
     "Scenario duty on listed trade (USD)": Rules.scenario_usd, "Overlap date": Rules.overlap_date,
@@ -977,7 +1088,7 @@ def test_the_duty_on_chosen_lists_matches_the_app_for_every_set_and_group(sets, 
     assert "VAR OneOf = FILTER ( Effective, list_set_rates[in_one_of] )" in dax and "MINX ( OneOf, [@eff] )" in dax
     assert "COUNTROWS ( Picked ) >= 2" in dax
     compared, sizes, stated_sets = 0, set(), 0
-    for iso3 in PARTNERS + ("JPN", "DEU"):
+    for iso3 in PARTNERS + ("JPN", "DEU", "GBR"):
         table = store.table("USA", iso3)
         rates = {row["group"]: analysis.usable_rate(row)[0] for row in table.products()} if table else {}
         names = sorted({r["list_set"] for r in sets.rows if r["partner"] == iso3})
@@ -1040,7 +1151,7 @@ def test_japans_car_parts_pay_their_own_rate_in_the_measures_as_in_the_app(rules
     figure, group by group, within 0.01 points. By hand, Transportation: $4,475,277,189.06 of $52,521,848,207.00 on
     the list (0.085207915), at 15 - 2.40 = 12.60 points, is 1.07 points over the group; at 25 points it would have
     been 2.13."""
-    dax = model.tables["scenario_list_coverage"].measures["Listed duty (points)"]["expression"]
+    dax = model.tables["scenario_list_coverage"].measures["Listed duty, certified (points)"]["expression"]
     assert 'scenario_list_coverage[rate_kind] = "total"' in dax and "VAR Column1 = [Column 1 rate (%)]" in dax
     part = analysis.list_part(store, "JPN", "9903.94.05")
     assert (part["rate_heading"], part["rate_kind"], part["points"], part["list_points"]) == \
@@ -1400,7 +1511,8 @@ def test_the_condition_share_and_the_claimed_heading_are_what_if_parameters(mode
     assert 'SELECTCOLUMNS ( tableau_lists, "Claimed heading", tableau_lists[heading] )' in source
     assert claimed.measures["Heading claimed"]["expression"] == \
         'SELECTEDVALUE ( \'Claimed heading\'[Claimed heading], "higher" )'
-    for table, measure in (("scenario_list_coverage", "Listed duty (points)"),
+    for table, measure in (("scenario_list_coverage", "Listed duty, certified (points)"),
+                           ("scenario_list_coverage", "Listed duty, uncertified (points)"),
                            ("list_pair_overlap", "Duty on two lists (points)"),
                            ("list_set_overlap", "Duty on chosen lists (points)")):
         assert "[Condition share (%)] / 100" in model.tables[table].measures[measure]["expression"]
@@ -1411,24 +1523,85 @@ def test_the_condition_share_and_the_claimed_heading_are_what_if_parameters(mode
     assert STATED == {"9903.08.23", "9903.08.24", "9903.74.09", "9903.91.12", "9903.91.14"}
 
 
+def app_listed_duty(fields):
+    """The app's list duty on a group in points of its imports: each slice's share times its rate (list_slices where
+    the list's goods are not all charged at one rate), else list_share times list_points."""
+    if not fields:
+        return 0.0
+    if "list_slices" in fields:
+        return sum(share * rate * 100 for share, rate, _ in fields["list_slices"])
+    return fields["list_share"] * fields["list_points"]
+
+
 def test_the_listed_duty_of_a_stated_list_follows_the_share_as_the_app_does(rules, store):
     """The UK's certified drones (9903.08.23, + 10) and Germany's (9903.08.24, 15% in all) alone, at 0%, 40% and 100%
-    certified, group by group: 'Listed duty (points)' against the app's list share times its points. A list with no
+    certified and under each claim, group by group: 'Listed duty (points)' against the app's list duty, within 0.01
+    points; its certified and uncertified parts against the app's certified slice and paired slice. A list with no
     condition is not moved by the share."""
     compared = 0
     for iso3, heading in (("GBR", "9903.08.23"), ("DEU", "9903.08.24")):
         for percent in (0, 40, 100):
-            part = analysis.list_part(store, iso3, heading, stated=True, share=percent / 100)
-            for group in part["groups"]:
-                view = rules.view(rules.coverage, partner={iso3}, product_group={group}, heading={heading})
-                fields = analysis.list_fields(part, group, None)
-                app = fields["list_share"] * fields["list_points"] if fields else 0.0
-                assert rules.listed_duty(view, share=percent) == pytest.approx(app, abs=CLOSE), (iso3, percent, group)
-                compared += 1
-    assert compared == 2 * 3 * 16
+            for claim in ("higher", "lower"):
+                part = dict(analysis.list_part(store, iso3, heading, stated=True, share=percent / 100), claim=claim)
+                for group in part["groups"]:
+                    view = rules.view(rules.coverage, partner={iso3}, product_group={group}, heading={heading})
+                    fields = analysis.list_fields(part, group, None)
+                    app = app_listed_duty(fields)
+                    assert rules.listed_duty(view, share=percent, claim=claim) == pytest.approx(app, abs=CLOSE), \
+                        (iso3, percent, claim, group)
+                    paired = fields.get("paired_rate_share", 0.0) * 100 if fields else 0.0
+                    assert rules.listed_uncertified(view, share=percent, claim=claim) == \
+                        pytest.approx(paired, abs=CLOSE)
+                    assert rules.listed_certified(view, share=percent) == pytest.approx(app - paired, abs=CLOSE)
+                    compared += 1
+    assert compared == 2 * 3 * 2 * 16
     # Germany's cars (9903.94.01, no condition) pay the same at any share.
     view = rules.view(rules.coverage, partner={"DEU"}, product_group={"Transportation"}, heading={"9903.94.01"})
     assert rules.listed_duty(view, share=0) == rules.listed_duty(view)
+    assert rules.listed_uncertified(view, share=0) == 0.0
+
+
+def test_the_uk_drones_split_into_certified_and_uncertified_points_by_hand(rules):
+    """The UK's transport equipment, 9903.08.23, 40% certified: $2,222,032,570.00 listed of $11,314,039,162.00 of
+    imports; the certified part 0.4 x 2,222,032,570.00 x 10 points, the uncertified 0.6 x 2,222,032,570.00 at
+    9903.08.21's 100 (higher) or, claiming the lower, at paired_points_lower 99.99395226 (the $179,177 of 8806.21,
+    .22, .23 and .92 at 9903.08.22's 25 instead):
+
+        certified    0.4 x 2,222,032,570.00 x 10 / 11,314,039,162.00          = 0.79 points
+        uncertified  0.6 x 2,222,032,570.00 x 100 / 11,314,039,162.00         = 11.78 points
+        total                                                                  = 12.57 points (1,422,100,844.80 USD)
+    """
+    view = rules.view(rules.coverage, partner={"GBR"}, product_group={"Transportation"}, heading={"9903.08.23"})
+    (row,) = [r for r in view if r["as_of"] == rules.coverage_date()]
+    assert (row["imports_usd"], row["covered_usd"], row["paired_usd"]) == (11314039162.0, 2222032570.0, 2222032570.0)
+    imports = 11314039162.0
+    assert rules.listed_certified(view, share=40) == pytest.approx(0.4 * 2222032570.0 * 10 / imports, abs=1e-9)
+    assert rules.listed_uncertified(view, share=40) == pytest.approx(0.6 * 2222032570.0 * 100 / imports, abs=1e-9)
+    assert round(rules.listed_duty(view, share=40), 2) == 12.57
+    assert round(rules.listed_duty(view, share=40) * imports / 100, 2) == 1422100844.80
+    lower = rules.listed_uncertified(view, share=40, claim="lower")
+    assert lower == pytest.approx(0.6 * 2222032570.0 * row["paired_points_lower"] / imports, abs=1e-9)
+    assert round((rules.listed_certified(view, share=40) + lower) * imports / 100, 2) == 1422020215.15
+
+
+def test_the_uk_cars_within_and_beyond_the_quota_follow_the_app(rules, store):
+    """The UK's passenger vehicles and light trucks, 9903.94.01 (+ 25), with the quota of 9903.94.31 (+ 7.5 within
+    100,000 vehicles a year, note 33(i)): of $6,574,280,137.00 listed, $5,883,464,912.33 within the quota.
+    'Listed duty, certified (points)' over the $11,314,039,162.00 the UK sold in transport equipment:
+
+        (5,883,464,912.33 x 7.5 + (6,574,280,137.00 - 5,883,464,912.33) x 25) / 11,314,039,162.00 = 5.43 points
+
+    which is the app's list duty on the group to 0.01 points; 25 on all of it would be 14.53."""
+    view = rules.view(rules.coverage, partner={"GBR"}, product_group={"Transportation"}, heading={"9903.94.01"})
+    want = (5883464912.33 * 7.5 + (6574280137.00 - 5883464912.33) * 25) / 11314039162.00
+    assert rules.listed_duty(view) == pytest.approx(want, abs=1e-9) and round(want, 2) == 5.43
+    assert round(6574280137.00 * 25 / 11314039162.00, 2) == 14.53
+    assert rules.listed_uncertified(view) == 0.0
+    part = analysis.list_part(store, "GBR", "9903.94.01")
+    for group in part["groups"]:
+        fields = analysis.list_fields(part, group, None)
+        view = rules.view(rules.coverage, partner={"GBR"}, product_group={group}, heading={"9903.94.01"})
+        assert rules.listed_duty(view) == pytest.approx(app_listed_duty(fields), abs=CLOSE), group
 
 
 def test_the_duty_on_two_lists_follows_the_drone_share_and_the_claimed_heading_as_the_app_does(rules, store):
@@ -1443,6 +1616,10 @@ def test_the_duty_on_two_lists_follows_the_drone_share_and_the_claimed_heading_a
              for percent in (0, 40, 100)]
     cases += [(iso3, ("9903.74.01", "9903.94.01"), 100, claim) for iso3 in ("JPN", "DEU")
               for claim in ("higher", "lower", "9903.74.01", "9903.94.01")]
+    # The UK's drones under the lower claim, and its cars, whose quota (9903.94.31) is on one list of the pair.
+    cases += [("GBR", ("9903.08.23", "9903.94.05"), 40, "lower")]
+    cases += [("GBR", headings, 100, claim) for headings in (("9903.94.01", "9903.94.05"), ("9903.74.01", "9903.94.01"))
+              for claim in ("higher", "lower")]
     for iso3, headings, percent, claim in cases:
         rates = {row["group"]: analysis.usable_rate(row)[0] for row in store.table("USA", iso3).products()}
         first, second = (analysis.list_part(store, iso3, h, stated=True, share=percent / 100) for h in headings)
@@ -1457,4 +1634,6 @@ def test_the_duty_on_two_lists_follows_the_drone_share_and_the_claimed_heading_a
             got = rules.duty_two_lists(view, picked=list(headings)[::-1], column_1=old, claim=claim, share=percent)
             assert got == pytest.approx(want, abs=CLOSE), (iso3, headings, percent, claim, group)
             compared += 1
-    assert compared == 2 * 3 * 6 + 2 * 4    # drone pairs: two partners, three shares, six groups; trucks: two x four claims
+    # drone pairs: two partners, three shares, six groups; trucks: two partners x four claims; the UK's drones at
+    # the lower claim in six groups; its two pairs with the car list under two claims, seven groups over the two.
+    assert compared == 2 * 3 * 6 + 2 * 4 + 6 + 2 * 7

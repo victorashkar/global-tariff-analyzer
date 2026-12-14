@@ -271,3 +271,19 @@ models:
     columns:
       - name: vehicle
         data_tests: [unique, not_null]
+  - name: stg_list_quotas
+    description: >
+      The tariff-rate quotas of the product lists from their note (data/hts/quotas.csv): note 33(i)'s 9903.94.31 on
+      the United Kingdom's passenger vehicles of twelve subheadings of 8703, 100,000 a year from January 1, 2026.
+    columns:
+      - name: quota_heading
+        data_tests:
+          - unique
+          - not_null
+          - relationships: {arguments: {to: ref('stg_headings'), field: htsno}}
+      - name: list_heading
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_lists'), field: heading}}
+      - name: annual_limit
+        data_tests: [not_null]

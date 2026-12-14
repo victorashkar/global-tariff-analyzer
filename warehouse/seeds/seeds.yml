@@ -61,6 +61,23 @@ seeds:
           - relationships: {arguments: {to: ref('stg_documents'), field: document_number}}
       - name: quote
         data_tests: [not_null]
+  - name: condition_pairs
+    description: >
+      The heading a good of a list given by a condition falls to when it does not meet it, one row per conditional
+      heading: paired_headings (separated by spaces), the stored text the pair rests on (quote_place 'note': the
+      sentences stored for the list in data/hts/lists.csv; a heading number: that heading's text in
+      data/hts/chapter99.json) and why (reading). The test condition_pairs_quote_the_notes holds every quote to the
+      stored text; int_condition_pairs reads these rows.
+    config:
+      column_types: {heading: varchar, paired_headings: varchar, quote_place: varchar, quote: varchar,
+                     reading: varchar}
+    columns:
+      - name: heading
+        data_tests:
+          - unique
+          - not_null
+      - name: quote
+        data_tests: [not_null]
   - name: partner_areas
     description: >
       Places UN Comtrade counts inside another partner's area that Census and the IMF count on their own: the

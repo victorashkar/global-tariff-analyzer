@@ -88,10 +88,15 @@ table list_pair_overlap
 	/// cap MAX ( 0, cap_points - column 1 ) on its own and that plus B's on both, and 'one of the two' or 'not settled'
 	/// the larger, as the app does. 'one of the two' charges the heading chosen in 'Claimed heading' ('Heading
 	/// claimed': the higher, the lower, or a heading of the pair). A list given by a condition no code can show
-	/// (tableau_lists[needs_statement]) charges only the share chosen in 'Condition share' of its trade; the rest of it
-	/// is off that list, so on A only it pays nothing and on both it pays the other list's points. Dollars times
-	/// points summed, then divided by the dollars on either list. The pair is chosen as for 'Overlap share of imports
-	/// (%)'.
+	/// (tableau_lists[needs_statement]) charges only the share chosen in 'Condition share' of its trade at its own
+	/// points. Of the rest, the dollars its paired heading names (stated_only_paired_usd, both_paired_usd; an
+	/// uncertified drone falls to 9903.08.21 or 9903.08.22, int_condition_pairs) pay that heading's points (the lower
+	/// of two when 'Heading claimed' is "lower"), on both lists by paired_on_both with the other list's points; the
+	/// dollars no paired heading names are off that list, so on its own they pay nothing and on both the other list's
+	/// points. A list with a tariff-rate quota for the partner (quota_list: the UK's cars, 9903.94.01, quota
+	/// 9903.94.31, note 33(i)) charges its dollars within the quota (quota_only_within_usd, both_within_usd) at
+	/// quota_points in place of its own. Dollars times points summed, then divided by the dollars on either list. The
+	/// pair is chosen as for 'Overlap share of imports (%)'.
 	measure 'Duty on two lists (points)' =
 			VAR AsOf = [Overlap date]
 			VAR Picked = VALUES ( tableau_lists[heading] )
@@ -151,11 +156,75 @@ table list_pair_overlap
 										),
 									MAX ( EffA, EffB )
 								)
+							VAR QuotaA = list_pair_overlap[quota_list] = HeadingA
+							VAR QuotaB = list_pair_overlap[quota_list] = HeadingB
+							VAR EffAQ = IF ( QuotaA, list_pair_overlap[quota_points], EffA )
+							VAR EffBQ = IF ( QuotaB, list_pair_overlap[quota_points], EffB )
+							VAR BothQ =
+								SWITCH (
+									list_pair_overlap[on_both],
+									"both add", EffAQ + EffBQ,
+									"cap, then add", EffAQ + EffBQ,
+									"A only", EffAQ,
+									"B only", EffBQ,
+									"one of the two",
+										SWITCH (
+											TRUE (),
+											Claim = HeadingA, EffAQ,
+											Claim = HeadingB, EffBQ,
+											Claim = "lower", MIN ( EffAQ, EffBQ ),
+											MAX ( EffAQ, EffBQ )
+										),
+									MAX ( EffAQ, EffBQ )
+								)
+							VAR WithinA = IF ( QuotaA, list_pair_overlap[quota_only_within_usd], 0 )
+							VAR WithinB = IF ( QuotaB, list_pair_overlap[quota_only_within_usd], 0 )
+							VAR WithinBoth = IF ( QuotaA || QuotaB, list_pair_overlap[both_within_usd], 0 )
+							VAR PairedA = list_pair_overlap[stated_heading] = HeadingA
+							VAR PairedB = list_pair_overlap[stated_heading] = HeadingB
+							VAR OnlyPaired = list_pair_overlap[stated_only_paired_usd] + 0
+							VAR BothPaired = list_pair_overlap[both_paired_usd] + 0
+							VAR OnlyPoints =
+								IF (
+									Claim = "lower" && NOT ISBLANK ( list_pair_overlap[stated_only_paired_points_lower] ),
+									list_pair_overlap[stated_only_paired_points_lower],
+									list_pair_overlap[stated_only_paired_points] + 0
+								)
+							VAR BothPoints =
+								IF (
+									Claim = "lower" && NOT ISBLANK ( list_pair_overlap[both_paired_points_lower] ),
+									list_pair_overlap[both_paired_points_lower],
+									list_pair_overlap[both_paired_points] + 0
+								)
+							VAR Other = IF ( PairedA, EffB, EffA )
+							VAR PairedPaid =
+								SWITCH (
+									list_pair_overlap[paired_on_both],
+									"paired only", BothPoints,
+									"other only", Other,
+									"one of the two", IF ( Claim = "lower", MIN ( BothPoints, Other ), MAX ( BothPoints, Other ) ),
+									"both add", BothPoints + Other,
+									"cap, then add", BothPoints + Other,
+									MAX ( BothPoints, Other )
+								)
 							RETURN
-								list_pair_overlap[a_only_usd] * EffA * MetA
-									+ list_pair_overlap[b_only_usd] * EffB * MetB
-									+ list_pair_overlap[both_usd]
-										* ( MetA * MetB * Both + ( 1 - MetA ) * EffB + ( 1 - MetB ) * EffA )
+								MetA * ( ( list_pair_overlap[a_only_usd] - WithinA ) * EffA + WithinA * EffAQ )
+									+ ( 1 - MetA ) * IF ( PairedA, OnlyPaired * OnlyPoints, 0 )
+									+ MetB * ( ( list_pair_overlap[b_only_usd] - WithinB ) * EffB + WithinB * EffBQ )
+									+ ( 1 - MetB ) * IF ( PairedB, OnlyPaired * OnlyPoints, 0 )
+									+ MetA * MetB * ( ( list_pair_overlap[both_usd] - WithinBoth ) * Both + WithinBoth * BothQ )
+									+ ( 1 - MetA )
+										* IF (
+											PairedA,
+											( list_pair_overlap[both_usd] - BothPaired ) * EffB + BothPaired * PairedPaid,
+											list_pair_overlap[both_usd] * EffB
+										)
+									+ ( 1 - MetB )
+										* IF (
+											PairedB,
+											( list_pair_overlap[both_usd] - BothPaired ) * EffA + BothPaired * PairedPaid,
+											list_pair_overlap[both_usd] * EffA
+										)
 						),
 						SUMX ( Rows, list_pair_overlap[union_usd] )
 					)
@@ -335,6 +404,91 @@ table list_pair_overlap
 		summarizeBy: none
 		sourceColumn: rate_kind_b
 
+	/// The heading of the pair given by a condition no code can show, blank where neither is.
+	column stated_heading
+		dataType: string
+		summarizeBy: none
+		sourceColumn: stated_heading
+
+	/// That heading's paired heading or headings (int_condition_pairs).
+	column paired_headings
+		dataType: string
+		summarizeBy: none
+		sourceColumn: paired_headings
+
+	/// Of the dollars on the stated list only, those a paired heading names.
+	column stated_only_paired_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: stated_only_paired_usd
+
+	/// Of the dollars on both lists, those a paired heading names.
+	column both_paired_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: both_paired_usd
+
+	column stated_only_paired_points
+		dataType: double
+		summarizeBy: none
+		sourceColumn: stated_only_paired_points
+
+	column stated_only_paired_points_lower
+		dataType: double
+		summarizeBy: none
+		sourceColumn: stated_only_paired_points_lower
+
+	column both_paired_points
+		dataType: double
+		summarizeBy: none
+		sourceColumn: both_paired_points
+
+	column both_paired_points_lower
+		dataType: double
+		summarizeBy: none
+		sourceColumn: both_paired_points_lower
+
+	/// The paired heading's rule with the other list of the pair (int_condition_pair_rules): 'both add',
+	/// 'cap, then add', 'paired only', 'other only', 'one of the two' or 'not settled'.
+	column paired_on_both
+		dataType: string
+		summarizeBy: none
+		sourceColumn: paired_on_both
+
+	/// A partner's tariff-rate quota on one list of the pair (9903.94.31), blank where none.
+	column quota_heading
+		dataType: string
+		summarizeBy: none
+		sourceColumn: quota_heading
+
+	/// The list heading the quota is on (9903.94.01).
+	column quota_list
+		dataType: string
+		summarizeBy: none
+		sourceColumn: quota_list
+
+	column quota_points
+		dataType: double
+		summarizeBy: none
+		sourceColumn: quota_points
+
+	column quota_fill
+		dataType: double
+		summarizeBy: none
+		sourceColumn: quota_fill
+
+	/// Of the dollars on the quota's list only, those within the quota.
+	column quota_only_within_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: quota_only_within_usd
+
+	/// Of the dollars on both lists, those within the quota.
+	column both_within_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: both_within_usd
+
 	partition list_pair_overlap = m
 		mode: import
 		source =
@@ -342,6 +496,6 @@ table list_pair_overlap
 				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "history\list_pair_overlap.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
 				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "LIST_PAIR_OVERLAP", Kind = "Table"]}[Data], Text.Lower),
 				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
-				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"heading_a", type text}, {"heading_b", type text}, {"what_a", type text}, {"what_b", type text}, {"program_a", type text}, {"program_b", type text}, {"points_a", type number}, {"points_b", type number}, {"partner", type text}, {"year", Int64.Type}, {"product_group", type text}, {"imports_usd", type number}, {"list_a_usd", type number}, {"list_b_usd", type number}, {"a_only_usd", type number}, {"b_only_usd", type number}, {"both_usd", type number}, {"union_usd", type number}, {"a_only_share", type number}, {"b_only_share", type number}, {"both_share", type number}, {"codes_on_both", Int64.Type}, {"on_both", type text}, {"on_both_points", type number}, {"cap_points", type number}, {"after_cap_points", type number}, {"on_both_basis", type text}, {"on_both_document", type text}, {"rate_heading_a", type text}, {"rate_heading_b", type text}, {"rate_kind_a", type text}, {"rate_kind_b", type text}}, "en-US")
+				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"heading_a", type text}, {"heading_b", type text}, {"what_a", type text}, {"what_b", type text}, {"program_a", type text}, {"program_b", type text}, {"points_a", type number}, {"points_b", type number}, {"partner", type text}, {"year", Int64.Type}, {"product_group", type text}, {"imports_usd", type number}, {"list_a_usd", type number}, {"list_b_usd", type number}, {"a_only_usd", type number}, {"b_only_usd", type number}, {"both_usd", type number}, {"union_usd", type number}, {"a_only_share", type number}, {"b_only_share", type number}, {"both_share", type number}, {"codes_on_both", Int64.Type}, {"on_both", type text}, {"on_both_points", type number}, {"cap_points", type number}, {"after_cap_points", type number}, {"on_both_basis", type text}, {"on_both_document", type text}, {"rate_heading_a", type text}, {"rate_heading_b", type text}, {"rate_kind_a", type text}, {"rate_kind_b", type text}, {"stated_heading", type text}, {"paired_headings", type text}, {"stated_only_paired_usd", type number}, {"both_paired_usd", type number}, {"stated_only_paired_points", type number}, {"stated_only_paired_points_lower", type number}, {"both_paired_points", type number}, {"both_paired_points_lower", type number}, {"paired_on_both", type text}, {"quota_heading", type text}, {"quota_list", type text}, {"quota_points", type number}, {"quota_fill", type number}, {"quota_only_within_usd", type number}, {"both_within_usd", type number}}, "en-US")
 				in
 				    Typed

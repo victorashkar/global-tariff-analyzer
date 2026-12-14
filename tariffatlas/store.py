@@ -33,6 +33,12 @@ def _number(text):
     return float(text) if text not in ("", None) else None
 
 
+# The columns of scenario_list_coverage on the heading a good falls to when it does not meet a list's condition
+# (int_condition_pairs) and on a list's tariff-rate quota (int_list_quotas); blank where the list has neither.
+COVERAGE_PAIRED_QUOTA = ("paired_usd", "unpaired_usd", "paired_points", "paired_points_lower", "quota_points",
+                         "quota_fill", "quota_usd", "within_quota_usd")
+
+
 class Table:
     """One WITS table: reporter's imports from a partner, by product group."""
 
@@ -178,7 +184,9 @@ class Store:
                     list_rate_kind=r.get("list_rate_kind") or r["rate_kind"],
                     year=int(r["year"]), imports_usd=float(r["imports_usd"]),
                     covered_usd=float(r["covered_usd"]), covered_share=float(r["covered_share"]),
-                    codes_named=int(r["codes_named"]))
+                    codes_named=int(r["codes_named"]),
+                    paired_headings=r.get("paired_headings") or "", quota_heading=r.get("quota_heading") or "",
+                    **{f: _number(r.get(f)) for f in COVERAGE_PAIRED_QUOTA})
         return out, newest
 
     @staticmethod
@@ -271,11 +279,13 @@ class Store:
         out = defaultdict(dict)
         money = ("imports_usd", "list_a_usd", "list_b_usd", "a_only_usd", "b_only_usd", "both_usd", "union_usd",
                  "a_only_share", "b_only_share", "both_share", "points_a", "points_b")
+        later = ("stated_only_paired_usd", "both_paired_usd", "quota_only_within_usd", "both_within_usd")
         for r in rows:
             if r["as_of"] == newest:
                 out[r["partner"], r["heading_a"], r["heading_b"]][r["product_group"]] = dict(
                     r, year=int(r["year"]), codes_on_both=int(r["codes_on_both"]),
-                    on_both_points=_number(r["on_both_points"]), **{f: float(r[f]) for f in money})
+                    on_both_points=_number(r["on_both_points"]), **{f: float(r[f]) for f in money},
+                    **{f: float(r.get(f) or 0.0) for f in later})
         return out
 
     def list_overlap(self, iso3, first, second):
@@ -296,14 +306,41 @@ class Store:
         rule = {"both add": "both add", "not settled": "not settled", "one of the two": "one of the two",
                 "cap, then add": "cap, then add",
                 "A only": side["a"] + " only", "B only": side["b"] + " only"}[row["on_both"]]
+        stated = row.get("stated_heading") or ""
+        stated_side = "" if not stated else ("first" if stated == first else "second")
+        # A quota reaches only the groups its subheadings are in (the UK's cars: transport equipment).
+        quota_row = next((r for r in groups.values() if r.get("quota_list")), {})
+        quota_list = quota_row.get("quota_list") or ""
+        quota_side = "" if not quota_list else ("first" if quota_list == first else "second")
+
+        def paired(r):
+            """{part: (dollars, points, points at the lower heading)} of the stated side's paired heading."""
+            if not stated_side:
+                return {}
+            return {stated_side + "_only": (r["stated_only_paired_usd"], _number(r["stated_only_paired_points"]),
+                                            _number(r["stated_only_paired_points_lower"])),
+                    "both": (r["both_paired_usd"], _number(r["both_paired_points"]),
+                             _number(r["both_paired_points_lower"]))}
+
+        def quota(r):
+            """{part: dollars within the quota} of the quota list's side."""
+            if not quota_side:
+                return {}
+            return {quota_side + "_only": r["quota_only_within_usd"], "both": r["both_within_usd"]}
+
         return {"first": first, "second": second, "as_of": row["as_of"], "on_both": rule,
                 "on_both_basis": row["on_both_basis"], "on_both_document": row.get("on_both_document") or "",
-                "year": row["year"],
+                "year": row["year"], "stated_heading": stated, "stated_side": stated_side,
+                "paired_headings": row.get("paired_headings") or "",
+                "paired_on_both": row.get("paired_on_both") or "",
+                "quota_heading": quota_row.get("quota_heading") or "", "quota_list": quota_list,
+                "quota_side": quota_side, "quota_points": _number(quota_row.get("quota_points")),
                 "groups": {group: {"imports_usd": r["imports_usd"], "both_usd": r["both_usd"],
                                    "both_share": r["both_share"], "codes_on_both": r["codes_on_both"],
                                    side["a"] + "_only_usd": r["a_only_usd"], side["b"] + "_only_usd": r["b_only_usd"],
                                    side["a"] + "_only_share": r["a_only_share"],
-                                   side["b"] + "_only_share": r["b_only_share"]}
+                                   side["b"] + "_only_share": r["b_only_share"],
+                                   "paired": paired(r), "quota": quota(r)}
                            for group, r in groups.items()}}
 
     @staticmethod
@@ -782,10 +819,24 @@ def set_view(groups, chosen):
         row = next(iter(parts.values()))
         out[group] = {"imports_usd": float(row["imports_usd"]), "union_usd": float(row["union_usd"]),
                       "parts": {roles(mask): {"usd": float(r["part_usd"]), "share": float(r["part_share"]),
-                                              "codes": int(r["codes"])} for mask, r in parts.items()}}
+                                              "codes": int(r["codes"]),
+                                              "paired_usd": float(r.get("paired_usd") or 0.0),
+                                              "paired_points": _number(r.get("paired_points")),
+                                              "paired_points_lower": _number(r.get("paired_points_lower")),
+                                              "paired_on_part": r.get("paired_on_part") or "",
+                                              "within_quota_usd": float(r.get("within_quota_usd") or 0.0)}
+                                for mask, r in parts.items()}}
     totals = defaultdict(float)
     for row in out.values():
         for part, amount in row["parts"].items():
             totals[part] += amount["usd"]
+    stated = next((r.get("stated_heading") for parts in groups.values() for r in parts.values()
+                   if r.get("stated_heading")), "")
+    quota = next((r for parts in groups.values() for r in parts.values() if r.get("quota_heading")), None)
+    quota_list = quota["quota_list"] if quota else ""
     return {"headings": tuple(chosen), "as_of": first["as_of"], "year": int(first["year"]),
-            "combos": sorted(rules, key=lambda r: (len(r), r)), "rules": rules, "groups": out, "totals": dict(totals)}
+            "combos": sorted(rules, key=lambda r: (len(r), r)), "rules": rules, "groups": out, "totals": dict(totals),
+            "stated_heading": stated, "stated_role": role.get(stated),
+            "quota_heading": quota["quota_heading"] if quota else "",
+            "quota_points": _number(quota["quota_points"]) if quota else None,
+            "quota_role": role.get(quota_list)}

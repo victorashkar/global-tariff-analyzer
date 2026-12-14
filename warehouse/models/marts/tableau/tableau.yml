@@ -98,7 +98,9 @@ models:
   - name: tableau_lists
     description: >
       One row per list heading and heading whose rate a partner pays on it: the list's general row and one per
-      partner's own heading (stg_partner_list_rates). Keyed on rate_key, heading/rate_heading.
+      partner's own heading (stg_partner_list_rates). Keyed on rate_key, heading/rate_heading. A list given by a
+      condition no code can show carries its paired heading (paired_headings, from int_condition_pairs) and the
+      stored words the pair rests on (paired_quote); a list with a partner's tariff-rate quota its quota_heading.
     data_tests:
       - unique_together: {arguments: {columns: [heading, rate_heading]}}
     columns:
@@ -119,6 +121,10 @@ models:
         data_tests:
           - not_null
           - within_range: {arguments: {low: 1, high: 100000}}
+      - name: paired_headings
+        data_tests: [not_null]
+      - name: quota_heading
+        data_tests: [not_null]
   - name: tableau_list_coverage
     data_tests:
       - unique_together: {arguments: {columns: [heading, partner_iso3, product_group]}}

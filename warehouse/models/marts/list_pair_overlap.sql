@@ -60,8 +60,25 @@
 -- certified drones of note 43(d)) is paired only where a proclamation's rule in the seed settles the pair (the
 -- EU's and the UK's certified drones against the car parts list); otherwise a scenario takes it as its one list.
 -- The pairs and their rule come from int_list_pair_rules, which list_triple_overlap reads as well.
+--
+-- The goods of such a list that do not meet its condition fall to its paired heading (int_condition_units: an
+-- uncertified drone to 9903.08.21 or 9903.08.22). stated_heading names the side given by a condition ('' for none),
+-- stated_only_paired_usd and both_paired_usd the dollars of its only part and of the part on both that a paired
+-- heading names, with their weighted points (the higher of a 'one of the two' pair; _lower the lower), and
+-- paired_on_both what such a good pays beside the other list (int_condition_pair_rules). The app charges a share s
+-- meeting the condition by the pair's rule and (1 - s) of the paired dollars by paired_on_both.
+--
+-- Where one side has a tariff-rate quota for the partner (int_quota_units: the UK's cars under 9903.94.31),
+-- quota_only_within_usd and both_within_usd are the dollars within the quota in that list's only part and in the
+-- part on both (quota_list names the list), charged at quota_points in place of the list's own rate.
 with pairs as (
-    select * from {{ ref('int_list_pair_rules') }}
+    select
+        r.*,
+        case when ca.heading is not null then r.heading_a when cb.heading is not null then r.heading_b end
+            as stated_heading
+    from {{ ref('int_list_pair_rules') }} as r
+    left join {{ ref('int_condition_pairs') }} as ca on ca.heading = r.heading_a
+    left join {{ ref('int_condition_pairs') }} as cb on cb.heading = r.heading_b
 ),
 
 partners as (
@@ -106,15 +123,62 @@ pair_units as (
     group by p.heading_a, p.heading_b, u.hs6, u.unit
 ),
 
+-- Each unit with whether the stated side's paired heading names it (and at what points) and whether it is on the
+-- stated side only.
+paired_units as (
+    select
+        u.heading_a, u.heading_b, u.hs6, u.unit, u.weight, u.on_a, u.on_b,
+        c.paired_heading is not null as paired,
+        coalesce(c.paired_points, 0.0) as paired_points,
+        coalesce(c.paired_points_lower, 0.0) as paired_points_lower,
+        (p.stated_heading = u.heading_a and u.on_a and not u.on_b)
+            or (p.stated_heading = u.heading_b and u.on_b and not u.on_a) as stated_only
+    from pair_units as u
+    join pairs as p on p.heading_a = u.heading_a and p.heading_b = u.heading_b
+    left join {{ ref('int_condition_units') }} as c on c.heading = p.stated_heading and c.unit = u.unit
+),
+
 code_shares as (
     select
         heading_a, heading_b, hs6,
         {{ ordered_sum('case when on_a then weight else 0.0 end', 'unit') }} as share_a,
         {{ ordered_sum('case when on_b then weight else 0.0 end', 'unit') }} as share_b,
         {{ ordered_sum('case when on_a and on_b then weight else 0.0 end', 'unit') }} as share_both,
-        {{ ordered_sum('weight', 'unit') }} as share_union
-    from pair_units
+        {{ ordered_sum('weight', 'unit') }} as share_union,
+        {{ ordered_sum('case when stated_only and paired then weight else 0.0 end', 'unit') }} as share_stated_paired,
+        {{ ordered_sum('case when stated_only and paired then weight * paired_points else 0.0 end', 'unit') }}
+            as points_stated_paired,
+        {{ ordered_sum('case when stated_only and paired then weight * paired_points_lower else 0.0 end', 'unit') }}
+            as points_stated_paired_lower,
+        {{ ordered_sum('case when on_a and on_b and paired then weight else 0.0 end', 'unit') }} as share_both_paired,
+        {{ ordered_sum('case when on_a and on_b and paired then weight * paired_points else 0.0 end', 'unit') }}
+            as points_both_paired,
+        {{ ordered_sum('case when on_a and on_b and paired then weight * paired_points_lower else 0.0 end', 'unit') }}
+            as points_both_paired_lower
+    from paired_units
     group by heading_a, heading_b, hs6
+),
+
+-- The units of a quota list's partner within the quota's subheadings, by part: the quota list only, or both.
+quota_code_shares as (
+    select
+        u.heading_a, u.heading_b, q.partner, q.quota_heading, q.list_heading, u.hs6,
+        {{ ordered_sum('case when u.on_a and u.on_b then 0.0 else u.weight end', 'u.unit') }} as share_quota_only,
+        {{ ordered_sum('case when u.on_a and u.on_b then u.weight else 0.0 end', 'u.unit') }} as share_quota_both
+    from pair_units as u
+    join {{ ref('int_quota_units') }} as q on q.unit = u.unit and q.list_heading in (u.heading_a, u.heading_b)
+    group by u.heading_a, u.heading_b, q.partner, q.quota_heading, q.list_heading, u.hs6
+),
+
+quota_sums as (
+    select
+        q.heading_a, q.heading_b, q.partner, t.year, g.product_group, q.quota_heading, q.list_heading,
+        {{ ordered_sum('t.value_usd * q.share_quota_only', 't.hs6') }} as quota_only_usd,
+        {{ ordered_sum('t.value_usd * q.share_quota_both', 't.hs6') }} as quota_both_usd
+    from quota_code_shares as q
+    join {{ ref('stg_code_trade') }} as t on t.partner = q.partner and t.hs6 = q.hs6
+    join {{ ref('wits_groups') }} as g on substr(t.hs6, 1, 2) between g.first_chapter and g.last_chapter
+    group by q.heading_a, q.heading_b, q.partner, t.year, g.product_group, q.quota_heading, q.list_heading
 ),
 
 as_of as (
@@ -142,7 +206,13 @@ pair_sums as (
         {{ ordered_sum('t.value_usd * s.share_b', 't.hs6') }} as list_b_usd,
         {{ ordered_sum('t.value_usd * s.share_both', 't.hs6') }} as both_usd,
         {{ ordered_sum('t.value_usd * s.share_union', 't.hs6') }} as union_usd,
-        count(distinct case when s.share_both > 0 then t.hs6 end) as codes_on_both
+        count(distinct case when s.share_both > 0 then t.hs6 end) as codes_on_both,
+        {{ ordered_sum('t.value_usd * s.share_stated_paired', 't.hs6') }} as stated_only_paired_usd,
+        {{ ordered_sum('t.value_usd * s.points_stated_paired', 't.hs6') }} as stated_only_paired_point_usd,
+        {{ ordered_sum('t.value_usd * s.points_stated_paired_lower', 't.hs6') }} as stated_only_paired_point_usd_lower,
+        {{ ordered_sum('t.value_usd * s.share_both_paired', 't.hs6') }} as both_paired_usd,
+        {{ ordered_sum('t.value_usd * s.points_both_paired', 't.hs6') }} as both_paired_point_usd,
+        {{ ordered_sum('t.value_usd * s.points_both_paired_lower', 't.hs6') }} as both_paired_point_usd_lower
     from reach as r
     join code_shares as s on s.heading_a = r.heading_a and s.heading_b = r.heading_b
     join {{ ref('stg_code_trade') }} as t on t.partner = r.partner and t.year = r.year and t.hs6 = s.hs6
@@ -157,11 +227,36 @@ grouped as (
         r.points_a, r.points_b, r.a_excepts_b, r.b_excepts_a, r.a_not_subject_to_b, r.b_not_subject_to_a,
         r.exclusive, r.rule_on_both, r.rule_document, r.rule_basis, r.on_both, r.on_both_basis,
         r.partner, r.year, i.product_group, i.first_chapter, i.imports_usd,
-        p.list_a_usd, p.list_b_usd, p.both_usd, p.union_usd, p.codes_on_both
+        p.list_a_usd, p.list_b_usd, p.both_usd, p.union_usd, p.codes_on_both,
+        coalesce(pr.stated_heading, '') as stated_heading,
+        coalesce(cp.paired_headings, '') as paired_headings,
+        coalesce(cr.paired_on_both, '') as paired_on_both,
+        p.stated_only_paired_usd, p.both_paired_usd,
+        case when p.stated_only_paired_usd > 0 then p.stated_only_paired_point_usd / p.stated_only_paired_usd end
+            as stated_only_paired_points,
+        case when p.stated_only_paired_usd > 0 then p.stated_only_paired_point_usd_lower / p.stated_only_paired_usd end
+            as stated_only_paired_points_lower,
+        case when p.both_paired_usd > 0 then p.both_paired_point_usd / p.both_paired_usd end as both_paired_points,
+        case when p.both_paired_usd > 0 then p.both_paired_point_usd_lower / p.both_paired_usd end
+            as both_paired_points_lower,
+        coalesce(q.quota_heading, '') as quota_heading,
+        coalesce(q.list_heading, '') as quota_list,
+        lq.quota_points, lq.quota_fill,
+        coalesce(q.quota_only_usd, 0.0) * coalesce(lq.quota_fill, 0.0) as quota_only_within_usd,
+        coalesce(q.quota_both_usd, 0.0) * coalesce(lq.quota_fill, 0.0) as both_within_usd
     from reach as r
+    join pairs as pr on pr.heading_a = r.heading_a and pr.heading_b = r.heading_b
     join pair_sums as p on p.heading_a = r.heading_a and p.heading_b = r.heading_b
                        and p.partner = r.partner and p.year = r.year
     join group_imports as i on i.partner = p.partner and i.year = p.year and i.product_group = p.product_group
+    left join {{ ref('int_condition_pairs') }} as cp on cp.heading = pr.stated_heading
+    left join {{ ref('int_condition_pair_rules') }} as cr
+        on cr.stated_heading = pr.stated_heading
+       and cr.other_heading = case when pr.stated_heading = r.heading_a then r.heading_b else r.heading_a end
+    left join quota_sums as q
+        on q.heading_a = r.heading_a and q.heading_b = r.heading_b and q.partner = r.partner and q.year = r.year
+       and q.product_group = i.product_group
+    left join {{ ref('int_list_quotas') }} as lq on lq.quota_heading = q.quota_heading
 )
 
 select
@@ -196,7 +291,22 @@ select
     rate_heading_a,
     rate_heading_b,
     rate_kind_a,
-    rate_kind_b
+    rate_kind_b,
+    stated_heading,
+    paired_headings,
+    round(stated_only_paired_usd, 2) + 0.0 as stated_only_paired_usd,
+    round(both_paired_usd, 2) + 0.0 as both_paired_usd,
+    round(stated_only_paired_points, 9) as stated_only_paired_points,
+    round(stated_only_paired_points_lower, 9) as stated_only_paired_points_lower,
+    round(both_paired_points, 9) as both_paired_points,
+    round(both_paired_points_lower, 9) as both_paired_points_lower,
+    paired_on_both,
+    quota_heading,
+    quota_list,
+    quota_points,
+    round(quota_fill, 9) as quota_fill,
+    round(quota_only_within_usd, 2) + 0.0 as quota_only_within_usd,
+    round(both_within_usd, 2) + 0.0 as both_within_usd
 from grouped
 cross join as_of as a
 where imports_usd > 0 and union_usd > 0

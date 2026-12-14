@@ -417,15 +417,20 @@ def set_paid(found, roles, points, parts, claim="higher"):
     return list_sets.points(rule, {r: points[r] for r in roles}, key)
 
 
-def meet_condition(slices, stated, share, paid):
+def meet_condition(slices, stated, share, paid, paired=None):
     """The slices [(roles, share, rate, stacks)] with the part of a list taken on a stated condition that does not
     meet it moved off that list. stated: the role of that list (None: no such list, slices unchanged); share: the
     part of its listed trade that meets the condition; paid(roles) -> (rate, stacks) of the other lists of a part.
+    paired(roles) -> (share of the group, rate, stacks) of the slice's goods that fall to the list's paired heading
+    when they do not meet the condition (int_condition_pairs: an uncertified drone to 9903.08.21 or 9903.08.22), or
+    None where no paired heading names any of them.
 
-    Each part on the stated list splits in two: share of it stays and pays the part's rule; 1 - share is on the
-    other lists of the part only and pays theirs, or, where the part was the stated list alone, leaves the lists
-    and pays the country-wide duty with the rest of the group. At share 1 nothing moves; at 0 the stated list is
-    charged on nothing."""
+    Each part on the stated list splits: share of it stays and pays the part's rule; of the 1 - share that does not
+    meet the condition, the goods a paired heading names pay that heading (with the other lists of the part, by the
+    paired heading's rule with them), and the rest is on the other lists of the part only and pays theirs, or, where
+    the part was the stated list alone, leaves the lists and pays the country-wide duty with the rest of the group.
+    At share 1 nothing moves; at 0 the stated list is charged on nothing. A paired slice's roles are the other lists
+    of the part after PAIRED, so that code reading the roles of the lists skips it."""
     if stated is None or share >= 1:
         return slices
     out = []
@@ -436,8 +441,97 @@ def meet_condition(slices, stated, share, paid):
         if share > 0:
             out.append((roles, part * share, rate, stacks))
         rest = tuple(r for r in roles if r != stated)
-        if rest:
-            out.append((rest, part * (1 - share), *paid(rest)))
+        found = paired(roles) if paired else None
+        on_paired = min(found[0], part) if found else 0.0
+        if on_paired > 0:
+            out.append((PAIRED + rest, on_paired * (1 - share), found[1], found[2]))
+        if rest and part - on_paired > 0:
+            out.append((rest, (part - on_paired) * (1 - share), *paid(rest)))
+    return out
+
+
+# The first role of a slice charged at a stated list's paired heading (meet_condition): no list of the scenario.
+PAIRED = ("paired",)
+
+
+def list_roles(roles):
+    """The roles of the scenario's lists in a slice's roles (without PAIRED)."""
+    return tuple(r for r in roles if r != PAIRED[0])
+
+
+def paired_points(points, lower, claim="higher"):
+    """The points of the heading a good falls to when it does not meet a list's condition: where two headings could
+    take it ('one of the two', a drone code with thermal imaging or without), the lower when the importer claims
+    'lower', else the higher (the mart's paired_points and paired_points_lower)."""
+    if claim == "lower" and lower is not None:
+        return lower
+    return points or 0.0
+
+
+def paired_paid(rule, paired, other, claim="higher"):
+    """Points a good under a list's paired heading pays beside one other list of its part (other: that list's
+    effective points), by the paired heading's rule with it (int_condition_pair_rules): 'both add' and 'cap, then add'
+    add the two, 'paired only' and 'other only' charge one, 'one of the two' the one the importer claims (the higher
+    unless 'lower'), 'not settled' the larger."""
+    if rule == "paired only":
+        return paired
+    if rule == "other only":
+        return other
+    if rule == "one of the two":
+        return min(paired, other) if claim == "lower" else max(paired, other)
+    if rule in ("both add", "cap, then add"):
+        return paired + other
+    return max(paired, other)
+
+
+def with_quota(slices, role, within, quota_points, rate_of):
+    """The slices with the goods of a list's tariff-rate quota that fit within it charged at the quota's points in
+    place of the list's (note 33(i): the UK's cars, 7.5 within 100,000 vehicles a year, 25 beyond). role: the role of
+    the quota's list (None: slices unchanged); within(roles) -> the share of the group of the slice's goods within
+    the quota; rate_of(roles, points) -> (rate, stacks) of the slice's rule with the quota list at those points."""
+    if role is None:
+        return slices
+    out = []
+    for roles, part, rate, stacks in slices:
+        inside = min(within(roles), part) if role in roles else 0.0
+        if inside > 0:
+            out.append((roles, inside, *rate_of(roles, quota_points)))
+        if part - inside > 0 or inside <= 0:
+            out.append((roles, part - inside, rate, stacks))
+    return out
+
+
+def single_extras(part, row, points, met, old_percent):
+    """The fields one list adds where its goods are not all charged at its own rate: the paired heading of a list
+    taken on a stated condition (the share that does not meet it and that a paired heading names, paired_share, at
+    paired_points, with uncertified_share, all of the listed share that does not meet it), and a list's tariff-rate
+    quota for the partner (within_quota_share at quota_points, the rest of the list at its own points). Either gives
+    list_slices, the slices impact charges in place of the one of list_share; {} where neither applies."""
+    imports = row["imports_usd"]
+    slices, out = [], {}
+    if part.get("stated") and met < 1 and (row.get("paired_usd") or 0) > 0 and imports:
+        paired = paired_points(row.get("paired_points"), row.get("paired_points_lower"), part.get("claim", "higher"))
+        paired_share = row["covered_share"] * min(1.0, row["paired_usd"] / row["covered_usd"]) * (1 - met)
+        out.update(paired_share=paired_share, paired_points=paired, paired_headings=row.get("paired_headings", ""),
+                   paired_rate_share=paired_share * paired / 100, uncertified_share=row["covered_share"] * (1 - met))
+        slices = [(row["covered_share"] * met, points / 100, part["stacks"]),
+                  (paired_share, paired / 100, part["stacks"])]
+        out["slice_names"] = ["meeting the condition", "under " + (row.get("paired_headings") or "the paired heading")]
+    elif part.get("stated") and met < 1:
+        out.update(paired_share=0.0, paired_points=None, paired_headings=row.get("paired_headings", ""),
+                   paired_rate_share=0.0, uncertified_share=row["covered_share"] * (1 - met))
+    within = row.get("within_quota_usd") or 0.0
+    if within > 0 and imports and not slices:
+        quota = impact.effective_extra(row["quota_points"], row.get("quota_rate_kind") or "additive", old_percent)
+        inside = row["covered_share"] * min(1.0, within / row["covered_usd"])
+        out.update(within_quota_share=inside, quota_points=quota, quota_heading=row.get("quota_heading", ""),
+                   quota_fill=row.get("quota_fill"), quota_list_points=points, quota_list_share=row["covered_share"])
+        slices = [(inside, quota / 100, part["stacks"]), (row["covered_share"] - inside, points / 100, part["stacks"])]
+        out["slice_names"] = ["within the quota of %s" % row.get("quota_heading", ""), "beyond the quota"]
+    if slices:
+        kept = [i for i, s in enumerate(slices) if s[0] > 0]
+        out["list_slices"] = [slices[i] for i in kept]
+        out["slice_names"] = [out["slice_names"][i] for i in kept]
     return out
 
 
@@ -446,6 +540,55 @@ def takes_out(part):
     country-wide duty does not stack on: its listed slice is then the trade the vehicles and wood shares take out
     of the country-wide duty already (off_vehicles_wood)."""
     return part["heading"] in VEHICLES_WOOD_HEADINGS and not part["stacks"]
+
+
+def pair_paired(pair, row, stated, points, parts, claim):
+    """paired(roles) for meet_condition on two lists (list_pair): the share of the group, rate and stacks of the goods
+    of a part with the stated list that fall to its paired heading, from the mart's dollars of that part
+    (row["paired"]); beside the other list, the paired heading's rule with it (pair["paired_on_both"]). None where no
+    list of the pair is stated."""
+    if stated is None or not row.get("paired"):
+        return None
+    side = pair["stated_side"]
+    other = 1 - stated
+
+    def found(roles):
+        key = "both" if len(roles) == 2 else side + "_only"
+        usd, high, low = row["paired"].get(key, (0.0, None, None))
+        if not usd or high is None or not row[key + "_usd"]:
+            return None
+        share = row[key + "_share"] * min(1.0, usd / row[key + "_usd"])
+        mine = paired_points(high, low, claim)
+        if len(roles) == 1:
+            return share, mine / 100, parts[stated]["stacks"]
+        return (share, paired_paid(pair["paired_on_both"], mine, points[other], claim) / 100,
+                parts[stated]["stacks"] and parts[other]["stacks"])
+    return found
+
+
+def set_paired(found, imports, stated, points, parts, claim):
+    """paired(roles) for meet_condition on a set of lists (list_set): as pair_paired, from the set mart's paired
+    dollars of each part and its paired_on_part ('one only' on the stated list alone, else the paired heading's rule
+    with the one other list of the part)."""
+    if stated is None:
+        return None
+
+    def of(roles):
+        row = found.get(roles)
+        if not row or not row.get("paired_usd") or row.get("paired_points") is None:
+            return None
+        mine = paired_points(row["paired_points"], row["paired_points_lower"], claim)
+        if not imports or not row["usd"]:
+            return None
+        share = row["share"] * min(1.0, row["paired_usd"] / row["usd"])
+        others = [r for r in roles if r != stated]
+        if not others:
+            return share, mine / 100, parts[stated]["stacks"]
+        if len(others) > 1:
+            return share, max([mine] + [points[r] for r in others]) / 100, all(parts[r]["stacks"] for r in roles)
+        return (share, paired_paid(row["paired_on_part"], mine, points[others[0]], claim) / 100,
+                all(parts[r]["stacks"] for r in roles))
+    return of
 
 
 def list_fields(part, group, old_percent, second=None, pair=None, claim=None):
@@ -465,20 +608,35 @@ def list_fields(part, group, old_percent, second=None, pair=None, claim=None):
         points = impact.effective_extra(part["points"], part["rate_kind"], old_percent)
         met = part.get("condition_share", 1.0)
         share = row["covered_share"] * met
-        return {"list_share": share, "list_rate": points / 100, "list_points": points,
-                "list_stacks": part["stacks"], "list_codes": row["codes_named"],
-                "union_share": row["covered_share"], "condition_share": met,
-                "vehicles_wood_listed": share if takes_out(part) else 0.0}
+        out = {"list_share": share, "list_rate": points / 100, "list_points": points,
+               "list_stacks": part["stacks"], "list_codes": row["codes_named"],
+               "union_share": row["covered_share"], "condition_share": met,
+               "vehicles_wood_listed": share if takes_out(part) else 0.0}
+        return dict(out, **single_extras(part, row, points, met, old_percent))
     claim = claim or pair.get("claim", "higher")
     parts = pair["parts"] if pair.get("kind") in ("set", "triple") else (part, second)
     points = [impact.effective_extra(p["points"], p["rate_kind"], old_percent) for p in parts]
     stated = next((i for i, p in enumerate(parts) if p.get("stated")), None)
     met = parts[stated].get("condition_share", 1.0) if stated is not None else 1.0
+    paired, within, quota_role, rate_of = None, None, None, None
     if pair.get("kind") == "set":
         raw = set_slices(pair, group, parts, old_percent, claim)
 
         def paid(roles):
             return set_paid(pair, roles, points, parts, claim) / 100, all(parts[r]["stacks"] for r in roles)
+        found = pair["groups"].get(group, {}).get("parts", {})
+        paired = set_paired(found, pair["groups"].get(group, {}).get("imports_usd"), stated, points, parts, claim)
+        quota_role = pair.get("quota_role") if pair.get("quota_heading") else None
+        quota = impact.effective_extra(pair["quota_points"], "additive", old_percent) if quota_role is not None else 0
+
+        def within(roles):
+            row = found.get(roles)
+            return row["share"] * min(1.0, row["within_quota_usd"] / row["usd"]) if row and row["usd"] else 0.0
+
+        def rate_of(roles, _):
+            at = list(points)
+            at[quota_role] = quota
+            return set_paid(pair, roles, at, parts, claim) / 100, all(parts[r]["stacks"] for r in roles)
     elif pair.get("kind") == "triple":
         raw = triple_slices(pair, group, parts, old_percent, claim)
 
@@ -493,13 +651,46 @@ def list_fields(part, group, old_percent, second=None, pair=None, claim=None):
 
         def paid(roles):
             return points[roles[0]] / 100, parts[roles[0]]["stacks"]
+        if row:
+            paired = pair_paired(pair, row, stated, points, parts, claim)
+            quota_role = {"first": 0, "second": 1}.get(pair.get("quota_side"))
+            quota = impact.effective_extra(pair["quota_points"], "additive", old_percent) \
+                if quota_role is not None else 0
+            names = {(0,): "first_only", (1,): "second_only", (0, 1): "both"}
+
+            def within(roles):
+                key = names[roles]
+                usd = row[key + "_usd"]
+                return row[key + "_share"] * min(1.0, row["quota"].get(key, 0.0) / usd) if usd else 0.0
+
+            def rate_of(roles, _):
+                at = [quota if i == quota_role else points[i] for i in range(2)]
+                if len(roles) == 1:
+                    return at[roles[0]] / 100, parts[roles[0]]["stacks"]
+                return both_points(pair, at[0], at[1], claim) / 100, pair["stacks"]
     if not raw:
         return {}
-    slices = meet_condition(raw, stated, met, paid)
-    listed = sum(share for roles, share, _, stacks in slices if any(takes_out(parts[r]) for r in roles) and not stacks)
-    common = {"list_share": sum(share for _, share, _, _ in slices), "union_share": sum(s for _, s, _, _ in raw),
+    extras = {}
+    if quota_role is not None:
+        inside = sum(min(within(roles), share) for roles, share, _, _ in raw if quota_role in roles)
+        extras.update(within_quota_share=inside, quota_points=quota,
+                      quota_heading=pair.get("quota_heading", ""), quota_list_points=points[quota_role],
+                      quota_list_share=parts[quota_role]["groups"].get(group, {}).get("covered_share", 0.0))
+    charged = with_quota(raw, quota_role, within, quota, rate_of) if quota_role is not None else raw
+    slices = meet_condition(charged, stated, met, paid, paired)
+    if stated is not None and met < 1:
+        on_paired = [(share, rate) for roles, share, rate, _ in slices if roles[:1] == PAIRED]
+        rows = parts[stated].get("groups", {})
+        extras.update(paired_share=sum(share for share, _ in on_paired),
+                      paired_rate_share=sum(share * rate for share, rate in on_paired),
+                      paired_headings=next(iter(rows.values()), {}).get("paired_headings", "") if rows else "",
+                      uncertified_share=sum(share for roles, share, _, _ in raw if stated in roles) * (1 - met))
+    listed = sum(share for roles, share, _, stacks in slices
+                 if any(takes_out(parts[r]) for r in list_roles(roles)) and not stacks)
+    common = {"list_share": sum(share for roles, share, _, _ in slices if roles[:1] != PAIRED),
+              "union_share": sum(s for _, s, _, _ in raw),
               "condition_share": met, "list_slices": [(share, rate, stacks) for _, share, rate, stacks in slices],
-              "vehicles_wood_listed": listed}
+              "vehicles_wood_listed": listed, **extras}
     if pair.get("kind") == "set":
         n = len(parts)
         by_count = {k: sum(share for roles, share, _, _ in raw if len(roles) == k) for k in range(1, n + 1)}
@@ -514,6 +705,46 @@ def list_fields(part, group, old_percent, second=None, pair=None, claim=None):
                     two_lists_share=sum(shares[3:6]), all_three_share=shares[6])
     return dict(common, list_points=points[0], second_points=points[1], both_points=both,
                 first_only_share=raw[0][1], second_only_share=raw[1][1], both_share=raw[2][1])
+
+
+def condition_parts(groups, met):
+    """[{group, certified_usd, uncertified_usd, paired_usd, paired_points, paired_duty_usd, off_usd}] of the groups a
+    list taken on a stated condition reaches, when less than all of it meets the condition: the listed trade that
+    meets it, the trade that does not, and of that the part a paired heading names (paired_usd, charged
+    paired_points on the trade before any change in quantity, with any other chosen list's points on the same goods:
+    paired_duty_usd) and the part none names, which pays only what goods off every list pay (off_usd)."""
+    if met is None or met >= 1:
+        return []
+    out = []
+    for g in groups:
+        if "uncertified_share" not in g or not g["uncertified_share"]:
+            continue
+        uncertified = g["uncertified_share"] * g["imports"]
+        paired = g.get("paired_share", 0.0) * g["imports"]
+        duty = g.get("paired_rate_share", 0.0) * g["imports"]
+        out.append({"group": g["group"], "certified_usd": uncertified * met / (1 - met),
+                    "uncertified_usd": uncertified, "paired_usd": paired,
+                    "paired_points": duty / paired * 100 if paired else None, "paired_duty_usd": duty,
+                    "off_usd": max(0.0, uncertified - paired), "paired_headings": g.get("paired_headings", "")})
+    return out
+
+
+def quota_parts(groups):
+    """[{group, within_usd, quota_points, within_duty_usd, beyond_usd, list_points, beyond_duty_usd}] of the groups a
+    list's tariff-rate quota reaches: the goods of the list within the quota at the quota's points and the rest of the
+    list at its own, each on the trade before any change in quantity and alone (a good also on another chosen list
+    pays the pair's rule, which list_duty counts)."""
+    out = []
+    for g in groups:
+        if not g.get("within_quota_share"):
+            continue
+        within = g["within_quota_share"] * g["imports"]
+        beyond = max(0.0, g.get("quota_list_share", 0.0) * g["imports"] - within)
+        out.append({"group": g["group"], "quota_heading": g.get("quota_heading", ""), "within_usd": within,
+                    "quota_points": g["quota_points"], "within_duty_usd": within * g["quota_points"] / 100,
+                    "beyond_usd": beyond, "list_points": g.get("quota_list_points"),
+                    "beyond_duty_usd": beyond * (g.get("quota_list_points") or 0.0) / 100})
+    return out
 
 
 def build_groups(table, kind, points, excepted=None, cover=None, part=None, second=None, pair=None):
@@ -723,6 +954,8 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=
     lists = found or triple or pair
     if lists:
         lists["claim"] = claim
+    elif part:
+        part["claim"] = claim
     out = {"iso3": iso3, "kind": kind, "points": points, "basis": basis, "heading": heading,
            "list_part": part, "second_part": second, "list_pair": pair, "claim": claim,
            "condition_share": next((p["condition_share"] for p in taken if p.get("stated")), None),
@@ -783,6 +1016,8 @@ def analyse(store, iso3, points=None, retaliation=0.0, draws=4000, list_heading=
     else:
         out["problems"].append("US exports side not calculated: %s." % store.gap(iso3, US))
     if part and out["imports"]:
+        out["condition_parts"] = condition_parts(out["imports"]["groups"], out["condition_share"])
+        out["quota_parts"] = quota_parts(out["imports"]["groups"])
         listed = [g for g in out["imports"]["groups"] if g.get("list_share")]
         out["list_summary"] = {
             "groups": len(listed),

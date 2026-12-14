@@ -32,7 +32,12 @@ table list_set_overlap
 	/// higher, the lower, or a heading of the pair). A list given by a condition no code can show (tableau_lists
 	/// [needs_statement]) charges only the share chosen in 'Condition share' of each part it is in; the rest of the
 	/// part is on the other lists of the part only (the part whose mask lacks that list's bit, the bit found from the
-	/// heading's place in list_set: every heading is ten characters and a space) and pays their rule, or nothing.
+	/// heading's place in list_set: every heading is ten characters and a space) and pays their rule, or nothing,
+	/// except the dollars its paired heading names (paired_usd: an uncertified drone falls to 9903.08.21 or 9903.08.22,
+	/// int_condition_pairs), which pay that heading's points (the lower of two when 'Heading claimed' is "lower"): alone
+	/// on a part of the stated list only, by paired_on_part with one other list, the largest with more. A list with a
+	/// tariff-rate quota for the partner (quota_list: the UK's cars, 9903.94.01, quota 9903.94.31) charges a part's
+	/// dollars within the quota (within_quota_usd) with that list at quota_points in place of its own.
 	measure 'Duty on chosen lists (points)' =
 			VAR AsOf = [List set date]
 			VAR Picked = VALUES ( tableau_lists[heading] )
@@ -95,6 +100,41 @@ table list_set_overlap
 									SUMX ( FILTER ( Effective, list_set_rates[charged] ), [@eff] )
 										- IF ( list_set_overlap[one_of] <> "", NotClaimed, 0 )
 								)
+							VAR QuotaPoints = list_set_overlap[quota_points] + 0
+							VAR QuotaList = list_set_overlap[quota_list]
+							VAR Within = IF ( QuotaList = "", 0, list_set_overlap[within_quota_usd] + 0 )
+							VAR QuotaEffective =
+								ADDCOLUMNS (
+									Lists,
+									"@eff",
+										IF (
+											list_set_rates[heading] = QuotaList,
+											QuotaPoints,
+											IF (
+												list_set_rates[rate_kind] = "total",
+												MAX ( 0, list_set_rates[points] - Column1 ),
+												list_set_rates[points]
+											)
+										)
+								)
+							VAR QuotaOneOf = FILTER ( QuotaEffective, list_set_rates[in_one_of] )
+							VAR QuotaNotClaimed =
+								IF (
+									Claim = "lower",
+									MAXX ( QuotaOneOf, [@eff] ),
+									IF (
+										ISEMPTY ( FILTER ( QuotaOneOf, list_set_rates[heading] = Claim ) ),
+										MINX ( QuotaOneOf, [@eff] ),
+										SUMX ( FILTER ( QuotaOneOf, list_set_rates[heading] <> Claim ), [@eff] )
+									)
+								)
+							VAR WithinPoints =
+								IF (
+									list_set_overlap[on_part] = "not settled",
+									MAXX ( QuotaEffective, [@eff] ),
+									SUMX ( FILTER ( QuotaEffective, list_set_rates[charged] ), [@eff] )
+										- IF ( list_set_overlap[one_of] <> "", QuotaNotClaimed, 0 )
+								)
 							VAR Met = IF ( StatedBit > 0 && MOD ( INT ( Part / StatedBit ), 2 ) = 1, Share, 1 )
 							VAR Rest = Part - IF ( Met < 1, StatedBit, 0 )
 							VAR RestLists =
@@ -141,8 +181,30 @@ table list_set_overlap
 										)
 									)
 								)
+							VAR PairedUsd = IF ( Met < 1, list_set_overlap[paired_usd] + 0, 0 )
+							VAR Mine =
+								IF (
+									Claim = "lower" && NOT ISBLANK ( list_set_overlap[paired_points_lower] ),
+									list_set_overlap[paired_points_lower],
+									list_set_overlap[paired_points] + 0
+								)
+							VAR Others = FILTER ( Effective, list_set_rates[heading] <> StatedHeading )
+							VAR OtherMax = MAXX ( Others, [@eff] )
+							VAR PairedPaid =
+								SWITCH (
+									TRUE (),
+									ISEMPTY ( Others ), Mine,
+									COUNTROWS ( Others ) > 1, MAX ( Mine, OtherMax ),
+									list_set_overlap[paired_on_part] = "paired only", Mine,
+									list_set_overlap[paired_on_part] = "other only", OtherMax,
+									list_set_overlap[paired_on_part] = "one of the two",
+										IF ( Claim = "lower", MIN ( Mine, OtherMax ), MAX ( Mine, OtherMax ) ),
+									list_set_overlap[paired_on_part] IN { "both add", "cap, then add" }, Mine + OtherMax,
+									MAX ( Mine, OtherMax )
+								)
 							RETURN
-								list_set_overlap[part_usd] * ( Met * Points + ( 1 - Met ) * RestPoints )
+								Met * ( ( list_set_overlap[part_usd] - Within ) * Points + Within * WithinPoints )
+									+ ( 1 - Met ) * ( ( list_set_overlap[part_usd] - PairedUsd ) * RestPoints + PairedUsd * PairedPaid )
 						),
 						Dollars
 					)
@@ -250,6 +312,56 @@ table list_set_overlap
 		summarizeBy: none
 		sourceColumn: part_points
 
+	/// The heading of the set given by a condition no code can show, blank where none is.
+	column stated_heading
+		dataType: string
+		summarizeBy: none
+		sourceColumn: stated_heading
+
+	/// Of part_usd, on a part with the stated list, the dollars its paired heading names.
+	column paired_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: paired_usd
+
+	column paired_points
+		dataType: double
+		summarizeBy: none
+		sourceColumn: paired_points
+
+	column paired_points_lower
+		dataType: double
+		summarizeBy: none
+		sourceColumn: paired_points_lower
+
+	/// The paired heading's rule on the part: 'one only' on the stated list alone, else its rule with the one other
+	/// list of the part (int_condition_pair_rules).
+	column paired_on_part
+		dataType: string
+		summarizeBy: none
+		sourceColumn: paired_on_part
+
+	column quota_heading
+		dataType: string
+		summarizeBy: none
+		sourceColumn: quota_heading
+
+	column quota_list
+		dataType: string
+		summarizeBy: none
+		sourceColumn: quota_list
+
+	column quota_points
+		dataType: double
+		summarizeBy: none
+		sourceColumn: quota_points
+
+	/// Of part_usd, on a part with the quota's list, the dollars within the quota.
+	column within_quota_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: within_quota_usd
+
 	partition list_set_overlap = m
 		mode: import
 		source =
@@ -257,6 +369,6 @@ table list_set_overlap
 				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "history\list_set_overlap.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
 				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "LIST_SET_OVERLAP", Kind = "Table"]}[Data], Text.Lower),
 				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
-				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"list_set", type text}, {"lists", Int64.Type}, {"partner", type text}, {"year", Int64.Type}, {"product_group", type text}, {"mask", Int64.Type}, {"part", type text}, {"part_lists", Int64.Type}, {"imports_usd", type number}, {"union_usd", type number}, {"part_usd", type number}, {"part_share", type number}, {"codes", Int64.Type}, {"on_part", type text}, {"charged_headings", type text}, {"one_of", type text}, {"cap_heading", type text}, {"part_points", type number}}, "en-US")
+				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"list_set", type text}, {"lists", Int64.Type}, {"partner", type text}, {"year", Int64.Type}, {"product_group", type text}, {"mask", Int64.Type}, {"part", type text}, {"part_lists", Int64.Type}, {"imports_usd", type number}, {"union_usd", type number}, {"part_usd", type number}, {"part_share", type number}, {"codes", Int64.Type}, {"on_part", type text}, {"charged_headings", type text}, {"one_of", type text}, {"cap_heading", type text}, {"part_points", type number}, {"stated_heading", type text}, {"paired_usd", type number}, {"paired_points", type number}, {"paired_points_lower", type number}, {"paired_on_part", type text}, {"quota_heading", type text}, {"quota_list", type text}, {"quota_points", type number}, {"within_quota_usd", type number}}, "en-US")
 				in
 				    Typed
