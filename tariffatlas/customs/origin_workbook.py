@@ -22,7 +22,14 @@ blue type):
                                    item" under a Party-specific item, COUNTIF(the item's lines, code) = 0
                         passes     IF(originating, 1, IF(excepted, 0, IF(allowed, 1, shift)))
                     then the value that fails, de minimis (no more than the limit, no failing material
-                    Annex 4-A excludes, not a textile good), the rule's regional value content
+                    Annex 4-A excludes), or for a textile good de minimis by weight (Article 4.12.4 sends
+                    it to Articles 6.1.2 and 6.1.3), switched on by Textile_good:
+                        weight that fails  = SUM of the failing materials' weights
+                        weight saves       = IF(AND(Textile_good=1, every failing material weighed,
+                                                weight that fails <= 10% x Component_weight,
+                                                elastomeric weight that fails <= 7% x Component_weight), 1, 0)
+                        De minimis saves   = IF(Textile_good=1, weight saves, the value test)
+                    the weights, the component's weight and the two percentages are named inputs; the rule's regional value content
                     thresholds where the way asks for them (not needed when VNM is within the limit,
                     Article 4.12.3), and whether the way is met.
     Items           the US lines Section C of Annex 4-B gives each Party-specific item the check uses, and
@@ -38,7 +45,9 @@ blue type):
                     and a cell says whether the way sheets apply that rule, so a reviewer who types another
                     code sees when they no longer fit.
     Sources         the rule's words, Section A(a) and (c) of the annex when an item's rule applies, the
-                    item's row of Section C, Articles 4.11 and 4.12, and the Annex 4-A exclusions found.
+                    item's row of Section C (or, for the three items Section C leaves out, the passage of
+                    General Note 11 that gives their lines), Articles 4.11 and 4.12, Articles 6.1.2 and 6.1.3
+                    for a textile good, and the Annex 4-A exclusions found.
 
 What the formulas cannot decide stays an input the app filled in, and says so: whether Annex 4-A excludes
 a material, whether a condition of the rule no code can settle holds, and a way whose words the program
@@ -51,6 +60,8 @@ from openpyxl.workbook.defined_name import DefinedName
 from ..sources import usmca
 from . import tariff_shift
 from .workbook import BOLD, INPUT_LEGEND, MONEY, PERCENT, PLAIN, TITLE, _input, _name, _save, _text
+
+KG = "0.000##"
 
 CHECK = "Origin check"
 ITEMS = "Items"
@@ -185,13 +196,36 @@ def origin_workbook(store, result):
         _name(book, name, check, cell.coordinate)
         row += 1
     textile = _formula(_row(check, row, "Textile or apparel good (1 or 0)",
-                            "chapters 50 to 63: de minimis by weight (Article 4.12.4), not applied here"),
-                       '=IF(AND(LEFT(Good_code,2)>="50",LEFT(Good_code,2)<="63"),1,0)')
+                            "chapters 50 to 63 and heading 96.19: de minimis by weight (Article 4.12.4, Articles "
+                            "6.1.2 and 6.1.3), in place of the value test"),
+                       '=IF(OR(AND(LEFT(Good_code,2)>="50",LEFT(Good_code,2)<="63"),LEFT(Good_code,4)="9619"),1,0)')
     _name(book, "Textile_good", check, textile.coordinate)
+
+    # De minimis by weight, beside the inputs above: used only when Textile_good is 1.
+    check.column_dimensions["E"].width = 44
+    check.column_dimensions["F"].width = 14
+    check.column_dimensions["G"].width = 60
+    check["E3"] = "De minimis by weight (textile and apparel goods)"
+    check["E3"].font = BOLD
+    paragraph = shift.textile_paragraph
+    weights = [
+        ("Component_weight", "Weight of the %s, kg" % ("good" if paragraph == 2 else "component that determines "
+                                                        "classification"),
+         shift.weight or 0, KG, "Article 6.1.%d; 0: not given, then de minimis cannot save a failing material" % paragraph),
+        ("Weight_de_minimis_percent", "De minimis by weight", tariff_shift.WEIGHT_DE_MINIMIS / 100, PERCENT,
+         "of that weight: the failing materials may weigh no more"),
+        ("Elastomeric_limit_percent", "Of which elastomeric content at most", tariff_shift.ELASTOMERIC_LIMIT / 100,
+         PERCENT, "of that weight"),
+    ]
+    for offset, (name, label, value, number_format, note) in enumerate(weights):
+        check.cell(4 + offset, 5, label).font = PLAIN
+        cell = _input(check.cell(4 + offset, 6), value, number_format)
+        _text(check.cell(4 + offset, 7), note).font = PLAIN
+        _name(book, name, check, cell.coordinate)
 
     header = ("Material", "Code (digits)", "Value, US dollars", "Originates in (CA, MX, US)",
               "Counted as originating", "Non-originating value", "Originating value", "Annex 4-A excludes (1 or 0)",
-              "Annex 4-A's words")
+              "Annex 4-A's words", "Weight, kg (textile goods)", "Elastomeric (1 or 0)")
     row = FIRST_MATERIAL_ROW - 1
     for col, text in enumerate(header, 1):
         check.cell(row, col, text).font = BOLD
@@ -209,6 +243,8 @@ def origin_workbook(store, result):
         _input(check.cell(r, 8), 1 if excluded else 0)
         _text(check.cell(r, 9), " ".join("Annex 4-A %s: %s" % (letter, quote) for letter, quote in excluded)
               or "not excluded").font = PLAIN
+        _input(check.cell(r, 10), m.weight, KG)
+        _input(check.cell(r, 11), 1 if m.elastomeric else 0)
     last = first + max(len(materials), 1) - 1
     row = last + 2
     totals = [
@@ -354,9 +390,10 @@ def _concordance_sheet(book, sheet, store):
 def _items_sheet(book, sheet, store, wanted):
     """One block per item: its US lines in column C, each block a named range Item_<digits and letters>."""
     for col, text in enumerate(("Tariff item", "Description (Section C)", "US line (digits)", "As printed",
-                                "Still in the stored schedule"), 1):
+                                "Still in the stored schedule", "Where the lines come from"), 1):
         sheet.cell(1, col, text).font = BOLD
     sheet.column_dimensions["B"].width = 60
+    sheet.column_dimensions["F"].width = 60
     names, row = {}, 2
     for item in wanted:
         found = store.book.origin_items(item=item)
@@ -369,6 +406,7 @@ def _items_sheet(book, sheet, store, wanted):
             if row == start:
                 _text(sheet.cell(row, 2), entry.description).font = PLAIN
                 sheet.cell(row, 2).alignment = Alignment(wrap_text=True)
+                _text(sheet.cell(row, 6), entry.lines_from).font = PLAIN
             _text(sheet.cell(row, 3), line.line).font = PLAIN
             _text(sheet.cell(row, 4), line.printed + (" (ex.: part of the line)" if line.partial else "")).font = PLAIN
             _text(sheet.cell(row, 5), "yes" if line.in_schedule else "no: renumbered, see the rows below").font = PLAIN
@@ -385,7 +423,9 @@ def _items_sheet(book, sheet, store, wanted):
         row += 1
     note = sheet.cell(row + 1, 1, "Annex 4-B, Section C (Revised Tariff Items, HS 2012): the US lines each Party-specific "
                                   "tariff item stands for, and below a line no longer in the schedule the lines of "
-                                  "today the USITC change records renumbered it to (the Concordance sheet).")
+                                  "today the USITC change records renumbered it to (the Concordance sheet). Three items "
+                                  "the rules name are not in the table (8483.50.aa, 8529.90.cc, 8702.90.bb); their lines "
+                                  "are those HTSUS General Note 11 prints, quoted on the Sources sheet.")
     note.font = PLAIN
     return names
 
@@ -434,7 +474,8 @@ def _way_sheet(book, sheet, prefix, rule, result, materials, first, shift, item_
 
     header = ("Material", "Code", "Non-originating value", "Counted as originating", "Excepted by the rule",
               "Allowed by the rule", "Changes classification", "Passes", "Value that fails", "Annex 4-A excludes",
-              "Fails and excluded", "The app's reading")
+              "Fails and excluded", "The app's reading", "Weight that fails, kg", "Elastomeric weight that fails, kg",
+              "Fails without a weight")
     row += 1
     for col, text in enumerate(header, 1):
         sheet.cell(row, col, text).font = BOLD
@@ -460,6 +501,10 @@ def _way_sheet(book, sheet, prefix, rule, result, materials, first, shift, item_
         if reading is None and alternative.parsed:
             reading = tariff_shift.check_material(alternative, rule, shift.good, m, lines, good_item)
         _text(sheet.cell(r, 12), reading.reason if reading else "").font = PLAIN
+        weight = "'%s'!J%d" % (CHECK, source)
+        _formula(sheet.cell(r, 13), "=IF(H%d=1,0,%s)" % (r, weight), KG)
+        _formula(sheet.cell(r, 14), "=IF(AND(H%d=0,'%s'!K%d=1),%s,0)" % (r, CHECK, source, weight), KG)
+        _formula(sheet.cell(r, 15), "=IF(AND(H%d=0,NOT(ISNUMBER(%s))),1,0)" % (r, weight))
     bottom = top + max(len(materials), 1) - 1
     row = bottom + 2
     failing = named("Failing value", row, "=SUM(I%d:I%d)+Unlisted_non_originating" % (top, bottom), MONEY,
@@ -468,9 +513,27 @@ def _way_sheet(book, sheet, prefix, rule, result, materials, first, shift, item_
     excluded = named("Failing and excluded", row, "=SUM(K%d:K%d)" % (top, bottom),
                      note="failing materials Annex 4-A keeps de minimis from saving")
     row += 1
+    failing_weight = named("Failing weight", row, "=SUM(M%d:M%d)" % (top, bottom), KG,
+                           note="kg of the materials that do not make the change (textile goods)")
+    row += 1
+    elastic_weight = named("Failing elastomeric weight", row, "=SUM(N%d:N%d)" % (top, bottom), KG,
+                           note="kg of those materials marked elastomeric")
+    row += 1
+    unweighed = named("Failing without a weight", row, "=SUM(O%d:O%d)" % (top, bottom),
+                      note="failing materials given no weight: then they cannot be weighed")
+    row += 1
+    weight_saves = named("Weight de minimis saves", row,
+                         "=IF(AND(Textile_good=1,Unlisted_non_originating=0,Component_weight>0,%s=0,"
+                         "ROUND(%s,9)<=ROUND(Weight_de_minimis_percent*Component_weight,9),"
+                         "ROUND(%s,9)<=ROUND(Elastomeric_limit_percent*Component_weight,9)),1,0)"
+                         % (unweighed, failing_weight, elastic_weight),
+                         note="Articles 6.1.2 and 6.1.3: no more than 10% of the weight, of which elastomeric "
+                              "content no more than 7% (the Sources sheet quotes them)")
+    row += 1
     de_minimis = named("De minimis saves", row,
-                       "=IF(AND(Textile_good=0,OR(Unlisted_non_originating=0,Annex_4A_names_good=0),%s=0,%s<=De_minimis_limit),1,0)"
-                       % (excluded, failing), note="Article 4.12.1")
+                       "=IF(Textile_good=1,%s,IF(AND(OR(Unlisted_non_originating=0,Annex_4A_names_good=0),%s=0,"
+                       "%s<=De_minimis_limit),1,0))" % (weight_saves, excluded, failing),
+                       note="Article 4.12.1 by value; a textile good by weight instead (Article 4.12.4)")
     row += 1
     shift_met = named("Shift met", row, "=IF(OR(%s=0,%s=1),1,0)" % (failing, de_minimis),
                       note="every material makes the change, or de minimis forgives those that do not")
@@ -524,6 +587,12 @@ def _sources_sheet(sheet, store, shift, materials):
                        store.book.origin_item_lines(shift.item.item) if who == party]
             rows.append(("Section C, %s, %s lines" % (shift.item.printed, label), ", ".join(printed)))
         rows.append(("Section C, %s, description" % shift.item.printed, shift.item.description))
+    for item in shift.named:
+        if item.source is not None:
+            rows.append(("%s, US lines (%s)" % (item.printed, item.source.lines_source), item.source.lines_quote))
+            rows.append(("  named in Chapter 4", item.source.mentioned_in))
+            rows.append(("  description (%s)" % item.source.description_source, item.description))
+            rows.append(("  note", item.source.note))
     for item, step in shift.paths:
         rows.append(("Renumbering of %s" % tariff_shift.dotted(step.section_c_line), step.path))
         rows.append(("  change records' entries", step.entries))
@@ -539,6 +608,12 @@ def _sources_sheet(sheet, store, shift, materials):
                                        ("4.12", 1, "Article 4.12.1 (De Minimis)"),
                                        ("4.12", 3, "Article 4.12.3"), ("4.12", 4, "Article 4.12.4")):
             rows.append((label, usmca.article_paragraph(articles, article, number)))
+    chapter6 = getattr(store, "usmca_chapter6", "")
+    if chapter6 and shift.textile:
+        for number in (2, 3):
+            rows.append(("Article 6.1.%d (De Minimis, Chapter 6)%s" % (number, ": applies to this good"
+                                                                       if number == shift.textile_paragraph else ""),
+                         usmca.chapter6_paragraph(chapter6, number)))
     for m in materials:
         for letter, quote in store.book.de_minimis_exceptions(m.code, shift.good):
             rows.append(("Annex 4-A %s, for %s" % (letter, m.label), quote))
@@ -546,6 +621,8 @@ def _sources_sheet(sheet, store, shift, materials):
                                                      citation.get("url", usmca.PDF_URL), citation.get("retrieved", ""))))
     rows.append(("Section C as stored", "data/usmca/annex_4b_section_c.txt (the pages of the table in pypdf's layout "
                                         "mode); Articles 4.11 and 4.12 in data/usmca/articles_4_11_4_12.txt"))
+    if shift.textile:
+        rows.append(("Chapter 6 as stored", "data/usmca/chapter6_article_6_1.txt, from %s" % usmca.CHAPTER_6_URL))
     for index, (label, words) in enumerate(rows, 3):
         sheet.cell(index, 1, label).font = BOLD if not label.startswith("  ") else PLAIN
         cell = _text(sheet.cell(index, 2), words)

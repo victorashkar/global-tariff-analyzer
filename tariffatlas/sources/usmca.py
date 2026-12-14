@@ -592,3 +592,86 @@ def article_paragraph(text, article, number):
     body = body[:following.start() + 1] if following else body
     match = re.search(r"(?ms)^%d\. (.*?)(?=^\d+\. |\Z)" % number, body)
     return re.sub(r"\s+", " ", match.group(1)).strip()
+
+
+# -- The three items the rules name that Section C leaves out, from the US text of the rules --------------------------
+
+# The rules of Section B name 118 Party-specific tariff items; the table of Section C gives 115 of them their lines and
+# leaves out 8483.50.aa, 8529.90.cc and 8702.90.bb. The agreement's own text says what 8529.90.cc covers (Note 3 to
+# Chapter 85) but prints no line for any of the three. The United States wrote the same rules into its tariff schedule
+# as General Note 11 of the HTSUS, with each Party-specific item replaced by the US 8-digit lines it stands for; three
+# passages of that note give the US lines of the three items. `general_note_11_excerpt` keeps those passages word for
+# word (and the edition they were read from), and warehouse/seeds/section_c_supplement.csv quotes them line by line.
+GENERAL_NOTE_11_URL = "https://hts.usitc.gov/reststop/file?release=currentRelease&filename=General%20Notes"
+GENERAL_NOTE_11_PASSAGES = (
+    # (label, the words the passage starts with, the words it ends with)
+    ("Chapter 40, subdivision 6(A) (for 8702.90.bb)",
+     "6. (A) A change to tubes, pipes, or hoses of subheading 4009.12,", "except from headings 4010 through 4017;"),
+    ("Chapter 84, subdivision 178 (for 8483.50.aa)",
+     "178. A change to subheading 8462.10 from any other heading,", "8483.50.40, 8483.50.60 or 8483.50.90."),
+    ("Chapter 85, Chapter Rule 3 (for 8529.90.cc)",
+     "Chapter Rule 3: Tariff items 8529.90.83,", "(e) Audio detection and amplification systems."),
+)
+EDITION = re.compile(r"Harmonized Tariff Schedule of the United States (Revision \d+ \(\d{4}\)|\(\d{4}\)[^\n]*)")
+
+
+def general_note_11_excerpt(text):
+    """The edition line and the three passages of General Note 11 (the text of the HTSUS General Notes PDF, page
+    after page), each as one paragraph under its label. ValueError when a passage is not found, so a changed note is
+    not stored in part."""
+    flat = re.sub(r"\s+", " ", text)
+    edition = EDITION.search(text)
+    out = ["HTSUS General Note 11 (United States-Mexico-Canada Agreement), %s"
+           % ("Harmonized Tariff Schedule of the United States " + edition.group(1) if edition else "edition not printed")]
+    for label, start, end in GENERAL_NOTE_11_PASSAGES:
+        at = flat.find(start)
+        stop = flat.find(end, at)
+        if at < 0 or stop < 0:
+            raise ValueError("General Note 11: the passage %r was not found" % label)
+        out.append("%s:\n%s" % (label, flat[at:stop + len(end)].strip()))
+    return "\n\n".join(out) + "\n"
+
+
+def general_note_11_passage(text, label_start):
+    """The words of the stored passage whose label starts with label_start ("Chapter 84")."""
+    match = re.search(r"(?m)^%s[^\n]*:\n(.*)$" % re.escape(label_start), text)
+    return match.group(1).strip()
+
+
+# -- Chapter 6, Article 6.1: de minimis by weight for textile and apparel goods ----------------------------------------
+
+# Article 4.12.4 sends a textile or apparel good to Articles 6.1.2 and 6.1.3 in place of de minimis by value: the
+# non-originating materials (chapters 50 to 60 and heading 96.19), or the fibers and yarns of the component that
+# determines classification (chapters 61 to 63), that do not make the change may weigh no more than 10 percent of the
+# good or of that component, and their elastomeric content no more than 7 percent. `chapter6_excerpt` keeps Article 6.1
+# up to "Treatment of Sets", one paragraph a line, with the spaces pypdf puts inside words taken out.
+CHAPTER_6_URL = "https://ustr.gov/sites/default/files/files/agreements/FTA/USMCA/Text/06%20Textiles%20and%20Apparel.pdf"
+
+
+def chapter6_excerpt(text):
+    """Paragraphs 1 to 3 of Article 6.1 of the Chapter 6 PDF's text, with their headings, one paragraph per block."""
+    start = text.index("Article 6.1:")
+    end = text.index("Treatment of Sets", start)
+    paragraphs, current = [], []
+    for line in text[start:end].splitlines():
+        line = re.sub(r"\s+", " ", line).strip()
+        if re.fullmatch(r"6-\d+", line):
+            continue
+        starts = re.match(r"^(\d+\.|Application of|De Minimis$)", line)
+        if (not line or starts) and current:
+            paragraphs.append(" ".join(current))
+            current = []
+        if line:
+            current.append(line)
+    if current:
+        paragraphs.append(" ".join(current))
+    out = "\n\n".join(paragraphs)
+    for split, whole in (("non- originating", "non-originating"), ("Annex 4- B", "Annex 4-B"), (" ,", ",")):
+        out = out.replace(split, whole)
+    return re.sub(r" {2,}", " ", out) + "\n"
+
+
+def chapter6_paragraph(text, number):
+    """The words of paragraph `number` of Article 6.1 in the stored excerpt."""
+    match = re.search(r"(?ms)^%d\. (.*?)(?=\n\n|\Z)" % number, text)
+    return re.sub(r"\s+", " ", match.group(1)).strip()

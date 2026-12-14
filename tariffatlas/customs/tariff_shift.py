@@ -9,8 +9,13 @@ way the rule offers (its alternatives, joined by "or"):
    passes even if it does not.
 2. Materials that fail may be ignored under de minimis (Article 4.12.1) when together they are worth no
    more than 10 percent of the good's transaction value (adjusted to leave out international shipping)
-   or of its total cost, unless Annex 4-A excludes them. Goods of chapters 50 to 63 use a rule by weight
-   instead (Article 4.12.4, Chapter 6), which is not applied here.
+   or of its total cost, unless Annex 4-A excludes them. A textile or apparel good (chapters 50 to 63 and
+   heading 96.19) is counted by weight instead (Article 4.12.4, which sends it to Articles 6.1.2 and 6.1.3
+   of Chapter 6): the materials that fail may weigh no more than 10 percent of the good (chapters 50 to 60,
+   heading 96.19) or of the component that determines its classification (chapters 61 to 63), "of which
+   the total weight of elastomeric content may not exceed 7 percent". Each failing material needs its
+   weight; one marked elastomeric (or of 5402.44 or 5404.11, the schedule's elastomeric yarns) counts
+   whole as elastomeric content.
 3. If the alternative also asks for regional value content, the good must score at least the rule's
    thresholds by one of the two methods (regional_value.qualify). Under Article 4.12.3 a good whose
    non-originating materials are all worth 10 percent or less need not meet it.
@@ -23,7 +28,9 @@ Party-specific tariff items. Some rules are printed for a tariff item with lette
 Section C of the annex lists the 8-digit lines of each Party's schedule each one stands for (for the
 United States, 8427.10.aa is 8427.10.40). When the good's US line is one of them, the item's rule is the
 good's rule, in place of its subheading's (Section A(c)). A material checked against an item named in a
-rule ("except from tariff item 7321.90.aa") is matched on those US lines; a material given with 6 digits
+rule ("except from tariff item 7321.90.aa") is matched on those US lines;
+the rules name three items the table leaves out (8483.50.aa, 8529.90.cc, 8702.90.bb), whose US lines are read from
+HTSUS General Note 11 instead (warehouse/seeds/section_c_supplement.csv) and matched the same way; a material given with 6 digits
 only is matched on the whole subheading, which is stricter, and the result says so. A change "from any
 other tariff item" asks that the material's line is not one of the good's item.
 
@@ -48,7 +55,12 @@ PARTIES = {"CA": "Canada", "MX": "Mexico", "US": "the United States"}
 PARTY_WORDS = {"ca": "CA", "canada": "CA", "mx": "MX", "mexico": "MX", "us": "US", "usa": "US",
                "united states": "US"}
 TEXTILE_CHAPTERS = ("50", "63")
+TEXTILE_HEADINGS = ("9619",)    # sanitary towels, tampons, napkins and the like: Article 6.1.2 names it
+WEIGHT_DE_MINIMIS = 10.0        # percent of the weight of the good or component, Articles 6.1.2 and 6.1.3
+ELASTOMERIC_LIMIT = 7.0         # percent of the same weight, for the elastomeric content of those materials
+ELASTOMERIC_CODES = ("540244", "540411")    # the schedule's own "Elastomeric" yarn and monofilament
 UNLISTED = "materials without a code"
+WEIGHT = re.compile(r"^(\d+(?:\.\d+)?)\s*(kg|g)$", re.IGNORECASE)
 
 
 class ShiftError(ValueError):
@@ -61,6 +73,14 @@ class Material:
     value: float
     name: str = ""
     party: str = ""             # CA, MX or US: originating in that Party (Article 4.11); '' if not
+    weight: float = None        # kg, for de minimis by weight (textile goods); None when not given
+    marked_elastomeric: bool = False
+
+    @property
+    def elastomeric(self):
+        """Counted as elastomeric content (Articles 6.1.2 and 6.1.3): marked so, or of the schedule's elastomeric
+        yarn (5402.44) or monofilament (5404.11)."""
+        return self.marked_elastomeric or self.code.startswith(ELASTOMERIC_CODES)
 
     @property
     def label(self):
@@ -118,6 +138,16 @@ class Assessment:
     paths: list = field(default_factory=list)          # [(item, tariff_book.Successor)]: the good's line of today
                                                        # reached from a Section C line through the change records
     displaced: list = field(default_factory=list)      # [OriginRule] of the code's subheading an item's rule displaces
+    named: list = field(default_factory=list)          # [PartyItem] the applied rules' words name, with their lines
+    weight: float = None        # kg of the good or of the component that determines classification (textile goods)
+
+    @property
+    def textile(self):
+        return is_textile(self.good)
+
+    @property
+    def textile_paragraph(self):
+        return textile_paragraph(self.good)
 
     @property
     def renumbered(self):
@@ -179,10 +209,22 @@ def read_code(text, what):
     return code
 
 
+def is_textile(good):
+    """A textile or apparel good of Article 4.12.4: chapters 50 to 63, or heading 96.19."""
+    return TEXTILE_CHAPTERS[0] <= good[:2] <= TEXTILE_CHAPTERS[1] or good[:4] in TEXTILE_HEADINGS
+
+
+def textile_paragraph(good):
+    """The paragraph of Article 6.1 that counts a textile good's de minimis: 2 (the weight of the good, chapters 50
+    to 60 and heading 96.19) or 3 (the weight of the component that determines classification, chapters 61 to 63)."""
+    return 3 if "61" <= good[:2] <= "63" else 2
+
+
 def read_materials(text):
     """[Material] from lines "code, value", "code, value, name" or "code, value, name, party", where a last field
-    CA, MX or US (or Canada, Mexico, United States) marks a material originating in that Party. ShiftError names
-    the first bad line."""
+    CA, MX or US (or Canada, Mexico, United States) marks a material originating in that Party. For a textile good,
+    a field "0.016 kg" (or "16 g") gives the material's weight and a field "elastomeric" marks it as elastomeric
+    content; those fields may come in any order after the name. ShiftError names the first bad line."""
     out = []
     for number, line in enumerate((text or "").splitlines(), 1):
         if not line.strip():
@@ -197,11 +239,21 @@ def read_materials(text):
             raise ShiftError("Material line %d: the value %r is not a number." % (number, parts[1]))
         if not 0 <= value < 1e12:
             raise ShiftError("Material line %d: the value must be zero or more." % number)
-        name, party = (parts[2] if len(parts) > 2 else ""), ""
-        tail = re.match(r"^(?:(.*?),\s*)?([A-Za-z ]+)$", name)
-        if tail and tail.group(2).strip().lower() in PARTY_WORDS:
-            name, party = (tail.group(1) or "").strip(), PARTY_WORDS[tail.group(2).strip().lower()]
-        out.append(Material(code, value, name, party))
+        fields = [f.strip() for f in parts[2].split(",")] if len(parts) > 2 else []
+        party, weight, elastomeric = "", None, False
+        while fields:
+            last = fields[-1]
+            measured = WEIGHT.match(last)
+            if last.lower() in PARTY_WORDS and not party:
+                party = PARTY_WORDS[last.lower()]
+            elif last.lower() == "elastomeric":
+                elastomeric = True
+            elif measured and weight is None:
+                weight = float(measured.group(1)) / (1000 if measured.group(2).lower() == "g" else 1)
+            else:
+                break
+            fields.pop()
+        out.append(Material(code, value, ", ".join(fields), party, weight, elastomeric))
     return out
 
 
@@ -211,9 +263,14 @@ def _item_note(code, low, item_lines):
     if item_match_is_exact(code, low, item_lines):
         origin = getattr(item_lines, "origin", None)
         found = origin(low, code[:8]) if origin else None
+        entry = item_lines.item(low) if hasattr(item_lines, "item") else None
+        printed_in = "Section C's" if entry is None or entry.source is None else "General Note 11's"
         if found:
-            return (" (a Party-specific tariff item: %s is one of its US lines, Section C's %s as renumbered: %s)"
-                    % (dotted(code[:8]), dotted(found.section_c_line), found.path))
+            return (" (a Party-specific tariff item: %s is one of its US lines, %s %s as renumbered: %s)"
+                    % (dotted(code[:8]), printed_in, dotted(found.section_c_line), found.path))
+        if entry is not None and entry.source is not None:
+            return (" (a Party-specific tariff item Section C leaves out: %s is one of its US lines in %s)"
+                    % (dotted(code[:8]), entry.source.lines_source))
         return " (a Party-specific tariff item: %s is one of its US lines in Section C)" % dotted(code[:8])
     return " (a Party-specific tariff item; the whole subheading is taken, which is stricter than the item)"
 
@@ -257,8 +314,10 @@ def check_material(alternative, rule, good, material, item_lines=None, good_item
     return MaterialCheck(material, True, "%s is another %s than %s" % (dotted(m[:size]), shift, dotted(good[:size])))
 
 
-def assess_alternative(book, rule, alternative, good, materials, unlisted, costs, item_lines=None, good_item=None):
-    """AlternativeResult of one way to meet the rule. costs: regional_value.Costs of the good."""
+def assess_alternative(book, rule, alternative, good, materials, unlisted, costs, item_lines=None, good_item=None,
+                       weight=None):
+    """AlternativeResult of one way to meet the rule. costs: regional_value.Costs of the good; weight: kg of the good
+    or of the component that determines its classification, for de minimis by weight (textile goods)."""
     if not alternative.parsed:
         return AlternativeResult(alternative, "unread", [], [
             "The program could not turn the words of this way into a test; read it by hand."])
@@ -281,7 +340,7 @@ def assess_alternative(book, rule, alternative, good, materials, unlisted, costs
         return result
     shift_met = not failing_value
     if not shift_met:
-        shift_met = _de_minimis(book, good, failing, unlisted, failing_value, limit, costs, lines)
+        shift_met = _de_minimis(book, good, failing, unlisted, failing_value, limit, costs, lines, weight)
         if shift_met:
             for c in failing:
                 c.saved = True
@@ -311,12 +370,10 @@ def assess_alternative(book, rule, alternative, good, materials, unlisted, costs
     return result
 
 
-def _de_minimis(book, good, failing, unlisted, failing_value, limit, costs, lines):
+def _de_minimis(book, good, failing, unlisted, failing_value, limit, costs, lines, weight=None):
     """Can de minimis ignore the materials that fail? Adds the reasoning to lines."""
-    if TEXTILE_CHAPTERS[0] <= good[:2] <= TEXTILE_CHAPTERS[1]:
-        lines.append("De minimis: for a textile or apparel good it is counted by weight (Article 4.12.4 and "
-                     "Chapter 6), which is not applied here.")
-        return False
+    if is_textile(good):
+        return _weight_de_minimis(book, good, failing, unlisted, lines, weight)
     for c in failing:
         c.excluded = book.de_minimis_exceptions(c.material.code, good)
     excluded = [c for c in failing if c.excluded]
@@ -342,6 +399,72 @@ def _de_minimis(book, good, failing, unlisted, failing_value, limit, costs, line
     return False
 
 
+def article_6_1_words(book, good):
+    """(paragraph number, the paragraph's 10 percent words, its elastomeric words) of Article 6.1 for the good, quoted
+    from the stored Chapter 6 text the store gives the book (book.chapter6); ('', '') when none is stored."""
+    number = textile_paragraph(good)
+    text = getattr(book, "chapter6", "")
+    if not text:
+        return number, "", ""
+    from ..sources.usmca import chapter6_paragraph
+    words = chapter6_paragraph(text, number)
+    weight = re.search(r"if the total weight of all those .*? is not more than 10 percent of the total weight of "
+                       r"(?:the good|that component)", words)
+    elastomeric = re.search(r"of which the total weight of elastomeric content may not exceed 7 percent\s+of the total "
+                            r"weight of the (?:good|component)", words)
+    return number, weight.group(0) if weight else "", re.sub(r"\s+", " ", elastomeric.group(0)) if elastomeric else ""
+
+
+def _weight_de_minimis(book, good, failing, unlisted, lines, weight):
+    """De minimis by weight for a textile or apparel good (Article 4.12.4, Articles 6.1.2 and 6.1.3): the materials
+    that fail may weigh no more than 10 percent of the good or of the component, and their elastomeric content no more
+    than 7 percent. Adds the reasoning, quoting the article, to lines."""
+    number, ten, seven = article_6_1_words(book, good)
+    article = "Article 6.1.%d" % number
+    whole = "the good" if number == 2 else "the component that determines its classification"
+    lead = "De minimis by weight (Article 4.12.4 sends a textile or apparel good to %s)" % article
+    if not weight:
+        lines.append("%s: give the weight of %s and of each material that does not make the change; without them "
+                     "de minimis cannot be applied. %s: “%s”." % (lead, whole, article, ten))
+        return False
+    if unlisted:
+        lines.append("%s cannot save the materials without a code: they cannot be shown to make the change, nor "
+                     "weighed. %s: “%s”." % (lead, article, ten))
+        return False
+    unweighed = [c for c in failing if c.material.weight is None]
+    if unweighed:
+        lines.append("%s: no weight was given for %s, so the materials that do not make the change cannot be weighed. "
+                     "%s: “%s”." % (lead, ", ".join(c.material.label for c in unweighed), article, ten))
+        return False
+    total = sum(c.material.weight for c in failing)
+    elastic = [c for c in failing if c.material.elastomeric]
+    elastic_weight = sum(c.material.weight for c in elastic)
+    share, elastic_share = 100 * total / weight, 100 * elastic_weight / weight
+    if elastic and round(elastic_share, 9) > ELASTOMERIC_LIMIT:
+        lines.append("%s cannot save %s: the elastomeric content weighs %s kg, %.2f%% of the %s kg of %s, and %s says "
+                     "“%s” (%g%% is %s kg)." % (lead, ", ".join(c.material.label for c in elastic), kilos(elastic_weight),
+                                               elastic_share, kilos(weight), whole, article, seven, ELASTOMERIC_LIMIT,
+                                               kilos(weight * ELASTOMERIC_LIMIT / 100)))
+        return False
+    if round(share, 9) <= WEIGHT_DE_MINIMIS:
+        elastic_words = (" (elastomeric content %s kg, %.2f%%, within %g%%)" % (kilos(elastic_weight), elastic_share,
+                                                                            ELASTOMERIC_LIMIT)) if elastic else ""
+        lines.append("%s: the materials that do not make the change weigh %s kg, %.2f%% of the %s kg of %s%s, no more "
+                     "than %g%%, so they are ignored. %s: “%s”." % (lead, kilos(total), share, kilos(weight), whole,
+                                                               elastic_words, WEIGHT_DE_MINIMIS, article, ten))
+        return True
+    lines.append("%s: the materials that do not make the change weigh %s kg, %.2f%% of the %s kg of %s, more than %g%% "
+                 "(%s kg), so they cannot be ignored. %s: “%s”." % (lead, kilos(total), share, kilos(weight), whole,
+                                                                   WEIGHT_DE_MINIMIS, kilos(weight * WEIGHT_DE_MINIMIS / 100),
+                                                                   article, ten))
+    return False
+
+
+def kilos(amount):
+    """0.016 -> '0.016'; 0.2 -> '0.2'; up to 4 decimals, trailing zeros cut."""
+    return ("%.4f" % amount).rstrip("0").rstrip(".")
+
+
 def item_lookup(book):
     """item -> frozenset of its US lines (those Section C prints and those they were renumbered to), read once per
     item. lines.origin(item, line) is the Successor by which a line of today became one of the item's, or None."""
@@ -358,14 +481,39 @@ def item_lookup(book):
         lines(item)
         entry = found_items.get(item)
         return next((s for l in (entry.us_lines if entry else []) for s in l.today if s.line == line), None)
+
+    def item(key):
+        lines(key)
+        return found_items.get(key)
     lines.origin = origin
+    lines.item = item
     return lines
 
 
-def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=()):
+ITEM_CODE = re.compile(r"\b\d{4}\.\d{2}\.[a-z]{2}\b")
+
+
+def named_items(rules, lines):
+    """[PartyItem] the rules' words and notes name, in the order first named, each with its US lines: so the page can
+    say which US lines an item named in an exception or in a way's words is, and where those lines were read."""
+    out, seen = [], set()
+    for rule in rules:
+        for code in ITEM_CODE.findall(" ".join([rule.text, rule.note or ""])):
+            key = digits(code)
+            if key in seen:
+                continue
+            seen.add(key)
+            entry = lines.item(key)
+            if entry is not None:
+                out.append(entry)
+    return out
+
+
+def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weight=None):
     """Assessment of a good under the USMCA rule of its code. materials: [Material], non-originating;
     unlisted: dollars of non-originating materials given no code; accumulated: [Material] the caller counted
-    as originating under Article 4.11 (left out of materials and of the costs' VNM already).
+    as originating under Article 4.11 (left out of materials and of the costs' VNM already); weight: kg of the good, or
+    of the component that determines its classification, for de minimis by weight of a textile good (Article 6.1).
 
     When Section C lists the good's US line under a Party-specific tariff item that has a rule, that rule is
     applied instead of the subheading's (Annex 4-B, Section A(c)). So it is when the line Section C lists was
@@ -388,12 +536,13 @@ def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=()):
     by_item = {i.item: i for i in items}
     lines = item_lookup(book)
     results = [RuleResult(rule, [assess_alternative(book, rule, a, good, materials, unlisted, costs, lines,
-                                                    by_item.get(rule.first, item))
+                                                    by_item.get(rule.first, item), weight)
                                  for a in rule.alternatives]) for rule in rules]
     quoted = [rule for rule, applies, _ in item_rows if not applies]
     return Assessment(good, results, quoted, materials, unlisted, item=item, items=book.origin_items(code=good),
                       accumulated=list(accumulated), partial=partial, applying=items, paths=book.renumbered_to(good),
-                      displaced=book.origin_rules(good) if applying else [])
+                      displaced=book.origin_rules(good) if applying else [], named=named_items(rules, lines),
+                      weight=weight)
 
 
 def figure(amount):

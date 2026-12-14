@@ -321,6 +321,27 @@ def refresh_usmca():
            gaps=sum(not a["parsed"] for a in alternatives), items=len(items), licence="US government work")
 
 
+def refresh_usmca_texts():
+    """The two texts the origin check quotes beside Chapter 4: the passages of HTSUS General Note 11 that give the US
+    lines of the three Party-specific tariff items Section C leaves out (8483.50.aa, 8529.90.cc, 8702.90.bb), and
+    Article 6.1 of Chapter 6 (de minimis by weight for textile and apparel goods)."""
+    # hts.usitc.gov answers 403 to our user agent and 200 to Python's own, as the USITC file archive does.
+    notes_text = usmca.pdf_text(http.get(usmca.GENERAL_NOTE_11_URL, timeout=180, agent=None))
+    chapter6 = usmca.pdf_text(http.get(usmca.CHAPTER_6_URL, timeout=120))
+    excerpt = usmca.general_note_11_excerpt(notes_text)
+    article = usmca.chapter6_excerpt(chapter6)
+    folder = DATA / "usmca"
+    (folder / "general_note_11_items.txt").write_text(excerpt, encoding="utf-8")
+    (folder / "chapter6_article_6_1.txt").write_text(article, encoding="utf-8")
+    record("usmca_general_note_11", source="HTSUS General Note 11 (USMCA), three passages naming the US lines of "
+                                           "tariff items 8483.50.aa, 8529.90.cc and 8702.90.bb, USITC",
+           url=usmca.GENERAL_NOTE_11_URL, files=["data/usmca/general_note_11_items.txt"],
+           records=len(usmca.GENERAL_NOTE_11_PASSAGES), licence="US government work")
+    record("usmca_chapter6", source="USMCA Chapter 6 (Textile and Apparel Goods), Article 6.1 paragraphs 1 to 3, USTR",
+           url=usmca.CHAPTER_6_URL, files=["data/usmca/chapter6_article_6_1.txt"], records=3,
+           licence="US government work")
+
+
 def refresh_partners():
     """Comtrade's partner code for each place of the registry, from its reference list of partner areas."""
     rows = comtrade.partner_codes(http.get_text(comtrade.REFERENCE), registry())
@@ -764,7 +785,7 @@ STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "census_units": refresh_census_units,
          "census_hts10": refresh_census_hts10, "comtrade_totals": refresh_comtrade_totals,
          "census_totals": refresh_census_totals, "trade_notes": refresh_trade_notes, "adcvd": refresh_adcvd,
-         "rates": refresh_deposit_rates, "usmca": refresh_usmca, "hts_changes": refresh_hts_changes,
+         "rates": refresh_deposit_rates, "usmca": refresh_usmca, "usmca_texts": refresh_usmca_texts, "hts_changes": refresh_hts_changes,
          "fedreg": refresh_fedreg, "fedreg_texts": refresh_fedreg_texts, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "placebo": refresh_placebo, "history": refresh_history, "tableau": refresh_history}
 

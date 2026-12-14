@@ -234,6 +234,21 @@ CREATE TABLE origin_item_line (
 );
 CREATE INDEX origin_item_line_party ON origin_item_line (party, line);
 
+-- The three Party-specific tariff items the rules of Section B name but the table of Section C leaves out
+-- (8483.50.aa, 8529.90.cc, 8702.90.bb), from the dbt seed warehouse/seeds/section_c_supplement.csv: where the item's
+-- description and its US lines were read, each quoted. Their rows of origin_item and origin_item_line are loaded
+-- from the same seed (US lines as HTSUS General Note 11 prints them), so a material is matched on them as on the
+-- lines of Section C; the lines General Note 11 prints that are no longer in the schedule are steps of
+-- origin_item_concordance.
+CREATE TABLE origin_item_supplement (
+    item                TEXT PRIMARY KEY REFERENCES origin_item (item),
+    description_source  TEXT NOT NULL,      -- where the description's words are from
+    mentioned_in        TEXT NOT NULL,      -- the Chapter 4 text naming the item, quoted
+    lines_source        TEXT NOT NULL,      -- HTSUS General Note 11, chapter 84, subdivision 178
+    lines_quote         TEXT NOT NULL,      -- its words, quoted
+    note                TEXT NOT NULL
+);
+
 -- The US lines of Section C no longer in the schedule, followed to today's lines through the USITC change records:
 -- one row per step of the dbt seed warehouse/seeds/section_c_concordance.csv (lines in digits here). A split has
 -- two rows of one step, a merge two rows with one to_line, a line renumbered twice steps 1 and 2.

@@ -4,6 +4,19 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The USMCA origin check knows the US lines of the three Party-specific items the rules name but Section C does not
+  list: 8483.50.aa (8483.50.40, .60, .90), 8529.90.cc (8529.90.83, .93 and .99, now .98) and 8702.90.bb (8702.90.30
+  and .60, now .31 and .61), read from HTSUS General Note 11 and kept in the dbt seed `section_c_supplement` with each
+  quote. A material on one of those lines is matched as the item (a flywheel of 8483.50.90 in a press of 8462.10), and
+  the page lists every item a rule names with its US lines and where they come from; the workbook's Items and Sources
+  sheets say the same.
+- Textile and apparel goods (chapters 50 to 63, heading 96.19) take USMCA de minimis by weight (Articles 4.12.4,
+  6.1.2 and 6.1.3) instead of the note that it was not applied: give the weight of the good or of the component that
+  decides its classification, and each material's weight on its line (`0.016 kg` or `16 g`, `elastomeric` for stretch
+  yarn). Failing materials up to 10% of that weight are forgiven unless their elastomeric content passes 7%, and each
+  result quotes the article. The origin workbook has named weight inputs, weight and elastomeric columns, and a
+  formula weight test switched on by `Textile_good`; its Sources sheet quotes Article 6.1. A worked shirt is linked
+  from the page.
 - `coverage_report.csv` flags each partner on its codes at FOB, the customs value the IMF's figure is, instead of
   Comtrade's CIF: at FOB only Serbia (Kosovo), Australia (93.27%, newly flagged) and Samoa (92.15%, newly flagged)
   are more than 5% off, where 57 were at CIF. The CIF share, flag and reason stay beside the FOB ones

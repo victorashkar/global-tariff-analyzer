@@ -102,14 +102,21 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   Each result row quotes the rule's words. Where the good's US 8-digit line is one the table of Annex 4-B Section C
   gives a Party-specific tariff item (such as 8427.10.aa for 8427.10.40, 140 items read from the PDF), the item's
   rule applies in place of the subheading's, and an item named in an exception is matched on its own US lines.
+  The three items the rules name and the table leaves out (8483.50.aa, 8529.90.cc, 8702.90.bb) take their US lines
+  from HTSUS General Note 11, quoted in a dbt seed, and the page says for every item a rule names where its lines
+  come from. A textile or apparel good (chapters 50 to 63, heading 96.19) takes de minimis by weight instead of by
+  value (Articles 4.12.4, 6.1.2 and 6.1.3): failing materials up to 10% of the weight of the good or of the component
+  that decides its classification, of which elastomeric content up to 7%, from a weight per material, each result
+  quoting the article.
   The 33 US lines of the table no longer in the schedule are followed to today's lines through the stored USITC
   change records (a dbt seed of 49 steps, each quoting its record), so a good on a renumbered line such as
   2202.99.10 (once 2202.90.10) takes the item's rule, and the page shows the path. A
   material marked CA, MX or US counts as originating when accumulation (Article 4.11.2) is ticked. Exports a CSV,
   or an Excel workbook of the origin check in which each material's tariff-shift test, de minimis and regional
   value content by both methods are formulas over named inputs, with an Accumulation switch, a Concordance sheet
-  that the rule applied is looked up in, and a Sources sheet
-  quoting the rule, the item's row and Articles 4.11 and 4.12.
+  that the rule applied is looked up in, named weight inputs and a formula weight test for textile goods, and a
+  Sources sheet quoting the rule, the item's row (or General Note 11's passage) and Articles 4.11, 4.12 and, for a
+  textile good, 6.1.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
   its own US duty at once (Taiwan included, from its imports by code), each reaching the covered share of its goods
   where its trade by code is stored. Taiwan starts from the ordinary rate of its own goods (below).
@@ -154,6 +161,8 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Change records of the schedule (lines deleted, added and redesignated, with date and source; 4 editions, 13,161 entries) and the 33 Section C lines followed through them | USITC Harmonized Tariff Schedule | `data/hts/change_records/`, `warehouse/seeds/section_c_concordance.csv` |
 | Exemption lists of US notes 50 and 52 (10,877 entries) | USITC HTS, chapter 99 PDF | `data/hts/notes_50_52.txt` |
 | USMCA product-specific rules of origin (Annex 4-B, 1,037 rules), the exceptions to de minimis (Annex 4-A), the table of Party-specific tariff items (Annex 4-B Section C, 140 items) and Articles 4.11 and 4.12 | USTR, USMCA Chapter 4 PDF | `data/usmca/chapter4_annexes.txt`, `data/usmca/annex_4b_section_c.txt`, `data/usmca/articles_4_11_4_12.txt` |
+| The US lines of the three Party-specific items Section C leaves out (three passages of General Note 11) | USITC, HTSUS General Notes PDF | `data/usmca/general_note_11_items.txt`, `warehouse/seeds/section_c_supplement.csv` |
+| De minimis by weight for textile and apparel goods (Article 6.1, paragraphs 1 to 3) | USTR, USMCA Chapter 6 PDF | `data/usmca/chapter6_article_6_1.txt` |
 | US imports by 6-digit code from 233 partners (217 with trade), the 40 largest among them, 2023 (154,337 codes), each partner's chapter 99 total, and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
 | Each partner's chapter 99 ("commodities not specified") from Comtrade, and its codes against the IMF's total: the part of the gap chapter 99 explains, flagged beyond 5% with the reason | the DAG's `chapter_99` and `report` tasks | `data/comtrade/chapter99.csv`, `data/comtrade/coverage_report.csv` |
 | Each partner's US imports over all goods in 2023 at CIF and at FOB (one call for every partner) | UN Comtrade | `data/comtrade/totals.csv` |
@@ -204,6 +213,7 @@ Download everything again (the WITS part takes a while because requests are spac
 .venv/bin/python scripts/refresh.py adcvd          # AD/CVD orders: one Federal Register search per open case (about 2 hours)
 .venv/bin/python scripts/refresh.py rates          # deposit rates of each producer and exporter under those orders (slow)
 .venv/bin/python scripts/refresh.py usmca          # USMCA Annexes 4-A and 4-B, from the Chapter 4 PDF (needs pypdf)
+.venv/bin/python scripts/refresh.py usmca_texts    # General Note 11's lines for three USMCA items, and Chapter 6's Article 6.1
 .venv/bin/python scripts/refresh.py history        # only record the stored data in data/history (dbt) and write the Tableau extract
 .venv/bin/python scripts/refresh.py tableau        # the same step
 ```
@@ -1410,12 +1420,14 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   applies the value test with each agreement's usual thresholds. Of USMCA's 1,417 ways to qualify, 178 use words the
   reader does not turn into a test (materials described in words, "more than one of the following", processes);
   the page quotes them and leaves them to the reader, and it quotes, without checking, conditions such as "at least
-  70 percent by weight". Rules on Party-specific tariff items (1901.10.aa) are quoted next to the subheading's rule,
-  because the annex's table of the US lines they stand for is not read; an exception naming one is applied to its
-  whole subheading. Annex 4-A's exclusions are matched by code, not by their descriptions ("containing over 10
-  percent by dry weight of milk solids"). Accumulation, the automotive Appendix (regional value content of vehicles
-  and parts, steel and aluminum, labour value) and textile de minimis by weight are not applied. The materials'
-  codes and origins are taken as given.
+  70 percent by weight". A good or material given with 6 digits only is matched on a Party-specific item's whole
+  subheading, which is stricter than the item. For the three items Section C leaves out, only the US lines are known
+  (General Note 11 is the US text); General Note 11 gives 8702.90.bb both lines of 8702.90, buses of 16 or more
+  persons included, where Section C gives its pair 8702.10.bb only the line for 15 or fewer. Annex 4-A's exclusions
+  are matched by code, not by their descriptions ("containing over 10 percent by dry weight of milk solids"). The
+  automotive Appendix (regional value content of vehicles and parts, steel and aluminum, labour value) and the
+  chapter notes of chapters 61 to 63 (sewing thread, pocket bags) are not applied. The materials' codes, origins and
+  weights are taken as given.
 - The optimal-tariff page is a one-product textbook model with constant elasticities. The partner answers with its own
   optimal tariff; in the yearly game the threat of a war for ever is assumed to be believed, and harsher punishments,
   other partners and exchange rates are left out.

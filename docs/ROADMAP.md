@@ -18,9 +18,10 @@ its tests and its part of HOW_IT_WORKS.md.
 - Drawback conditions the stored text does not hold: the annexes (13)(a) of 2026-06960 points to (page images), and polysilicon's paragraph (8) of 2026-16400, whose headings are not in
   the stored schedule yet.
 - USMCA rules of origin, what is left: the 178 ways to qualify kept as text, production on non-originating materials
-  in the region (Article 4.11.3, which needs the supplier's costs), the three items the rules name and Section C does
-  not list (8483.50.aa, 8529.90.cc, 8702.90.bb), textile de minimis by weight and the automotive Appendix; and the product-specific rules of KORUS
-  and CAFTA-DR by code.
+  in the region (Article 4.11.3, which needs the supplier's costs), the chapter notes of chapters 61 to 63 (sewing
+  thread, pocket bags, fabrics that must be formed in the region), Canada's and Mexico's lines for the three items
+  Section C leaves out (only the US text prints lines for them), and the automotive Appendix; and the product-specific
+  rules of KORUS and CAFTA-DR by code.
 
 ## 3. Models
 - Freight by code instead of one ratio per partner: water and chips from one country carry very different freight
@@ -45,6 +46,17 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+USMCA's three items outside Section C and textile de minimis by weight (13 December 2026): the rules name 118
+Party-specific items and Section C lists 115; the other three take their US lines from three passages of HTSUS
+General Note 11 (stored, Revision 24 of 2026), in the dbt seed `section_c_supplement` with each quote (the annex's
+words naming the item, General Note 11's lines, the change records of 8529.90.99, 8702.90.30 and 8702.90.60) held
+word for word by a test, and the reading checked where the same passages print Section C's lines (8466.94.aa,
+8702.10.bb); materials are matched on those 8 lines, and the page and workbook say where each came from. A textile
+or apparel good (chapters 50 to 63, heading 96.19) takes de minimis by weight from Article 6.1.2 or 6.1.3 of Chapter 6
+(stored), with a weight per material, the component's weight and the 7% limit on elastomeric content, each result
+quoting the article; the workbook gains named weight inputs and a formula weight test switched on by
+`Textile_good`. A knitted cotton shirt with 16 g of nylon in a 200 g body (8%) meets the rule, at 24 g (12%) it does
+not, and 16 g of spandex (8%, over 7%) is refused, on the page and through the formula evaluator.
 The coverage report and the AVEs on a like-for-like valuation basis (13 December 2026): the dbt model
 `int_valuation_basis` takes each partner's FOB / CIF from `data/comtrade/totals.csv` (Fiji 0.7227, freight 38.4% of
 the customs value; the world 0.9721, 2.9%). The report scales the codes and chapter 99 by it before setting them

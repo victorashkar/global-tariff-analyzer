@@ -17,6 +17,9 @@ from pathlib import Path
 
 from . import unit_rates
 
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September",
+          "October", "November", "December")
+
 SQL = Path(__file__).resolve().parent / "sql"
 PROGRAM = re.compile(r"[A-Z]{1,2}[+*]?")
 PARENS = re.compile(r"\(([^()]*)\)")
@@ -236,12 +239,30 @@ class ItemLine:
 
 
 @dataclass(frozen=True)
+class ItemSource:
+    """Where an item Section C leaves out got its description and US lines (warehouse/seeds/section_c_supplement.csv)."""
+    description_source: str
+    mentioned_in: str           # the Chapter 4 text that names the item, quoted
+    lines_source: str           # HTSUS General Note 11, chapter 84, subdivision 178
+    lines_quote: str
+    note: str
+
+
+@dataclass(frozen=True)
 class PartyItem:
     """A Party-specific tariff item of Annex 4-B (1901.10.aa) and its US lines."""
     item: str                   # 190110aa
     printed: str
     description: str
     us_lines: list
+    source: object = None       # ItemSource when the lines are not Section C's but General Note 11's
+
+    @property
+    def lines_from(self):
+        """Where the US lines were read, in words, for the page and the workbook."""
+        if self.source is None:
+            return "the table of Annex 4-B Section C"
+        return "%s (Section C leaves the item out)" % self.source.lines_source
 
     @property
     def lines(self):
@@ -256,6 +277,7 @@ class TariffBook:
     def __init__(self, rows, release):
         """rows: the stored rows (see sources.hts.parse_chapters); release: {name, title, start, retrieved}."""
         self.release = release
+        self.chapter6 = ""          # Article 6.1 of USMCA Chapter 6, quoted by de minimis by weight; set by the store
         self.connection = sqlite3.connect(":memory:", check_same_thread=False)
         self.lock = threading.Lock()
         self.connection.executescript(query("schema.sql") + query("programs.sql") + query("usmca_de_minimis.sql"))
@@ -467,6 +489,33 @@ class TariffBook:
                 [(i["code"], party, line["line"], line["printed"], int(line["partial"]))
                  for i in items for party in ("canada", "usa", "mexico") for line in i[party]])
 
+    def add_origin_supplement(self, rows):
+        """rows of warehouse/seeds/section_c_supplement.csv: the items the rules name and Section C leaves out, each
+        with its US lines as HTSUS General Note 11 prints them. A line General Note 11 prints that is no longer in the
+        schedule ("8702.90.30 > 8702.90.31" in renumbered) becomes a step of the concordance, quoting the change
+        record's entries about the two lines, so a material on today's line is on the item."""
+        items, lines, sources, steps = [], [], [], []
+        for r in rows:
+            item = digits(r["item"])
+            items.append((item, r["item"], r["description"]))
+            lines += [(item, "usa", digits(line), line, 0) for line in r["us_lines"].split()]
+            sources.append((item, r["description_source"], r["mentioned_in"], r["lines_source"], r["lines_quote"],
+                            r["note"]))
+            entries = r["record_entries"].split(" | ") if r["record_entries"] else []
+            for pair in filter(None, r["renumbered"].split(" | ")):
+                old, new = [p.strip() for p in pair.split(">")]
+                quoted = [e for e in entries if e.startswith((old + " ", new + " "))]
+                date = re.search(r"([A-Z][a-z]+) (\d{1,2}), (\d{4})", quoted[0])
+                effective = "%s-%02d-%02d" % (date.group(3), MONTHS.index(date.group(1)) + 1, int(date.group(2)))
+                source = re.search(r"(PP \d+|P\.L\. [\d-]+)\s*$", quoted[0]).group(1)
+                steps.append((digits(old), 1, digits(old), digits(new), effective, source, r["record"],
+                              " | ".join(quoted), "", "", "", "", "a line of HTSUS General Note 11, not of Section C"))
+        with self.lock, self.connection:
+            self.connection.executemany("INSERT INTO origin_item VALUES (?, ?, ?)", items)
+            self.connection.executemany("INSERT INTO origin_item_line VALUES (?, ?, ?, ?, ?)", lines)
+            self.connection.executemany("INSERT INTO origin_item_supplement VALUES (?, ?, ?, ?, ?, ?)", sources)
+            self.connection.executemany("INSERT INTO origin_item_concordance VALUES (%s)" % ", ".join("?" * 13), steps)
+
     def add_concordance(self, rows):
         """rows of warehouse/seeds/section_c_concordance.csv: the steps from each Section C line no longer in the
         schedule to today's lines."""
@@ -483,9 +532,10 @@ class TariffBook:
         """[PartyItem] of the code's subheading, or the one item named (digits and letters, '732190aa'); each US
         line no longer in the schedule with the lines of today it was renumbered to."""
         out = {}
-        for key, printed, description, line, line_printed, partial, in_schedule in self._rows(
+        for key, printed, description, line, line_printed, partial, in_schedule, *source in self._rows(
                 "origin_items.sql", code=digits(code), item=item):
-            entry = out.setdefault(key, PartyItem(key, printed, description, []))
+            entry = out.setdefault(key, PartyItem(key, printed, description, [],
+                                                  ItemSource(*source) if source[0] is not None else None))
             today = () if in_schedule else tuple(self.successors(line))
             entry.us_lines.append(ItemLine(line, line_printed, bool(partial), bool(in_schedule), today))
         return list(out.values())
@@ -511,8 +561,16 @@ class TariffBook:
         return [row[1:] for row in self._rows("origin_item_lines.sql", item=item)]
 
     def origin_item_counts(self):
-        return dict(zip(("items", "us_lines", "us_lines_renumbered", "us_lines_followed", "today_lines"),
-                        self._rows("origin_item_counts.sql")[0]))
+        """How much of Section C is stored (items, US lines, those renumbered, followed, and the lines of today they
+        end on), and how many items the supplement adds from General Note 11 with how many US lines."""
+        return dict(zip(("items", "us_lines", "us_lines_renumbered", "us_lines_followed", "today_lines",
+                         "supplement_items", "supplement_us_lines"), self._rows("origin_item_counts.sql")[0]))
+
+    def supplement_items(self):
+        """[PartyItem] of the items Section C leaves out, each with its ItemSource."""
+        with self.lock:
+            keys = [row[0] for row in self.connection.execute("SELECT item FROM origin_item_supplement ORDER BY item")]
+        return [found for key in keys for found in self.origin_items(item=key)]
 
     def de_minimis_exceptions(self, material, good):
         """[(letter, quote)] of Annex 4-A that keep de minimis from saving this material in this good."""
