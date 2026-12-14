@@ -1110,6 +1110,81 @@ the 48 below 5% after Holm in any design. Yet three of its windows sit in the sa
 (calendar time) and 0.303 (adjusted t). The honest reading is that it is one stretch of health-stock gains counted
 up to three times, not a pattern.
 
+### Moving the real windows together: a fairer placebo for the pre-event window
+
+**Why it is fairer, in plain words.** A placebo test asks: "if nothing special had happened, how far would an
+average like this one land by chance?" To answer it, the placebo averages must be built like the real one in every
+way except the news. The real pre-event windows are not built like random days. Tariff actions came in bursts (three
+actions that eased duties fall in the same three weeks of April and May 2025), so their ten-day windows overlap, and
+the same trading day is counted in two or three windows at once. One good or bad day for an industry then pushes
+several of its window returns the same way, and the average swings more than an average of separate days would.
+Drawing placebo days one by one loses that: random days rarely bunch, so the placebo averages swing less, the real
+average looks more unusual than it is, and the p-value comes out too small. Think of judging a student's test score
+against classmates who each answered 27 different questions, when the student answered 27 questions of which several
+were the same question asked twice: one lucky guess counts double for the student only.
+
+The fourth design keeps the bunching. Each run takes the whole real calendar of pre-event windows, the 18 "raise"
+and the 9 "ease" windows together, and slides it back in time by one number of trading days. Every window moves by
+the same amount, so two windows that were three days apart are still three days apart, and every run shares exactly
+the days the real set shares: 51 among the "raise" windows and 18 among the "ease" windows, in every one of the
+2,000 runs (against 5.7 and 1.3 in an average run of the first design). The only thing that changes is the news:
+the moved windows hold none of it.
+
+**Which offsets are allowed.** An offset is allowed when every moved window is a candidate window of the pre-event
+placebo above: from 2016 on, with the 120 trading days of the market-model fit before it, returns for every industry, and touching no
+day from ten days before any listed or left-out action's announcement or signing to the day after its signing (so
+no moved window touches a real one). In the stored data that leaves 1,892 offsets, from 393 to 2,284 trading days
+back; none moves forward, because the real actions run to August 2026 and the data end in October 2026. Each run
+draws one with the same seed as the other designs; 1,216 different offsets came up in the 2,000 runs. For every
+allowed offset the refresh counts the shared days of the moved windows twice, with numpy and with
+`tariffatlas/sql/shared_event_days.sql` (one window name per offset), and stops unless both give the real count.
+
+**A three-event example, by hand** (`tests/test_placebo.py`). Trading days 0 to 22 and a two-day window, the two
+days before each event. Three real events fall on days 10, 11 and 14, with windows {8, 9}, {9, 10} and {12, 13}:
+the first two share day 9, so the real set shares 1 day. A candidate window touches none of days 8 to 13 and lies in
+the data, so it starts on days 2 to 8 or 16 to 22. An offset k is allowed when 10 + k, 11 + k and 14 + k are all
+candidates:
+
+- moving back, 14 + k must be at most 8 and 10 + k at least 2, so k = -8, -7 or -6;
+- moving on, 10 + k must be at least 16 and 14 + k at most 22, so k = 6, 7 or 8;
+- no offset puts the set astride the real windows (10 + k at most 8 and 14 + k at least 16 at once is impossible).
+
+One industry's abnormal returns on the candidate days are
+
+| Day | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 16 | 17 | 18 | 19 | 20 | 21 | 22 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Abnormal return | 0.1 | -0.3 | 0.4 | 0.0 | 0.2 | 0.2 | 0.2 | 0.6 | 0.5 | -0.5 | 0.3 | 0.1 | 0.9 | 1.7 |
+
+Under k = 7 the events move to days 17, 18 and 21, and the average is (0.5 - 0.5 + 0.9) / 3 = 0.3; the windows
+{15, 16} and {16, 17} still share one day. The six averages are 0.0 (k = -8), 0.1 (-7), 0.2 (-6), 0.4 (6),
+0.3 (7) and 0.5 (8). A real average of 0.45 has one of the six (0.5) at or above it, so its empirical p is
+2 x 1/6 = 0.33. The test draws 6,000 runs and finds each offset about a sixth of the time, each run's average equal
+to its offset's, and an empirical p within 0.03 of 1/3.
+
+**What it changed.** With the bunching kept, luck alone passes 5% more often: at least one of the 24 pre-event
+averages of the 12 passed by the t test in 80.2% of shifted runs, against 64.4% with days drawn one by one (1.91
+per run on average, against 1.14). That is the dependence the first design threw away. The spread of the placebo
+averages widens: for health and drugs before actions that eased duties (average 1.88), the 2.5% to 97.5% range goes
+from -1.47 to 1.29 points to -1.62 to 1.53, its empirical p from 0.005 to 0.013 and its p against the placebo t
+from 0.187 to 0.315. After Holm or Benjamini-Hochberg over the 24 pre-event averages it is 0.312. Below 5% against
+the placebo averages, before correction:
+
+| Pre-event averages | Any ordinary day | Shifted together |
+|---|---|---|
+| 12 industries (24 averages) | 1 | 1 |
+| 49 industries (98 averages) | 7 | 4 |
+| 49 industries, against the placebo t | 3 | 2 |
+
+None of either set passes after Holm or Benjamini-Hochberg in the shifted design. In the 49, laboratory equipment,
+tobacco and medical equipment drop out (p 0.029, 0.041 and 0.043 against any day; 0.065, 0.061 and 0.065 shifted); drugs, gold, agriculture and
+clothing stay below 5% before correction. The page shows the shifted percentiles and p-values beside the other three
+designs in the pre-event tables, and both CSV files carry them (`shifted`, `shifted_t`, `shifted_holm` and
+`shifted_bh` in the tests file; the design "the real windows shifted together by one offset" in the placebo file).
+
+A limit: there are only 1,892 different moved sets, and neighbouring offsets overlap almost entirely, so the 2,000
+runs hold less independent information than 2,000 random draws would. The finest p-value step is still 0.001, but
+nearby runs agree with one another, which a reader should keep in mind for p-values near 0.05.
+
 ### Twelve industries or 49, and why more industries means stricter corrections
 
 The French library sorts the same US firms, by their SIC code, into 12 broad industries or 49 narrow ones. The 12
@@ -1168,17 +1243,18 @@ large enough to clear a bar 196 tests high.
 
 `airflow/dags/refresh_markets.py` runs the refresh of both sets in the Airflow image of part 13:
 
-    fetch -> events -> placebo_any, placebo_matched, placebo_volatility_matched (at once) -> check
+    fetch -> events -> placebo_any, placebo_matched, placebo_volatility_matched, placebo_shifted (at once) -> check
 
 - `fetch` downloads the factors file and both industry files into the cache (`.cache/french`, a named volume in
   docker compose). It is the only task that calls the library, so it alone retries (3 times, waiting 1, 2 and 4
   minutes) and it runs in a one-slot pool, `french`, so two runs never download at once.
 - `events` computes both event studies from the cache.
-- The three placebo designs run as parallel tasks. They can, because each starts its own random generator from the
+- The four placebo designs run as parallel tasks. They can, because each starts its own random generator from the
   same seed, so run apart or one after another they give the same figures; a test checks this. Each keeps its part
-  in the cache.
+  in the cache. The fourth, `placebo_shifted`, runs on the pre-event window only and stops unless numpy and the SQL
+  query give every allowed offset the real shared-day count.
 - `check` counts the shared days of every stored window of both sets with `tariffatlas/sql/shared_event_days.sql`
-  and with numpy. Only if the two agree exactly does it write `placebo.json` and `placebo_49.json` from the three
+  and with numpy. Only if the two agree exactly does it write `placebo.json` and `placebo_49.json` from the four
   parts.
 
 `python scripts/refresh.py events placebo` runs the same steps of `tariffatlas/market_refresh.py` in order without

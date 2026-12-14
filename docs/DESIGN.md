@@ -37,7 +37,8 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    `impact.py` (first-round price and quantity), `binding.py` (room under WTO bindings), `diversion.py` and `trade_shift.py` (where trade moves),
    `terms_of_trade.py`, `structure.py`, `ranking.py`, `events.py` (two windows, the t test, a calendar-time portfolio and a t test adjusted for
    shared days, counted again by `sql/shared_event_days.sql`), `placebo.py` (three placebo designs per window, the third
-   matched to each industry's volatility by a query in `sql/`), both run on the 12 and on the 49 French industries
+   matched to each industry's volatility by a query in `sql/`, and a fourth for the pre-event window that moves the
+   real set of windows together by one offset, so its draws share days as the real ones do), both run on the 12 and on the 49 French industries
    (`market_refresh.py`), and `significance.py`, `recorded.py` (IMF imports
    by partner) and `model_check.py` (the diversion model against them), `retrieval.py`, and the
    chatbot in three parts: `question.py` (what a question names), `answers.py` (cited lines from the store) and `chat.py`
@@ -104,7 +105,7 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    to its Comtrade codes, from Comtrade's totals at CIF and FOB, Census's totals by country and its chapter 98 and 99
    lines, and the seed `partner_areas`), whose largest bridge is the reason the report gives a flagged partner.
    `airflow/dags/refresh_markets.py` runs the markets refresh as a DAG of its own: `fetch` (the French factors and
-   the 12- and 49-industry files, retried, in a one-slot pool `french`), `events`, the three placebo designs as
+   the 12- and 49-industry files, retried, in a one-slot pool `french`), `events`, the four placebo designs as
    parallel tasks (each starts its own generator from the seed, so they give the same figures apart), and `check`,
    which counts shared days again in SQL and numpy and only then writes the placebo files. The steps are plain
    Python in `market_refresh.py`, which `scripts/refresh.py events placebo` also runs without Airflow.
