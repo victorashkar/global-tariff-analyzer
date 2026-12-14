@@ -818,9 +818,35 @@ item". So the page needs the table to know which rule a good has. It reads the t
 is applied instead of the subheading's, and the page says so with Section A(c). An item can also appear inside a rule:
 "except from tariff item 7321.90.aa, 7321.90.bb or 7321.90.cc" means only cooking chambers (7321.90.10), top panels
 (7321.90.20) and door assemblies (7321.90.40), not every part of a stove in 7321.90, so a material is now matched on
-those lines. One limit: the rules name three items the table never lists (8483.50.aa, 8529.90.cc, 8702.90.bb),
-which are still matched on their whole subheading. The other limit was the table's age, which the next part
-deals with.
+those lines. The table's limit was its age, which the next part deals with.
+
+**Three items the table leaves out.** The rules name 118 items, and the table lists 115 of them. The other three,
+8483.50.aa, 8529.90.cc and 8702.90.bb, appear in the rules (the press rules of 8462.10 to 84.63 say "except from
+tariff item 8466.94.aa or 8483.50.aa"; a hose rule of 4009.12 is for "a motor vehicle of tariff item 8702.10.bb or
+8702.90.bb"), but no row of the table says which lines they stand for, so an exception that names one matched
+nothing exact. The agreement's own text describes only one of them: Note 3 to Chapter 85 says 8529.90.cc "covers the
+following parts of television receivers, video monitors, and video projectors" and lists five kinds of circuit. For
+the lines, the place to look is the United States' own copy of the rules. The US wrote the agreement into its tariff
+schedule as General Note 11, and there every lettered item is replaced by the US lines it stands for. Three passages
+of that note settle the three items, and the method can be checked on the same passages. Where the note writes an
+item the table does list, it prints exactly the table's lines:
+
+| Item | The annex says | General Note 11 says (2026 schedule) | So the item is |
+|---|---|---|---|
+| 8483.50.aa | "except from tariff item 8466.94.aa or 8483.50.aa" (rule of 8462.10) | "except from tariff items 8466.94.20, 8466.94.65, 8483.50.40, 8483.50.60 or 8483.50.90" | the table gives 8466.94.aa 8466.94.20 and 8466.94.65, so the other three lines are 8483.50.aa: every line of 8483.50, flywheels and pulleys |
+| 8529.90.cc | "Tariff item 8529.90.cc covers the following parts ..." (Note 3 to Chapter 85) | "Tariff items 8529.90.83, 8529.90.93 and 8529.90.99 cover the following parts ..." | those three lines; 8529.90.99 was deleted in 2022 and 8529.90.98 added in its place |
+| 8702.90.bb | "a motor vehicle of tariff item 8702.10.bb or 8702.90.bb" (rule of 4009.12) | "a motor vehicle of tariff items 8702.10.60, 8702.90.30 or 8702.90.60" | the table gives 8702.10.bb 8702.10.60, so 8702.90.30 and 8702.90.60 are 8702.90.bb; both were renumbered in 2017, to 8702.90.31 and 8702.90.61 |
+
+One reading needs a warning, and the page gives it. Section C gives 8702.10.bb only the line for buses of 15 or fewer
+persons, but General Note 11 gives 8702.90.bb both lines of 8702.90, so in the US text the item also takes buses of 16
+or more persons (today's 8702.90.31). The page uses the US lines and says where they come from. A dbt seed,
+`warehouse/seeds/section_c_supplement.csv`, keeps one row per item quoting all three texts (the annex, General Note 11
+and the change record of each renumbered line), and a test finds every quote word for word in the stored files. A
+material on one of those lines is now matched as the item. Take an invented press of 8462.10 made in Mexico, $20,000,
+total cost $18,000, with a flywheel of 8483.50.90 ($800) and a cast bed of 8466.94.65 ($500), both from outside the
+region. The rule excepts both items, so both fail. Together they are $1,300, 6.5% of $20,000, within the $2,000 de
+minimis allows, so the press meets the rule. The page lists each item the rule names with its US lines and says
+whether they come from the table or from General Note 11, with the passage quoted.
 
 **Renumbered lines: why an old number changes the rule.** A tariff schedule is a numbered list of goods, and the
 numbers move. Every five years the World Customs Organization revises the six-digit Harmonized System (2007, 2012,
@@ -932,22 +958,64 @@ truck of the other US line, 8427.10.80, keeps the rule of subheading 8427.10, wh
 motor passes, the mast alone fails at $3,000, exactly 10%, which de minimis forgives, and the truck originates even
 without accumulation. `tests/test_usmca_section_c.py` runs these cases through the page, `tests/test_origin_workbook.py` through the workbook below.
 
+**De minimis by weight: clothes and textiles.** For most goods the 10% slip is counted in dollars. For a textile or
+apparel good (chapters 50 to 63, and heading 96.19) Article 4.12.4 sends the reader to Chapter 6, where it is counted
+in kilograms. Article 6.1.2 covers yarns and fabrics (chapters 50 to 60, and heading 96.19): the failing materials may
+weigh no more than 10% of the good. Article 6.1.3 covers clothing and made-up articles (chapters 61 to 63). There the
+10% is of "the component of the good that determines the tariff classification", usually the main fabric. Both add a
+second limit: "of which the total weight of elastomeric content may not exceed 7 percent". Stretch yarn such as
+spandex is the elastomeric content. (The issue asked for "Article 6.3"; in the stored text Article 6.3 is "Special
+Provisions", and the weight rule is Article 6.1, paragraphs 2 and 3, the paragraphs Article 4.12.4 names.)
+
+A worked example, with the page's link "a knitted cotton shirt with de minimis by weight". The shirt is invented: a
+men's knitted cotton shirt of 6105.10, made in Mexico, sold for $12.00 with a total cost of $10.00. The rule of 61.05
+asks every non-originating material to come from another chapter, "except from ... Chapter 54" (and the other yarns
+and fabrics it lists). Its knitted body is the component that decides its classification, and it weighs 200 g. Two
+materials come from outside the region: nylon filament yarn of 5402.45, knitted into the body ($0.40), and plastic
+buttons of 9606.21 ($0.30).
+
+| Step | Working | Result |
+|---|---|---|
+| buttons, 9606.21 | chapter 96 is not chapter 61, and not a chapter the rule excepts | make the change |
+| nylon yarn, 5402.45 | chapter 54, which the rule excepts | fails |
+| the 10% of Article 6.1.3 | 10% of 200 g = 20 g | the limit |
+| 16 g of nylon | 16 / 200 = 8%, at most 10%; no elastomeric content | ignored: the rule is met |
+| 24 g of nylon | 24 / 200 = 12%, more than 10% | not ignored: the shirt does not originate |
+| 16 g of spandex (5402.44) | 16 / 200 = 8%, at most 10%; but all of it is elastomeric, and 7% of 200 g is 14 g | not ignored: the 7% limit refuses it |
+
+Counted in dollars, the nylon would always pass ($0.40 is 3.3% of $12.00). That is why the weight rule matters: a
+cheap yarn can still be too much of the fabric. The 8% shirt meets the rule only if its condition also holds: the
+shirt must be "both cut (or knit to shape) and sewn or otherwise assembled" in the region. No code can show that, so
+the page reads "meets, if the conditions below hold". On the page, give the component's weight in its own box and
+each material's weight on its line ("5402.45.00, 0.40, nylon filament yarn, 0.016 kg", or "16 g"). Add `elastomeric`
+to a material of stretch yarn; 5402.44 and 5404.11, the schedule's own "Elastomeric" lines, count without it. A
+failing material with no weight cannot be weighed, so de minimis cannot save it, and the page says so. Every result
+quotes the paragraph of Article 6.1 it used. `tests/test_textile_de_minimis.py` works the three shirts on the page
+and in the workbook.
+
 **The origin workbook.** A broker who documents a USMCA claim keeps a worksheet a reviewer can recalculate. The page
 exports one (Excel, live formulas): the good's figures, de minimis and an Accumulation switch (1 or 0) as named
 inputs; one row per material with its code, value and country; one sheet per way of the rule, where each material
 gets a formula for "excepted by the rule" (its first digits against the codes the rule names, or a lookup in the
 item's US lines), "allowed", "changes classification" (`LEFT(code, 4) <> LEFT(Good_code, 4)` for a change of heading)
 and "passes"; then the value that fails, de minimis, the rule's thresholds and whether the way is met; and a Sources
-sheet with the rule, the item's row of Section C and Articles 4.11 and 4.12. Set Accumulation to 0 in the fork-lift
+sheet with the rule, the item's row of Section C (or General Note 11's passage for the three items the table leaves
+out) and Articles 4.11 and 4.12. For a textile good the same sheets weigh the materials. Beside the inputs sit the
+component's weight and the two limits, 10% and 7%, as named inputs. Each material has its weight and an elastomeric
+flag (1 or 0). Each way sheet adds up the weight and the elastomeric weight that fail. Its "De minimis saves" cell
+switches to the weight test when `Textile_good` is 1: `ROUND(weight that fails, 9) <= ROUND(10% x Component_weight,
+9)` and the same for 7%. The Sources sheet then quotes Article 6.1.2 and 6.1.3. Type 0.024 for the nylon's weight in
+the shirt's workbook and the verdict turns from "meets" to "does not meet". Set Accumulation to 0 in the fork-lift
 workbook and the verdict turns from "meets" to "does not meet", with 56.00% and 48.24%, the figures above. What no
 formula can decide is an input the app filled in and labelled: whether Annex 4-A excludes a material, whether a
 condition in words holds, and a way the program could not read.
 
 **What the page does not do.** It trusts the code and the origin you give for each material. It does not apply
 accumulation (materials from Canada, Mexico or the US count as originating, so list only materials from outside),
-the automotive Appendix (the page says when a rule's footnote sends a vehicle part there), textile de minimis by
-weight (Chapter 6), conditions in words such as "at least 70 percent by weight" (quoted as conditions), or the rules
-of KORUS and CAFTA-DR by code.
+the automotive Appendix (the page says when a rule's footnote sends a vehicle part there), the chapter notes of
+chapters 61 to 63 (for example Chapter 61's rules on sewing thread and pocket bags), conditions in words such as "at
+least 70 percent by weight" (quoted as conditions), or the rules of KORUS and CAFTA-DR by code. De minimis by weight
+trusts the weights given.
 
 ## 9. US stocks: an event study
 
