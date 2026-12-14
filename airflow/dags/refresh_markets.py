@@ -3,6 +3,7 @@
     fetch -> events -> placebo_any                ---> check
                     -> placebo_matched            -->
                     -> placebo_volatility_matched -->
+                    -> placebo_shifted            -->
 
 `fetch` downloads the Kenneth French files (the factors and the 12- and 49-industry daily returns) into the
 answer cache, MARKETS_CACHE_DIR (.cache/french; a named volume in docker compose), which is the only place the raw
@@ -12,12 +13,13 @@ the same files at the same time. `events` computes both event studies from the c
 data/markets/event_study.json and event_study_49.json; it stops if the SQL query and numpy count shared days
 differently.
 
-The three placebo designs (any ordinary day, matched to the market move, matched to each industry's own
-volatility) do not depend on one another: each starts its own random generator from the same seed, so they run as
-parallel tasks and give the figures they give in one loop. Each writes its part (both windows, both sets) into
-the cache. `check` counts the shared days of every stored window of both sets again with
+The four placebo designs (any ordinary day, matched to the market move, matched to each industry's own
+volatility, and the real set of pre-event windows shifted together by one random offset) do not depend on one
+another: each starts its own random generator from the same seed, so they run as parallel tasks and give the
+figures they give in one loop. Each writes its part (both windows, both sets; the shifted design the pre-event
+window only, after its shared days per offset are counted alike by SQL and numpy) into the cache. `check` counts the shared days of every stored window of both sets again with
 tariffatlas/sql/shared_event_days.sql and with numpy, fails unless they agree exactly, and only then writes
-data/markets/placebo.json and placebo_49.json from the three parts and records both steps in data/manifest.json.
+data/markets/placebo.json and placebo_49.json from the four parts and records both steps in data/manifest.json.
 
 The steps are plain Python in tariffatlas/market_refresh.py; `python scripts/refresh.py events placebo` runs them
 in order without Airflow. Environment variables, read when the DAG is parsed: MARKETS_DATA_DIR points at a copy of
@@ -66,12 +68,12 @@ def check():
 
 with DAG(
     dag_id="refresh_markets",
-    description="Event study of 12 and 49 US industries around tariff actions, and its three placebo designs",
+    description="Event study of 12 and 49 US industries around tariff actions, and its four placebo designs",
     schedule=None,
     start_date=datetime.datetime(2026, 12, 1),
     catchup=False,
-    # The three placebo designs at once; nothing else in this DAG runs beside another task.
-    max_active_tasks=3,
+    # The four placebo designs at once; nothing else in this DAG runs beside another task.
+    max_active_tasks=len(market_refresh.DESIGNS),
     max_active_runs=1,
     default_args={"retries": 0},
     tags=["french", "events", "refresh"],

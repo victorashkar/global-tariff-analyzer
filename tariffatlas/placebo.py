@@ -39,10 +39,20 @@ Its candidate windows touch no day from ten days before any listed or left-out a
 announcement to the day after its signing. The real pre-event windows share days, so the placebo windows
 may too: a run draws distinct days and does not throw away draws whose windows overlap.
 
-Each design starts its own random generator from the seed, so the three can run apart (the Airflow DAG
+That is not the fair null for this window. Random days rarely bunch together the way tariff actions did, so the
+placebo windows share far fewer days than the real ones, their averages are spread too narrowly, and the empirical
+p-values come out too small. A fourth design, for the pre-event window only, keeps the bunching. Shifted together:
+each run moves the whole set of real windows (both directions at once) by one offset of trading days, drawn with
+the same seed from every offset that makes each moved window a candidate window (inside the sample, from
+PLACEBO_START on, with returns for every industry, and touching no day the real actions block, so outside every
+real window). Two real windows k days apart are still k days apart after the move, so every draw shares exactly
+the days the real set shares. The shared days of every allowed offset are counted with numpy and with
+tariffatlas/sql/shared_event_days.sql; the run refuses to go on unless the two agree and equal the real count.
+
+Each design starts its own random generator from the seed, so the designs can run apart (the Airflow DAG
 airflow/dags/refresh_markets.py runs them as parallel tasks) and give the figures they give together: `prepare`
 finds the candidate days and their abnormal returns, `run_design` runs one design, `assemble` puts the stored
-block together, and `run` does all three in turn.
+block together, and `run` does them all in turn (the fourth only where windows may share days).
 
 Only the distribution is stored: percentiles, the empirical p-values, and how many of the
 averages passed 5% in each run, for each design. The raw returns stay in the ignored cache.
@@ -401,8 +411,95 @@ def by_direction(wanted, sizes):
     return counts
 
 
-# The three designs, by the key each is stored under ("any" is stored at the top level of the file).
+# The three designs of both windows, by the key each is stored under ("any" is stored at the top level of the file).
 DESIGN_KEYS = ("any", "matched", "volatility_matched")
+# The design of the pre-event window only, where the real windows share days: the real set moved together.
+SHIFTED = "shifted"
+PRE_EVENT_KEYS = DESIGN_KEYS + (SHIFTED,)
+
+
+def keys_for(separate):
+    """The designs of a window: the three of DESIGN_KEYS where windows never overlap, all four where they may."""
+    return DESIGN_KEYS if separate else PRE_EVENT_KEYS
+
+
+# The fourth design: the whole set of real windows moved by one offset.
+
+def real_positions(dates, market):
+    """Positions of the real event days the stored study used, in direction order (as the runs are sliced)."""
+    return np.array([int(np.searchsorted(dates, day)) for block in market["directions"].values()
+                     for day in block["used_days"]], dtype=int)
+
+
+def allowed_offsets(real, pool):
+    """Every offset k (in trading days) such that each real position moved by k is a candidate day of the pool,
+    ascending. A candidate window touches no blocked day, so no moved window shares a day with a real window, and
+    k = 0 is never allowed."""
+    real = np.asarray(real, dtype=int)
+    pool = np.asarray(pool, dtype=int)
+    if not real.size:
+        return np.array([], dtype=int)
+    inside = np.zeros(int(pool.max()) + 1, dtype=bool)
+    inside[pool] = True
+    out = []
+    for k in pool - real.min():
+        moved = real + k
+        if moved.min() >= 0 and moved.max() < len(inside) and inside[moved].all():
+            out.append(int(k))
+    return np.array(sorted(out), dtype=int)
+
+
+def shifted_windows(dates, real, sizes, offset, window):
+    """{direction: [days of each window]} of the real set moved by `offset` trading days."""
+    out, start = {}, 0
+    for direction, size in sizes.items():
+        out[direction] = [events.window_days(dates, int(i) + offset, window) for i in real[start:start + size]]
+        start += size
+    return out
+
+
+def check_shifted_shared(dates, real, sizes, offsets, window):
+    """Count the shared days of the real set moved by each offset with numpy (events.overlap) and with
+    sql/shared_event_days.sql, one window_name per offset. Raises ValueError unless the two agree and every moved
+    set shares exactly the days of the real set, direction by direction. Returns {"real": {direction: shared days},
+    "offsets_checked": how many}."""
+    real_counts = {d: events.overlap(w)["shared_days"] for d, w in shifted_windows(dates, real, sizes, 0, window).items()}
+    rows, by_numpy = [], {}
+    for k in offsets:
+        for direction, windows in shifted_windows(dates, real, sizes, int(k), window).items():
+            by_numpy[(str(int(k)), direction)] = events.overlap(windows)
+            rows += [(str(int(k)), direction, w[0], day) for w in windows for day in w]
+    by_sql = events.overlap_sql(rows)
+    for key, expected in by_numpy.items():
+        got = by_sql.get(key, events.overlap([]))
+        if got != expected:
+            raise ValueError("offset %s, %s: the SQL query and numpy disagree on shared days: %s vs %s"
+                             % (key[0], key[1], got, expected))
+        if expected["shared_days"] != real_counts[key[1]]:
+            raise ValueError("offset %s, %s: the moved windows share %d days, the real ones %d"
+                             % (key[0], key[1], expected["shared_days"], real_counts[key[1]]))
+    return {"real": real_counts, "offsets_checked": len(offsets)}
+
+
+def simulate_shifted(dates, market, table, pool, sizes, runs=RUNS, seed=SEED, window=events.WINDOW):
+    """Runs of the shifted design: each run draws one allowed offset and moves every real window by it. Same shape as
+    simulate, with "offsets" (the allowed offsets), "drawn" (the offset of each run) and "check" (see
+    check_shifted_shared) added."""
+    real = real_positions(dates, market)
+    offsets = allowed_offsets(real, pool)
+    if not offsets.size:
+        raise ValueError("no offset moves every real window into the candidate days")
+    check = check_shifted_shared(dates, real, sizes, offsets, window)
+    drawn = []
+
+    def picker(rng):
+        k = int(rng.choice(offsets))
+        drawn.append(k)
+        return np.searchsorted(pool, real + k)
+
+    simulated = simulate(table, pool, sizes, runs, seed, window, picker=picker)
+    simulated.update(offsets=offsets, drawn=np.array(drawn, dtype=int), check=check)
+    return simulated
 
 
 def prepare(dates, industries, market_returns, market, blocked_dates, blocked_days=None):
@@ -447,13 +544,27 @@ def run_design(key, dates, industries, market_returns, market, prepared, runs=RU
                                        "events_by_decile": by_direction(f["wanted"], sizes)}
                                 for name, f in by_industry.items()}}
         block.update(compare(market, names, simulated))
+    elif key == SHIFTED:
+        if separate:
+            raise ValueError("the shifted design is for windows that share days (the pre-event window)")
+        simulated = simulate_shifted(dates, market, table, pool, sizes, runs, seed, window)
+        offsets, drawn = simulated["offsets"], simulated["drawn"]
+        block = {"design": "the whole set of real windows moved together by one random offset of trading days, "
+                           "drawn from every offset that keeps each moved window a candidate window, so the moved "
+                           "windows share days exactly as the real ones do",
+                 "offsets_allowed": int(offsets.size), "offset_range": [int(offsets[0]), int(offsets[-1])],
+                 "offsets_drawn": int(np.unique(drawn).size),
+                 "shared_days_every_draw": simulated["check"]["real"],
+                 "offsets_checked_sql_and_numpy": simulated["check"]["offsets_checked"]}
+        block.update(compare(market, names, simulated))
     else:
-        raise ValueError("unknown placebo design %r; choose from %s" % (key, ", ".join(DESIGN_KEYS)))
+        raise ValueError("unknown placebo design %r; choose from %s" % (key, ", ".join(PRE_EVENT_KEYS)))
     return {"block": block, "shared": None if separate else shared_in_runs(simulated["draws"], pool, sizes, window)}
 
 
 def assemble(market, pool_days, sizes, parts, runs=RUNS, seed=SEED, separate=True):
-    """The stored placebo study of one window from its three designs (`parts`: key -> run_design result).
+    """The stored placebo study of one window from its designs (`parts`: key -> run_design result; the shifted
+    design, when given and the windows may share days, is stored under "shifted").
     `pool_days`: the candidate days (YYYYMMDD) and `sizes` the days drawn per direction, as `prepare` gave them."""
     out = summarize(market, runs, sizes, seed, pool_days, parts["any"]["block"],
                     parts["matched"]["block"], parts["volatility_matched"]["block"])
@@ -463,16 +574,20 @@ def assemble(market, pool_days, sizes, parts, runs=RUNS, seed=SEED, separate=Tru
         out["shared_days"] = {"real": {d: b["overlap"]["shared_days"] for d, b in market["directions"].items()},
                               "placebo": parts["any"]["shared"], "matched": parts["matched"]["shared"],
                               "volatility_matched": parts["volatility_matched"]["shared"]}
+        if SHIFTED in parts:
+            out[SHIFTED] = parts[SHIFTED]["block"]
+            out["shared_days"][SHIFTED] = parts[SHIFTED]["shared"]
     return out
 
 
 def run(dates, industries, market_returns, market, blocked_dates, runs=RUNS, seed=SEED, blocked_days=None,
         separate=True):
-    """The whole placebo study, all three designs, on returns already cut at the stored study's last day.
+    """The whole placebo study, every design of the window (keys_for), on returns already cut at the stored study's
+    last day.
     `market` is the stored study of one window ({"window", "data_through", "directions"}). `blocked_days`, when
     given, are the positions no candidate window may touch (instead of the windows of `blocked_dates`);
     `separate` False lets placebo windows share days, as the real pre-event windows do."""
     prepared = prepare(dates, industries, market_returns, market, blocked_dates, blocked_days)
     parts = {key: run_design(key, dates, industries, market_returns, market, prepared, runs, seed, separate)
-             for key in DESIGN_KEYS}
+             for key in keys_for(separate)}
     return assemble(market, dates[prepared["pool"]], prepared["sizes"], parts, runs, seed, separate)

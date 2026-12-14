@@ -4,6 +4,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The US stocks page tests the 10 days before each action against a fourth placebo design: the real set of windows
+  moved back together by one random offset (1,892 allowed, 2,000 runs), so every run shares the real 51 and 18
+  days instead of 5.7 and 1.3. Its percentiles and p-values sit beside the other three designs in the pre-event
+  tables; `event-tests.csv` gains `shifted`, `shifted_t`, `shifted_holm` and `shifted_bh` (corrections over the
+  pre-event averages) and `event-placebo.csv` a fourth design. Pre-event averages below 5% against the placebo
+  averages: 1 of 24 in the 12 industries (unchanged: health and drugs before eased duties, p 0.005 now 0.013), 4 of
+  98 in the 49 (was 7); against the placebo t, 0 of 24 (unchanged) and 2 of 98 (was 3); none after Holm or
+  Benjamini-Hochberg. The markets DAG has a fourth parallel task, `placebo_shifted`.
+
 - `coverage_report.csv` says why each of the 57 partners it flags is above the IMF total instead of "Comtrade and
   the IMF differ": new columns `reason`, `reason_usd` and `unexplained_usd`, and the note in dollars. Comtrade's
   values for US imports are CIF and the IMF's customs value, so for 56 the reason is freight and insurance (Fiji,

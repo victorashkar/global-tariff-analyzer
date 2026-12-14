@@ -64,6 +64,10 @@ def market_pages(store):
         pre = placebo["pre_event"]
         luck["pre"] = {"at_least_one": 1 - pre["passed"]["runs_by_count"].get("0", 0) / runs,
                        "first": day_text(pre["first_day"]), "last": day_text(pre["last_day"])}
+        if "shifted" in pre:
+            luck["pre"]["shifted_at_least_one"] = 1 - pre["shifted"]["passed"]["runs_by_count"].get("0", 0) / runs
+            luck["pre"]["pre_rows"] = sum(r["window"] == "pre" for r in tests)
+            luck["pre"]["below_any"] = sum(r["window"] == "pre" and r["placebo"] < 0.05 for r in tests)
         announced = {e["document"]: e["announced"] for e in market_events["events"] if e.get("announced")}
         return render_template("markets.html", market=market, chart=chart, left_out=market_events["left_out"],
                                documents=store.documents, tests=tests, below=market_tests.count_below(tests),
@@ -94,8 +98,10 @@ def market_pages(store):
                   "sign", "rank", "bh", "holm", "calendar_days", "calendar_mean", "calendar_t", "calendar_p",
                   "calendar_bh", "calendar_holm", "adjusted_t", "adjusted_p", "adjusted_bh", "adjusted_holm",
                   "placebo", "placebo_t", "placebo_holm", "matched", "matched_t", "matched_holm",
-                  "volatility", "volatility_t", "volatility_holm"]
+                  "volatility", "volatility_t", "volatility_holm", "shifted", "shifted_t", "shifted_holm",
+                  "shifted_bh"]
         tests = [dict(r, events_sharing_days=r["shared"]) for r in market_tests.tabulate(market, placebo)]
+        tests = [dict({name: None for name in header}, **r) for r in tests]
         return csv_response("event_tests.csv" if size == 12 else "event_tests_%d.csv" % size, header,
                             [[r[name] for name in header] for r in tests])
 
@@ -110,6 +116,8 @@ def market_pages(store):
                 for window, study in (("signing", placebo), ("pre", placebo["pre_event"]))
                 for design, found in (("any ordinary day", study), ("matched to the market move", study["matched"]),
                                       ("matched to each industry's own volatility", study["volatility_matched"]))
+                + ((("the real windows shifted together by one offset", study["shifted"]),)
+                   if "shifted" in study else ())
                 for direction, block in found["directions"].items() for code, r in block.items()]
         return csv_response("event_placebo.csv" if size == 12 else "event_placebo_%d.csv" % size, header, rows)
 

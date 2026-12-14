@@ -37,7 +37,8 @@
                                            to the ignored .cache/french only
     python scripts/refresh.py placebo      the same study on random days outside every event window, any such day,
                                            days matched to the market move and days matched to each industry's own
-                                           prior volatility, from that cache, for both sets
+                                           prior volatility, and for the pre-event window the real windows
+                                           shifted together by one offset, from that cache, for both sets
     python scripts/refresh.py history      only record the stored data in data/history/ (dbt, DuckDB) and write the
                                            Tableau extract data/tableau/tariff_history.hyper from it
     python scripts/refresh.py tableau      the same step under the name of what it leaves for Tableau users
@@ -54,8 +55,8 @@ scripts/tableau_extract.py). That step needs `pip install -r warehouse/requireme
 `comtrade` runs the steps of tariffatlas/trade_refresh.py in order: each partner with its own retries, then
 the merge, the manifest entry and the history. airflow/dags/refresh_trade.py runs the same steps as one
 Airflow task per partner; see the README. `events placebo` runs the steps of tariffatlas/market_refresh.py in
-order: fetch, events, the three placebo designs, then the check of shared days in SQL and numpy that writes the
-placebo files; airflow/dags/refresh_markets.py runs the same steps with the three designs in parallel.
+order: fetch, events, the four placebo designs, then the check of shared days in SQL and numpy that writes the
+placebo files; airflow/dags/refresh_markets.py runs the same steps with the four designs in parallel.
 """
 import csv
 import datetime
@@ -665,7 +666,7 @@ def compute_events(returns):
 
 
 def compute_placebo(returns):
-    """The three placebo designs of one set, both windows, against the set's stored study."""
+    """The four placebo designs of one set (the fourth on the pre-event window only), against the set's stored study."""
     return market_refresh.compute_placebo(returns, DATA)
 
 
@@ -679,8 +680,9 @@ def refresh_events():
 
 def refresh_placebo():
     """The event study on random days outside every event window, drawn from any such day, matched to
-    the market move and matched to each industry's own prior volatility, for both sets of industries. Reads the
-    returns the events step cached (downloading them if the cache is empty). The three designs run one after the
+    the market move, matched to each industry's own prior volatility and (pre-event window) the real windows shifted
+    together by one offset, for both sets of industries. Reads the returns the events step cached (downloading them
+    if the cache is empty). The four designs run one after the
     other, then the check of shared days in SQL and numpy, and only then are the files written: the steps of the
     Airflow DAG without Airflow."""
     if french.cached(FRENCH_CACHE) is None:
@@ -705,6 +707,12 @@ def refresh_placebo():
               "as many or more in %.1f%% of runs" % (pre["runs"], pre["candidate_days"], pre["passed"]["real"],
                                                      pre["passed"]["tested"],
                                                      100 * pre["passed"]["share_at_least_real"]))
+        shifted = pre["shifted"]
+        print("    pre-event window shifted together: %d offsets allowed (%d to %d trading days), shared days of every "
+              "draw %s; at least one average below 5%% in %.1f%% of runs"
+              % (shifted["offsets_allowed"], shifted["offset_range"][0], shifted["offset_range"][1],
+                 shifted["shared_days_every_draw"],
+                 100 * (1 - shifted["passed"]["runs_by_count"].get("0", 0) / pre["runs"])))
 
 
 def refresh_history():

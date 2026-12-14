@@ -41,14 +41,22 @@ its tests and its part of HOW_IT_WORKS.md.
   as independent. Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025.
 
 ## 4. Event study
-- Placebo draws for the pre-event window that share days as the real windows do (for example the real set of
-  windows moved together by a random offset), so that its empirical p-values are not too small.
+- Placebo windows after the real actions as well as before them, once the data run far enough past August 2026 for
+  the moved set to fit; today every allowed offset moves the windows back in time.
 
 ## 5. Question box and map
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Placebo draws for the pre-event window that share days as the real windows do (13 December 2026): a fourth design
+in `tariffatlas/placebo.py` moves the whole set of 27 real pre-event windows by one random offset of trading days
+(same seed, 2,000 runs), drawn from the 1,892 offsets that keep every moved window a candidate window, so each run
+shares the real 51 and 18 days; numpy and `sql/shared_event_days.sql` must agree on every offset. It is the fourth
+parallel task of `airflow/dags/refresh_markets.py`, `placebo_shifted`, runs on the 12 and the 49 industries, and the
+US stocks page and both CSV files show its percentiles and p-values beside the other three designs, with Holm and
+Benjamini-Hochberg over the pre-event averages. Pre-event averages below 5% against the placebo averages: 1 of 24
+in the 12 (unchanged), 4 of 98 in the 49 (was 7). A three-event example is worked by hand in HOW_IT_WORKS.
 Why Comtrade counts more than the IMF (13 December 2026): every value Comtrade publishes for US imports is CIF and
 the IMF's US figure is the customs value. One Comtrade call for every partner's total at CIF and FOB
 (`data/comtrade/totals.csv`), Census's 2023 and 2025 totals by country on every basis with its chapter 98 and 99

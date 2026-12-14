@@ -136,6 +136,25 @@ def event_section(size=12):
               "volatility-matched %.3f (Holm %.3f); p t %.3f / %.3f / %.3f" % (
                   r["industry"], r["direction"], r["placebo"], r["placebo_holm"], r["matched"], r["matched_holm"],
                   r["volatility"], r["volatility_holm"], r["placebo_t"], r["matched_t"], r["volatility_t"]))
+    shifted = pre.get("shifted")
+    if shifted:
+        print("   Pre-event windows shifted together: %d offsets allowed (%d to %d trading days), %d drawn; shared days "
+              "of every draw %s" % (shifted["offsets_allowed"], shifted["offset_range"][0], shifted["offset_range"][1],
+                                    shifted["offsets_drawn"], shifted["shared_days_every_draw"]))
+        print("   Runs with at least one pre-event average below 5%% by the t test: %.1f%%; mean per run %.2f "
+              "(any day %.2f)" % (100 * (1 - shifted["passed"]["runs_by_count"].get("0", 0) / pre["runs"]),
+                                  shifted["passed"]["mean"], pre["passed"]["mean"]))
+        pre_rows = [r for r in rows if r["window"] == "pre"]
+        print("   Pre-event averages below 5%%: against any day %d, shifted %d (Holm %d, BH %d over %d); against the "
+              "placebo t %d, shifted t %d" % (
+                  sum(r["placebo"] < 0.05 for r in pre_rows), below["shifted"], below["shifted_holm"],
+                  below["shifted_bh"], len(pre_rows), sum(r["placebo_t"] < 0.05 for r in pre_rows), below["shifted_t"]))
+        for r in sorted(pre_rows, key=lambda r: r["shifted"])[:3]:
+            spread = shifted["directions"][r["direction"]][r["industry"]]
+            print("     %s after %s, before signing: shifted 2.5%%-97.5%% %.2f to %.2f, p average %.3f (Holm %.3f, "
+                  "BH %.3f), p t %.3f" % (r["industry"], r["direction"], spread["percentiles"][0],
+                                          spread["percentiles"][-1], r["shifted"], r["shifted_holm"], r["shifted_bh"],
+                                          r["shifted_t"]))
 
 
 CODE_KEYS = ("cover_high", "cover_low", "code_trade", "code_year", "claimed_share", "claimed_usd",
