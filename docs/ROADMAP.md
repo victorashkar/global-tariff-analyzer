@@ -42,9 +42,18 @@ its tests and its part of HOW_IT_WORKS.md.
 
 ## 5. Question box and map
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
-- Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+Trade-flow lines, two-finger zoom and browser tests of the map (14 December 2026): `/api/flows` gives each partner's
+line from `recorded.shift`, the US imports page's figures: width 14 pixels times its imports over the largest
+partner's (Mexico 14, Canada 10.0238, China 8.0717 for 2025, checked by hand in `tests/test_flows.py`) and one of
+five classes of the change; the 31 countries with no IMF figure get no line and the reason. The map draws the lines
+as great circles with a legend, a button and the F key, names the source and period on hover, and zooms and pans
+with two fingers. Seven Playwright tests in `browser_tests/` (a click through to Brazil's page, the keys +, -, 0, M,
+G and F, the widest line, China's line, Western Sahara's reason, a pinch and a two-finger pan, and no way to the
+internet) run in their own image pinned by digest with `docker compose run --rm browser-tests` on an internal
+network with the app container, and in a CI job that builds both images.
+
 The uncertified share of a stated list at its paired heading, and the UK's car quota (14 December 2026): the dbt
 model `int_condition_pairs` pairs each of the five conditional headings with the heading its note sends a good that
 does not meet the condition to (the seed `condition_pairs`, each quote found in the stored chapter 99 text by a dbt

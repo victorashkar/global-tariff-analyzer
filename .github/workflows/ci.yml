@@ -26,6 +26,8 @@ jobs:
         run: |
           node --check tariffatlas/web/static/map.js
           node --check tariffatlas/web/static/news.js
+      - name: The browser tests compile (they run in the browser-tests job)
+        run: python -m py_compile browser_tests/conftest.py browser_tests/test_map.py
       - name: Start the app and request its pages
         run: python scripts/smoke_test.py
       - name: dbt build and tests rebuild the committed history, the Power BI CSV files and the reconciliation exactly
@@ -96,3 +98,19 @@ jobs:
       - name: App container log
         if: failure()
         run: docker logs app
+  browser-tests:
+    # The Playwright tests of the map (browser_tests/) in their own image, pinned by digest, against the app image on
+    # the compose network `tests`, which is internal: the test container reaches the app and nothing else.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the app and browser-test images
+        run: docker compose build app browser-tests
+      - name: Run the browser tests against the app container
+        run: docker compose run --rm browser-tests
+      - name: App container log
+        if: failure()
+        run: docker compose logs app
+      - name: Stop the app
+        if: always()
+        run: docker compose down

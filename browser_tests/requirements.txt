@@ -1,0 +1,3 @@
+# The Playwright package must match the browsers of the base image (v1.66.0 in browser_tests/Dockerfile).
+playwright==1.66.0
+pytest==8.4.2

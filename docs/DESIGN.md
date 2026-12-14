@@ -160,7 +160,13 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    export an Excel workbook (`customs/workbook.py`) and a PowerPoint brief (`customs/deck.py`) from the same
    computed entry; the origin page exports its workbook (`customs/origin_workbook.py`, with an Automotive sheet for a
    vehicle) and a brief of its own (`customs/origin_deck.py`) from the same result. The map is vendored D3, so
-   nothing is loaded from the internet except the News tab. A kept version lives in the page's link; for a team,
+   nothing is loaded from the internet except the News tab. Its trade-flow lines come from `/api/flows`
+   (`web/flowdata.py`), which calls `recorded.shift`, the function behind the US imports page, and computes each
+   line's width and change class on the server, so the figures a reader hovers are those a Python test checks by
+   hand. The browser draws them as great circles on the canvas and keeps them as `Path2D` objects for the hover.
+   Pinch zoom keeps the two pointers of a touch screen in a map and zooms by the change in their distance, holding
+   the point between them still. `browser_tests/` drives the page in Chromium with Playwright from its own image,
+   pinned by digest, on an internal compose network with the app container. A kept version lives in the page's link; for a team,
    `customs/sharepoint.py` (run by `scripts/sharepoint_library.py`) publishes its workbook and brief to a SharePoint
    document library through Microsoft Graph with eleven columns (entry date, origin, HTS code, total, schedule date,
    version id, the kept inputs, the file, the two the review sets, and the exporter and producer chosen), and reads the library back to mark the
@@ -179,7 +185,9 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
 ## Interface
 
 A local web app started with `python -m tariffatlas`. The map (2D or a 3D globe) colours countries by a chosen
-measure; clicking one opens its page. Every result page has a form to change inputs, a table that shows how the
+measure, or draws a line from each partner to the US as wide as its recorded imports and coloured by their change;
+clicking a country opens its panel and a link to its page. Mouse, keyboard (arrows, +, -, 0, M, G, F) and two
+fingers on a touch screen all move it. Every result page has a form to change inputs, a table that shows how the
 result was reached with the rule or source of each line, and a CSV export. Empty or unreadable input returns the page
 with a message naming the field, never a server error.
 

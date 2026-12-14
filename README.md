@@ -42,7 +42,13 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
 
 - **Map:** six measures: MFN rate, applied rate, rate on US goods, ordinary US rate, extra US country-wide duty, and
   the room a country has under its WTO bindings (bound minus applied MFN average). Countries without a figure are
-  hatched, with the reason on hover.
+  hatched, with the reason on hover. A "Trade flows to the US" button (or the F key) draws a line from each partner
+  to the US from the IMF's recorded imports, the same figures as the US imports page: a line's width is the partner's
+  imports in the chosen year (Mexico, the largest in 2025, 14 pixels; a partner with half its imports, 7), and its
+  colour the change since the year compared with, in five classes from "fell more than 20%" (red) to "rose more
+  than 20%" (blue). China's 2025 line is 8.07 pixels (14 x $308.4 billion / $534.9 billion) and red (-29.7%). The
+  31 countries with no IMF figure (the US itself, Puerto Rico, Western Sahara and others) have no line and are
+  hatched, and the hover says why. On a touch screen two fingers zoom and move the map or turn the globe.
 - **Country page:** rates and the share of duty-free tariff lines for 16 product groups, the bound rates with the
   binding overhang (or the reason there is none, such as unbound lines), the chapter 99 headings that name the country with the document that
   supports each status, a scenario form, uncertainty ranges and CSV exports. For the 86 partners with a covered share
@@ -1055,7 +1061,7 @@ under Results.
 | `market_refresh.py` | the steps of the markets refresh for the 12 and the 49 industries (fetch, events, one placebo design, the check of shared days that writes the placebo files), run by `scripts/refresh.py` and `airflow/dags/refresh_markets.py` |
 | `retrieval.py`, `question.py`, `answers.py`, `chat.py` | BM25 search; reading a question; the cited answer lines; the question box, which picks the first rule that answers |
 | `news.py` | live feeds and their states |
-| `web/` | one blueprint per subject, map (vendored D3), exports |
+| `web/` | one blueprint per subject, map (vendored D3) with the trade-flow lines of `web/flowdata.py`, exports |
 
 A plain-language explanation is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Three cases are worked by hand: a
 [shipment](docs/WORKED_EXAMPLE_SHIPMENT.md), a [diversion](docs/WORKED_EXAMPLE_DIVERSION.md) and a
@@ -1405,6 +1411,19 @@ link>" --entry-date YYYY-MM-DD` and, after each refresh, `.venv/bin/python scrip
 
 Version: `.venv/bin/python -m tariffatlas --version` prints it; changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
+Browser tests of the map (Playwright and Chromium, in Docker): `docker compose run --rm browser-tests` builds the
+test image from `browser_tests/Dockerfile` (Microsoft's Playwright image, pinned by digest), starts the app container
+and waits until it is healthy, then clicks a country and follows its link to the country page, presses the map's
+keys (+, -, 0, M for the next measure, G for the globe, F for the flows), checks the widest line against
+`/api/flows` (Mexico) by hovering it and China's in the panel, hovers Western Sahara for the reason it has no line,
+and pinches with two fingers (twice the zoom, the point between the fingers staying under them). The test container
+is only on the compose network `tests`, which is internal: it reaches the app as `http://atlas:5000` and nothing
+else, and one test checks that it cannot open a connection to the internet. (Not `http://app:5000`: Chromium sends
+any host named `app` to HTTPS, since `.app` is a top-level domain on the HSTS preload list.) CI builds both images
+and runs the same command. With Playwright installed locally (`pip install -r browser_tests/requirements.txt &&
+playwright install chromium`), `APP_URL=http://127.0.0.1:5000 python -m pytest browser_tests` runs them against a
+running app.
+
 Screenshots: `.venv/bin/python scripts/screenshots.py` starts the app, opens the pages in headless Chrome and saves the
 images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 
@@ -1531,6 +1550,12 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   dated by their inputs, a heading re-rated without a new list or Comtrade download replaces that date's rows
   instead of adding a new date.
 - Borders are Natural Earth's de facto borders and imply no position on any territory.
+- A trade-flow line joins a partner's largest piece of land to the middle of the 48 contiguous states along the
+  shortest path on the globe; it is not a shipping route, and it says nothing about where the goods were made beyond
+  the country the US recorded. The IMF gives totals only, so a line cannot say which goods moved. Lines are linear in
+  dollars, so most of the 204 are hairlines next to Mexico's, Canada's and China's; their hover still gives the
+  figure. Over land only lines of 2 pixels or more answer the hover, so that a country under many thin lines can
+  still be pointed at (its own tip names its line).
 
 ## What I learned
 

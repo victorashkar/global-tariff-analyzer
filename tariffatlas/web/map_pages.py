@@ -1,7 +1,8 @@
 """The map page, its figures and their export."""
 from flask import Blueprint, Response, jsonify, render_template, request
 
-from . import mapdata
+from .. import recorded
+from . import flowdata, mapdata
 from .csvfile import csv_response
 
 
@@ -10,7 +11,8 @@ def map_pages(store):
 
     @pages.get("/")
     def home():
-        return render_template("home.html", metrics=mapdata.METRICS,
+        return render_template("home.html", metrics=mapdata.METRICS, flow_years=recorded.years(store),
+                               flow_width=flowdata.MAX_WIDTH,
                                countries=sorted(store.countries.values(), key=lambda r: r["name"]),
                                manifest=store.manifest, release=store.release)
 
@@ -20,6 +22,19 @@ def map_pages(store):
         if metric not in mapdata.METRICS:
             return jsonify(error="unknown metric"), 400
         return jsonify(mapdata.build(store, metric))
+
+    @pages.get("/api/flows")
+    def api_flows():
+        available = recorded.years(store)
+        try:
+            latest = int(request.args.get("year") or available[-1])
+            base = int(request.args.get("base") or available[available.index(latest) - 1])
+        except (ValueError, IndexError):
+            return jsonify(error="Choose years from %s." % ", ".join(map(str, available))), 400
+        try:
+            return jsonify(flowdata.build(store, base, latest))
+        except recorded.YearError as exc:
+            return jsonify(error=str(exc)), 400
 
     @pages.get("/export/map.csv")
     def export_map():

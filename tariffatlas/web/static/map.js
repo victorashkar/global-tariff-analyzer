@@ -4,9 +4,14 @@
   const canvas = document.getElementById("map"), ctx = canvas.getContext("2d");
   const tip = document.getElementById("tip"), legend = document.getElementById("legend");
   const panel = document.getElementById("panel"), metricBox = document.getElementById("metric");
-  const picker = document.getElementById("pick");
-  const state = { globe: false, data: null, chosen: null, zoom: 1, rotate: [-10, -20], shift: [0, 0], cuts: [] };
-  let features = [], tiny = [], projection, path, hatch, width = 0, height = 0, queued = false;
+  const picker = document.getElementById("pick"), flowButton = document.getElementById("flows");
+  const flowYear = document.getElementById("flow-year"), flowBase = document.getElementById("flow-base");
+  const US_POINT = [-98.58, 39.83];               // the geographic centre of the 48 contiguous states
+  const NEUTRAL = "#dfe5ec";                       // countries under the flows, which carry the colour instead
+  const state = { globe: false, data: null, chosen: null, zoom: 1, rotate: [-10, -20], shift: [0, 0], cuts: [],
+                  flows: false, flowData: null };
+  let features = [], tiny = [], anchors = {}, lines = [], projection, path, hatch, width = 0, height = 0;
+  let queued = false;
 
   function el(tag, text, attrs) {
     const node = document.createElement(tag);
@@ -46,8 +51,13 @@
   }
 
   function record(feature) { return state.data && state.data.countries[feature.id]; }
+  function flowRecord(feature) { return state.flowData && state.flowData.countries[feature.id]; }
 
   function colour(feature) {
+    if (state.flows) {
+      const f = flowRecord(feature);
+      return f && f.imports !== null ? NEUTRAL : hatch;
+    }
     const r = record(feature);
     if (!r || r.value === null) return hatch;
     return RAMP[d3.bisectRight(state.cuts, r.value)];
@@ -83,6 +93,68 @@
     }
     const chosen = features.find(function (f) { const r = record(f); return r && r.iso3 === state.chosen; });
     if (chosen) { ctx.beginPath(); path(chosen); ctx.strokeStyle = "#c2571a"; ctx.lineWidth = 2.5; ctx.stroke(); }
+    drawFlows();
+    canvas.dataset.zoom = state.zoom.toFixed(3);
+    canvas.dataset.view = state.globe ? "globe" : "flat";
+    canvas.dataset.flows = state.flows ? "on" : "off";
+    canvas.dataset.measure = metricBox.value;
+  }
+
+  // The point a partner's line starts from: the centroid of its largest piece of land, so that France's line starts
+  // in France and not between it and French Guiana.
+  function anchor(feature) {
+    const g = feature.geometry;
+    if (!g) return null;
+    if (g.type !== "MultiPolygon") return d3.geoCentroid(feature);
+    let best = null, area = -1;
+    for (const rings of g.coordinates) {
+      const piece = { type: "Polygon", coordinates: rings }, a = d3.geoArea(piece);
+      if (a > area) { area = a; best = piece; }
+    }
+    return d3.geoCentroid(best);
+  }
+
+  function flowColour(f) {
+    return f.change_class === null ? state.flowData.no_change.colour : state.flowData.classes[f.change_class].colour;
+  }
+
+  // Widest first, so that a thin line over a wide one stays visible; each is a great circle to the US.
+  function drawFlows() {
+    lines = [];
+    if (!state.flows || !state.flowData) return;
+    const svgPath = d3.geoPath(projection);
+    const shown = features.map(function (f) { return { feature: f, flow: flowRecord(f) }; })
+      .filter(function (x) { return x.flow && x.flow.imports !== null && anchors[x.feature.id]; })
+      .sort(function (a, b) { return b.flow.width - a.flow.width; });
+    ctx.save(); ctx.lineCap = "round"; ctx.globalAlpha = 0.85;
+    for (const x of shown) {
+      const d = svgPath({ type: "LineString", coordinates: [anchors[x.feature.id], US_POINT] });
+      if (!d) continue;                            // the whole line is on the far side of the globe
+      const line = new Path2D(d);
+      ctx.strokeStyle = flowColour(x.flow); ctx.lineWidth = Math.max(x.flow.width, 0.4); ctx.stroke(line);
+      lines.push({ path: line, feature: x.feature, flow: x.flow });
+    }
+    ctx.restore();
+    if (visible(US_POINT)) {
+      const p = projection(US_POINT);
+      ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, 7); ctx.fillStyle = "#1d2733"; ctx.fill();
+    }
+  }
+
+  // The line under a point, the thinnest first since it is drawn on top, 2 pixels either side of it counting. Over
+  // land only lines of 2 pixels or more count, so that the many thin lines crossing a country do not hide it (its
+  // own tip names its line anyway); over the sea every line counts.
+  function lineAt(x, y, overLand) {
+    const ratio = window.devicePixelRatio || 1;
+    ctx.save();
+    try {
+      for (let i = lines.length - 1; i >= 0; i--) {
+        if (overLand && lines[i].flow.width < 2) continue;
+        ctx.lineWidth = lines[i].flow.width + 4;
+        if (ctx.isPointInStroke(lines[i].path, x * ratio, y * ratio)) return lines[i];
+      }
+    } finally { ctx.restore(); }
+    return null;
   }
 
   function visible(point) {
@@ -101,7 +173,41 @@
     return features.find(function (f) { return d3.geoContains(f, point); }) || null;
   }
 
+  function money(v) {
+    return v >= 1e9 ? "$" + (v / 1e9).toFixed(1) + " billion" : "$" + (v / 1e6).toFixed(1) + " million";
+  }
+
+  function describeFlow(f) {
+    const d = state.flowData;
+    if (f.imports === null) return "No line: " + f.why + ".";
+    let text = "US imports from it, " + d.year + ": " + money(f.imports) + " (" + d.source + ", retrieved " +
+      d.retrieved + "). ";
+    if (f.change_pct === null) text += "No figure for " + d.base + ".";
+    else text += d.base + ": " + money(f.before) + ", " + (f.change_pct >= 0 ? "+" : "") + f.change_pct.toFixed(1) +
+      "% (" + d.classes[f.change_class].label + ").";
+    return text + (f.width >= 0.01 ? " Line " + f.width.toFixed(2) + " px wide." :
+      " Line thinner than 0.01 px, drawn at 0.4 px.");
+  }
+
+  function showFlowLegend() {
+    const d = state.flowData;
+    legend.replaceChildren(el("strong", "US imports by partner, " + d.year + ", and change since " + d.base));
+    [1, 0.5, 0.1].forEach(function (share) {
+      const item = el("span"), swatch = el("i", null, { class: "line" });
+      swatch.style.height = Math.max(d.max_width * share, 1) + "px";
+      item.append(swatch, money(d.largest.imports * share)); legend.append(item);
+    });
+    d.classes.forEach(function (c) {
+      const item = el("span"), swatch = el("i"); swatch.style.background = c.colour;
+      item.append(swatch, c.label); legend.append(item);
+    });
+    const none = el("span"); none.append(el("i", null, { class: "none" }), "no IMF figure, no line"); legend.append(none);
+    legend.append(el("span", "Widest: " + d.largest.name + ", " + money(d.largest.imports) + " in " + d.year + ".",
+                     { id: "flow-largest" }));
+  }
+
   function showLegend() {
+    if (state.flows && state.flowData) { showFlowLegend(); return; }
     legend.replaceChildren();
     const unit = state.data.unit, edges = [0].concat(state.cuts);
     legend.append(el("strong", state.data.label));
@@ -139,6 +245,25 @@
       .filter(function (v) { return v !== null; }).sort(d3.ascending);
     const raw = [1, 2, 3, 4, 5].map(function (i) { return d3.quantileSorted(values, i / 6); });
     state.cuts = raw.filter(function (v, i) { return v > 0 && raw.indexOf(v) === i; });
+    showLegend(); draw();
+  }
+
+  async function loadFlows() {
+    try {
+      state.flowData = await getJSON("/api/flows?year=" + flowYear.value + "&base=" + flowBase.value);
+    } catch (error) {
+      state.flowData = null;
+      legend.replaceChildren(el("span", "The trade flows could not be loaded (" + error.message + "). Choose an " +
+                                "earlier year to compare with.", { class: "error" }));
+      draw();
+      return;
+    }
+    showLegend(); draw();
+  }
+
+  async function setFlows(on) {
+    state.flows = on; flowButton.setAttribute("aria-pressed", String(on));
+    if (on && !state.flowData) await loadFlows();
     showLegend(); draw();
   }
 
@@ -182,6 +307,10 @@
       dd.append(el("a", "WITS " + t.citation.period, { href: t.citation.url }), ", retrieved " + t.citation.retrieved + ".");
       list.append(dd);
     });
+    if (state.flows && state.flowData) {
+      const fl = Object.values(state.flowData.countries).find(function (x) { return x.iso3 === c.iso3; });
+      if (fl) { list.append(el("dt", "Trade flow to the US")); list.append(el("dd", describeFlow(fl))); }
+    }
     panel.append(list);
     const link = el("p"); link.append(el("a", "Product groups, headings, analysis and export", { href: "/country/" + c.iso3 }));
     panel.append(link);
@@ -192,12 +321,56 @@
     return [event.clientX - box.left, event.clientY - box.top];
   }
 
-  let drag = null;
+  // Two fingers on a touch screen: the change in their distance zooms, the move of their midpoint pans (or turns the
+  // globe). On the flat map the point between the fingers stays under them while zooming.
+  let drag = null, pinch = null;
+  const touches = new Map();
+
+  function pinchFrame() {
+    const [a, b] = Array.from(touches.values());
+    return { dist: Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), 1), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
+  }
+
+  function startPinch() {
+    const frame = pinchFrame();
+    pinch = { dist: frame.dist, mid: frame.mid, zoom: state.zoom, shift: state.shift.slice(),
+              rotate: state.rotate.slice() };
+    drag = null; tip.hidden = true;
+  }
+
+  function movePinch() {
+    const frame = pinchFrame(), zoom = Math.max(1, Math.min(8, pinch.zoom * frame.dist / pinch.dist));
+    const dx = frame.mid[0] - pinch.mid[0], dy = frame.mid[1] - pinch.mid[1];
+    state.zoom = zoom;
+    if (state.globe) {
+      const k = 75 / (Math.min(width, height) / 2.1 * zoom);
+      state.rotate = [pinch.rotate[0] + dx * k, Math.max(-90, Math.min(90, pinch.rotate[1] - dy * k))];
+    } else if (zoom === 1) {
+      state.shift = [0, 0];
+    } else {
+      const c = [width / 2, height / 2], k = zoom / pinch.zoom;
+      state.shift = [0, 1].map(function (i) {
+        return frame.mid[i] - c[i] - (pinch.mid[i] - c[i] - pinch.shift[i]) * k;
+      });
+    }
+    queueDraw();
+  }
+
   canvas.addEventListener("pointerdown", function (e) {
-    drag = { at: position(e), moved: false }; canvas.setPointerCapture(e.pointerId);
+    canvas.setPointerCapture(e.pointerId);
+    if (e.pointerType === "touch") {
+      touches.set(e.pointerId, position(e));
+      if (touches.size === 2) { startPinch(); return; }
+      if (touches.size > 2) return;
+    }
+    drag = { at: position(e), moved: false };
   });
   canvas.addEventListener("pointermove", function (e) {
     const p = position(e);
+    if (touches.has(e.pointerId)) {
+      touches.set(e.pointerId, p);
+      if (pinch && touches.size === 2) { movePinch(); return; }
+    }
     if (drag) {
       const dx = p[0] - drag.at[0], dy = p[1] - drag.at[1];
       if (!drag.moved && Math.hypot(dx, dy) < 4) return;
@@ -210,18 +383,33 @@
       return;
     }
     if (!state.data) return;
-    const f = featureAt(p[0], p[1]), r = f && record(f);
+    const land = featureAt(p[0], p[1]), line = state.flows && state.flowData && lineAt(p[0], p[1], !!land);
+    const f = line ? line.feature : land, r = f && record(f);
     if (!f) { tip.hidden = true; return; }
-    tip.replaceChildren(el("strong", r ? r.name : f.properties.name), el("br"), r ? describe(r) : "No figure: no ISO code");
+    let text = r ? describe(r) : "No figure: no ISO code";
+    if (state.flows && state.flowData) {
+      const fl = flowRecord(f);
+      text = fl ? describeFlow(fl) : "No line: no ISO code.";
+    }
+    tip.replaceChildren(el("strong", r ? r.name : f.properties.name), el("br"), text);
     tip.style.left = Math.min(p[0] + 12, width - 200) + "px"; tip.style.top = p[1] + 12 + "px"; tip.hidden = false;
   });
+  function endTouch(e) {
+    if (!touches.delete(e.pointerId)) return false;
+    if (!pinch) return false;
+    if (touches.size < 2) pinch = null;
+    // The finger left on the screen moves the map from where it is, and lifting it is not a click.
+    if (touches.size === 1) drag = { at: Array.from(touches.values())[0], moved: true };
+    return true;
+  }
   canvas.addEventListener("pointerup", function (e) {
+    if (endTouch(e)) return;
     const was = drag; drag = null;
     if (!was || was.moved || !state.data) return;
     const p = position(e), f = featureAt(p[0], p[1]), r = f && record(f);
     if (r) choose(r.iso3);
   });
-  canvas.addEventListener("pointercancel", function () { drag = null; });
+  canvas.addEventListener("pointercancel", function (e) { endTouch(e); drag = null; });
   canvas.addEventListener("pointerleave", function () { tip.hidden = true; });
   canvas.addEventListener("wheel", function (e) {
     e.preventDefault();
@@ -247,6 +435,12 @@
     } else if (e.key === "+" || e.key === "=") { zoomTo(state.zoom * 1.3);
     } else if (e.key === "-") { zoomTo(state.zoom / 1.3);
     } else if (e.key === "0") { zoomTo(1);
+    } else if (e.key === "m" || e.key === "M") {
+      metricBox.selectedIndex = (metricBox.selectedIndex + 1) % metricBox.options.length;
+      if (state.flows) setFlows(false);
+      loadMetric();
+    } else if (e.key === "g" || e.key === "G") { setView(!state.globe);
+    } else if (e.key === "f" || e.key === "F") { setFlows(!state.flows);
     } else { return; }
     e.preventDefault();
   });
@@ -259,22 +453,42 @@
   }
   document.getElementById("flat").addEventListener("click", function () { setView(false); });
   document.getElementById("globe").addEventListener("click", function () { setView(true); });
-  metricBox.addEventListener("change", loadMetric);
+  metricBox.addEventListener("change", function () { if (state.flows) setFlows(false); loadMetric(); });
+  flowButton.addEventListener("click", function () { setFlows(!state.flows); });
+  [flowYear, flowBase].forEach(function (box) {
+    box.addEventListener("change", function () { state.flowData = null; if (state.flows) loadFlows(); });
+  });
   picker.addEventListener("change", function () {
     if (!picker.value) return;
     choose(picker.value);
   });
   window.addEventListener("resize", resize);
 
+  // Where a country's line starts and where its middle is, in pixels from the canvas's top left (null when hidden).
+  // The browser tests point the mouse with these; nothing on the page depends on them.
+  function screenPoint(lonlat) { return lonlat && visible(lonlat) ? projection(lonlat) : null; }
+  function featureOf(iso3) {
+    return features.find(function (f) { const r = record(f); return r && r.iso3 === iso3; });
+  }
+  window.tariffMap = {
+    anchor: function (iso3) { const f = featureOf(iso3); return f ? screenPoint(anchors[f.id]) : null; },
+    lineMiddle: function (iso3) {
+      const f = featureOf(iso3);
+      return f && anchors[f.id] ? screenPoint(d3.geoInterpolate(anchors[f.id], US_POINT)(0.5)) : null;
+    },
+  };
+
   getJSON("/static/vendor/countries-50m.json").then(function (world) {
     features = topojson.feature(world, world.objects.countries).features;
     tiny = features.filter(function (f) { return f.id && d3.geoArea(f) < 0.00009; })
       .map(function (f) { return { feature: f, centre: d3.geoCentroid(f) }; });
+    features.forEach(function (f) { if (f.id) anchors[f.id] = anchor(f); });
     resize();
     return loadMetric();
   }).then(function () {
     const wanted = new URLSearchParams(location.search);
     if (wanted.get("view") === "globe") setView(true);
+    if (wanted.get("flows") === "on") setFlows(true);
     if (wanted.get("country")) choose(wanted.get("country").toUpperCase());
   }).catch(function (error) {
     legend.replaceChildren(el("span", "The map could not be loaded (" + error.message + "). Use the country list.", { class: "error" }));

@@ -5,16 +5,20 @@
 <div class="controls">
   <label>Measure <select id="metric">{% for key, m in metrics.items() %}<option value="{{ key }}">{{ m.label }}</option>{% endfor %}</select></label>
   <span class="toggle" role="group" aria-label="Map view"><button id="flat" aria-pressed="true">2D map</button><button id="globe" aria-pressed="false">3D globe</button></span>
+  <span class="toggle" role="group" aria-label="Trade flows"><button id="flows" aria-pressed="false">Trade flows to the US</button></span>
+  <label>Year <select id="flow-year">{% for y in flow_years[1:] %}<option{% if loop.last %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
+  <label>compared with <select id="flow-base">{% for y in flow_years[:-1] %}<option{% if loop.last %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
   <label>Country <select id="pick"><option value="">Choose...</option>{% for c in countries %}<option value="{{ c.iso3 }}">{{ c.name }}</option>{% endfor %}</select></label>
   <a id="export-map" href="/export/map.csv?metric=mfn">Export this map (CSV)</a>
 </div>
 <div class="map-layout">
   <div class="map-box"><canvas id="map" tabindex="0" aria-label="World map coloured by the chosen measure. Use the country list to choose without a mouse."></canvas>
     <div id="tip" hidden></div><div id="legend" aria-live="polite"></div>
-    <p class="small">Drag to move, scroll to zoom. With the map in focus: arrow keys move it, + and - zoom, 0 resets. Shapes: Natural Earth de facto borders; they imply no position on any territory.</p></div>
+    <p class="small">Drag to move, scroll or pinch with two fingers to zoom. With the map in focus: arrow keys move it, + and - zoom, 0 resets, M the next measure, G the globe or the flat map, F the trade flows.
+    Trade flows: a line from each partner to the US, as wide as the imports the IMF recorded from it in the year chosen (the largest partner {{ '%g' % flow_width }} pixels, half the imports half the width) and coloured by their change since the year compared with; the same figures as the <a href="/us-imports">US imports</a> page. Shapes: Natural Earth de facto borders; they imply no position on any territory.</p></div>
   <aside id="panel" aria-live="polite"><h2>No country chosen</h2><p>Click a country on the map or choose one from the list.</p></aside>
 </div>
-<p class="small">Tariff averages: World Bank WITS, retrieved {{ manifest.wits.retrieved }}. US chapter 99 duties: USITC HTS {{ release.title }}, retrieved {{ manifest.hts.retrieved }}.
+<p class="small">Trade flows: IMF International Trade in Goods (IMTS), US imports by partner at customs value, retrieved {{ manifest.imf.retrieved }}. Tariff averages: World Bank WITS, retrieved {{ manifest.wits.retrieved }}. US chapter 99 duties: USITC HTS {{ release.title }}, retrieved {{ manifest.hts.retrieved }}.
 WITS averages lag by one or more years and do not include the US chapter 99 duties, so the two are kept apart.</p>
 <noscript><p>The map needs JavaScript. Country pages work without it:</p><ul class="columns">{% for c in countries %}<li><a href="/country/{{ c.iso3 }}">{{ c.name }}</a></li>{% endfor %}</ul></noscript>
 {% endblock %}
