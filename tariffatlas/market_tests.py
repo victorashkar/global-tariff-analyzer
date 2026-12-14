@@ -25,6 +25,8 @@ def event_values(market, direction, industry, window="signing"):
 
 # The matched placebo designs: column name in the rows, key in the stored placebo file.
 DESIGNS = (("matched", "matched"), ("volatility", "volatility_matched"))
+# The design of the pre-event window only: the real windows shifted together by one offset (placebo.py).
+SHIFTED = "shifted"
 
 
 def tabulate(market, placebo=None):
@@ -34,7 +36,9 @@ def tabulate(market, placebo=None):
     With the stored placebo study, each row also gets the empirical p-values of its average and its t
     (see placebo.py) from the placebo runs of its own window, and Holm's correction of the first over every row:
     "placebo" against any ordinary days, "matched" against days matched to the market move of the event days,
-    "volatility" against days matched to each industry's own volatility before the event."""
+    "volatility" against days matched to each industry's own volatility before the event. Pre-event rows also get
+    "shifted", against the real set of pre-event windows moved together by one offset, with Holm's and
+    Benjamini-Hochberg's corrections over the pre-event rows (the set it was run on); signing rows have None there."""
     rows = []
     for window, _ in WINDOWS:
         if window == "pre" and "pre_event" not in market:
@@ -74,6 +78,16 @@ def tabulate(market, placebo=None):
             if name in rows[0]:
                 for row, strict in zip(rows, significance.holm([row[name] for row in rows])):
                     row[name + "_holm"] = strict
+        if SHIFTED in placebo.get("pre_event", {}):
+            for row in rows:
+                found = placebo["pre_event"][SHIFTED]["directions"][row["direction"]][row["industry"]] \
+                    if row["window"] == "pre" else {}
+                row.update({SHIFTED: found.get("p"), SHIFTED + "_t": found.get("p_t"),
+                            SHIFTED + "_holm": None, SHIFTED + "_bh": None})
+            pre = [row for row in rows if row["window"] == "pre"]
+            raw = [row[SHIFTED] for row in pre]
+            for row, strict, rate in zip(pre, significance.holm(raw), significance.bh(raw)):
+                row.update({SHIFTED + "_holm": strict, SHIFTED + "_bh": rate})
     return sorted(rows, key=lambda row: row["p"])
 
 
@@ -84,4 +98,6 @@ def count_below(rows, level=0.05):
     for design in ("placebo",) + tuple(name for name, _ in DESIGNS):
         if rows and design in rows[0]:
             names += (design, design + "_t", design + "_holm")
-    return {name: sum(row[name] < level for row in rows) for name in names}
+    if rows and SHIFTED in rows[0]:
+        names += (SHIFTED, SHIFTED + "_t", SHIFTED + "_holm", SHIFTED + "_bh")
+    return {name: sum(row[name] is not None and row[name] < level for row in rows) for name in names}

@@ -159,7 +159,8 @@ def test_markets_page_shows_the_pre_event_window_and_how_many_events_share_days(
     japan = [r for r in rows if r["signed"] == "2025-09-04"]
     assert japan and all(r["pre_window_ends_before"] == "2025-07-22" for r in japan)
     spread = browser.rows("/export/event-placebo.csv")
-    assert {r["window"] for r in spread} == {"signing", "pre"} and len(spread) == 144
+    # Three designs over both windows and the shifted design over the pre-event window: 3 x 48 + 24.
+    assert {r["window"] for r in spread} == {"signing", "pre"} and len(spread) == 168
 
 
 def test_method_page_covers_every_calculation(browser):
@@ -201,9 +202,10 @@ def test_markets_page_shows_the_third_design_and_the_question_each_answers(brows
     assert all(0 <= float(r["matched"]) <= 1 and float(r["matched_holm"]) >= float(r["matched"]) for r in rows)
     assert all(0 <= float(r["volatility"]) <= 1 and float(r["volatility_holm"]) >= float(r["volatility"]) for r in rows)
     spread = browser.rows("/export/event-placebo.csv")
-    assert len(spread) == 144
+    assert len(spread) == 168
     assert {r["design"] for r in spread} == {"any ordinary day", "matched to the market move",
-                                             "matched to each industry's own volatility"}
+                                             "matched to each industry's own volatility",
+                                             "the real windows shifted together by one offset"}
     for r in spread:
         assert float(r["placebo_p2_5"]) <= float(r["placebo_p50"]) <= float(r["placebo_p97_5"])
 
@@ -233,10 +235,49 @@ def test_both_csvs_follow_the_set_chosen(browser):
     steel = next(r for r in events if r["industry"] == "Steel works" and r["trading_day"] == "20250210")
     assert steel["abnormal_return_pct"] == "3.958"
     spread = browser.rows("/export/event-placebo.csv?industries=49")
-    assert len(spread) == 2 * 3 * 98
+    assert len(spread) == 2 * 3 * 98 + 98
 
 
 def test_an_unreadable_set_of_industries_names_the_field_and_shows_the_12(browser):
     html = browser.text("/markets?industries=50")
     assert "Industries: choose 12 or 49" in html and "how far did each of 12 US industry portfolios" in html
     assert len(browser.rows("/export/event-tests.csv?industries=abc")) == 48
+
+
+def test_markets_page_and_both_csvs_show_the_shifted_design_of_the_pre_event_window(browser):
+    stored = json.loads((DATA / "markets" / "placebo.json").read_text())
+    shifted = stored["pre_event"]["shifted"]
+    html = browser.text("/markets")
+    assert "Fourth design, pre-event window only: the real windows shifted together" in html
+    assert "the %d offsets" % shifted["offsets_allowed"] in html
+    assert "(%d days among the &#34;raise&#34; windows, %d among the &#34;ease&#34; windows)" % (
+        shifted["shared_days_every_draw"]["raise"], shifted["shared_days_every_draw"]["ease"]) in html or \
+        '(%d days among the "raise" windows, %d among the "ease" windows)' % (
+        shifted["shared_days_every_draw"]["raise"], shifted["shared_days_every_draw"]["ease"]) in html
+    assert "p, shifted (average)" in html
+    assert "%.3f" % shifted["directions"]["ease"]["Hlth"]["p"] in html
+    # Every draw shares what the real windows share.
+    assert shifted["shared_days_every_draw"] == stored["pre_event"]["shared_days"]["real"]
+    assert stored["pre_event"]["shared_days"]["shifted"] == {d: float(n) for d, n in
+                                                             stored["pre_event"]["shared_days"]["real"].items()}
+
+    rows = browser.rows("/export/event-tests.csv")
+    pre = [r for r in rows if r["window"] == "pre"]
+    assert len(pre) == 24 and all(r["shifted"] == "" for r in rows if r["window"] == "signing")
+    health = next(r for r in pre if r["industry"] == "Hlth" and r["direction"] == "ease")
+    assert float(health["shifted"]) == shifted["directions"]["ease"]["Hlth"]["p"]
+    assert float(health["shifted_t"]) == shifted["directions"]["ease"]["Hlth"]["p_t"]
+    # Holm and Benjamini-Hochberg over the 24 pre-event averages: the smallest p times 24 for both.
+    smallest = min(pre, key=lambda r: float(r["shifted"]))
+    assert float(smallest["shifted_holm"]) == pytest.approx(min(1, 24 * float(smallest["shifted"])))
+    assert float(smallest["shifted_bh"]) <= float(smallest["shifted_holm"])
+    assert all(float(r["shifted_holm"]) >= float(r["shifted_bh"]) >= float(r["shifted"]) for r in pre)
+    spread = [r for r in browser.rows("/export/event-placebo.csv")
+              if r["design"] == "the real windows shifted together by one offset"]
+    assert len(spread) == 24 and {r["window"] for r in spread} == {"pre"}
+
+    rows = browser.rows("/export/event-tests.csv?industries=49")
+    pre = [r for r in rows if r["window"] == "pre"]
+    assert len(pre) == 98 and all(r["shifted"] for r in pre)
+    smallest = min(pre, key=lambda r: float(r["shifted"]))
+    assert float(smallest["shifted_holm"]) == pytest.approx(min(1, 98 * float(smallest["shifted"])))
