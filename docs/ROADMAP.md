@@ -19,8 +19,7 @@ its tests and its part of HOW_IT_WORKS.md.
   the stored schedule yet.
 - USMCA rules of origin, what is left: the 178 ways to qualify kept as text, production on non-originating materials
   in the region (Article 4.11.3, which needs the supplier's costs), the three items the rules name and Section C does
-  not list (8483.50.aa, 8529.90.cc, 8702.90.bb), the 33 US lines of Section C renumbered since HS 2012 matched to
-  today's lines, textile de minimis by weight and the automotive Appendix; and the product-specific rules of KORUS
+  not list (8483.50.aa, 8529.90.cc, 8702.90.bb), textile de minimis by weight and the automotive Appendix; and the product-specific rules of KORUS
   and CAFTA-DR by code.
 
 ## 3. Models
@@ -166,6 +165,13 @@ an item's US lines; accumulation (Article 4.11.2) as a mark on a material and a 
 origin check whose tests are formulas. An electric fork-lift truck of 8427.10.40 (8427.10.aa) with a US mast does not
 originate without accumulation (56.00% and 48.24%) and does with it (66.00% and 60.00%), on the page and in the
 workbook's formulas.
+USMCA Section C lines followed to today's lines (13 December 2026): the 33 US lines of Annex 4-B Section C that are
+not lines of today's schedule (counted against the stored table), followed through four stored USITC change records
+(13,161 entries) in 49 steps, each quoting its record's entries, to 45 lines of today in 48 pairs (19 lines
+renumbered, 9 split, 3 merged, 2 both), as a dbt seed, a recursive staging model and a test that every line ends on a live line,
+and the same walk in SQLite, so a good or material on today's line takes the item's rule. A chocolate milk drink of
+2202.99.10 with $3,000 of milk powder takes the rule of 2202.90.cc and does not originate, on the page and in the
+workbook's formulas (a Concordance sheet and a lookup), where the old subheading's rule would have let it.
 Duty caps and the order of stacking (12 December 2026): the drone headings of a country and a certification,
 9903.08.23 (UK) and 9903.08.24 (EU, Japan, Korea, Switzerland, Liechtenstein, Taiwan), read from note 43(d) with the
 16 codes of subdivision (c) and the certification as the condition a user states (31 lists, 11,366 codes, tested

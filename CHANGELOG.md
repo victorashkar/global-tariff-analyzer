@@ -4,6 +4,10 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The origin page and workbook follow the 33 US lines of USMCA Section C no longer in the schedule to today's lines
+  through four stored USITC change records, so a good or material on today's line (such as a chocolate milk drink
+  of 2202.99.10, once 2202.90.10) takes the Party-specific item's rule; the page shows each renumbering with its
+  revision and date, and the workbook gains a Concordance sheet that its "Rule applied" cell looks up.
 - The US stocks page tests the 10 days before each action against a fourth placebo design: the real set of windows
   moved back together by one random offset (1,892 allowed, 2,000 runs), so every run shares the real 51 and 18
   days instead of 5.7 and 1.3. Its percentiles and p-values sit beside the other three designs in the pre-event

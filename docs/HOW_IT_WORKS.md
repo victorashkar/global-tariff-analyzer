@@ -818,9 +818,81 @@ item". So the page needs the table to know which rule a good has. It reads the t
 is applied instead of the subheading's, and the page says so with Section A(c). An item can also appear inside a rule:
 "except from tariff item 7321.90.aa, 7321.90.bb or 7321.90.cc" means only cooking chambers (7321.90.10), top panels
 (7321.90.20) and door assemblies (7321.90.40), not every part of a stove in 7321.90, so a material is now matched on
-those lines. Two limits: the table is in the 2012 schedule, and 33 of its 236 US lines have been renumbered since,
-which the page points out; and the rules name three items the table never lists (8483.50.aa, 8529.90.cc,
-8702.90.bb), which are still matched on their whole subheading.
+those lines. One limit: the rules name three items the table never lists (8483.50.aa, 8529.90.cc, 8702.90.bb),
+which are still matched on their whole subheading. The other limit was the table's age, which the next part
+deals with.
+
+**Renumbered lines: why an old number changes the rule.** A tariff schedule is a numbered list of goods, and the
+numbers move. Every five years the World Customs Organization revises the six-digit Harmonized System (2007, 2012,
+2017, 2022), and the US moves its own 8-digit lines in between, for a trade agreement, a law or a statistical need.
+When that happens the old number is deleted and the goods get a new one: sometimes one new line for one old line
+(a renumbering), sometimes several new lines for one old line (a split), sometimes one new line for several old ones
+(a merge). Customs today accepts only today's numbers, so a broker declares the good under today's line.
+
+Section C still prints the old ones. Its columns say "HS 2012", but 33 of its 236 US lines are not lines of today's
+schedule, and 13 of those 33 were already gone in 2012: the table's US column is older than its header. A rule that
+applies "to the item's lines" therefore misses a good declared under the line its old number became. That changes
+the result, not only the label: an item's rule is often stricter than its subheading's (it was written for those
+goods because they are sensitive), and the rules themselves are written in HS 2012 subheadings, so a good on a line
+whose subheading HS 2017 or 2022 renamed finds no rule at all.
+
+The US International Trade Commission publishes a change record with every edition of the schedule: a table of
+every line deleted, added or redesignated, with its date and the proclamation or law behind it. Four of them, stored
+whole in `data/hts/change_records/`, cover all 33 lines (2005 Supplement 1, 2007, 2017 and 2022). A record lists
+what was deleted and what was added, not where the goods went; that comes from reading the lines' words in the
+editions before and after. The concordance (`warehouse/seeds/section_c_concordance.csv`, a dbt seed) writes one row
+per step, quoting the record's entries word for word (a test finds each quote in the stored text, with its date and
+source). Three steps worked by hand:
+
+| Kind | Section C line | The record says | The words before and after | Today |
+|---|---|---|---|---|
+| straight renumber | 2202.90.10 (2202.90.cc, beverages containing milk) | "2202.90.10 Deleted January 1, 2017 PP 9549"; "2202.99.10 Added January 1, 2017 PP 9549" | "Chocolate milk drink" both times: HS 2017 opened 2202.91 for non-alcoholic beer and moved the rest of 2202.90 to 2202.99 | 2202.99.10 |
+| split | 8708.29.20 (8708.29.aa, body stampings) | "8708.29.2000 Deleted 2004/12/18 P.L. 108-429"; "8708.29.2100 Added ..."; "8708.29.2500 Added ..." | "Body stampings" became "Body stampings:" with ".21 For tractors suitable for agricultural use" and ".25 Other" | 8708.29.21 and 8708.29.25 |
+| merge | 8507.40.40 (8507.40.aa) and 8507.80.40 (8507.80.aa), batteries that power electric vehicles | "8507.40.40 Deleted January 27, 2022 PP 10326"; "8507.80.40 Deleted ..."; "8507.80.41 Added ..." | HS 2022 deleted 8507.40, nickel-iron batteries, and left them to 8507.80, "other storage batteries", whose new line .41 has the same words | 8507.80.41 |
+
+Over the 33 lines: 19 are one-to-one renumberings, 9 split, 3 merged, one was renumbered twice and then shared its
+line with another item (8473.10.40 became 8473.10.41 in July 2016 and 8473.40.41 in January 2017) and one split
+into lines that also took in another item's goods (8473.10.60). They end on 45 lines of today, all in the stored schedule; a dbt model walks the steps
+(`stg_section_c_concordance`, a recursive query) and a dbt test fails if any line ends nowhere. A good or material
+on one of those 45 lines is now on the item.
+
+Two cases need care, and the page says so. A merge can join the lines of two items with different rules:
+8473.40.41 took in parts of word processing machines (8473.10.aa, "from any other heading") and parts of
+typewriters (8473.10.bb, the same or a regional value content of 60%), so the line alone cannot say which rule a
+part takes; the page applies both and its verdict reads "depends" when they disagree. And a new line can hold goods
+that were never the item's: 8549.11.10 holds lead-acid scrap as well as spent batteries, so only the spent batteries
+take 8548.10.aa, as with an "ex." line of the table. One line of Section C does not say what its item says: it gives
+2202.90.30 for "fortified juice of any single fruit or vegetable", but the 2012 and 2016 schedules already printed 2202.90.30
+as fortified orange juice not made from a concentrate. The concordance follows the number, as the record does, and notes it.
+
+**Worked by hand: a chocolate milk drink of 2202.99.10, made in Mexico.** Invented figures, opened on the page by
+the link "one on a line renumbered since Section C was printed". Sold for $10,000 (transaction value), total cost
+$9,000. Non-originating materials: skimmed milk powder of 0402.10 from New Zealand, $3,000; cocoa powder of 1805.00,
+$500; sugar of 1701.99, $400. De minimis allows 10% of the higher of $10,000 and $9,000: $1,000.
+
+| Step | Working | Result |
+|---|---|---|
+| The rule | 2202.99 is not a subheading of the rules (written in HS 2012); the concordance takes 2202.99.10 back to 2202.90.10, a US line of 2202.90.cc | the rule of 2202.90.cc: "A change to tariff item 2202.90.cc from any other chapter, except from Chapter 4 or tariff item 1901.90.aa." |
+| milk powder, 0402.10 | chapter 4, which the rule excepts | fails |
+| cocoa 1805.00, sugar 1701.99 | chapters 18 and 17, not 22 | pass |
+| de minimis | $3,000 / $10,000 = 30%, more than 10% ($1,000) | cannot save it |
+
+The drink does not originate. Before the concordance the page found no rule for 2202.99.10 at all. Had a broker
+used the rule of the old subheading 2202.90, "A change to subheading 2202.90 from any other chapter", the milk powder
+(chapter 4, not 22) would have passed and the drink would have originated: the item's rule, which Section A(c) says
+takes precedence, turns the answer round. The item's exception reaches materials on today's lines too: a dairy
+preparation of 1901.90.61 is Section C's 1901.90.42 (item 1901.90.aa) split in 2017, so in place of the milk powder
+it is excepted and the drink still fails; one of 1901.90.69 (over 10% sugar, no line of the item) makes the change
+and the drink meets.
+
+In the origin workbook the rule is a formula: a Concordance sheet lists the 48 pairs of Section C line and line of
+today with their paths, and the Origin check's cell "Rule applied" is
+`IF(Concordance_hits>0, INDEX(Concordance_rule, MATCH(LEFT(Good_code,8), Concordance_today, 0)), ...)`, where
+`Concordance_hits` is `COUNTIF(Concordance_today, LEFT(Good_code,8))` and the fallback names the rule the way sheets
+were built on.
+Retype the good as 2202.99.22 and it still reads "rule of tariff item 2202.90.cc"; as 2202.99.30 it reads 2202.90.aa,
+and the cell "Way sheets fit the rule applied" turns to 0, since the way sheets were written for 2202.90.cc.
+`tests/test_section_c_concordance.py` works all of this through the page and through the workbook's formulas.
 
 **Accumulation.** USMCA treats the three countries as one area. Article 4.11.2: "an originating good or material of
 one or more of the Parties is considered as originating in the territory of another Party when used as a material in
