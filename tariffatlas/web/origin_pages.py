@@ -33,6 +33,13 @@ RENUMBERED_EXAMPLE = {"agreement": "USMCA", "hts": "2202.99.10", "value": "10000
                       "excluded_costs": "500",
                       "materials": "0402.10.00, 3000, skimmed milk powder\n1805.00.00, 500, cocoa powder\n"
                                    "1701.99.10, 400, sugar"}
+# An invented knitted cotton shirt of 6105.10 made in Mexico, worked by hand in docs/HOW_IT_WORKS.md: its knitted body,
+# the component that determines its classification, weighs 200 g, 16 g of it non-originating nylon filament yarn of
+# chapter 54, which the rule of 61.05 excepts: 8% of the component's weight, within the 10% of Article 6.1.3.
+TEXTILE_EXAMPLE = {"agreement": "USMCA", "hts": "6105.10.00", "value": "12", "total_cost": "10", "excluded_costs": "0.5",
+                   "weight": "0.2",
+                   "materials": "5402.45.00, 0.40, nylon filament yarn, 0.016 kg\n9606.21.40, 0.30, plastic buttons"}
+MAX_WEIGHT = 1e6                # kg
 VERDICTS = {"meets": "meets", "fails": "does not meet", "unchecked": "meets, if the conditions below hold,",
             "unread": "cannot be decided here for", "depends": "may or may not meet, depending on which goods of the code it is,"}
 
@@ -74,6 +81,13 @@ def read(args):
     return code, costs, thresholds, tested, unlisted, accumulated
 
 
+def read_weight(args):
+    """kg of the good, or of the component that determines its classification, for de minimis by weight of a textile
+    good (USMCA Articles 6.1.2 and 6.1.3); None when blank. ValueError carries a message for the page."""
+    weight = read_number(args.get("weight"), "weight of the good or component in kg", 0, MAX_WEIGHT)
+    return weight or None
+
+
 def accumulating(args):
     return args.get("accumulate", "") in ("1", "on", "yes")
 
@@ -87,7 +101,8 @@ def assess(args, store=None):
             if code != "USMCA":
                 shift_note = "Product-specific rules are stored for USMCA only; the code was not used."
             elif store is not None:
-                shift = tariff_shift.assess(store.book, args["hts"], materials, costs, unlisted, accumulated)
+                shift = tariff_shift.assess(store.book, args["hts"], materials, costs, unlisted, accumulated,
+                                            read_weight(args))
         elif materials:
             shift_note = "Enter the good's HTS code to test the materials against the rule of origin of that code."
     except (ValueError, ContentError) as exc:
@@ -128,11 +143,12 @@ def origin_pages(store=None):
             [(t.score.method, t.score.content, t.threshold) for t in result["tests"]], ("content", "threshold"))
         given = request.args.to_dict()
         given.pop("accumulate", None)
-        invented = example or given in (SHIFT_EXAMPLE, ITEM_EXAMPLE, RENUMBERED_EXAMPLE)
+        invented = example or given in (SHIFT_EXAMPLE, ITEM_EXAMPLE, RENUMBERED_EXAMPLE, TEXTILE_EXAMPLE)
         return render_template("origin.html", result=result, args=args, example=invented, agreements=AGREEMENTS,
                                methods=METHODS, figures=FIGURES, field_name=field_name, chart=chart,
                                shift_example=SHIFT_EXAMPLE, item_example=ITEM_EXAMPLE,
-                               renumbered_example=RENUMBERED_EXAMPLE, parties=tariff_shift.PARTIES,
+                               renumbered_example=RENUMBERED_EXAMPLE, textile_example=TEXTILE_EXAMPLE,
+                               parties=tariff_shift.PARTIES,
                                verdicts=VERDICTS, dotted=tariff_shift.dotted,
                                rules_source=store.origin_rules_citation() if store else None)
 

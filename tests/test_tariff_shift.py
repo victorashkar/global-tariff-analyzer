@@ -170,7 +170,10 @@ def test_textile_goods_get_no_de_minimis_by_value(store):
     # 6103.29 (ensembles of other textiles), from the full stored annex: chapter 52 cotton fabric is excepted.
     found = tariff_shift.assess(store.book, "6103.29", [Material("520812", 300, "cotton fabric")], Costs(10000, 300))
     (way,) = ways(found)
-    assert way.status == "fails" and "counted by weight (Article 4.12.4" in way.lines[-1]
+    # $300 is 3% of $10,000, which de minimis by value would forgive; a textile good is weighed instead, and no weight
+    # was given (tests/test_textile_de_minimis.py weighs a shirt).
+    assert way.status == "fails" and way.lines[-1].startswith(
+        "De minimis by weight (Article 4.12.4 sends a textile or apparel good to Article 6.1.3): give the weight")
 
 
 def test_a_rule_on_a_subheading_wins_over_its_heading_range(store):

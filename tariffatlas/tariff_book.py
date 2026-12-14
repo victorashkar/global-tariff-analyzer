@@ -277,6 +277,7 @@ class TariffBook:
     def __init__(self, rows, release):
         """rows: the stored rows (see sources.hts.parse_chapters); release: {name, title, start, retrieved}."""
         self.release = release
+        self.chapter6 = ""          # Article 6.1 of USMCA Chapter 6, quoted by de minimis by weight; set by the store
         self.connection = sqlite3.connect(":memory:", check_same_thread=False)
         self.lock = threading.Lock()
         self.connection.executescript(query("schema.sql") + query("programs.sql") + query("usmca_de_minimis.sql"))

@@ -82,6 +82,9 @@ class Store:
                 self.book.add_origin_supplement(_csv(SECTION_C_SUPPLEMENT))
         articles = data / "usmca" / "articles_4_11_4_12.txt"
         self.usmca_articles = articles.read_text(encoding="utf-8") if articles.exists() else ""
+        chapter6 = data / "usmca" / "chapter6_article_6_1.txt"
+        self.usmca_chapter6 = chapter6.read_text(encoding="utf-8") if chapter6.exists() else ""
+        self.book.chapter6 = self.usmca_chapter6
         trade = data / "comtrade" / "us_imports_hs6.csv"
         rows = [dict(r, year=int(r["year"]), value_usd=float(r["value_usd"])) for r in _csv(trade)] if trade.exists() else []
         self.book.add_trade(rows)
