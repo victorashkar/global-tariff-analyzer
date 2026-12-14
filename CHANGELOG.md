@@ -4,6 +4,13 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The map draws trade-flow lines: a "Trade flows to the US" button (or F) draws a line from each partner to the US,
+  as wide as its imports recorded by the IMF in the year chosen (Mexico, the largest in 2025, 14 pixels; China 8.07)
+  and coloured by their change since the year compared with (China red at -29.7%, Taiwan and Vietnam blue), with a
+  legend and a hover that names the source and the years. Countries with no IMF figure have no line and say why.
+  Two fingers zoom and move the map or turn the globe on a touch screen, and M and G switch the measure and the
+  globe from the keyboard. Playwright tests that click the map, press its keys, check the flows and pinch run with
+  `docker compose run --rm browser-tests` and in CI.
 - A list taken on a stated condition charges the share that does not meet it at the heading its note pairs it with,
   instead of nothing: an uncertified drone of the UK or the EU at 9903.08.21's 100% (or 9903.08.22's 25% where the
   importer claims the lower and that heading names the code). The UK's drones at 40% certified now pay $1.42 billion

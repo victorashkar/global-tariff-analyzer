@@ -1582,6 +1582,27 @@ uncertainty of its result.
 The US counts imports at customs value, without freight and insurance, and so does this page. Puerto Rico and Guam
 have no figure: they are inside the US customs area, so their goods are not imports.
 
+### The same figures as lines on the map
+
+The map's "Trade flows to the US" button (or the F key with the map in focus) draws the same IMF figures as lines,
+one from each partner to the US. Two things to read:
+
+- **Width** = the partner's US imports in the year chosen, as a share of the largest partner's, times 14 pixels.
+  Width is proportional to dollars: a line half as wide carried half the imports. In 2025 Mexico was the largest at
+  $534.9 billion, so its line is 14 pixels. Check China by hand: 14 x 308.4 / 534.9 = 8.07 pixels. Canada: 14 x
+  383.0 / 534.9 = 10.02 pixels.
+- **Colour** = the change since the year compared with, in five classes: fell more than 20% (red), fell 5% to 20%
+  (light red), within 5% either way (grey), rose 5% to 20% (light blue), rose more than 20% (blue). China's line is
+  red (-29.7%), Canada's light red (-7.2%), Mexico's light blue (+5.7%), Taiwan's and Vietnam's blue (+73.2% and
+  +41.9%). A partner with a figure for the year chosen but none for the earlier year keeps its line in dark grey
+  (North Korea, 2024 compared with 2023).
+
+The colour shows the shift of 2025 at a glance: the thick red line comes from China, the thick blue ones from
+Taiwan and Vietnam. A country with no IMF figure gets no line and is hatched; pointing at it says why (for 30 of
+them, Puerto Rico and Western Sahara among them, the IMF publishes no US imports at all; the US is where every line
+ends). The lines follow the shortest path on the globe, so China's crosses the north Pacific; they are not shipping
+routes.
+
 ### Checking the model against the record
 
 `scripts/results.py` lines up the every-origin model (section 5) with the recorded change from 2024 to 2025, for the
