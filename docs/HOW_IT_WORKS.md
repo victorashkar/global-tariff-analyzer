@@ -3366,36 +3366,93 @@ certifies are for US truck production or repair (9903.74.09), intermodal chassis
 (9903.91.14) of China. The trade data shows a code, never a certificate. The page used to ask "do the goods meet it?"
 and charge all of the trade or none. An analyst rarely knows that all or none of a partner's drones are certified, so
 the page now asks for a share, from 0 to 100%, of the listed trade that meets the condition (the field "Share meeting
-the condition"). That part pays the list's duty; the rest is charged as if it were off the list. Left empty, or set
-below 0 or above 100, the page comes back with a message naming the field.
+the condition"). That part pays the list's duty; the rest pays the heading the note pairs the list with (next
+part). Left empty, or set below 0 or above 100, the page comes back with a message naming the field.
 
-The UK's certified drones reach $2,222,032,570 of its transport equipment (2023 trade by code). At 40% certified the
-list charges 40% of it, $888,813,028, at 10%: $88,881,302.80 of duty before any change in what is bought. At 0% it
-charges nothing, at 100% $222,203,257.00. Germany's certified drones pay 15% in all, which above transport
-equipment's ordinary 2.21% leaves 12.79 points: at 40%, 0.4 x $867,716,195.50 x 12.79% = $44,392,360.56.
+**Where the uncertified goods go: the paired heading.** A drone that fails the certification does not escape the
+drone duties. US note 43(a) makes the drone headings 9903.08.21 to 9903.08.26 "mutually exclusive, such that an
+imported article will be subject to no more than one of these headings", and each heading of note 43(c) begins
+"Except as provided in headings 9903.08.23-9903.08.26". Read together: a UK drone whose parts are certified is under
+9903.08.23 (+ 10%); one whose parts are not falls back to the heading of note 43(c) that names its code, 9903.08.21
+(+ 100%) for docking stations, heavy-drone parts and drones with thermal imaging, or 9903.08.22 (+ 25%) for drones
+without. The dbt model `int_condition_pairs` writes down this pair for each of the five conditional lists, with the
+sentence of the stored note it rests on (a test finds each sentence in the stored chapter 99 text, word for word):
+
+| Conditional list | Falls to when not met | Because |
+|---|---|---|
+| 9903.08.23, UK drones, certified | 9903.08.21 or 9903.08.22 | note 43(a): "mutually exclusive" |
+| 9903.08.24, EU and four others' drones, certified | 9903.08.21 or 9903.08.22 | the same |
+| 9903.74.09, truck parts, certified | 9903.74.08, but on none of its codes | note 38(j)(ii) |
+| 9903.91.12, intermodal chassis of China | 9903.91.13 | 9903.91.13's "except as provided in heading 9903.91.12" |
+| 9903.91.14, ship-to-shore cranes | 9903.91.15 | note 31(l)(i) |
+
+The UK's certified drones reach $2,222,032,570 of its transport equipment (2023 trade by code) and $21,217,224.23 of
+its machinery (1/60 of its $171,357,896 of 8504.40, since 8504.40 has five subheadings and the listed one twelve
+lines, and 1/20 of its $367,225,186 of 8537.10). Every one of those lines is also on 9903.08.21's list. At 40%
+certified:
+
+| UK transport equipment, 40% certified | Dollars | Points | Duty |
+|---|---|---|---|
+| certified, under 9903.08.23 | 40% of $2,222,032,570 = $888,813,028 | 10 | $88,881,302.80 |
+| not certified, under 9903.08.21 | 60% of $2,222,032,570 = $1,333,219,542 | 100 | $1,333,219,542.00 |
+| total | | | $1,422,100,844.80 |
+
+Before this change the uncertified 60% paid nothing on top of the country-wide duty, so the list's duty was the
+first row alone, $88.9 million: sixteen times too little. At 0% certified all of it pays 100 points, at 100% all of it
+pays 10. Six drone codes (8806.21, .22, .23, .91, .92 and .93) are printed under both 9903.08.21 (with thermal
+imaging) and 9903.08.22 (without), and the code cannot tell which. The page charges the higher unless the importer
+claims the lower: then the UK's $179,177 of those codes pays 25 instead of 100, and the total is $1,422,020,215.15.
+Germany's drones work the same way: at 40% certified, its transport equipment pays 0.4 x $867,716,195.50 x 12.79%
+(15% in all, less the group's ordinary 2.21%) + 0.6 x $867,716,195.50 x 100% = $565,022,077.86.
+
+**When the pair names nothing: truck parts.** Certified truck parts (9903.74.09) pair with 9903.74.08, the ordinary
+truck-parts list. But note 38(j)(ii) leaves "articles classifiable in the provisions of subdivision (i) of this note"
+(9903.74.08's codes) out of 9903.74.09's list. So no code is on both lists, and an uncertified good of 9903.74.09's
+list is on no list at all. For the UK's transport equipment, $10,806,229,549.67 on the list, at 50% certified:
+0.5 x $10,806,229,549.67 x 25% = $1,350,778,693.71, and nothing more on the other half. One could have expected that
+half to pay 9903.74.08's 25%; the note says it cannot, and the page puts it in the column "Of which off the lists".
+
+The country page shows both parts in a table, "Both parts of the stated list" (certified dollars; uncertified
+dollars; of those, the dollars the paired heading names, its points and duty; and the dollars off the lists), and the
+country CSV carries the same columns (`paired_headings`, `uncertified_share`, `uncertified_paired_share`,
+`uncertified_paired_duty_usd`).
+
+**The UK's cars and their quota.** Note 33(i) gives the UK's passenger vehicles a tariff-rate quota: under heading
+9903.94.31 they pay 7.5% on top instead of the car list's 25%, but only up to 100,000 vehicles a year (65,205 in
+2025), and "Articles entered in excess of this quantity are subject to all applicable tariffs". A quota is a cheap
+rate for the first so many units. The trade data has dollars by code, not vehicles, so Census's file of 2025 imports
+with quantities counts them: 111,723 UK vehicles under the quota's twelve subheadings (32 lines, every one in number of
+vehicles). 100,000 of 111,723 fit, so 100,000 / 111,723 = 89.5% of the cars' dollars pay 7.5:
+
+| UK transport equipment on the car list | Dollars | Points | Duty |
+|---|---|---|---|
+| cars within the quota | $6,573,183,504 x 100,000 / 111,723 = $5,883,464,912.33 | 7.5 | $441,259,868.42 |
+| cars beyond it, and 8704's light trucks | $6,574,280,137 - $5,883,464,912.33 = $690,815,224.67 | 25 | $172,703,806.17 |
+| total | | | $613,963,674.59 |
+
+against $1,643,570,034.25 if all paid 25. The share is a year's average: in reality the first 100,000 cars of the
+year pay 7.5 and the rest 25 (with at most 25,000 a quarter), and the 2025 count stands in for the 2023 trade. The
+country page shows "Within and beyond the tariff-rate quota" beside the list.
 
 **Paired with another list.** A certified drone part can also be a car part. The marts pair a list on a stated
 condition only where a proclamation settles what a good on both pays, and Proclamation 11055 does for the drones and
-the car parts list (both add for the UK, 10 + 25; the cap first for the EU, tests/test_drone_cap.py). So the page now
+the car parts list (both add for the UK, 10 + 25; the cap first for the EU, tests/test_drone_cap.py). So the page
 takes the certified drones with the car parts list; certified truck parts, which no proclamation pairs, are still
-taken alone, and the page says why. With a share, each part of the trade that holds the drone list splits in two:
+taken alone, and the page says why. With a share, each part of the trade that holds the drone list splits in two, and
+the uncertified drones pay 9903.08.21, which clause (3) of the same proclamation also adds to the car parts duty:
 
 | UK machinery, 40% certified | Dollars | Points | Duty |
 |---|---|---|---|
 | on the drone list only, certified | 40% of $2,855,964.93 | 10 | $114,238.60 |
-| on the drone list only, not certified | 60% of $2,855,964.93 | off both lists | $0 here |
+| on the drone list only, not certified | 60% of $2,855,964.93 | 100 (9903.08.21) | $1,713,578.96 |
 | on the car parts list only | $1,577,281,814.52 | 25 | $394,320,453.63 |
 | on both, certified | 40% of $18,361,259.30 | 10 + 25 | $2,570,576.30 |
-| on both, not certified (a car part only) | 60% of $18,361,259.30 | 25 | $2,754,188.90 |
-| total | | | $399,759,457.42 |
+| on both, not certified | 60% of $18,361,259.30 | 100 + 25 | $13,770,944.47 |
+| total | | | $412,489,791.96 |
 
-The rows are rounded to the cent; the total is worked unrounded, so the rows add to a cent more.
-
-What the uncertified drones would pay instead is not in this table. The proclamation sends them to 9903.08.21 (100%)
-or 9903.08.22 (25%), and the marts do not pair those with note 43(d)'s headings, since a drone is under one of them
-only. So the uncertified share is charged as off the drone list; the share is a range to try, not a count. On the
-shipment page, where the code is known, the uncertified part of the value does pay the heading the certification
-replaces (below).
+Before the pairing the two uncertified rows paid 0 and 25, and the total was $399,759,457.42. The share is a range to
+try, not a count. On the shipment page, where the code is known, the uncertified part of the value already paid the
+heading the certification replaces (below).
 
 **One of the two: the importer's choice.** Some pairs of lists pay one duty, not two. Proclamation 10984 says so for
 trucks against passenger vehicles (clause (9)) and for truck parts against car parts (clause (12): "An importer of
@@ -3428,11 +3485,16 @@ and the brief's table states the share and the heading claimed.
 
 **In Power BI.** Two What-if tables feed the list measures: `Condition share` (0 to 100 in steps of 1, 100 when none
 is chosen) and `Claimed heading` ("higher", "lower" or any list heading, "higher" when none is chosen). `Listed duty
-(points)` charges a list marked `needs_statement` on the chosen share of its trade. `Duty on two lists (points)`
-charges the stated list's side on the share and moves the rest of the goods on both to the other list. `Duty on two`,
-`three` and `chosen lists (points)` charge the claimed heading of a "one of the two" pair. Tests follow each measure in
-Python and hold it to the app within 0.01 points: the drone pairs at 0, 40 and 100%, the truck pair under each claim,
-and every set of lists with the lower heading claimed.
+(points)` is now the sum of two measures: `Listed duty, certified (points)` charges a list marked `needs_statement` on
+the chosen share of its trade at its own rate (and a list with a quota its dollars within the quota at the quota's
+rate), and `Listed duty, uncertified (points)` charges the rest of a conditional list's dollars that its paired
+heading names at that heading's points (the lower of two when "lower" is claimed). For the UK's drones in transport
+equipment at 40%: 0.79 points certified and 11.78 uncertified, 12.57 in all, which is $1,422,100,844.80 over the
+group's $11,314,039,162 of imports. `Duty on two lists (points)` and `Duty on chosen lists (points)` charge the
+paired heading and the quota part by part, as the app does. `Duty on two`, `three` and `chosen lists (points)` charge
+the claimed heading of a "one of the two" pair. Tests follow each measure in Python and hold it to the app within
+0.01 points: the drone lists alone and the drone pairs at 0, 40 and 100% under both claims, the truck pair under each
+claim, the UK's cars with their quota alone and in pairs, and every set of lists with the lower heading claimed.
 
 ## 19. USMCA claims: how much of Canada's and Mexico's trade the condition frees
 

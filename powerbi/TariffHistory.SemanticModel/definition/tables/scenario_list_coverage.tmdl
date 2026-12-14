@@ -50,13 +50,25 @@ table scenario_list_coverage
 		formatString: 0.00
 		displayFolder: Coverage
 
-	/// The list's duty spread over all the trade in view, in points: covered dollars times the points each partner
-	/// pays above its column 1 rate, over imports, counting a heading only while it is in force. Each row carries
-	/// the partner's own rate on the list (Japan's car parts: 9903.94.43, 15% in all); a rate of kind "total"
-	/// adds MAX ( 0, points - column 1 ), with the column 1 rate chosen in 'Column 1 rate' (0 when none is), an
-	/// additive one its points. One heading only; adding headings would count a good on two lists twice. A list given
-	/// by a condition no code can show (needs_statement) is charged on the share chosen in 'Condition share' only.
+	/// The list's duty spread over all the trade in view, in points: the certified part plus the uncertified part
+	/// (the two measures below). Covered dollars times the points each partner pays above its column 1 rate, over
+	/// imports, counting a heading only while it is in force. One heading only; adding headings would count a good on
+	/// two lists twice.
 	measure 'Listed duty (points)' =
+			IF (
+				HASONEVALUE ( scenario_list_coverage[heading] ),
+				[Listed duty, certified (points)] + [Listed duty, uncertified (points)]
+			)
+		formatString: 0.00
+		displayFolder: Coverage
+
+	/// The part of the listed duty charged at the list's own rates, in points of imports: each row carries the
+	/// partner's own rate on the list (Japan's car parts: 9903.94.43, 15% in all); a rate of kind "total" adds
+	/// MAX ( 0, points - column 1 ), with the column 1 rate chosen in 'Column 1 rate' (0 when none is), an additive one
+	/// its points. A list given by a condition no code can show (needs_statement) is charged on the share chosen in
+	/// 'Condition share' only. A list with a tariff-rate quota for the partner (the UK's cars, 9903.94.31, note 33(i))
+	/// charges within_quota_usd at the quota's points and the rest of its dollars at its own.
+	measure 'Listed duty, certified (points)' =
 			VAR AsOf = [Coverage date]
 			VAR Column1 = [Column 1 rate (%)]
 			VAR Share = [Condition share (%)] / 100
@@ -67,18 +79,63 @@ table scenario_list_coverage
 						CALCULATE (
 							SUMX (
 								FILTER ( scenario_list_coverage, scenario_list_coverage[status] = "in force" ),
-								scenario_list_coverage[covered_usd]
-									* IF ( scenario_list_coverage[needs_statement], Share, 1 )
-									* IF (
+								VAR Eff =
+									IF (
 										scenario_list_coverage[rate_kind] = "total",
 										MAX ( 0, scenario_list_coverage[points] - Column1 ),
 										scenario_list_coverage[points]
 									)
+								VAR Within =
+									IF ( scenario_list_coverage[needs_statement], 0, scenario_list_coverage[within_quota_usd] + 0 )
+								VAR QuotaEff =
+									IF (
+										scenario_list_coverage[quota_rate_kind] = "total",
+										MAX ( 0, scenario_list_coverage[quota_points] - Column1 ),
+										scenario_list_coverage[quota_points] + 0
+									)
+								RETURN
+									( scenario_list_coverage[covered_usd] - Within )
+										* IF ( scenario_list_coverage[needs_statement], Share, 1 ) * Eff
+										+ Within * QuotaEff
 							),
 							scenario_list_coverage[as_of] = AsOf
 						),
 						CALCULATE ( SUM ( scenario_list_coverage[imports_usd] ), scenario_list_coverage[as_of] = AsOf )
 					)
+				)
+		formatString: 0.00
+		displayFolder: Coverage
+
+	/// The part of the listed duty on the goods of a list given by a condition that do not meet it, in points of
+	/// imports: 1 - the share chosen in 'Condition share' of the dollars a paired heading names (paired_usd: an
+	/// uncertified drone falls to 9903.08.21 or 9903.08.22, int_condition_pairs) at that heading's points, the lower of
+	/// two when 'Heading claimed' is "lower", else the higher. The uncertified dollars no paired heading names
+	/// (unpaired_usd: truck parts kept out of 9903.74.08 by note 38(j)(ii)) pay no list. 0 for a list with no condition.
+	measure 'Listed duty, uncertified (points)' =
+			VAR AsOf = [Coverage date]
+			VAR Share = [Condition share (%)] / 100
+			VAR Claim = [Heading claimed]
+			RETURN
+				IF (
+					HASONEVALUE ( scenario_list_coverage[heading] ),
+					DIVIDE (
+						CALCULATE (
+							SUMX (
+								FILTER (
+									scenario_list_coverage,
+									scenario_list_coverage[status] = "in force" && scenario_list_coverage[needs_statement]
+								),
+								scenario_list_coverage[paired_usd] * ( 1 - Share )
+									* IF (
+										Claim = "lower" && NOT ISBLANK ( scenario_list_coverage[paired_points_lower] ),
+										scenario_list_coverage[paired_points_lower],
+										scenario_list_coverage[paired_points] + 0
+									)
+							),
+							scenario_list_coverage[as_of] = AsOf
+						),
+						CALCULATE ( SUM ( scenario_list_coverage[imports_usd] ), scenario_list_coverage[as_of] = AsOf )
+					) + 0
 				)
 		formatString: 0.00
 		displayFolder: Coverage
@@ -281,6 +338,74 @@ table scenario_list_coverage
 		summarizeBy: none
 		sourceColumn: rate_key
 
+	/// For a list given by a condition no code can show: the heading or headings its goods fall to when they do not
+	/// meet it (int_condition_pairs: 9903.08.21 9903.08.22 for the certified drones); blank for any other list.
+	column paired_headings
+		dataType: string
+		summarizeBy: none
+		sourceColumn: paired_headings
+
+	/// Of covered_usd, the dollars a paired heading's list names (every listed dollar where the paired heading has no
+	/// list of its own).
+	column paired_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: paired_usd
+
+	/// Of covered_usd, the dollars no paired heading names: when not meeting the condition they pay no list.
+	column unpaired_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: unpaired_usd
+
+	/// The paired heading's points on paired_usd, the higher where a code is on both of two paired headings.
+	column paired_points
+		dataType: double
+		summarizeBy: none
+		sourceColumn: paired_points
+
+	/// The same with the lower of two paired headings (the importer claims 'lower').
+	column paired_points_lower
+		dataType: double
+		summarizeBy: none
+		sourceColumn: paired_points_lower
+
+	/// The partner's tariff-rate quota on the list (9903.94.31, the UK's cars, note 33(i)); blank where none.
+	column quota_heading
+		dataType: string
+		summarizeBy: none
+		sourceColumn: quota_heading
+
+	column quota_rate_kind
+		dataType: string
+		summarizeBy: none
+		sourceColumn: quota_rate_kind
+
+	/// The quota heading's points (7.5 for 9903.94.31).
+	column quota_points
+		dataType: double
+		summarizeBy: none
+		sourceColumn: quota_points
+
+	/// The share of the partner's quota goods within the quota: the annual limit over the vehicles Census counts,
+	/// at most 1 (100,000 / 111,723 = 0.895070845 for the UK's cars of 2025).
+	column quota_fill
+		dataType: double
+		summarizeBy: none
+		sourceColumn: quota_fill
+
+	/// Of covered_usd, the dollars of the subheadings the quota names.
+	column quota_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: quota_usd
+
+	/// quota_usd times quota_fill: the dollars charged the quota's points; the rest of covered_usd pays the list's.
+	column within_quota_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: within_quota_usd
+
 	partition scenario_list_coverage = m
 		mode: import
 		source =
@@ -288,6 +413,6 @@ table scenario_list_coverage
 				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "history\scenario_list_coverage.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
 				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "SCENARIO_LIST_COVERAGE", Kind = "Table"]}[Data], Text.Lower),
 				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
-				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"heading", type text}, {"list_key", type text}, {"note", type text}, {"subdivision", type text}, {"what", type text}, {"program_id", type text}, {"program_name", type text}, {"status", type text}, {"rate_kind", type text}, {"points", type number}, {"partner", type text}, {"year", Int64.Type}, {"product_group", type text}, {"imports_usd", type number}, {"covered_usd", type number}, {"covered_share", type number}, {"codes_named", Int64.Type}, {"needs_statement", type logical}, {"rate_heading", type text}, {"list_rate_kind", type text}, {"list_points", type number}, {"rate_key", type text}}, "en-US")
+				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"heading", type text}, {"list_key", type text}, {"note", type text}, {"subdivision", type text}, {"what", type text}, {"program_id", type text}, {"program_name", type text}, {"status", type text}, {"rate_kind", type text}, {"points", type number}, {"partner", type text}, {"year", Int64.Type}, {"product_group", type text}, {"imports_usd", type number}, {"covered_usd", type number}, {"covered_share", type number}, {"codes_named", Int64.Type}, {"needs_statement", type logical}, {"rate_heading", type text}, {"list_rate_kind", type text}, {"list_points", type number}, {"rate_key", type text}, {"paired_headings", type text}, {"paired_usd", type number}, {"unpaired_usd", type number}, {"paired_points", type number}, {"paired_points_lower", type number}, {"quota_heading", type text}, {"quota_rate_kind", type text}, {"quota_points", type number}, {"quota_fill", type number}, {"quota_usd", type number}, {"within_quota_usd", type number}}, "en-US")
 				in
 				    Typed

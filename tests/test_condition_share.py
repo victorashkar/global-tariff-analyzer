@@ -48,17 +48,21 @@ def duty_usd(fields, imports):
 
 def test_the_uks_certified_drones_alone_at_0_40_and_100_percent_by_hand(store):
     """The UK's certified drones, 9903.08.23 (+ 10%), reach two of its groups (the mart, 2023 trade by code):
-    machinery $21,217,224.23 and transport equipment $2,222,032,570.00. By hand, 10% of the certified part:
+    machinery $21,217,224.23 and transport equipment $2,222,032,570.00. The part not certified is not off the lists:
+    note 43(a) sends it to 9903.08.21 (+ 100%) or 9903.08.22 (+ 25%), and every one of these dollars is on 9903.08.21's
+    list (int_condition_units), which the importer charged the higher heading pays. By hand:
 
-        certified     machinery                          transport equipment
-          0%          $0.00                              $0.00
-         40%          0.4 x 21,217,224.23 x 10%          0.4 x 2,222,032,570.00 x 10%
-                      = $848,688.97                      = $88,881,302.80
-        100%          $2,121,722.42                      $222,203,257.00
+        certified     machinery                                transport equipment
+          0%          21,217,224.23 x 100%      = $21,217,224.23   2,222,032,570.00 x 100%     = $2,222,032,570.00
+         40%          0.4 x 21,217,224.23 x 10%                0.4 x 2,222,032,570.00 x 10%
+                      + 0.6 x 21,217,224.23 x 100%             + 0.6 x 2,222,032,570.00 x 100%
+                      = $13,579,023.51                         = $1,422,100,844.80
+        100%          $2,121,722.42                            $222,203,257.00
 
-    The rest of the trade is charged as if off the list (the country-wide duty alone)."""
+    Before the pairing the uncertified 60% paid nothing on top of the country-wide duty: $848,688.97 and
+    $88,881,302.80 at 40%. tests/test_condition_pairs.py works the same dollars out from the stored files."""
     part = exact_part(analysis.list_part(store, "GBR", "9903.08.23", stated=True))
-    by_hand = {0: (0.00, 0.00), 40: (848688.97, 88881302.80), 100: (2121722.42, 222203257.00)}
+    by_hand = {0: (21217224.23, 2222032570.00), 40: (13579023.51, 1422100844.80), 100: (2121722.42, 222203257.00)}
     for percent, (machinery, transport) in by_hand.items():
         taken = dict(part, condition_share=percent / 100)
         got = []
@@ -68,29 +72,37 @@ def test_the_uks_certified_drones_alone_at_0_40_and_100_percent_by_hand(store):
             assert fields["list_points"] == 10.0 and fields["condition_share"] == percent / 100
             got.append(round(duty_usd(fields, row["imports_usd"]), 2))
         assert got == [machinery, transport], percent
-    assert round(0.4 * 21217224.23 * 0.10, 2) == 848688.97 and round(0.4 * 2222032570.00 * 0.10, 2) == 88881302.80
+    assert round(0.4 * 21217224.23 * 0.10 + 0.6 * 21217224.23, 2) == 13579023.51
+    assert round(0.4 * 2222032570.00 * 0.10 + 0.6 * 2222032570.00, 2) == 1422100844.80
 
 
 def test_germanys_certified_drones_alone_pay_15_percent_in_all_on_the_certified_part(store):
     """Germany's certified drones, 9903.08.24, 15% in all with column 1: above the group's ordinary rate the cap
     leaves 15 - 2.21 = 12.79 points on transport equipment (WITS weighted average 2.21%) and 15 - 1.05 = 13.95 on
-    machinery (1.05%). The mart's dollars: transport $867,716,195.50, machinery $67,088,910.10. By hand:
+    machinery (1.05%). The mart's dollars: transport $867,716,195.50, machinery $67,088,910.10, every one of them on
+    9903.08.21's list, so the uncertified part pays its 100 points (the importer charged the higher heading). By hand:
 
         certified     machinery                          transport equipment
-          0%          $0.00                              $0.00
+          0%          67,088,910.10 x 100%               867,716,195.50 x 100%
+                      = $67,088,910.10                   = $867,716,195.50
          40%          0.4 x 67,088,910.10 x 13.95%       0.4 x 867,716,195.50 x 12.79%
-                      = $3,743,561.18                    = $44,392,360.56
+                      + 0.6 x 67,088,910.10 x 100%       + 0.6 x 867,716,195.50 x 100%
+                      = $43,996,907.24                   = $565,022,077.86
         100%          $9,358,902.96                      $110,980,901.40
+
+    Before the pairing the uncertified part paid nothing: $3,743,561.18 and $44,392,360.56 at 40%.
     """
     part = exact_part(analysis.list_part(store, "DEU", "9903.08.24", stated=True))
     rates = {row["group"]: analysis.usable_rate(row)[0] for row in store.table("USA", "DEU").products()}
     assert (rates["Mach and Elec"], rates["Transportation"]) == (1.05, 2.21)
-    by_hand = {0: (0.00, 0.00), 40: (3743561.18, 44392360.56), 100: (9358902.96, 110980901.40)}
+    by_hand = {0: (67088910.10, 867716195.50), 40: (43996907.24, 565022077.86), 100: (9358902.96, 110980901.40)}
     for percent, want in by_hand.items():
         taken = dict(part, condition_share=percent / 100)
         got = tuple(round(duty_usd(analysis.list_fields(taken, g, rates[g]), taken["groups"][g]["imports_usd"]), 2)
                     for g in ("Mach and Elec", "Transportation"))
         assert got == want, percent
+    assert round(0.4 * 67088910.10 * 0.1395 + 0.6 * 67088910.10, 2) == 43996907.24
+    assert round(0.4 * 867716195.50 * 0.1279 + 0.6 * 867716195.50, 2) == 565022077.86
     assert round(0.4 * 67088910.10 * 0.1395, 2) == 3743561.18 and round(867716195.50 * 0.1279, 2) == 110980901.40
 
 
@@ -98,44 +110,49 @@ def test_germanys_certified_drones_alone_pay_15_percent_in_all_on_the_certified_
 
 def test_the_uks_certified_drones_with_car_parts_at_40_percent_by_hand(store):
     """The pair the mart holds by Proclamation 11055 ('both add': 10 + 25 = 35 on a part on both), UK machinery:
-    $2,855,964.93 on the drone list only, $1,577,281,814.52 on the car parts list only, $18,361,259.30 on both.
-    At 40% certified, the uncertified 60% of the goods on both is on the car parts list only:
+    $2,855,964.93 on the drone list only, $1,577,281,814.52 on the car parts list only, $18,361,259.30 on both. At
+    40% certified, the uncertified 60% is under 9903.08.21 (+ 100), which the proclamation's clause (3) also adds to
+    the car parts' 25 ('both add', int_condition_pair_rules): 125 on both.
 
-        drone list only     0.4 x 2,855,964.93 x 10%                             =     114,238.60
+        drone list only     2,855,964.93 x (0.4 x 10% + 0.6 x 100%)              =   1,827,817.56
         car parts only      1,577,281,814.52 x 25%                               = 394,320,453.63
-        on both             18,361,259.30 x (0.4 x 35% + 0.6 x 25%)              =   5,324,765.20
+        on both             18,361,259.30 x (0.4 x 35% + 0.6 x 125%)             =  16,341,520.78
                                                                                    ---------------
-                                                                                   399,759,457.42
+                                                                                   412,489,791.96
 
-    At 0% the drone list charges nothing and every good on both pays 25; at 100%, 35."""
+    At 0% the drone list's goods pay 100 alone and 125 on both ($420,127,992.69); at 100%, 10 and 35
+    ($401,032,490.88). Before the pairing the uncertified 60% paid 0 and 25: $399,759,457.42 at 40%."""
     first = analysis.list_part(store, "GBR", "9903.08.23", stated=True, share=0.4)
     second = analysis.list_part(store, "GBR", "9903.94.05")
     pair = exact_pair(analysis.list_pair(store, "GBR", first, second))
     assert pair["on_both"] == "both add" and pair["on_both_document"] == "2026-16979"
+    assert pair["paired_on_both"] == "both add" and pair["paired_headings"] == "9903.08.21 9903.08.22"
     row = pair["groups"]["Mach and Elec"]
     assert (row["first_only_usd"], row["second_only_usd"], row["both_usd"]) == (2855964.93, 1577281814.52, 18361259.30)
+    assert row["paired"] == {"first_only": (2855964.93, 100.0, 100.0), "both": (18361259.30, 100.0, 100.0)}
     fields = analysis.list_fields(first, "Mach and Elec", 0.0, second, pair)
-    assert round(duty_usd(fields, row["imports_usd"]), 2) == 399759457.42
-    assert round(0.4 * 2855964.93 * 0.10 + 1577281814.52 * 0.25 + 18361259.30 * (0.4 * 0.35 + 0.6 * 0.25), 2) == \
-        399759457.42
-    for share, both in ((0.0, 0.25), (1.0, 0.35)):
-        taken = dict(first, condition_share=share)
-        fields = analysis.list_fields(taken, "Mach and Elec", 0.0, second, pair)
-        want = share * 2855964.93 * 0.10 + 1577281814.52 * 0.25 + 18361259.30 * both
-        assert round(duty_usd(fields, row["imports_usd"]), 2) == round(want, 2)
+    assert round(duty_usd(fields, row["imports_usd"]), 2) == 412489791.96
+    assert round(2855964.93 * (0.4 * 0.10 + 0.6) + 1577281814.52 * 0.25 + 18361259.30 * (0.4 * 0.35 + 0.6 * 1.25), 2) \
+        == 412489791.96
+    for share, want in ((0.0, 420127992.69), (1.0, 401032490.88)):
+        fields = analysis.list_fields(dict(first, condition_share=share), "Mach and Elec", 0.0, second, pair)
+        assert round(duty_usd(fields, row["imports_usd"]), 2) == want
 
 
 def test_germanys_certified_drones_with_car_parts_cap_first_on_the_certified_part(store):
     """Germany, machinery, at column 1 2.7% (the docking-station part of tests/test_drone_cap.py): the cap leaves
     15 - 2.7 = 12.3 points, the EU's car parts (9903.94.53, 15% in all) 12.3 too, 24.6 on both ('cap, then add').
-    $12,004,546.00 on the drone list only, $6,308,189,040.78 on car parts only, $55,084,364.10 on both. By hand:
+    $12,004,546.00 on the drone list only, $6,308,189,040.78 on car parts only, $55,084,364.10 on both. A drone not
+    certified is under 9903.08.21 (+ 100), with no cap, and 9903.08.21 adds to the car parts ('both add'): 112.3 on
+    both. By hand:
 
-                        0% certified          40% certified                         100% certified
-        drone only      0                     0.4 x 12,004,546.00 x 12.3%           12,004,546.00 x 12.3%
+                        0% certified           40% certified                              100% certified
+        drone only      12,004,546.00 x 100%   12,004,546.00 x (0.4 x 12.3 + 0.6 x 100)%   12,004,546.00 x 12.3%
         car parts only  6,308,189,040.78 x 12.3% in each
-        on both         55,084,364.10 x 12.3% 55,084,364.10 x (0.4 x 24.6 + 0.6 x 12.3)%   55,084,364.10 x 24.6%
-        total           $782,682,628.80       $785,983,403.18                       $790,934,564.74
-    """
+        on both         55,084,364.10 x 112.3% 55,084,364.10 x (0.4 x 24.6 + 0.6 x 112.3)%  55,084,364.10 x 24.6%
+        total           $849,771,538.90        $826,236,749.24                            $790,934,564.74
+
+    Before the pairing the uncertified part paid 0 alone and 12.3 on both: $785,983,403.18 at 40%."""
     first = analysis.list_part(store, "DEU", "9903.08.24", stated=True)
     second = analysis.list_part(store, "DEU", "9903.94.05")
     pair = exact_pair(analysis.list_pair(store, "DEU", first, second))
@@ -145,9 +162,9 @@ def test_germanys_certified_drones_with_car_parts_cap_first_on_the_certified_par
     for share in (0.0, 0.4, 1.0):
         fields = analysis.list_fields(dict(first, condition_share=share), "Mach and Elec", 2.7, second, pair)
         got.append(round(duty_usd(fields, row["imports_usd"]), 2))
-    assert got == [782682628.80, 785983403.18, 790934564.74]
-    assert round(0.4 * 12004546.00 * 0.123 + 6308189040.78 * 0.123 + 55084364.10 * (0.4 * 0.246 + 0.6 * 0.123), 2) \
-        == 785983403.18
+    assert got == [849771538.90, 826236749.24, 790934564.74]
+    assert round(12004546.00 * (0.4 * 0.123 + 0.6) + 6308189040.78 * 0.123
+                 + 55084364.10 * (0.4 * 0.246 + 0.6 * 1.123), 2) == 826236749.24
 
 
 def test_the_country_page_takes_the_certified_drones_with_another_list(store):

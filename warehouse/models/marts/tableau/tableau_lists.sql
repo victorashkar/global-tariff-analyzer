@@ -8,8 +8,11 @@
 -- that print the list's codes, its status (the list heading's), how many codes the list names, the note's
 -- sentence that narrows it (condition, blank when the note has none), the headings whose duties its goods are not
 -- subject to, and whether a scenario takes it only when the user states its note's condition (needs_statement,
--- with the sentence to state). A slicer on heading still picks one list: it selects the general row and the
--- partners' rows together.
+-- with the sentence to state). A list given by such a condition carries its paired heading (int_condition_pairs: the
+-- heading its goods fall to when they do not meet it, 9903.08.21 9903.08.22 for the certified drones) and the words
+-- of the note or heading the pair rests on; a list with a partner's tariff-rate quota carries the quota heading
+-- (stg_list_quotas: 9903.94.31, the UK's cars, on 9903.94.01). A slicer on heading still picks one list: it selects
+-- the general row and the partners' rows together.
 with codes as (
     select heading, count(*) as codes from {{ ref('stg_list_codes') }} group by heading
 ),
@@ -48,9 +51,14 @@ select
     l.statement,
     r.rate_heading,
     r.partner_rate,
-    r.rate_description
+    r.rate_description,
+    coalesce(p.paired_headings, '') as paired_headings,
+    coalesce(p.quote, '') as paired_quote,
+    coalesce(q.quota_heading, '') as quota_heading
 from {{ ref('stg_lists') }} as l
 join {{ ref('stg_headings') }} as h on h.htsno = l.heading
 join codes as c on c.heading = l.heading
 join rates as r on r.heading = l.heading
+left join {{ ref('int_condition_pairs') }} as p on p.heading = l.heading
+left join {{ ref('stg_list_quotas') }} as q on q.list_heading = l.heading
 order by l.heading, r.rate_heading

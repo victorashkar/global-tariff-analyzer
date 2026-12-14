@@ -315,6 +315,28 @@ all four (part 15, 50 points), 45.46 points over the $16,425,452,080.81 on any o
 33,177 figures one cent apart, the same products added in another order). The country page takes "And list 4" and
 more after three lists, offering only lists that make a stored set, and shows each part with what a good in it pays.
 
+**The uncertified share at its paired heading, and the UK's car quota (`int_condition_pairs`, `int_list_quotas`).**
+A list given by a condition no code can show (the certified drones of note 43(d), certified truck parts, chassis,
+cranes) is charged on the share of its trade the user states meets the condition. The rest used to pay nothing on
+that list. It now pays the heading the note sends it to: note 43(a) makes the drone headings "mutually exclusive",
+so an uncertified UK drone is under 9903.08.21 (+ 100) or 9903.08.22 (+ 25), whichever subdivision of note 43(c)
+names its code. The seed `condition_pairs` holds one pair per conditional heading with the stored sentence it rests
+on; `int_condition_units` applies it unit by unit (a paired heading with a list charges only the units its list
+names; where two do, the higher, or the lower when the importer claims it), and `scenario_list_coverage`,
+`list_pair_overlap` and `list_set_overlap` carry the dollars the paired heading names and its points. dbt tests hold
+every conditional heading to exactly one pair, each quote to the stored chapter 99 text, and the paired and unpaired
+dollars to the listed trade within a cent. The UK's drones at 40% certified: $1,422,100,844.80 of duty on its
+$2,222,032,570 of transport equipment, against $88,881,302.80 before ($1,422,020,215.15 claiming the lower heading).
+Certified truck parts pair with 9903.74.08, but note 38(j)(ii) keeps 9903.74.08's codes off 9903.74.09's list, so no
+uncertified truck part is on it: the UK's at 50% pay $1,350,778,693.71 and the other half nothing. The UK's car quota
+(9903.94.31, note 33(i): 7.5 on top within 100,000 vehicles a year, 25 beyond) is read from its note into
+`data/hts/quotas.csv`, and `scripts/refresh.py census_quota` stores Census's 2025 UK imports of its 12 subheadings
+with their quantities (`data/census/quota_lines_hts10.csv`: 32 lines, 111,723 vehicles). `int_list_quotas` charges
+100,000 / 111,723 of the cars' dollars at 7.5: $613,963,674.59 on transport equipment instead of $1,643,570,034.25.
+`tests/test_condition_pairs.py` works all three from the stored files. On Snowflake the two new files load through the
+same stage and COPY INTO as the other stored files (`snowflake_stored_files`), compiled with the rest and never run
+against Snowflake.
+
 **How much of Canada's and Mexico's trade entered free under USMCA (`usmca_claimed_share`).** Their country-wide
 duties (9903.05.29 and 9903.05.55) do not apply to goods "entered free of duty under" USMCA (US note 52(g) and (h)),
 a condition no HTS code settles. The US Census Bureau records, for each import line, the special program the
@@ -499,7 +521,7 @@ trade that meets its condition (`Condition share`, 0 to 100) and for the heading
 many to one onto a key dbt tests unique: country (by reporter; the partner link is inactive), product group, refresh
 and date to the fact, country and group to the three list marts and to `list_set_overlap`, the list dimension (key `rate_key`, the list and the heading whose rate a partner pays) to
 `scenario_list_coverage`, country, group and date (on the month's first day) to the claims, and country and group to
-`usmca_claimed_share_recent` (dbt `relationships` tests hold each of the new keys). Thirty-three DAX measures, among them: `Covered share
+`usmca_claimed_share_recent` (dbt `relationships` tests hold each of the new keys). Thirty-five DAX measures, among them: `Covered share
 (%)`, dollars on the list over dollars imported (never an average of shares); `Overhang (points)`, bound minus
 applied, blank where the mart's binding flag is not "fully bound"; `Listed duty change (points)` and `Heading behind
 the change`, between two refresh dates; `Overlap share of imports (%)` for two lists at once, which reads the pair
@@ -516,8 +538,13 @@ list 3 and car parts: 45.46 points at a column 1 rate of 0, 45.63 if each list w
 chosen lists (points)`, the same for any number of lists picked on the list slicer: it joins their headings in
 number order into the set's name and charges each part its folded rule from `list_set_rates` (the sum of the charged
 lists above column 1, less the smaller of a one-of-two pair, or the largest where a pair is not settled); `Listed duty (points)`, which also takes a rate in all
-with the column 1 rate chosen (Japan's car parts in Transportation at 2.40: 1.07 points, 2.13 at 25); and the What-if
-measures; and the USMCA claimed share by window, `Claimed share, latest 12 months (%)`, `Claimed share, all months
+with the column 1 rate chosen (Japan's car parts in Transportation at 2.40: 1.07 points, 2.13 at 25), and is the sum
+of `Listed duty, certified (points)` (the share chosen in `Condition share` of a conditional list at its own rate,
+and a quota list's dollars within the quota at the quota's rate: the UK's cars in Transportation 5.43 points, 14.53 if
+all paid 25) and `Listed duty, uncertified (points)` (the rest of a conditional list's dollars that its paired heading
+names, at that heading's points, the lower of two when `Heading claimed` is "lower": the UK's drones in
+Transportation at 40% certified, 0.79 and 11.78 points); the two- and any-number-of-lists measures charge the same
+paired heading and quota part by part; and the What-if measures; and the USMCA claimed share by window, `Claimed share, latest 12 months (%)`, `Claimed share, all months
 (%)` and `Claimed share, weighted (%)` (each month's dollars times 0.5 ^ (months before the latest / 6)), which ignore
 any month filter and read the scope chosen on a slicer (off note 52's lists when none is), beside `Claimed share (%)`
 for the months in view and `Claimed share, mart (%)`, the mart's own figure. The pages: a map of the overhang, coverage
@@ -539,8 +566,11 @@ Mexico, China and Japan, the three picked in any order, with China's Metals on t
 worked by hand; the duty on chosen lists in 1,756 comparisons of a set and group of Canada, Mexico, China, Japan and
 Germany, sets of two, three and four lists, each with the higher and the lower heading claimed and Germany's certified
 drones with car parts at 40% certified, with China's Metals on the four lists worked by hand; the duty on two lists
-for the UK's and Germany's certified drones with car parts at 0, 40 and 100% and Japan's and Germany's trucks against
-passenger vehicles under each claim, 44 comparisons; and equal to the
+for the UK's and Germany's certified drones with car parts at 0, 40 and 100%, Japan's and Germany's trucks against
+passenger vehicles under each claim, the UK's drones with car parts under the lower claim and the UK's cars (with
+their quota) against car parts and against trucks, 64 comparisons; the listed duty and its certified and
+uncertified parts for the UK's and Germany's drones alone at 0, 40 and 100% under both claims, 192 comparisons, and
+the UK's cars within and beyond the quota by group; the duty on chosen lists now also for the UK; and equal to the
 two-list measure for every pair reaching Germany, Japan or China at column 1 rates of 0, 2.5 and 20), checks that the list dimension and its relationship sit on a
 dbt-tested unique key, follows each claims measure's rule on `tableau_usmca_claims.csv` to the mart's share for
 Canada and Mexico, by group and over all groups, for each window and for the scopes `note52` and `all`, within 0.01
@@ -1406,13 +1436,18 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - 31 product lists are read (section 232 metals, passenger vehicles and their parts, wood, trucks, truck parts, buses,
   chips, patented medicines and drones; section 301 lists 1, 2, 3 and 4A and the 2024 increases on China), one or two
   at a time as parts of a scenario on the country and diversion pages, one on the every-origin page (a list whose
-  heading names no country). Each partner pays its own heading's rate where the list's note names one; the UK's
-  in-quota cars (9903.94.31) are not, since the stored text does not give the quota. Five of them are given by a condition instead of
+  heading names no country). Each partner pays its own heading's rate where the list's note names one. The UK's
+  cars pay the quota's 7.5% (9903.94.31, note 33(i)) on 100,000 / 111,723 of their dollars, the share of the
+  vehicles Census counts for 2025 that fit within the 100,000 a year, and 25% on the rest; the share is a year's
+  average: the quota fills by date of entry and its 25,000 a quarter is not modelled, and Census's 2025 count stands
+  in for the year the trade by code is from (2023). Five of them are given by a condition instead of
   codes (truck parts certified for US production, 9903.74.09; intermodal chassis and ship-to-shore cranes, both from
   10 January 2027; the certified drones of the UK, 9903.08.23, and of the EU, Japan, Korea, Switzerland,
   Liechtenstein and Taiwan, 9903.08.24, whose parts must come from those countries or the US): a scenario takes one
   only when the user ticks that the goods meet it and gives the share of the listed trade that does (0 to 100%; the
-  rest is charged as off the list, not at the heading the condition replaces), out of every good the condition could
+  rest is charged at the heading the note pairs the list with: an uncertified drone at 9903.08.21's 100% or, where
+  the importer claims the lower and 9903.08.22 also names the code, its 25%; an uncertified truck part at nothing,
+  since note 38(j)(ii) keeps 9903.74.08's codes off 9903.74.09's list), out of every good the condition could
   reach (for certified truck parts, nearly all trade outside chapters 72, 73 and 76). It is paired only where the
   marts pair it, which they do for the certified drones with the car parts list because a proclamation settles that
   pair. Where two lists pay one of the two, the duty is the heading the user says the importer claims (the higher by

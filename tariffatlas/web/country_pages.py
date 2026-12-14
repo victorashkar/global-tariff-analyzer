@@ -217,7 +217,15 @@ def country_pages(store):
                              result["stated_heading"] or "" if side == "imports" else "",
                              result["condition_share"] if side == "imports" and result["stated_heading"] else "",
                              g.get("union_share", "") if side == "imports" and part else "",
-                             result["claim"] if side == "imports" and second else ""])
+                             result["claim"] if side == "imports" and second else "",
+                             g.get("paired_headings", "") if side == "imports" else "",
+                             g.get("uncertified_share", "") if side == "imports" else "",
+                             g.get("paired_share", "") if side == "imports" else "",
+                             round(g["paired_rate_share"] * g["imports"], 2)
+                             if side == "imports" and "paired_rate_share" in g else "",
+                             g.get("quota_heading", "") if side == "imports" else "",
+                             g.get("within_quota_share", "") if side == "imports" else "",
+                             g.get("quota_points", "") if side == "imports" and g.get("within_quota_share") else ""])
         return csv_response("analysis_%s.csv" % iso3, [
             "side", "product_group", "trade_before_usd", "old_rate_pct", "extra_points", "list_heading",
             "list_share", "list_points", "list_duty_usd", "lost_sales_usd",
@@ -227,7 +235,8 @@ def country_pages(store):
             "third_list_points", "one_list_only_share", "two_lists_only_share", "all_three_share",
             "all_three_points", "vehicles_wood_share", "off_vehicles_wood_charged", "more_list_headings",
             "all_lists_share", "all_lists_points", "stated_list_heading", "condition_share", "on_any_list_share",
-            "claimed_heading"], rows)
+            "claimed_heading", "paired_headings", "uncertified_share", "uncertified_paired_share",
+            "uncertified_paired_duty_usd", "quota_heading", "within_quota_share", "quota_points"], rows)
 
     @pages.get("/export/headings/<iso3>.csv")
     def export_headings(iso3):

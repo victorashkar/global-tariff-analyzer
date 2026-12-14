@@ -14,6 +14,14 @@ def write_empty(folder):
     (folder / "census" / "country_totals.csv").write_text(
         "partner,year,general_customs_usd,general_charges_usd,general_cif_usd,consumption_customs_usd,"
         "consumption_charges_usd,consumption_cif_usd,chapter98_cif_usd,chapter99_cif_usd\n")
+    (folder / "hts").mkdir(parents=True, exist_ok=True)
+    if not (folder / "hts" / "quotas.csv").exists():
+        (folder / "hts" / "quotas.csv").write_text(
+            "list_key,heading,note,subdivision,partner,unit,subheadings,first_year,first_year_limit,annual_from,"
+            "annual_limit,quarter_limit,quote\n")
+    if not (folder / "census" / "quota_lines_hts10.csv").exists():
+        (folder / "census" / "quota_lines_hts10.csv").write_text(
+            "heading,partner,year,hts10,unit1,quantity1,unit2,quantity2,value_usd\n")
     hts10 = folder / "census" / "usmca_monthly_hts10"
     hts10.mkdir(parents=True, exist_ok=True)
     if not any(hts10.glob("*.csv")):

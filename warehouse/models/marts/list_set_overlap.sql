@@ -43,6 +43,15 @@
 -- car parts, 15% in all), a cap is charged, the mutually exclusive pair differs or the part is 'not settled'; the
 -- mart list_set_rates gives each list of a part with the partner's rate, from which the app and the Power BI measure
 -- work the points out for a column 1 rate, max(0, points - column 1) for a rate of kind 'total'.
+--
+-- A set holding a list given by a condition (only two-list sets do, a list of int_condition_pairs being paired only
+-- where a proclamation settles it) carries, on the parts with that list, stated_heading, paired_usd (the part's
+-- dollars its paired heading names, int_condition_units), paired_points and paired_points_lower (weighted, at the
+-- higher and the lower of a 'one of the two' pair) and paired_on_part: what a good there pays if it does not meet the
+-- condition, 'one only' on the list alone (the paired heading's points) and int_condition_pair_rules' rule beside
+-- one other list. A set with a list that has a tariff-rate quota for the partner (int_quota_units) carries, on that
+-- partner's parts with the list, quota_heading, quota_list (the list), quota_points and within_quota_usd, the
+-- dollars charged at the quota's rate in place of the list's.
 with parts as (
     select * from {{ ref('int_list_set_parts') }}
 ),
@@ -81,10 +90,71 @@ unit_masks as (
     group by m.list_set, u.hs6, u.unit
 ),
 
+-- The list of a set given by a condition, if any (the test list_set_condition_parts holds at most one per set).
+set_stated as (
+    select m.list_set, m.heading
+    from {{ ref('int_list_set_members') }} as m
+    join {{ ref('int_condition_pairs') }} as c on c.heading = m.heading
+),
+
+paired_units as (
+    select
+        u.list_set, u.hs6, u.unit, u.weight, u.mask,
+        c.paired_heading is not null as paired,
+        coalesce(c.paired_points, 0.0) as paired_points,
+        coalesce(c.paired_points_lower, 0.0) as paired_points_lower
+    from unit_masks as u
+    left join set_stated as ss on ss.list_set = u.list_set
+    left join {{ ref('int_condition_units') }} as c on c.heading = ss.heading and c.unit = u.unit
+),
+
 code_parts as (
-    select list_set, hs6, mask, {{ ordered_sum('weight', 'unit') }} as share
-    from unit_masks
+    select
+        list_set, hs6, mask, {{ ordered_sum('weight', 'unit') }} as share,
+        {{ ordered_sum('case when paired then weight else 0.0 end', 'unit') }} as paired_share,
+        {{ ordered_sum('case when paired then weight * paired_points else 0.0 end', 'unit') }} as paired_point_share,
+        {{ ordered_sum('case when paired then weight * paired_points_lower else 0.0 end', 'unit') }}
+            as paired_point_share_lower
+    from paired_units
     group by list_set, hs6, mask
+),
+
+-- What a good of a part with the conditional list pays when it does not meet the condition.
+part_paired as (
+    select
+        p.list_set, p.mask, ss.heading as stated_heading,
+        case
+            when max(p.part_lists) = 1 then 'one only'
+            when max(p.part_lists) = 2 then coalesce(max(cr.paired_on_both), 'not settled')
+            else 'not settled'
+        end as paired_on_part
+    from parts as p
+    join set_stated as ss on ss.list_set = p.list_set
+    left join {{ ref('int_condition_pair_rules') }} as cr
+        on cr.stated_heading = ss.heading and cr.other_heading = p.heading
+    group by p.list_set, p.mask, ss.heading
+    having max(case when p.heading = ss.heading then 1 else 0 end) = 1
+),
+
+-- The quota list's units within the quota's subheadings, by part, for the quota's partner.
+quota_parts as (
+    select
+        u.list_set, q.partner, q.quota_heading, q.list_heading, q.quota_points, q.quota_fill, u.hs6, u.mask,
+        {{ ordered_sum('u.weight', 'u.unit') }} as share
+    from unit_masks as u
+    join {{ ref('int_quota_units') }} as q on q.unit = u.unit and {{ has_word('u.list_set', 'q.list_heading') }}
+    group by u.list_set, q.partner, q.quota_heading, q.list_heading, q.quota_points, q.quota_fill, u.hs6, u.mask
+),
+
+quota_sums as (
+    select
+        q.list_set, q.partner, t.year, g.product_group, q.mask, q.quota_heading, q.list_heading, q.quota_points,
+        q.quota_fill, {{ ordered_sum('t.value_usd * q.share', 't.hs6') }} as quota_usd
+    from quota_parts as q
+    join {{ ref('stg_code_trade') }} as t on t.partner = q.partner and t.hs6 = q.hs6
+    join {{ ref('wits_groups') }} as g on substr(t.hs6, 1, 2) between g.first_chapter and g.last_chapter
+    group by q.list_set, q.partner, t.year, g.product_group, q.mask, q.quota_heading, q.list_heading, q.quota_points,
+             q.quota_fill
 ),
 
 code_union as (
@@ -123,7 +193,10 @@ group_parts as (
     select
         r.list_set, r.partner, r.year, g.product_group, s.mask,
         {{ ordered_sum('t.value_usd * s.share', 't.hs6') }} as part_usd,
-        count(distinct case when s.share > 0 then t.hs6 end) as codes
+        count(distinct case when s.share > 0 then t.hs6 end) as codes,
+        {{ ordered_sum('t.value_usd * s.paired_share', 't.hs6') }} as paired_usd,
+        {{ ordered_sum('t.value_usd * s.paired_point_share', 't.hs6') }} as paired_point_usd,
+        {{ ordered_sum('t.value_usd * s.paired_point_share_lower', 't.hs6') }} as paired_point_usd_lower
     from set_partners as r
     join code_parts as s on s.list_set = r.list_set
     join {{ ref('stg_code_trade') }} as t on t.partner = r.partner and t.year = r.year and t.hs6 = s.hs6
@@ -144,13 +217,28 @@ select
     p.codes,
     rp.on_part, rp.charged_headings, rp.one_of, rp.cap_heading,
     case when rp.on_part <> 'not settled' and rp.cap_heading = '' and pp.not_additive = 0 and pp.one_of_spread = 0
-         then pp.points end as part_points
+         then pp.points end as part_points,
+    coalesce(ap.stated_heading, '') as stated_heading,
+    case when ap.stated_heading is not null then round(p.paired_usd, 2) + 0.0 end as paired_usd,
+    case when ap.stated_heading is not null and p.paired_usd > 0
+         then round(p.paired_point_usd / p.paired_usd, 9) end as paired_points,
+    case when ap.stated_heading is not null and p.paired_usd > 0
+         then round(p.paired_point_usd_lower / p.paired_usd, 9) end as paired_points_lower,
+    coalesce(ap.paired_on_part, '') as paired_on_part,
+    coalesce(qs.quota_heading, '') as quota_heading,
+    coalesce(qs.list_heading, '') as quota_list,
+    qs.quota_points,
+    round(qs.quota_usd * qs.quota_fill, 2) + 0.0 as within_quota_usd
 from group_parts as p
 join part_rules as rp on rp.list_set = p.list_set and rp.mask = p.mask
 join part_points as pp on pp.list_set = p.list_set and pp.mask = p.mask and pp.partner = p.partner
 join group_union as u on u.list_set = p.list_set and u.partner = p.partner and u.year = p.year
                      and u.product_group = p.product_group
 join group_imports as i on i.partner = p.partner and i.year = p.year and i.product_group = p.product_group
+left join part_paired as ap on ap.list_set = p.list_set and ap.mask = p.mask
+left join quota_sums as qs
+    on qs.list_set = p.list_set and qs.partner = p.partner and qs.year = p.year
+   and qs.product_group = p.product_group and qs.mask = p.mask
 cross join as_of as a
 where i.imports_usd > 0 and u.union_usd > 0
 order by p.list_set, p.partner, i.first_chapter, p.mask

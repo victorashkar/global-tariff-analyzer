@@ -388,6 +388,13 @@ def unit_lines(lines, units, countries, subheadings, year=UNITS_YEAR, month=UNIT
             for (iso3, code), (q1, q2, value) in sorted(sums.items()) if value or q1 or q2]
 
 
+# The vehicles of a list's tariff-rate quota (data/hts/quotas.csv; note 33(i): 100,000 passenger vehicles of the
+# United Kingdom a year under 9903.94.31): the same year-to-date lines as `unit_lines`, of the quota's partner and
+# subheadings only, with the quota heading. Quantity 1 of every line of 8703 is a number of vehicles (unit NO).
+QUOTA_FILE = "quota_lines_hts10.csv"
+QUOTA_FIELDNAMES = ["heading"] + UNIT_FIELDNAMES
+
+
 # -- Chapters 44, 87 and 94 by partner and 10-digit number ------------------------------------------------------
 #
 # The section 232 lists of passenger vehicles and light trucks (US note 33(b), heading 9903.94.01) and of wood

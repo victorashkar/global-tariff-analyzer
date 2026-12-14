@@ -134,3 +134,56 @@ models:
       - name: freight_usd
         data_tests:
           - within_range: {arguments: {low: 0, high: 1000000000000}}
+  - name: int_condition_pairs
+    description: >
+      Each list given by a condition no code can show, with the heading its note sends a good that does not meet it
+      to (seed condition_pairs, quoting the stored chapter 99 text): the certified drones of note 43(d) to 9903.08.21
+      and 9903.08.22, certified truck parts to 9903.74.08, chassis to 9903.91.13, cranes to 9903.91.15. The tests
+      every_conditional_heading_has_one_pair and condition_pairs_quote_the_notes hold every conditional heading to
+      exactly one pair and every quote to the stored text.
+    columns:
+      - name: heading
+        data_tests: [unique, not_null]
+      - name: paired_headings
+        data_tests: [not_null]
+      - name: paired_reach
+        data_tests:
+          - accepted_values: {arguments: {values: ['its own list', 'the same codes']}}
+  - name: int_condition_units
+    description: >
+      The paired heading each unit of a conditional list falls to when the good does not meet the condition, with
+      its points: the higher and the lower of a 'one of the two' pair (a drone code with and without thermal imaging),
+      or none (an uncertified truck part, which no paired heading names).
+    data_tests:
+      - unique_together: {arguments: {columns: [heading, unit]}}
+    columns:
+      - name: paired_rule
+        data_tests:
+          - accepted_values: {arguments: {values: ['one heading', 'one of the two', 'none']}}
+  - name: int_condition_pair_rules
+    description: >
+      What a good that does not meet a conditional list's condition pays beside another list, from the rules of its
+      paired headings with that list (int_list_pair_rules), said from the paired side.
+    data_tests:
+      - unique_together: {arguments: {columns: [stated_heading, other_heading]}}
+    columns:
+      - name: paired_on_both
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['both add', 'paired only', 'other only', 'one of the two', 'cap, then add', 'not settled']
+  - name: int_list_quotas
+    description: >
+      Each tariff-rate quota of a list with the share of the partner's goods of it that fits within it: the quota's
+      yearly limit over the vehicles Census counts in 2025 (note 33(i): 100,000 of the UK's 111,723 cars), at most 1.
+    columns:
+      - name: quota_heading
+        data_tests: [unique, not_null]
+      - name: quota_fill
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
+  - name: int_quota_units
+    description: The units of a quota's list under the subheadings the quota names, for the quota's partner.
+    data_tests:
+      - unique_together: {arguments: {columns: [quota_heading, unit]}}

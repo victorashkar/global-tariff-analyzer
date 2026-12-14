@@ -58,6 +58,7 @@ Left out, and said so wherever the lists are used: list 3's products described i
 exclusions USTR granted product by product (note 20(vvv) and (www)), the conditions some older lists carry (a
 metal share of at least 15% by weight outside chapters 72, 73, 74 and 76).
 """
+import datetime
 import re
 
 from .notes import FURNITURE
@@ -166,6 +167,20 @@ STACKING = (
     (("39b",), "39", "(a) Except as provided for in headings 9903.79.02", "(b) For the purposes of this note"),
 )
 
+# The tariff-rate quotas of a list: a heading that charges a lower rate on a yearly number of a partner's goods of
+# the list, the rest paying the list's own rate (note 33(i): the United Kingdom's passenger vehicles under
+# 9903.94.31, 7.5 points within 100,000 vehicles a year, "Articles entered in excess of this quantity are subject to
+# all applicable tariffs", which for a car is 9903.94.01's 25). (list key, heading, note, first line starts with,
+# the line after it.) `quotas` reads the stored section.
+QUOTAS = (
+    ("33b", "9903.94.31", "33", "(i) Heading 9903.94.31 sets forth", "(j) Heading 9903.94.32 sets forth"),
+)
+QUOTA_MARK = re.compile(r"^== quota (\w+) (9903\.\d\d\.\d\d) note (\d+)(\S+) ==$")
+# The partners a quota names, as the note words them.
+QUOTA_PARTNERS = {"the United Kingdom": "GBR"}
+QUOTA_FIELDS = ["list_key", "heading", "note", "subdivision", "partner", "unit", "subheadings", "first_year",
+                "first_year_limit", "annual_from", "annual_limit", "quarter_limit", "quote"]
+
 NOTE_START = {"16": r"16\. \(a\)", "20": r"20\. \(a\)", "31": r"31\. \(a\)", "33": r"33\. \(a\)",
               "37": r"37\.$", "38": r"38\.$", "39": r"39\.$", "40": r"40\.$",
               "43": r"43\.$"}
@@ -243,6 +258,11 @@ def excerpt(text):
             sub = re.match(r"^(?:\d+\. )?(\([a-z]+\))", found[0])
             out.append("== %s %s note %s%s ==" % (kind, " ".join(keys), note, sub.group(1) if sub else "(b)"))
             out += found
+    for key, heading, note, first, after in QUOTAS:
+        found = _section(lines, note, first, after, "the quota of %s" % heading)
+        sub = re.match(r"^(\([a-z]+\))", found[0])
+        out.append("== quota %s %s note %s%s ==" % (key, heading, note, sub.group(1)))
+        out += found
     return "\n".join(out) + "\n"
 
 
@@ -398,4 +418,55 @@ def excludes(text):
                     raise ListError("%s names subdivision %s of note %s, which is not read" % (row["list_key"], *place[::-1]))
                 named.append(by_place[place])
             out[row["list_key"]] = sorted(set(named))
+    return out
+
+
+def _count(text):
+    return int(text.replace(",", ""))
+
+
+def quotas(text):
+    """[row of QUOTA_FIELDS]: each tariff-rate quota of QUOTAS, read from its stored section. subheadings: the
+    8-digit subheadings the quota names (rows of codes run together, as the lists print them), without dots,
+    separated by spaces; first_year and first_year_limit: the first calendar year's own limit ("for calendar year
+    2025 shall be limited to 65,205 passenger vehicles"); annual_from and annual_limit: the limit of every year from
+    that date ("Beginning on January 1, 2026, and annually thereafter, ... limited to 100,000 passenger vehicles per
+    year"); quarter_limit: the most that may enter in one quarter before any carry-forward; quote: those sentences
+    and the one on goods beyond the quota, word for word. ListError when a sentence is not there."""
+    out, current, lines = [], None, []
+
+    def close():
+        if current is None:
+            return
+        key, heading, note, sub = current
+        words = _flat(lines)
+        partner = re.search(r"passenger vehicles that are products of (the [A-Z][a-z]+ [A-Z][a-z]+|[A-Z][a-z]+)", words)
+        first = re.search(r"for calendar year (\d{4}) shall be limited to ([\d,]+) passenger vehicles\.", words)
+        annual = re.search(r"Beginning on ([A-Z][a-z]+ \d{1,2}, \d{4}), and annually thereafter, the aggregate annual "
+                           r"import volume under heading [\d.]+ for such products of [\w ]+ shall be limited to "
+                           r"([\d,]+) passenger vehicles per year\.", words)
+        quarter = re.search(r"in excess of ([\d,]+) passenger vehicles, except to the extent", words)
+        beyond = re.search(r"Articles entered in excess of this quantity are subject to all applicable tariffs\.", words)
+        if not (partner and first and annual and quarter and beyond) or partner.group(1) not in QUOTA_PARTNERS:
+            raise ListError("the quota of %s is not worded as this reader expects" % heading)
+        codes = [c for line in lines if CODE_ROW.match(line) for c in split_codes(line)]
+        if not codes or any(len(c.replace(".", "")) != 8 for c in codes):
+            raise ListError("the quota of %s names no 8-digit subheadings" % heading)
+        start = words.index("The aggregate annual import volume")
+        begins = datetime.datetime.strptime(annual.group(1), "%B %d, %Y").date().isoformat()
+        out.append(dict(list_key=key, heading=heading, note=note, subdivision=sub,
+                        partner=QUOTA_PARTNERS[partner.group(1)], unit="passenger vehicles",
+                        subheadings=" ".join(sorted(c.replace(".", "") for c in codes)),
+                        first_year=int(first.group(1)), first_year_limit=_count(first.group(2)),
+                        annual_from=begins, annual_limit=_count(annual.group(2)),
+                        quarter_limit=_count(quarter.group(1)), quote=words[start:beyond.end()]))
+
+    for line in text.splitlines():
+        if line.startswith("== "):
+            close()
+            mark = QUOTA_MARK.match(line)
+            current, lines = (mark.groups() if mark else None), []
+        elif current is not None:
+            lines.append(line)
+    close()
     return out
