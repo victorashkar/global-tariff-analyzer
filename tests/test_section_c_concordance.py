@@ -22,7 +22,9 @@ warehouse/seeds/section_c_concordance.csv), held to the stored Section C table, 
                 whose new line .41 has the same words: two lines in, one out.
 """
 import csv
+import io
 import re
+from urllib.parse import urlencode
 
 import pytest
 
@@ -31,6 +33,7 @@ from tariffatlas.customs.regional_value import Costs
 from tariffatlas.customs.tariff_shift import Material
 from tariffatlas.paths import DATA, SECTION_C_CONCORDANCE
 from tariffatlas.sources import hts_changes, usmca
+from tariffatlas.web import origin_pages
 
 RECORDS = DATA / "hts" / "change_records"
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
@@ -159,7 +162,9 @@ def test_dbt_walks_the_seed_to_the_same_lines_as_sqlite(store, tmp_path):
     import duckdb
     import warehouse
     database = tmp_path / "concordance.duckdb"
-    warehouse.dbt("build", "--select", "+stg_section_c_concordance", "--indirect-selection", "cautious",
+    # The selection includes stg_tariff_lines, so that the test section_c_lines_resolve_to_live_lines runs on the
+    # committed schedule too.
+    warehouse.dbt("build", "--select", "+stg_section_c_concordance", "stg_tariff_lines", "--indirect-selection", "cautious",
                   data_dir=DATA.resolve(), history_dir=tmp_path / "history", database=database)
     with duckdb.connect(str(database)) as connection:
         rows = connection.execute("select section_c_line, today_line, path, changes, share, holds_more "
@@ -167,6 +172,28 @@ def test_dbt_walks_the_seed_to_the_same_lines_as_sqlite(store, tmp_path):
     sqlite = [(s.section_c_line, s.line, s.path, s.changes, s.share, s.holds_more)
               for line in sorted({r[0] for r in rows}) for s in store.book.successors(line)]
     assert len(rows) == 48 and rows == sqlite
+
+
+def test_the_dbt_test_fails_a_schedule_without_a_line_the_concordance_ends_on(store, seed, tmp_path):
+    # A whole schedule (every 8-digit line ending a step, and one line in each other chapter, so the test judges it)
+    # without 2202.99.10, today's line of 2202.90.10: the build fails. With it, the build passes.
+    pytest.importorskip("dbt.cli.main")
+    import json
+    import warehouse
+    ends = {s.printed for line in {r["section_c_line"] for r in seed} for s in store.book.successors(line)}
+    chapters = ["%02d01.00.00" % c for c in range(1, 98) if c != 77]
+    (tmp_path / "hts").mkdir()
+
+    def write(codes):
+        (tmp_path / "hts" / "chapters.jsonl").write_text("".join(
+            json.dumps({"htsno": code, "indent": 1, "description": "", "units": [], "general": "", "special": "",
+                        "other": ""}) + "\n" for code in sorted(codes)))
+    write(ends | set(chapters))
+    # 14 nodes: the seed, two models, and 11 tests, section_c_lines_resolve_to_live_lines among them.
+    assert warehouse.build_models("+stg_section_c_concordance stg_tariff_lines", data_dir=tmp_path) == 14
+    write((ends - {"2202.99.10"}) | set(chapters))
+    with pytest.raises(warehouse.WarehouseError, match="section_c_lines_resolve_to_live_lines"):
+        warehouse.build_models("+stg_section_c_concordance stg_tariff_lines", data_dir=tmp_path)
 
 
 # -- the rules on today's lines -------------------------------------------------------------------------
@@ -218,3 +245,70 @@ def test_a_line_two_items_were_merged_into_takes_both_rules(store):
     assert [r.rule.printed for r in found.rules] == ["8473.10.aa", "8473.10.bb"]
     assert [r.verdict for r in found.rules] == ["fails", "meets"] and found.verdict == "depends"
     assert found.partial and [i.printed for i in found.applying] == ["8473.10.aa", "8473.10.bb"]
+
+
+# -- the page and the workbook --------------------------------------------------------------------------
+
+def test_the_page_shows_the_renumbering_path_and_applies_the_items_rule(browser):
+    html = browser.text("/origin?" + urlencode(origin_pages.RENUMBERED_EXAMPLE))
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).replace("&gt;", ">")
+    assert "the USITC change records follow 2202.90.10, a US line of Party-specific tariff item 2202.90.cc" in text
+    assert "2202.90.10 > 2202.99.10 (PP 9549, 2017-01-01, renumbered)" in text
+    assert "2017_basic: 2202.90.10 Deleted January 1, 2017 PP 9549 | 2202.99.10 Added January 1, 2017 PP 9549" in text
+    assert "So the rule of 2202.90.cc applies in place of any rule of subheading 2202.99" in text
+    assert "Section A(c)" in text and "The good does not meet the product-specific rule of 2202.99.10" in text
+    assert "skimmed milk powder (0402.10.00), $3,000: does not make the change; the rule excepts chapter 4." in text
+    assert "$3,000, 30.00% of the transaction value $10,000, more than 10% ($1,000)" in text
+    assert "This is an invented example." in text
+
+
+def test_a_merged_line_shows_both_items_on_the_page(browser):
+    args = {"agreement": "USMCA", "hts": "8473.40.41", "value": "10000", "materials": "8473.40.86, 3000, other part"}
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", browser.text("/origin?" + urlencode(args))))
+    assert "So the rule of 8473.10.aa and the rule of 8473.10.bb apply in place of the rule of 8473.40" in text
+    assert "the line alone cannot say which item a good of it was" in text
+    assert "may or may not meet, depending on which goods of the code it is," in text
+
+
+def drink_workbook(store, **extra):
+    from openpyxl import load_workbook
+    from formula_evaluator import Evaluator
+    from tariffatlas.customs import origin_workbook
+    result = origin_pages.assess(dict(origin_pages.RENUMBERED_EXAMPLE, **extra), store)
+    book = load_workbook(io.BytesIO(origin_workbook.origin_workbook(store, result)))
+    return result, book, Evaluator(book)
+
+
+def test_the_workbooks_rule_cell_looks_the_good_up_on_the_concordance_sheet(store):
+    result, book, calc = drink_workbook(store)
+    assert book.sheetnames == ["Origin check", "Way 1", "Items", "Concordance", "Sources"]
+    sheet, ref = next(iter(book.defined_names["Rule_applied"].destinations))
+    assert book[sheet][ref.replace("$", "")].value.startswith(
+        "=IF(Concordance_hits>0,INDEX(Concordance_rule,MATCH(LEFT(Good_code,8),Concordance_today,0))")
+    assert calc.name("Concordance_hits") == 1 and calc.name("Section_C_line") == "22029010"
+    assert calc.name("Renumbering_path") == "2202.90.10 > 2202.99.10 (PP 9549, 2017-01-01, renumbered)"
+    assert calc.name("Rule_applied") == "rule of tariff item 2202.90.cc" and calc.name("Way_sheets_fit") == 1
+    # The way sheet's formulas reach the page's verdict: the milk powder ($3,000) fails, over the $1,000 limit.
+    assert (calc.name("Way1_Failing_value"), calc.name("De_minimis_limit")) == (3000, 1000)
+    assert calc.name("Verdict") == "does not meet" and result["shift"].verdict == "fails"
+    # 48 rows: every Section C line no longer in the schedule with each line of today it ends on.
+    concordance = book["Concordance"]
+    assert sum(1 for r in range(2, 60) if concordance["D%d" % r].value) == 48
+
+
+def test_retyping_a_material_or_the_good_in_the_workbook(store):
+    _, book, calc = drink_workbook(store)
+    # The milk powder retyped as a dairy preparation of 1901.90.61 (Section C's 1901.90.42, 1901.90.aa): the Items
+    # sheet lists today's line under the item, so the rule's exception still catches it.
+    assert "19019061" in [c.value for c in book["Items"]["C"]]
+    calc.set("Origin check", "B16", "19019061")
+    assert calc.value("Way 1", "E6") == 1 and calc.name("Verdict") == "does not meet"
+    # As 1901.90.69 (articles over 10% sugar, no line of 1901.90.aa) it makes the change: the drink then meets.
+    calc.set("Origin check", "B16", "19019069")
+    assert calc.value("Way 1", "E6") == 0 and calc.name("Verdict") == "meets"
+    # Another line of the same item: the lookup gives the same rule, so the way sheet still fits.
+    calc.set_name("Good_code", "22029922")
+    assert calc.name("Rule_applied") == "rule of tariff item 2202.90.cc" and calc.name("Way_sheets_fit") == 1
+    # A line of 2202.90.aa (fortified juice) takes another rule: the cell says the way sheet no longer fits.
+    calc.set_name("Good_code", "22029930")
+    assert calc.name("Rule_applied") == "rule of tariff item 2202.90.aa" and calc.name("Way_sheets_fit") == 0

@@ -117,6 +117,7 @@ class Assessment:
     applying: list = field(default_factory=list)       # [PartyItem] whose rule applies (two where a merge joined them)
     paths: list = field(default_factory=list)          # [(item, tariff_book.Successor)]: the good's line of today
                                                        # reached from a Section C line through the change records
+    displaced: list = field(default_factory=list)      # [OriginRule] of the code's subheading an item's rule displaces
 
     @property
     def renumbered(self):
@@ -391,7 +392,8 @@ def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=()):
                                  for a in rule.alternatives]) for rule in rules]
     quoted = [rule for rule, applies, _ in item_rows if not applies]
     return Assessment(good, results, quoted, materials, unlisted, item=item, items=book.origin_items(code=good),
-                      accumulated=list(accumulated), partial=partial, applying=items, paths=book.renumbered_to(good))
+                      accumulated=list(accumulated), partial=partial, applying=items, paths=book.renumbered_to(good),
+                      displaced=book.origin_rules(good) if applying else [])
 
 
 def figure(amount):

@@ -25,8 +25,18 @@ blue type):
                     Annex 4-A excludes, not a textile good), the rule's regional value content
                     thresholds where the way asks for them (not needed when VNM is within the limit,
                     Article 4.12.3), and whether the way is met.
-    Items           the US lines Section C of Annex 4-B gives each Party-specific item the check uses,
-                    each a named range.
+    Items           the US lines Section C of Annex 4-B gives each Party-specific item the check uses, and
+                    the lines of today those no longer in the schedule were renumbered to, each item a
+                    named range.
+    Concordance     the 33 US lines of Section C no longer in the schedule, each with the lines of today it
+                    ends on through the USITC change records (one row per pair, 48), the path, the record's
+                    entries and the rule a good of that line takes. The Origin check's rule cell looks the
+                    good's line up there:
+                        Rule_applied = IF(COUNTIF(Concordance_today, LEFT(Good_code,8))>0,
+                                          INDEX(Concordance_rule, MATCH(LEFT(Good_code,8), Concordance_today, 0)),
+                                          the rule of a line Section C prints, or of the subheading)
+                    and a cell says whether the way sheets apply that rule, so a reviewer who types another
+                    code sees when they no longer fit.
     Sources         the rule's words, Section A(a) and (c) of the annex when an item's rule applies, the
                     item's row of Section C, Articles 4.11 and 4.12, and the Annex 4-A exclusions found.
 
@@ -44,6 +54,7 @@ from .workbook import BOLD, INPUT_LEGEND, MONEY, PERCENT, PLAIN, TITLE, _input, 
 
 CHECK = "Origin check"
 ITEMS = "Items"
+CONCORDANCE = "Concordance"
 SOURCES = "Sources"
 FIRST_MATERIAL_ROW = 16
 SECTION_A = ("(a) the tariff items referred to in this Annex, shown generically in this Annex by eight-digit numbers "
@@ -139,6 +150,7 @@ def origin_workbook(store, result):
                     wanted.append(low)
     items_sheet = book.create_sheet(ITEMS)
     item_names = _items_sheet(book, items_sheet, store, wanted)
+    _concordance_sheet(book, book.create_sheet(CONCORDANCE), store)
 
     check.column_dimensions["A"].width = 44
     check.column_dimensions["B"].width = 18
@@ -216,6 +228,36 @@ def origin_workbook(store, result):
         _name(book, name, check, cell.coordinate)
         row += 1
 
+    # The rule the good's line takes: a lookup over the Concordance sheet for a line renumbered since Section C.
+    row += 1
+    check.cell(row, 1, "The rule of the good's line (Annex 4-B, Section A(c))").font = BOLD
+    row += 1
+    expected, fallback = _rule_words(shift)
+    lookup = "MATCH(LEFT(Good_code,8),Concordance_today,0)"
+    lookups = [
+        ("Concordance_hits", "Section C lines renumbered to the good's line",
+         "=COUNTIF(Concordance_today,LEFT(Good_code,8))", "rows of the Concordance sheet whose line of today it is"),
+        ("Section_C_line", "Section C line it was",
+         '=IF(Concordance_hits>0,INDEX(Concordance_section_c,%s),"none: not a renumbered line")' % lookup, ""),
+        ("Renumbering_path", "Renumbering path (USITC change records)",
+         '=IF(Concordance_hits>0,INDEX(Concordance_path,%s),"none")' % lookup, "revision, effective date, change"),
+        ("Rule_applied", "Rule applied",
+         "=IF(Concordance_hits>0,INDEX(Concordance_rule,%s)&IF(Concordance_hits>1,\" (and another item's rule: see "
+         "the Concordance sheet)\",\"\"),%s)" % (lookup, _quoted(fallback)),
+         "Section A(c): an item's rule takes precedence over its subheading's"),
+    ]
+    for name, label, text, note in lookups:
+        cell = _formula(_row(check, row, label, note), text)
+        _name(book, name, check, cell.coordinate)
+        row += 1
+    _text(_row(check, row, "Rule the way sheets apply"), expected).font = PLAIN
+    row += 1
+    match = _formula(_row(check, row, "Way sheets fit the rule applied (1 or 0)",
+                          "0 when the good's code was changed to a line of another rule: export the check again"),
+                     "=IF(Rule_applied=%s,1,0)" % _quoted(expected))
+    _name(book, "Way_sheets_fit", check, match.coordinate)
+    row += 1
+
     # One sheet per way, then the verdict of each rule on the first sheet.
     row += 1
     check.cell(row, 1, "Ways to qualify (any one is enough)").font = BOLD
@@ -251,9 +293,62 @@ def origin_workbook(store, result):
         row += 1
 
     _sources_sheet(book.create_sheet(SOURCES), store, shift, materials)
-    order = {CHECK: 0, ITEMS: 2, SOURCES: 3}
+    order = {CHECK: 0, ITEMS: 2, CONCORDANCE: 3, SOURCES: 4}
     book._sheets.sort(key=lambda ws: order.get(ws.title, 1))
     return _save(book)
+
+
+def _rule_words(shift):
+    """(the rule the way sheets apply, in the words of the Concordance sheet's rule column; the rule cell's value for
+    a line no Section C line was renumbered to)."""
+    def item_rule(item):
+        return "rule of tariff item %s" % item.printed
+    if shift.applying and shift.paths:
+        expected = item_rule(shift.applying[0]) + (
+            " (and another item's rule: see the Concordance sheet)" if len(shift.applying) > 1 else "")
+    elif shift.applying:
+        expected = item_rule(shift.applying[0]) + " (Section C prints the line)"
+    elif shift.rules:
+        expected = "rule of " + ", ".join(r.rule.printed for r in shift.rules)
+    else:
+        expected = "no rule of Annex 4-B found"
+    if shift.applying and not shift.paths:
+        fallback = expected
+    elif shift.paths or shift.displaced:
+        fallback = "rule of " + ", ".join(r.printed for r in shift.displaced) if shift.displaced else "no rule of Annex 4-B found"
+    else:
+        fallback = expected
+    return expected, fallback
+
+
+def _concordance_sheet(book, sheet, store):
+    """Every Section C line no longer in the schedule with each line of today it ends on; columns D (today's line),
+    C (Section C line), F (path) and J (rule applied) are the named ranges the Origin check looks up."""
+    header = ("Tariff item", "Description (Section C)", "Section C US line (digits)", "Line of today (digits)",
+              "Steps", "Path (revision, effective date, what it did)", "Which goods of the old line",
+              "Today's line also holds", "Change records' entries (data/hts/change_records/)", "Rule applied")
+    for col, text in enumerate(header, 1):
+        sheet.cell(1, col, text).font = BOLD
+    for col, width in zip("ABCDEFGHIJ", (12, 40, 14, 14, 6, 60, 30, 40, 80, 40)):
+        sheet.column_dimensions[col].width = width
+    rows = store.book.concordance_rows()
+    for index, (item, printed, description, step, has_rule) in enumerate(rows, 2):
+        values = (printed, description, step.section_c_line, step.line, step.steps, step.path, step.share,
+                  step.holds_more, step.entries,
+                  "rule of tariff item %s" % printed if has_rule else
+                  "the subheading's rule (the annex prints no rule for %s itself)" % printed)
+        for col, value in enumerate(values, 1):
+            cell = sheet.cell(index, col, value) if col == 5 else _text(sheet.cell(index, col), value)
+            cell.font = PLAIN
+    last = len(rows) + 1
+    for name, col in (("Concordance_section_c", "C"), ("Concordance_today", "D"), ("Concordance_path", "F"),
+                      ("Concordance_rule", "J")):
+        book.defined_names[name] = DefinedName(name, attr_text="'%s'!$%s$2:$%s$%d" % (sheet.title, col, col, last))
+    note = sheet.cell(last + 2, 1, "The table of Section C names US lines of an older schedule; these are the 33 no "
+                                   "longer in it, followed through the USITC change records "
+                                   "(warehouse/seeds/section_c_concordance.csv, one row per step there). A split line "
+                                   "has a row per line of today; two items merged into one line have a row each.")
+    note.font = PLAIN
 
 
 def _items_sheet(book, sheet, store, wanted):
@@ -276,15 +371,21 @@ def _items_sheet(book, sheet, store, wanted):
                 sheet.cell(row, 2).alignment = Alignment(wrap_text=True)
             _text(sheet.cell(row, 3), line.line).font = PLAIN
             _text(sheet.cell(row, 4), line.printed + (" (ex.: part of the line)" if line.partial else "")).font = PLAIN
-            _text(sheet.cell(row, 5), "yes" if line.in_schedule else "no: the table is in HS 2012").font = PLAIN
+            _text(sheet.cell(row, 5), "yes" if line.in_schedule else "no: renumbered, see the rows below").font = PLAIN
             row += 1
+            for step in line.today:
+                _text(sheet.cell(row, 1), entry.printed).font = PLAIN
+                _text(sheet.cell(row, 3), step.line).font = PLAIN
+                _text(sheet.cell(row, 4), "%s (today's line of %s)" % (step.printed, line.printed)).font = PLAIN
+                _text(sheet.cell(row, 5), "yes: " + step.path).font = PLAIN
+                row += 1
         name = "Item_%s" % item
         book.defined_names[name] = DefinedName(name, attr_text="'%s'!$C$%d:$C$%d" % (sheet.title, start, row - 1))
         names[item] = name
         row += 1
     note = sheet.cell(row + 1, 1, "Annex 4-B, Section C (Revised Tariff Items, HS 2012): the US lines each Party-specific "
-                                  "tariff item stands for. A line renumbered in the schedule since 2012 keeps its old "
-                                  "number here.")
+                                  "tariff item stands for, and below a line no longer in the schedule the lines of "
+                                  "today the USITC change records renumbered it to (the Concordance sheet).")
     note.font = PLAIN
     return names
 
@@ -423,6 +524,15 @@ def _sources_sheet(sheet, store, shift, materials):
                        store.book.origin_item_lines(shift.item.item) if who == party]
             rows.append(("Section C, %s, %s lines" % (shift.item.printed, label), ", ".join(printed)))
         rows.append(("Section C, %s, description" % shift.item.printed, shift.item.description))
+    for item, step in shift.paths:
+        rows.append(("Renumbering of %s" % tariff_shift.dotted(step.section_c_line), step.path))
+        rows.append(("  change records' entries", step.entries))
+        if step.holds_more:
+            rows.append(("  today's line also holds", step.holds_more))
+    if shift.paths:
+        rows.append(("Change records as stored", "data/hts/change_records/ (USITC change records of the 2005 Supplement "
+                                                 "1, 2007, 2017 Basic and 2022 editions); the steps are the dbt seed "
+                                                 "warehouse/seeds/section_c_concordance.csv"))
     articles = getattr(store, "usmca_articles", "")
     if articles:
         for article, number, label in (("4.11", 2, "Article 4.11.2 (Accumulation)"),

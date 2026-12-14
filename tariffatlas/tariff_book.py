@@ -486,6 +486,12 @@ class TariffBook:
         schedule or one the concordance does not follow."""
         return [Successor(*row) for row in self._rows("origin_item_successors.sql", line=digits(line))]
 
+    def concordance_rows(self):
+        """[(item, printed, description, Successor, has_rule)]: every Section C line no longer in the schedule with
+        each line of today it ends on, ordered by the Section C line (origin_item_concordance_rows.sql)."""
+        return [(row[0], row[1], row[2], Successor(*row[3:11]), bool(row[11]))
+                for row in self._rows("origin_item_concordance_rows.sql")]
+
     def renumbered_to(self, code):
         """[(item, Successor)]: the Party-specific items whose Section C line was renumbered to the code's 8-digit
         line of today, with the path that leads there (origin_item_paths.sql); [] for a code of 6 digits."""
