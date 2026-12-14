@@ -94,3 +94,22 @@ models:
         data_tests: [unique, not_null]
       - name: imf_usd
         data_tests: [not_null]
+  - name: int_valuation_basis
+    description: >
+      Each partner's US imports over all goods at CIF and at FOB (Comtrade's totals, data/comtrade/totals.csv), the
+      freight and insurance between them, fob_to_cif (FOB / CIF: what a partner's CIF codes are multiplied by to
+      reach the customs value US duty is charged on) and freight_share_of_fob (CIF / FOB - 1). Written to
+      data/comtrade/valuation_basis.csv by scripts/warehouse.py; the coverage report flags each partner on its codes
+      at FOB, and the AVE jobs divide by unit values at FOB.
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, year]}}
+    columns:
+      - name: partner
+        data_tests: [not_null]
+      - name: fob_to_cif
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0.5, high: 1}}
+      - name: freight_usd
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 1000000000000}}

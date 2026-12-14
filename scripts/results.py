@@ -317,21 +317,23 @@ def new_partners_section(store):
     new = [p for p in report if p not in EARLIER]
     print("   Partners with trade by code: %d (%d before); every-origin rows on covered shares: %d" % (
         len(report), len(EARLIER), len(coded)))
-    short = [p for p in report if report[p]["share"] and float(report[p]["share"]) < 0.95]
-    cleared = [p for p in short if report[p]["flagged"] == "no"]
+    short = [p for p in report if report[p]["share_cif"] and float(report[p]["share_cif"]) < 0.95]
+    cleared = [p for p in short if report[p]["flagged_cif"] == "no"]
     print("   Codes alone more than 5%% short of the IMF total, 2023: %d; chapter 99 closes the gap of %d: %s" % (
         len(short), len(cleared), ", ".join(cleared)))
-    flagged = [p for p in report if report[p]["flagged"] == "yes"]
-    below = [p for p in flagged if float(report[p]["share_with_chapter99"]) < 1]
-    print("   Codes and chapter 99 flagged beyond 5%%: %d, %d of them below the IMF total: %s" % (
-        len(flagged), len(below), ", ".join("%s %.1f%%" % (p, 100 * float(report[p]["share_with_chapter99"]))
-                                            for p in flagged) or "none"))
+    for basis, flag, share in (("CIF", "flagged_cif", "share_with_chapter99_cif"),
+                               ("FOB", "flagged", "share_with_chapter99_fob")):
+        flagged = [p for p in report if report[p][flag] == "yes"]
+        below = [p for p in flagged if float(report[p][share]) < 1]
+        print("   Codes and chapter 99 at %s flagged beyond 5%%: %d, %d of them below the IMF total: %s" % (
+            basis, len(flagged), len(below),
+            ", ".join("%s %.1f%%" % (p, 100 * float(report[p][share])) for p in flagged) or "none"))
     for iso3 in new:
         line = report[iso3]
         result = analysis.analyse(store, iso3)
         run = result["imports"]
         text = "   %-3s rank %2s, codes %s%% of IMF" % (iso3, line["rank"],
-                                                        "%.1f" % (100 * float(line["share"])) if line["share"] else "?")
+                                                        "%.1f" % (100 * float(line["share_cif"])) if line["share_cif"] else "?")
         if run:
             groups = run["groups"]
             codes = [g for g in groups if "cover_high" in g]

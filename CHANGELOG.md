@@ -4,6 +4,17 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- `coverage_report.csv` flags each partner on its codes at FOB, the customs value the IMF's figure is, instead of
+  Comtrade's CIF: at FOB only Serbia (Kosovo), Australia (93.27%, newly flagged) and Samoa (92.15%, newly flagged)
+  are more than 5% off, where 57 were at CIF. The CIF share, flag and reason stay beside the FOB ones
+  (`share_cif`, `share_with_chapter99_cif`, `flagged_cif`, `reason_cif`; new `fob_to_cif`, `comtrade_fob_usd`,
+  `chapter99_fob_usd`, `share_fob`, `share_with_chapter99_fob`), and the new `data/comtrade/valuation_basis.csv` gives
+  every partner's FOB / CIF. The ad valorem equivalents by 6-digit code divide by unit values at FOB: each is higher
+  by the partner's freight share (Fiji's mineral water 0.3855% instead of 0.2786%; over all 27,370 AVEs the
+  trade-weighted average goes from 4.82% to 4.90%). `unit_values.csv` keeps the CIF unit value and AVE beside them,
+  `ordinary_rates.csv` and its export on the country page gain `fob_to_cif`, and the country page says which basis
+  its AVEs use.
+
 - The origin page and workbook follow the 33 US lines of USMCA Section C no longer in the schedule to today's lines
   through four stored USITC change records, so a good or material on today's line (such as a chocolate milk drink
   of 2202.99.10, once 2202.90.10) takes the Party-specific item's rule; the page shows each renumbering with its

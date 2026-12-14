@@ -143,6 +143,41 @@ def test_a_unit_mismatch_is_listed_apart_with_its_reason(by_hand):
     assert (r.unit, r.trade_usd) == ("each", 500.0)
 
 
+# At FOB, by hand. AAA's totals: $1,250 CIF and $1,000 FOB, so fob_to_cif = 0.8 and every unit value is 0.8 of the
+# CIF one: the chickens $3.00 x 0.8 = $2.40 an item, 0.009 / 2.40 x 100 = 0.375% (0.30% at CIF, 1.25 times as
+# much: CIF / FOB); the compound rate $4.00 x 0.8 = $3.20 a kg, 0.309 / 3.20 x 100 + 14.9 = 9.65625 + 14.9 = 24.55625%
+# (22.625% at CIF): only the specific part grows, the 14.9% is already on the customs value.
+AAA_TOTALS = {"partner": "AAA", "year": "2023", "cif_usd": "1250", "fob_usd": "1000"}
+AT_FOB = {"01051100": (2.4, 0.375, 3.0, 0.3), "07099905": (3.2, 24.55625, 4.0, 22.625)}
+
+
+def test_the_spark_job_scales_each_unit_value_to_fob_by_hand(spark):  # noqa: F811
+    from tariffatlas.spark import unit_values
+    trade = spark.createDataFrame(TRADE, "partner string, year int, hs6 string, value_usd double, net_wgt_kg double, "
+                                         "qty double, qty_unit_code int")
+    lines = spark.createDataFrame([(digits(r["htsno"]), r["general"]) for r in SCHEDULE], "code string, general string")
+    listed = spark.createDataFrame([("AAA", 2023, "Animal", "0105.11.00", "0.9¢ each", 300.0),
+                                    ("AAA", 2023, "Vegetable", "0709.99.05", "30.9¢/kg + 14.9%", 200.0)],
+                                   "partner string, year int, product_group string, subheading string, rate string, "
+                                   "trade_usd double")
+    basis = spark.createDataFrame([("AAA", 2023, 1000 / 1250)], "partner string, year int, fob_to_cif double")
+    found = {r.subheading.replace(".", ""): r for r in unit_values.unit_values(spark, listed, trade, lines, basis).collect()}
+    for code, (fob_value, fob_ave, cif_value, cif_ave) in AT_FOB.items():
+        r = found[code]
+        assert (r.fob_to_cif, r.unit_value_usd, r.unit_value_cif_usd) == pytest.approx((0.8, fob_value, cif_value))
+        assert round(r.ave, 6) == fob_ave and round(r.ave_cif, 6) == cif_ave, code
+
+
+def test_the_sql_query_scales_each_unit_value_to_fob_by_hand():
+    b = book()
+    b.add_valuation_basis([AAA_TOTALS])
+    rows = {r[1]: r for r in b.unit_values("AAA", 2023)}
+    for code, (fob_value, fob_ave, cif_value, cif_ave) in AT_FOB.items():
+        r = rows[code]
+        assert (r[6], r[9], r[10]) == pytest.approx((fob_value, 0.8, cif_value)), code
+        assert round(r[7], 6) == fob_ave and round(r[11], 6) == cif_ave, code
+
+
 def test_the_averages_with_ave_by_hand(by_hand):
     _, rates = by_hand
     got = {r.product_group: tuple(None if x is None else round(x, 6) for x in (
@@ -164,16 +199,19 @@ def test_the_sql_query_gives_the_hand_computed_aves():
 
 @pytest.fixture(scope="module")
 def stored(spark, store):  # noqa: F811
+    from tariffatlas.paths import DATA
     from tariffatlas.spark import covered_shares, ordinary_rates, unit_values
     trade = covered_shares.read_trade(spark)
     averages, listed = ordinary_rates.ordinary_rates(*ordinary_rates.inputs(
         spark, store, trade.select("partner", "year", "hs6", "value_usd")))
     lines = spark.createDataFrame(store.book.rate_lines(), "code string, general string")
-    return unit_values.unit_values(spark, listed, trade, lines).collect()
+    basis = ordinary_rates.basis_frame(spark, DATA / "comtrade" / "totals.csv")
+    return unit_values.unit_values(spark, listed, trade, lines, basis).collect()
 
 
 def test_the_spark_job_and_the_sql_query_give_the_same_aves(stored, store):
-    """Every listed subheading of every stored partner: an AVE in both or in neither, within 0.01 points."""
+    """Every listed subheading of every stored partner: an AVE in both or in neither, within 0.01 points, at FOB
+    and at CIF, scaled by the same ratio."""
     partners = sorted({r.partner for r in stored})
     # 217 partners with trade by code, less 13: every code Eritrea, Guinea-Bissau, Heard and McDonald Islands, the
     # British Indian Ocean Territory, Kiribati, Norfolk Island, Niue, the Holy See, and of the partners merged on
@@ -190,7 +228,9 @@ def test_the_spark_job_and_the_sql_query_give_the_same_aves(stored, store):
             other = sqlite[code][7]
             assert (r.ave is None) == (other is None), (partner, code)
             if r.ave is not None:
-                assert abs(r.ave - other) < 0.01, (partner, code)
+                assert abs(r.ave - other) < 0.01 and abs(r.ave_cif - sqlite[code][11]) < 0.01, (partner, code)
+                assert r.fob_to_cif == pytest.approx(sqlite[code][9], rel=1e-12) and r.fob_to_cif < 1, (partner, code)
+                assert r.ave >= r.ave_cif, (partner, code)
                 converted += 1
     assert converted == sum(1 for r in stored if r.ave is not None) > 4000
 
@@ -204,6 +244,7 @@ def test_the_jobs_write_the_committed_files_under_another_base(spark, store, tmp
     from tariffatlas.paths import DATA
     from tariffatlas.spark import base_path, ordinary_rates, unit_values
     shutil.copytree(DATA / "comtrade" / "partners", tmp_path / "comtrade" / "partners")
+    shutil.copy(DATA / "comtrade" / "totals.csv", tmp_path / "comtrade" / "totals.csv")  # the FOB-to-CIF ratios
     base = base_path(["--base", str(tmp_path)])
     ordinary_rates.run(spark, store, base)
     unit_values.run(spark, store, base)
@@ -224,17 +265,54 @@ def test_the_jobs_write_the_committed_files_under_another_base(spark, store, tmp
                     assert a[k] == b[k], (name, k)
 
 
+FOB_CAN, UNIT_CAN, AVE_CAN = 0.976493, 12.7847, 25.096
+
+
 def test_a_worked_line_of_the_stored_data():
     """Canada, 0403.20.50 (yogurt and the like, $1.035/kg + 17%): 0403.20 sold $62,388,453 for 4,765,209 kg, a
-    unit value of $13.0925 a kg; AVE = 1.035 / 13.0925 x 100 + 17 = 7.905 + 17 = 24.905%. 0403.20 has 4
+    unit value of $13.0925 a kg at CIF; AVE = 1.035 / 13.0925 x 100 + 17 = 7.905 + 17 = 24.905% at CIF. Canada's
+    FOB is $419,506,270,922 of $429,604,898,391 CIF (totals.csv), 0.976493, so at FOB the unit value is
+    13.0925 x 0.976493 = $12.7847 and the AVE 1.035 / 12.7847 x 100 + 17 = 8.096 + 17 = 25.096%. 0403.20 has 4
     subheadings, so the line is flagged spread (docs/HOW_IT_WORKS.md works it through)."""
     from tariffatlas.paths import DATA
     with (DATA / "comtrade" / "unit_values.csv").open(newline="", encoding="utf-8") as handle:
         row = next(r for r in csv.DictReader(handle) if (r["partner"], r["subheading"]) == ("CAN", "0403.20.50"))
     assert (row["rate"], row["hs6_trade_usd"], row["hs6_quantity"]) == ("$1.035/kg + 17%", "62388453.00", "4765209.000")
-    assert round(62388453 / 4765209, 4) == 13.0925 == round(float(row["unit_value_usd"]), 4)
-    assert round(1.035 / (62388453 / 4765209) * 100 + 17, 3) == 24.905 == round(float(row["ave"]), 3)
+    assert round(62388453 / 4765209, 4) == 13.0925 == round(float(row["unit_value_cif_usd"]), 4)
+    assert round(1.035 / (62388453 / 4765209) * 100 + 17, 3) == 24.905 == round(float(row["ave_cif"]), 3)
+    with (DATA / "comtrade" / "totals.csv").open(newline="", encoding="utf-8") as handle:
+        canada = next(r for r in csv.DictReader(handle) if r["partner"] == "CAN")
+    ratio = int(canada["fob_usd"]) / int(canada["cif_usd"])
+    assert round(ratio, 6) == FOB_CAN == round(float(row["fob_to_cif"]), 6)
+    assert round(62388453 / 4765209 * ratio, 4) == UNIT_CAN == round(float(row["unit_value_usd"]), 4)
+    assert round(1.035 / (62388453 / 4765209 * ratio) * 100 + 17, 3) == AVE_CAN == round(float(row["ave"]), 3)
     assert (row["subheadings"], row["spread"]) == ("4", "yes")
+
+
+def test_fijis_mineral_water_at_fob_by_hand():
+    """Fiji, 2201.10.00 (mineral and aerated waters, 0.26¢ a liter), the only subheading of its code: $60,258 for
+    64,564 liters in 2023.
+
+        unit value at CIF   60,258 / 64,564                    = $0.933306 a liter
+        AVE at CIF          0.0026 / 0.933306 x 100            = 0.2786%
+        fob_to_cif          259,299,981 / 358,778,631          = 0.722730   (totals.csv)
+        unit value at FOB   0.933306 x 0.722730                = $0.674528 a liter
+        AVE at FOB          0.0026 / 0.674528 x 100            = 0.3855%
+
+    0.3855 / 0.2786 = 1.384 = CIF / FOB: freight and insurance are 38.4% of Fiji's customs value, so an AVE from
+    the CIF unit value understates the duty by that much."""
+    from tariffatlas.paths import DATA
+    with (DATA / "comtrade" / "unit_values.csv").open(newline="", encoding="utf-8") as handle:
+        row = next(r for r in csv.DictReader(handle) if (r["partner"], r["subheading"]) == ("FJI", "2201.10.00"))
+    assert (row["rate"], row["hs6_trade_usd"], row["hs6_quantity"], row["subheadings"]) == (
+        "0.26¢/liter", "60258.00", "64564.000", "1")
+    assert round(60258 / 64564, 6) == 0.933306 == round(float(row["unit_value_cif_usd"]), 6)
+    assert round(0.0026 / (60258 / 64564) * 100, 4) == 0.2786 == round(float(row["ave_cif"]), 4)
+    ratio = 259299981 / 358778631
+    assert round(ratio, 6) == 0.722730 == round(float(row["fob_to_cif"]), 6)
+    assert round(60258 / 64564 * ratio, 6) == 0.674528 == round(float(row["unit_value_usd"]), 6)
+    assert round(0.0026 / (60258 / 64564 * ratio) * 100, 4) == 0.3855 == round(float(row["ave"]), 4)
+    assert round(float(row["ave"]) / float(row["ave_cif"]), 3) == round(358778631 / 259299981, 3) == 1.384
 
 
 # -- The page ----------------------------------------------------------------

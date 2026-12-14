@@ -18,6 +18,7 @@ from airflow_home import DAGS, ROOT
 pytest.importorskip("airflow.sdk")
 from airflow.models.dagbag import DagBag                     # noqa: E402
 
+from tariffatlas import trade_refresh                         # noqa: E402
 from tariffatlas.sources import http                         # noqa: E402
 
 ANSWER = (ROOT / "tests" / "data" / "comtrade_answer.json").read_text()
@@ -246,6 +247,5 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
         {"partner": "VIR", "partner_code": "", "reason": "Comtrade's reference list has no current partner code for VIR"}]
     # No IMF figures in this copy of data/, so the report has Canada's two codes and says why there is no share.
     assert rows(data / "comtrade" / "coverage_report.csv") == [
-        {"rank": "", "partner": "CAN", "year": "2023", "codes": "2", "comtrade_usd": "12100096", "imf_usd": "",
-         "share": "", "chapter99_usd": "6702042016", "chapter99_share_of_gap": "", "share_with_chapter99": "",
-         "flagged": "", "reason": "", "reason_usd": "", "unexplained_usd": "", "note": "the IMF has no figure for 2023"}]
+        {**dict.fromkeys(trade_refresh.REPORT_FIELDS, ""), "partner": "CAN", "year": "2023", "codes": "2",
+         "comtrade_usd": "12100096", "chapter99_usd": "6702042016", "note": "the IMF has no figure for 2023"}]

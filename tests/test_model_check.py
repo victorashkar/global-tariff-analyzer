@@ -87,6 +87,8 @@ def test_the_results_script_prints_them():
     assert "Partners with trade by code: 217 (9 before); every-origin rows on covered shares: 86" in out
     assert ("Codes alone more than 5% short of the IMF total, 2023: 42; chapter 99 closes the gap of 34: "
             "IRL, CHE, GBR, SGP, NLD, AUS, CRI,") in out
-    assert "Codes and chapter 99 flagged beyond 5%: 57, 0 of them below the IMF total: CHL 107.0%, TUR 106.6%" in out
+    assert "Codes and chapter 99 at CIF flagged beyond 5%: 57, 0 of them below the IMF total: CHL 107.0%, TUR 106.6%" in out
+    assert ("Codes and chapter 99 at FOB flagged beyond 5%: 3, 2 of them below the IMF total: AUS 93.3%, SRB 114.0%, "
+            "WSM 92.2%") in out
     assert "after Holm 0, after Benjamini-Hochberg 0" in out
     assert "simple 3.99%, trade-weighted 0.98%; US MFN over all origins, weighted: 2.59% (WITS 2023)" in out

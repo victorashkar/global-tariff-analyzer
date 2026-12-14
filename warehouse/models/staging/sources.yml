@@ -101,7 +101,9 @@ sources:
       - name: comtrade_totals
         description: >
           data/comtrade/totals.csv: each partner's US imports over all goods (cmdCode=TOTAL) at CIF and at FOB, one
-          Comtrade call for every partner (scripts/refresh.py comtrade_totals). WLD is the world.
+          Comtrade call for every partner (scripts/refresh.py comtrade_totals). WLD is the world. On Snowflake the
+          file lands in the table raw.comtrade_totals that infra/snowflake.tf creates, emptied and copied in again
+          on each refresh (macros/snowflake_stage.sql, load_comtrade_totals). int_valuation_basis reads it.
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/comtrade/totals.csv', header = true, all_varchar = true)

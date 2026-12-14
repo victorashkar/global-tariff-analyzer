@@ -223,3 +223,49 @@ run "census_hts10" {
     error_message = "Only LOADER uses the 10-digit file's format."
   }
 }
+
+# The table Comtrade's totals land in, its own file format and the grants on it: LOADER empties and refills it,
+# TRANSFORMER (int_valuation_basis) only reads it.
+run "comtrade_totals" {
+  command = plan
+
+  assert {
+    condition     = snowflake_table.comtrade_totals.name == "COMTRADE_TOTALS" && snowflake_table.comtrade_totals.schema == "RAW"
+    error_message = "Comtrade's totals land in RAW.COMTRADE_TOTALS."
+  }
+
+  assert {
+    condition     = join(",", [for c in snowflake_table.comtrade_totals.column : c.name]) == "PARTNER,PARTNER_CODE,YEAR,CIF_USD,FOB_USD"
+    error_message = "The columns are those of data/comtrade/totals.csv, in its order (COPY INTO loads by position)."
+  }
+
+  assert {
+    condition     = alltrue([for c in snowflake_table.comtrade_totals.column : !c.nullable]) && snowflake_table.comtrade_totals.column[3].type == "NUMBER(18,0)" && snowflake_table.comtrade_totals.column[4].type == "NUMBER(18,0)"
+    error_message = "No column may be null, and both totals are whole dollars large enough for the world's trillions."
+  }
+
+  assert {
+    condition     = snowflake_file_format.comtrade_totals_csv.name == "TARIFF_COMTRADE_TOTALS_CSV" && snowflake_file_format.comtrade_totals_csv.skip_header == 1 && snowflake_file_format.comtrade_totals_csv.error_on_column_count_mismatch == true
+    error_message = "The file skips its header and a line of another layout stops the load."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.loader_comtrade_totals.account_role_name == "LOADER" && toset(snowflake_grant_privileges_to_account_role.loader_comtrade_totals.privileges) == toset(["INSERT", "SELECT", "TRUNCATE"])
+    error_message = "LOADER empties and refills the totals table and nothing more: no DELETE, UPDATE or OWNERSHIP."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_comtrade_totals.account_role_name == "TRANSFORMER" && toset(snowflake_grant_privileges_to_account_role.transformer_comtrade_totals.privileges) == toset(["SELECT"])
+    error_message = "TRANSFORMER only reads the totals table."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_comtrade_totals.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"COMTRADE_TOTALS\"" && snowflake_grant_privileges_to_account_role.loader_comtrade_totals.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"COMTRADE_TOTALS\""
+    error_message = "Both grants name the one table."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.file_format_usage["loader_totals"].account_role_name == "LOADER" && !contains(keys(snowflake_grant_privileges_to_account_role.file_format_usage), "transformer_totals")
+    error_message = "Only LOADER uses the totals file's format."
+  }
+}

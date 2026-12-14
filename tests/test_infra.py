@@ -125,7 +125,8 @@ def test_the_schemas_are_the_dbt_layers():
     assert "{{ var('snowflake_raw_schema') }}.tariff_{{ format }}" in macros
     formats = resources("snowflake_file_format")
     assert {resolve(f["name"]) for f in formats.values()} == {"TARIFF_CSV", "TARIFF_JSON", "TARIFF_CENSUS_CSV",
-                                                                  "TARIFF_CENSUS_HTS10_CSV"}
+                                                                  "TARIFF_CENSUS_HTS10_CSV",
+                                                                  "TARIFF_COMTRADE_TOTALS_CSV"}
 
 
 def test_the_role_warehouse_database_and_schema_are_the_profile_defaults():
@@ -355,9 +356,11 @@ def test_transformer_gets_only_select_on_the_census_table_and_loader_only_adds_t
     for grant in (transformer, loader):
         target = grant["on_schema_object"][0]
         assert target["object_type"] == "TABLE" and resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."CENSUS_MONTHLY"'
-    # No role may delete from, update or truncate the table: it only grows.
+    # No role may delete from, update or truncate the table: it only grows. The one TRUNCATE in infra/ is LOADER's on
+    # the Comtrade totals, which a refresh replaces whole (test_loader_only_replaces_the_comtrade_totals...).
     for name, body in granted.items():
-        assert not set(body.get("privileges", [])) & {"DELETE", "UPDATE", "TRUNCATE", "OWNERSHIP"}, name
+        refused = {"DELETE", "UPDATE", "OWNERSHIP"} | ({"TRUNCATE"} if name != "loader_comtrade_totals" else set())
+        assert not set(body.get("privileges", [])) & refused, name
 
 
 def test_the_census_hts10_table_has_the_columns_of_the_file_in_their_order():
@@ -393,3 +396,45 @@ def test_loader_only_adds_to_the_census_hts10_table_and_transformer_only_reads_i
     usage = granted["file_format_usage"]["for_each"]
     assert usage["loader_hts10"] == ["${snowflake_account_role.loader.name}", "${local.census_hts10_format}"]
     assert not any("hts10" in key for key in usage if key.startswith("transformer"))
+
+
+def test_the_comtrade_totals_table_has_the_columns_of_the_file_in_their_order():
+    """RAW.COMTRADE_TOTALS takes data/comtrade/totals.csv by position, as the macro names its columns."""
+    import csv
+    table = resources("snowflake_table")["comtrade_totals"]
+    assert resolve(table["name"]) == "COMTRADE_TOTALS"
+    assert table["schema"] == '${snowflake_schema.layer["RAW"].name}'
+    columns = [c["name"].lower() for c in table["column"]]
+    with (ROOT / "data" / "comtrade" / "totals.csv").open() as handle:
+        assert next(csv.reader(handle)) == columns
+    macro = (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+    listed = re.search(r"macro snowflake_comtrade_totals_columns\(\) %}\s*{{ return\(\[(.*?)\]\) }}", macro,
+                       re.S).group(1)
+    assert re.findall(r"'(\w+)'", listed) == columns
+    assert all(c["nullable"] is False for c in table["column"])
+    assert [c["type"] for c in table["column"]][3:] == ["NUMBER(18,0)", "NUMBER(18,0)"]
+
+
+def test_the_comtrade_totals_format_is_its_own_and_the_one_dbt_names():
+    found = resources("snowflake_file_format")["comtrade_totals_csv"]
+    assert resolve(found["name"]) == "TARIFF_COMTRADE_TOTALS_CSV" and found["skip_header"] == 1
+    assert found["error_on_column_count_mismatch"] is True
+    assert "snowflake_file_format('comtrade_totals_csv')" in (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+
+
+def test_loader_only_replaces_the_comtrade_totals_and_transformer_only_reads_them():
+    """TRUNCATE is granted on this one table, which a refresh replaces whole; on no other."""
+    granted = resources("snowflake_grant_privileges_to_account_role")
+    transformer, loader = granted["transformer_comtrade_totals"], granted["loader_comtrade_totals"]
+    assert role_of(transformer["account_role_name"]) == "TRANSFORMER" and transformer["privileges"] == ["SELECT"]
+    assert role_of(loader["account_role_name"]) == "LOADER"
+    assert set(loader["privileges"]) == {"INSERT", "SELECT", "TRUNCATE"}
+    for grant in (transformer, loader):
+        target = grant["on_schema_object"][0]
+        assert target["object_type"] == "TABLE"
+        assert resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."COMTRADE_TOTALS"'
+    assert [name for name, body in granted.items() if "TRUNCATE" in body.get("privileges", [])] == [
+        "loader_comtrade_totals"]
+    usage = granted["file_format_usage"]["for_each"]
+    assert usage["loader_totals"] == ["${snowflake_account_role.loader.name}", "${local.comtrade_totals_format}"]
+    assert not any("totals" in key for key in usage if key.startswith("transformer"))

@@ -168,7 +168,8 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | US imports from Canada and Mexico by 6-digit code, USMCA program indicator and rate provision, one file per month, April 2025 to October 2026 (293,731 rows) | US Census Bureau, monthly U.S. Imports of Merchandise files | `data/census/usmca_monthly/` |
 | Covered share of each partner's US imports by product group | computed from the two rows above by a PySpark job | `data/comtrade/covered_shares.csv` |
 | Ordinary US rate on each partner's own goods by product group, simple and trade-weighted, without and with the ad valorem equivalents of rates per unit, and the subheadings at rates per unit | computed from the ordinary rates and the trade by code (with its net weights and quantities) by two more PySpark jobs | `data/comtrade/ordinary_rates.csv`, `non_ad_valorem.csv` |
-| Unit value and ad valorem equivalent (AVE) of each subheading at a rate per unit, or the reason there is none | computed by the PySpark job `unit_values.py` | `data/comtrade/unit_values.csv` |
+| Unit value and ad valorem equivalent (AVE) of each subheading at a rate per unit, at FOB with the CIF ones beside them, or the reason there is none | computed by the PySpark job `unit_values.py` | `data/comtrade/unit_values.csv` |
+| Each partner's FOB / CIF over all goods and the freight between them | the dbt model `int_valuation_basis`, from Comtrade's totals | `data/comtrade/valuation_basis.csv` |
 | US imports of 2025 by country and 10-digit HTS number, with both quantities and their units, under the 1,236 subheadings at a rate per unit (21,431 rows, 179 partners) | US Census Bureau, December 2025 U.S. Imports of Merchandise file | `data/census/imports_hts10_units.csv` |
 | The same AVE from each 8-digit subheading's own unit value in those Census quantities, rates per barrel, proof liter, pair, square meter, gross, thousand and kilogram of a content included, or the reason there is none | computed by the PySpark job `unit_values_hts8.py` | `data/comtrade/unit_values_hts8.csv` |
 | Event-study and placebo-date results | computed from the Kenneth R. French data library | `data/markets` |
@@ -378,8 +379,10 @@ picked by `adapter.dispatch`; the models call only the macros. `restore_history`
 version reads `data/history/*.csv` in place, the Snowflake version (`warehouse/macros/snowflake_stage.sql`) copies
 them from an internal stage with COPY INTO, and `load_stored_files` copies the files the sources read into schema
 `raw`; the monthly Census files instead land in the table `RAW.CENSUS_MONTHLY` that `infra/` creates, appended by one
-COPY INTO (`load_census_months`) that Snowflake runs only on files it has not loaded before (`dbt run-operation
-show_snowflake_load` prints every statement without running it). On Snowflake each layer
+COPY INTO (`load_census_months`) that Snowflake runs only on files it has not loaded before, and Comtrade's totals
+land in `RAW.COMTRADE_TOTALS`, which `load_comtrade_totals` empties and copies `comtrade/totals.csv` into again
+(`dbt run-operation show_snowflake_load` prints every statement without running it; the totals table, its file
+format and grants were written for this change and, like the rest, never run against Snowflake). On Snowflake each layer
 has its own schema, `raw`, `staging` (with the snapshots) and `marts` (`macros/schema_name.sql`; the DuckDB build
 keeps every model in `main` as before), and the profile's role, warehouse, database and schema default to the names
 `infra/` creates (below), so only the account, user and password come from the environment. What was run here: CI and
@@ -644,9 +647,15 @@ Every value Comtrade publishes for US imports is CIF (freight and insurance to t
 US figure is the customs value, so for 56 of the 57 the reason is valuation basis (Fiji, 138.2%: $99,478,650 of
 freight and insurance on $259,299,981 of goods), and for Serbia partner attribution (Comtrade's Serbia takes in
 Kosovo, $102,535,262). Each has an unexplained remainder of $0; only Canada, not flagged, has one ($81,700,422).
-`coverage_report.csv` gives the reason, its dollars and the remainder in `reason`, `reason_usd`, `unexplained_usd`
-and the note. Panama and Fiji are worked by hand in `docs/HOW_IT_WORKS.md` and in
-`tests/test_comtrade_reconciliation.py`. The 63 new partners with trade
+Those 57 are the flags at CIF, kept as `flagged_cif` and `reason_cif`. The report now flags on the codes and
+chapter 99 at FOB (`flagged`): each partner's dollars times its FOB / CIF over all goods, from the dbt model
+`int_valuation_basis` (`data/comtrade/valuation_basis.csv`; Fiji 0.7227, the world 0.9721), so customs value is set
+against customs value. At FOB three partners are flagged: Serbia (114.04%, Kosovo), and Australia (93.27%) and
+Samoa (92.15%), whose Comtrade copy of the US customs value is lower than the IMF's (revision vintage,
+-$1,074,137,022 and -$524,717); freight had hidden their gaps at CIF. `reason`, `reason_usd` and `unexplained_usd`
+give the reason at FOB, the largest bridge once valuation is taken out. Panama and Fiji are worked by hand in
+`docs/HOW_IT_WORKS.md` and in `tests/test_comtrade_reconciliation.py`, Australia and Samoa at FOB in
+`tests/test_valuation_basis.py`. The 63 new partners with trade
 join the every-origin scenario on their own WITS groups, and Estonia and Cyprus, named by the EU's heading, on their
 own covered shares (86 partners, was 84); no partner with trade lacks a WITS table except Taiwan.
 **The event study with Airflow (`airflow/dags/refresh_markets.py`).** The markets refresh has a DAG of its own in
@@ -719,6 +728,18 @@ use them. `tariffatlas/sql/unit_values.sql` computes every AVE again in SQLite; 
 all 21,692 lines of the 40 partners. Tests work a rate per kilogram, per item, per dozen, per liter and a compound rate by hand, a unit
 mismatch listed with its reason, and one group's averages with AVE
 ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 17, with one real line worked by hand).
+
+**The AVEs at FOB.** Comtrade's unit values are CIF, but US duty is charged on the customs value (19 USC 1401a,
+the price without international freight and insurance), so an AVE taken from a CIF unit value is low by the
+partner's freight share. `ordinary_rates.py` and `ordinary_rates.sql` now write each partner's FOB / CIF from
+`data/comtrade/totals.csv` into `ordinary_rates.csv` (`fob_to_cif`), and `unit_values.py` and `unit_values.sql`
+multiply each 6-digit unit value by it before dividing; `unit_values.csv` keeps `unit_value_cif_usd` and `ave_cif`
+beside the FOB columns. Fiji's mineral water (2201.10.00, 0.26 cents a liter, $0.9333 a liter at CIF) goes from
+0.2786% to 0.3855%, 38.4% higher, its freight share; over all 27,370 AVEs the trade-weighted average goes from 4.82%
+to 4.90%. Census's 10-digit values are customs value already, so `unit_values_hts8.py` and its SQL are unchanged;
+its `ave_hs6` comparison column is now the FOB AVE. Spark and SQLite agree within 0.01 points on every AVE, at FOB
+and at CIF. The country page states the basis and its CSV export gains `ave_valuation_basis` and `fob_to_cif`
+([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 13, "Like for like").
 
 **Ad valorem equivalents by 8-digit subheading (`tariffatlas/spark/unit_values_hts8.py`).** Comtrade's unit value is
 one per 6-digit code, so cheap and dear subheadings below it share it. `scripts/refresh.py census_units` reads the
@@ -794,8 +815,9 @@ time. `infra/` is Terraform with two providers at exact versions (`Snowflake-Lab
 | Internal stage and file formats | `RAW.TARIFF_FILES`, `RAW.TARIFF_CSV`, `RAW.TARIFF_JSON` | a copy of `data/` and `data/history/`; the formats COPY INTO reads them with |
 | Table and file format of the monthly Census files | `RAW.CENSUS_MONTHLY` (year, month, partner, code, program, rate provision, kind and three amounts, typed, none null), `RAW.TARIFF_CENSUS_CSV` (refuses a line of another layout) | the months `usmca_claims_monthly` takes in; only ever added to |
 | Table and file format of the Census 10-digit lines | `RAW.CENSUS_HTS10` (partner, year, 10-digit number, dollars, typed, none null), `RAW.TARIFF_CENSUS_HTS10_CSV` (its own format; refuses a line of another layout) | the lines of chapters 44, 87 and 94 `stg_census_hts10` reads; only ever added to |
-| Role `LOADER` | usage on the warehouse, database and `RAW`, create table in `RAW`, read and write on the stage, insert and select on `RAW.CENSUS_MONTHLY` and `RAW.CENSUS_HTS10` and their file formats | `load_stored_files`, `load_census_months`, `load_census_hts10` |
-| Role `TRANSFORMER` | the same usage, select on the tables of `RAW` (and by name on `RAW.CENSUS_MONTHLY` and `RAW.CENSUS_HTS10`, so the grants do not depend on the order objects are created in), read on the stage, create table and view in `STAGING` and `MARTS` | dbt (the profile's default role); the incremental model needs nothing more, since it merges into its own table in `MARTS` |
+| Table and file format of Comtrade's totals | `RAW.COMTRADE_TOTALS` (partner, Comtrade code, year, dollars at CIF and at FOB, typed, none null), `RAW.TARIFF_COMTRADE_TOTALS_CSV` (its own format) | the totals `int_valuation_basis` takes each partner's FOB / CIF from; replaced whole on each refresh, since Comtrade answers a year in one call |
+| Role `LOADER` | usage on the warehouse, database and `RAW`, create table in `RAW`, read and write on the stage, insert and select on `RAW.CENSUS_MONTHLY` and `RAW.CENSUS_HTS10`, insert, select and truncate on `RAW.COMTRADE_TOTALS` (the only truncate granted), and their file formats | `load_stored_files`, `load_census_months`, `load_census_hts10`, `load_comtrade_totals` |
+| Role `TRANSFORMER` | the same usage, select on the tables of `RAW` (and by name on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_HTS10` and `RAW.COMTRADE_TOTALS`, so the grants do not depend on the order objects are created in), read on the stage, create table and view in `STAGING` and `MARTS` | dbt (the profile's default role); the incremental model needs nothing more, since it merges into its own table in `MARTS` |
 | Role `READER` | usage on the warehouse, database and `MARTS`, select on its tables and views (now and future) | Tableau and Power BI |
 | Databricks job | `tariffatlas trade by code`: the bundle's five tasks on one job cluster of `databricks_num_workers` workers (1) of `databricks_node_type_id` (`m5d.large`), Runtime 17.3, checked out from this repository | the same job as `databricks.yml`, for a team that keeps jobs in Terraform; use one or the other |
 

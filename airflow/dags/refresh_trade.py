@@ -21,8 +21,9 @@ of every set of product lists from the files `history` has just written to data/
 image of airflow/Dockerfile has. It reads the repository's data/, so it is skipped when TRADE_DATA_DIR
 points elsewhere. `report` then writes data/comtrade/coverage_report.csv: for each partner, the share of the US
 imports the IMF records from it that its Comtrade codes add up to, and how much of the shortfall Comtrade's chapter
-99 ("commodities not specified according to kind") accounts for, flagged when the codes and chapter 99 together
-still differ from the IMF total by more than 5%.
+99 ("commodities not specified according to kind") accounts for, flagged when the codes and chapter 99 together,
+scaled from CIF to FOB by the partner's ratio of the two (data/comtrade/valuation_basis.csv, which `reconcile`
+writes), still differ from the IMF total by more than 5%; the flag at CIF is kept beside it.
 
 `census_hts10` downloads Census's December 2025 U.S. Imports of Merchandise file (about 300 MB, kept in
 .cache/census, so a rerun reads it from there), writes every country's 10-digit lines of chapters 44, 87 and 94
@@ -41,9 +42,11 @@ reads only stored files, and a partner without a chapter 99 figure is flagged on
 `totals` asks Comtrade once for every partner's total over all goods at CIF and at FOB (data/comtrade/totals.csv),
 in the same pool and with the same retries. `census_totals` reads each country's 2023 and 2025 totals on every
 basis from Census's December files (data/census/country_totals.csv; steps aside for a TRADE_DATA_DIR copy, like
-census_hts10). `reconcile` then builds the dbt mart comtrade_imf_reconciliation with its tests and writes it to
-data/comtrade/comtrade_imf_reconciliation.csv: seven bridges from each partner's IMF total to its Comtrade codes,
-so that `report` can give a flagged partner's reason in dollars instead of saying only that the two differ. It
+census_hts10). `reconcile` then builds the dbt mart comtrade_imf_reconciliation and the model int_valuation_basis
+with their tests and writes them to data/comtrade/comtrade_imf_reconciliation.csv and valuation_basis.csv: seven
+bridges from each partner's IMF total to its Comtrade codes, and each partner's FOB / CIF over all goods, so that
+`report` can set the codes against the IMF at the same valuation and give a flagged partner's reason in dollars
+instead of saying only that the two differ. It
 runs whatever happened to its three inputs (trigger rule all_done) and steps aside when a file it reads is not
 stored; the report then says that no reconciliation is stored.
 
@@ -162,7 +165,8 @@ RECONCILE_INPUTS = ("imf/us_imports.csv", "comtrade/chapter99.csv", "comtrade/to
 
 
 def reconcile():
-    """The dbt mart comtrade_imf_reconciliation, built and tested, written for the report."""
+    """The dbt mart comtrade_imf_reconciliation and the model int_valuation_basis, built and tested, written for
+    the report."""
     missing = [name for name in RECONCILE_INPUTS if not (DATA / name).exists()]
     if missing:
         raise AirflowSkipException("not stored: %s" % ", ".join(missing))
@@ -172,7 +176,8 @@ def reconcile():
 
 def report():
     rows = trade_refresh.coverage_report(DATA)
-    return {"partners": len(rows), "flagged": [r["partner"] for r in rows if r["flagged"] == "yes"]}
+    return {"partners": len(rows), "flagged": [r["partner"] for r in rows if r["flagged"] == "yes"],
+            "flagged_cif": [r["partner"] for r in rows if r["flagged_cif"] == "yes"]}
 
 
 with DAG(

@@ -73,6 +73,16 @@ CREATE TABLE code_trade (
     PRIMARY KEY (partner, year, hs6)
 );
 
+-- Each partner's US imports over all goods at FOB over the same at CIF (UN Comtrade's totals,
+-- data/comtrade/totals.csv; the rule of the dbt model int_valuation_basis). code_trade is CIF; a unit value times
+-- fob_to_cif is at FOB, the customs value US duty is charged on.
+CREATE TABLE valuation_basis (
+    partner     TEXT NOT NULL,
+    year        INTEGER NOT NULL,
+    fob_to_cif  REAL NOT NULL,
+    PRIMARY KEY (partner, year)
+);
+
 -- The 16 WITS product groups by HS chapter, so that code-level trade adds up to the groups of
 -- the WITS tables the scenario starts from.
 CREATE TABLE wits_group (

@@ -9,6 +9,10 @@
 --
 --     simple_average    = average rate of the ad valorem subheadings with trade (each counts once)
 --     weighted_average  = sum(trade x rate) / sum(trade) over the same subheadings
+--
+-- The trade is Comtrade's, at CIF. Scaling one partner's trade to FOB would not move either average, but it moves
+-- the AVEs of unit_values.sql, so each row also gives fob_to_cif, the partner's FOB / CIF over all goods that the
+-- AVEs are scaled by (valuation_basis; NULL when no total is stored), as tariffatlas/spark/ordinary_rates.py does.
 WITH traded AS (
     SELECT hs6, value_usd FROM code_trade WHERE partner = :partner AND year = :year AND value_usd > 0
 ),
@@ -43,7 +47,8 @@ SELECT g.product_group,
        sum(CASE WHEN l.matched = 1 AND l.ad_valorem IS NULL THEN 1 ELSE 0 END)       AS other_lines,
        avg(l.ad_valorem)                                                             AS simple_average,
        sum(l.value_usd * l.ad_valorem)
-           / sum(CASE WHEN l.ad_valorem IS NOT NULL THEN l.value_usd END)            AS weighted_average
+           / sum(CASE WHEN l.ad_valorem IS NOT NULL THEN l.value_usd END)            AS weighted_average,
+       (SELECT fob_to_cif FROM valuation_basis WHERE partner = :partner AND year = :year) AS fob_to_cif
 FROM line AS l
 JOIN wits_group AS g ON substr(l.hs6, 1, 2) BETWEEN g.first_chapter AND g.last_chapter
 GROUP BY g.product_group

@@ -112,22 +112,31 @@ def test_every_partners_bridges_add_up_from_the_imf_figure_to_its_codes():
 
 
 def test_every_flagged_partner_has_a_reason_and_its_remainder_in_dollars():
+    """At CIF 57 partners are flagged, 56 of them for the valuation basis; at FOB, on the same codes times each
+    partner's FOB / CIF, three are: Serbia for Kosovo and Australia and Samoa for the revision vintage."""
     report = rows(DATA / "comtrade" / "coverage_report.csv")
+    at_cif = [r for r in report if r["flagged_cif"] == "yes"]
+    assert len(at_cif) == 57
+    assert collections.Counter(r["reason_cif"] for r in at_cif) == {"valuation_basis": 56, "partner_attribution": 1}
     flagged = [r for r in report if r["flagged"] == "yes"]
-    assert len(flagged) == 57
-    assert collections.Counter(r["reason"] for r in flagged) == {"valuation_basis": 56, "partner_attribution": 1}
+    assert {r["partner"]: r["reason"] for r in flagged} == {
+        "SRB": "partner_attribution", "AUS": "revision_vintage", "WSM": "revision_vintage"}
     for r in flagged:
         assert r["reason_usd"] and r["unexplained_usd"] == "0", r["partner"]
-        assert "differ" not in r["note"] and "unexplained remainder $0" in r["note"]
-    fiji = next(r for r in flagged if r["partner"] == "FJI")
-    assert fiji["note"] == ("38.25% above the IMF total with chapter 99: valuation basis, $99,478,650 (Comtrade "
-                            "counts CIF, with freight and insurance to the US port; the IMF the customs value); "
-                            "unexplained remainder $0")
+        assert "at FOB" in r["note"] and r["note"].endswith("unexplained remainder $0")
     assert next(r for r in flagged if r["partner"] == "SRB")["note"].startswith(
-        "18.96% above the IMF total with chapter 99: partner attribution, $102,535,262 (Comtrade's area for the "
-        "partner takes in Kosovo")
+        "14.04% above the IMF total at FOB with chapter 99: partner attribution, $102,535,262 (Comtrade's area for "
+        "the partner takes in Kosovo")
+    # Fiji was flagged at CIF for freight; at FOB it is 0.08% below the IMF total, and the note says why it moved.
+    fiji = next(r for r in report if r["partner"] == "FJI")
+    assert (fiji["flagged_cif"], fiji["reason_cif"], fiji["flagged"], fiji["reason"]) == (
+        "yes", "valuation_basis", "no", "")
+    assert fiji["note"] == ("flagged at CIF only: 38.25% above the IMF total with chapter 99 at CIF, 0.08% below at "
+                            "FOB; Comtrade's CIF total is $99,478,650 above its FOB total (freight and insurance to "
+                            "the US port, which the customs value leaves out)")
     # Unflagged partners keep their note and no reason.
     assert all(r["reason"] == "" for r in report if r["flagged"] != "yes")
+    assert all(r["reason_cif"] == "" for r in report if r["flagged_cif"] != "yes")
 
 
 def test_the_report_names_a_remainder_as_the_reason_and_says_when_no_reconciliation_is_stored(tmp_path):
@@ -139,17 +148,24 @@ def test_the_report_names_a_remainder_as_the_reason_and_says_when_no_reconciliat
     (data / "comtrade" / "chapter99.csv").write_text("partner,partner_code,year,chapter99_usd,reason\nAAA,1,2023,0,\n")
     (data / "imf" / "us_imports.csv").write_text("partner,year,imports_usd\nAAA,2023,1000\nAAA,2025,1000\n")
     assert trade_refresh.coverage_report(data)[0]["note"] == (
-        "30.00% above the IMF total with chapter 99: nothing is missing; no reconciliation is stored to say why "
-        "Comtrade counts more")
+        "no valuation basis stored; flagged at CIF: 30.00% above the IMF total with chapter 99: nothing is missing; "
+        "no reconciliation is stored to say why Comtrade counts more")
     steps = [("partner_attribution", 0), ("revision_vintage", 0), ("valuation_basis", 20),
              ("chapter_98", 0), ("chapter_99_low_value", 0), ("chapter_99_other", 0), ("unexplained_remainder", 280)]
-    lines = ["partner,year,step,bridge,label,usd,is_reason,note"]
-    lines += ["AAA,2023,%d,%s,%s,%d,%s," % (n + 1, b, "Unexplained remainder" if b.startswith("unex") else b, usd,
-                                           "true" if b.startswith("unex") else "false") for n, (b, usd) in enumerate(steps)]
+    lines = ["partner,year,step,bridge,label,usd,is_reason,is_reason_fob,note"]
+    lines += ["AAA,2023,%d,%s,%s,%d,%s,%s," % (n + 1, b, "Unexplained remainder" if b.startswith("unex") else b, usd,
+                                              *["true" if b.startswith("unex") else "false"] * 2)
+              for n, (b, usd) in enumerate(steps)]
     (data / "comtrade" / trade_refresh.RECONCILIATION).write_text("\n".join(lines) + "\n")
+    # FOB is 0.98 of CIF here (the $20 of valuation basis on $1,000 FOB), so the codes are $1,274 at FOB:
+    # 1,300 x 0.98 = 1,274, 27.40% above the IMF total, still flagged for the remainder.
+    (data / "comtrade" / trade_refresh.VALUATION_BASIS).write_text(
+        "partner,year,cif_usd,fob_usd,freight_usd,fob_to_cif,freight_share_of_fob\nAAA,2023,1020,1000,20,0.98,0.02\n")
     row = trade_refresh.coverage_report(data)[0]
-    assert (row["reason"], row["reason_usd"], row["unexplained_usd"]) == ("unexplained_remainder", 280, 280)
-    assert row["note"] == ("30.00% above the IMF total with chapter 99: unexplained remainder, $280 (no stored "
+    assert (row["reason_cif"], row["reason"], row["reason_usd"], row["unexplained_usd"]) == (
+        "unexplained_remainder", "unexplained_remainder", 280, 280)
+    assert (row["fob_to_cif"], row["comtrade_fob_usd"], row["share_with_chapter99_fob"]) == ("0.9800", "1274", "1.2740")
+    assert row["note"] == ("27.40% above the IMF total at FOB with chapter 99: unexplained remainder, $280 (no stored "
                            "figure explains it); unexplained remainder $280")
 
 
@@ -163,6 +179,8 @@ def test_the_committed_reconciliation_is_the_one_dbt_builds_from_the_stored_file
         shutil.copy(DATA / name, data / name)
     assert warehouse.reconcile(data_dir=data) == {"rows": 1421, "partners": 203}
     assert (data / "comtrade" / STORED.name).read_text() == STORED.read_text()
+    basis = DATA / "comtrade" / "valuation_basis.csv"
+    assert (data / "comtrade" / basis.name).read_text() == basis.read_text()
 
 
 # The readers, on stored copies of what the sources answered.

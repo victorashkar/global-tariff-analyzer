@@ -34,6 +34,10 @@ the contents and container, which it understates by the container; on the jewels
 partner sold none of in 2025, or one whose lines Census counts in another unit gets no AVE and keeps the reason;
 for a rate per barrel counted in kg, per proof liter counted only in liters, or per kg of a content counted only in
 net kg, the reason says that the stored files state no density, alcohol strength or content.
+Valuation: Census's values are the customs value (imports for consumption, CON_VAL), the price US duty is charged
+on, so these unit values are already at FOB and are not scaled. Only the Comtrade-based job, unit_values.py, multiplies its
+CIF unit values by the partner's FOB / CIF; the ave_hs6 column copied from it for comparison is that FOB AVE, so the
+two levels are compared like for like.
 The trade weights stay Comtrade's (the same split as ordinary_rates.py), so the new averages differ from the 6-digit
 ones only by the AVEs. ordinary_rates.csv gets four more columns, from the group totals:
 

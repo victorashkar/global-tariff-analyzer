@@ -47,18 +47,25 @@ RANK_YEAR = 2025
 # A partner's Comtrade codes are checked against its IMF total of the same year; a share further than this from
 # 1 is flagged in coverage_report.csv.
 TOLERANCE = 0.05
-# The report's columns. `share` is the codes alone over the IMF total; chapter99_usd is what Comtrade puts in its
-# chapter 99 ("commodities not specified according to kind") for the partner, which no code of chapters 1 to 97 asks
-# for; chapter99_share_of_gap is the part of the shortfall (IMF total minus the codes) that chapter 99 accounts for,
-# at most all of it; share_with_chapter99 is the codes and chapter 99 together over the IMF total, and `flagged`
-# is set on that, so only the part chapter 99 does not explain is flagged.
-# reason, reason_usd and unexplained_usd are filled for a flagged partner from the dbt mart
-# comtrade_imf_reconciliation (data/comtrade/comtrade_imf_reconciliation.csv): its largest bridge between the IMF
-# total and Comtrade's whole count, in dollars, and the dollars no stored figure explains.
-REPORT_FIELDS = ["rank", "partner", "year", "codes", "comtrade_usd", "imf_usd", "share", "chapter99_usd",
-                 "chapter99_share_of_gap", "share_with_chapter99", "flagged", "reason", "reason_usd",
-                 "unexplained_usd", "note"]
+# The report's columns, at CIF first, as Comtrade counts, then at FOB, the customs value the IMF's US figure is.
+# share_cif is the codes alone over the IMF total; chapter99_usd is what Comtrade puts in its chapter 99
+# ("commodities not specified according to kind") for the partner, which no code of chapters 1 to 97 asks for;
+# chapter99_share_of_gap is the part of the shortfall (IMF total minus the codes) that chapter 99 accounts for, at
+# most all of it; share_with_chapter99_cif is the codes and chapter 99 together over the IMF total, flagged_cif is
+# set on that and reason_cif is the largest bridge of the dbt mart comtrade_imf_reconciliation
+# (data/comtrade/comtrade_imf_reconciliation.csv) for a partner flagged at CIF.
+# fob_to_cif is the partner's FOB / CIF over all goods (the dbt model int_valuation_basis,
+# data/comtrade/valuation_basis.csv); comtrade_fob_usd and chapter99_fob_usd are the codes and chapter 99 times it,
+# share_fob and share_with_chapter99_fob the same shares at FOB, and `flagged` is set on share_with_chapter99_fob:
+# like for like, freight and insurance no longer decide it. reason, reason_usd and unexplained_usd are filled for a
+# partner flagged at FOB: the mart's largest bridge once valuation is taken out (is_reason_fob), in dollars, and the
+# dollars no stored figure explains.
+REPORT_FIELDS = ["rank", "partner", "year", "codes", "comtrade_usd", "imf_usd", "share_cif", "chapter99_usd",
+                 "chapter99_share_of_gap", "share_with_chapter99_cif", "flagged_cif", "reason_cif", "fob_to_cif",
+                 "comtrade_fob_usd", "chapter99_fob_usd", "share_fob", "share_with_chapter99_fob", "flagged", "reason",
+                 "reason_usd", "unexplained_usd", "note"]
 RECONCILIATION = "comtrade_imf_reconciliation.csv"
+VALUATION_BASIS = "valuation_basis.csv"
 # What each bridge that can be a reason means, for the note.
 REASONS = {
     "partner_attribution": "Comtrade's area for the partner takes in %s, which the IMF counts on its own",
@@ -252,8 +259,9 @@ def gap_explained(codes_usd, imf_usd, chapter99_usd, tolerance=TOLERANCE):
 
 
 def reasons(data, year=YEAR):
-    """{partner: {"bridge", "label", "usd", "unexplained_usd", "places"}} from comtrade_imf_reconciliation.csv:
-    each partner's reason (the bridge the mart marks is_reason) and its unexplained remainder; {} without the file."""
+    """{partner: {"bridge", "label", "usd", "unexplained_usd", "places", "fob": {"bridge", "label", "usd"}}} from
+    comtrade_imf_reconciliation.csv: each partner's reason at CIF (the bridge the mart marks is_reason), its reason
+    at FOB (is_reason_fob, one of bridges 1, 2 and 7) and its unexplained remainder; {} without the file."""
     path = data / "comtrade" / RECONCILIATION
     out = {}
     for r in (_read(path) if path.exists() else []):
@@ -266,7 +274,21 @@ def reasons(data, year=YEAR):
             entry["places"] = r["note"]
         if r["is_reason"] == "true":
             entry.update(bridge=r["bridge"], label=r["label"], usd=int(r["usd"]))
+        if r.get("is_reason_fob") == "true":
+            entry["fob"] = {"bridge": r["bridge"], "label": r["label"], "usd": int(r["usd"])}
+    for entry in out.values():
+        if "fob" in entry:
+            entry["fob"].update(unexplained_usd=entry.get("unexplained_usd", 0), places=entry.get("places"))
     return out
+
+
+def valuation_basis(data, year=YEAR):
+    """{partner: {"fob_to_cif", "freight_usd"}} from data/comtrade/valuation_basis.csv, the dbt model
+    int_valuation_basis: FOB / CIF over all goods and the dollars of freight and insurance between them; {} without
+    the file."""
+    path = data / "comtrade" / VALUATION_BASIS
+    return {r["partner"]: {"fob_to_cif": float(r["fob_to_cif"]), "freight_usd": int(r["freight_usd"])}
+            for r in (_read(path) if path.exists() else []) if int(r["year"]) == year}
 
 
 def dollars(amount):
@@ -283,18 +305,19 @@ def reason_note(reason):
         reason["label"].split(" (")[0].lower(), dollars(reason["usd"]), meaning, dollars(reason["unexplained_usd"]))
 
 
-def explain(share, part, whole, flagged, tolerance=TOLERANCE, reason=None):
+def explain(share, part, whole, flagged, tolerance=TOLERANCE, reason=None, basis=""):
     """The report's note for a partner with a chapter 99 figure: which of three cases it is.
 
     Below the IMF total after chapter 99 (flagged): part of the trade is unexplained, the case worth a new fetch.
     Above it (flagged): Comtrade records more than the IMF, so nothing is missing from the download; the two
     publications differ. Not flagged: chapter 99 closed the gap the codes left, or there was none to close.
-    `reason` (an entry of `reasons`) names why a flagged partner differs, in dollars (reason_note)."""
+    `reason` (an entry of `reasons`) names why a flagged partner differs, in dollars (reason_note); `basis` (" at
+    FOB") says on which valuation the shares were taken."""
     if flagged:
         if whole < 1:
-            head = "%.2f%% below the IMF total after chapter 99" % ((1 - whole) * 100)
+            head = "%.2f%% below the IMF total%s after chapter 99" % ((1 - whole) * 100, basis)
             return "%s: %s" % (head, reason_note(reason) if reason else "part of the trade is unexplained")
-        head = "%.2f%% above the IMF total with chapter 99" % ((whole - 1) * 100)
+        head = "%.2f%% above the IMF total%s with chapter 99" % ((whole - 1) * 100, basis)
         return "%s: %s" % (head, reason_note(reason) if reason else
                            "nothing is missing; no reconciliation is stored to say why Comtrade counts more")
     if part is None:
@@ -307,16 +330,31 @@ def explain(share, part, whole, flagged, tolerance=TOLERANCE, reason=None):
     return "chapter 99 closes the gap the codes leave"
 
 
+def freight_note(whole_cif, whole_fob, freight_usd):
+    """The note of a partner flagged at CIF but not at FOB: freight and insurance made the difference."""
+    side = "above" if whole_cif > 1 else "below"
+    return ("flagged at CIF only: %.2f%% %s the IMF total with chapter 99 at CIF, %.2f%% %s at FOB; Comtrade's CIF "
+            "total is %s above its FOB total (freight and insurance to the US port, which the customs value leaves "
+            "out)" % (abs(whole_cif - 1) * 100, side, abs(whole_fob - 1) * 100, "above" if whole_fob > 1 else "below",
+                      dollars(freight_usd)))
+
+
 def coverage_report(data, year=YEAR, rank_year=RANK_YEAR, tolerance=TOLERANCE):
     """Write data/comtrade/coverage_report.csv and return its rows: for each partner in us_imports_hs6.csv, the
-    dollars its Comtrade codes add up to over the IMF's figure for US imports from it in the same year.
+    dollars its Comtrade codes add up to over the IMF's figure for US imports from it in the same year, at CIF and at
+    FOB.
 
     The codes asked are the 6-digit codes of HTS chapters 1 to 97, so goods entered under chapter 98 (US goods
     returned, repairs) are not among them; Comtrade has them in its chapter 99, read from chapter99.csv. The share
-    of the gap chapter 99 explains is given (gap_explained), and a partner is flagged when the codes and chapter
-    99 together are further than `tolerance` from the IMF total; without a chapter 99 figure, when the codes alone
-    are, with a note saying so. A flagged partner's reason is the largest bridge of the dbt mart
-    comtrade_imf_reconciliation (`reasons`), with its dollars and the unexplained remainder. Rows are in the order of the partners' imports in `rank_year`, and `rank` is the
+    of the gap chapter 99 explains is given (gap_explained). Comtrade's values are CIF and the IMF's US figure is the
+    customs value (about FOB), so the codes and chapter 99 are also multiplied by the partner's FOB / CIF over all
+    goods (`valuation_basis`, the dbt model int_valuation_basis): a partner is flagged (`flagged`) when the codes and
+    chapter 99 at FOB are further than `tolerance` from the IMF total, and flagged_cif keeps the flag at CIF beside
+    it. Without a chapter 99 figure the flags are on the codes alone, with a note saying so; without a stored ratio,
+    `flagged` is the flag at CIF, with a note saying so. A flagged partner's reason is the largest bridge of the dbt
+    mart comtrade_imf_reconciliation (`reasons`): at CIF among partner attribution, revision vintage, valuation
+    basis and the unexplained remainder, at FOB among the same less valuation basis, with its dollars and the
+    unexplained remainder. Rows are in the order of the partners' imports in `rank_year`, and `rank` is the
     partner's place among every IMF partner that year (blank without a figure)."""
     trade, codes = {}, {}
     path = data / "comtrade" / "us_imports_hs6.csv"
@@ -325,34 +363,61 @@ def coverage_report(data, year=YEAR, rank_year=RANK_YEAR, tolerance=TOLERANCE):
             trade[r["partner"]] = trade.get(r["partner"], 0.0) + float(r["value_usd"])
             codes[r["partner"]] = codes.get(r["partner"], 0) + 1
     imf, ranking, unspecified = recorded(data, year), recorded(data, rank_year), chapter99(data, year)
-    why = reasons(data, year)
+    why, basis = reasons(data, year), valuation_basis(data, year)
     order = [iso3 for iso3, _ in ranked([(p, None) for p in trade], ranking)]
     place = {iso3: n + 1 for n, (iso3, _) in enumerate(ranked([(p, None) for p in ranking], ranking))}
     out = []
     for iso3 in order:
-        total, extra = imf.get(iso3), unspecified.get(iso3)
+        total, extra, ratio = imf.get(iso3), unspecified.get(iso3), basis.get(iso3)
         share = trade[iso3] / total if total else None
-        row = {"rank": place.get(iso3, ""), "partner": iso3, "year": year, "codes": codes[iso3],
-               "comtrade_usd": "%.0f" % trade[iso3], "imf_usd": "%.0f" % total if total else "",
-               "share": "%.4f" % share if share is not None else "",
-               "chapter99_usd": "%.0f" % extra if extra is not None else "", "chapter99_share_of_gap": "",
-               "share_with_chapter99": "", "flagged": "", "reason": "", "reason_usd": "", "unexplained_usd": "",
-               "note": ""}
-        notes = []
+        row = dict.fromkeys(REPORT_FIELDS, "")
+        row.update({"rank": place.get(iso3, ""), "partner": iso3, "year": year, "codes": codes[iso3],
+                    "comtrade_usd": "%.0f" % trade[iso3], "imf_usd": "%.0f" % total if total else "",
+                    "share_cif": "%.4f" % share if share is not None else "",
+                    "chapter99_usd": "%.0f" % extra if extra is not None else ""})
+        if ratio is not None:
+            row.update(fob_to_cif="%.4f" % ratio["fob_to_cif"],
+                       comtrade_fob_usd="%.0f" % (trade[iso3] * ratio["fob_to_cif"]),
+                       chapter99_fob_usd="%.0f" % (extra * ratio["fob_to_cif"]) if extra is not None else "")
         if share is None:
-            notes.append("the IMF has no figure for %d" % year)
-        elif extra is None:
-            row["flagged"] = "yes" if abs(share - 1) > tolerance else "no"
-            notes.append("no chapter 99 figure; flagged on the codes alone")
+            row["note"] = "the IMF has no figure for %d" % year
+            out.append(row)
+            continue
+        entry = why.get(iso3, {})
+        if extra is None:
+            part, whole_cif = None, share
+            flagged_cif = abs(share - 1) > tolerance
+            head = "no chapter 99 figure; flagged on the codes alone"
         else:
-            part, whole, flagged = gap_explained(trade[iso3], total, extra, tolerance)
+            part, whole_cif, flagged_cif = gap_explained(trade[iso3], total, extra, tolerance)
             row.update(chapter99_share_of_gap="%.4f" % part if part is not None else "",
-                       share_with_chapter99="%.4f" % whole, flagged="yes" if flagged else "no")
-            reason = why.get(iso3) if flagged and "bridge" in why.get(iso3, {}) else None
+                       share_with_chapter99_cif="%.4f" % whole_cif)
+            head = ""
+        row["flagged_cif"] = "yes" if flagged_cif else "no"
+        if flagged_cif and "bridge" in entry:
+            row["reason_cif"] = entry["bridge"]
+        if ratio is None:
+            reason = entry if flagged_cif and "bridge" in entry else None
+            row["flagged"] = row["flagged_cif"]
+            note = ("no valuation basis stored; flagged at CIF: " if extra is not None else "") + (
+                explain(share, part, whole_cif, flagged_cif, tolerance, reason) if extra is not None else "")
+        else:
+            share_fob = share * ratio["fob_to_cif"]
+            whole_fob = whole_cif * ratio["fob_to_cif"]
+            flagged = abs(whole_fob - 1) > tolerance
+            row.update(share_fob="%.4f" % share_fob, flagged="yes" if flagged else "no")
+            if extra is not None:
+                row["share_with_chapter99_fob"] = "%.4f" % whole_fob
+            reason = entry.get("fob") if flagged else None
             if reason:
                 row.update(reason=reason["bridge"], reason_usd=reason["usd"], unexplained_usd=reason["unexplained_usd"])
-            notes.append(explain(share, part, whole, flagged, tolerance, reason))
-        row["note"] = "; ".join(notes)
+            if flagged:
+                note = explain(share_fob, part, whole_fob, True, tolerance, reason, " at FOB")
+            elif flagged_cif:
+                note = freight_note(whole_cif, whole_fob, ratio["freight_usd"])
+            else:
+                note = explain(share, part, whole_cif, False, tolerance) if extra is not None else ""
+        row["note"] = "; ".join(x for x in (head, note) if x)
         out.append(row)
     _write(data / "comtrade" / "coverage_report.csv", out, REPORT_FIELDS)
     return out

@@ -224,10 +224,14 @@ The nine fetched first:
   US imports from it in 2023 under Comtrade's chapter 99, "commodities not specified according to kind" (one call
   each, `cmdCode=99`), with a reason where there is none. All 233 have a figure; it is 0 for 18, the 16 without trade among them.
 - `data/comtrade/coverage_report.csv` is computed by the DAG's `report` task: per partner with trade (217), its rank
-  by 2025 US imports (IMF), the codes with trade, their dollars, the IMF's figure for 2023, the share (dollars by code
-  over the IMF figure), `chapter99_usd`, `chapter99_share_of_gap` (the part of the shortfall chapter 99 accounts for,
-  at most all of it; blank where the codes already reach the IMF total), `share_with_chapter99` (codes and chapter
-  99 over the IMF figure), `flagged` = yes when that is more than 5% from 1, and a note saying which case it is.
+  by 2025 US imports (IMF), the codes with trade, their dollars, the IMF's figure for 2023, at CIF as Comtrade
+  counts: `share_cif` (dollars by code over the IMF figure), `chapter99_usd`, `chapter99_share_of_gap` (the part of the
+  shortfall chapter 99 accounts for, at most all of it; blank where the codes already reach the IMF total),
+  `share_with_chapter99_cif` (codes and chapter 99 over the IMF figure), `flagged_cif` = yes when that is more than 5%
+  from 1 and `reason_cif`; then at FOB, the customs value the IMF figure is: `fob_to_cif` (the partner's FOB / CIF,
+  from `valuation_basis.csv`), `comtrade_fob_usd`, `chapter99_fob_usd`, `share_fob`, `share_with_chapter99_fob`,
+  `flagged` = yes when that is more than 5% from 1, and a note saying which case it is. The paragraph below is the
+  report at CIF; at FOB only Serbia (114.04%), Australia (93.27%) and Samoa (92.15%) are flagged.
   On the codes alone 42 partners fall more than 5% short, seven of the 40 largest among them (Singapore 84.3%, the
   Netherlands 85.1%, Australia 88.1%, Switzerland 91.3%, the United Kingdom and Ireland 91.8%, Costa Rica 93.6%).
   Chapter 99 ("commodities not specified"), where the US reports its own chapters 98 and 99, such as US goods
@@ -236,13 +240,18 @@ The nine fetched first:
   partners flagged are all above the IMF total once chapter 99 is added (the furthest the Palestinian territories
   136.2%, Fiji 138.2%), none below: nothing is missing from the download, and Comtrade and the IMF count those
   partners differently. The IMF has no 2023 figure for 14 (Andorra, the Cayman Islands, ...), which are not judged.
-  For a flagged partner, `reason`, `reason_usd` and `unexplained_usd` give the largest bridge of
-  `comtrade_imf_reconciliation.csv` between the IMF figure and Comtrade's count, its dollars and the unexplained
-  remainder: valuation basis for 56, partner attribution for Serbia, a remainder of $0 for all 57.
+  For a partner flagged at CIF, `reason_cif` gives the largest bridge of `comtrade_imf_reconciliation.csv` between
+  the IMF figure and Comtrade's count: valuation basis for 56, partner attribution for Serbia. For a partner flagged
+  at FOB, `reason`, `reason_usd` and `unexplained_usd` give the largest bridge once valuation is taken out
+  (`is_reason_fob`), its dollars and the unexplained remainder: partner attribution for Serbia, revision vintage for
+  Australia and Samoa, a remainder of $0 for all three.
+- `data/comtrade/valuation_basis.csv` is the dbt model `int_valuation_basis`, written beside the reconciliation: per
+  partner in `totals.csv` (218 with the world), Comtrade's totals at CIF and FOB, the freight between them,
+  `fob_to_cif` and `freight_share_of_fob` (Fiji 0.7227 and 38.4%, the world 0.9721 and 2.9%).
 - `data/comtrade/comtrade_imf_reconciliation.csv` is the dbt mart of the same name, written by every warehouse build
   and by the DAG's `reconcile` task: per partner with codes and an IMF figure for 2023 (203), seven rows, one per
   bridge from the IMF figure to the codes, in whole dollars, with where each step starts and ends, the IMF figure,
-  the codes, Comtrade's chapter 99, `is_reason` and Census's customs value, charges and imports for consumption. The
+  the codes, Comtrade's chapter 99, `is_reason`, `is_reason_fob` and Census's customs value, charges and imports for consumption. The
   IMF's US figure is Comtrade's total at FOB to the dollar for 114 of the 203; Census's 2023 customs value today
   equals it for 28 of 201, since Census revises the last three years each June.
 - `data/imf/notes.json`: the IMF publishes no footnote per partner for its US figures. What it publishes is in the data
@@ -273,14 +282,17 @@ The nine fetched first:
   per partner and product group (2,802 rows, 217 partners): imports_usd, ad_valorem_usd (on subheadings whose rate is Free or a plain
   percentage), other_usd (specific, compound or other rates, not averaged), unmatched_usd (codes with no line),
   ad_valorem_lines, other_lines, simple_average and weighted_average (percent; blank in a group with no ad valorem
-  subheading), then ave_usd, ave_lines, simple_average_with_ave and weighted_average_with_ave, filled in by the third
+  subheading), fob_to_cif (the partner's FOB / CIF from `totals.csv`, which its AVEs by code are scaled by; Fiji
+  0.722730), then ave_usd, ave_lines, simple_average_with_ave and weighted_average_with_ave, filled in by the third
   job (the trade and lines at rates per unit with an ad valorem equivalent, and both averages over the ad valorem and
   AVE lines). `non_ad_valorem.csv` lists the 39,354 partner subheadings behind other_usd with their rate text and
   trade. Each code's trade is split evenly over its 8-digit subheadings.
 - `data/comtrade/unit_values.csv` is computed by the third job (`tariffatlas/spark/unit_values.py`), written on
   2026-12-12: one row per line of `non_ad_valorem.csv` (39,354), with hs6_trade_usd, the rate's unit (kg, each, doz.,
-  liter), hs6_quantity (the code's net weight, or its quantity in that unit), unit_value_usd, specific_usd (dollars
-  per unit), ad_valorem_part, ave (percent), subheadings (of the 6-digit code), spread (yes when the code has more
+  liter), hs6_quantity (the code's net weight, or its quantity in that unit), unit_value_cif_usd (Comtrade's trade
+  over that quantity), fob_to_cif, unit_value_usd (at FOB: the CIF one times fob_to_cif), specific_usd (dollars
+  per unit), ad_valorem_part, ave_cif and ave (percent, at CIF and at FOB, the customs value duty is charged on),
+  subheadings (of the 6-digit code), spread (yes when the code has more
   than one) and reason (why there is no AVE; blank when there is one). 27,370 rows have an AVE.
 - `data/comtrade/unit_values_hts8.csv` is computed by the fourth job (`tariffatlas/spark/unit_values_hts8.py`) from
   `data/census/imports_hts10_units.csv`: one row per line of `non_ad_valorem.csv` (39,354), with census_year (2025),
@@ -289,7 +301,8 @@ The nine fetched first:
   pr., m2, gross, line/gross, thousand, kg content, kg sugars, clean kg; for a watch rate, the number of watches from
   the movement line, and for a rate on two metals, each metal's content kilograms), unit_value_usd,
   specific_usd, second_unit, second_quantity and second_specific_usd (a rate of two amounts), ad_valorem_part, ave,
-  ave_hs6 (the AVE by 6-digit code of `unit_values.csv`, for comparison) and reason. 11,784 rows have an AVE. It also
+  ave_hs6 (the AVE by 6-digit code of `unit_values.csv`, at FOB, for comparison; Census's own values are customs
+  value and need no scaling) and reason. 11,784 rows have an AVE. It also
   fills seven more columns of `ordinary_rates.csv`: ave_hts8_usd, ave_hts8_lines, simple_average_with_ave_hts8,
   weighted_average_with_ave_hts8, covered_share_with_ave and covered_share_with_ave_hts8 (percent of the group's
   imports at an ad valorem rate or with an AVE by code, by subheading) and scenario_basis (`subheading` or `code`, the

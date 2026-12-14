@@ -1702,8 +1702,85 @@ say "Comtrade values are CIF; $99.5 million of freight and insurance" instead of
   difference).
 - Taken at FOB, so that both sides are customs value, three partners are still more than 5% from the IMF: Serbia
   (Kosovo), and Australia and Samoa, whose Comtrade FOB is 6.7% and 7.8% below the IMF. Their freight happens to
-  cancel the gap at CIF, so the report, which compares CIF with customs value, does not flag them. ROADMAP has the
-  change.
+  cancel the gap at CIF. The next section is how the report now compares like with like.
+
+### Like for like: CIF, FOB and customs value in the report and in the AVEs
+
+Three words name the price of one shipment at three points on its way.
+
+- **FOB** (free on board): the price of the goods loaded on the ship in the exporting country, before international
+  freight and insurance.
+- **Customs value**: what US law charges duty on, the price "actually paid or payable" for the goods when sold for
+  export to the US (19 USC 1401a), leaving out international freight and insurance. For US imports it is, in
+  practice, the FOB price, and Comtrade's figure at FOB for US imports is the US customs value.
+- **CIF** (cost, insurance and freight): the FOB price plus the freight and insurance to the US port.
+
+**Fiji's numbers** (2023, `data/comtrade/totals.csv`). Comtrade has US imports from Fiji at $358,778,631 CIF and
+$259,299,981 FOB. So:
+
+    freight and insurance     358,778,631 - 259,299,981   = $99,478,650
+    as a share of FOB         99,478,650 / 259,299,981     = 38.4%
+    FOB / CIF                 259,299,981 / 358,778,631    = 0.7227
+
+For the world the same figures give FOB / CIF = 0.9721 and freight 2.9% of FOB. The dbt model
+`int_valuation_basis` computes FOB / CIF (`fob_to_cif`) and the freight share for every partner from that file, and
+`scripts/warehouse.py` writes it to `data/comtrade/valuation_basis.csv`.
+
+**The coverage report at FOB.** Every Comtrade code is CIF and the IMF figure is customs value, so the old 5% test
+set a price with freight against a price without. The report now multiplies each partner's codes and chapter 99 by
+its `fob_to_cif` before dividing by the IMF figure (`comtrade_fob_usd`, `chapter99_fob_usd`, `share_fob`,
+`share_with_chapter99_fob`), and `flagged` is set on that. The CIF columns stay beside it (`share_cif`,
+`share_with_chapter99_cif`, `flagged_cif`, `reason_cif`), so a reader sees both. At CIF 57 partners are flagged, 56
+of them for freight; at FOB three are:
+
+| Partner | At CIF, with chapter 99 | At FOB, with chapter 99 | Reason at FOB |
+|---|---|---|---|
+| Serbia | 118.96% | 114.04% | partner attribution: Kosovo, $102,535,262 |
+| Australia | 95.98% | 93.27% | revision vintage: -$1,074,137,022 |
+| Samoa | 96.81% | 92.15% | revision vintage: -$524,717 |
+
+The reason at FOB is the largest of the mart's bridges 1, 2 and 7 (partner attribution, revision vintage,
+unexplained remainder), since the valuation bridge is what the scaling took out (`is_reason_fob` in
+`comtrade_imf_reconciliation`).
+
+**Australia by hand.** Its codes are $14,061,321,262 and its chapter 99 $1,251,791,368: together $15,313,112,630,
+which is Comtrade's CIF total exactly. FOB / CIF is 14,881,013,075 / 15,313,112,630 = 0.97178, so at FOB they are
+$14,881,013,075, Comtrade's FOB total. The IMF has $15,955,150,097, so the share is 14,881,013,075 /
+15,955,150,097 = 0.9327: 6.73% short, flagged. The gap is 14,881,013,075 - 15,955,150,097 = -$1,074,137,022, which
+is the revision vintage: Comtrade's copy of the US customs value is lower than the IMF's. At CIF, $432,099,555 of
+freight filled most of that hole, so the old report did not flag it.
+
+**Samoa by hand.** Codes $6,361,932 and chapter 99 $112,557 make $6,474,489, Comtrade's CIF total; at FOB
+$6,163,422; the IMF has $6,688,139, so 6,163,422 / 6,688,139 = 0.9215, 7.85% short, and the gap is again the
+revision vintage, -$524,717.
+
+**Fiji, no longer flagged.** At FOB its codes and chapter 99 are (356,540,077 + 2,238,554) x 0.7227 = $259,299,981,
+0.08% below the IMF's $259,519,979. The note says "flagged at CIF only" and gives the $99,478,650 of freight.
+
+**The AVEs at FOB.** An ad valorem equivalent divides a duty per unit by a price per unit. US duty is charged on the
+customs value, so the price must be the customs value too. Comtrade's unit values are CIF, which made every AVE by
+6-digit code too low by the freight share. `tariffatlas/spark/unit_values.py` (and its SQLite twin
+`tariffatlas/sql/unit_values.sql`) now multiplies each unit value by the partner's `fob_to_cif` before dividing:
+
+    unit value at FOB  = trade / quantity x FOB / CIF
+    AVE                = duty per unit / unit value at FOB x 100 + the percentage part
+
+Fiji's mineral water, 2201.10.00 at 0.26 cents a liter: Comtrade has $60,258 for 64,564 liters, $0.933306 a liter
+at CIF, and the AVE was 0.0026 / 0.933306 x 100 = 0.2786%. At FOB the liter costs 0.933306 x 0.7227 = $0.674528 and
+the AVE is 0.0026 / 0.674528 x 100 = **0.3855%**. 0.3855 / 0.2786 = 1.384: the duty was understated by exactly
+Fiji's 38.4% freight share. Only the part per unit moves; a percentage part of a compound rate is already a share of
+the customs value. `unit_values.csv` keeps `unit_value_cif_usd` and `ave_cif` beside the FOB columns, and
+`ordinary_rates.csv` gives each partner's `fob_to_cif` on every row, so the basis is never hidden. Over the 27,370
+lines with an AVE ($80.3 billion of trade), the trade-weighted AVE goes from 4.82% at CIF to 4.90% at FOB; the
+largest change is a Fijian food preparation of 1901.90.36 at $1.128/kg, from 111.4% to 154.2%.
+
+The 8-digit AVEs of `unit_values_hts8.py` need no change: Census's values are its customs value (imports for
+consumption), so its unit values are already at FOB. The 6-digit AVE that file shows for comparison (`ave_hs6`) is
+now at FOB too, so the two levels compare like for like.
+
+What this leaves out: one ratio per partner. Freight per dollar is higher on heavy, cheap goods than on light, dear
+ones, so a partner's ratio understates the scaling for water and overstates it for chips. Comtrade gives FOB only
+for its totals, not by code, so no stored figure would make the ratio code by code.
 
 ### Own goods against all origins: why the two averages differ
 
@@ -2110,8 +2187,10 @@ A rate of 1.9 cents per kilogram of honey cannot be added to a rate of 6% on som
 percentage of the price. The standard way, used by the WTO and the World Bank's WITS, is the **ad valorem equivalent**
 (AVE): the duty per unit divided by the value of one unit.
 
-    unit value  = trade / quantity            (dollars per kilogram, per item, per dozen or per liter)
+    unit value  = trade / quantity x FOB / CIF   (dollars per kilogram, per item, per dozen or per liter)
     AVE         = duty per unit / unit value x 100  +  the percentage part of a compound rate
+
+(FOB / CIF puts Comtrade's CIF price on the customs value duty is charged on; see "Like for like" in section 13.)
 
 The quantity comes from UN Comtrade, which gives with each 6-digit code its **net weight** in kilograms and a
 **quantity** in one unit, named by a code (5 = items, 7 = liters, 8 = kilograms, 11 = dozens). The reader keeps both
@@ -2124,7 +2203,7 @@ The quantity comes from UN Comtrade, which gives with each 6-digit code its **ne
    weight for kg; Comtrade's quantity for items and liters only when its unit code is items or liters; for dozens,
    dozens, or items divided by 12. A rate per item on a code Comtrade counts in kilograms gets **no AVE**: turning
    kilograms into items would need a weight per item, which would be a guess.
-3. Unit value and AVE as above.
+3. Unit value and AVE as above, with the unit value scaled from CIF to FOB by the partner's FOB / CIF.
 
 Anything it cannot convert stays apart, with its reason, in `data/comtrade/unit_values.csv` and on the country page:
 a rate in another form (per kilogram of sugar or metal content, per pair, per barrel, per proof liter, a watch's
@@ -2134,9 +2213,10 @@ case and battery rated separately) or a code counted in another unit.
 Subheading 0403.20.50, yogurt over the quota, has the ordinary rate **$1.035/kg + 17%**. Comtrade gives code 0403.20:
 $62,388,453 for 4,765,209 kg.
 
-- Unit value: 62,388,453 / 4,765,209 = **$13.0925 a kilogram**.
-- Specific part: 1.035 / 13.0925 x 100 = **7.905%**.
-- AVE: 7.905 + 17 = **24.905%**.
+- Unit value at CIF: 62,388,453 / 4,765,209 = $13.0925 a kilogram. Canada's FOB / CIF is 419,506,270,922 /
+  429,604,898,391 = 0.976493, so at FOB: 13.0925 x 0.976493 = **$12.7847 a kilogram**.
+- Specific part: 1.035 / 12.7847 x 100 = **8.096%** (7.905% at CIF).
+- AVE: 8.096 + 17 = **25.096%** (24.905% at CIF).
 - Code 0403.20 has four subheadings (in-quota at 20%, two at 20% and 17%, and this one), so its $62.4 million is
   split $15,597,113.25 each, and the $13.09 is the price of all yogurt from Canada, in and over the quota. The line is
   marked **spread**: a 6-digit unit value used for an 8-digit line. If over-quota yogurt is dearer than the average,
@@ -2169,17 +2249,18 @@ reports them in kilograms, and a barrel's weight depends on the oil. For Taiwan 
 of its 587 subheadings at rates per unit ($0.39 of $0.98 billion) get an AVE; over all groups its simple average goes
 from 3.99% to 4.16% and the weighted one from 0.98% to 1.01%. The change is in the groups the rates per unit sit in:
 
-| Taiwan, 2023 | Simple, ad valorem only | Weighted, ad valorem only | Simple with AVE | Weighted with AVE |
+| Taiwan, 2023 (AVEs at FOB, Taiwan's FOB / CIF 0.9759) | Simple, ad valorem only | Weighted, ad valorem only | Simple with AVE | Weighted with AVE |
 |---|---|---|---|---|
-| Food products | 6.94% | 5.71% | 8.01% | 7.54% |
-| Vegetable | 4.13% | 2.36% | 2.97% | 1.87% |
-| Textiles and clothing | 8.88% | 7.32% | 9.18% | 7.55% |
+| Food products | 6.94% | 5.71% | 8.05% | 7.61% |
+| Vegetable | 4.13% | 2.36% | 2.98% | 1.87% |
+| Textiles and clothing | 8.88% | 7.32% | 9.18% | 7.56% |
 | Footwear | 11.57% | 4.59% | 11.46% | 4.94% |
 
 Rates per unit cut both ways: a fixed amount per kilogram is a high percentage on cheap goods (food) and a low one on
 dear goods (seeds for sowing, at fractions of a cent per kilogram on seed worth thousands of dollars a kilogram).
 
-**Limits.** The unit value is the code's average, before duty, at the US customs value; a code that mixes cheap and
+**Limits.** The unit value is the code's average, before duty, brought to the US customs value by one ratio for
+the whole partner; a code that mixes cheap and
 dear goods gives each the same unit value. Comtrade estimates some net weights. An AVE describes 2023 prices: if
 prices fall, the same cents per kilogram is a higher percentage.
 
@@ -3534,3 +3615,9 @@ Terraform against mocked providers; it has never run on a Snowflake account.
 - *Why the share of the trade off the lists and not of the whole group?* Goods on note 52's lists owe no
   country-wide duty, claimed or not, so counting them would mistake goods that never needed a claim for goods that
   failed one (section 19).
+- *Why did Fiji's flag disappear and Australia's appear?* The report used to set Comtrade's CIF codes against the
+  IMF's customs value, so freight decided most flags (Fiji's $99,478,650). At FOB, price against price, Fiji is 0.08%
+  off and Australia 6.73% short, a gap that freight had hidden (section 13, "Like for like").
+- *Why multiply a unit value by FOB / CIF before taking an AVE?* Duty is a percentage of the customs value, so the
+  duty per unit must be divided by the customs value per unit. Divided by the CIF price, an AVE is low by the
+  freight share: 38.4% for Fiji, 2.9% for the world.

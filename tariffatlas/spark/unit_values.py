@@ -9,7 +9,17 @@ percentage. For each one this job:
    part of a compound rate (30.9¢/kg + 14.9% is $0.309 a kg and 14.9%);
 2. takes the quantity of its 6-digit code in the rate's unit from Comtrade: the net weight for kg, the quantity
    for items, dozens and liters only when Comtrade's unit code is that unit (items for dozens, divided by 12);
-3. unit value = the code's trade / that quantity, AVE = amount per unit / unit value x 100 + the ad valorem part.
+3. scales that unit value from CIF to FOB: Comtrade's values include freight and insurance to the US port, but US
+   duty is charged on the customs value (19 USC 1401a, the price paid, without international freight), so a rate
+   per unit is a larger share of the FOB price. The ratio is the partner's FOB / CIF over all goods
+   (comtrade/totals.csv, the dbt model int_valuation_basis; ordinary_rates.csv shows it as fob_to_cif):
+
+       unit value at CIF = the code's trade / that quantity
+       unit value        = unit value at CIF x fob_to_cif
+       AVE               = amount per unit / unit value x 100 + the ad valorem part
+
+   ave_cif keeps the AVE at CIF beside it. For Fiji (fob_to_cif 0.7227) every specific part comes out 38.4%
+   larger than at CIF, for the world 2.9%. A partner with no total stays at CIF (fob_to_cif blank).
 
 A line whose rate has another form, or whose code Comtrade counts in another unit, gets no AVE: it stays apart with
 the reason in unit_values.csv. Trade is by 6-digit code, so all the subheadings of one code share its unit value;
@@ -31,8 +41,8 @@ from ..sources.comtrade import QUANTITY_UNITS
 from . import arguments, comtrade_folder
 
 FIELDS = ("partner", "year", "product_group", "subheading", "rate", "trade_usd", "hs6_trade_usd", "unit",
-          "hs6_quantity", "unit_value_usd", "specific_usd", "ad_valorem_part", "ave", "subheadings", "spread",
-          "reason")
+          "hs6_quantity", "unit_value_cif_usd", "fob_to_cif", "unit_value_usd", "specific_usd", "ad_valorem_part",
+          "ave_cif", "ave", "subheadings", "spread", "reason")
 NO_TRADE = "Comtrade has no row for this code"
 
 
@@ -46,12 +56,13 @@ def parts_frame(spark, rates):
                                        "rate_reason string")
 
 
-def unit_values(spark, listed, trade, lines):
+def unit_values(spark, listed, trade, lines, basis=None):
     """DataFrame of FIELDS, one row per listed subheading, in the order of non_ad_valorem.csv.
 
     listed  partner, year, product_group, subheading (dotted, 0409.00.00), rate, trade_usd   (non_ad_valorem.csv)
     trade   partner, year, hs6, value_usd, net_wgt_kg, qty, qty_unit_code                   (the partner files)
     lines   code, general        (the line printing each 8-digit subheading's rate, to count a code's subheadings)
+    basis   partner, year, fob_to_cif   (ordinary_rates.basis_frame); None or a partner missing keeps CIF
     """
     from pyspark.sql import functions as F
 
@@ -71,6 +82,10 @@ def unit_values(spark, listed, trade, lines):
                                "qty", "qty_unit_code"), ["partner", "year", "hs6"], "left")
             .join(F.broadcast(per), ["unit", "qty_unit_code"], "left")
             .join(counts, "hs6", "left"))
+    if basis is None:
+        rows = rows.withColumn("fob_to_cif", F.lit(None).cast("double"))
+    else:
+        rows = rows.join(F.broadcast(basis), ["partner", "year"], "left")
     is_kg = F.col("unit") == "kg"
     quantity = (F.when(is_kg & (F.col("net_wgt_kg") > 0), F.col("net_wgt_kg"))
                 .when(~is_kg & F.col("per").isNotNull() & (F.col("qty") > 0), F.col("qty") / F.col("per")))
@@ -88,7 +103,10 @@ def unit_values(spark, listed, trade, lines):
               .otherwise(F.lit("")))
     out = (rows.withColumn("hs6_quantity", quantity).withColumn("reason", reason)
            .withColumn("hs6_quantity", F.when(F.col("reason") == "", F.col("hs6_quantity")))
-           .withColumn("unit_value_usd", F.col("hs6_trade_usd") / F.col("hs6_quantity"))
+           .withColumn("unit_value_cif_usd", F.col("hs6_trade_usd") / F.col("hs6_quantity"))
+           .withColumn("unit_value_usd", F.col("unit_value_cif_usd") * F.coalesce(F.col("fob_to_cif"), F.lit(1.0)))
+           .withColumn("ave_cif", F.col("specific_usd") / F.col("unit_value_cif_usd") * 100
+                       + F.col("ad_valorem_part"))
            .withColumn("ave", F.col("specific_usd") / F.col("unit_value_usd") * 100 + F.col("ad_valorem_part"))
            .withColumn("spread", F.col("ave").isNotNull() & (F.col("subheadings") > 1)))
     return out.orderBy("order").select(*FIELDS)
@@ -142,8 +160,10 @@ def write(rows, path):
             done = r.ave is not None
             out.writerow([r.partner, r.year, r.product_group, r.subheading, r.rate, "%.2f" % r.trade_usd,
                           number(r.hs6_trade_usd, "%.2f"), r.unit or "", number(r.hs6_quantity, "%.3f"),
+                          number(r.unit_value_cif_usd, "%.6f"), number(r.fob_to_cif, "%.6f") if done else "",
                           number(r.unit_value_usd, "%.6f"), number(r.specific_usd, "%.6g"),
-                          number(r.ad_valorem_part, "%g") if done else "", number(r.ave, "%.6f"),
+                          number(r.ad_valorem_part, "%g") if done else "", number(r.ave_cif, "%.6f"),
+                          number(r.ave, "%.6f"),
                           number(r.subheadings, "%d"), ("yes" if r.spread else "no") if done else "", r.reason])
 
 
@@ -153,7 +173,8 @@ def run(spark, store, base, partners=None):
     from . import ordinary_rates
     listed, trade, averages = read_inputs(spark, base, partners)
     lines = spark.createDataFrame(store.book.rate_lines(), "code string, general string")
-    values = unit_values(spark, listed, trade, lines).cache()
+    basis = ordinary_rates.basis_frame(spark, comtrade_folder(base) / "totals.csv")
+    values = unit_values(spark, listed, trade, lines, basis).cache()
     rows, rates = values.collect(), with_ave(averages, values).collect()
     folder = comtrade_folder(base)
     write(rows, folder / "unit_values.csv")

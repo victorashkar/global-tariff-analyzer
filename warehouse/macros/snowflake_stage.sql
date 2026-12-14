@@ -15,6 +15,7 @@
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_stored_files --target snowflake   tables of schema raw
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months --target snowflake  new months only
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_hts10 --target snowflake   a new year's 10-digit file
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_comtrade_totals --target snowflake  Comtrade's totals, replaced
         dbt run-operation restore_history --target snowflake     the snapshot tables from history/*.csv
         dbt build --target snowflake                             (both as TRANSFORMER, the profile's default)
 
@@ -58,8 +59,6 @@
          'columns': ['partner', 'year', 'imports_usd']},
         {'table': 'comtrade_chapter99', 'path': 'comtrade/chapter99.csv', 'format': 'csv',
          'columns': ['partner', 'partner_code', 'year', 'chapter99_usd', 'reason']},
-        {'table': 'comtrade_totals', 'path': 'comtrade/totals.csv', 'format': 'csv',
-         'columns': ['partner', 'partner_code', 'year', 'cif_usd', 'fob_usd']},
         {'table': 'census_country_totals', 'path': 'census/country_totals.csv', 'format': 'csv',
          'columns': ['partner', 'year', 'general_customs_usd', 'general_charges_usd', 'general_cif_usd',
                      'consumption_customs_usd', 'consumption_charges_usd', 'consumption_cif_usd',
@@ -134,6 +133,41 @@
 {% endmacro %}
 
 
+{#- Comtrade's totals over all goods at CIF and at FOB (data/comtrade/totals.csv) land in the table
+    raw.comtrade_totals, which infra/snowflake.tf creates with typed columns and its own file format. Comtrade answers
+    a whole year in one call, so a refresh replaces the file: LOADER empties the table (TRUNCATE, granted on this table
+    alone) and copies the file in again, with force so that a file of the same name is read even if the stage has
+    loaded it before. The dbt model int_valuation_basis reads it. Its columns, in the order of the file's header
+    (tests/test_snowflake_target.py checks them against the file and infra/snowflake.tf). -#}
+{% macro snowflake_comtrade_totals_columns() %}
+    {{ return(['partner', 'partner_code', 'year', 'cif_usd', 'fob_usd']) }}
+{% endmacro %}
+
+
+{% macro snowflake_comtrade_totals_load() %}
+    {%- set table = target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.comtrade_totals' -%}
+    {{ return([
+        'truncate table ' ~ table,
+        'copy into ' ~ table ~ ' (' ~ snowflake_comtrade_totals_columns() | join(', ') ~ ') from '
+            ~ snowflake_stage_path('comtrade/') ~ " files = ('totals.csv')"
+            ~ " file_format = (format_name = '" ~ snowflake_file_format('comtrade_totals_csv') ~ "')"
+            ~ ' force = true on_error = abort_statement'
+    ]) }}
+{% endmacro %}
+
+
+{#- Run by LOADER after `put file://data/comtrade/totals.csv @raw.tariff_files/comtrade/ overwrite = true`. -#}
+{% macro load_comtrade_totals() %}
+    {%- if target.type != 'snowflake' -%}
+        {{ exceptions.raise_compiler_error('load_comtrade_totals is for the snowflake target; DuckDB reads data/ in place') }}
+    {%- endif -%}
+    {%- for sql in snowflake_comtrade_totals_load() -%}
+        {% do run_query(sql) %}
+    {%- endfor -%}
+    {{ log('replaced raw.comtrade_totals from ' ~ snowflake_stage_path('comtrade/totals.csv'), info=true) }}
+{% endmacro %}
+
+
 {% macro snowflake_stage_path(path) -%}@{{ var('snowflake_stage') }}/{{ path }}{%- endmacro %}
 
 
@@ -199,6 +233,7 @@
     {%- for sql in snowflake_load_statements() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {{ print(snowflake_census_load() ~ ';') }}
     {{ print(snowflake_census_hts10_load() ~ ';') }}
+    {%- for sql in snowflake_comtrade_totals_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for table, spec in history_tables().items() -%}
         {%- for sql in snowflake_copy_into(target.schema ~ '.' ~ table ~ '_csv', 'history/' ~ spec.file, 'csv',
                                            spec.columns) -%}

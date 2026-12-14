@@ -70,12 +70,27 @@ def book(schedule, partners):
 
 # -- SQLite ------------------------------------------------------------------
 
+def without_basis(rows):
+    """The rows without their last column, fob_to_cif, which is None in a book with no Comtrade totals."""
+    assert all(r[-1] is None for r in rows)
+    return [r[:-1] for r in rows]
+
+
 def test_the_sql_query_by_hand_three_subheadings_two_groups():
-    assert rounded(book(SCHEDULE_AAA, {"AAA"}).ordinary_rates("AAA", 2023)) == AAA
+    assert without_basis(rounded(book(SCHEDULE_AAA, {"AAA"}).ordinary_rates("AAA", 2023))) == AAA
 
 
 def test_the_sql_query_counts_specific_and_compound_rates_apart():
-    assert rounded(book(SCHEDULE, {"BBB"}).ordinary_rates("BBB", 2023)) == BBB
+    assert without_basis(rounded(book(SCHEDULE, {"BBB"}).ordinary_rates("BBB", 2023))) == BBB
+
+
+def test_each_row_gives_the_ratio_the_aves_are_scaled_by():
+    """AAA's totals: $1,250 at CIF and $1,000 at FOB, so fob_to_cif = 1,000 / 1,250 = 0.8 on every group; the
+    averages themselves do not move (every dollar of AAA would be scaled by the same 0.8)."""
+    b = book(SCHEDULE_AAA, {"AAA"})
+    b.add_valuation_basis([{"partner": "AAA", "year": "2023", "cif_usd": "1250", "fob_usd": "1000"}])
+    found = rounded(b.ordinary_rates("AAA", 2023))
+    assert [r[:-1] for r in found] == AAA and [r[-1] for r in found] == [0.8, 0.8]
 
 
 def test_only_free_and_a_plain_percentage_are_ad_valorem():
@@ -84,7 +99,8 @@ def test_only_free_and_a_plain_percentage_are_ad_valorem():
                    RELEASE)
     b.add_trade([{"partner": "AAA", "year": 2023, "hs6": "260700", "value_usd": 50.0},
                  {"partner": "AAA", "year": 2023, "hs6": "260111", "value_usd": 150.0}])
-    assert rounded(b.ordinary_rates("AAA", 2023)) == [("Minerals", 200.0, 150.0, 50.0, 0.0, 1, 1, 6.0, 6.0)]
+    assert without_basis(rounded(b.ordinary_rates("AAA", 2023))) == [
+        ("Minerals", 200.0, 150.0, 50.0, 0.0, 1, 1, 6.0, 6.0)]
 
 
 # -- Spark -------------------------------------------------------------------
@@ -121,9 +137,10 @@ def spark_run(spark, schedule, partners):
     return averages.collect(), listed.collect()
 
 
-def as_tuples(rows):
+def as_tuples(rows, basis=False):
     return rounded([(r.product_group, r.imports_usd, r.ad_valorem_usd, r.other_usd, r.unmatched_usd,
-                     r.ad_valorem_lines, r.other_lines, r.simple_average, r.weighted_average) for r in rows])
+                     r.ad_valorem_lines, r.other_lines, r.simple_average, r.weighted_average)
+                    + ((r.fob_to_cif,) if basis else ()) for r in rows])
 
 
 def test_the_spark_job_by_hand_three_subheadings_two_groups(spark):
@@ -156,7 +173,7 @@ def test_the_spark_job_and_the_sql_query_agree_to_a_hundredth_of_a_point(stored,
         spark = [r for r in averages if r.partner == partner]
         sqlite = store.book.ordinary_rates(partner, spark[0].year)
         assert [r.product_group for r in spark] == [r[0] for r in sqlite], partner
-        for a, b in zip(as_tuples(spark), sqlite):
+        for a, b in zip(as_tuples(spark, basis=True), sqlite):
             assert a[1:5] == pytest.approx(b[1:5], abs=0.01) and a[5:7] == b[5:7], (partner, a[0])
             for x, y in zip(a[7:], b[7:]):
                 assert (x is None and y is None) or abs(x - y) < 0.01, (partner, a[0])
@@ -175,12 +192,13 @@ def test_the_committed_files_are_what_the_job_writes(stored, tmp_path):
     from tariffatlas.spark import ordinary_rates as job
     rates, other = tmp_path / "rates.csv", tmp_path / "other.csv"
     job.write(*stored, rates, other)
-    own = job.FIELDS[:11]
+    own = job.FIELDS[:12]
 
     def read(path, keep=None):
         with path.open(newline="", encoding="utf-8") as handle:
             return [{k: v for k, v in r.items() if keep is None or k in keep} for r in csv.DictReader(handle)]
-    assert all(r[k] == "" for r in read(rates) for k in job.FIELDS[11:])
+    assert all(r[k] == "" for r in read(rates) for k in job.FIELDS[12:])
+    assert job.FIELDS[11] == "fob_to_cif" and all(r["fob_to_cif"] != "" for r in read(rates))
     for fresh, committed, numbers in ((read(rates, own), read(job.RATES_OUT, own), own[3:]),
                                       (read(other), read(job.OTHER_OUT), ("trade_usd",))):
         assert len(fresh) == len(committed)

@@ -168,7 +168,7 @@ def test_copy_into_loads_each_stored_csv_by_the_position_of_its_header(capsys, t
     files = {"wits": "wits/tariffs.csv", "wits_bound": "wits/bound.csv", "lists": "hts/lists.csv",
              "list_codes": "hts/list_codes.csv", "code_trade": "comtrade/us_imports_hs6.csv",
              "countries": "countries.csv", "note52_lists": "hts/note52_lists.csv", "imf_imports": "imf/us_imports.csv",
-             "comtrade_chapter99": "comtrade/chapter99.csv", "comtrade_totals": "comtrade/totals.csv",
+             "comtrade_chapter99": "comtrade/chapter99.csv",
              "census_country_totals": "census/country_totals.csv"}
     for table, path in files.items():
         with (DATA / path).open() as handle:
@@ -252,6 +252,26 @@ def test_the_census_10_digit_file_is_appended_by_one_copy_into_with_the_columns_
     # The 6-digit totals are small and replaced whole, as the other stored files.
     assert any(re.match(r"create or replace table \w+\.raw\.census_hs6 \(partner varchar, year varchar, hs6 varchar, "
                         r"value_usd varchar\)", s) for s in statements)
+
+
+def test_the_comtrade_totals_are_emptied_and_copied_in_again_with_the_columns_of_their_header(
+        capsys, tmp_path, monkeypatch):
+    """RAW.COMTRADE_TOTALS is infra/'s typed table: never re-created, emptied and refilled from the one file."""
+    statements = show_load(capsys, tmp_path, monkeypatch)
+    at = next(n for n, s in enumerate(statements) if s.startswith("truncate table ") and s.endswith(".raw.comtrade_totals;"))
+    copy = statements[at + 1]
+    assert copy.startswith("copy into ") and ".raw.comtrade_totals (" in copy
+    with (DATA / "comtrade" / "totals.csv").open() as handle:
+        header = next(csv.reader(handle))
+    assert re.search(r"comtrade_totals \(([^)]*)\)", copy).group(1).split(", ") == header
+    assert "from @raw.tariff_files/comtrade/ files = ('totals.csv')" in copy
+    assert ".raw.tariff_comtrade_totals_csv'" in copy and "force = true" in copy
+    assert not any(re.match(r"create or replace table \w+\.raw\.comtrade_totals\b", s) for s in statements)
+
+
+def test_the_valuation_basis_reads_the_raw_totals_table_on_snowflake(compiled):
+    model = (compiled / "models" / "intermediate" / "int_valuation_basis.sql").read_text()
+    assert re.search(r"from dummy\.raw\.comtrade_totals\b", model)
 
 
 def test_the_vehicles_and_wood_models_read_the_raw_tables_on_snowflake(compiled):
