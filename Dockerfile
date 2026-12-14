@@ -22,6 +22,12 @@ COPY warehouse/seeds/stacking_rules.csv warehouse/seeds/stacking_rules.csv
 # The concordance of USMCA Section C's renumbered US lines (a dbt seed): the origin page applies an item's rule on
 # today's lines with it.
 COPY warehouse/seeds/section_c_concordance.csv warehouse/seeds/section_c_concordance.csv
+# The items the rules name and Section C leaves out, with the US lines General Note 11 gives them (a dbt seed).
+COPY warehouse/seeds/section_c_supplement.csv warehouse/seeds/section_c_supplement.csv
+# Table A.1's core parts and the thresholds of the automotive Appendix (dbt seeds): the origin page tests a
+# passenger vehicle or light truck with them.
+COPY warehouse/seeds/automotive_core_parts.csv warehouse/seeds/automotive_core_parts.csv
+COPY warehouse/seeds/automotive_thresholds.csv warehouse/seeds/automotive_thresholds.csv
 # Root owns the code and data; the app runs as a user that can only read them.
 RUN chmod -R a-w /app \
     && useradd --create-home --uid 10001 atlas
