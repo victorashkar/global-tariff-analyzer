@@ -107,7 +107,12 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   come from. A textile or apparel good (chapters 50 to 63, heading 96.19) takes de minimis by weight instead of by
   value (Articles 4.12.4, 6.1.2 and 6.1.3): failing materials up to 10% of the weight of the good or of the component
   that decides its classification, of which elastomeric content up to 7%, from a weight per material, each result
-  quoting the article.
+  quoting the article. A passenger vehicle or light truck, whose heading Section B leaves to the Appendix to Annex
+  4-B, is tested against the Appendix's four tests: regional value content of 75% by net cost, the core parts of
+  Table A.1 at 75% each or averaged as one super-core (Article 3.9), 70% originating steel and aluminum among the
+  producer's purchases, and labor value content of 40% (45% for a light truck) built from purchases at plants paying
+  US$16 an hour or more, R&D and IT wages (at most 10 points) and an assembly credit (5); Table A.1 and the
+  thresholds are dbt seeds quoting the stored Appendix, read through SQL.
   The 33 US lines of the table no longer in the schedule are followed to today's lines through the stored USITC
   change records (a dbt seed of 49 steps, each quoting its record), so a good on a renumbered line such as
   2202.99.10 (once 2202.90.10) takes the item's rule, and the page shows the path. A
@@ -116,7 +121,10 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   value content by both methods are formulas over named inputs, with an Accumulation switch, a Concordance sheet
   that the rule applied is looked up in, named weight inputs and a formula weight test for textile goods, and a
   Sources sheet quoting the rule, the item's row (or General Note 11's passage) and Articles 4.11, 4.12 and, for a
-  textile good, 6.1.
+  textile good, 6.1; for a vehicle, an Automotive sheet whose four tests are formulas over named inputs (the
+  thresholds that differ for a light truck switch on `Vehicle_type`). A PowerPoint brief of the check (python-pptx)
+  draws the four tests as a native bar chart PowerPoint can edit, with a table of the figures, the result and the
+  article behind each.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
   its own US duty at once (Taiwan included, from its imports by code), each reaching the covered share of its goods
   where its trade by code is stored. Taiwan starts from the ordinary rate of its own goods (below).
@@ -163,6 +171,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | USMCA product-specific rules of origin (Annex 4-B, 1,037 rules), the exceptions to de minimis (Annex 4-A), the table of Party-specific tariff items (Annex 4-B Section C, 140 items) and Articles 4.11 and 4.12 | USTR, USMCA Chapter 4 PDF | `data/usmca/chapter4_annexes.txt`, `data/usmca/annex_4b_section_c.txt`, `data/usmca/articles_4_11_4_12.txt` |
 | The US lines of the three Party-specific items Section C leaves out (three passages of General Note 11) | USITC, HTSUS General Notes PDF | `data/usmca/general_note_11_items.txt`, `warehouse/seeds/section_c_supplement.csv` |
 | De minimis by weight for textile and apparel goods (Article 6.1, paragraphs 1 to 3) | USTR, USMCA Chapter 6 PDF | `data/usmca/chapter6_article_6_1.txt` |
+| The automotive Appendix to Annex 4-B (Articles 1, 3, 6 and 7, Table A.1 of 17 core parts, Table A.2) and its thresholds | USTR, USMCA Chapter 4 PDF | `data/usmca/appendix_automotive.txt`, `warehouse/seeds/automotive_core_parts.csv`, `warehouse/seeds/automotive_thresholds.csv` |
 | US imports by 6-digit code from 233 partners (217 with trade), the 40 largest among them, 2023 (154,337 codes), each partner's chapter 99 total, and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
 | Each partner's chapter 99 ("commodities not specified") from Comtrade, and its codes against the IMF's total: the part of the gap chapter 99 explains, flagged beyond 5% with the reason | the DAG's `chapter_99` and `report` tasks | `data/comtrade/chapter99.csv`, `data/comtrade/coverage_report.csv` |
 | Each partner's US imports over all goods in 2023 at CIF and at FOB (one call for every partner) | UN Comtrade | `data/comtrade/totals.csv` |
@@ -966,7 +975,7 @@ under Results.
 | `unit_rates.py` | the parts of a rate per unit (amount per kg, item, dozen or liter and a percentage) and which Comtrade unit may measure each |
 | `../databricks.yml`, `../resources/`, `../spark/jobs/` | the Databricks asset bundle: the five jobs as one job of five tasks on a job cluster (never deployed) |
 | `../infra/` | Terraform: the Snowflake database, schemas, warehouse, resource monitor, stage and roles, and the Databricks job (validated, never applied) |
-| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, the SharePoint library of kept versions (`sharepoint.py`), regional value content, the USMCA tariff shift with de minimis, Party-specific items and accumulation, its Excel workbook (`origin_workbook.py`), which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
+| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, the SharePoint library of kept versions (`sharepoint.py`), regional value content, the USMCA tariff shift with de minimis, Party-specific items and accumulation, its Excel workbook (`origin_workbook.py`), the automotive Appendix's four tests (`automotive.py`) and the origin brief (`origin_deck.py`), which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
 | `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff |
 | `structure.py`, `ranking.py` | what an average hides; all countries under one question |
@@ -1009,6 +1018,11 @@ The PowerPoint brief of each worked example in [docs/WORKED_EXAMPLE_SHIPMENT.md]
 synthetic shipments sums to the same $433,722.28 (`tests/test_deck.py`, which opens each file with python-pptx and
 also checks that every link on the shipment page is on its sources slides). PowerPoint and LibreOffice were not
 available here, so the decks were read back with python-pptx only, never opened in either program.
+The invented passenger vehicle of the automotive section of [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) meets the
+Appendix's four tests at 75% regional value content, a 78% super-core, 72% steel, 75% aluminum and 41% labor value
+content; bought with 65% originating steel, or at 38% labor value content, it fails, and as a light truck at 44% it
+fails (45% asked). The page, the Automotive sheet of its workbook (through the formula evaluator) and the table of its
+PowerPoint brief give the same figures and results (`tests/test_automotive_appendix.py`).
 
 Command: `.venv/bin/python benchmarks/run.py` (run on 2026-12-09, Python 3.9.6, Darwin arm64). Times depend on the computer.
 

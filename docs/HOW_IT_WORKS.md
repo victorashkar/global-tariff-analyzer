@@ -1012,10 +1012,95 @@ condition in words holds, and a way the program could not read.
 
 **What the page does not do.** It trusts the code and the origin you give for each material. It does not apply
 accumulation (materials from Canada, Mexico or the US count as originating, so list only materials from outside),
-the automotive Appendix (the page says when a rule's footnote sends a vehicle part there), the chapter notes of
+the automotive Appendix for vehicle parts (the page says when a rule's footnote sends a part there; a whole passenger
+vehicle or light truck is tested below), the chapter notes of
 chapters 61 to 63 (for example Chapter 61's rules on sewing thread and pocket bags), conditions in words such as "at
 least 70 percent by weight" (quoted as conditions), or the rules of KORUS and CAFTA-DR by code. De minimis by weight
 trusts the weights given.
+
+### Cars and light trucks: the automotive Appendix (USMCA)
+
+Cars and their parts are the largest trade under USMCA, and the case a broker is asked about most. For headings
+87.01 to 87.08 Section B prints no rule. It says only that "The Appendix (Provisions Related to the Product-Specific
+Rules of Origin for Automotive Goods) includes the product-specific rules". The Appendix follows Section C in the
+same Chapter 4 PDF. For a **passenger vehicle** (8703.21 to 8703.90, without diesel cars, motorcycles, all-terrain
+vehicles and motorhomes) or a **light truck** (8704.21 or 8704.31, not for off-road use) it sets four tests, and the
+vehicle must pass all four:
+
+| Test | What is measured | Asked (from 2023) | Where |
+|---|---|---|---|
+| (a) Regional value content | (net cost - non-originating materials) / net cost of the vehicle | at least 75% | Article 3.1(d) |
+| (b) Core parts | each part of Table A.1 the vehicle uses (engine, gear box, axles, suspension, steering, body, chassis, battery): its own (NC - VNM) / NC | at least 75% each, or all of them added up as one "super-core" | Articles 3.2(d), 3.7, 3.9 |
+| (c) Steel and aluminum | the share of the producer's steel purchases in North America that is originating, and the same for aluminum | at least 70% each | Article 6.1 |
+| (d) Labor value content | points of high-wage spending: material and manufacturing, technology, assembly | at least 40 (45 for a light truck), of which at least 25 (30) from material and manufacturing | Articles 7.1(d), 7.2, 7.3 |
+
+Three words need explaining. **Net cost** is the producer's total cost less sales promotion, royalties, shipping and
+non-allowable interest; profit is not in it, so the test cannot be passed by charging more. **Super-core**: a producer
+may add up the net costs and the non-originating materials of all its core parts and test them as one part (Article
+3.9). One weak part can then be carried by strong ones. **Labor value content** is about wages, not origin. It has
+three parts:
+
+- *material and manufacturing*: what the producer buys from plants that pay their production workers at least
+  US$16 an hour (and, if it chooses, its own assembly labour), as points of the vehicle's net cost. A plant paying
+  less does not count at all, wherever it is.
+- *technology*: the producer's North American wages for research and development and IT, as points of its North
+  American production wages; at most 10 points count.
+- *assembly*: 5 points if the producer has (or has a long-term contract with) an engine, transmission or advanced
+  battery plant in North America paying at least US$16 an hour (footnote 81: of 100,000 engines or transmissions,
+  or 25,000 battery packs, a year).
+
+**One car, by hand.** The page's link "meets its four tests" is an invented passenger vehicle of 8703.23.01 assembled in
+Mexico: sold for $32,000, total cost $30,000, of which $2,000 is excluded from net cost, and $7,000 of non-originating
+materials.
+
+| Test | Working | Result |
+|---|---|---|
+| (a) | net cost 30,000 - 2,000 = 28,000; (28,000 - 7,000) / 28,000 = 75.00% | 75% is "not less than 75": met |
+| (b) engine, 8407.34 | (4,000 - 800) / 4,000 = 80% | originating |
+| (b) gear box, 8708.40 | (2,500 - 700) / 2,500 = 72% | short of 75% alone |
+| (b) suspension, 8708.80 | (1,500 - 300) / 1,500 = 80% | originating |
+| (b) body stampings, Ex 8708.29 | (2,000 - 400) / 2,000 = 80% | originating |
+| (b) super-core | net costs 4,000 + 2,500 + 1,500 + 2,000 = 10,000; VNM 800 + 700 + 300 + 400 = 2,200; (10,000 - 2,200) / 10,000 = 78% | all four count as originating: met |
+| (c) steel | 36,000,000 originating of 50,000,000 bought = 72% | met |
+| (c) aluminum | 7,500,000 of 10,000,000 = 75% | met |
+| (d) material and manufacturing | engine plant 5,600 at $24.50 + transmission plant 1,400 at $19.00 + own assembly labour 560 at $16.00 = 7,560 (the seats plant, 3,000 at $8.20, is left out); 7,560 / 28,000 = 27 points | at least 25: met |
+| (d) technology | R&D and IT wages 135 million / production wages 1,500 million = 9 points | at most 10: all count |
+| (d) assembly | an engine plant paying more than $16 | 5 points |
+| (d) total | 27 + 9 + 5 = 41 | at least 40: met |
+
+The car meets the Appendix. Change one figure and it does not:
+
+- **65% steel.** Originating steel of 32.5 million: 32,500,000 / 50,000,000 = 65%, under 70%. The car still has 75%
+  regional value content, but it fails test (c), so it is not originating. The two tests measure different things:
+  regional value content is about this car's parts, steel and aluminum about everything the producer buys.
+- **38% labor value content.** R&D and IT wages of 90 million: 90 / 1,500 = 6 points, and 27 + 6 + 5 = 38, short of 40.
+- **A light truck at 44%.** The same figures as a light truck of 8704.21.01, whose engine plant sells it 6,440 in place
+  of 5,600: 6,440 + 1,400 + 560 = 8,400, and 8,400 / 28,000 = 30 points, exactly the light truck's minimum. Then
+  30 + 9 + 5 = 44: enough for a car (40) but not for a light truck (45). Technology and assembly are capped at 10 and
+  5, so a light truck needs at least 30 points of high-wage purchases whatever else it does.
+
+Each threshold is read from the dbt seed `warehouse/seeds/automotive_thresholds.csv` through SQL in the SQLite book,
+and each row quotes the stored Appendix word for word; a core part is found in Table A.1 (the seed
+`automotive_core_parts.csv`, 17 rows) by its first six digits. A part not in Table A.1 is refused, and a battery of
+8507.60 that propels the vehicle is left out of the 75% (Article 3.3 excepts it; its own rule decides). A test whose
+figures are blank is "not tested", and the vehicle is then "not shown to meet" the Appendix.
+
+**In the workbook and the brief.** The origin workbook gains an Automotive sheet. The vehicle type, the producer's
+figures and the thresholds are named inputs; the thresholds that differ for a light truck are formulas, for example
+`IF(Vehicle_type="light truck",0.45,0.4)`. Each test is a formula: `RVC_met` compares `RVC_net_cost` of the Origin check
+sheet with 75%; `Core_parts_met` is 1 when no part is below 75% or when `Super_core_RVC` is at least 75%;
+`Steel_aluminum_met` needs both shares at 70% or more; `LVC_met` adds `Material_points`, `MIN(technology share, 10%)`
+and the assembly credit, and counts a purchase only when its wage is at least `High_wage_rate`. Type "passenger
+vehicle" into the light truck's `Vehicle_type` and its 44% passes; type 32,500,000 into `Steel_originating` and it fails
+again. The PowerPoint brief of the check (the page's last link) draws the four tests as a native bar chart PowerPoint
+can edit, the vehicle's figure beside the figure asked, with a table of the same figures, the result and the article
+behind each, and slides for the core parts and the labor value content. `tests/test_automotive_appendix.py` works the
+four vehicles on the page, through the workbook's formulas and in the brief's table.
+
+**What it does not do.** It trusts the producer's figures: it does not trace a supplier's certificate or check a
+plant's wage. It does not apply the change of heading of Article 2, the parts of Tables B to G, heavy trucks, the
+averaging periods of Articles 5, 6.2 and 7.5, the transition rules of Article 8, or the 85% transaction value
+option for a core part whose own rule has one. The thresholds are those from January 1, 2023 on.
 
 ## 9. US stocks: an event study
 

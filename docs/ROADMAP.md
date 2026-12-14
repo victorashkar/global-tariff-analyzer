@@ -20,8 +20,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - USMCA rules of origin, what is left: the 178 ways to qualify kept as text, production on non-originating materials
   in the region (Article 4.11.3, which needs the supplier's costs), the chapter notes of chapters 61 to 63 (sewing
   thread, pocket bags, fabrics that must be formed in the region), Canada's and Mexico's lines for the three items
-  Section C leaves out (only the US text prints lines for them), and the automotive Appendix; and the product-specific
-  rules of KORUS and CAFTA-DR by code.
+  Section C leaves out (only the US text prints lines for them), and of the automotive Appendix the change of heading
+  of its Article 2, the parts of Tables B to G, heavy trucks and the averaging periods; and the product-specific rules
+  of KORUS and CAFTA-DR by code.
 
 ## 3. Models
 - Freight by code instead of one ratio per partner: water and chips from one country carry very different freight
@@ -46,6 +47,15 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+USMCA automotive Appendix for passenger vehicles and light trucks (14 December 2026): the Appendix to Annex 4-B
+(Articles 1, 3, 6 and 7, Tables A.1 and A.2) stored from the Chapter 4 PDF, Table A.1 (17 core parts) and 15
+thresholds as dbt seeds quoting it, read through SQL in the SQLite book; the origin page tests regional value content
+of 75% by net cost, the core parts alone or as one super-core, 70% originating steel and aluminum and labor value
+content of 40% (45% for a light truck) from purchases at US$16 an hour or more, technology (at most 10 points) and the
+assembly credit (5). The origin workbook gains an Automotive sheet of formulas over named inputs, and a PowerPoint
+brief of the origin check draws the four tests as an editable chart. A car at 75% buying 65% originating steel fails,
+one at 38% labor value content fails and a light truck at 44% fails, on the page, through the formula evaluator and in
+the brief's table.
 USMCA's three items outside Section C and textile de minimis by weight (13 December 2026): the rules name 118
 Party-specific items and Section C lists 115; the other three take their US lines from three passages of HTSUS
 General Note 11 (stored, Revision 24 of 2026), in the dbt seed `section_c_supplement` with each quote (the annex's
