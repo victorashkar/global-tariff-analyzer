@@ -5,6 +5,7 @@
                                                                        merge -> totals --------> reconcile
     census_totals ----------------------------------------------------------------------> reconcile
     census_hts10 ----------------------------------------------------------------------> history
+    census_claims ---------------------------------------------------------------------> history
 
 Why one task per partner: the Comtrade preview has no key and throttles hard (HTTP 429, then 403 for some
 minutes). As one loop, the first long refusal would stop every partner after it. As separate tasks, a refused
@@ -32,6 +33,14 @@ and wood products out of the country-wide scenarios (+vehicles_wood_off_lists, w
 tests in a scratch database, so a file whose 10-digit lines do not add up to its 6-digit totals fails here, before
 `history` records anything. Like `shares`, it writes the repository's data/ and steps aside for a TRADE_DATA_DIR
 copy; `history` then runs all the same (trigger rule none_failed).
+
+`census_claims` fetches each month Census has published since the last one stored, for Canada and Mexico: the
+6-digit file by program and rate provision (scripts/refresh.py census) and the same month by 10-digit number in
+chapters 44, 87 and 94 (census_monthly_hts10), both from the one monthly zip in .cache/census. It then builds the
+two USMCA claims marts with everything upstream of them and their tests in a scratch database
+(+usmca_claimed_share +usmca_claimed_share_recent, which takes in the incremental models usmca_claims_monthly and
+usmca_claims_monthly_hts10), so a month whose 10-digit lines do not add up to its 6-digit file to the dollar fails
+here, before `history` records it. It steps aside for a TRADE_DATA_DIR copy like census_hts10.
 
 `chapter_99` asks Comtrade for each partner that came in for its chapter 99 total, one call a partner, largest
 first, in the same pool and answer cache as the fetch tasks and with their retries: a refusal fails the try (the
@@ -138,6 +147,18 @@ def census_hts10():
     return {"lines": lines, "built": warehouse.build_models("+vehicles_wood_off_lists stg_census_hs6")}
 
 
+def census_claims():
+    """The months Census has published since the last stored, by 6-digit code and by 10-digit number (chapters 44,
+    87 and 94), then a dbt build of the USMCA claims marts and every model and test upstream of them."""
+    if DATA.resolve() != (ROOT / "data").resolve():
+        raise AirflowSkipException("the Census files are written to %s, not TRADE_DATA_DIR" % (ROOT / "data"))
+    import refresh
+    import warehouse
+    refresh.refresh_census()
+    files = refresh.refresh_census_monthly_hts10()
+    return {"months": len(files), "built": warehouse.build_models("+usmca_claimed_share +usmca_claimed_share_recent")}
+
+
 def chapter_99(ti, pause=trade_refresh.PAUSE):
     """Each partner that came in, largest first: its chapter 99 total. Refused fails the try, and Airflow retries."""
     got = ti.xcom_pull(task_ids="merge")["got"]
@@ -216,6 +237,9 @@ with DAG(
     # One download from census.gov, not Comtrade: outside the comtrade pool, and last in line (max_active_tasks=1).
     census_lines = PythonOperator(task_id="census_hts10", python_callable=census_hts10, priority_weight=0,
                                   weight_rule="absolute")
+    # The monthly zips come from census.gov too: outside the comtrade pool and last in line, like census_hts10.
+    census_claims_task = PythonOperator(task_id="census_claims", python_callable=census_claims, priority_weight=0,
+                                        weight_rule="absolute")
     spark = PythonOperator(task_id="shares", python_callable=shares)
     # One call a partner to the same address, so in the same pool, with the fetch tasks' retries and waits.
     unspecified = PythonOperator(
@@ -250,3 +274,4 @@ with DAG(
     merged >> whole >> bridged
     census_whole >> bridged
     census_lines >> dated
+    census_claims_task >> dated
