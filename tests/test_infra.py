@@ -126,6 +126,7 @@ def test_the_schemas_are_the_dbt_layers():
     formats = resources("snowflake_file_format")
     assert {resolve(f["name"]) for f in formats.values()} == {"TARIFF_CSV", "TARIFF_JSON", "TARIFF_CENSUS_CSV",
                                                                   "TARIFF_CENSUS_HTS10_CSV",
+                                                                  "TARIFF_CENSUS_MONTHLY_HTS10_CSV",
                                                                   "TARIFF_COMTRADE_TOTALS_CSV"}
 
 
@@ -383,6 +384,43 @@ def test_the_census_hts10_format_is_its_own_and_the_one_dbt_names():
     assert resolve(found["name"]) == "TARIFF_CENSUS_HTS10_CSV" and found["skip_header"] == 1
     assert found["error_on_column_count_mismatch"] is True
     assert "snowflake_file_format('census_hts10_csv')" in (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+
+
+def test_the_monthly_hts10_table_has_the_columns_of_the_monthly_files_in_their_order():
+    """RAW.CENSUS_MONTHLY_HTS10 takes data/census/usmca_monthly_hts10/*.csv by position, as the macro names them."""
+    import csv
+    table = resources("snowflake_table")["census_monthly_hts10"]
+    assert resolve(table["name"]) == "CENSUS_MONTHLY_HTS10"
+    assert table["schema"] == '${snowflake_schema.layer["RAW"].name}'
+    columns = [c["name"].lower() for c in table["column"]]
+    files = sorted((ROOT / "data" / "census" / "usmca_monthly_hts10").glob("*.csv"))
+    assert len(files) == 19
+    for path in files:
+        with path.open() as handle:
+            assert next(csv.reader(handle)) == columns, path.name
+    macro = (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+    listed = re.search(r"macro snowflake_census_hts10_monthly_columns\(\) %}\s*{{ return\(\[(.*?)\]\) }}", macro,
+                       re.S).group(1)
+    assert re.findall(r"'(\w+)'", listed) == columns
+    assert all(c["nullable"] is False for c in table["column"])
+    found = resources("snowflake_file_format")["census_monthly_hts10_csv"]
+    assert resolve(found["name"]) == "TARIFF_CENSUS_MONTHLY_HTS10_CSV" and found["skip_header"] == 1
+    assert found["error_on_column_count_mismatch"] is True
+    assert "snowflake_file_format('census_monthly_hts10_csv')" in macro
+
+
+def test_loader_only_adds_to_the_monthly_hts10_table_and_transformer_only_reads_it():
+    granted = resources("snowflake_grant_privileges_to_account_role")
+    transformer, loader = granted["transformer_census_monthly_hts10"], granted["loader_census_monthly_hts10"]
+    assert role_of(transformer["account_role_name"]) == "TRANSFORMER" and transformer["privileges"] == ["SELECT"]
+    assert role_of(loader["account_role_name"]) == "LOADER" and set(loader["privileges"]) == {"INSERT", "SELECT"}
+    for grant in (transformer, loader):
+        target = grant["on_schema_object"][0]
+        assert target["object_type"] == "TABLE"
+        assert resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."CENSUS_MONTHLY_HTS10"'
+    usage = granted["file_format_usage"]["for_each"]
+    assert usage["loader_hts10_mon"] == ["${snowflake_account_role.loader.name}",
+                                         "${local.census_monthly_hts10_format}"]
 
 
 def test_loader_only_adds_to_the_census_hts10_table_and_transformer_only_reads_it():

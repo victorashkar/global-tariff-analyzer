@@ -25,6 +25,11 @@ locals {
   # and wood-product lists or not.
   census_hts10_table  = "CENSUS_HTS10"
   census_hts10_format = "TARIFF_CENSUS_HTS10_CSV"
+  # The table the monthly Census files by 10-digit number land in (chapters 44, 87 and 94; dbt run-operation
+  # load_census_months_hts10), and its file format. The dbt source census_monthly_hts10 reads it; the incremental
+  # model usmca_claims_monthly_hts10 takes in only its new months.
+  census_monthly_hts10_table  = "CENSUS_MONTHLY_HTS10"
+  census_monthly_hts10_format = "TARIFF_CENSUS_MONTHLY_HTS10_CSV"
   # The table Comtrade's totals over all goods at CIF and at FOB land in (dbt run-operation load_comtrade_totals),
   # and its file format. The dbt source comtrade_totals reads it; int_valuation_basis takes each partner's FOB / CIF
   # from it, which the coverage report and the AVEs are scaled by.
@@ -147,6 +152,81 @@ resource "snowflake_table" "census_monthly" {
   column {
     name     = "HS6"
     type     = "VARCHAR(6)"
+    nullable = false
+  }
+  column {
+    name     = "PROGRAM"
+    type     = "VARCHAR(2)"
+    nullable = false
+  }
+  column {
+    name     = "RATE_PROVISION"
+    type     = "VARCHAR(2)"
+    nullable = false
+  }
+  column {
+    name     = "KIND"
+    type     = "VARCHAR(10)"
+    nullable = false
+  }
+  column {
+    name     = "VALUE_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+  column {
+    name     = "DUTIABLE_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+  column {
+    name     = "DUTY_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+}
+
+# The monthly Census files by 10-digit number in chapters 44, 87 and 94 (data/census/usmca_monthly_hts10/YYYY-MM.csv,
+# put in the stage under census/usmca_monthly_hts10/). Like CENSUS_MONTHLY it only grows: each COPY INTO adds the
+# files it has not loaded before, so a new month's file is the only one read. A format of its own, so a line with
+# another number of fields stops this load without touching the 6-digit files'.
+resource "snowflake_file_format" "census_monthly_hts10_csv" {
+  database                       = snowflake_database.tariff_history.name
+  schema                         = snowflake_schema.layer["RAW"].name
+  name                           = local.census_monthly_hts10_format
+  format_type                    = "CSV"
+  skip_header                    = 1
+  field_optionally_enclosed_by   = "\""
+  error_on_column_count_mismatch = true
+  empty_field_as_null            = false
+  null_if                        = []
+  encoding                       = "UTF8"
+}
+
+resource "snowflake_table" "census_monthly_hts10" {
+  database = snowflake_database.tariff_history.name
+  schema   = snowflake_schema.layer["RAW"].name
+  name     = local.census_monthly_hts10_table
+  comment  = "US imports from Canada and Mexico by month, 10-digit number (chapters 44, 87, 94), program indicator and rate provision (Census)."
+
+  column {
+    name     = "YEAR"
+    type     = "NUMBER(4,0)"
+    nullable = false
+  }
+  column {
+    name     = "MONTH"
+    type     = "NUMBER(2,0)"
+    nullable = false
+  }
+  column {
+    name     = "PARTNER"
+    type     = "VARCHAR(3)"
+    nullable = false
+  }
+  column {
+    name     = "HTS10"
+    type     = "VARCHAR(10)"
     nullable = false
   }
   column {
@@ -378,6 +458,17 @@ resource "snowflake_grant_privileges_to_account_role" "loader_census_hts10" {
   depends_on = [snowflake_table.census_hts10]
 }
 
+# LOADER appends the monthly 10-digit files the same way: INSERT and SELECT on that one table.
+resource "snowflake_grant_privileges_to_account_role" "loader_census_monthly_hts10" {
+  account_role_name = snowflake_account_role.loader.name
+  privileges        = ["INSERT", "SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.census_monthly_hts10_table}\""
+  }
+  depends_on = [snowflake_table.census_monthly_hts10]
+}
+
 # LOADER replaces the totals: TRUNCATE to empty the one table, INSERT (what COPY INTO needs) and SELECT; no DELETE or
 # UPDATE, and no grant on any other table.
 resource "snowflake_grant_privileges_to_account_role" "loader_comtrade_totals" {
@@ -461,6 +552,17 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_census_hts10"
   depends_on = [snowflake_table.census_hts10]
 }
 
+# stg_census_imports_hts10 reads the monthly 10-digit table: SELECT on it by name, and nothing that writes.
+resource "snowflake_grant_privileges_to_account_role" "transformer_census_monthly_hts10" {
+  account_role_name = snowflake_account_role.transformer.name
+  privileges        = ["SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.census_monthly_hts10_table}\""
+  }
+  depends_on = [snowflake_table.census_monthly_hts10]
+}
+
 # int_valuation_basis reads the totals table: SELECT on it by name, and nothing that writes.
 resource "snowflake_grant_privileges_to_account_role" "transformer_comtrade_totals" {
   account_role_name = snowflake_account_role.transformer.name
@@ -480,6 +582,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     loader_json      = [snowflake_account_role.loader.name, local.json_format]
     loader_census    = [snowflake_account_role.loader.name, local.census_format]
     loader_hts10     = [snowflake_account_role.loader.name, local.census_hts10_format]
+    loader_hts10_mon = [snowflake_account_role.loader.name, local.census_monthly_hts10_format]
     loader_totals    = [snowflake_account_role.loader.name, local.comtrade_totals_format]
     transformer_csv  = [snowflake_account_role.transformer.name, local.csv_format]
     transformer_json = [snowflake_account_role.transformer.name, local.json_format]
@@ -492,7 +595,8 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     object_name = "\"${local.database}\".\"RAW\".\"${each.value[1]}\""
   }
   depends_on = [snowflake_file_format.csv, snowflake_file_format.json, snowflake_file_format.census_csv,
-  snowflake_file_format.census_hts10_csv, snowflake_file_format.comtrade_totals_csv]
+    snowflake_file_format.census_hts10_csv, snowflake_file_format.census_monthly_hts10_csv,
+  snowflake_file_format.comtrade_totals_csv]
 }
 
 # ... and builds STAGING and MARTS. It owns what it creates there, so it can replace its own tables and views.

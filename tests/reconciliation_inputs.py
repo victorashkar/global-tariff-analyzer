@@ -1,5 +1,7 @@
 """The four files the dbt mart comtrade_imf_reconciliation reads, written with their headers only, for the
-hand-made refreshes of the warehouse tests: with no IMF figure and no codes the mart is built empty."""
+hand-made refreshes of the warehouse tests: with no IMF figure and no codes the mart is built empty. Also a
+monthly Census file by 10-digit number with its header only (the source census_monthly_hts10 reads a folder of
+them): with no line, every month is read by 6-digit code (int_usmca_claims_parts)."""
 
 
 def write_empty(folder):
@@ -12,3 +14,8 @@ def write_empty(folder):
     (folder / "census" / "country_totals.csv").write_text(
         "partner,year,general_customs_usd,general_charges_usd,general_cif_usd,consumption_customs_usd,"
         "consumption_charges_usd,consumption_cif_usd,chapter98_cif_usd,chapter99_cif_usd\n")
+    hts10 = folder / "census" / "usmca_monthly_hts10"
+    hts10.mkdir(parents=True, exist_ok=True)
+    if not any(hts10.glob("*.csv")):
+        (hts10 / "2025-04.csv").write_text(
+            "year,month,partner,hts10,program,rate_provision,kind,value_usd,dutiable_usd,duty_usd\n")

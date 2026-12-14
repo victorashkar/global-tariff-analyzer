@@ -1,6 +1,8 @@
 -- Third fact of the Tableau extract: US imports from Canada and Mexico by month and WITS product group, with the
 -- dollars entered free under USMCA (int_usmca_claims_by_month), on the group's whole trade (scope 'all') and on
--- the trade off the unconditional lists of US note 52 (scope 'note52', the trade the country-wide duty can reach).
+-- the trade off the unconditional lists of US note 52 and off the passenger-vehicle and wood lists (scope 'note52',
+-- the trade the country-wide duty can reach; in chapters 44, 87 and 94 read by 10-digit line from
+-- usmca_claims_monthly_hts10). The Power BI claims measures read this table.
 -- The workbook's sheet "USMCA claimed share by month" divides the sums, so a country's share over every group is
 -- its claimed dollars over its imports, not an average of the groups' shares. It joins tableau_countries
 -- (partner) and tableau_product_groups. A group the lists of note 52 take whole leaves no trade off them (a

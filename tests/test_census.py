@@ -272,3 +272,20 @@ def test_the_refresh_finds_the_latest_published_month_and_reads_only_the_months_
     entry = asked[-1]
     assert entry["months"] == "2025-04 to 2026-10" and len(entry["files"]) == 19
     assert entry["monthly_files"][0].endswith("IMDB2503.ZIP") and entry["monthly_files"][-1].endswith("IMDB2610.ZIP")
+
+
+def test_by_line_keeps_each_10_digit_number_and_adds_up_to_by_code(tmp_path):
+    """by_line sums the sample's lines over districts only: in chapter 87 the stored truck lines are all of
+    8704.60.0000, so the 10-digit sums equal the 6-digit ones of by_code key for key; chapters 18 and 72 are left
+    out when chapters names 87 alone, and one_month(code="hts10") names its column hts10."""
+    rows = census.detail(census.detail_lines(zipped(SAMPLES / "imp_detl_2512_sample.txt", tmp_path)))
+    lines = census.by_line(rows, census.LIST_CHAPTERS)
+    assert {key[1] for key in lines} == {"8704600000"}
+    codes = {key: sums for key, sums in census.by_code(rows).items() if key[1] == "870460"}
+    assert {(p, n[:6], g, rp): sums for (p, n, g, rp), sums in lines.items()} == codes
+    assert lines[("CAN", "8704600000", "S", "69")] == {"value_usd": 32057254, "dutiable_usd": 32057254,
+                                                       "duty_usd": 7602335}
+    assert set(census.by_line(rows)) >= set(lines)
+    month = census.one_month(2025, 12, lines, code="hts10")
+    assert all(set(r) == set(census.HTS10_MONTHLY_FIELDNAMES) for r in month)
+    assert sum(r["value_usd"] for r in month) == sum(s["value_usd"] for s in codes.values()) == 216848020

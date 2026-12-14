@@ -338,6 +338,23 @@ models:
           - accepted_values: {arguments: {values: ['additive', 'total']}}
       - name: points
         data_tests: [not_null]
+  - name: usmca_claims_monthly_hts10
+    description: >
+      Incremental by month, as usmca_claims_monthly: US imports from Canada and Mexico by year, month and 10-digit
+      number in chapters 44, 87 and 94, with the dollars entered free under USMCA, claimed but dutiable, free under
+      rate provision 18 or 19, and dutiable. The unique key (year, month, partner, hts10) replaces a month taken in
+      again; delete+insert on DuckDB, merge on Snowflake (month_strategy in macros/portable.sql).
+    data_tests:
+      - unique_together: {arguments: {columns: [year, month, partner, hts10]}}
+    columns:
+      - name: year
+        data_tests: [not_null]
+      - name: month
+        data_tests: [not_null]
+      - name: hts10
+        data_tests: [not_null]
+      - name: hs6
+        data_tests: [not_null]
   - name: usmca_claims_monthly
     description: >
       Incremental by month: US imports from Canada and Mexico by year, month and 6-digit code, with the dollars

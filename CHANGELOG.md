@@ -4,6 +4,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Canada's and Mexico's USMCA claimed share is read off the passenger-vehicle and wood lists line by line: Census's
+  monthly files are now also stored by 10-digit number in chapters 44, 87 and 94 (`data/census/usmca_monthly_hts10/`,
+  `scripts/refresh.py census_monthly_hts10`), so cars that are claimed but pay their own section 232 duty no longer
+  pull down the share applied to the trade off the car list. Canada's transport equipment off note 52's lists goes
+  from 47.85% claimed to 71.09% over the latest 12 months; Canada's central lost sales on the country page from $8.82
+  billion to $6.56 billion, Mexico's from $18.65 billion to $16.43 billion; on the diversion page Canada's loss from
+  $8.62 to $6.50 billion; with every origin at once Canada gains $4.63 billion (was $2.58 billion) and Mexico $1.38
+  billion (was a loss of $0.49 billion). The three pages say how the share is read, and their CSV exports carry the
+  new shares. The Power BI claims measures and the Tableau extract follow.
 - The origin page tests a passenger vehicle or light truck against the four tests of the USMCA automotive Appendix:
   regional value content of 75% by net cost, the core parts of Table A.1 at 75% each or averaged as one super-core,
   70% originating steel and aluminum among the producer's purchases, and labor value content of 40% (45% for a light

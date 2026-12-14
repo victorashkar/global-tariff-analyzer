@@ -17,12 +17,13 @@ models:
           - within_range: {arguments: {low: 0, high: 1}}
   - name: int_usmca_scopes
     description: >
-      For Canada and Mexico, each 6-digit code of their Census imports in chapters 1 to 97 and the part of its
-      dollars each scope keeps: 'all', 'note52' (off note 52's unconditional lists), a list heading (off that list)
+      For Canada and Mexico, each 6-digit code of their Census imports in chapters 1 to 97, and each 10-digit line
+      of chapters 44, 87 and 94 (part), and the share of its dollars each scope keeps (a line 1 or 0; every scope
+      but 'all' leaves out the lines on the passenger-vehicle and wood lists): 'all', 'note52' (off note 52's unconditional lists), a list heading (off that list)
       and 'A+B' (off both lists of a pair of live headings). The scopes of usmca_claimed_share and
       usmca_claimed_share_recent.
     data_tests:
-      - unique_together: {arguments: {columns: [partner, scope, hs6]}}
+      - unique_together: {arguments: {columns: [partner, scope, part]}}
     columns:
       - name: kept
         data_tests:
@@ -52,6 +53,26 @@ models:
           - accepted_values:
               arguments:
                 values: ['both add', 'A only', 'B only', 'one of the two', 'cap, then add', 'not settled']
+  - name: int_usmca_hts10_lines
+    description: >
+      Each 10-digit line of usmca_claims_monthly_hts10 (Canada and Mexico, chapters 44, 87 and 94), marked on or
+      off the passenger-vehicle and wood lists by the rule of int_vehicles_wood_lines (macro mark_vehicles_wood)
+      and on or off note 52's unconditional lists by the rule of int_note52_code_shares.
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, hts10]}}
+    columns:
+      - name: on_vehicles
+        data_tests: [not_null]
+      - name: on_wood
+        data_tests: [not_null]
+      - name: on_note52
+        data_tests: [not_null]
+  - name: int_usmca_claims_parts
+    description: >
+      Each month's USMCA claims by part: the 10-digit lines of chapters 44, 87 and 94 in a month
+      usmca_claims_monthly_hts10 holds, the 6-digit codes of usmca_claims_monthly otherwise.
+    data_tests:
+      - unique_together: {arguments: {columns: [year, month, partner, part]}}
   - name: int_vehicles_wood_lines
     description: >
       Each 10-digit line of stg_census_hts10 marked on the passenger-vehicle list (9903.94.01, US note 33(b)), on

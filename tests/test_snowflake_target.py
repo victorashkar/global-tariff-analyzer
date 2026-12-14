@@ -197,6 +197,24 @@ def test_the_monthly_model_compiles_for_snowflake_as_an_incremental_merge_on_its
     assert re.search(r"join dummy\.staging\.int_note52_code_shares\b", scopes)
 
 
+def test_the_10_digit_monthly_model_compiles_for_snowflake_as_an_incremental_merge_on_its_unique_key(compiled):
+    """usmca_claims_monthly_hts10 takes the same dispatched strategy as usmca_claims_monthly, on year, month, partner
+    and 10-digit number, from raw.census_monthly_hts10; the marts read it through int_usmca_claims_parts."""
+    node = compiled_manifest(compiled)["nodes"]["model.tariff_history.usmca_claims_monthly_hts10"]
+    config = node["config"]
+    assert config["materialized"] == "incremental" and config["incremental_strategy"] == "merge"
+    assert config["unique_key"] == ["year", "month", "partner", "hts10"] and config["on_schema_change"] == "fail"
+    sql = (compiled / "models" / "marts" / "usmca_claims_monthly_hts10.sql").read_text()
+    assert re.search(r"from dummy\.staging\.stg_census_imports_hts10\b", sql)
+    staging = (compiled / "models" / "staging" / "stg_census_imports_hts10.sql").read_text()
+    assert re.search(r"from dummy\.raw\.census_monthly_hts10\b", staging)
+    parts = (compiled / "models" / "intermediate" / "int_usmca_claims_parts.sql").read_text()
+    assert re.search(r"from dummy\.marts\.usmca_claims_monthly_hts10\b", parts)
+    for mart in ("usmca_claimed_share", "usmca_claimed_share_recent"):
+        assert re.search(r"from dummy\.staging\.int_usmca_claims_parts\b",
+                         (compiled / "models" / "marts" / ("%s.sql" % mart)).read_text())
+
+
 def test_the_windows_of_months_compile_with_snowflakes_date_functions(compiled):
     """macros/month_windows.sql: the first of a month and the months between two dates are date_from_parts and
     datediff(month, ...) on Snowflake (make_date and date_diff('month', ...) on DuckDB); the weights are the same
@@ -237,6 +255,21 @@ def test_the_monthly_census_files_are_appended_by_one_copy_into_with_the_columns
     assert "pattern = '.*[0-9]{4}-[0-9]{2}[.]csv'" in copy
     # It adds to the table infra/ creates: nothing replaces it.
     assert not any(re.match(r"create or replace table \w+\.raw\.census_monthly\b", s) for s in statements)
+
+
+def test_the_monthly_10_digit_files_are_appended_by_one_copy_into_with_the_columns_of_their_header(
+        capsys, tmp_path, monkeypatch):
+    statements = show_load(capsys, tmp_path, monkeypatch)
+    copy = next(s for s in statements if s.startswith("copy into ") and ".raw.census_monthly_hts10 (" in s)
+    months = sorted((DATA / "census" / "usmca_monthly_hts10").glob("*.csv"))
+    assert len(months) == 19
+    for path in months:
+        with path.open() as handle:
+            header = next(csv.reader(handle))
+        assert re.search(r"census_monthly_hts10 \(([^)]*)\)", copy).group(1).split(", ") == header, path.name
+    assert "from @raw.tariff_files/census/usmca_monthly_hts10/ " in copy
+    assert ".raw.tariff_census_monthly_hts10_csv'" in copy and "pattern = '.*[0-9]{4}-[0-9]{2}[.]csv'" in copy
+    assert not any(re.match(r"create or replace table \w+\.raw\.census_monthly_hts10\b", s) for s in statements)
 
 
 def test_the_census_10_digit_file_is_appended_by_one_copy_into_with_the_columns_of_its_header(

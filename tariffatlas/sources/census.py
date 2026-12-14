@@ -124,6 +124,17 @@ FIELDNAMES = ["partner", "hs6", "program", "rate_provision", "kind", "value_usd"
 MONTHLY_FIELDNAMES = ["year", "month"] + FIELDNAMES
 MONTHLY_FOLDER = "usmca_monthly"
 
+# The same monthly files by 10-digit number, in the chapters where the section 232 lists of passenger vehicles and
+# light trucks (US note 33(b)) and of wood products (note 37(b), (d) and (f)) name lines of 8 and 10 digits
+# (LIST_CHAPTERS: 44, 87 and 94). A 6-digit code there can hold goods on a list and goods off it (8704.21: light
+# trucks and heavier ones; 9401.61: upholstered wooden seats and others), and the claims of the two can differ a
+# great deal; by number, each line's claim is its own. data/census/usmca_monthly_hts10/YYYY-MM.csv, one per month
+# as the 6-digit files, read by the dbt model usmca_claims_monthly_hts10; a dbt test holds every line to the
+# 6-digit file of its month to the dollar.
+HTS10_MONTHLY_FOLDER = "usmca_monthly_hts10"
+HTS10_MONTHLY_FIELDNAMES = ["year", "month", "partner", "hts10", "program", "rate_provision", "kind", "value_usd",
+                            "dutiable_usd", "duty_usd"]
+
 
 class CensusError(http.FetchError):
     """A monthly file could not be read as the layout says."""
@@ -142,9 +153,24 @@ def fetch(year, month, cache):
     return path
 
 
-def detail_lines(archive):
-    """The lines of IMP_DETL.TXT in a monthly zip (a path or a file object), one at a time, as text."""
-    return zipped_lines(archive, DETAIL)
+def detail_lines(archive, chapters=None):
+    """The lines of IMP_DETL.TXT in a monthly zip (a path or a file object), one at a time, as text. chapters (HTS
+    chapters as two-digit text) keeps only the lines of those chapters, picked out before decoding."""
+    if chapters is None:
+        return zipped_lines(archive, DETAIL)
+    return chapter_detail_lines(archive, chapters)
+
+
+def chapter_detail_lines(archive, chapters):
+    wanted = {c.encode() for c in chapters}
+    with zipfile.ZipFile(archive) as zipped:
+        name = next((n for n in zipped.namelist() if n.upper() == DETAIL), None)
+        if name is None:
+            raise CensusError("the monthly file has no %s" % DETAIL)
+        with zipped.open(name) as handle:
+            for raw in handle:
+                if raw[:2] in wanted:
+                    yield raw.decode("latin-1").rstrip("\r\n")
 
 
 def field(line, name):
@@ -198,11 +224,33 @@ def by_code(rows):
     return out
 
 
-def period(later, earlier=None):
+def by_line(rows, chapters=None):
+    """{(partner, hts10, program, rate provision): {value_usd, dutiable_usd, duty_usd}}: detail rows added up over
+    districts only, so each 10-digit number keeps its own sums; chapters (two-digit text) keeps the numbers of
+    those chapters alone. Every row must be of one year and month, and every number of 10 digits."""
+    months = {(r["year"], r["month"]) for r in rows}
+    if len(months) > 1:
+        raise CensusError("the rows are of more than one month: %s" % sorted(months))
+    out = {}
+    for r in rows:
+        number = r["commodity"]
+        if chapters is not None and number[:2] not in chapters:
+            continue
+        if len(number) != 10 or not number.isdigit():
+            raise CensusError("number %r is not of 10 digits" % number)
+        sums = out.setdefault((r["partner"], number, r["program"], r["rate_provision"]),
+                              {"value_usd": 0, "dutiable_usd": 0, "duty_usd": 0})
+        for name in sums:
+            sums[name] += r[name]
+    return out
+
+
+def period(later, earlier=None, code="hs6"):
     """[row of FIELDNAMES] for the months after `earlier` up to `later` (both by_code of one year's files, to date):
     later less earlier, key by key. earlier=None keeps the year to date of `later`. A key whose value is 0 in the
     period is dropped; a negative value (a revision between the two files) is kept as it is, so that the sums over
-    a code stay those of Census. Sorted by partner, code, program and rate provision."""
+    a code stay those of Census. Sorted by partner, code, program and rate provision. `code` names the column of the
+    key's code: "hs6" for by_code, "hts10" for by_line."""
     earlier = earlier or {}
     rows = []
     for key in sorted(set(later) | set(earlier)):
@@ -210,8 +258,8 @@ def period(later, earlier=None):
         values = {name: now.get(name, 0) - before.get(name, 0) for name in ("value_usd", "dutiable_usd", "duty_usd")}
         if not any(values.values()):
             continue
-        partner, hs6, claimed, provision = key
-        rows.append(dict(partner=partner, hs6=hs6, program=claimed, rate_provision=provision,
+        partner, number, claimed, provision = key
+        rows.append(dict({"partner": partner, code: number}, program=claimed, rate_provision=provision,
                          kind=RATE_PROVISIONS[provision][0], **values))
     return rows
 
@@ -231,10 +279,11 @@ def previous(year, month):
     return None if month == 1 else (year, month - 1)
 
 
-def one_month(year, number, to_date, before=None):
+def one_month(year, number, to_date, before=None, code="hs6"):
     """[row of MONTHLY_FIELDNAMES] of one month: `to_date` (by_code of that month's file) less `before` (by_code of
-    the file before it in the same year; None in January), as `period` takes them, with the year and month."""
-    return [dict(year=year, month=number, **row) for row in period(to_date, before)]
+    the file before it in the same year; None in January), as `period` takes them, with the year and month. With
+    code="hts10" the two are by_line and the rows are of HTS10_MONTHLY_FIELDNAMES."""
+    return [dict(year=year, month=number, **row) for row in period(to_date, before, code)]
 
 
 def monthly_name(year, number):

@@ -1594,8 +1594,10 @@ have no figure: they are inside the US customs area, so their goods are not impo
 - **Direction.** An origin "loses ground" when it does worse than all imports together, which is the same as losing
   share. Count the origins where the model and the record agree.
 
-The answer points the wrong way: a rank correlation of -0.269 (p = 0.04), and 29 of 58 directions right, fewer than
-the plain guess that every origin lost share (36). Until cars and listed wood products were taken out of the
+The answer points the wrong way: a rank correlation of -0.264 (p = 0.04), and 28 of 58 directions right, fewer than
+the plain guess that every origin lost share (36). (Before the USMCA claims were read off the car and wood lists by
+10-digit line, section 19, it was -0.269 and 29 of 58: Canada and Mexico now lose less, all imports fall a little
+less, -5.76% against -5.85%, and South Africa, at -5.79%, now falls below that line though it gained share.) Until cars and listed wood products were taken out of the
 country-wide duty (section 18) it was -0.148 (p = 0.27, within what chance gives) and 30 of 58: Slovakia and Sweden,
 whose cars no longer pay the country-wide duty, now look to the model as if they gained, but both lost share in 2025.
 Today's duties say little about 2025's, which is the point of this comparison. These use the covered shares of
@@ -3501,9 +3503,10 @@ points could reach at most that share:
 On $41.72 billion of the group's trade (WITS, 2023, old rate 0%), at the central elasticity 2.53 and pass-through
 0.95, Canada loses **$2.54 billion** of sales in this group. With half the trade taken to meet the condition it was
 $4.50 billion, and the range ran from $0 (all claimed) to $8.34 billion (none claimed). For the whole of Canada's
-scenario the lost sales go from $21.21 billion ($7.06 to $34.87 billion) under the assumption to **$8.82 billion
-($6.36 to $10.81 billion)**; Mexico's from $35.32 billion ($11.73 to $58.17 billion) to **$18.65 billion ($13.46 to
-$22.85 billion)**. What is left of the range comes from the elasticity and pass-through. (Before passenger vehicles
+scenario the lost sales go from $21.21 billion ($7.06 to $34.87 billion) under the assumption to **$6.56 billion
+($4.73 to $8.05 billion)**; Mexico's from $35.32 billion ($11.73 to $58.17 billion) to **$16.43 billion ($11.84 to
+$20.14 billion)**. What is left of the range comes from the elasticity and pass-through. (Until the claims were read
+by 10-digit number off the car and wood lists, next subsection, they were $8.82 and $18.65 billion. Before passenger vehicles
 left the country-wide duty, the figures off the lists were $13.67 and $27.26 billion; with each group's whole share
 over all 19 months, as the page did before that, $13.08 and $24.16 billion; with April to December 2025 alone, $11.25
 and $21.14 billion.)
@@ -3518,8 +3521,9 @@ shows both. Four things still keep the figure from being exact:
 
 - The months run from April 2025 to October 2026. In 2025 the claim freed goods from heading 9903.01.10, under a
   condition in nearly the same words as today's heading 9903.05.93; the share fell through 2026 (above).
-- The share is of the trade off note 52's lists, and that trade is measured by splitting each 6-digit code evenly
-  over its 8-digit subheadings, as the covered share is; Census gives claims by code, not by subheading.
+- The share is of the trade off note 52's lists, and outside chapters 44, 87 and 94 that trade is measured by
+  splitting each 6-digit code evenly over its 8-digit subheadings, as the covered share is; there the claims are
+  stored by code, not by subheading. In those three chapters they are stored by 10-digit number (next subsection).
 - The trade the scenario scales is of 2023, the claims of 2025 and 2026.
 - Census counts claims as filed; a claim Customs later denies is still counted.
 
@@ -3535,6 +3539,48 @@ the page reads the latest 12, 71.1%). With two lists the duty reaches only the g
 on that trade: the scope `9903.82.02+9903.94.05` (steel and car parts) counts each code's dollars for the part of
 it that neither list names, unit by unit on the split `list_pair_overlap` uses, so a good on both lists is taken
 out once. Each of the 78 pairs of lists in force that reach Canada and Mexico has its scope.
+
+### Why the split matters: a car claimed but dutiable
+
+The country-wide duty never reaches passenger cars and light trucks (heading 9903.05.90 leaves them to their own
+section 232 duty, section 18), so the scenario charges it only on the share of a group off the car list. Until
+December 2026 it then took the share of that trade meeting the USMCA condition to be the claimed share of the whole
+group, cars included: the claims were known by 6-digit code, so the claimed share and the share off the car list had
+to be taken as independent, as if a car were as likely to be claimed free as anything else. It is not, and in a way
+that is easy to miss: Canada's cars are nearly all claimed under USMCA, but a claim does not lift their own section
+232 duty, so they enter **claimed but dutiable** and do not count as "entered free of duty under" the agreement.
+
+**By hand, from one stored month.** Census's monthly files are also kept by 10-digit number in chapters 44, 87 and
+94 (`data/census/usmca_monthly_hts10/2026-10.csv`), where the car list (note 33(b), heading 9903.94.01: 17
+subheadings of 8703 and 8704) and the wood lists name their lines. Take Canada's lines of chapter 87 in October
+2026, put each on the car list when an entry of the list is the start of its number, and add up:
+
+| Canada, chapter 87, October 2026 | Imports | Claimed, entered free | Claimed, but dutiable |
+|---|---|---|---|
+| Passenger cars and light trucks (on the car list) | $2,403,424,997 | $143,164,821 (5.96%) | $2,237,823,102 (93.11%) |
+| Everything else in chapter 87 (parts, trucks, trailers ...) | $1,429,710,947 | $994,677,758 (69.57%) | |
+| The chapter as one | $3,833,135,944 | $1,137,842,579 (29.68%) | |
+
+Read by code, the scenario would set 29.68% against the parts and trucks the country-wide duty reaches; they are
+69.57% claimed free. Over the latest 12 months the whole of Canada's transport equipment (HS 86 to 89) was 47.85%
+claimed free, the part off the car list **71.09%** ($17,802,067,575 of $25,042,157,076). In the scenario the share the
+10 points reach in the group is 1 x (1 - 0.7109) x 0.4017 (the part off the car list) = 11.6% instead of 1 x
+(1 - 0.4785) x 0.4017 = 20.9%. Over all of Canada's groups the claimed share goes from 75.55% to 85.15% and the
+central lost sales from $8.82 billion to **$6.56 billion**; Mexico's from 69.20% to 77.57% and $18.65 billion to
+**$16.43 billion**. On the diversion page Canada's loss (CES) goes from $8.62 to $6.50 billion; with every origin
+under its own duty at once Canada gains $4.63 billion instead of $2.58 billion and Mexico $1.38 billion instead of
+losing $0.49 billion.
+
+**How the warehouse does it.** The dbt model `usmca_claims_monthly_hts10` loads the 10-digit files month by month,
+like `usmca_claims_monthly` (incremental: a new month's file adds that month and nothing else). Each line is marked
+on or off the car and wood lists by the same rule as the vehicles mart (`int_usmca_hts10_lines`), and in a month that
+has the lines, the three chapters are read line by line instead of by code (`int_usmca_claims_parts`). A line is
+wholly on a list or wholly off it, and every scope but the whole group leaves the car and wood lines out. A dbt test
+holds each month's lines to the 6-digit file of the same month to the dollar, partner by partner, code by code,
+program by program, so nothing is lost or counted twice in the swap. The same reading fixes a code split between a
+list and the goods off it, where the old rule took the code's share for both parts: in the latest 12 months only 8
+codes are split, the largest Mexico's upholstered wooden seats (9401.61), 10.4% claimed free on the wood list and
+99.1% off it.
 
 ### Why recent months matter
 

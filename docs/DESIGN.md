@@ -85,7 +85,15 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    `origin_windows`). It reads
    `usmca_claims_monthly`, an incremental model keyed on year, month, partner and code, so a new month's file adds
    that month and leaves the earlier ones alone (delete+insert on DuckDB, merge on Snowflake, chosen by a dispatched
-   macro); on Snowflake the monthly files land in a RAW table that Terraform creates, appended by one COPY INTO. The
+   macro); on Snowflake the monthly files land in a RAW table that Terraform creates, appended by one COPY INTO. In
+   chapters 44, 87 and 94, where the car and wood lists name lines of 8 and 10 digits, the claims are also stored by
+   10-digit number (`data/census/usmca_monthly_hts10/`, the incremental model `usmca_claims_monthly_hts10`, keyed on
+   year, month, partner and number, with its own RAW table `CENSUS_MONTHLY_HTS10`); `int_usmca_hts10_lines` marks each
+   line on or off the car and wood lists (the macro `mark_vehicles_wood`, the rule of `int_vehicles_wood_lines`) and
+   note 52's lists, `int_usmca_claims_parts` reads a month by line in those chapters when it has the lines and by code
+   elsewhere, and `int_usmca_scopes` gives a line 1 or 0 in each scope, every scope but `all` leaving the car and wood
+   lines out, so a code split between a list and the goods off it keeps each part's own claims instead of one share
+   taken as independent of the list (a dbt test holds the lines to the 6-digit file of their month to the dollar). The
    mart `vehicles_wood_off_lists` gives each partner's trade per WITS group off the passenger-vehicle list (note 33(b))
    and the wood-product lists (note 37(b), (d), (f)), whose goods the country-wide headings leave to their own section
    232 heading (9903.05.90): each 6-digit code of its trade split by the partner's own 2025 Census lines by 10-digit
@@ -105,7 +113,8 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    Power BI.
 5. `airflow/dags/refresh_trade.py`: an Airflow DAG that fetches US imports by code with one retrying task per
    partner, because the free Comtrade address throttles, and a task `census_hts10` that fetches the Census 10-digit
-   lines and builds the models that read them before the history is recorded; the steps are plain Python in `trade_refresh.py`, which
+   lines and builds the models that read them before the history is recorded, and a task `census_claims` that fetches
+   the new months of USMCA claims by code and by 10-digit number and builds the two claims marts with their tests; the steps are plain Python in `trade_refresh.py`, which
    `scripts/refresh.py` also runs without Airflow. The tasks are weighted by each partner's 2025 US imports (IMF),
    largest first, share a one-slot pool `comtrade`, and are chosen with `TRADE_PARTNERS` and `TRADE_TOP_N`; a
    `report` task checks each partner's codes against its IMF total (`coverage_report.csv`), after a `reconcile` task
@@ -140,7 +149,7 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    cluster over a Unity Catalog volume (written, never deployed). The app reads the CSVs.
    `infra/` is Terraform for both: the Snowflake database with one schema per dbt layer (RAW, STAGING, MARTS), an
    XSMALL warehouse that suspends after 60 seconds under a monthly credit monitor, the stage and file formats, the
-   typed RAW tables of the Census files and of Comtrade's totals (`COMTRADE_TOTALS`, emptied and refilled by LOADER), three
+   typed RAW tables of the Census files (monthly by code and by 10-digit number, and the 2025 lines) and of Comtrade's totals (`COMTRADE_TOTALS`, emptied and refilled by LOADER), three
    roles with the least privileges (LOADER, TRANSFORMER for dbt, READER for dashboards, select on MARTS only), and
    the same Databricks job checked out from git. Validated and planned against mocked providers in CI, never applied.
 7. `web/`: a Flask app, one blueprint per subject, server-rendered pages and CSV exports; the shipment pages also

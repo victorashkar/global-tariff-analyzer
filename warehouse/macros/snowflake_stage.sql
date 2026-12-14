@@ -15,6 +15,7 @@
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_stored_files --target snowflake   tables of schema raw
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months --target snowflake  new months only
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_hts10 --target snowflake   a new year's 10-digit file
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months_hts10 --target snowflake  new months by 10-digit number
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_comtrade_totals --target snowflake  Comtrade's totals, replaced
         dbt run-operation restore_history --target snowflake     the snapshot tables from history/*.csv
         dbt build --target snowflake                             (both as TRANSFORMER, the profile's default)
@@ -101,6 +102,37 @@
     {%- endif -%}
     {%- set result = run_query(snowflake_census_load()) -%}
     {{ log('loaded ' ~ (result.rows | length) ~ ' new monthly Census files into raw.census_monthly', info=true) }}
+{% endmacro %}
+
+
+{#- The monthly Census files by 10-digit number (data/census/usmca_monthly_hts10/YYYY-MM.csv, chapters 44, 87 and
+    94) land in the table raw.census_monthly_hts10, which infra/snowflake.tf creates with typed columns and its own
+    file format, and which only grows as raw.census_monthly does: one COPY INTO reads the folder
+    census/usmca_monthly_hts10/ of the stage, and Snowflake skips the files the table has loaded, so only a new
+    month's file is read. Its columns, in the order of the files' header (tests/test_snowflake_target.py checks them
+    against the files and infra/snowflake.tf). -#}
+{% macro snowflake_census_hts10_monthly_columns() %}
+    {{ return(['year', 'month', 'partner', 'hts10', 'program', 'rate_provision', 'kind', 'value_usd',
+               'dutiable_usd', 'duty_usd']) }}
+{% endmacro %}
+
+
+{% macro snowflake_census_hts10_monthly_load() %}
+    {{ return('copy into ' ~ target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.census_monthly_hts10 ('
+              ~ snowflake_census_hts10_monthly_columns() | join(', ') ~ ') from '
+              ~ snowflake_stage_path('census/usmca_monthly_hts10/')
+              ~ " file_format = (format_name = '" ~ snowflake_file_format('census_monthly_hts10_csv') ~ "')"
+              ~ " pattern = '.*[0-9]{4}-[0-9]{2}[.]csv' on_error = abort_statement") }}
+{% endmacro %}
+
+
+{#- Run by LOADER after `put file://data/census/usmca_monthly_hts10/*.csv @raw.tariff_files/census/usmca_monthly_hts10/`. -#}
+{% macro load_census_months_hts10() %}
+    {%- if target.type != 'snowflake' -%}
+        {{ exceptions.raise_compiler_error('load_census_months_hts10 is for the snowflake target; DuckDB reads data/ in place') }}
+    {%- endif -%}
+    {%- set result = run_query(snowflake_census_hts10_monthly_load()) -%}
+    {{ log('loaded ' ~ (result.rows | length) ~ ' new monthly Census 10-digit files into raw.census_monthly_hts10', info=true) }}
 {% endmacro %}
 
 
@@ -233,6 +265,7 @@
     {%- for sql in snowflake_load_statements() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {{ print(snowflake_census_load() ~ ';') }}
     {{ print(snowflake_census_hts10_load() ~ ';') }}
+    {{ print(snowflake_census_hts10_monthly_load() ~ ';') }}
     {%- for sql in snowflake_comtrade_totals_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for table, spec in history_tables().items() -%}
         {%- for sql in snowflake_copy_into(target.schema ~ '.' ~ table ~ '_csv', 'history/' ~ spec.file, 'csv',

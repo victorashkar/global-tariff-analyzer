@@ -96,6 +96,65 @@
   "url": "https://www.census.gov/foreign-trade/data/IMDB.html",
   "year": 2025
  },
+ "census_monthly_hts10": {
+  "chapters": [
+   "44",
+   "87",
+   "94"
+  ],
+  "files": [
+   "data/census/usmca_monthly_hts10/2025-04.csv",
+   "data/census/usmca_monthly_hts10/2025-05.csv",
+   "data/census/usmca_monthly_hts10/2025-06.csv",
+   "data/census/usmca_monthly_hts10/2025-07.csv",
+   "data/census/usmca_monthly_hts10/2025-08.csv",
+   "data/census/usmca_monthly_hts10/2025-09.csv",
+   "data/census/usmca_monthly_hts10/2025-10.csv",
+   "data/census/usmca_monthly_hts10/2025-11.csv",
+   "data/census/usmca_monthly_hts10/2025-12.csv",
+   "data/census/usmca_monthly_hts10/2026-01.csv",
+   "data/census/usmca_monthly_hts10/2026-02.csv",
+   "data/census/usmca_monthly_hts10/2026-03.csv",
+   "data/census/usmca_monthly_hts10/2026-04.csv",
+   "data/census/usmca_monthly_hts10/2026-05.csv",
+   "data/census/usmca_monthly_hts10/2026-06.csv",
+   "data/census/usmca_monthly_hts10/2026-07.csv",
+   "data/census/usmca_monthly_hts10/2026-08.csv",
+   "data/census/usmca_monthly_hts10/2026-09.csv",
+   "data/census/usmca_monthly_hts10/2026-10.csv"
+  ],
+  "layout": "https://www.census.gov/foreign-trade/reference/products/layouts/imdb.html",
+  "licence": "US government work",
+  "monthly_files": [
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2503.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2504.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2505.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2506.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2507.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2508.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2509.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2510.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2511.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2512.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2601.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2602.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2603.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2604.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2605.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2606.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2607.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2608.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2609.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2610.ZIP"
+  ],
+  "months": "2025-04 to 2026-10",
+  "programs": "https://www.census.gov/foreign-trade/reference/codes/csc.html",
+  "rate_provisions": "https://www.census.gov/foreign-trade/reference/rpcodes.html",
+  "records": 47021,
+  "retrieved": "2026-12-14",
+  "source": "US Census Bureau, U.S. Imports of Merchandise (IMDB), imports for consumption from Canada and Mexico by 10-digit HTS number, program indicator and rate provision, chapters 44, 87 and 94, by month",
+  "url": "https://www.census.gov/foreign-trade/data/IMDB.html"
+ },
  "census_totals": {
   "files": [
    "data/census/country_totals.csv"

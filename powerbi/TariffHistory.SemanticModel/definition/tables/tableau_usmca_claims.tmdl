@@ -1,4 +1,4 @@
-/// US imports from Canada and Mexico by month (the first day of each month Census reports, from April 2025), scope ('all', the whole group; 'note52', the trade off the unconditional lists of US note 52) and WITS product group, with the dollars entered free under USMCA: the monthly claims of the dbt model usmca_claims_monthly added up by group (dbt model tableau_usmca_claims, the third fact of the Tableau star).
+/// US imports from Canada and Mexico by month (the first day of each month Census reports, from April 2025), scope ('all', the whole group; 'note52', the trade off the unconditional lists of US note 52 and off the passenger-vehicle and wood lists) and WITS product group, with the dollars entered free under USMCA: the monthly claims of the dbt models usmca_claims_monthly and, in chapters 44, 87 and 94, usmca_claims_monthly_hts10 (by 10-digit number, each line on or off the lists) added up by group (dbt model tableau_usmca_claims, the third fact of the Tableau star).
 table tableau_usmca_claims
 
 	/// The scope the claims measures read: the one chosen on a slicer of tableau_usmca_claims[scope], else
