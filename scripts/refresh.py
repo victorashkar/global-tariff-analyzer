@@ -23,6 +23,9 @@
     python scripts/refresh.py census_hts10 the value of US imports from every country by 10-digit line in chapters
                                            44, 87 and 94 (where the passenger-vehicle and wood lists name their
                                            codes), and the same lines by 6-digit code, all of 2025, same file
+    python scripts/refresh.py census_quota the partner's 2025 imports, with the number of vehicles, of every 10-digit
+                                           line under the subheadings of a list's tariff-rate quota (note 33(i):
+                                           the UK's cars under 9903.94.31), from the December file (same cache)
     python scripts/refresh.py comtrade_totals every partner's total over all goods in 2023 at CIF and at FOB (one
                                            Comtrade call), for the reconciliation with the IMF
     python scripts/refresh.py census_totals each country's 2023 and 2025 imports on every basis Census publishes
@@ -288,13 +291,19 @@ def refresh_lists(full, release):
                                  excludes=" ".join(without.get(r["list_key"], [])),
                                  statement=stated.get(r["list_key"], ""))
              for r in rows}
+    try:
+        quotas = list_notes.quotas(text)
+    except list_notes.ListError as exc:
+        raise http.FetchError("the quotas of the product lists could not be read: %s" % exc)
     (DATA / "hts" / "notes_lists.txt").write_text(text, encoding="utf-8")
     write_csv(DATA / "hts" / "lists.csv", list(lists.values()), LIST_FIELDS)
+    write_csv(DATA / "hts" / "quotas.csv", quotas, list_notes.QUOTA_FIELDS)
     write_csv(DATA / "hts" / "list_codes.csv", [{k: r[k] for k in LIST_CODE_FIELDS} for r in rows], LIST_CODE_FIELDS)
     record("lists", source="USITC Harmonized Tariff Schedule, %s, chapter 99, code lists of US notes 16(c), 20(b), "
                            "(d), (f) and (s), 31(b) to (l), 33(b) and (g), 37(b), (d) and (f), 38(b), (c), (i) and "
                            "(j), 39(b), 40(c) and 43(c) and (d)" % release["description"],
-           url=notes.PDF_URL, files=["data/hts/notes_lists.txt", "data/hts/lists.csv", "data/hts/list_codes.csv"], records=len(rows),
+           url=notes.PDF_URL, files=["data/hts/notes_lists.txt", "data/hts/lists.csv", "data/hts/list_codes.csv",
+                                     "data/hts/quotas.csv"], records=len(rows),
            release=release, licence="US government work")
 
 
@@ -496,6 +505,36 @@ def refresh_census_units():
            licence="US government work")
     print("  census_units: %d rows, %d partners, %d subheadings asked for" % (
         len(rows), len({r["partner"] for r in rows}), len(subheadings)))
+
+
+def refresh_census_quota(cache=None, data=None):
+    """The partner's US imports for consumption in 2025 (the December file's year to date) of every 10-digit line under
+    the subheadings a tariff-rate quota of a list names (data/hts/quotas.csv: note 33(i), the United Kingdom's
+    passenger vehicles under 9903.94.31), with both quantities and their units: how many vehicles the year brought
+    against the quota's 100,000 (the dbt model int_list_quotas)."""
+    cache, data = Path(cache or CACHE / "census"), Path(data or DATA)
+    quotas = read_csv(data / "hts" / "quotas.csv")
+    archive = census.fetch(census.UNITS_YEAR, census.UNITS_MONTH, cache)
+    countries_by_code = census_countries(archive)
+    units = census.concordance(census.zipped_lines(archive, census.CONCORD))
+    rows = []
+    for quota in quotas:
+        partner = {code: iso3 for code, iso3 in countries_by_code.items() if iso3 == quota["partner"]}
+        found = census.unit_lines(census.detail_lines(archive), units, partner, set(quota["subheadings"].split()))
+        if not found:
+            raise http.FetchError("the Census file holds no line of %s under the quota of %s"
+                                  % (quota["partner"], quota["heading"]))
+        rows += [dict(r, heading=quota["heading"]) for r in found]
+    write_csv(data / "census" / census.QUOTA_FILE, rows, census.QUOTA_FIELDNAMES)
+    record("census_quota", source="US Census Bureau, U.S. Imports of Merchandise (IMDB), imports for consumption by "
+                                  "10-digit HTS number with quantities and their units, of the partner and subheadings "
+                                  "each tariff-rate quota of data/hts/quotas.csv names",
+           url=census.PAGE, files=["data/census/" + census.QUOTA_FILE], records=len(rows),
+           year=census.UNITS_YEAR, months="%d-01 to %d-12" % (census.UNITS_YEAR, census.UNITS_YEAR),
+           monthly_files=[census.monthly_url(census.UNITS_YEAR, census.UNITS_MONTH)], layout=census.LAYOUT,
+           quotas=[q["heading"] for q in quotas], licence="US government work")
+    print("  census_quota: %d lines, %d vehicles" % (len(rows), sum(r["quantity1"] for r in rows)))
+    return rows
 
 
 def census_countries(archive):
@@ -839,11 +878,11 @@ def refresh_hts_changes():
 # Datasets whose refresh records the history afterwards. comtrade, notes and census have no snapshot, but the marts
 # scenario_list_coverage and usmca_claimed_share are built from them and kept with their date.
 SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes", "census", "census_hts10",
-               "census_monthly_hts10"}
+               "census_monthly_hts10", "census_quota"}
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "census_units": refresh_census_units,
-         "census_hts10": refresh_census_hts10,
+         "census_hts10": refresh_census_hts10, "census_quota": refresh_census_quota,
          "census_monthly_hts10": refresh_census_monthly_hts10, "comtrade_totals": refresh_comtrade_totals,
          "census_totals": refresh_census_totals, "trade_notes": refresh_trade_notes, "adcvd": refresh_adcvd,
          "rates": refresh_deposit_rates, "usmca": refresh_usmca, "usmca_texts": refresh_usmca_texts,
