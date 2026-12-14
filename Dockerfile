@@ -19,6 +19,9 @@ COPY data/ data/
 COPY powerbi/ powerbi/
 # The stacking rules proclamations set (a dbt seed): the shipment worksheet applies the caps they name.
 COPY warehouse/seeds/stacking_rules.csv warehouse/seeds/stacking_rules.csv
+# The concordance of USMCA Section C's renumbered US lines (a dbt seed): the origin page applies an item's rule on
+# today's lines with it.
+COPY warehouse/seeds/section_c_concordance.csv warehouse/seeds/section_c_concordance.csv
 # Root owns the code and data; the app runs as a user that can only read them.
 RUN chmod -R a-w /app \
     && useradd --create-home --uid 10001 atlas

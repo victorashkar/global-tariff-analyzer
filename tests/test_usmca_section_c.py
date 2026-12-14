@@ -83,10 +83,13 @@ def test_every_item_a_rule_names_is_in_the_table_but_three(items):
 
 def test_the_store_counts_the_table_and_the_lines_renumbered_since_2012(store):
     counts = store.book.origin_item_counts()
-    # 236 US lines; 33 of them are no longer lines of the stored schedule (for example 8473.10.20 and 8473.10.40).
-    assert counts == {"items": 140, "us_lines": 236, "us_lines_renumbered": 33}
+    # 236 US lines; 33 of them are no longer lines of the stored schedule (for example 8473.10.20 and 8473.10.40),
+    # and the concordance of the change records follows all 33 to 45 lines of today (tests/test_section_c_concordance.py).
+    assert counts == {"items": 140, "us_lines": 236, "us_lines_renumbered": 33, "us_lines_followed": 33,
+                      "today_lines": 45}
     (parts,) = [i for i in store.book.origin_items(code="847310") if i.printed == "8473.10.aa"]
     assert [(l.printed, l.in_schedule) for l in parts.us_lines] == [("8473.10.20", False), ("8473.10.40", False)]
+    assert [[s.printed for s in l.today] for l in parts.us_lines] == [["8473.40.21"], ["8473.40.41"]]
 
 
 def test_articles_4_11_and_4_12_are_stored_word_for_word():

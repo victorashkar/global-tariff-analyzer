@@ -74,3 +74,33 @@ seeds:
     columns:
       - name: includes
         data_tests: [unique, not_null]
+  - name: section_c_concordance
+    description: >
+      The 33 US lines of the table of USMCA Annex 4-B Section C that are no longer lines of the schedule, followed
+      to today's lines through the USITC change records stored in data/hts/change_records/: one row per step, from
+      a line a revision deleted (or redesignated) to a line it added. A line split in two has two rows of one step,
+      two lines merged into one have rows that share their to_line; a line renumbered twice (8473.10.40 in July
+      2016 and again in January 2017) has steps 1 and 2. record_entries quotes the record's entries word for word
+      (tests/test_section_c_concordance.py holds every quote to the stored text); from_words and to_words are the
+      lines' words in the editions before and after, which say where the goods went, and share says which goods
+      take a line when the old one split; to_holds_more names goods of the new line that were never the old line's
+      (its item then covers part of it only, as an "ex." line of Section C). stg_section_c_concordance walks the steps to today's lines; tariff_book.py
+      loads the same file into SQLite, so a good or material on today's line takes the item's rule.
+    config:
+      column_types: {section_c_line: varchar, step: integer, from_line: varchar, to_line: varchar, effective: date,
+                     source: varchar, record: varchar, record_entries: varchar, from_words: varchar,
+                     to_words: varchar, share: varchar, to_holds_more: varchar, note: varchar}
+    data_tests:
+      - unique_together: {arguments: {columns: [section_c_line, from_line, to_line]}}
+    columns:
+      - name: section_c_line
+        description: The US line as Section C prints it (1901.10.15).
+        data_tests: [not_null]
+      - name: record
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['2005_supplement_1', '2007_basic', '2017_basic', '2022_basic']
+      - name: record_entries
+        data_tests: [not_null]

@@ -8,7 +8,7 @@ from functools import cached_property, lru_cache
 from . import binding, history, programs
 from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
-from .paths import DATA, STACKING_RULES
+from .paths import DATA, SECTION_C_CONCORDANCE, STACKING_RULES
 from .sources import adcvd, census, comtrade, deposit_rates, fedreg, notes, usmca, wits
 
 US = "USA"
@@ -76,6 +76,8 @@ class Store:
         section_c = data / "usmca" / "annex_4b_section_c.txt"
         if section_c.exists():
             self.book.add_origin_items(usmca.parse_section_c(section_c.read_text(encoding="utf-8")))
+            if SECTION_C_CONCORDANCE.exists():
+                self.book.add_concordance(_csv(SECTION_C_CONCORDANCE))
         articles = data / "usmca" / "articles_4_11_4_12.txt"
         self.usmca_articles = articles.read_text(encoding="utf-8") if articles.exists() else ""
         trade = data / "comtrade" / "us_imports_hs6.csv"

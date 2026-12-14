@@ -33,6 +33,9 @@
                                            final results of the latest reviews and the order notices (slow)
     python scripts/refresh.py usmca        USMCA Annexes 4-A and 4-B (product-specific rules of origin, the table of
                                            Party-specific tariff items) and Articles 4.11-4.12, from the Chapter 4 PDF
+    python scripts/refresh.py hts_changes  the four USITC change records of the schedule (2005 Supplement 1, 2007,
+                                           2017 and 2022) the concordance of USMCA Section C's renumbered US lines
+                                           cites, as text (data/hts/change_records/)
     python scripts/refresh.py events       the event study of 12 and of 49 US industries; the raw French returns go
                                            to the ignored .cache/french only
     python scripts/refresh.py placebo      the same study on random days outside every event window, any such day,
@@ -72,8 +75,8 @@ from tariffatlas import countries, market_refresh, trade_refresh       # noqa: E
 from tariffatlas.customs import rates                                   # noqa: E402
 from tariffatlas.paths import CACHE, DATA, ROOT                          # noqa: E402
 from tariffatlas.tariff_book import company_key                           # noqa: E402
-from tariffatlas.sources import (adcvd, census, comtrade, deposit_rates, fedreg, french, hts, http, imf, list_notes,  # noqa: E402
-                                 notes, usmca, wits, worldbank)
+from tariffatlas.sources import (adcvd, census, comtrade, deposit_rates, fedreg, french, hts, hts_changes, http, imf,  # noqa: E402
+                                 list_notes, notes, usmca, wits, worldbank)
 from tariffatlas.store import US                                         # noqa: E402
 
 ATLAS = ROOT / "tariffatlas" / "web" / "static" / "vendor" / "countries-50m.json"
@@ -733,6 +736,25 @@ def refresh_history():
     print("  tableau: %s, %s" % (tableau_extract.EXTRACT.relative_to(ROOT),
                                  ", ".join("%s %d rows" % kv for kv in counts.items())))
 
+def refresh_hts_changes():
+    """The USITC change records the Section C concordance cites (hts_changes.RECORDS), each stored whole as the text
+    pypdf reads from its PDF. A record whose text has no entry of a line of chapters 1 to 97 is refused."""
+    folder = DATA.joinpath(*hts_changes.FOLDER)
+    folder.mkdir(parents=True, exist_ok=True)
+    files, entries = [], 0
+    for key, about in hts_changes.RECORDS.items():
+        text = hts_changes.pdf_text(hts_changes.fetch(key))
+        found = sum(1 for raw in text.splitlines() if hts_changes.ENTRY.match(raw.strip()))
+        if not found:
+            raise SystemExit("no entries read from %s; refusing to replace the stored file" % about["url"])
+        (folder / (key + ".txt")).write_text(text, encoding="utf-8")
+        files.append("data/hts/change_records/%s.txt" % key)
+        entries += found
+    record("hts_changes", source="USITC, change records of the Harmonized Tariff Schedule (2005 Supplement 1, 2007, "
+                                 "2017 Basic and 2022 editions)",
+           urls={key: about["url"] for key, about in hts_changes.RECORDS.items()}, files=files, records=entries,
+           licence="US government work")
+
 
 # Datasets whose refresh records the history afterwards. comtrade, notes and census have no snapshot, but the marts
 # scenario_list_coverage and usmca_claimed_share are built from them and kept with their date.
@@ -742,7 +764,7 @@ STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "census_units": refresh_census_units,
          "census_hts10": refresh_census_hts10, "comtrade_totals": refresh_comtrade_totals,
          "census_totals": refresh_census_totals, "trade_notes": refresh_trade_notes, "adcvd": refresh_adcvd,
-         "rates": refresh_deposit_rates, "usmca": refresh_usmca,
+         "rates": refresh_deposit_rates, "usmca": refresh_usmca, "hts_changes": refresh_hts_changes,
          "fedreg": refresh_fedreg, "fedreg_texts": refresh_fedreg_texts, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "placebo": refresh_placebo, "history": refresh_history, "tableau": refresh_history}
 

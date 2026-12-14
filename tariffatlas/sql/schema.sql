@@ -224,6 +224,56 @@ CREATE TABLE origin_item_line (
 );
 CREATE INDEX origin_item_line_party ON origin_item_line (party, line);
 
+-- The US lines of Section C no longer in the schedule, followed to today's lines through the USITC change records:
+-- one row per step of the dbt seed warehouse/seeds/section_c_concordance.csv (lines in digits here). A split has
+-- two rows of one step, a merge two rows with one to_line, a line renumbered twice steps 1 and 2.
+CREATE TABLE origin_item_concordance (
+    section_c_line  TEXT NOT NULL,          -- digits: 19011015
+    step            INTEGER NOT NULL,
+    from_line       TEXT NOT NULL,
+    to_line         TEXT NOT NULL,
+    effective       TEXT NOT NULL,          -- YYYY-MM-DD
+    source          TEXT NOT NULL,          -- the proclamation or law: PP 9549
+    record          TEXT NOT NULL,          -- the stored change record: 2017_basic
+    record_entries  TEXT NOT NULL,          -- its entries, quoted
+    from_words      TEXT NOT NULL,
+    to_words        TEXT NOT NULL,
+    share           TEXT NOT NULL,          -- which goods of the old line took this one, when it split
+    to_holds_more   TEXT NOT NULL,          -- what else the new line holds ('' for nothing)
+    note            TEXT NOT NULL
+);
+
+-- Each Section C line followed to the lines it ends on today, as stg_section_c_concordance does in dbt: the path in
+-- words, the steps' kinds, and whether today's line holds goods that were never the old line's (holds_more).
+CREATE VIEW origin_item_successor AS
+WITH RECURSIVE kinds AS (
+    SELECT c.*,
+           CASE WHEN (SELECT count(*) FROM origin_item_concordance o
+                      WHERE o.section_c_line = c.section_c_line AND o.step = c.step AND o.from_line = c.from_line) > 1
+                 AND (SELECT count(*) FROM origin_item_concordance o WHERE o.to_line = c.to_line) > 1 THEN 'split and merged'
+                WHEN (SELECT count(*) FROM origin_item_concordance o
+                      WHERE o.section_c_line = c.section_c_line AND o.step = c.step AND o.from_line = c.from_line) > 1 THEN 'split'
+                WHEN (SELECT count(*) FROM origin_item_concordance o WHERE o.to_line = c.to_line) > 1 THEN 'merged'
+                ELSE 'renumbered' END AS change
+    FROM origin_item_concordance c
+),
+walk (section_c_line, step, line, path, changes, share, holds_more, entries) AS (
+    SELECT section_c_line, step, to_line,
+           substr(from_line, 1, 4) || '.' || substr(from_line, 5, 2) || '.' || substr(from_line, 7, 2) || ' > ' || substr(to_line, 1, 4) || '.' || substr(to_line, 5, 2) || '.' || substr(to_line, 7, 2) || ' (' || source || ', ' || effective || ', ' || change || ')',
+           change, share, to_holds_more, record || ': ' || record_entries
+    FROM kinds WHERE step = 1 AND from_line = section_c_line
+    UNION ALL
+    SELECT w.section_c_line, k.step, k.to_line,
+           w.path || ' > ' || substr(k.to_line, 1, 4) || '.' || substr(k.to_line, 5, 2) || '.' || substr(k.to_line, 7, 2) || ' (' || k.source || ', ' || k.effective || ', ' || k.change || ')',
+           w.changes || ', ' || k.change, CASE WHEN k.share = '' THEN w.share ELSE k.share END, k.to_holds_more,
+           w.entries || ' || ' || k.record || ': ' || k.record_entries
+    FROM walk w JOIN kinds k ON k.section_c_line = w.section_c_line AND k.from_line = w.line AND k.step = w.step + 1
+)
+SELECT section_c_line, line AS today_line, step AS steps, path, changes, share, holds_more, entries
+FROM walk w
+WHERE NOT EXISTS (SELECT 1 FROM origin_item_concordance c
+                  WHERE c.section_c_line = w.section_c_line AND c.from_line = w.line AND c.step = w.step + 1);
+
 -- Annex 4-A: the non-originating materials de minimis (Article 4.12) cannot save, by the good they go into.
 -- Typed in from the annex (usmca_de_minimis.sql); each row quotes the subparagraph it comes from.
 -- An empty material range means any material; same_subheading = 1 limits the row to a material classified

@@ -208,12 +208,31 @@ class OriginRule:
 
 
 @dataclass(frozen=True)
+class Successor:
+    """A line of today's schedule a Section C line no longer in it ends on, through the USITC change records (the
+    seed warehouse/seeds/section_c_concordance.csv, walked by the view origin_item_successor)."""
+    section_c_line: str         # digits of the line Section C prints
+    line: str                   # digits of today's line
+    steps: int
+    path: str                   # '8473.10.40 > 8473.10.41 (PP 9466, 2016-07-01, renumbered) > 8473.40.41 (...)'
+    changes: str                # what each step did: renumbered, split, merged, split and merged
+    share: str                  # which goods of the old line took today's line, when it split
+    holds_more: str             # what else today's line holds: the item is then part of it only
+    entries: str                # the change records' entries, quoted, record by record
+
+    @property
+    def printed(self):
+        return "%s.%s.%s" % (self.line[:4], self.line[4:6], self.line[6:8])
+
+
+@dataclass(frozen=True)
 class ItemLine:
     """A US 8-digit line the table of Annex 4-B Section C gives a Party-specific tariff item."""
     line: str                   # digits
     printed: str
     partial: bool               # marked "ex.": only part of the line is the item
     in_schedule: bool           # still a line of the stored schedule (the table is in HS 2012)
+    today: tuple = ()           # [Successor] when it is not: the lines it was renumbered to
 
 
 @dataclass(frozen=True)
@@ -226,7 +245,9 @@ class PartyItem:
 
     @property
     def lines(self):
-        return frozenset(l.line for l in self.us_lines if l.line)
+        """The item's US lines as Section C prints them, and the lines of today those no longer in the schedule
+        were renumbered to: a material or good on either is on the item."""
+        return frozenset([l.line for l in self.us_lines if l.line] + [s.line for l in self.us_lines for s in l.today])
 
 
 class TariffBook:
@@ -437,21 +458,46 @@ class TariffBook:
                 [(i["code"], party, line["line"], line["printed"], int(line["partial"]))
                  for i in items for party in ("canada", "usa", "mexico") for line in i[party]])
 
+    def add_concordance(self, rows):
+        """rows of warehouse/seeds/section_c_concordance.csv: the steps from each Section C line no longer in the
+        schedule to today's lines."""
+        fields = ("section_c_line", "step", "from_line", "to_line", "effective", "source", "record", "record_entries",
+                  "from_words", "to_words", "share", "to_holds_more", "note")
+        lines = ("section_c_line", "from_line", "to_line")
+        with self.lock, self.connection:
+            self.connection.executemany(
+                "INSERT INTO origin_item_concordance VALUES (%s)" % ", ".join("?" * len(fields)),
+                [tuple(digits(r[f]) if f in lines else int(r[f]) if f == "step" else r[f] for f in fields)
+                 for r in rows])
+
     def origin_items(self, code="", item=""):
-        """[PartyItem] of the code's subheading, or the one item named (digits and letters, '732190aa')."""
+        """[PartyItem] of the code's subheading, or the one item named (digits and letters, '732190aa'); each US
+        line no longer in the schedule with the lines of today it was renumbered to."""
         out = {}
         for key, printed, description, line, line_printed, partial, in_schedule in self._rows(
                 "origin_items.sql", code=digits(code), item=item):
             entry = out.setdefault(key, PartyItem(key, printed, description, []))
-            entry.us_lines.append(ItemLine(line, line_printed, bool(partial), bool(in_schedule)))
+            today = () if in_schedule else tuple(self.successors(line))
+            entry.us_lines.append(ItemLine(line, line_printed, bool(partial), bool(in_schedule), today))
         return list(out.values())
+
+    def successors(self, line):
+        """[Successor] of one Section C line (digits): the lines of today it ends on; [] for a line still in the
+        schedule or one the concordance does not follow."""
+        return [Successor(*row) for row in self._rows("origin_item_successors.sql", line=digits(line))]
+
+    def renumbered_to(self, code):
+        """[(item, Successor)]: the Party-specific items whose Section C line was renumbered to the code's 8-digit
+        line of today, with the path that leads there (origin_item_paths.sql); [] for a code of 6 digits."""
+        return [(row[0], Successor(*row[1:])) for row in self._rows("origin_item_paths.sql", code=digits(code))]
 
     def origin_item_lines(self, item):
         """[(party, line, printed, partial)] of one item, Canada, then the United States, then Mexico."""
         return [row[1:] for row in self._rows("origin_item_lines.sql", item=item)]
 
     def origin_item_counts(self):
-        return dict(zip(("items", "us_lines", "us_lines_renumbered"), self._rows("origin_item_counts.sql")[0]))
+        return dict(zip(("items", "us_lines", "us_lines_renumbered", "us_lines_followed", "today_lines"),
+                        self._rows("origin_item_counts.sql")[0]))
 
     def de_minimis_exceptions(self, material, good):
         """[(letter, quote)] of Annex 4-A that keep de minimis from saving this material in this good."""
