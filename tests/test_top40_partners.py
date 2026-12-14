@@ -59,24 +59,26 @@ def test_the_report_covers_every_partner_in_import_order():
     # asks for, holds $6,702,042,016, more than the gap, and (34,008,174,624 + 6,702,042,016) / 40,339,687,760 = 1.0092.
     singapore = next(r for r in report if r["partner"] == "SGP")
     assert (singapore["codes"], singapore["comtrade_usd"], singapore["imf_usd"]) == ("1616", "34008174624", "40339687760")
-    assert singapore["share"] == "%.4f" % (34008174624 / 40339687760) == "0.8430"
-    assert (singapore["chapter99_usd"], singapore["chapter99_share_of_gap"], singapore["share_with_chapter99"],
-            singapore["flagged"]) == ("6702042016", "1.0000", "1.0092", "no")
+    assert singapore["share_cif"] == "%.4f" % (34008174624 / 40339687760) == "0.8430"
+    assert (singapore["chapter99_usd"], singapore["chapter99_share_of_gap"], singapore["share_with_chapter99_cif"],
+            singapore["flagged_cif"]) == ("6702042016", "1.0000", "1.0092", "no")
     # Hong Kong, by hand: 1,947 codes, $2,319,020,708 of $4,183,699,878, 0.5543: a gap of $1,864,679,170. Chapter 99
     # holds $1,938,919,354, so it explains all of it, and $4,257,940,062 / $4,183,699,878 = 1.0177: not flagged.
     hong_kong = next(r for r in report if r["partner"] == "HKG")
     assert (hong_kong["codes"], hong_kong["comtrade_usd"], hong_kong["imf_usd"]) == ("1947", "2319020708", "4183699878")
-    assert hong_kong["share"] == "%.4f" % (2319020708 / 4183699878) == "0.5543"
-    assert (hong_kong["chapter99_usd"], hong_kong["chapter99_share_of_gap"], hong_kong["share_with_chapter99"],
-            hong_kong["flagged"], hong_kong["note"]) == ("1938919354", "1.0000", "1.0177", "no",
+    assert hong_kong["share_cif"] == "%.4f" % (2319020708 / 4183699878) == "0.5543"
+    assert (hong_kong["chapter99_usd"], hong_kong["chapter99_share_of_gap"], hong_kong["share_with_chapter99_cif"],
+            hong_kong["flagged_cif"], hong_kong["note"]) == ("1938919354", "1.0000", "1.0177", "no",
                                                          "chapter 99 closes the gap the codes leave")
     # Chapter 99 clears 24 of the 40 partners flagged on their codes alone (the seven of the 40 largest among them).
     # Every partner still flagged is above the IMF total, none below: no partner's download is short.
-    flagged = [r for r in report if r["flagged"] == "yes"]
-    assert len(flagged) == 57 and all(float(r["share_with_chapter99"]) > 1.05 for r in flagged)
+    flagged = [r for r in report if r["flagged_cif"] == "yes"]
+    assert len(flagged) == 57 and all(float(r["share_with_chapter99_cif"]) > 1.05 for r in flagged)
     assert not {"IRL", "CHE", "GBR", "SGP", "NLD", "AUS", "CRI"} & {r["partner"] for r in flagged}
-    # Each says why, in dollars, from the dbt mart comtrade_imf_reconciliation (tests/test_comtrade_reconciliation.py).
-    assert all(r["reason"] and r["note"].endswith("unexplained remainder $0") for r in flagged)
+    # Each says why, from the dbt mart comtrade_imf_reconciliation (tests/test_comtrade_reconciliation.py). At FOB,
+    # like for like with the IMF's customs value, three partners are flagged, two of them below the IMF total.
+    assert all(r["reason_cif"] for r in flagged)
+    assert sorted(r["partner"] for r in report if r["flagged"] == "yes") == ["AUS", "SRB", "WSM"]
 
 
 @pytest.mark.parametrize("iso3", NEW)

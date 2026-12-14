@@ -18,8 +18,10 @@ scripts/refresh.py calls `record` after every refresh. The steps:
    not in data/history/ to data/powerbi/*.csv: the Tableau star schema, its list dimension tableau_lists, the
    monthly USMCA claims tableau_usmca_claims and the date table powerbi_dates.
 5. Every build writes the mart comtrade_imf_reconciliation to data/comtrade/comtrade_imf_reconciliation.csv,
-   which the coverage report of tariffatlas/trade_refresh.py reads for the reason of each flagged partner.
-   `reconcile` builds that mart alone, for the Airflow task of the same name.
+   which the coverage report of tariffatlas/trade_refresh.py reads for the reason of each flagged partner, and the
+   model int_valuation_basis (each partner's FOB-to-CIF ratio from Comtrade's totals) to
+   data/comtrade/valuation_basis.csv, which the report scales the codes to FOB by. `reconcile` builds those two
+   alone, for the Airflow task of the same name.
 
 The web app reads those CSV files with tariffatlas/history.py and needs neither dbt nor DuckDB.
 """
@@ -52,6 +54,8 @@ POWERBI_TABLES = {
 
 # The mart that steps from the IMF's figure to the Comtrade codes, its sort key and where it is written.
 RECONCILIATION = ("comtrade_imf_reconciliation", ["partner", "step"])
+# The model of each partner's FOB-to-CIF ratio, its sort key and its file name under data/comtrade/.
+VALUATION_BASIS = ("int_valuation_basis", ["partner", "year"], "valuation_basis.csv")
 
 
 def reconciliation_path(data_dir=DATA):
@@ -121,12 +125,8 @@ def build_models(selector, data_dir=DATA):
         return len(result.results)
 
 
-def export_reconciliation(database, data_dir=DATA):
-    """Write the mart comtrade_imf_reconciliation from the DuckDB file to data_dir/comtrade/, sorted by partner
-    and step; return its row count."""
+def _export(database, model, keys, path):
     import duckdb
-    model, keys = RECONCILIATION
-    path = reconciliation_path(data_dir)
     path.parent.mkdir(parents=True, exist_ok=True)
     with duckdb.connect(str(database)) as connection:
         connection.execute("copy (select * from main.%s order by %s) to '%s' (format csv, header true)"
@@ -134,14 +134,25 @@ def export_reconciliation(database, data_dir=DATA):
         return connection.execute("select count(*) from main.%s" % model).fetchone()[0]
 
 
+def export_reconciliation(database, data_dir=DATA):
+    """Write the mart comtrade_imf_reconciliation from the DuckDB file to data_dir/comtrade/, sorted by partner
+    and step, and int_valuation_basis beside it as valuation_basis.csv; return the mart's row count."""
+    model, keys, name = VALUATION_BASIS
+    _export(database, model, keys, Path(data_dir) / "comtrade" / name)
+    model, keys = RECONCILIATION
+    return _export(database, model, keys, reconciliation_path(data_dir))
+
+
 def reconcile(data_dir=DATA):
-    """Build comtrade_imf_reconciliation and everything upstream of it with its tests in a scratch DuckDB file,
-    and write it to data_dir/comtrade/comtrade_imf_reconciliation.csv; return {partners, rows}. A partner whose
+    """Build comtrade_imf_reconciliation and int_valuation_basis and everything upstream of them with their tests in
+    a scratch DuckDB file, and write them to data_dir/comtrade/comtrade_imf_reconciliation.csv and
+    valuation_basis.csv; return {partners, rows}. A partner whose
     bridges do not add up to its codes fails the build (the test reconciliation_bridges_sum_to_codes) and nothing
     is written. The Airflow task `reconcile` runs this once the codes, chapter 99 and the totals are stored."""
     with tempfile.TemporaryDirectory() as scratch:
         database = Path(scratch) / "reconcile.duckdb"
-        dbt("build", "--select", "+%s" % RECONCILIATION[0], "--indirect-selection", "cautious",
+        dbt("build", "--select", "+%s" % RECONCILIATION[0], "+%s" % VALUATION_BASIS[0],
+            "--indirect-selection", "cautious",
             data_dir=Path(data_dir).resolve(), history_dir=Path(scratch) / "history", database=database)
         rows = export_reconciliation(database, data_dir)
         return {"rows": rows, "partners": rows // 7}

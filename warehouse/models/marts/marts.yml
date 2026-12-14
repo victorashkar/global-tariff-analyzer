@@ -517,8 +517,9 @@ models:
       Why UN Comtrade's US imports from a partner differ from the IMF's: from the IMF figure to the partner's
       Comtrade codes in seven named bridges in whole dollars (partner attribution, revision vintage, valuation basis,
       HTS chapter 98, HTS 9999.95 low-value estimate, the rest of Comtrade's chapter 99, unexplained remainder),
-      with where each step starts and ends for a waterfall and the largest of bridges 1, 2, 3 and 7 marked as the
-      reason. Written to data/comtrade/comtrade_imf_reconciliation.csv by scripts/warehouse.py and read by the
+      with where each step starts and ends for a waterfall, the largest of bridges 1, 2, 3 and 7 marked as the
+      reason (is_reason) and the largest of bridges 1, 2 and 7 as the reason once the codes are at FOB
+      (is_reason_fob, valuation basis taken out by int_valuation_basis). Written to data/comtrade/comtrade_imf_reconciliation.csv by scripts/warehouse.py and read by the
       report of tariffatlas/trade_refresh.py.
     data_tests:
       - unique_together: {arguments: {columns: [partner, step]}}

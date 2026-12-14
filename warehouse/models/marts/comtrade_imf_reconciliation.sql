@@ -16,7 +16,9 @@
 --
 -- Bridges 4 to 6 add up to minus Comtrade's chapter 99, which is how the codes leave out goods the totals hold.
 -- The reason a partner's codes and chapter 99 differ from the IMF is the largest of bridges 1, 2, 3 and 7 in
--- absolute dollars (is_reason); the Airflow report task writes it into coverage_report.csv.
+-- absolute dollars (is_reason). Once the codes are scaled to FOB (int_valuation_basis), bridge 3 is gone, and the
+-- reason a partner still differs is the largest of bridges 1, 2 and 7 (is_reason_fob). The Airflow report task
+-- writes the reason at CIF and the reason at FOB into coverage_report.csv.
 with inputs as (
     select * from {{ ref('int_reconciliation_inputs') }}
 ),
@@ -43,7 +45,11 @@ ranked as (
         row_number() over (
             partition by b.partner
             order by case when b.step in (1, 2, 3, 7) then 0 else 1 end, abs(b.usd) desc, b.step
-        ) as place
+        ) as place,
+        row_number() over (
+            partition by b.partner
+            order by case when b.step in (1, 2, 7) then 0 else 1 end, abs(b.usd) desc, b.step
+        ) as place_fob
     from bridges as b
 )
 
@@ -72,6 +78,7 @@ select
     cast(i.chapter99_usd as bigint) as chapter99_usd,
     cast(i.codes_usd + i.chapter99_usd as bigint) as comtrade_usd,
     r.place = 1 as is_reason,
+    r.place_fob = 1 as is_reason_fob,
     case r.bridge
         when 'partner_attribution' then i.attributed_places
         when 'valuation_basis' then case when i.has_comtrade_total then null else 'no Comtrade total stored' end

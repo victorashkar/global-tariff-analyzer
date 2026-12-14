@@ -255,15 +255,15 @@ def test_the_coverage_report_sets_each_partners_codes_against_its_imf_total(tmp_
     trade_refresh._write(data / "comtrade" / "us_imports_hs6.csv", kept, trade_refresh.FIELDS)
 
     report = trade_refresh.coverage_report(data)
+
+    def row(**values):
+        return {**dict.fromkeys(trade_refresh.REPORT_FIELDS, ""), **values}
+    # No valuation_basis.csv in this folder: the FOB columns stay blank and `flagged` is the flag at CIF.
     assert [{k: str(v) for k, v in r.items()} for r in report] == rows(data / "comtrade" / "coverage_report.csv") == [
-        {"rank": "2", "partner": "CAN", "year": "2023", "codes": "4581", "comtrade_usd": "409556773847",
-         "imf_usd": "421096201172", "share": "0.9726", "chapter99_usd": "", "chapter99_share_of_gap": "",
-         "share_with_chapter99": "", "flagged": "no", "reason": "", "reason_usd": "", "unexplained_usd": "",
-         "note": "no chapter 99 figure; flagged on the codes alone"},
-        {"rank": "6", "partner": "DEU", "year": "2023", "codes": "4215", "comtrade_usd": "152742297716",
-         "imf_usd": "159720263738", "share": "0.9563", "chapter99_usd": "", "chapter99_share_of_gap": "",
-         "share_with_chapter99": "", "flagged": "no", "reason": "", "reason_usd": "", "unexplained_usd": "",
-         "note": "no chapter 99 figure; flagged on the codes alone"}]
+        row(rank="2", partner="CAN", year="2023", codes="4581", comtrade_usd="409556773847", imf_usd="421096201172",
+            share_cif="0.9726", flagged_cif="no", flagged="no", note="no chapter 99 figure; flagged on the codes alone"),
+        row(rank="6", partner="DEU", year="2023", codes="4215", comtrade_usd="152742297716", imf_usd="159720263738",
+            share_cif="0.9563", flagged_cif="no", flagged="no", note="no chapter 99 figure; flagged on the codes alone")]
     tighter = trade_refresh.coverage_report(data, tolerance=0.03)
     assert [(r["partner"], r["flagged"]) for r in tighter] == [("CAN", "no"), ("DEU", "yes")]
 
@@ -293,8 +293,10 @@ def test_chapter_99_explains_part_of_each_gap_and_only_the_rest_is_flagged(tmp_p
         "partner,partner_code,year,chapter99_usd,reason\nAAA,1,2023,120,\nBBB,2,2023,30,\nCCC,3,2023,5,\n"
         "DDD,4,2023,300,\n")
     report = {r["partner"]: r for r in trade_refresh.coverage_report(data)}
-    picked = {iso3: (r["share"], r["chapter99_usd"], r["chapter99_share_of_gap"], r["share_with_chapter99"],
-                     r["flagged"], r["note"]) for iso3, r in report.items()}
+    picked = {iso3: (r["share_cif"], r["chapter99_usd"], r["chapter99_share_of_gap"], r["share_with_chapter99_cif"],
+                     r["flagged"], r["note"].replace("no valuation basis stored; flagged at CIF: ", ""))
+              for iso3, r in report.items()}
+    assert all(r["flagged"] == r["flagged_cif"] and r["share_fob"] == "" for r in report.values())
     assert picked == {"AAA": ("0.8500", "120", "0.8000", "0.9700", "no",
                               "chapter 99 explains 80.0% of the gap; the 3.00% left is within 5%"),
                       "BBB": ("0.8800", "30", "0.2500", "0.9100", "yes",
@@ -360,7 +362,7 @@ def test_the_gap_arithmetic_of_australia_from_the_stored_files_by_hand():
         gap                      15,955,150,097 - 14,061,321,262 = 1,893,828,835
         codes alone              14,061,321,262 / 15,955,150,097 = 0.8813    11.9% short: flagged on codes alone
         chapter 99 of the gap     1,251,791,368 /  1,893,828,835 = 0.6610
-        codes + chapter 99       15,313,112,630 / 15,955,150,097 = 0.9598    4.0% short: within 5%, not flagged
+        codes + chapter 99       15,313,112,630 / 15,955,150,097 = 0.9598    4.0% short at CIF: within 5%
     """
     from tariffatlas.paths import DATA
     codes = [r for r in rows(DATA / "comtrade" / "us_imports_hs6.csv") if r["partner"] == "AUS" and r["year"] == "2023"]
@@ -373,6 +375,7 @@ def test_the_gap_arithmetic_of_australia_from_the_stored_files_by_hand():
     part, whole, flagged = trade_refresh.gap_explained(codes_usd, imf, unspecified)
     assert (round(part, 4), round(whole, 4), flagged) == (0.6610, 0.9598, False)
     report = next(r for r in rows(DATA / "comtrade" / "coverage_report.csv") if r["partner"] == "AUS")
-    assert (report["share"], report["chapter99_usd"], report["chapter99_share_of_gap"], report["share_with_chapter99"],
-            report["flagged"]) == ("0.8813", "1251791368", "0.6610", "0.9598", "no")
-    assert report["note"] == "chapter 99 explains 66.1% of the gap; the 4.02% left is within 5%"
+    assert (report["share_cif"], report["chapter99_usd"], report["chapter99_share_of_gap"],
+            report["share_with_chapter99_cif"], report["flagged_cif"]) == ("0.8813", "1251791368", "0.6610", "0.9598", "no")
+    # At FOB Australia is flagged (tests/test_valuation_basis.py works it through).
+    assert (report["share_with_chapter99_fob"], report["flagged"]) == ("0.9327", "yes")
