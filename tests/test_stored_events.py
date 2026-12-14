@@ -62,7 +62,7 @@ def test_placebo_file_holds_a_distribution_and_no_return_series(results, placebo
             "draw", "percentiles", "directions", "passed", "matched", "volatility_matched", "separate_windows"}
     assert set(placebo_results) == keys | {"pre_event"} and placebo_results["separate_windows"]
     pre = placebo_results["pre_event"]
-    assert set(pre) == keys | {"shared_days"} and not pre["separate_windows"]
+    assert set(pre) == keys | {"shared_days", "shifted"} and not pre["separate_windows"]
     assert pre["window"] == results["pre_event"]["window"]
     assert pre["draw"] == {d: len(b["used_days"]) for d, b in results["pre_event"]["directions"].items()}
     assert pre["shared_days"]["real"] == {d: b["overlap"]["shared_days"]
@@ -120,6 +120,31 @@ def test_volatility_design_is_stored_per_industry(results, placebo_results):
         for name, row in rows.items():
             assert row["real"] == placebo_results["directions"][direction][name]["real"]
             assert 0 <= row["p"] <= 1 and 0 <= row["p_t"] <= 1 and row["percentiles"] == sorted(row["percentiles"])
+
+
+@pytest.mark.parametrize("name", ["placebo.json", "placebo_49.json"])
+def test_shifted_design_of_the_pre_event_window_keeps_the_real_shared_days(name):
+    """Every offset moves all 27 real windows to days between 2016 and the last candidate day, all of them back in
+    time (the real actions fill 2025 and 2026), and each draw shares the 51 and 18 days the real windows share."""
+    stored = json.loads((DATA / "markets" / name).read_text())
+    study = json.loads((DATA / "markets" / name.replace("placebo", "event_study")).read_text())
+    pre, block = stored["pre_event"], stored["pre_event"]["shifted"]
+    assert set(block) == {"design", "offsets_allowed", "offset_range", "offsets_drawn", "shared_days_every_draw",
+                          "offsets_checked_sql_and_numpy", "directions", "passed"}
+    real = {d: b["overlap"]["shared_days"] for d, b in study["pre_event"]["directions"].items()}
+    assert real == {"raise": 51, "ease": 18}
+    assert block["shared_days_every_draw"] == real and pre["shared_days"]["shifted"] == {d: float(n) for d, n in real.items()}
+    assert block["offsets_checked_sql_and_numpy"] == block["offsets_allowed"] == 1892
+    assert block["offset_range"] == [-2284, -393] and block["offsets_drawn"] <= block["offsets_allowed"]
+    assert sum(block["passed"]["runs_by_count"].values()) == pre["runs"] == 2000
+    assert block["passed"]["real"] == pre["passed"]["real"]
+    for direction, rows in block["directions"].items():
+        assert set(rows) == set(pre["directions"][direction])
+        for name_, row in rows.items():
+            assert row["real"] == pre["directions"][direction][name_]["real"]
+            assert 0 <= row["p"] <= 1 and 0 <= row["p_t"] <= 1 and row["percentiles"] == sorted(row["percentiles"])
+    # Keeping the shared days, more runs pass 5% by the t test than with windows drawn one by one.
+    assert block["passed"]["mean"] > pre["passed"]["mean"]
 
 
 def test_a_refresh_on_the_cached_returns_gives_the_stored_file(placebo_results):

@@ -4,11 +4,12 @@
     run_events     data/markets/event_study.json (12 industries) and event_study_49.json from the cached returns;
                    each stops if the SQL query and numpy count shared days differently
     run_design     one placebo design (any day, matched to the market move, matched to each industry's own
-                   volatility) for both windows of both sets, kept in the cache as a part
+                   volatility) for both windows of both sets, or the fourth (the real set of pre-event windows
+                   shifted together by one offset) for the pre-event window of both sets, kept in the cache as a part
     check          shared days of every stored window of both sets counted again by sql/shared_event_days.sql and
                    by numpy; only when they agree are placebo.json and placebo_49.json written from the parts
 
-airflow/dags/refresh_markets.py runs them as tasks (the three designs in parallel); `python scripts/refresh.py
+airflow/dags/refresh_markets.py runs them as tasks (the four designs in parallel); `python scripts/refresh.py
 events placebo` runs the same steps in order without Airflow. The steps know nothing of a scheduler: they take
 the data folder and the cache folder, and write only there.
 
@@ -25,8 +26,9 @@ from . import events, placebo
 from .sources import french, http
 
 SIZES = tuple(french.SETS)
-# The placebo designs, run apart (the Airflow DAG runs them as parallel tasks).
-DESIGNS = placebo.DESIGN_KEYS
+# The placebo designs, run apart (the Airflow DAG runs them as parallel tasks). The last, the shifted set of
+# windows, is run on the pre-event window only.
+DESIGNS = placebo.PRE_EVENT_KEYS
 LICENCE = "Returns copyright E. F. Fama and K. R. French; only computed results are stored"
 
 
@@ -140,11 +142,14 @@ def placebo_inputs(returns, data, study):
 
 
 def compute_design(returns, data, study, key, runs=placebo.RUNS, seed=placebo.SEED):
-    """One placebo design for both windows of one set: {"signing": part, "pre": part}, each part holding the
-    design's block, the days its runs shared, the candidate days and the days drawn per direction."""
+    """One placebo design for the windows it applies to of one set: {"signing": part, "pre": part} (the shifted design
+    only "pre"), each part holding the design's block, the days its runs shared, the candidate days and the days
+    drawn per direction."""
     returns, blocked, taken, pre = placebo_inputs(returns, data, study)
     out = {}
     for name, market, blocked_days, separate in (("signing", study, None, True), ("pre", pre, taken, False)):
+        if key not in placebo.keys_for(separate):
+            continue
         prepared = placebo.prepare(*returns, market, blocked, blocked_days)
         found = placebo.run_design(key, *returns, market, prepared, runs, seed, separate)
         out[name] = dict(found, pool_days=[int(d) for d in returns[0][prepared["pool"]]], sizes=prepared["sizes"])
@@ -152,18 +157,20 @@ def compute_design(returns, data, study, key, runs=placebo.RUNS, seed=placebo.SE
 
 
 def assemble(study, parts, runs=placebo.RUNS, seed=placebo.SEED):
-    """The stored placebo file of one set from its three design parts (key -> compute_design result)."""
+    """The stored placebo file of one set from its design parts (key -> compute_design result)."""
     pre = dict(study["pre_event"], data_through=study["data_through"])
     out = {}
     for name, market, separate in (("signing", study, True), ("pre", pre, False)):
         first = parts[DESIGNS[0]][name]
         out[name] = placebo.assemble(market, first["pool_days"], first["sizes"],
-                                     {key: parts[key][name] for key in DESIGNS}, runs, seed, separate)
+                                     {key: parts[key][name] for key in placebo.keys_for(separate)}, runs, seed,
+                                     separate)
     return dict(out["signing"], pre_event=out["pre"])
 
 
 def compute_placebo(returns, data, runs=placebo.RUNS, seed=placebo.SEED):
-    """The three placebo designs on one set's returns, both windows, against the set's stored study."""
+    """The four placebo designs on one set's returns (the fourth on the pre-event window only), against the set's
+    stored study."""
     study = read_json(study_file(data, len(returns[1])))
     return assemble(study, {key: compute_design(returns, data, study, key, runs, seed) for key in DESIGNS}, runs, seed)
 
@@ -214,14 +221,14 @@ def run_events(data, cache, today=None):
 
 def run_design(data, cache, key, runs=placebo.RUNS, seed=placebo.SEED):
     """One placebo design for both sets, each kept in the cache (parts/) for `check`. Returns {set: real averages
-    below 5% by the t test, signing window}."""
+    below 5% by the t test, in the first window the design runs on}."""
     found = cached_returns(cache)
     out = {}
     for size, returns in found.items():
         study = read_json(study_file(data, size))
         part = compute_design(returns, data, study, key, runs, seed)
         write_json(part_file(cache, size, key), part)
-        out[str(size)] = part["signing"]["block"]["passed"]["real"]
+        out[str(size)] = (part.get("signing") or part["pre"])["block"]["passed"]["real"]
     return out
 
 
@@ -237,7 +244,7 @@ def check_shared_days(data, sizes=SIZES):
 
 def check(data, cache, runs=placebo.RUNS, seed=placebo.SEED, today=None):
     """Check shared days in SQL and numpy over both sets' stored windows, then write each set's placebo file from
-    the three parts. Nothing is written if the counts disagree or a part is missing."""
+    the four parts. Nothing is written if the counts disagree or a part is missing."""
     counted = check_shared_days(data)
     files = {}
     for size in SIZES:

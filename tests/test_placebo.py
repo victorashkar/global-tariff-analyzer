@@ -395,3 +395,145 @@ def test_how_it_works_volatility_example_by_hand():
     rng = np.random.default_rng(1)
     drawn = {int(placebo.draw_matched(rng, bins, [2], pool)[0]) for _ in range(400)}
     assert drawn == {2, 3} and set(cars[sorted(drawn)]) == {2.4, -2.2}       # only days C and D
+
+
+# The fourth design: the whole set of real windows moved by one offset.
+
+def three_event_toy():
+    """Trading days 0 to 22 (dates 100 to 122) and a two-day window (-2, -1). Three real events at positions 10, 11
+    and 14 have windows {8, 9}, {9, 10} and {12, 13}: the first two share day 9, so the real set shares 1 day.
+    A candidate window touches none of days 8 to 13 and lies inside the data: positions 2 to 8 (windows up to
+    {6, 7}) and 16 to 22 (windows from {14, 15}). One industry's abnormal return on each candidate day:
+        position  2    3    4    5    6    7    8   |  16   17   18   19   20   21   22
+        CAR      0.1 -0.3  0.4  0.0  0.2  0.2  0.2  | 0.6  0.5 -0.5  0.3  0.1  0.9  1.7"""
+    dates = 100 + np.arange(23)
+    pool = np.array([2, 3, 4, 5, 6, 7, 8, 16, 17, 18, 19, 20, 21, 22])
+    cars = np.array([[0.1, -0.3, 0.4, 0.0, 0.2, 0.2, 0.2, 0.6, 0.5, -0.5, 0.3, 0.1, 0.9, 1.7]])
+    market = {"directions": {"raise": {"used_days": [110, 111, 114],
+                                       "industries": {"X": {"mean_car": 0.45, "t": 2.0, "events": 3}}}}}
+    return dates, pool, cars, market, (-2, -1)
+
+
+def test_three_event_toy_offsets_and_averages_by_hand():
+    """Allowed offsets k need 10 + k, 11 + k and 14 + k all candidates. Moving back: 14 + k <= 8 and 10 + k >= 2,
+    so k = -8, -7 or -6. Moving on: 10 + k >= 16 and 14 + k <= 22, so k = 6, 7 or 8. No k puts the set astride the
+    real windows (10 + k <= 8 and 14 + k >= 16 at once is impossible). Six offsets.
+    Under k = 7 the windows start at 17, 18 and 21: average (0.5 - 0.5 + 0.9) / 3 = 0.3, and the windows {15, 16}
+    and {16, 17} still share one day. The six averages:
+        k = -8: (0.1 - 0.3 + 0.2) / 3 = 0.0    k = 6: (0.6 + 0.5 + 0.1) / 3 = 0.4
+        k = -7: (-0.3 + 0.4 + 0.2) / 3 = 0.1   k = 7: (0.5 - 0.5 + 0.9) / 3 = 0.3
+        k = -6: (0.4 + 0.0 + 0.2) / 3 = 0.2    k = 8: (-0.5 + 0.3 + 1.7) / 3 = 0.5
+    A real average of 0.45 has one of six (0.5) at or above it: p = 2 x 1/6 = 1/3."""
+    dates, pool, cars, market, window = three_event_toy()
+    real = placebo.real_positions(dates, market)
+    assert list(real) == [10, 11, 14]
+    offsets = placebo.allowed_offsets(real, pool)
+    assert list(offsets) == [-8, -7, -6, 6, 7, 8]
+    positions = np.searchsorted(pool, real + 7)
+    assert list(pool[positions]) == [17, 18, 21]
+    assert placebo.averages(cars[:, positions])[0][0] == pytest.approx(0.3)
+    moved = placebo.shifted_windows(dates, real, {"raise": 3}, 7, window)["raise"]
+    assert moved == [[115, 116], [116, 117], [119, 120]] and events.overlap(moved)["shared_days"] == 1
+    by_hand = {-8: 0.0, -7: 0.1, -6: 0.2, 6: 0.4, 7: 0.3, 8: 0.5}
+    for k, mean in by_hand.items():
+        assert cars[0, np.searchsorted(pool, real + k)].mean() == pytest.approx(mean)
+    assert placebo.empirical_p(0.45, list(by_hand.values())) == pytest.approx(1 / 3)
+
+    # Drawn at random: only the six offsets come up, each about a sixth of the time, and each run's average is its
+    # offset's; the numpy and SQL counts agree and every draw shares the real day.
+    simulated = placebo.simulate_shifted(dates, market, cars, pool, {"raise": 3}, runs=6000, seed=2, window=window)
+    assert simulated["check"] == {"real": {"raise": 1}, "offsets_checked": 6}
+    counts = {k: int((simulated["drawn"] == k).sum()) for k in by_hand}
+    assert sum(counts.values()) == 6000 and all(abs(n / 6000 - 1 / 6) < 0.02 for n in counts.values())
+    for k, mean in zip(simulated["drawn"], simulated["means"]["raise"][:, 0]):
+        assert mean == pytest.approx(by_hand[int(k)])
+    assert placebo.empirical_p(0.45, simulated["means"]["raise"][:, 0]) == pytest.approx(1 / 3, abs=0.03)
+    assert placebo.shared_in_runs(simulated["draws"], pool, {"raise": 3}, window) == {"raise": 1.0}
+
+
+def bunched_example(seed):
+    """Real events that bunch as tariff actions did (some a day or two apart), in two directions, and a pool of
+    every position whose ten-day window touches no real window, from a long run of trading days."""
+    rng = np.random.default_rng(seed)
+    dates = 100 + np.arange(900)
+    raise_days = np.sort(rng.choice(np.arange(700, 800), size=8, replace=False))
+    ease_days = np.sort(rng.choice(np.arange(720, 790), size=4, replace=False))
+    window = events.PRE_WINDOW
+    taken = {int(i) + d for i in np.concatenate([raise_days, ease_days]) for d in range(window[0], window[1] + 1)}
+    pool = np.array([i for i in range(140, 900) if not taken & set(range(i + window[0], i + window[1] + 1))])
+    market = {"directions": {"raise": {"used_days": [int(dates[i]) for i in raise_days]},
+                             "ease": {"used_days": [int(dates[i]) for i in ease_days]}}}
+    return dates, pool, market, window, {"raise": 8, "ease": 4}
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_every_shifted_draw_shares_the_real_sets_days_and_touches_no_real_window(seed):
+    dates, pool, market, window, sizes = bunched_example(seed)
+    real = placebo.real_positions(dates, market)
+    table = np.random.default_rng(seed).normal(size=(2, len(pool)))
+    simulated = placebo.simulate_shifted(dates, market, table, pool, sizes, runs=300, seed=seed, window=window)
+    real_windows = placebo.shifted_windows(dates, real, sizes, 0, window)
+    shared = {d: events.overlap(w)["shared_days"] for d, w in real_windows.items()}
+    assert shared["raise"] > 0                                    # the example does bunch
+    real_days = {day for w in real_windows.values() for one in w for day in one}
+    for picked, k in zip(simulated["draws"], simulated["drawn"]):
+        # One draw at a time, its windows share exactly the real days in each direction.
+        assert placebo.shared_in_runs([picked], pool, sizes, window) == {d: float(n) for d, n in shared.items()}
+        assert list(pool[picked]) == list(real + k)
+        moved = placebo.shifted_windows(dates, real, sizes, int(k), window)
+        assert real_days.isdisjoint({day for w in moved.values() for one in w for day in one})
+    assert set(simulated["drawn"]) <= set(simulated["offsets"]) and 0 not in simulated["offsets"]
+
+
+def test_shifted_draws_stop_when_the_sql_query_and_numpy_disagree(monkeypatch):
+    dates, pool, cars, market, window = three_event_toy()
+    real = events.overlap_sql
+    monkeypatch.setattr(events, "overlap_sql", lambda rows: {k: dict(v, shared_days=v["shared_days"] + 1)
+                                                             for k, v in real(rows).items()})
+    with pytest.raises(ValueError, match="SQL query and numpy disagree"):
+        placebo.simulate_shifted(dates, market, cars, pool, {"raise": 3}, runs=10, window=window)
+
+
+def test_a_moved_set_sharing_other_days_than_the_real_one_is_refused(monkeypatch):
+    """Moved together, a set always shares the real days. If the windows of an offset came apart (here spread three
+    days from one another), numpy and SQL would agree on 0 shared days, and the check stops on 0 against 1."""
+    dates, pool, cars, market, window = three_event_toy()
+    real = placebo.real_positions(dates, market)
+    whole = placebo.shifted_windows
+
+    def apart(dates, real, sizes, offset, window):
+        return whole(dates, real, sizes, offset, window) if offset == 0 else \
+            {"raise": [events.window_days(dates, 2 + 3 * e, window) for e in range(3)]}
+
+    monkeypatch.setattr(placebo, "shifted_windows", apart)
+    with pytest.raises(ValueError, match="share 0 days, the real ones 1"):
+        placebo.check_shifted_shared(dates, real, {"raise": 3}, [-8], window)
+
+
+def test_the_shifted_design_runs_only_where_windows_may_share_days():
+    dates, series, market, study, event_dates = synthetic_study()
+    prepared = placebo.prepare(dates, series, market, study, event_dates)
+    with pytest.raises(ValueError, match="pre-event window"):
+        placebo.run_design(placebo.SHIFTED, dates, series, market, study, prepared, runs=10)
+    assert placebo.keys_for(True) == placebo.DESIGN_KEYS and placebo.keys_for(False)[-1] == placebo.SHIFTED
+    assert "shifted" not in placebo.run(dates, series, market, study, event_dates, runs=20)
+
+
+def test_a_pre_event_run_on_bunched_synthetic_events_stores_the_shifted_design():
+    """Synthetic returns, twelve events placed in pairs a few days apart and studied over the pre-event window
+    with every event kept: the shifted design's runs share exactly the real days, unlike the any-day draws."""
+    dates, series, market, _ = make(seed=11, days=1500)
+    indices = [600, 603, 640, 642, 700, 705, 900, 902, 1000, 1004, 1200, 1203]
+    event_dates = [iso(dates[i]) for i in indices]
+    pre = {"data_through": int(dates[-1]), "window": list(events.PRE_WINDOW),
+           "directions": {"raise": events.study(dates, series, market, event_dates, events.PRE_WINDOW, True)}}
+    taken = sorted({i + d for i in indices for d in range(events.PRE_WINDOW[0], events.WINDOW[1] + 1)})
+    out = placebo.run(dates, series, market, pre, event_dates, runs=200, blocked_days=taken, separate=False)
+    real = pre["directions"]["raise"]["overlap"]["shared_days"]
+    # Ten-day windows k days apart share 10 - k: pairs 3, 2, 5, 2, 4 and 3 days apart, 7 + 8 + 5 + 8 + 6 + 7.
+    assert real == 41
+    assert out["shifted"]["shared_days_every_draw"] == {"raise": real}
+    assert out["shared_days"]["shifted"] == {"raise": float(real)}
+    assert out["shared_days"]["placebo"]["raise"] < real
+    assert out["shifted"]["offsets_checked_sql_and_numpy"] == out["shifted"]["offsets_allowed"]
+    assert sum(out["shifted"]["passed"]["runs_by_count"].values()) == 200
