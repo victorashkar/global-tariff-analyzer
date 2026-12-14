@@ -3,7 +3,8 @@
 # read that list and add the AVE columns to ordinary_rates.csv), then the same from each 8-digit subheading's
 # unit value in Census's 10-digit quantities (which also reads <base_path>/census/imports_hts10_units.csv and adds
 # four more columns; it runs last because it rewrites ordinary_rates.csv after unit_values). Each task is a plain Python file of spark/jobs/ that calls the same run()
-# the local jobs use, with --base pointing at the volume and --partners from the job parameter `partners`: the
+# the local jobs use, with --base pointing at the volume (whose comtrade/totals.csv gives the ordinary rates and the
+# AVEs each partner's FOB-to-CIF ratio; a partner missing from it keeps its AVEs at CIF) and --partners from the job parameter `partners`: the
 # same comma list of ISO codes as the Airflow DAG's TRADE_PARTNERS (GBR,FRA,ITA), empty for every partner file.
 #
 # The fifth, list_sets, splits every set of live product lists that name a good in common into its exclusive parts

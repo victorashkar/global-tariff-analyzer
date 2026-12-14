@@ -121,3 +121,23 @@ def test_the_dbt_model_gives_the_ratio_of_the_python_reader(tmp_path):
                                                                           rel=1e-12)
     assert (data / "comtrade" / "valuation_basis.csv").read_text() == (
         DATA / "comtrade" / "valuation_basis.csv").read_text()
+
+
+def test_ordinary_rates_csv_and_the_country_page_show_the_basis(browser, store):
+    """Every row of ordinary_rates.csv carries the ratio its AVEs were scaled by; Fiji's page says FOB, gives 0.7227
+    and freight at 38.4% of the customs value, and shows each AVE by code at CIF beside the one at FOB."""
+    rates = rows(DATA / "comtrade" / "ordinary_rates.csv")
+    basis = trade_refresh.valuation_basis(DATA)
+    assert all(abs(float(r["fob_to_cif"]) - basis[r["partner"]]["fob_to_cif"]) < 1e-6 for r in rates)
+    assert store.ordinary_rates("FJI")["Food Products"]["fob_to_cif"] == pytest.approx(0.72273, abs=1e-6)
+    html = browser.text("/country/FJI")
+    assert "Valuation basis of the AVEs: FOB (customs value)" in html
+    assert "<strong>0.7227</strong>" in html and "freight and insurance are 38.4% of the customs value" in html
+    assert "AVE from the 6-digit code at CIF" in html
+    water = next(o for o in store.non_ad_valorem_lines("FJI") if o["subheading"] == "2201.10.00")
+    assert (round(water["ave"], 4), round(water["ave_cif"], 4)) == (0.3855, 0.2786)
+    exported = browser.text("/export/ordinary/FJI.csv").splitlines()
+    header = exported[0].split(",")
+    first = next(csv.reader([exported[1]]))
+    assert first[header.index("ave_valuation_basis")] == "FOB"
+    assert round(float(first[header.index("fob_to_cif")]), 4) == 0.7227

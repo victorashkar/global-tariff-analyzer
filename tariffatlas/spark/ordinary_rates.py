@@ -22,6 +22,12 @@ point per group:
 
     simple average    = (sum of the ad valorem rates) / (number of ad valorem subheadings)
     weighted average  = sum(trade x rate) / sum(trade), over the same subheadings
+
+Every Comtrade value is CIF (freight and insurance to the US port included); US duty is charged on the customs
+value, roughly FOB. The averages above do not change with the basis, since each partner's trade would be scaled by
+one ratio, but an AVE does: unit_values.py divides by unit values at FOB. This job writes the ratio it uses,
+fob_to_cif (the partner's FOB / CIF over all goods in comtrade/totals.csv, the dbt model int_valuation_basis), on
+every row; blank for a partner with no total, whose AVEs then stay at CIF.
 """
 import csv
 import sys
@@ -32,13 +38,13 @@ from . import arguments, comtrade_folder
 RATES_OUT = DATA / "comtrade" / "ordinary_rates.csv"
 OTHER_OUT = DATA / "comtrade" / "non_ad_valorem.csv"
 FIELDS = ("partner", "year", "product_group", "imports_usd", "ad_valorem_usd", "other_usd", "unmatched_usd",
-          "ad_valorem_lines", "other_lines", "simple_average", "weighted_average",
+          "ad_valorem_lines", "other_lines", "simple_average", "weighted_average", "fob_to_cif",
           "ave_usd", "ave_lines", "simple_average_with_ave", "weighted_average_with_ave",
           "ave_hts8_usd", "ave_hts8_lines", "simple_average_with_ave_hts8", "weighted_average_with_ave_hts8",
           "covered_share_with_ave", "covered_share_with_ave_hts8", "scenario_basis")
 SCHEMA = ("partner string, year int, product_group string, imports_usd double, ad_valorem_usd double, "
           "other_usd double, unmatched_usd double, ad_valorem_lines int, other_lines int, simple_average double, "
-          "weighted_average double, ave_usd double, ave_lines int, simple_average_with_ave double, "
+          "weighted_average double, fob_to_cif double, ave_usd double, ave_lines int, simple_average_with_ave double, "
           "weighted_average_with_ave double, ave_hts8_usd double, ave_hts8_lines int, "
           "simple_average_with_ave_hts8 double, weighted_average_with_ave_hts8 double, "
           "covered_share_with_ave double, covered_share_with_ave_hts8 double, scenario_basis string")
@@ -77,9 +83,22 @@ def subheading_trade(trade, lines, groups):
                     "value_usd"))
 
 
-def ordinary_rates(trade, lines, groups):
+def basis_frame(spark, path):
+    """DataFrame partner, year, fob_to_cif from comtrade/totals.csv (Comtrade's totals over all goods at CIF and at
+    FOB): FOB / CIF, the rule of the dbt model int_valuation_basis. An empty frame when the file is missing."""
+    from pyspark.sql import functions as F
+    schema = "partner string, partner_code int, year int, cif_usd double, fob_usd double"
+    if not path.exists():
+        return spark.createDataFrame([], "partner string, year int, fob_to_cif double")
+    totals = spark.read.csv(str(path), header=True, schema=schema)
+    return (totals.where((F.col("cif_usd") > 0) & (F.col("fob_usd") > 0))
+            .select("partner", "year", (F.col("fob_usd") / F.col("cif_usd")).alias("fob_to_cif")))
+
+
+def ordinary_rates(trade, lines, groups, basis=None):
     """(averages, non_ad_valorem) DataFrames: one row of FIELDS per partner and product group with trade, and one
-    row of OTHER_FIELDS per subheading whose rate is not ad valorem, largest trade first within each group."""
+    row of OTHER_FIELDS per subheading whose rate is not ad valorem, largest trade first within each group.
+    basis (partner, year, fob_to_cif; basis_frame) fills fob_to_cif; None leaves it blank."""
     from pyspark.sql import functions as F
 
     rows = subheading_trade(trade, lines, groups).cache()
@@ -101,7 +120,12 @@ def ordinary_rates(trade, lines, groups):
             ("simple_average_with_ave_hts8", "double"), ("weighted_average_with_ave_hts8", "double"),
             ("covered_share_with_ave", "double"), ("covered_share_with_ave_hts8", "double"),
             ("scenario_basis", "string"))])
-        .orderBy("partner", "first_chapter").select(*FIELDS))
+        .orderBy("partner", "first_chapter"))
+    if basis is None:
+        averages = averages.withColumn("fob_to_cif", F.lit(None).cast("double"))
+    else:
+        averages = averages.join(F.broadcast(basis), ["partner", "year"], "left")
+    averages = averages.orderBy("partner", "first_chapter").select(*FIELDS)
     listed = (rows.where(other)
               .select("partner", "year", "product_group", "first_chapter", F.col("sub8").alias("subheading"),
                       F.col("rate_text").alias("rate"), F.col("value_usd").alias("trade_usd"))
@@ -110,12 +134,13 @@ def ordinary_rates(trade, lines, groups):
     return averages, listed
 
 
-def inputs(spark, store, trade):
-    """(trade, lines, groups) DataFrames; trade is the one covered_shares.inputs read from the partner files."""
+def inputs(spark, store, trade, base=DATA):
+    """(trade, lines, groups, basis) DataFrames; trade is the one covered_shares.inputs read from the partner files,
+    basis the FOB-to-CIF ratios of base/comtrade/totals.csv."""
     lines = spark.createDataFrame(store.book.rate_lines(), "code string, general string")
     groups = spark.createDataFrame(store.book.wits_groups(),
                                    "first_chapter string, last_chapter string, product_group string")
-    return trade, lines, groups
+    return trade, lines, groups, basis_frame(spark, comtrade_folder(base) / "totals.csv")
 
 
 def _number(value, pattern):
@@ -135,7 +160,7 @@ def write(averages, listed, rates_path=RATES_OUT, other_path=OTHER_OUT):
             out.writerow([r.partner, r.year, r.product_group, "%.2f" % r.imports_usd, "%.2f" % r.ad_valorem_usd,
                           "%.2f" % r.other_usd, "%.2f" % r.unmatched_usd, r.ad_valorem_lines, r.other_lines,
                           _number(r.simple_average, "%.6f"), _number(r.weighted_average, "%.6f"),
-                          _number(r.ave_usd, "%.2f"), _number(r.ave_lines, "%d"),
+                          _number(r.fob_to_cif, "%.6f"), _number(r.ave_usd, "%.2f"), _number(r.ave_lines, "%d"),
                           _number(r.simple_average_with_ave, "%.6f"), _number(r.weighted_average_with_ave, "%.6f"),
                           _number(r.ave_hts8_usd, "%.2f"), _number(r.ave_hts8_lines, "%d"),
                           _number(r.simple_average_with_ave_hts8, "%.6f"),
@@ -159,7 +184,7 @@ def run(spark, store, base, partners=None):
     from .covered_shares import read_trade
     folder = comtrade_folder(base)
     trade = read_trade(spark, folder / "partners", partners).select("partner", "year", "hs6", "value_usd")
-    averages, listed = ordinary_rates(*inputs(spark, store, trade))
+    averages, listed = ordinary_rates(*inputs(spark, store, trade, base))
     averages, listed = averages.collect(), listed.collect()
     write(averages, listed, folder / "ordinary_rates.csv", folder / "non_ad_valorem.csv")
     return "%d rows of ordinary rates written to %s, and %d subheadings without an ad valorem rate to %s" % (

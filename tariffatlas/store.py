@@ -19,7 +19,7 @@ BOUND_FIELDS = ("bound_simple", "bound_lines_share", "mfn_simple")
 ORDINARY_FIELDS = ("imports_usd", "ad_valorem_usd", "other_usd", "unmatched_usd", "simple_average", "weighted_average",
                    "ave_usd", "simple_average_with_ave", "weighted_average_with_ave", "ave_hts8_usd",
                    "simple_average_with_ave_hts8", "weighted_average_with_ave_hts8", "covered_share_with_ave",
-                   "covered_share_with_ave_hts8")
+                   "covered_share_with_ave_hts8", "fob_to_cif")
 COVERED_FIELDS = ("imports_usd", "listed_usd", "conditional_usd", "covered_share", "covered_share_if_conditions_met")
 
 
@@ -83,6 +83,8 @@ class Store:
         trade = data / "comtrade" / "us_imports_hs6.csv"
         rows = [dict(r, year=int(r["year"]), value_usd=float(r["value_usd"])) for r in _csv(trade)] if trade.exists() else []
         self.book.add_trade(rows)
+        totals = data / "comtrade" / "totals.csv"
+        self.book.add_valuation_basis(_csv(totals) if totals.exists() else [])
         lines = data / "census" / "imports_hts10_units.csv"
         self.book.add_census_lines(_csv(lines) if lines.exists() else [])
         self.covered = defaultdict(dict)
@@ -119,6 +121,7 @@ class Store:
             self.non_ad_valorem[row["partner"]].append(dict(
                 row, year=int(row["year"]), trade_usd=float(row["trade_usd"]), ave=_number(value.get("ave")),
                 unit_value_usd=_number(value.get("unit_value_usd")), unit=value.get("unit") or "",
+                ave_cif=_number(value.get("ave_cif")), unit_value_cif_usd=_number(value.get("unit_value_cif_usd")),
                 spread=value.get("spread") == "yes", reason=value.get("reason", "no unit value computed yet"),
                 ave_hts8=_number(value8.get("ave")), unit_value_hts8_usd=_number(value8.get("unit_value_usd")),
                 unit_hts8=value8.get("unit") or "", census_units=value8.get("census_units") or "",
@@ -600,16 +603,19 @@ class Store:
         """{product group: {year, imports_usd, ad_valorem_usd, other_usd, unmatched_usd, ad_valorem_lines,
         other_lines, simple_average, weighted_average, ave_usd, ave_lines, simple_average_with_ave,
         weighted_average_with_ave, ave_hts8_usd, ave_hts8_lines, simple_average_with_ave_hts8,
-        weighted_average_with_ave_hts8, covered_share_with_ave, covered_share_with_ave_hts8, scenario_basis}} of the
+        weighted_average_with_ave_hts8, covered_share_with_ave, covered_share_with_ave_hts8, scenario_basis,
+        fob_to_cif}} of the
         ordinary US rate (percent) on US imports from this partner, from its
         trade by code, as tariffatlas/spark/ordinary_rates.py, unit_values.py (AVEs from each 6-digit code's unit
         value) and unit_values_hts8.py (AVEs from each 8-digit subheading's unit value) wrote them to
-        data/comtrade/ordinary_rates.csv; {} when it has no row. The first two averages are None in a group with no
+        data/comtrade/ordinary_rates.csv; {} when it has no row. fob_to_cif is the partner's FOB / CIF the AVEs by
+        code are scaled by (None: they stay at CIF). The first two averages are None in a group with no
         ad valorem subheading; those with AVE, in a group with neither an ad valorem subheading nor an AVE."""
         return self.ordinary.get(iso3, {})
 
     def non_ad_valorem_lines(self, iso3):
-        """[{product_group, subheading, rate, trade_usd, ave, unit_value_usd, unit, spread, reason, ave_hts8,
+        """[{product_group, subheading, rate, trade_usd, ave, unit_value_usd, ave_cif, unit_value_cif_usd, unit,
+        spread, reason, ave_hts8,
         unit_value_hts8_usd, unit_hts8, census_units, reason_hts8, ...}] of the subheadings this partner sells whose
         ordinary rate is specific, compound or other text, largest trade first within each group
         (data/comtrade/non_ad_valorem.csv), with the ad valorem equivalent from the 6-digit code's unit value or the
@@ -621,7 +627,8 @@ class Store:
         return {"source": "Ordinary (column 1 general) rate of each 8-digit subheading in USITC HTS chapters 1 to 97, "
                           "weighted by US imports from %s by 6-digit HS code (UN Comtrade) split evenly over its "
                           "subheadings, by tariffatlas/spark/ordinary_rates.py; rates per unit as ad valorem "
-                          "equivalents from Comtrade's net weight or quantity of the 6-digit code by "
+                          "equivalents from Comtrade's net weight or quantity of the 6-digit code, its unit value "
+                          "scaled from CIF to FOB by the partner's ratio of Comtrade's totals, by "
                           "tariffatlas/spark/unit_values.py, and from US Census imports of 2025 by 10-digit number "
                           "added up to each 8-digit subheading by tariffatlas/spark/unit_values_hts8.py"
                           % self.name(iso3),

@@ -152,13 +152,16 @@ def country_pages(store):
                  r["ad_valorem_lines"], r["other_lines"], r["simple_average"], r["weighted_average"], r["ave_usd"],
                  r["ave_lines"], r["simple_average_with_ave"], r["weighted_average_with_ave"], r["ave_hts8_usd"],
                  r["ave_hts8_lines"], r["simple_average_with_ave_hts8"], r["weighted_average_with_ave_hts8"],
-                 r["covered_share_with_ave"], r["covered_share_with_ave_hts8"], r["scenario_basis"], citation["url"], citation["retrieved"]] for g, r in own.items()]
+                 r["covered_share_with_ave"], r["covered_share_with_ave_hts8"], r["scenario_basis"],
+                 "FOB" if r["fob_to_cif"] is not None else "CIF", r["fob_to_cif"],
+                 citation["url"], citation["retrieved"]] for g, r in own.items()]
         return csv_response("ordinary_rates_%s.csv" % iso3, [
             "product_group", "year", "imports_usd", "ad_valorem_usd", "other_usd", "unmatched_usd", "ad_valorem_lines",
             "other_lines", "simple_average_pct", "weighted_average_pct", "ave_usd", "ave_lines",
             "simple_average_with_ave_pct", "weighted_average_with_ave_pct", "ave_hts8_usd", "ave_hts8_lines",
             "simple_average_with_ave_hts8_pct", "weighted_average_with_ave_hts8_pct", "covered_share_with_ave_pct",
-            "covered_share_with_ave_hts8_pct", "scenario_basis", "source_url", "retrieved"], rows)
+            "covered_share_with_ave_hts8_pct", "scenario_basis", "ave_valuation_basis", "fob_to_cif", "source_url",
+            "retrieved"], rows)
 
     @pages.get("/export/bindings/<iso3>.csv")
     def export_bindings(iso3):

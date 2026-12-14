@@ -344,6 +344,15 @@ class TariffBook:
                 [(r["partner"], r["year"], r["hs6"], r["value_usd"], amount(r, "net_wgt_kg", float),
                   amount(r, "qty", float), amount(r, "qty_unit_code", int)) for r in rows])
 
+    def add_valuation_basis(self, rows):
+        """rows: {partner, year, cif_usd, fob_usd} of data/comtrade/totals.csv; fob_to_cif = FOB / CIF, for each
+        row with both above zero."""
+        with self.lock, self.connection:
+            self.connection.executemany(
+                "INSERT INTO valuation_basis VALUES (?, ?, ?)",
+                [(r["partner"], int(r["year"]), float(r["fob_usd"]) / float(r["cif_usd"])) for r in rows
+                 if float(r["cif_usd"]) > 0 and float(r["fob_usd"]) > 0])
+
     def add_census_lines(self, rows):
         """rows: {partner, year, hts10, unit1, quantity1, unit2, quantity2, value_usd} of
         data/census/imports_hts10_units.csv (a blank unit is '')."""
@@ -538,13 +547,15 @@ class TariffBook:
 
     def ordinary_rates(self, partner, year):
         """[(product group, imports, ad valorem, other, unmatched dollars, ad valorem lines, other lines, simple
-        average, weighted average)] of the ordinary US rate on one partner's imports; see ordinary_rates.sql."""
+        average, weighted average, fob_to_cif)] of the ordinary US rate on one partner's imports; see
+        ordinary_rates.sql. fob_to_cif is the ratio its AVEs are scaled by (None without a stored total)."""
         return self._rows("ordinary_rates.sql", partner=partner, year=year)
 
     def unit_values(self, partner, year):
         """[(product group, subheading, rate text, trade, unit, quantity of the 6-digit code in that unit, unit
-        value, AVE, subheadings of the code)] of each subheading at a rate that is not ad valorem; see
-        unit_values.sql. Quantity, unit value and AVE are None where the rate or Comtrade's unit does not allow one."""
+        value at FOB, AVE at FOB, subheadings of the code, fob_to_cif, unit value at CIF, AVE at CIF)] of each
+        subheading at a rate that is not ad valorem; see unit_values.sql. Quantity, unit values and AVEs are None
+        where the rate or Comtrade's unit does not allow one; without a stored total FOB is CIF."""
         return self._rows("unit_values.sql", partner=partner, year=year)
 
     def census_line_rules(self):
