@@ -15,6 +15,8 @@
                                            rate provision, one file per month from April 2025 to the latest Census
                                            has published; only months not stored yet are read, each from two
                                            monthly Census files of up to 300 MB (kept in the ignored .cache/census)
+    python scripts/refresh.py census_monthly_hts10 the same monthly files by 10-digit number in chapters 44, 87
+                                           and 94, where the car and wood lists name their lines (same cache)
     python scripts/refresh.py census_units the value and quantities (with their units) of US imports of every
                                            10-digit line under a subheading with a rate per unit, from every
                                            country, all of 2025, from the December Census file (same cache)
@@ -431,6 +433,45 @@ def refresh_census(force=False):
            licence="US government work")
 
 
+def refresh_census_monthly_hts10(force=False, cache=None, data=None, last=None):
+    """The monthly files of refresh_census by 10-digit number, in chapters 44, 87 and 94 (census.LIST_CHAPTERS, where
+    the passenger-vehicle and wood lists name their lines), one file per month from April 2025 to the latest Census
+    has published (data/census/usmca_monthly_hts10/YYYY-MM.csv): each month is its file's year to date less the file
+    before it, line by line. A month already stored is not read again unless force. Same zips as refresh_census."""
+    cache, data = Path(cache or CACHE / "census"), Path(data or DATA)
+    folder = data / "census" / census.HTS10_MONTHLY_FOLDER
+    last = last or latest_census_month(cache)
+    to_date = {}
+
+    def by_line(year, month):
+        if (year, month) not in to_date:
+            lines = census.detail_lines(census.fetch(year, month, cache), census.LIST_CHAPTERS)
+            to_date[year, month] = census.by_line(census.detail(lines), census.LIST_CHAPTERS)
+        return to_date[year, month]
+
+    months = census.months_after(census.FIRST, last)
+    for year, month in months:
+        path = folder / census.monthly_name(year, month)
+        if path.exists() and not force:
+            continue
+        before = census.previous(year, month)
+        rows = census.one_month(year, month, by_line(year, month), by_line(*before) if before else None, "hts10")
+        write_csv(path, rows, census.HTS10_MONTHLY_FIELDNAMES)
+        to_date.pop(before, None)
+        print("  census_monthly_hts10: %d-%02d, %d rows" % (year, month, len(rows)), flush=True)
+    files = ["data/census/%s/%s" % (census.HTS10_MONTHLY_FOLDER, census.monthly_name(y, m)) for y, m in months]
+    records = sum(len(read_csv(data.parent / f)) for f in files)
+    record("census_monthly_hts10", source="US Census Bureau, U.S. Imports of Merchandise (IMDB), imports for "
+                                          "consumption from Canada and Mexico by 10-digit HTS number, program "
+                                          "indicator and rate provision, chapters 44, 87 and 94, by month",
+           url=census.PAGE, files=files, records=records, chapters=list(census.LIST_CHAPTERS),
+           months="%d-%02d to %d-%02d" % (census.FIRST + tuple(last)),
+           monthly_files=[census.monthly_url(y, m) for y, m in [(2025, 3)] + months],
+           rate_provisions=census.CODES_PAGE, programs=census.PROGRAMS_PAGE, layout=census.LAYOUT,
+           licence="US government work")
+    return files
+
+
 def refresh_census_units():
     """US imports for consumption in 2025 (the December file's year to date) by country and 10-digit number, with
     both quantities and their units, for the 10-digit lines under every 8-digit subheading whose ordinary rate is
@@ -797,11 +838,13 @@ def refresh_hts_changes():
 
 # Datasets whose refresh records the history afterwards. comtrade, notes and census have no snapshot, but the marts
 # scenario_list_coverage and usmca_claimed_share are built from them and kept with their date.
-SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes", "census", "census_hts10"}
+SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes", "census", "census_hts10",
+               "census_monthly_hts10"}
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "census_units": refresh_census_units,
-         "census_hts10": refresh_census_hts10, "comtrade_totals": refresh_comtrade_totals,
+         "census_hts10": refresh_census_hts10,
+         "census_monthly_hts10": refresh_census_monthly_hts10, "comtrade_totals": refresh_comtrade_totals,
          "census_totals": refresh_census_totals, "trade_notes": refresh_trade_notes, "adcvd": refresh_adcvd,
          "rates": refresh_deposit_rates, "usmca": refresh_usmca, "usmca_texts": refresh_usmca_texts,
          "usmca_appendix": refresh_usmca_appendix, "hts_changes": refresh_hts_changes,
