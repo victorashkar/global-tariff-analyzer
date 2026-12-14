@@ -1274,16 +1274,19 @@ def test_each_window_measure_gives_the_marts_share_by_group_and_over_all_groups(
 
 
 def test_canada_and_mexico_over_all_groups_off_note_52s_lists():
-    """From the claims fact, the figures of the report page (no slicer: scope note52), in percent:
+    """From the claims fact, the figures of the report page (no slicer: scope note52, which leaves out note 52's
+    lists and the car and wood lines, read by 10-digit number in chapters 44, 87 and 94), in percent:
 
                     all months   latest 12 months   weighted   April 2025   December 2025   October 2026
-        Canada         72.78          71.38           70.05       74.39         80.23           62.85
-        Mexico         70.26          68.46           67.98       73.77         72.04           66.76
+        Canada         80.72          79.39           78.69       79.12         86.25           73.22
+        Mexico         78.42          76.35           76.69       79.06         78.68           76.06
 
-    Both fell, Canada most: the latest 12 months sit below the 19 pooled, and the weighted window lower still."""
+    Both fell, Canada most: the latest 12 months sit below the 19 pooled; Canada's weighted window lower still,
+    Mexico's a little above its latest 12, its October 2026 being claimed more than the months before it. (With the
+    cars in, before the 10-digit claims: Canada 72.78, 71.38, 70.05; Mexico 70.26, 68.46, 67.98.)"""
     rules = ClaimsRules(read_csv(EXPORTS / "tableau_usmca_claims.csv"),
                         read_csv(DATA / "history" / "usmca_claimed_share_recent.csv"))
-    expected = {"CAN": (72.78, 71.38, 70.05, 74.39, 80.23, 62.85), "MEX": (70.26, 68.46, 67.98, 73.77, 72.04, 66.76)}
+    expected = {"CAN": (80.72, 79.39, 78.69, 79.12, 86.25, 73.22), "MEX": (78.42, 76.35, 76.69, 79.06, 78.68, 76.06)}
     for iso3, figures in expected.items():
         view = [r for r in rules.claims if r["partner_iso3"] == iso3]
         months = [rules.claimed_share([r for r in view if r["month"] == datetime.date(*m, 1)])
@@ -1294,14 +1297,18 @@ def test_canada_and_mexico_over_all_groups_off_note_52s_lists():
 
 
 def test_canadas_transport_equipment_worked_by_hand_from_the_monthly_files(claims):
-    """Canada, Transportation (HS 86 to 89), which note 52's lists do not touch, so scope note52 is the whole group.
-    Summed by hand from data/census/usmca_monthly/ (claimed: program S or S+ on a rate provision that is not
-    dutiable): the latest 12 months, November 2025 to October 2026, hold $24,657,207,134 claimed of
-    $51,526,791,551, 47.85%; all 19 months $39,448,332,198 of $81,744,579,594, 48.26%; weighted 44.11%."""
+    """Canada, Transportation (HS 86 to 89), which note 52's lists do not touch, so scope note52 is the group off the
+    passenger-vehicle list. Summed by hand from data/census/usmca_monthly/ (chapters 86, 88 and 89) and
+    data/census/usmca_monthly_hts10/ (chapter 87, without the lines heading 9903.94.01 names; claimed: program S or
+    S+ on a rate provision that is not dutiable): the latest 12 months, November 2025 to October 2026, hold
+    $17,802,067,575 claimed of $25,042,157,076, 71.09%; all 19 months $29,330,500,719 of $39,564,999,046, 74.13%;
+    weighted 70.51%. The measures follow the mart within 0.01 points (test above); here they give it exactly."""
     view = [r for r in claims.claims if (r["partner_iso3"], r["product_group"]) == ("CAN", "Transportation")]
-    assert claims.latest_12_months(view) == pytest.approx(24657207134 / 51526791551 * 100, abs=1e-6)
-    assert claims.all_months(view) == pytest.approx(39448332198 / 81744579594 * 100, abs=1e-6)
-    assert round(claims.weighted(view), 2) == 44.11
+    assert claims.latest_12_months(view) == pytest.approx(17802067575 / 25042157076 * 100, abs=1e-6)
+    assert claims.all_months(view) == pytest.approx(29330500719 / 39564999046 * 100, abs=1e-6)
+    assert round(claims.weighted(view), 2) == 70.51
+    mart = claims.mart_share([r for r in claims.recent if (r["partner"], r["product_group"]) == ("CAN", "Transportation")])
+    assert claims.latest_12_months(view) == pytest.approx(mart, abs=CLOSE)
 
 
 # 3. The exported files.

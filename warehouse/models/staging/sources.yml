@@ -68,6 +68,17 @@ sources:
           external_location: >-
             read_csv('{{ var('data_dir') }}/census/usmca_monthly/*.csv', header = true, all_varchar = true,
                      union_by_name = true)
+      - name: census_monthly_hts10
+        description: >
+          data/census/usmca_monthly_hts10/YYYY-MM.csv, one file per month from April 2025: the files of
+          census_monthly by 10-digit HTS number, in chapters 44, 87 and 94, where the passenger-vehicle and wood
+          lists name their lines (scripts/refresh.py census_monthly_hts10). On Snowflake the files land in the table
+          raw.census_monthly_hts10 that infra/snowflake.tf creates, one COPY INTO per new file
+          (macros/snowflake_stage.sql, load_census_months_hts10).
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/census/usmca_monthly_hts10/*.csv', header = true, all_varchar = true,
+                     union_by_name = true)
       - name: census_hts10
         description: >
           data/census/imports_hts10_ch44_87_94.csv: US imports for consumption in 2025 from every country by

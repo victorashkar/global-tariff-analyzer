@@ -34,18 +34,21 @@
 -- A group a list names whole (note 38(j) names every chapter but three) leaves no trade off the list, but floating
 -- point can leave a fraction of a cent, which would give a meaningless share: rows under half a cent are dropped.
 --
--- The sums are ordered by code (and the monthly model's by program and rate provision), so that floating point
+-- Every scope but 'all' also leaves out the lines on the passenger-vehicle and wood lists (int_usmca_scopes): their
+-- goods pay their own section 232 heading, and the scenarios take them out by vehicles_wood_off_lists already.
+--
+-- The sums are ordered by part (and the monthly model's by program and rate provision), so that floating point
 -- gives the same cents on every run (CI rebuilds the committed CSV and fails on any difference).
 with codes as (
     select
-        partner, hs6,
+        partner, hs6, part,
         {{ ordered_sum('imports_usd', 'year, month') }} as imports_usd,
         {{ ordered_sum('claimed_usd', 'year, month') }} as claimed_usd,
         {{ ordered_sum('claimed_dutiable_usd', 'year, month') }} as claimed_dutiable_usd,
         {{ ordered_sum('program_free_usd', 'year, month') }} as program_free_usd,
         {{ ordered_sum('dutiable_usd', 'year, month') }} as dutiable_usd
-    from {{ ref('usmca_claims_monthly') }}
-    group by partner, hs6
+    from {{ ref('int_usmca_claims_parts') }}
+    group by partner, hs6, part
 ),
 
 imports as (
@@ -55,25 +58,27 @@ imports as (
     where substr(c.hs6, 1, 2) <= '97'
 ),
 
--- Each code's part in each scope (all, note52, a list heading; int_usmca_scopes). The pairs of lists are left to
+-- Each part's share in each scope (all, note52, a list heading; int_usmca_scopes): a code, or in chapters 44, 87
+-- and 94 each of its 10-digit lines, so that a code split between a list and the goods off it keeps the claims of
+-- the lines off the list, not the code's claimed share times the share off the list. The pairs of lists are left to
 -- usmca_claimed_share_recent, which reads every scope by window of months.
 off_list as (
     select
-        s.partner, s.scope, s.list_key, s.what, i.product_group, i.first_chapter, i.hs6, s.kept,
+        s.partner, s.scope, s.list_key, s.what, i.product_group, i.first_chapter, i.hs6, i.part, s.kept,
         i.imports_usd, i.claimed_usd, i.claimed_dutiable_usd, i.program_free_usd, i.dutiable_usd
     from {{ ref('int_usmca_scopes') }} as s
-    join imports as i on i.partner = s.partner and i.hs6 = s.hs6
+    join imports as i on i.partner = s.partner and i.part = s.part
     where s.scope not like '%+%'
 ),
 
 grouped as (
     select
         partner, scope, list_key, what, product_group, first_chapter,
-        {{ ordered_sum('imports_usd * kept', 'hs6') }} as imports_usd,
-        {{ ordered_sum('claimed_usd * kept', 'hs6') }} as claimed_usd,
-        {{ ordered_sum('claimed_dutiable_usd * kept', 'hs6') }} as claimed_dutiable_usd,
-        {{ ordered_sum('program_free_usd * kept', 'hs6') }} as program_free_usd,
-        {{ ordered_sum('dutiable_usd * kept', 'hs6') }} as dutiable_usd,
+        {{ ordered_sum('imports_usd * kept', 'part') }} as imports_usd,
+        {{ ordered_sum('claimed_usd * kept', 'part') }} as claimed_usd,
+        {{ ordered_sum('claimed_dutiable_usd * kept', 'part') }} as claimed_dutiable_usd,
+        {{ ordered_sum('program_free_usd * kept', 'part') }} as program_free_usd,
+        {{ ordered_sum('dutiable_usd * kept', 'part') }} as dutiable_usd,
         count(distinct case when claimed_usd * kept > 0 then hs6 end) as codes_claimed,
         count(distinct case when kept > 0 then hs6 end) as codes
     from off_list

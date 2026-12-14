@@ -7,7 +7,8 @@
 --   'latest 12 months'  the latest 12 months, weight 1; the country page's scenario uses this one
 --   'weighted'          every month, weight 0.5 ^ (months before the latest / 6)
 --
--- weighting states the rule in words. Each code's months are weighed first, then the codes are added up by scope
+-- weighting states the rule in words. Each part's months (a code, or in chapters 44, 87 and 94 a 10-digit line of
+-- it: int_usmca_claims_parts) are weighed first, then the codes are added up by scope
 -- (int_usmca_scopes) and WITS product group, as usmca_claimed_share adds up its pooled sums. The dollar columns
 -- are the weighted sums (plain dollars in the first two windows; in 'weighted', dollars times each month's
 -- weight). claimed_share = claimed_usd / imports_usd is a weighted average of the monthly shares, so it lies
@@ -46,16 +47,16 @@ span as (
 
 codes as (
     select
-        w.window_name, w.weighting, m.partner, m.hs6,
+        w.window_name, w.weighting, m.partner, m.hs6, m.part,
         {{ ordered_sum('m.imports_usd * w.weight', 'm.year, m.month') }} as imports_usd,
         {{ ordered_sum('m.claimed_usd * w.weight', 'm.year, m.month') }} as claimed_usd,
         {{ ordered_sum('m.claimed_dutiable_usd * w.weight', 'm.year, m.month') }} as claimed_dutiable_usd,
         {{ ordered_sum('m.program_free_usd * w.weight', 'm.year, m.month') }} as program_free_usd,
         {{ ordered_sum('m.dutiable_usd * w.weight', 'm.year, m.month') }} as dutiable_usd
-    from {{ ref('usmca_claims_monthly') }} as m
+    from {{ ref('int_usmca_claims_parts') }} as m
     join weights as w on w.year = m.year and w.month = m.month and w.weight > 0
     where substr(m.hs6, 1, 2) <= '97'
-    group by w.window_name, w.weighting, m.partner, m.hs6
+    group by w.window_name, w.weighting, m.partner, m.hs6, m.part
 ),
 
 -- The codes added up by scope and group. A scope keeps most codes of 842,555 rows per window, so the sums are taken
@@ -70,7 +71,7 @@ grouped as (
         sum(cast(c.program_free_usd * s.kept as decimal(38, 6))) as program_free_usd,
         sum(cast(c.dutiable_usd * s.kept as decimal(38, 6))) as dutiable_usd
     from codes as c
-    join {{ ref('int_usmca_scopes') }} as s on s.partner = c.partner and s.hs6 = c.hs6
+    join {{ ref('int_usmca_scopes') }} as s on s.partner = c.partner and s.part = c.part
     join {{ ref('wits_groups') }} as g on substr(c.hs6, 1, 2) between g.first_chapter and g.last_chapter
     group by c.window_name, c.weighting, s.partner, s.scope, s.list_key, s.what, g.product_group, g.first_chapter
 ),

@@ -79,20 +79,22 @@ def test_the_coverage_assumption_reaches_only_origins_without_covered_shares(sto
     result = trade_shift.every_origin(store, coverage=0)
     by_code = set(result["covered_by_code"])
     assert by_code == set(store.covered_partners())
-    # Three origins on covered shares still gain: so little of their trade is under their duty that the trade turned
+    # Four origins on covered shares still gain: so little of their trade is under their duty that the trade turned
     # away from the others outweighs it. From data/comtrade/covered_shares.csv (imports x covered share, summed over
-    # the groups): Libya $57,261 of $1,568,119,718 (0.004%: its crude oil is off the lists) and Russia $795,434,793
-    # of $4,872,581,814 (16.3%); and Canada, whose trade on the USMCA condition meets it in the share Census
-    # recorded as claimed off note 52's lists: its duty reaches $56.2 billion of its $395.3 billion (14.2%), and it
-    # gains $838 million. Slovenia gained $6.0 million while half of Canada's and Mexico's conditional trade was
-    # taken to pay; now that they lose less, fewer buyers turn to the others and it loses $6.1 million. Slovakia
-    # gains too since its cars pay their own section 232 heading and no country-wide duty: 98.0% of its $6.65 billion
-    # of transport equipment is on the car list (data/history/vehicles_wood_off_lists.csv), so its duty reaches $1.47
-    # billion of its $8.35 billion (17.7%), and it gains $34.3 million.
+    # the groups): Libya (its crude oil is off the lists) and Russia; and Canada and Mexico, whose trade on the USMCA
+    # condition meets it in the share Census recorded as claimed off note 52's lists and off the car and wood lists
+    # (read by 10-digit line in chapters 44, 87 and 94): Canada's duty reaches $27.5 billion of its $395.3 billion
+    # (7.0%; $37.2 billion while its cars, claimed but dutiable, lowered the share of the trade off the car list) and
+    # it gains $4.63 billion; Mexico's reaches $69.1 billion of $461.4 billion (15.0%; $78.9 billion before) and it
+    # gains $1.38 billion, where it lost $487 million. Slovenia loses $8.7 million. Slovakia gains too since its cars
+    # pay their own section 232 heading and no country-wide duty: 98.0% of its $6.65 billion of transport equipment is
+    # on the car list (data/history/vehicles_wood_off_lists.csv), so its duty reaches $1.47 billion of its $8.35
+    # billion (17.7%), and it gains $9.4 million (fewer buyers turn from Canada and Mexico now that they lose less).
     gainers = {r["iso3"] for r in result["rows"] if r["iso3"] in by_code and r["change"] >= 0}
-    assert gainers == {"CAN", "LBY", "RUS", "SVK"}
-    slovakia = next(r for r in result["rows"] if r["iso3"] == "SVK")
-    assert round(slovakia["change"] / 1e5) == 343
+    assert gainers == {"CAN", "LBY", "MEX", "RUS", "SVK"}
+    rows = {r["iso3"]: r for r in result["rows"]}
+    assert round(rows["SVK"]["change"] / 1e5) == 94
+    assert round(rows["CAN"]["change"] / 1e7) == 463 and round(rows["MEX"]["change"] / 1e7) == 138
     assert all(r["change"] > 0 for r in result["rows"] if r["iso3"] not in by_code and r["before"] > 1e9)
 
 

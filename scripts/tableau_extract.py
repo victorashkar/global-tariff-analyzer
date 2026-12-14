@@ -19,8 +19,9 @@ reading of the CSV files:
                      keyed on rate_key: its note, rate, status, number of codes, the note's sentence that narrows
                      it and the headings its goods are not subject to
     usmca_claims     the third fact: US imports from Canada and Mexico by month, scope (the whole trade, or the
-                     trade off note 52's unconditional lists) and product group, with the dollars entered free
-                     under USMCA (the model tableau_usmca_claims, from the Census files of data/census/)
+                     trade off note 52's unconditional lists and the car and wood lists) and product group, with
+                     the dollars entered free under USMCA (the model tableau_usmca_claims, from the Census files of
+                     data/census/, by 10-digit number in chapters 44, 87 and 94)
     list_triples     the fourth fact: per set of three product lists that name a good in common, partner and
                      product group, the dollars on each of the seven parts the three lists cut the group's imports
                      into (each list only, each pair only, all three) and what a good on all three pays (the mart
