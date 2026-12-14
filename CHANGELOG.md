@@ -4,6 +4,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- A list taken on a stated condition charges the share that does not meet it at the heading its note pairs it with,
+  instead of nothing: an uncertified drone of the UK or the EU at 9903.08.21's 100% (or 9903.08.22's 25% where the
+  importer claims the lower and that heading names the code). The UK's drones at 40% certified now pay $1.42 billion
+  on transport equipment instead of $88.9 million. Uncertified truck parts still pay nothing more: note 38(j)(ii)
+  keeps 9903.74.08's codes off 9903.74.09's list. The UK's cars pay the quota's 7.5% (9903.94.31) on 100,000 of the
+  111,723 vehicles Census counts for 2025 and 25% on the rest: $614.0 million on transport equipment instead of $1.64
+  billion. The country page shows both parts of a stated list and the cars within and beyond the quota, and its CSV
+  carries them; the Power BI model splits the listed duty into a certified and an uncertified part, and the Tableau
+  list dimension names each list's paired heading and quota.
 - Canada's and Mexico's USMCA claimed share is read off the passenger-vehicle and wood lists line by line: Census's
   monthly files are now also stored by 10-digit number in chapters 44, 87 and 94 (`data/census/usmca_monthly_hts10/`,
   `scripts/refresh.py census_monthly_hts10`), so cars that are claimed but pay their own section 232 duty no longer

@@ -55,7 +55,11 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    headings, ordinary rates and WITS averages in `data/history/` as CSV; `history.py` reads them for the app. Its
    mart `scenario_list_coverage` gives the share of each partner's trade by group on each product list (US notes
    16, 20, 31, 33, 37 to 40 and 43; 31 lists, each with its note's narrowing condition and the headings its goods are
-   "not subject to"; five given by a condition the user must state, with the share of the listed trade that meets it),
+   "not subject to"; five given by a condition the user must state, with the share of the listed trade that meets it,
+   the rest charged at the heading the note pairs the list with (`int_condition_pairs`, from the seed
+   `condition_pairs`, applied unit by unit in `int_condition_units`: an uncertified drone to 9903.08.21 or .22); and
+   the UK's car quota of note 33(i), `int_list_quotas`, 100,000 of the 111,723 vehicles Census counts for 2025 at
+   9903.94.31's 7.5, the rest at the list's 25),
    which the country scenario applies to a list duty; the mart `list_pair_overlap` splits each pair
    of lists into the trade on A only, B only and both, unit by unit on the same split (`int_list_units`), for a
    scenario with two lists, and settles what a good on both pays from a proclamation's rule where the seed `stacking_rules`

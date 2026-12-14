@@ -30,10 +30,8 @@ its tests and its part of HOW_IT_WORKS.md.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
-- The uncertified share of a stated list at the heading the condition replaces on the country page (the drones of
-  9903.08.21 and .22 beside note 43(d)'s headings, truck parts of 9903.74.08 beside 9903.74.09), which needs the marts
-  to pair mutually exclusive headings; the UK's cars within its quota (9903.94.31) at their own rate, once the quota
-  is stored.
+- The UK's car quota by date of entry: the first 100,000 vehicles of a year at 7.5% and its 25,000 a quarter, which
+  needs entries by date; today a year's share within it (Census's 2025 count) is applied to the 2023 trade.
 - Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025. USMCA claims by 10-digit
   number outside chapters 44, 87 and 94, for the lists of 8- and 10-digit lines elsewhere (steel and aluminum
   derivatives, truck parts), where the claims are still split evenly over a code's subheadings.
@@ -47,6 +45,21 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two-finger zoom and trade-flow lines. Browser tests that click the map and press its keys.
 
 ## Done
+The uncertified share of a stated list at its paired heading, and the UK's car quota (14 December 2026): the dbt
+model `int_condition_pairs` pairs each of the five conditional headings with the heading its note sends a good that
+does not meet the condition to (the seed `condition_pairs`, each quote found in the stored chapter 99 text by a dbt
+test), and `scenario_list_coverage`, `list_pair_overlap` and `list_set_overlap` charge the uncertified share at that
+heading's points, unit by unit (`int_condition_units`); dbt tests hold every conditional heading to one pair and the
+paired and unpaired dollars to the listed trade within a cent. The UK's drones at 40% certified pay
+$1,422,100,844.80 on transport equipment, not $88,881,302.80 ($1,422,020,215.15 claiming the lower heading); its
+truck parts at 50% pay $1,350,778,693.71, the other half nothing, since note 38(j)(ii) keeps 9903.74.08's codes off
+9903.74.09's list. The UK's car quota (9903.94.31, note 33(i)) is stored from its note (`data/hts/quotas.csv`) with
+Census's 111,723 UK vehicles of 2025 (`data/census/quota_lines_hts10.csv`): 100,000 / 111,723 of the cars' dollars
+pay 7.5, the rest 25, $613,963,674.59 on transport equipment instead of $1,643,570,034.25. The country page and CSV
+show both parts of a stated list and the cars within and beyond the quota; Power BI splits `Listed duty` into
+`Listed duty, certified` and `Listed duty, uncertified` and charges both in the two- and any-number-of-lists
+measures, followed in Python to the app within 0.01 points; the Tableau list dimension carries the paired heading and
+the quota heading.
 USMCA claims by list from the monthly Census files by 10-digit number (14 December 2026): the claims of Canada and
 Mexico in chapters 44, 87 and 94 are stored by line (`data/census/usmca_monthly_hts10/`, the incremental dbt model
 `usmca_claims_monthly_hts10`, a Snowflake RAW table from Terraform, an Airflow task), each line marked on or off the
