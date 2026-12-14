@@ -19,6 +19,7 @@ PASTED = urllib.parse.urlencode({"table": "origin,price,rate\nCHN,1000,Free\n"})
 CHECKS = [
     ("/", None, "Tariffs by country"),
     ("/api/map?metric=mfn", None, '"countries"'),
+    ("/api/flows?year=2025&base=2024", None, '"largest"'),
     ("/country/CHN?points=25", None, "Scenario: 25 points"),
     ("/country/CHN?list=9903.88.03", None, "Product-list part: heading"),
     ("/shipment?" + SHIPMENT, None, "$7,985.70"),

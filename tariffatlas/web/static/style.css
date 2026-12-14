@@ -25,6 +25,7 @@ button { cursor:pointer; } button[aria-pressed="true"] { background:var(--ink); 
 #legend { display:flex; flex-wrap:wrap; gap:.2rem .9rem; font-size:.82rem; margin:.4rem 0; align-items:center; }
 #legend i { display:inline-block; width:22px; height:12px; margin-right:.3rem; vertical-align:-1px; }
 #legend .none { background:repeating-linear-gradient(45deg,#e6e9ed 0 4px,#c5ccd4 4px 6px); }
+#legend i.line { background:#5b6b7b; height:4px; vertical-align:middle; border-radius:2px; }
 aside { border:1px solid var(--line); background:#fff; border-radius:6px; padding:.4rem 1rem 1rem; font-size:.92rem; } aside h2 { margin-top:.5rem; }
 aside dt { color:var(--muted); font-size:.83rem; margin-top:.6rem; } aside dd { margin:0; }
 table { border-collapse:collapse; width:100%; font-size:.88rem; margin:.5rem 0; } th, td { text-align:left; padding:.3rem .5rem; border-bottom:1px solid var(--line); vertical-align:top; }
