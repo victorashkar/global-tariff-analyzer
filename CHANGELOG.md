@@ -12,7 +12,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   of US goods listed and the points added; the UK, India, Japan and partners with no notice say why nothing is added.
   `scripts/refresh.py wto_notifications` fetches them, Airflow runs it as a task, the dbt mart
   `partner_measures_on_us` matches the lists to US exports by code, Snowflake gets a RAW table from Terraform, and
-  Tableau and Power BI carry the notice as a dimension.
+  Tableau and Power BI carry the notice as a dimension. ([#141])
 - The map draws trade-flow lines: a "Trade flows to the US" button (or F) draws a line from each partner to the US,
   as wide as its imports recorded by the IMF in the year chosen (Mexico, the largest in 2025, 14 pixels; China 8.07)
   and coloured by their change since the year compared with (China red at -29.7%, Taiwan and Vietnam blue), with a
