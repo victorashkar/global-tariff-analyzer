@@ -21,7 +21,7 @@ stored copies are committed, so the tests and the app run offline.
 | UN Comtrade, public preview API (no key): US imports in 2023 by 6-digit HS code from every partner Comtrade has a code for (233 of 234: the 40 largest and 193 more), one file per partner, the one partner not got with its reason, and each partner's chapter 99 total ("commodities not specified") | https://comtradeapi.un.org/public/v1/preview/C/A/HS | UN Comtrade terms of use; cite UN Comtrade | 2026-12-12 (Canada, Mexico and China first on 2026-12-09, six more on 2026-12-10, most of the rest on 2026-12-11, the last 88 on 2026-12-12; chapter 99 on 2026-12-12) | 154,337 | `data/comtrade/us_imports_hs6.csv`, `data/comtrade/gaps.csv`, `data/comtrade/partners/`, `data/comtrade/chapter99.csv`, `data/comtrade/coverage_report.csv` |
 | UN Comtrade reference list of partner areas: Comtrade's code for each place of the map but the US | https://comtradeapi.un.org/files/v1/app/reference/partnerAreas.json | UN Comtrade terms of use; cite UN Comtrade | 2026-12-10 | 234 (1 without a current code) | `data/comtrade/partner_codes.csv` |
 | ITA AD/CVD case list (the data behind the AD/CVD search at https://access.trade.gov/adcvd): every case with its number, status, country and product; and, for each open case, the newest ITA notice in the Federal Register that prints the order's scope (case numbers, scope text and background paragraph kept) | https://accessmanagement-apim.azure-api.net/api/public/cases and https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-09 | 907 orders with HTS numbers, from 416 notices | `data/adcvd/cases.json`, `data/adcvd/notices.jsonl`, `data/adcvd/gaps.csv` |
-| ITA notices in the Federal Register that set cash deposit rates under the orders above: for each of the 907 orders with a stored scope, the final results of its three newest administrative (or new shipper) reviews and its order notice (or final determination), cut to their rate tables, the sentence that gives the period, the cash deposit section and the appendix that lists the companies not examined one by one | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-10 | 6,703 company rows from 1,480 notices; rates for 857 orders, 50 gaps; 3,042 companies from the appendices of 83 notices | `data/adcvd/rate_notices.jsonl`, `data/adcvd/rate_gaps.csv` |
+| ITA notices in the Federal Register that set cash deposit rates under the orders above: for each of the 907 orders with a stored scope, the final results of its three newest administrative (or new shipper) reviews and its order notice (or final determination), cut to their rate tables, the sentence that gives the period, the cash deposit section, the paragraphs that state a rate in words and the appendix (or footnote) that lists the companies not examined one by one, and the final determination an order notice with no rates points to | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-14 | 6,991 company rows from 1,491 notices; rates for 887 orders, 20 gaps; 3,803 companies from the lists of 90 notices | `data/adcvd/rate_notices.jsonl`, `data/adcvd/rate_gaps.csv` |
 | Federal Register API: presidential documents naming the HTS, section 232 and section 301 notices since 20 January 2025 | https://www.federalregister.gov/api/v1/documents.json | US government work | 2026-12-01 (the whole text of 21 long documents read again on 2026-12-13) | 125 | `data/federal_register/documents.jsonl`, `data/federal_register/document_parts.jsonl` |
 | World Bank World Development Indicators: GDP and goods exports | https://api.worldbank.org/v2/ | CC BY 4.0 | 2026-12-01 | 235 | `data/worldbank/economy.csv` |
 | US Census Bureau, U.S. Imports of Merchandise (monthly IMDB files, no key): imports for consumption from Canada and Mexico by 6-digit HTS code, special program indicator and rate provision, one file per month from April 2025 to October 2026 (each month its file's year to date less the file before it; January alone) | https://www.census.gov/foreign-trade/data/IMDB.html (files https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2503.ZIP to IMDB2512.ZIP and https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2601.ZIP to IMDB2610.ZIP) | US government work | 2026-12-11 | 293,731 rows in 19 files | `data/census/usmca_monthly/2025-04.csv`, `data/census/usmca_monthly/2025-05.csv`, `data/census/usmca_monthly/2025-06.csv`, `data/census/usmca_monthly/2025-07.csv`, `data/census/usmca_monthly/2025-08.csv`, `data/census/usmca_monthly/2025-09.csv`, `data/census/usmca_monthly/2025-10.csv`, `data/census/usmca_monthly/2025-11.csv`, `data/census/usmca_monthly/2025-12.csv`, `data/census/usmca_monthly/2026-01.csv`, `data/census/usmca_monthly/2026-02.csv`, `data/census/usmca_monthly/2026-03.csv`, `data/census/usmca_monthly/2026-04.csv`, `data/census/usmca_monthly/2026-05.csv`, `data/census/usmca_monthly/2026-06.csv`, `data/census/usmca_monthly/2026-07.csv`, `data/census/usmca_monthly/2026-08.csv`, `data/census/usmca_monthly/2026-09.csv`, `data/census/usmca_monthly/2026-10.csv` |
@@ -470,19 +470,33 @@ notices. The run took about 25 minutes with two processes on 2026-12-10; nothing
 were cut again from the same downloaded texts (kept in `.cache/adcvd`, nothing fetched), to add the appendices and a
 longer text above each table; the retrieval date stays 2026-12-10.
 
-- 857 orders have a rate read: 373 from at least one review, 484 from the order notice only. 830 have a rate for
-  all others (the all-others rate, or the country-wide rate of China, Vietnam, Russia and the other non-market
-  economies). 268 of the 291 orders on China have rates.
-- 6,703 company rows; 2,535 of them, under 112 orders, are exporter and producer pairs. 16 rows under 5 orders
+On 2026-12-14 the excerpts were cut again, from the same downloaded texts, to keep also the paragraphs of the cash
+deposit section that state a rate in words (at most 12 a notice), each table's heading, the sentence of an order
+notice that sends the reader to the final determination for its rates, and a list of companies printed in a footnote.
+The search results of each case (also cached) gave the final determination for the 10 orders whose notice points
+to one, and the order notice for 2 more, which the earlier choice had passed over (float glass products from China,
+2026-06647; raw flexible magnets from China, countervailing, E8-21719, which replaces its reprint Z8-21719): 12
+documents were fetched, and 1,491 are stored, 7.7 MB.
+
+- 887 orders have a rate read: 385 from at least one review, 502 from the order notice (or the final determination
+  it points to) only. 862 have a rate for all others (the all-others rate, or the country-wide rate of China,
+  Vietnam, Russia and the other non-market economies). 286 of the 291 orders on China have rates.
+- 6,991 company rows; 2,766 of them, under 121 orders, are exporter and producer pairs. 16 rows under 5 orders
   are in dollars per kilogram (frozen fish fillets from Vietnam, garlic from China); they are shown, not counted.
-- 115 notices print a rate for the companies not selected for individual examination. 83 of them, under 43 orders,
-  number those companies in an appendix the reader splits: 3,042 items, 3,372 names (an item naming several
-  companies, separated by semicolons, gives a row for each). The other 32 print the list without numbers, as exporter
-  and producer pairs, or not at all.
-- 50 orders are listed in `data/adcvd/rate_gaps.csv`, each with its reason: 9 have no review result and no order
-  notice in the online text (the Federal Register's online text starts in 1994), 24 have notices that print no rate
-  table and state no all-others rate, 15 have notices on several countries whose rows could not be tied to the
-  order's country, and 2 are suspended by an agreement (sugar from Mexico, uranium from Russia), which sets no rates.
+  18 rows under 5 orders are read from sentences, not tables (cement from Japan, pencils from China, and one company
+  each in reviews of polyethylene bags from Thailand, polyester staple fiber from Taiwan and hand trucks from China).
+  Every row keeps the line or sentence it was read from and the heading it is printed under.
+- 96 notices print a rate for the companies not selected for individual examination. 90 notices, under 51 orders,
+  list those companies in a way the reader splits: numbered, without numbers, as exporter and producer pairs (4
+  notices, 726 rows), or in a footnote (1 notice): 3,803 items, 4,133 names (an item naming several companies,
+  separated by semicolons, gives a row for each). The 6 left (aluminum sheet from Turkey, raw honey) name none.
+- 20 orders are listed in `data/adcvd/rate_gaps.csv`, each with its reason: 9 have no review result and no order
+  notice in the online text (the Federal Register's online text starts in 1994); 6 have as their only stored notices
+  Commerce's yearly lists of old orders it did not revoke, which print no rates; 2 are suspended by an agreement
+  (sugar from Mexico, uranium from Russia), which sets no rates; 2 have notices whose rows cannot be tied to the
+  order's country (biodiesel from Indonesia printed under a head naming Argentina, 2017-28480; two tables both
+  headed "from China", 2018-05371); and 1 has an order notice that points to a final determination the Federal
+  Register's search for the case does not return (pressure pipe from China, countervailing, E9-6103).
 - A notice published on 2026-12-10, the CTL plate review from Korea, is the newest stored; the oldest is from 1995.
 
 ## WTO notices against US goods
@@ -682,4 +696,4 @@ publishes single importers' entries, and the benchmark needs returns with a know
 - Census: USMCA claims are stored for Canada and Mexico only, April 2025 to October 2026; claims Customs later
   denied are still counted.
 - AD/CVD orders: 307 of 1,214 open cases cannot be found by code (see above and `data/adcvd/gaps.csv`).
-- AD/CVD deposit rates: 50 of the 907 orders have no rate read (see below and `data/adcvd/rate_gaps.csv`).
+- AD/CVD deposit rates: 20 of the 907 orders have no rate read (see below and `data/adcvd/rate_gaps.csv`).

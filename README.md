@@ -76,8 +76,10 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   antidumping and countervailing
   orders on the origin whose scope names the code (case number, order date, a link to the notice; the case is
   filled in), each producer's and exporter's cash deposit rate under that case from the latest review results or
-  the order, to choose from, including the companies a review did not examine one by one, by name from its appendix,
-  at the rate it set for them (a company with none of its own gets the all-others rate, and the worksheet says so),
+  the order, to choose from, including the companies a review did not examine one by one, by name from its appendix
+  (numbered, unnumbered, exporter and producer pairs, or a footnote), at the rate it set for them (a company with
+  none of its own gets the all-others rate, and the worksheet says so), each with the row or sentence of the notice
+  it was read from and the heading it is printed under,
   fees for a formal or informal
   entry (with the surcharge on a formal entry filed on paper), the arrival fees of the vessel (a lower APHIS fee for
   Great Lakes and Cascadia trips), barge or bulk carrier from Canada or Mexico, aircraft, truck, railroad car or
@@ -89,11 +91,13 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   coloured inputs, with a Fees sheet (each APHIS and CBP fee on carriers and passengers as a named input, with who
   pays it and its rule, and each exemption with the rule's words; each arrival has a 1/0 exemption flag per
   agency), a Sources sheet and a Deposit rates sheet: the company cell is a dropdown of the case's
-  producers and exporters, and the deposit rate an INDEX/MATCH lookup on case and company. Also exports a
+  producers and exporters, and the deposit rate an INDEX/MATCH lookup on case and company; each row says where the
+  notice prints its rate (*Printed under*, *Printed as*). Also exports a
   PowerPoint brief (.pptx, written with python-pptx) for an importer who will not read a worksheet: a title slide
   with the shipment, origin and dates of the schedule; the duty stack as a native bar chart PowerPoint can edit
   (ordinary duty, each chapter 99 heading, AD/CVD deposits, each fee) beside a table of the same amounts; the rule
-  and Federal Register document behind each line, with links; the orders found and the deposit rate chosen; and
+  and Federal Register document behind each line, with links; the orders found and the deposit rate chosen, quoting
+  the line of the notice that prints it; and
   speaker notes that say what the figures assume and which arrival fees the carrier normally pays. Input that cannot be assessed gives the page with its message.
 - **Many shipments:** upload or paste a CSV with an HTS code or a rate on each row. Rows that name the same
   `arrival` pay its APHIS and CBP fees once, on the first of them. Rows that cannot be read are listed with their reason. A synthetic sample, which gives real codes, is included.
@@ -186,7 +190,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | What the IMF says about its US series (valuation, overlap, derivation) and Census's definitions of customs value, CIF, general imports, imports for consumption, country of origin, annual revisions and low-value estimates | IMF IMTS data message and codelists; Census Guide to Foreign Trade Statistics | `data/imf/notes.json` |
 | From each partner's IMF figure to its Comtrade codes in seven bridges (dbt mart `comtrade_imf_reconciliation`) | computed | `data/comtrade/comtrade_imf_reconciliation.csv` |
 | Antidumping and countervailing orders in force and the HTS numbers of their scopes | ITA AD/CVD case list and ITA notices in the Federal Register | `data/adcvd` |
-| Cash deposit rates of each producer and exporter under those orders (6,703 rows, 857 orders), and the 3,042 companies the appendices of 83 review results list as not examined one by one | ITA's review results and order notices in the Federal Register | `data/adcvd/rate_notices.jsonl` |
+| Cash deposit rates of each producer and exporter under those orders (6,991 rows, 887 orders; read from rate tables, from sentences that state a rate, and from the final determination an order points to), and the 3,803 companies the lists of 90 notices name as not examined one by one | ITA's review results, order notices and final determinations in the Federal Register | `data/adcvd/rate_notices.jsonl`, `data/adcvd/rate_gaps.csv` (the 20 orders not read, each with its reason) |
 | US tariff actions and proposals since January 2025 | Federal Register API | `data/federal_register` |
 | GDP, goods exports | World Bank indicators | `data/worldbank` |
 | US imports by partner, 2022 to 2025 | IMF International Trade in Goods (IMTS) | `data/imf` |
@@ -978,17 +982,23 @@ against a real tenant).** A kept version lives in the shipment page's link, whic
 its files in SharePoint and asks each week which of them the latest proclamation has changed.
 `scripts/sharepoint_library.py publish "<page link>" --entry-date YYYY-MM-DD` uploads a kept version's Excel workbook
 and PowerPoint brief to a document library through Microsoft Graph (one PUT up to 4 MB, an upload session in pieces
-of 3,276,800 bytes above it) and sets twelve library columns on each file: entry date, origin, HTS code, total duty and
+of 3,276,800 bytes above it) and sets thirteen library columns on each file: entry date, origin, HTS code, total duty and
 fees, schedule date, the kept version's id (12 hex digits of SHA-256 of the sorted inputs and the schedule date), the
 kept inputs, which file it is, *Changed since kept*, *What changed*, and *Exporter and producer* (the companies chosen
-for the deposits, a Text column so that a view can filter the kept versions by company) and *Drawback rule* (the
-drawback rule of each chapter 99 heading and the paragraphs of the conditions its proclamation sets, a Note column).
+for the deposits, a Text column so that a view can filter the kept versions by company), *Drawback rule* (the
+drawback rule of each chapter 99 heading and the paragraphs of the conditions its proclamation sets, a Note column)
+and *Deposit rate* (a Note column, one line per order: the stored rate each deposit was worked out on, "Antidumping
+A-588-815: company rate 24.27% for Onoda", or the all-others or country-wide rate when the company had none).
 A kept link that carries a share exported publishes the workbook and the brief with that drawback claim. `scripts/sharepoint_library.py changed`
 reads the library back page by page, works every kept version out again on today's stored data and marks it
 *Changed* when its total differs or when the stored history records a change since its schedule date that can move
 it (the same check as the shipment page's) or when the drawback rule or conditions in data/programs.json are no
-longer the ones in its *Drawback rule* column, writing the two columns only where they differ. `sharepoint/provisioning.xml`
-is a PnP provisioning template of the library, its twelve columns and two views (all versions; changed only), and
+longer the ones in its *Drawback rule* column, writing the two columns only where they differ. It also rewrites a
+line of *Deposit rate* where the deposit was worked out on the all-others rate and the order now gives the company a
+different rate of its own ("worked out on the all-others rate 70.23% for Onoda; the order now gives Onoda its own
+rate, 24.27%, in notice 95-20929 ..."), and marks the version *Changed*; it writes the column only where the file
+does not already say so, and leaves files published before the column alone. `sharepoint/provisioning.xml`
+is a PnP provisioning template of the library, its thirteen columns and two views (all versions; changed only), and
 `sharepoint/changed-since-kept.column-format.json` is the column formatting that colours *Changed* red and
 *Not changed* green with the reason on hover (the template carries the same JSON as the column's formatter).
 The app signs in as an Entra ID app registration with a certificate (client credentials with a signed client
@@ -1000,7 +1010,9 @@ is set, the shipment page links to the library beside "Keep this version". What 
 request's URL, method, headers and body: the upload session of a 5,000,000-byte file (pieces 0-3276799 and
 3276800-4999999, no bearer token on the session's address), the columns of case A of the
 [worked example](docs/WORKED_EXAMPLE_SHIPMENT.md) with code 7326.90.86 (total 8,624.18), the *Exporter and producer*
-of a lumber version (Absolute Lumber Products Ltd., once for both orders), the *Drawback rule* of a drone version
+of a lumber version (Absolute Lumber Products Ltd., once for both orders), the *Deposit rate* of a cement version
+(written on publish; on review, written on the two files of a version worked out on Onoda's all-others rate and on
+no file that already says so or predates the column), the *Drawback rule* of a drone version
 kept with 60% used to make exports and its workbook's refund of 2,786.58, a version flagged because its *Drawback rule*
 predates the conditions of 2026-16979, the *Changed* flag of a
 version kept before a heading change in a history written for the test, that the template's columns are exactly the
@@ -1539,9 +1551,10 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - The shipment pages do not classify goods. You give the HTS code (or type the ordinary rate), choose the product lists and
   say who exported and made goods under an order. Orders are found only by the HTS numbers their scope names, which
   guide but do not decide; open cases whose scope could not be read (listed on the worksheet for the origin) are not
-  found. Deposit rates are read for 857 of the 907 orders found; the companies a review did not examine one by one are
-  offered by name where its appendix numbers them (83 notices), and 32 notices whose list is printed otherwise are not
-  read (the worksheet warns when such a later rate may apply); rates per kilogram are shown, not counted. APHIS's and CBP's fees on air and cruise passengers are listed on the
+  found. Deposit rates are read for 887 of the 907 orders found (the 20 left are in `data/adcvd/rate_gaps.csv` with
+  the reason); the companies a review did not examine one by one are offered by name from 90 notices, and 6 notices
+  that set a rate for them but name none are not (the worksheet warns when such a later rate may apply); rates per
+  kilogram are shown, not counted. APHIS's and CBP's fees on air and cruise passengers are listed on the
   Fees sheet but never charged to an entry, since the ticket carries them. Whether a vessel qualifies for the Great
   Lakes and Cascadia fee or an exemption (a ferry's route, an aircraft's seats and catering), and which arrival of
   the year it is, is yours to say; a vessel that arrives sometimes as a barge and sometimes as a ship shares one
@@ -1604,8 +1617,12 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 - **A company not examined is not "all others".** Most exporters under an order are never examined one by one, but a
   review that covered them gives them its own rate and names them only in an appendix. Reading that appendix and
   joining each name to the notice's rate in SQL moved Canfor's countervailing deposit from 12.12% (its 2023 rate) to
-  14.08% (the 2024 review's rate for companies not examined, item 36 of its appendix), and offers 1,843 such names,
-  1,522 of them at a rate different from the order's all-others rate.
+  14.08% (the 2024 review's rate for companies not examined, item 36 of its appendix), and offers 2,252 such names,
+  1,930 of them at a rate different from the order's all-others rate.
+- **A rate is not always in a table.** 50 orders had no rate because their notices printed none in a table of their
+  own. Reading the sentence that states it ("The cash deposit rate for Onoda will be 24.27"), the country line over
+  rows of one table for five countries, and the final determination an order points to read 30 of them, and every
+  rate now quotes its line, which a test checks for all 7,018 rows.
 - **Say when a figure is missing, and why.** The rate parser in `sources/hts.py` marks text it does not understand as
   `unread` instead of guessing a number (65 of 637 headings today). The store does the same for countries: 0 missing
   figures are left without a stated reason. Keeping fetching apart from parsing let every parser be tested offline on
@@ -1685,8 +1702,9 @@ Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
    can be quoted from its annex and not only from the US notes of chapter 99.
 2. Store the 2025 duties by product and month and run the every-origin model on them, so it can be judged fairly
    against the recorded 2024 to 2025 imports instead of today's duties.
-3. Read the 32 lists of companies not examined that are printed without numbers or as exporter and producer pairs,
-   and the 50 orders whose rates are not read yet (15 of them from notices covering several countries).
+3. Read the 18 orders whose deposit rates are still not read and could be (2 more are suspended by an agreement):
+   15 need notices older than the Federal Register's online text, 2 need their rows tied to the country by case
+   number, 1 a final determination the case search misses.
 4. Teach the rate parser the 65 headings it reads as `unread`.
 5. Flag the coverage report on a like-for-like basis (Comtrade's codes at FOB against the IMF's customs value),
    since freight decides most of today's flags.
