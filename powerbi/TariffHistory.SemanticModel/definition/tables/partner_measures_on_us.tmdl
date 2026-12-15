@@ -1,0 +1,173 @@
+/// Per partner, WTO notice against US goods and WITS product group (and All Products): US exports, the dollars the notice's list reaches and the points of duty it would add, kept by the date of the inputs (as_of) in data/history/ (dbt mart partner_measures_on_us).
+table partner_measures_on_us
+
+	/// The as_of date the partner-measure measures read: the latest in the table, whatever else is filtered, so
+	/// every partner, group and notice is read on the same date.
+	measure 'Measures date' = CALCULATE ( MAX ( partner_measures_on_us[as_of] ), REMOVEFILTERS ( partner_measures_on_us ) )
+		formatString: yyyy-mm-dd
+		displayFolder: Partner measures
+
+	/// US exports to the partners in view, in the groups in view, on the measures date. One notice only: each
+	/// notice's rows repeat the group's exports.
+	measure 'US exports (USD)' =
+			VAR AsOf = [Measures date]
+			RETURN
+				IF (
+					HASONEVALUE ( partner_measures_on_us[symbol] ),
+					CALCULATE ( SUM ( partner_measures_on_us[exports_usd] ), partner_measures_on_us[as_of] = AsOf )
+				)
+		formatString: #,0
+		displayFolder: Partner measures
+
+	/// Of those exports, the dollars under the 6-digit codes the notice lists. One notice only.
+	measure 'US exports listed (USD)' =
+			VAR AsOf = [Measures date]
+			RETURN
+				IF (
+					HASONEVALUE ( partner_measures_on_us[symbol] ),
+					CALCULATE ( SUM ( partner_measures_on_us[listed_usd] ), partner_measures_on_us[as_of] = AsOf )
+				)
+		formatString: #,0
+		displayFolder: Partner measures
+
+	/// Listed over exported dollars, both summed over everything in view, in percent: never an average of
+	/// the groups' shares.
+	measure 'Share of US goods listed (%)' = DIVIDE ( [US exports listed (USD)], [US exports (USD)] ) * 100
+		formatString: 0.00
+		displayFolder: Partner measures
+
+	/// The points the notices in view add to the rate on US goods: for each notice, its extra duty over the
+	/// US exports in view, summed over the notices. A notice that names no rate (G/L/1574) has no extra duty
+	/// and adds nothing; the app adds the same sum over a partner's rated notices (tariffatlas/measures.py).
+	/// Every notice stored so far is a proposal: this is the duty if applied (see tableau_wto_notices[status]).
+	measure 'Notified extra duty (points)' =
+			VAR AsOf = [Measures date]
+			RETURN
+				SUMX (
+					VALUES ( partner_measures_on_us[symbol] ),
+					DIVIDE (
+						CALCULATE ( SUM ( partner_measures_on_us[extra_duty_usd] ), partner_measures_on_us[as_of] = AsOf ),
+						CALCULATE ( SUM ( partner_measures_on_us[exports_usd] ), partner_measures_on_us[as_of] = AsOf )
+					) * 100
+				)
+		formatString: 0.00
+		displayFolder: Partner measures
+
+	/// The partner's applied rate on US goods (WITS, trade-weighted, latest refresh) plus the notified extra
+	/// duty, for one partner and one product group, as the map's measure and the country page give it.
+	/// Where no rated notice reaches the group, the WITS rate alone.
+	measure 'Rate on US goods with the notified duty (%)' =
+			VAR LastRefresh =
+				CALCULATE ( MAX ( tableau_rates[refresh_date] ), tableau_rates[partner_iso3] = "USA" )
+			VAR Applied =
+				CALCULATE (
+					MAX ( tableau_rates[ahs_weighted] ),
+					tableau_rates[partner_iso3] = "USA",
+					tableau_rates[refresh_date] = LastRefresh
+				)
+			RETURN
+				IF (
+					HASONEVALUE ( tableau_countries[country_iso3] )
+						&& HASONEVALUE ( tableau_product_groups[product_group] )
+						&& NOT ISBLANK ( Applied ),
+					Applied + [Notified extra duty (points)]
+				)
+		formatString: 0.00
+		displayFolder: Partner measures
+
+	column as_of
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: as_of
+
+	column partner
+		dataType: string
+		summarizeBy: none
+		sourceColumn: partner
+
+	column symbol
+		dataType: string
+		summarizeBy: none
+		sourceColumn: symbol
+
+	column member
+		dataType: string
+		summarizeBy: none
+		sourceColumn: member
+
+	column circulated
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: circulated
+
+	column status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: status
+
+	/// The year of the US exports.
+	column year
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: year
+
+	column product_group
+		dataType: string
+		summarizeBy: none
+		sourceColumn: product_group
+
+	/// US exports to the partner in the group (UN Comtrade, FOB).
+	column exports_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: exports_usd
+
+	/// Of exports_usd, the dollars under a 6-digit code the notice lists.
+	column listed_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: listed_usd
+
+	column covered_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: covered_share
+
+	column codes_listed
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: codes_listed
+
+	column notice_rate
+		dataType: double
+		summarizeBy: none
+		sourceColumn: notice_rate
+
+	/// Listed dollars times each code's extra rate; blank where the notice names no rate.
+	column extra_duty_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: extra_duty_usd
+
+	column extra_points
+		dataType: double
+		summarizeBy: none
+		sourceColumn: extra_points
+
+	column listed_rate
+		dataType: double
+		summarizeBy: none
+		sourceColumn: listed_rate
+
+	partition partner_measures_on_us = m
+		mode: import
+		source =
+				let
+				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "history\partner_measures_on_us.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
+				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "PARTNER_MEASURES_ON_US", Kind = "Table"]}[Data], Text.Lower),
+				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
+				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"partner", type text}, {"symbol", type text}, {"member", type text}, {"circulated", type date}, {"status", type text}, {"year", Int64.Type}, {"product_group", type text}, {"exports_usd", type number}, {"listed_usd", type number}, {"covered_share", type number}, {"codes_listed", Int64.Type}, {"notice_rate", type number}, {"extra_duty_usd", type number}, {"extra_points", type number}, {"listed_rate", type number}}, "en-US")
+				in
+				    Typed

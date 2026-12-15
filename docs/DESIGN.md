@@ -24,6 +24,7 @@ It is not a classification tool, a filing tool or a forecast.
 Real public data only, listed with links, licences and dates in [DATA.md](DATA.md): World Bank WITS tariff tables
 and the bound rates WITS computes (published as World Bank indicators),
 the USITC tariff schedule (chapters 1 to 97 and headings 9903), the Federal Register API, World Bank indicators, IMF trade by partner (US imports for 2022 to 2025), US Census Bureau imports from Canada and Mexico by code and special program claimed, and from every country by 10-digit number in chapters 44, 87 and 94,
+the WTO's notices of proposed suspension of concessions against US goods (Article 12.5 of the Agreement on Safeguards, docs.wto.org) with UN Comtrade's US exports by code to the members they tax,
 and the Kenneth R. French industry returns. A small synthetic sample of shipments is made by a script and labelled synthetic wherever it shows.
 
 ## Architecture
@@ -105,7 +106,11 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    `int_vehicles_wood_lines` marks each line), and a dbt test holds those lines to Census's 6-digit totals. The
    country, diversion and every-origin scenarios charge the country-wide duty on the share off both lists only
    (`impact.group_coverage`), without taking a chosen car or wood list's slice out twice; on Snowflake the 10-digit
-   file lands in its own RAW table (`CENSUS_HTS10`, created by Terraform), appended by one COPY INTO. The macros of
+   file lands in its own RAW table (`CENSUS_HTS10`, created by Terraform), appended by one COPY INTO.   The mart `partner_measures_on_us` matches the product lists of the WTO notices against US goods
+   (`sources/wto.py` reads the PDFs; `stg_wto_notice_lines`) to US exports by 6-digit code to each member they tax
+   (`stg_us_exports_hs6`) and gives per partner, notice and WITS group the share listed and the points of extra duty;
+   `measures.py` adds the points to WITS's rate on US goods for the map and the country page, or says why nothing is
+   added; on Snowflake the lines land in a typed RAW table (`WTO_NOTICE_LINES`, created by Terraform). The macros of
    `macros/portable.sql` write the SQL that differs for DuckDB and for
    Snowflake, the project's second target, which CI compiles but which has never run against Snowflake. More models shape the history as a
    star schema (a fact of rates by country, group and refresh date, a fact of list coverage and a fact of USMCA

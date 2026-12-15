@@ -35,6 +35,11 @@ locals {
   # from it, which the coverage report and the AVEs are scaled by.
   comtrade_totals_table  = "COMTRADE_TOTALS"
   comtrade_totals_format = "TARIFF_COMTRADE_TOTALS_CSV"
+  # The table the product lines of the WTO notices against US goods land in (dbt run-operation load_wto_notice_lines),
+  # and its file format. The dbt source wto_notice_lines reads it; the mart partner_measures_on_us matches each line's
+  # 6-digit code to US exports.
+  wto_notice_lines_table  = "WTO_NOTICE_LINES"
+  wto_notice_lines_format = "TARIFF_WTO_NOTICE_LINES_CSV"
 
   loader_role      = "LOADER"
   transformer_role = "TRANSFORMER"
@@ -356,6 +361,67 @@ resource "snowflake_table" "comtrade_totals" {
   }
 }
 
+# The product lines of the WTO notices of proposed suspension of concessions against US goods
+# (data/wto/notice_lines.csv, put in the stage under wto/): one row per 8-digit CN code a notice lists, with its
+# 6-digit HS code and extra rate. A refresh reads every notice again and writes the file whole, so LOADER empties the
+# table before it copies the file in (macros/snowflake_stage.sql, load_wto_notice_lines). Its own format: a blank
+# extra rate (a notice that names none) is a null, and a line of another layout stops the load.
+resource "snowflake_file_format" "wto_notice_lines_csv" {
+  database                       = snowflake_database.tariff_history.name
+  schema                         = snowflake_schema.layer["RAW"].name
+  name                           = local.wto_notice_lines_format
+  format_type                    = "CSV"
+  skip_header                    = 1
+  field_optionally_enclosed_by   = "\""
+  error_on_column_count_mismatch = true
+  empty_field_as_null            = true
+  null_if                        = [""]
+  encoding                       = "UTF8"
+}
+
+resource "snowflake_table" "wto_notice_lines" {
+  database = snowflake_database.tariff_history.name
+  schema   = snowflake_schema.layer["RAW"].name
+  name     = local.wto_notice_lines_table
+  comment  = "Product lines of the WTO notices of proposed suspension of concessions against US goods (G/SG/N/12)."
+
+  column {
+    name     = "SYMBOL"
+    type     = "VARCHAR(40)"
+    nullable = false
+  }
+  column {
+    name     = "MEMBER"
+    type     = "VARCHAR(80)"
+    nullable = false
+  }
+  column {
+    name     = "ANNEX"
+    type     = "VARCHAR(4)"
+    nullable = false
+  }
+  column {
+    name     = "CODE"
+    type     = "VARCHAR(8)"
+    nullable = false
+  }
+  column {
+    name     = "LINE"
+    type     = "VARCHAR(12)"
+    nullable = false
+  }
+  column {
+    name     = "HS6"
+    type     = "VARCHAR(6)"
+    nullable = false
+  }
+  column {
+    name     = "EXTRA_RATE"
+    type     = "NUMBER(6,2)"
+    nullable = true
+  }
+}
+
 # Roles. Each is granted to SYSADMIN, so that administrators see what the roles create; users are granted the
 # roles by hand (GRANT ROLE READER TO USER ...), outside this configuration.
 resource "snowflake_account_role" "loader" {
@@ -563,6 +629,28 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_census_monthl
   depends_on = [snowflake_table.census_monthly_hts10]
 }
 
+# LOADER replaces the WTO notices' lines as it does the totals: TRUNCATE, INSERT and SELECT on that one table.
+resource "snowflake_grant_privileges_to_account_role" "loader_wto_notice_lines" {
+  account_role_name = snowflake_account_role.loader.name
+  privileges        = ["INSERT", "SELECT", "TRUNCATE"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.wto_notice_lines_table}\""
+  }
+  depends_on = [snowflake_table.wto_notice_lines]
+}
+
+# stg_wto_notice_lines reads the WTO notices' lines: SELECT on the table by name, and nothing that writes.
+resource "snowflake_grant_privileges_to_account_role" "transformer_wto_notice_lines" {
+  account_role_name = snowflake_account_role.transformer.name
+  privileges        = ["SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.wto_notice_lines_table}\""
+  }
+  depends_on = [snowflake_table.wto_notice_lines]
+}
+
 # int_valuation_basis reads the totals table: SELECT on it by name, and nothing that writes.
 resource "snowflake_grant_privileges_to_account_role" "transformer_comtrade_totals" {
   account_role_name = snowflake_account_role.transformer.name
@@ -574,8 +662,8 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_comtrade_tota
   depends_on = [snowflake_table.comtrade_totals]
 }
 
-# Both loading roles use both file formats; only LOADER loads the Census files and the Comtrade totals to their own
-# tables, so only it uses their three formats.
+# Both loading roles use both file formats; only LOADER loads the Census files, the Comtrade totals and the WTO
+# notices' lines to their own tables, so only it uses their formats.
 resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
   for_each = {
     loader_csv       = [snowflake_account_role.loader.name, local.csv_format]
@@ -584,6 +672,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     loader_hts10     = [snowflake_account_role.loader.name, local.census_hts10_format]
     loader_hts10_mon = [snowflake_account_role.loader.name, local.census_monthly_hts10_format]
     loader_totals    = [snowflake_account_role.loader.name, local.comtrade_totals_format]
+    loader_wto       = [snowflake_account_role.loader.name, local.wto_notice_lines_format]
     transformer_csv  = [snowflake_account_role.transformer.name, local.csv_format]
     transformer_json = [snowflake_account_role.transformer.name, local.json_format]
   }
@@ -596,7 +685,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
   }
   depends_on = [snowflake_file_format.csv, snowflake_file_format.json, snowflake_file_format.census_csv,
     snowflake_file_format.census_hts10_csv, snowflake_file_format.census_monthly_hts10_csv,
-  snowflake_file_format.comtrade_totals_csv]
+  snowflake_file_format.comtrade_totals_csv, snowflake_file_format.wto_notice_lines_csv]
 }
 
 # ... and builds STAGING and MARTS. It owns what it creates there, so it can replace its own tables and views.

@@ -8,7 +8,10 @@ its tests and its part of HOW_IT_WORKS.md.
   images, then matched to the US notes the lists now come from).
 - Bound rates by the 16 WITS product groups and a trade-weighted bound average. The public source gives simple
   averages for three groups only; finer bindings need the WTO's tariff data by line.
-- Partner measures against the US from WTO notifications.
+- Partner measures against the US, what is left: the EU lists 8-digit CN lines, matched today at 6 digits, so a
+  code counts as listed when one of its lines is and the share is an upper bound; the EU's own imports from the US by
+  CN line (Eurostat) would make it exact. The measures as enacted, not only as notified: the EU's implementing
+  regulations and the UK's, India's and Japan's own lists once they publish them, with the date each applies from.
 
 ## 2. Shipments
 - The 32 lists of companies not examined that the reader does not split (printed without numbers, as exporter and
@@ -44,6 +47,15 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+Partner measures against US goods from WTO notifications (14 December 2026): `sources/wto.py` reads the 23
+Article 12.5 notices circulated from 1 January 2025 from docs.wto.org, 18 against the US, each with its status quoted
+word for word (all proposed) and its product lines (6,260, all the EU's; the UK's, India's and Japan's notices list
+none). The dbt mart `partner_measures_on_us` matches them by 6-digit code to US exports of 2025 to the 27 EU members
+(UN Comtrade, 50,236 rows); `tests/test_partner_measures.py` works Germany's minerals out by hand (29.83% of US goods
+listed by G/L/1237/Suppl.1, 7.46 points), and a Power BI measure follows the app within 0.01 points for every partner
+and group. The map and the country page add the points to WITS's rate on US goods (Germany 3.77%, Luxembourg 10.07%,
+if applied), or give the reason nothing is added.
+
 Trade-flow lines, two-finger zoom and browser tests of the map (14 December 2026): `/api/flows` gives each partner's
 line from `recorded.shift`, the US imports page's figures: width 14 pixels times its imports over the largest
 partner's (Mexico 14, Canada 10.0238, China 8.0717 for 2025, checked by hand in `tests/test_flows.py`) and one of

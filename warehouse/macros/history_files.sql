@@ -189,6 +189,11 @@
                           'wood_usd': 'double', 'off_lists_usd': 'double', 'off_lists_share': 'double',
                           'census_usd': 'double', 'census_vehicles_usd': 'double', 'census_wood_usd': 'double',
                           'census_off_lists_usd': 'double', 'codes_on_lists': 'bigint'}) }}
+    {{ export_dated_mart('partner_measures_on_us', 'partner, symbol, product_group',
+                         {'as_of': 'date', 'circulated': 'date', 'year': 'integer', 'exports_usd': 'double',
+                          'listed_usd': 'double', 'covered_share': 'double', 'codes_listed': 'bigint',
+                          'notice_rate': 'double', 'extra_duty_usd': 'double', 'extra_points': 'double',
+                          'listed_rate': 'double'}) }}
     {{ export_list_set_inputs() }}
 {% endmacro %}
 
@@ -217,7 +222,7 @@
 {% endmacro %}
 
 
-{#- The marts scenario_list_coverage, list_pair_overlap, list_triple_overlap, usmca_claimed_share, usmca_claimed_share_recent and vehicles_wood_off_lists are kept in data/history/ with the date of their inputs
+{#- The marts scenario_list_coverage, list_pair_overlap, list_triple_overlap, usmca_claimed_share, usmca_claimed_share_recent, vehicles_wood_off_lists and partner_measures_on_us are kept in data/history/ with the date of their inputs
     (as_of): the rows of earlier dates stay, the rows of the same date are replaced. types: the columns that are
     not text, as the CSV file is read back. fill: {column: expression} for a column added to the model since an
     earlier date was kept, so that the earlier rows say what that date's mart did (until December 2026 every

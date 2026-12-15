@@ -315,3 +315,49 @@ run "comtrade_totals" {
     error_message = "Only LOADER uses the totals file's format."
   }
 }
+
+# The table the WTO notices' product lines land in, its own file format and the grants on it: LOADER empties and
+# refills it, TRANSFORMER (stg_wto_notice_lines) only reads it.
+run "wto_notice_lines" {
+  command = plan
+
+  assert {
+    condition     = snowflake_table.wto_notice_lines.name == "WTO_NOTICE_LINES" && snowflake_table.wto_notice_lines.schema == "RAW"
+    error_message = "The WTO notices' lines land in RAW.WTO_NOTICE_LINES."
+  }
+
+  assert {
+    condition     = join(",", [for c in snowflake_table.wto_notice_lines.column : c.name]) == "SYMBOL,MEMBER,ANNEX,CODE,LINE,HS6,EXTRA_RATE"
+    error_message = "The columns are those of data/wto/notice_lines.csv, in its order (COPY INTO loads by position)."
+  }
+
+  assert {
+    condition     = alltrue([for c in slice(snowflake_table.wto_notice_lines.column, 0, 6) : !c.nullable]) && snowflake_table.wto_notice_lines.column[6].nullable && snowflake_table.wto_notice_lines.column[5].type == "VARCHAR(6)"
+    error_message = "Only the extra rate may be null (a notice that names none), and the 6-digit code is text so that its leading zero stays."
+  }
+
+  assert {
+    condition     = snowflake_file_format.wto_notice_lines_csv.name == "TARIFF_WTO_NOTICE_LINES_CSV" && snowflake_file_format.wto_notice_lines_csv.skip_header == 1 && snowflake_file_format.wto_notice_lines_csv.error_on_column_count_mismatch == true && snowflake_file_format.wto_notice_lines_csv.empty_field_as_null == true
+    error_message = "The file skips its header, reads a blank rate as null and a line of another layout stops the load."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.loader_wto_notice_lines.account_role_name == "LOADER" && toset(snowflake_grant_privileges_to_account_role.loader_wto_notice_lines.privileges) == toset(["INSERT", "SELECT", "TRUNCATE"])
+    error_message = "LOADER empties and refills the lines table and nothing more: no DELETE, UPDATE or OWNERSHIP."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_wto_notice_lines.account_role_name == "TRANSFORMER" && toset(snowflake_grant_privileges_to_account_role.transformer_wto_notice_lines.privileges) == toset(["SELECT"])
+    error_message = "TRANSFORMER only reads the lines table."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_wto_notice_lines.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"WTO_NOTICE_LINES\"" && snowflake_grant_privileges_to_account_role.loader_wto_notice_lines.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"WTO_NOTICE_LINES\""
+    error_message = "Both grants name the one table."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.file_format_usage["loader_wto"].account_role_name == "LOADER" && !contains(keys(snowflake_grant_privileges_to_account_role.file_format_usage), "transformer_wto")
+    error_message = "Only LOADER uses the lines file's format."
+  }
+}

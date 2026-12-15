@@ -552,3 +552,44 @@ models:
                          'chapter_99_low_value', 'chapter_99_other', 'unexplained_remainder']
       - name: usd
         data_tests: [not_null]
+  - name: partner_measures_on_us
+    description: >
+      Per partner, WTO notice of proposed suspension of concessions against US goods and WITS product group (and
+      'All Products'): US exports to the partner (UN Comtrade, FOB), the dollars under the 6-digit codes the notice
+      lists, the covered share in percent, and where the notice gives a rate the extra duty, its points over all the
+      group's US goods (what adds to the WITS applied rate) and the trade-weighted rate on the listed goods. Kept as
+      data/history/partner_measures_on_us.csv with the date of its inputs (as_of). tests/test_partner_measures.py
+      works Germany's Minerals under G/L/1237/Suppl.1 and Suppl.2 out by hand from the stored files.
+    data_tests:
+      - unique_together: {arguments: {columns: [as_of, partner, symbol, product_group]}}
+    columns:
+      - name: as_of
+        data_tests: [not_null]
+      - name: partner
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('notifying_members'), field: iso3}}
+      - name: product_group
+        data_tests: [not_null]
+      - name: exports_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1.0e13}}
+      - name: listed_usd
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: exports_usd}}
+      - name: covered_share
+        description: Listed over exported dollars, in percent; between 0 and 100.
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 100}}
+      - name: extra_points
+        description: Never below 0 and never above the notice's rate.
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 1000}}
+          - not_above: {arguments: {ceiling: notice_rate}}
+      - name: listed_rate
+        description: The trade-weighted rate on the listed goods; the notice's rate where every line has it.
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 1000}}

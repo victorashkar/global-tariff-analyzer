@@ -2282,7 +2282,65 @@ check that shares lie between 0 and 100, that every overhang is 0 or more, and (
 that no group with unbound lines or incomparable averages has an overhang. The bound columns and the duty-free
 shares also join the WITS snapshot (section 14), so a change in a binding or a share is dated like any other. The
 app applies the same rules in `tariffatlas/binding.py`, and a test checks that it agrees with the dbt mart on every
-stored row. The map's sixth measure colours countries by the all-products overhang.
+stored row. The map's last measure colours countries by the all-products overhang.
+
+### Answers already notified: rebalancing notices against US goods
+
+The map's "rate on US goods" is the applied rate WITS publishes, a year or more old. It leaves out the duties
+partners have prepared since 2025 in answer to the US ones. Those are announced at the WTO first, so the program
+reads them there.
+
+**What a rebalancing notice is.** The Agreement on Safeguards lets a member whose exports are hit by a safeguard
+(an emergency duty on imports) "rebalance": suspend concessions of about the same trade, that is, raise its own
+duties on the other member's goods by as much (Article 8.2). Before it does, it must tell the Council for Trade in
+Goods what it proposes and on which goods (Article 12.5). The EU, the UK, India and Japan have treated the US metal
+and car duties as safeguards and sent such notices; the WTO circulates them as G/L documents (the same text as
+G/SG/N/12/...). A notice is a proposal. It reserves a right ("hereby reserves its right to apply the proposed
+suspension from ..."); the duty is due only once the member enacts it in its own law. So every figure below is
+what US goods would pay if the member applied what it notified, and the status, quoted from the notice, is printed
+beside it.
+
+**What is stored.** `scripts/refresh.py wto_notifications` reads the WTO's public search for Article 12.5 notices
+from 1 January 2025 and downloads each one as a PDF from docs.wto.org (no sign-in). Of the 23 found, 18 are against
+the US: the UK 10, India 4, the EU 3 and Japan 1. The other five answer someone else (the UK on Türkiye and Canada,
+Brazil on the EU) or report consultations (India with the EU). For each notice the program keeps its symbol, date,
+member, its status with the sentence that states it word for word (all 18 say "reserves its right", so all are
+`proposed`; the reader also knows the words of a measure in force, suspended or withdrawn), the sentence giving
+its form, and its list of products with the extra rate of each line. Only the EU's three lists products: G/L/1237/
+Suppl.1 (108 lines, 25%), G/L/1237/Suppl.2 (1,221 lines, 25%) and G/L/1574 (4,931 lines with no rate: the EU may
+choose "from among those specified in Annex I"). The UK, India and Japan reserve the right without a list, so
+nothing can be added for them, and the page says so with their notice's own words.
+
+**How a notice's rate reaches the map.** The EU lists 8-digit CN codes; the world's HS agrees with the CN to 6
+digits, so each list is matched to US exports to the partner by 6-digit code (UN Comtrade, 2025, FOB). In each WITS
+product group:
+
+- covered share = US exports under a listed code / all US exports in the group
+- extra points = sum of (listed exports x the code's extra rate) / all US exports in the group
+
+The extra points are the notice's duty spread over all the group's US goods, which is what a trade-weighted average
+rate rises by. They are added to WITS's applied rate on US goods. The EU is one customs territory, so its notices
+apply to each of its 27 members, weighted by that member's own imports from the US.
+
+**By hand: Germany, minerals (HS chapters 25 and 26).** In 2025 the US sold Germany $375,055,496 of goods under 51
+codes in these chapters. Suppl.1 lists copper ores (2603.00) at 25%: $111,876,214, a covered share of 29.83% and
+25 x 0.2983 = 7.46 points. Suppl.2 lists silica sands (2505.10) at 25%: $38,555,519, 10.28% and 2.57 points.
+G/L/1574 lists more minerals but names no rate, so it adds nothing. WITS's applied rate on US minerals is 0.07%; with
+the two rated notices it would be about 0.07 + 7.46 + 2.57 = 10.10%. `tests/test_partner_measures.py` repeats this
+from the stored files.
+
+**Limits.** A code counts as listed when any of its 8-digit lines is, so where a list names only some lines of a code
+the share is an upper bound. WITS weights its rate by the partner's own imports of an earlier year and the notified
+points by US exports of 2025, so the sum is a guide rather than one consistent average.
+
+**How it is built.** The notices and lines are stored in `data/wto/`; the dbt staging models `stg_wto_notices`,
+`stg_wto_notice_lines` and `stg_us_exports_hs6` read them, and the mart `partner_measures_on_us` does the matching.
+dbt tests hold every listed code to a real 6-digit code of the HTS, the covered share between 0 and 100%, the
+listed dollars to at most the exports, and the groups to add up to all products. On Snowflake the lines land in a
+typed RAW table that Terraform creates (written, never applied), and Airflow runs the refresh as the task
+`wto_notifications`. The map's measure "rate on US goods plus the extra duty notified to the WTO" and the country page
+show the sum with its notices; Tableau and Power BI carry the notice as a dimension, and a Python test follows the
+Power BI measure to the app's figure within 0.01 points for every partner and group.
 
 ## 17. Taiwan's own ordinary rate: simple and trade-weighted averages
 

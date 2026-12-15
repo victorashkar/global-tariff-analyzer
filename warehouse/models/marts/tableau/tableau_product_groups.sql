@@ -10,6 +10,8 @@ with used as (
     select product_group from {{ ref('scenario_list_coverage') }}
     union
     select product_group from {{ ref('tableau_usmca_claims') }}
+    union
+    select product_group from {{ ref('tableau_partner_measures') }}
 )
 
 select

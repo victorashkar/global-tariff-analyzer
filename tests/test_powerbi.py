@@ -95,7 +95,8 @@ def test_the_model_lists_every_table_and_parameter_it_defines(model):
     assert sorted(name for kind, name in model.refs if kind == "expression") == sorted(model.expressions)
     assert set(model.tables) == {"tableau_rates", "tableau_countries", "tableau_product_groups", "tableau_refreshes",
                                  "tableau_lists", "powerbi_dates", "scenario_list_coverage", "list_pair_overlap", "list_triple_overlap", "list_set_overlap", "list_set_rates", "Scenario duty",
-                                 "Compare from", "Column 1 rate", "Condition share", "Claimed heading", "tableau_usmca_claims", "usmca_claimed_share_recent"}
+                                 "Compare from", "Column 1 rate", "Condition share", "Claimed heading", "tableau_usmca_claims", "usmca_claimed_share_recent",
+                                 "partner_measures_on_us", "tableau_wto_notices"}
     assert model.properties["model"].get("discourageImplicitMeasures") is True
 
 
@@ -124,7 +125,7 @@ def test_a_measure_name_is_not_also_a_column_name(model):
 
 def test_each_imported_table_reads_a_csv_whose_header_is_its_columns_in_order(model):
     imported = [t for t in model.tables.values() if next(iter(t.partitions.values()))["kind"] == "m"]
-    assert len(imported) == 13
+    assert len(imported) == 15
     for table in imported:
         path = csv_file(table)
         assert path is not None and path.exists(), table.name
@@ -165,7 +166,7 @@ def test_every_relationship_is_many_to_one_on_a_key_dbt_tests_unique(model):
     models = dbt_models()
     files = {name: read_csv(csv_file(table)) for name, table in model.tables.items() if csv_file(table)}
     active = {}
-    assert len(model.relationships) == 19
+    assert len(model.relationships) == 22
     for name, relationship in model.relationships.items():
         many_table, many_column = relationship["fromColumn"].split(".")
         one_table, one_column = relationship["toColumn"].split(".")
@@ -818,6 +819,60 @@ class ClaimsRules:
         return sum(r["claimed_usd"] for r in rows) / imports * 100 if imports else None
 
 
+class PartnerRules:
+    """The partner-measure measures as Python, on data/history/partner_measures_on_us.csv and tableau_rates.csv. A
+    view is the mart's rows left by the filters in view (partner, product group, notice)."""
+
+    def __init__(self, measures, rates):
+        self.rows = [dict(r, as_of=day(r["as_of"]), exports_usd=float(r["exports_usd"]),
+                          listed_usd=float(r["listed_usd"]), extra_duty_usd=number(r["extra_duty_usd"]))
+                     for r in measures]
+        self.rates = [dict(r, refresh_date=day(r["refresh_date"]), ahs_weighted=number(r["ahs_weighted"]))
+                      for r in rates if r["partner_iso3"] == "USA"]
+
+    def measures_date(self):
+        """'Measures date': the latest as_of over every row (REMOVEFILTERS)."""
+        return max(r["as_of"] for r in self.rows)
+
+    def summed(self, view, column, symbol=None):
+        rows = [r for r in view if r["as_of"] == self.measures_date() and symbol in (None, r["symbol"])]
+        return sum(r[column] or 0.0 for r in rows) if any(r[column] is not None for r in rows) else None
+
+    def exports(self, view):
+        """'US exports (USD)': one notice only (HASONEVALUE), else BLANK."""
+        return self.summed(view, "exports_usd") if Rules.one(view, "symbol") else None
+
+    def listed(self, view):
+        return self.summed(view, "listed_usd") if Rules.one(view, "symbol") else None
+
+    def share(self, view):
+        """'Share of US goods listed (%)': DIVIDE of the two sums, times 100."""
+        exports, listed = self.exports(view), self.listed(view)
+        return listed / exports * 100 if exports else None
+
+    def notified(self, view):
+        """'Notified extra duty (points)': over the notices in view, each one's extra duty over its exports, summed;
+        a notice with no extra duty (BLANK) adds nothing."""
+        total = 0.0
+        for symbol in {r["symbol"] for r in view}:
+            duty, exports = self.summed(view, "extra_duty_usd", symbol), self.summed(view, "exports_usd", symbol)
+            if duty is not None and exports:
+                total += duty / exports * 100
+        return total
+
+    def with_notified(self, iso3, group):
+        """'Rate on US goods with the notified duty (%)' for one partner and one group: the WITS rate on US goods of
+        the partner's latest refresh in the group, plus the notified points; BLANK where WITS has no rate."""
+        rates = [r for r in self.rates if r["reporter_iso3"] == iso3 and r["product_group"] == group]
+        last = max((r["refresh_date"] for r in rates), default=None)
+        applied = max((r["ahs_weighted"] for r in rates if r["refresh_date"] == last
+                       and r["ahs_weighted"] is not None), default=None)
+        if applied is None:
+            return None
+        view = [r for r in self.rows if r["partner"] == iso3 and r["product_group"] == group]
+        return applied + self.notified(view)
+
+
 MEASURES = {
     "Claims scope": ClaimsRules.claims_scope, "Latest claims month": ClaimsRules.latest_claims_month,
     "Claimed share (%)": ClaimsRules.claimed_share, "Claimed share, all months (%)": ClaimsRules.all_months,
@@ -838,6 +893,10 @@ MEASURES = {
     "Share on all three lists (%)": TripleRules.all_three_share, "Duty on three lists (points)": TripleRules.duty,
     "List set date": SetRules.set_date, "Duty on chosen lists (points)": SetRules.duty,
     "Overhang (points)": Rules.overhang, "Headings added": Rules.headings, "Headings ended": Rules.headings,
+    "Measures date": PartnerRules.measures_date, "US exports (USD)": PartnerRules.exports,
+    "US exports listed (USD)": PartnerRules.listed, "Share of US goods listed (%)": PartnerRules.share,
+    "Notified extra duty (points)": PartnerRules.notified,
+    "Rate on US goods with the notified duty (%)": PartnerRules.with_notified,
 }
 
 
@@ -1440,7 +1499,8 @@ def test_the_exported_files_are_the_ones_dbt_rebuilds(rebuilt):
     for path in EXPORTS.glob("*.csv"):
         assert (rebuilt / "powerbi" / path.name).read_bytes() == path.read_bytes(), path.name
     for name in ("scenario_list_coverage.csv", "list_pair_overlap.csv", "list_triple_overlap.csv",
-                 "list_set_overlap.csv", "list_set_rates.csv", "usmca_claimed_share_recent.csv"):
+                 "list_set_overlap.csv", "list_set_rates.csv", "usmca_claimed_share_recent.csv",
+                 "partner_measures_on_us.csv"):
         assert (rebuilt / "history" / name).read_bytes() == (DATA / "history" / name).read_bytes(), name
 
 
@@ -1637,3 +1697,64 @@ def test_the_duty_on_two_lists_follows_the_drone_share_and_the_claimed_heading_a
     # drone pairs: two partners, three shares, six groups; trucks: two partners x four claims; the UK's drones at
     # the lower claim in six groups; its two pairs with the car list under two claims, seven groups over the two.
     assert compared == 2 * 3 * 6 + 2 * 4 + 6 + 2 * 7
+
+
+# Partner measures against US goods notified to the WTO (issue 135) ---------------------------------------------------
+
+@pytest.fixture(scope="module")
+def partner_rules():
+    return PartnerRules(read_csv(DATA / "history" / "partner_measures_on_us.csv"), read_csv(EXPORTS / "tableau_rates.csv"))
+
+
+def test_the_notified_duty_is_summed_per_notice_and_added_to_the_wits_rate_in_dax(model):
+    measures = {name: m["expression"] for table in model.tables.values() for name, m in table.measures.items()}
+    assert measures["Share of US goods listed (%)"] == "DIVIDE ( [US exports listed (USD)], [US exports (USD)] ) * 100"
+    notified = measures["Notified extra duty (points)"]
+    assert "SUMX (" in notified and "VALUES ( partner_measures_on_us[symbol] )" in notified
+    assert "SUM ( partner_measures_on_us[extra_duty_usd] )" in notified
+    assert "SUM ( partner_measures_on_us[exports_usd] )" in notified
+    rate = measures["Rate on US goods with the notified duty (%)"]
+    assert 'tableau_rates[partner_iso3] = "USA"' in rate and "MAX ( tableau_rates[ahs_weighted] )" in rate
+    assert "Applied + [Notified extra duty (points)]" in rate
+    for name in ("measures_partner", "measures_group", "measures_notice"):
+        assert model.relationships[name]["fromColumn"].startswith("partner_measures_on_us.")
+
+
+def test_the_rate_with_the_notified_duty_matches_the_app_for_every_partner_and_group(partner_rules, store):
+    """For every partner with a mart row and every group of the country page, the measure equals the page's total
+    (WITS plus the points of the rated notices) within 0.01 points; where no rated notice reaches the group, the WITS
+    rate alone, as on the page."""
+    from tariffatlas import measures
+    from tariffatlas.web import mapdata
+    compared = 0
+    for iso3 in sorted({r["partner"] for r in partner_rules.rows}):
+        page = measures.view(store, iso3)
+        for row in page["rows"]:
+            expected = row["total"] if row["total"] is not None else row["applied"]
+            got = partner_rules.with_notified(iso3, row["group"])
+            if expected is None:
+                assert got is None, (iso3, row["group"])
+                continue
+            assert got == pytest.approx(expected, abs=CLOSE), (iso3, row["group"])
+            compared += 1
+        app = mapdata.value(store, "on_us_notified", iso3)["value"]
+        dax = partner_rules.with_notified(iso3, "All Products")
+        assert (app is None and dax is None) or dax == pytest.approx(app, abs=CLOSE), iso3
+    assert compared > 27 * 10
+
+
+def test_a_partner_with_no_listed_notice_gets_the_wits_rate_in_both(partner_rules, store):
+    from tariffatlas.web import mapdata
+    for iso3 in ("GBR", "IND", "JPN", "CAN", "CHN"):
+        app = mapdata.value(store, "on_us_notified", iso3)
+        assert app["value"] == mapdata.value(store, "on_us", iso3)["value"]
+        assert partner_rules.with_notified(iso3, "All Products") == pytest.approx(app["value"], abs=CLOSE)
+
+
+def test_the_share_listed_per_notice_is_the_marts_covered_share(partner_rules):
+    for r in partner_rules.rows:
+        view = [x for x in partner_rules.rows if (x["partner"], x["product_group"], x["symbol"])
+                == (r["partner"], r["product_group"], r["symbol"])]
+        assert partner_rules.share(view) == pytest.approx(float(r["covered_share"]), abs=CLOSE)
+    two = [r for r in partner_rules.rows if r["partner"] == "DEU" and r["product_group"] == "All Products"]
+    assert len({r["symbol"] for r in two}) == 3 and partner_rules.exports(two) is None     # one notice only

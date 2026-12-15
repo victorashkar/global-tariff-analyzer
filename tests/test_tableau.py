@@ -150,7 +150,8 @@ def test_every_fact_row_joins_to_its_dimensions(built):
         ("list_coverage", "product_group"): 0, ("usmca_claims", "partner_iso3"): 0,
         ("usmca_claims", "product_group"): 0, ("list_triples", "partner_iso3"): 0,
         ("list_triples", "product_group"): 0, ("list_sets", "partner_iso3"): 0, ("list_sets", "product_group"): 0,
-        ("reconciliation", "partner_iso3"): 0}
+        ("reconciliation", "partner_iso3"): 0, ("partner_measures", "partner_iso3"): 0,
+        ("partner_measures", "product_group"): 0, ("partner_measures", "symbol"): 0}
 
 
 def test_the_list_dimension_reads_back_from_the_extract_with_each_new_list(built):
@@ -292,7 +293,8 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
     sources = root.findall("datasources/datasource")
     assert [d.get("name") for d in sources] == ["federated.tariff_history", "federated.list_coverage",
                                                 "federated.usmca_claims", "federated.list_triples",
-                                                "federated.list_sets", "federated.reconciliation"]
+                                                "federated.list_sets", "federated.reconciliation",
+                                                "federated.partner_measures"]
     fields, used_tables = {}, set()
     for datasource in sources:
         connection = datasource.find("connection/named-connections/named-connection/connection")
@@ -316,7 +318,7 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
             if column.find("calculation") is not None:
                 assert set(bracketed(column.find("calculation").get("formula"))) <= mapped, name
         fields[datasource.get("name")] = mapped | calculated
-    # Between them the six data sources read every table of the extract.
+    # Between them the seven data sources read every table of the extract.
     assert sorted(used_tables) == sorted(columns)
     # The sheets: every field on a shelf, in a filter, an encoding or a column instance is one of those.
     sheets = root.findall("worksheets/worksheet")
@@ -325,7 +327,8 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
                                                "Share of trade on each product list", "USMCA claimed share by month",
                                                "Trade on all three of three product lists",
                                                "Trade in each exclusive part of a set of lists",
-                                               "From the IMF figure to the Comtrade codes"]
+                                               "From the IMF figure to the Comtrade codes",
+                                               "Share of US goods on a WTO notice's list"]
     for sheet in sheets:
         used = [i.get("column") for i in sheet.iter("column-instance")]
         used += [c.get("name") for c in sheet.iter("column") if c.get("name")]
@@ -554,3 +557,19 @@ def test_the_waterfall_sheet_draws_one_partner_a_page_from_each_steps_end_back_t
     # A Gantt bar starts at its position (where the step ends) and runs by its size: minus the bridge reaches back
     # to where the step started.
     assert source.find("column[@name='[Calculation_bar_size]']/calculation").get("formula") == "-SUM([usd])"
+
+
+# The seventh fact: partner measures against US goods notified to the WTO.
+
+def test_the_partner_measures_fact_is_the_mart_with_the_notice_as_a_dimension(built):
+    facts = built["tables"]["partner_measures"]
+    mart = read_csv(HISTORY / "partner_measures_on_us.csv")
+    newest = max(r["as_of"] for r in mart)
+    assert len(facts) == sum(r["as_of"] == newest for r in mart)
+    (germany,) = [f for f in facts if (f["partner_iso3"], f["symbol"], f["product_group"])
+                  == ("DEU", "G/L/1237/Suppl.1", "Minerals")]
+    assert germany["listed_usd"] == 111876214 and germany["exports_usd"] == 375055496
+    assert germany["extra_points"] == pytest.approx(25 * 111876214 / 375055496, abs=1e-5)
+    notices = {n["symbol"]: n for n in built["tables"]["wto_notices"]}
+    assert len(notices) == 18 and {f["symbol"] for f in facts} <= set(notices)
+    assert notices["G/L/1574"]["notice_rate"] is None and notices["G/L/1574"]["lists_products"] is True

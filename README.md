@@ -40,8 +40,9 @@ chapter 99 duty, deposits, fees, drawback, regional value content) and the trade
 it was reached, line by line, and exports it as CSV; the shipment pages also export an Excel workbook whose
 lines are live formulas and a PowerPoint brief for the importer. The pages:
 
-- **Map:** six measures: MFN rate, applied rate, rate on US goods, ordinary US rate, extra US country-wide duty, and
-  the room a country has under its WTO bindings (bound minus applied MFN average). Countries without a figure are
+- **Map:** seven measures: MFN rate, applied rate, rate on US goods, rate on US goods plus the extra duty the partner
+  has notified to the WTO against them, ordinary US rate, extra US country-wide duty, and the room a country has
+  under its WTO bindings (bound minus applied MFN average). Countries without a figure are
   hatched, with the reason on hover. A "Trade flows to the US" button (or the F key) draws a line from each partner
   to the US from the IMF's recorded imports, the same figures as the US imports page: a line's width is the partner's
   imports in the chosen year (Mexico, the largest in 2025, 14 pixels; a partner with half its imports, 7), and its
@@ -448,6 +449,37 @@ task `census_claims` of `refresh_trade` fetches the new months by code and by li
 with everything upstream and their tests before the history is recorded. The Power BI claims measures read
 `tableau_usmca_claims`, which now comes from the lines, and a test holds them to the mart within 0.01 points.
 
+**Partner measures against US goods from WTO notices (`partner_measures_on_us`).** The map's rate on US goods is
+WITS's applied rate, a year or more old, so it leaves out the duties partners have prepared since 2025 against the
+US ones. Those are notified to the WTO first: a member that treats a US duty as a safeguard may suspend concessions
+on about as much US trade (Article 8.2 of the Agreement on Safeguards) and must first notify the Council for Trade
+in Goods (Article 12.5). `scripts/refresh.py wto_notifications` reads the WTO's public document search and the PDFs
+on docs.wto.org (no sign-in): 23 notices from 1 January 2025, 18 of them against the US (the UK 10, India 4, the EU
+3, Japan 1). Each keeps its symbol, date, status with the notice's own sentence (all 18 are proposals: "hereby
+reserves its right to apply the proposed suspension"), the sentence giving its form, and its product lines with the
+extra rate (`data/wto/`). Only the EU's lists products: G/L/1237/Suppl.1 (108 lines) and Suppl.2 (1,221) at 25%,
+and G/L/1574 (4,931 lines, no rate: the EU would choose "from among" them). The same step fetches US exports in 2025
+by 6-digit code to the 27 EU members from UN Comtrade (50,236 rows). dbt staging models read the three files and the
+mart `partner_measures_on_us` (1,374 rows) matches each listed code to US exports and gives, per partner, notice and
+WITS group, the share of US goods listed and the points of duty it would add over all of the group's US goods. dbt
+tests hold every listed code to a real HS code of the stored schedule, no code to the rated lists of two notices,
+the covered share between 0 and 100%, the listed dollars to at most the exports and the groups to add up to all
+products. The map has a measure "rate on US goods plus the extra duty notified to the WTO", and the country page a
+section with the notices, their status quotes and the points by group. Germany: WITS's 2.03% plus 1.74 points
+(Suppl.1 0.13, Suppl.2 1.61), 3.77% if applied; G/L/1574 lists 49.79% of US goods to Germany but adds nothing
+without a rate. Luxembourg gains the most, 7.79 points, mostly from paintings (9701.91, $278 million of $1.03
+billion). The UK, India, Japan and every partner with no notice keep the WITS rate, with the reason in their own
+words. `tests/test_partner_measures.py` works Germany's minerals out by hand (29.83% listed by Suppl.1, 7.46
+points), and `tests/test_wto_notices.py` holds every quote word for word. On Snowflake the lines land in
+`RAW.WTO_NOTICE_LINES`, a typed table Terraform creates, emptied and refilled by `dbt run-operation
+load_wto_notice_lines` (written and compiled, never run against Snowflake). In Airflow the task `wto_notifications`
+of `refresh_trade` fetches the notices and exports and builds the mart with its tests before the history is
+recorded. Tableau gets a seventh fact with the notice as a dimension and a sheet; Power BI the mart, the notice
+dimension and a measure "Rate on US goods with the notified duty (%)" that a test follows to the app within 0.01
+points for every partner and group (never opened in Power BI). Two limits: the EU lists 8-digit CN lines and the
+match is at 6 digits, so the share is an upper bound; and WITS weights by the partner's own imports of 2023, the
+notified points by US exports of 2025, so the sum is a guide.
+
 **The same dbt project on Snowflake (written and compiled, never run against Snowflake).** `warehouse/profiles.yml`
 has a second output, `snowflake`, whose account, user, password, role, warehouse and database are read from the
 environment variables `SNOWFLAKE_ACCOUNT` and so on. The SQL that DuckDB and Snowflake write differently (reading
@@ -488,15 +520,17 @@ mart `list_triple_overlap` of the build (1,616 rows: the seven parts of each set
 and what a good on all three pays), and a fifth, `list_sets`, the mart `list_set_overlap` (11,059 rows: each exclusive
 part of each set of lists by partner and group, with the rule it pays), and a sixth, `reconciliation`, the mart
 `comtrade_imf_reconciliation` (1,421 rows: each partner's seven bridges from its IMF figure to its Comtrade codes,
-with where each starts and ends). `data/tableau/tariff_history.twb`,
-kept in the repository, joins each fact to its dimensions (six data sources) and has eight sheets: overhang by
+with where each starts and ends), and a seventh, `partner_measures`, the mart `partner_measures_on_us` (1,374 rows),
+joined to the notice dimension `wto_notices` (18). `data/tableau/tariff_history.twb`,
+kept in the repository, joins each fact to its dimensions (seven data sources) and has nine sheets: overhang by
 country and group, applied against bound over time, headings added or ended per refresh, the share of each
 partner's imports on each product list in force, Canada's and Mexico's USMCA claimed share by month (summed
 claimed dollars over summed imports, whole trade), and the share of each partner's imports on all three lists of
 each set of three, by set and country (dollars on all three over dollars imported), and the dollars in each exclusive
 part of a set of lists, by set and country, and a waterfall from the IMF figure to the Comtrade codes, one partner a
 page (Gantt bars that end where each step ends and reach back by the bridge's dollars, the reason in its own
-colour). The What changed page links to both files.
+colour), and the share of US goods each WTO notice lists with the points it would add, one notice a page. The What
+changed page links to both files.
 `tests/test_tableau.py` reads the extract back with the Hyper API and checks its row counts against
 `data/history/*.csv`, that every row of every fact joins to its dimensions, that the three-list fact read back is the
 mart's newest date row for row with its seven parts adding up to its dollars on any of the three, that the list-set fact is the mart's

@@ -68,9 +68,10 @@ QUANTITY_UNITS = {-1: "N/A", 2: "m²", 3: "1000 kWh", 4: "m", 5: "u", 6: "2u", 7
 UNITS_REFERENCE = "https://comtradeapi.un.org/files/v1/app/reference/QuantityUnits.json"
 
 
-def url(partner, year, codes):
-    return "%s?reporterCode=%d&period=%d&partnerCode=%d&flowCode=M&cmdCode=%s" % (
-        PREVIEW, USA, year, partner, ",".join(codes))
+def url(partner, year, codes, flow="M"):
+    """The preview's address for US imports (flow M) or exports (flow X) with one partner, the codes listed."""
+    return "%s?reporterCode=%d&period=%d&partnerCode=%d&flowCode=%s&cmdCode=%s" % (
+        PREVIEW, USA, year, partner, flow, ",".join(codes))
 
 
 def _amount(value):
@@ -171,14 +172,15 @@ def _answer(address, cache, pause, waits, log, check=None):
 
 
 def fetch_records(iso3, year, codes, pause=5.0, log=print, cache=None,
-                  waits=(60, 120, 300, 600, 900, 900, 900), partner=None):
-    """{hs6: record of `records`} of US imports from one partner, asking for `codes` in batches. `partner` is its
-    Comtrade code (default: PARTNERS). A batch that reaches the preview's 500-record limit is asked again in halves."""
+                  waits=(60, 120, 300, 600, 900, 900, 900), partner=None, flow="M"):
+    """{hs6: record of `records`} of US imports from one partner (flow="X": US exports to it), asking for `codes` in
+    batches. `partner` is its Comtrade code (default: PARTNERS). A batch that reaches the preview's 500-record limit
+    is asked again in halves. For exports `value_usd` is the FOB value, as the US reports its exports."""
     found, partner = {}, partner or PARTNERS[iso3]
     pending = [sorted(codes)[i:i + BATCH] for i in range(0, len(codes), BATCH)]
     while pending:
         batch = pending.pop(0)
-        rows = records(_answer(url(partner, year, batch), cache, pause, waits, log))
+        rows = records(_answer(url(partner, year, batch, flow), cache, pause, waits, log))
         if len(rows) >= LIMIT:
             half = len(batch) // 2
             pending[:0] = [batch[:half], batch[half:]]

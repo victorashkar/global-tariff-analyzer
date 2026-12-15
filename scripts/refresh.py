@@ -43,6 +43,11 @@
     python scripts/refresh.py hts_changes  the four USITC change records of the schedule (2005 Supplement 1, 2007,
                                            2017 and 2022) the concordance of USMCA Section C's renumbered US lines
                                            cites, as text (data/hts/change_records/)
+    python scripts/refresh.py wto_notifications  the notices partners filed with the WTO since 2025 proposing to
+                                           suspend concessions against US goods (Article 12.5 of the Agreement on
+                                           Safeguards), each read whole from its PDF on docs.wto.org with its status
+                                           and product list, and US exports by 6-digit code (Comtrade, 2025) to every
+                                           place a notice with a product list taxes (slow: about 13 calls a place)
     python scripts/refresh.py events       the event study of 12 and of 49 US industries; the raw French returns go
                                            to the ignored .cache/french only
     python scripts/refresh.py placebo      the same study on random days outside every event window, any such day,
@@ -78,12 +83,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tariffatlas import countries, market_refresh, trade_refresh       # noqa: E402
+from tariffatlas import countries, market_refresh, trade_refresh, wto_refresh  # noqa: E402
 from tariffatlas.customs import rates                                   # noqa: E402
 from tariffatlas.paths import CACHE, DATA, ROOT                          # noqa: E402
 from tariffatlas.tariff_book import company_key                           # noqa: E402
 from tariffatlas.sources import (adcvd, census, comtrade, deposit_rates, fedreg, french, hts, hts_changes, http, imf,  # noqa: E402
-                                 list_notes, notes, usmca, wits, worldbank)
+                                 list_notes, notes, usmca, wits, worldbank, wto)
 from tariffatlas.store import US                                         # noqa: E402
 
 ATLAS = ROOT / "tariffatlas" / "web" / "static" / "vendor" / "countries-50m.json"
@@ -875,10 +880,34 @@ def refresh_hts_changes():
            licence="US government work")
 
 
+def refresh_wto_notifications():
+    """The WTO notices of proposed suspension of concessions against US goods (wto_refresh.notices) and US exports by
+    code to the places whose notice lists products (wto_refresh.exports), then the history, whose mart
+    partner_measures_on_us matches the two."""
+    records, missing = wto_refresh.notices(DATA, today(), pages=wto_refresh.search_pages())
+    rows = wto_refresh.exports(DATA, records, cache=trade_refresh.settings(os.environ, ROOT)["cache"])
+    against = [r for r in records if r.get("against_us")]
+    record("wto_notifications",
+           source="WTO, Council for Trade in Goods: immediate notifications under Article 12.5 of the Agreement on "
+                  "Safeguards of proposed suspension of concessions and other obligations referred to in paragraph 2 "
+                  "of Article 8 (G/L and G/SG/N/12 documents, read from their public PDF on docs.wto.org)",
+           url=wto.SEARCH % "*", files=["data/wto/" + f for f in (wto_refresh.NOTICES, wto_refresh.NOTICES_CSV,
+                                                                    wto_refresh.LINES)],
+           records=len(records), against_us=len(against), lines=sum(len(r["lines"]) for r in against),
+           since=wto.SINCE.isoformat(), gaps=missing, licence="WTO documents, public (unrestricted)")
+    record("us_exports", source="UN Comtrade, US exports by 6-digit HS code to each place a WTO notice with a "
+                                "product list taxes, FOB (public preview API, flow X)",
+           url="%s?reporterCode=%d&period=%d&flowCode=X" % (comtrade.PREVIEW, comtrade.USA, wto_refresh.EXPORT_YEAR), files=["data/wto/" + wto_refresh.EXPORTS],
+           records=len(rows), year=wto_refresh.EXPORT_YEAR, partners=wto_refresh.listed_places(records),
+           licence="UN Comtrade terms of use; cite UN Comtrade")
+    print("  wto_notifications: %d notices read, %d against the US, %d US export rows" % (
+        len(records), len(against), len(rows)))
+
+
 # Datasets whose refresh records the history afterwards. comtrade, notes and census have no snapshot, but the marts
 # scenario_list_coverage and usmca_claimed_share are built from them and kept with their date.
 SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes", "census", "census_hts10",
-               "census_monthly_hts10", "census_quota"}
+               "census_monthly_hts10", "census_quota", "wto_notifications"}
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "census_units": refresh_census_units,
@@ -887,6 +916,7 @@ STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_
          "census_totals": refresh_census_totals, "trade_notes": refresh_trade_notes, "adcvd": refresh_adcvd,
          "rates": refresh_deposit_rates, "usmca": refresh_usmca, "usmca_texts": refresh_usmca_texts,
          "usmca_appendix": refresh_usmca_appendix, "hts_changes": refresh_hts_changes,
+         "wto_notifications": refresh_wto_notifications,
          "fedreg": refresh_fedreg, "fedreg_texts": refresh_fedreg_texts, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "placebo": refresh_placebo, "history": refresh_history, "tableau": refresh_history}
 

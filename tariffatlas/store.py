@@ -8,6 +8,7 @@ from functools import cached_property, lru_cache
 from . import binding, history, programs
 from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
+from .measures import PartnerMeasures
 from .paths import (AUTOMOTIVE_CORE_PARTS, AUTOMOTIVE_THRESHOLDS, DATA, SECTION_C_CONCORDANCE, SECTION_C_SUPPLEMENT,
                     STACKING_RULES)
 from .sources import adcvd, census, comtrade, deposit_rates, fedreg, notes, usmca, wits
@@ -115,6 +116,7 @@ class Store:
         self.usmca_claims, self.usmca_claims_date = self._load_usmca_claims(data)
         self.usmca_windows = self._load_usmca_windows(data)
         self.vehicles_wood_shares, self.vehicles_wood_date = self._load_vehicles_wood(data)
+        self.partner_measures = PartnerMeasures(data, self.manifest)
         self.ordinary = defaultdict(dict)
         rates = data / "comtrade" / "ordinary_rates.csv"
         for row in _csv(rates) if rates.exists() else []:

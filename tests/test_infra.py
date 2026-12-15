@@ -127,7 +127,8 @@ def test_the_schemas_are_the_dbt_layers():
     assert {resolve(f["name"]) for f in formats.values()} == {"TARIFF_CSV", "TARIFF_JSON", "TARIFF_CENSUS_CSV",
                                                                   "TARIFF_CENSUS_HTS10_CSV",
                                                                   "TARIFF_CENSUS_MONTHLY_HTS10_CSV",
-                                                                  "TARIFF_COMTRADE_TOTALS_CSV"}
+                                                                  "TARIFF_COMTRADE_TOTALS_CSV",
+                                                                  "TARIFF_WTO_NOTICE_LINES_CSV"}
 
 
 def test_the_role_warehouse_database_and_schema_are_the_profile_defaults():
@@ -357,10 +358,12 @@ def test_transformer_gets_only_select_on_the_census_table_and_loader_only_adds_t
     for grant in (transformer, loader):
         target = grant["on_schema_object"][0]
         assert target["object_type"] == "TABLE" and resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."CENSUS_MONTHLY"'
-    # No role may delete from, update or truncate the table: it only grows. The one TRUNCATE in infra/ is LOADER's on
-    # the Comtrade totals, which a refresh replaces whole (test_loader_only_replaces_the_comtrade_totals...).
+    # No role may delete from, update or truncate the table: it only grows. The only TRUNCATEs in infra/ are LOADER's
+    # on the Comtrade totals and the WTO notices' lines, which a refresh replaces whole
+    # (test_loader_only_replaces_the_comtrade_totals..., test_loader_only_replaces_the_wto_notice_lines...).
     for name, body in granted.items():
-        refused = {"DELETE", "UPDATE", "OWNERSHIP"} | ({"TRUNCATE"} if name != "loader_comtrade_totals" else set())
+        replaced = {"loader_comtrade_totals", "loader_wto_notice_lines"}
+        refused = {"DELETE", "UPDATE", "OWNERSHIP"} | ({"TRUNCATE"} if name not in replaced else set())
         assert not set(body.get("privileges", [])) & refused, name
 
 
@@ -472,7 +475,47 @@ def test_loader_only_replaces_the_comtrade_totals_and_transformer_only_reads_the
         assert target["object_type"] == "TABLE"
         assert resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."COMTRADE_TOTALS"'
     assert [name for name, body in granted.items() if "TRUNCATE" in body.get("privileges", [])] == [
-        "loader_comtrade_totals"]
+        "loader_comtrade_totals", "loader_wto_notice_lines"]
     usage = granted["file_format_usage"]["for_each"]
     assert usage["loader_totals"] == ["${snowflake_account_role.loader.name}", "${local.comtrade_totals_format}"]
     assert not any("totals" in key for key in usage if key.startswith("transformer"))
+
+
+def test_the_wto_notice_lines_table_has_the_columns_of_the_file_in_their_order():
+    """RAW.WTO_NOTICE_LINES takes data/wto/notice_lines.csv by position, as the macro names its columns; only the
+    extra rate may be null (G/L/1574 lists its products at no stated rate)."""
+    import csv
+    table = resources("snowflake_table")["wto_notice_lines"]
+    assert resolve(table["name"]) == "WTO_NOTICE_LINES"
+    assert table["schema"] == '${snowflake_schema.layer["RAW"].name}'
+    columns = [c["name"].lower() for c in table["column"]]
+    with (ROOT / "data" / "wto" / "notice_lines.csv").open() as handle:
+        assert next(csv.reader(handle)) == columns
+    macro = (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+    listed = re.search(r"macro snowflake_wto_notice_lines_columns\(\) %}\s*{{ return\(\[(.*?)\]\) }}", macro,
+                       re.S).group(1)
+    assert re.findall(r"'(\w+)'", listed) == columns
+    assert [c["nullable"] for c in table["column"]] == [False] * 6 + [True]
+    assert table["column"][5]["type"] == "VARCHAR(6)" and table["column"][6]["type"] == "NUMBER(6,2)"
+
+
+def test_the_wto_notice_lines_format_is_its_own_reads_a_blank_rate_as_null_and_is_the_one_dbt_names():
+    found = resources("snowflake_file_format")["wto_notice_lines_csv"]
+    assert resolve(found["name"]) == "TARIFF_WTO_NOTICE_LINES_CSV" and found["skip_header"] == 1
+    assert found["error_on_column_count_mismatch"] is True and found["empty_field_as_null"] is True
+    assert "snowflake_file_format('wto_notice_lines_csv')" in (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+
+
+def test_loader_only_replaces_the_wto_notice_lines_and_transformer_only_reads_them():
+    granted = resources("snowflake_grant_privileges_to_account_role")
+    transformer, loader = granted["transformer_wto_notice_lines"], granted["loader_wto_notice_lines"]
+    assert role_of(transformer["account_role_name"]) == "TRANSFORMER" and transformer["privileges"] == ["SELECT"]
+    assert role_of(loader["account_role_name"]) == "LOADER"
+    assert set(loader["privileges"]) == {"INSERT", "SELECT", "TRUNCATE"}
+    for grant in (transformer, loader):
+        target = grant["on_schema_object"][0]
+        assert target["object_type"] == "TABLE"
+        assert resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."WTO_NOTICE_LINES"'
+    usage = granted["file_format_usage"]["for_each"]
+    assert usage["loader_wto"] == ["${snowflake_account_role.loader.name}", "${local.wto_notice_lines_format}"]
+    assert not any("wto" in key for key in usage if key.startswith("transformer"))

@@ -168,3 +168,28 @@ sources:
         meta:
           external_location: >-
             read_json('{{ var('data_dir') }}/federal_register/document_parts.jsonl', format = 'newline_delimited')
+      - name: wto_notices
+        description: >
+          data/wto/notices.csv, the WTO notices of proposed suspension of concessions against US goods since 2025
+          (Article 12.5 of the Agreement on Safeguards; scripts/refresh.py wto_notifications): one row per notice with
+          its symbol, the notifying member, the date the WTO circulated it, its status (proposed, in force, suspended
+          or withdrawn) with the sentence of the notice that says so, the rate its form sentence names ('' when none),
+          that sentence, the sentence naming the US measure answered, the number of product lines and the address.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/wto/notices.csv', header = true, all_varchar = true)
+      - name: wto_notice_lines
+        description: >
+          data/wto/notice_lines.csv, one row per product line of those notices: the symbol, the member, the annex,
+          the EU Combined Nomenclature code of 8 digits (code, and line as printed), its 6-digit HS code and the
+          extra rate printed on its row ('' when the annex prints none).
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/wto/notice_lines.csv', header = true, all_varchar = true)
+      - name: us_exports
+        description: >
+          data/wto/us_exports_hs6.csv, US exports (FOB, UN Comtrade, flow X) by partner, year and 6-digit HS code to
+          every place a notice with a product list taxes.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/wto/us_exports_hs6.csv', header = true, all_varchar = true)
