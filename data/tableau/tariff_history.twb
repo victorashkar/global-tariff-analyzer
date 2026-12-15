@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8' ?>
 
-<!-- The tariff history extract (tariff_history.hyper, in this folder) with five sheets. Written by hand for
+<!-- The tariff history extract (tariff_history.hyper, in this folder) with its sheets. Written by hand for
      this repository and checked by tests/test_tableau.py against the tables of the extract; it has not been
      opened in Tableau Desktop. The fact table "rates" is joined to its three dimensions, so a value of a
      dimension (a refresh's count of headings added, say) repeats on every fact row of its key: the third
@@ -14,7 +14,10 @@
      a month is its claimed dollars over its imports in every group, and shows the whole trade (scope "all"). The
      last data source joins the sixth fact, "reconciliation" (each partner's bridges from the IMF figure to its
      Comtrade codes), to the countries; its waterfall sheet draws each bridge as a Gantt bar that ends where the
-     step ends and reaches back by the bridge's dollars to where it starts, one partner a page. -->
+     step ends and reaches back by the bridge's dollars to where it starts, one partner a page. The seventh data
+     source joins the seventh fact, "partner_measures" (per partner, WTO notice against US goods and group, the US
+     exports the notice lists and the duty it would add), to the countries, the product groups and the notice
+     dimension "wto_notices"; its sheet, one notice a page, divides summed dollars as the others do. -->
 <workbook original-version='18.1' source-build='2023.3.0' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
   <preferences>
     <preference name='ui.encoding.shelf.height' value='24' />
@@ -426,6 +429,82 @@
         <calculation class='tableau' formula='-SUM([usd])' />
       </column>
     </datasource>
+    <datasource caption='Partner measures against US goods' inline='true' name='federated.partner_measures' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='tariff_history.hyper' name='hyper.tariff_history'>
+            <connection authentication='auth-none' author-locale='en_US' class='hyper' dbname='tariff_history.hyper' default-settings='hyper' schema='Extract' sslmode='' username='tableau_internal_user' />
+          </named-connection>
+        </named-connections>
+        <relation join='inner' type='join'>
+          <clause type='join'>
+            <expression op='='>
+              <expression op='[partner_measures].[symbol]' />
+              <expression op='[wto_notices].[symbol]' />
+            </expression>
+          </clause>
+          <relation join='inner' type='join'>
+            <clause type='join'>
+              <expression op='='>
+                <expression op='[partner_measures].[product_group]' />
+                <expression op='[product_groups].[product_group]' />
+              </expression>
+            </clause>
+            <relation join='inner' type='join'>
+              <clause type='join'>
+                <expression op='='>
+                  <expression op='[partner_measures].[partner_iso3]' />
+                  <expression op='[countries].[country_iso3]' />
+                </expression>
+              </clause>
+              <relation connection='hyper.tariff_history' name='partner_measures' table='[Extract].[partner_measures]' type='table' />
+              <relation connection='hyper.tariff_history' name='countries' table='[Extract].[countries]' type='table' />
+            </relation>
+            <relation connection='hyper.tariff_history' name='product_groups' table='[Extract].[product_groups]' type='table' />
+          </relation>
+          <relation connection='hyper.tariff_history' name='wto_notices' table='[Extract].[wto_notices]' type='table' />
+        </relation>
+        <cols>
+          <map key='[partner_iso3]' value='[partner_measures].[partner_iso3]' />
+          <map key='[symbol]' value='[partner_measures].[symbol]' />
+          <map key='[product_group]' value='[partner_measures].[product_group]' />
+          <map key='[year]' value='[partner_measures].[year]' />
+          <map key='[exports_usd]' value='[partner_measures].[exports_usd]' />
+          <map key='[listed_usd]' value='[partner_measures].[listed_usd]' />
+          <map key='[codes_listed]' value='[partner_measures].[codes_listed]' />
+          <map key='[extra_duty_usd]' value='[partner_measures].[extra_duty_usd]' />
+          <map key='[country_name]' value='[countries].[country_name]' />
+          <map key='[group_kind]' value='[product_groups].[group_kind]' />
+          <map key='[member]' value='[wto_notices].[member]' />
+          <map key='[circulated]' value='[wto_notices].[circulated]' />
+          <map key='[status]' value='[wto_notices].[status]' />
+          <map key='[status_quote]' value='[wto_notices].[status_quote]' />
+          <map key='[notice_rate]' value='[wto_notices].[notice_rate]' />
+        </cols>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='Partner' datatype='string' name='[partner_iso3]' role='dimension' type='nominal' />
+      <column caption='WTO notice' datatype='string' name='[symbol]' role='dimension' type='nominal' />
+      <column caption='Product group' datatype='string' name='[product_group]' role='dimension' type='nominal' />
+      <column caption='Year of the US exports' datatype='integer' name='[year]' role='dimension' type='ordinal' />
+      <column caption='US exports (USD)' datatype='real' name='[exports_usd]' role='measure' type='quantitative' />
+      <column caption='US exports listed (USD)' datatype='real' name='[listed_usd]' role='measure' type='quantitative' />
+      <column caption='Codes listed' datatype='integer' name='[codes_listed]' role='measure' type='quantitative' />
+      <column caption='Extra duty if applied (USD)' datatype='real' name='[extra_duty_usd]' role='measure' type='quantitative' />
+      <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
+      <column caption='Kind of group' datatype='string' name='[group_kind]' role='dimension' type='nominal' />
+      <column caption='Member that notified' datatype='string' name='[member]' role='dimension' type='nominal' />
+      <column caption='Circulated' datatype='date' name='[circulated]' role='dimension' type='ordinal' />
+      <column caption='Status' datatype='string' name='[status]' role='dimension' type='nominal' />
+      <column caption='Status, in the notice&apos;s words' datatype='string' name='[status_quote]' role='dimension' type='nominal' />
+      <column caption='Rate the notice states (%)' datatype='real' name='[notice_rate]' role='measure' type='quantitative' />
+      <column caption='Share of US goods listed (%)' datatype='real' name='[Calculation_share_listed]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([listed_usd]) / SUM([exports_usd]) * 100' />
+      </column>
+      <column caption='Notified extra duty (points)' datatype='real' name='[Calculation_extra_points]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([extra_duty_usd]) / SUM([exports_usd]) * 100' />
+      </column>
+    </datasource>
   </datasources>
   <worksheets>
     <worksheet name='Overhang by country and group'>
@@ -825,6 +904,59 @@
         <cols>[federated.reconciliation].[sum:end_usd:qk]</cols>
       </table>
     </worksheet>
+    <worksheet name='Share of US goods on a WTO notice&apos;s list'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run>Measures notified to the WTO against US goods: share of each group&apos;s US exports a notice lists, and the points of duty it would add if applied (all notices so far are proposals)</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Partner measures against US goods' name='federated.partner_measures' />
+          </datasources>
+          <datasource-dependencies datasource='federated.partner_measures'>
+            <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
+            <column caption='WTO notice' datatype='string' name='[symbol]' role='dimension' type='nominal' />
+            <column caption='Product group' datatype='string' name='[product_group]' role='dimension' type='nominal' />
+            <column caption='Status' datatype='string' name='[status]' role='dimension' type='nominal' />
+            <column caption='Share of US goods listed (%)' datatype='real' name='[Calculation_share_listed]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='SUM([listed_usd]) / SUM([exports_usd]) * 100' />
+            </column>
+            <column caption='Notified extra duty (points)' datatype='real' name='[Calculation_extra_points]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='SUM([extra_duty_usd]) / SUM([exports_usd]) * 100' />
+            </column>
+            <column-instance column='[country_name]' derivation='None' name='[none:country_name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[symbol]' derivation='None' name='[none:symbol:nk]' pivot='key' type='nominal' />
+            <column-instance column='[product_group]' derivation='None' name='[none:product_group:nk]' pivot='key' type='nominal' />
+            <column-instance column='[status]' derivation='None' name='[none:status:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_share_listed]' derivation='User' name='[usr:Calculation_share_listed:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_extra_points]' derivation='User' name='[usr:Calculation_extra_points:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Square' />
+            <encodings>
+              <color column='[federated.partner_measures].[usr:Calculation_share_listed:qk]' />
+              <text column='[federated.partner_measures].[usr:Calculation_extra_points:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <pages>
+          <column>[federated.partner_measures].[none:symbol:nk]</column>
+        </pages>
+        <rows>([federated.partner_measures].[none:country_name:nk] / [federated.partner_measures].[none:status:nk])</rows>
+        <cols>[federated.partner_measures].[none:product_group:nk]</cols>
+      </table>
+    </worksheet>
   </worksheets>
   <windows source-height='30'>
     <window class='worksheet' maximized='true' name='Overhang by country and group'>
@@ -993,6 +1125,28 @@
       </cards>
     </window>
     <window class='worksheet' name='From the IMF figure to the Comtrade codes'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+    </window>
+    <window class='worksheet' name='Share of US goods on a WTO notice&apos;s list'>
       <cards>
         <edge name='left'>
           <strip size='160'>

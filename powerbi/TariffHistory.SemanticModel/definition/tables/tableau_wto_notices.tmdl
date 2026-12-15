@@ -1,0 +1,69 @@
+/// Dimension: one row per WTO notice of proposed suspension of concessions against US goods (Article 12.5 of the Agreement on Safeguards), with its member, date, status in the notice's own words, rate and form sentence (dbt model tableau_wto_notices, key symbol). A slicer on symbol or status picks the notices the partner-measure measures read.
+table tableau_wto_notices
+
+	/// The notice's G/L symbol, the key.
+	column symbol
+		dataType: string
+		isKey
+		summarizeBy: none
+		sourceColumn: symbol
+
+	column member
+		dataType: string
+		summarizeBy: none
+		sourceColumn: member
+
+	/// The date the WTO circulated the notice.
+	column circulated
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: circulated
+
+	/// proposed, in force, suspended or withdrawn, as the notice's own sentence says (status_quote).
+	column status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: status
+
+	column status_quote
+		dataType: string
+		summarizeBy: none
+		sourceColumn: status_quote
+
+	/// The one extra rate the notice's form sentence names, in percent; blank when it names none.
+	column notice_rate
+		dataType: double
+		summarizeBy: none
+		sourceColumn: notice_rate
+
+	column form_quote
+		dataType: string
+		summarizeBy: none
+		sourceColumn: form_quote
+
+	column product_lines
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: product_lines
+
+	column lists_products
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: lists_products
+
+	column url
+		dataType: string
+		summarizeBy: none
+		sourceColumn: url
+
+	partition tableau_wto_notices = m
+		mode: import
+		source =
+				let
+				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "powerbi\tableau_wto_notices.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
+				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "TABLEAU_WTO_NOTICES", Kind = "Table"]}[Data], Text.Lower),
+				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
+				    Typed = Table.TransformColumnTypes(Raw, {{"symbol", type text}, {"member", type text}, {"circulated", type date}, {"status", type text}, {"status_quote", type text}, {"notice_rate", type number}, {"form_quote", type text}, {"product_lines", Int64.Type}, {"lists_products", type logical}, {"url", type text}}, "en-US")
+				in
+				    Typed

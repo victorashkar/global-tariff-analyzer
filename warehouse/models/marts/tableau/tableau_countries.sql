@@ -11,6 +11,8 @@ with used as (
     select partner_iso3 from {{ ref('tableau_usmca_claims') }}
     union
     select partner_iso3 from {{ ref('tableau_reconciliation') }}
+    union
+    select partner_iso3 from {{ ref('tableau_partner_measures') }}
 )
 
 select

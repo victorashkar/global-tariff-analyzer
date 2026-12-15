@@ -88,3 +88,17 @@ relationship recent_partner
 relationship recent_group
 	fromColumn: usmca_claimed_share_recent.product_group
 	toColumn: tableau_product_groups.product_group
+
+/// The partner measures against US goods notified to the WTO, by partner, product group and notice: the notice is a
+/// dimension of its own (tableau_wto_notices), so a slicer on its symbol or status picks the notices the measures read.
+relationship measures_partner
+	fromColumn: partner_measures_on_us.partner
+	toColumn: tableau_countries.country_iso3
+
+relationship measures_group
+	fromColumn: partner_measures_on_us.product_group
+	toColumn: tableau_product_groups.product_group
+
+relationship measures_notice
+	fromColumn: partner_measures_on_us.symbol
+	toColumn: tableau_wto_notices.symbol

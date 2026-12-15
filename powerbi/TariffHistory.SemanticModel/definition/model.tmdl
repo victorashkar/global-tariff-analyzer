@@ -17,6 +17,8 @@ ref table list_set_overlap
 ref table list_set_rates
 ref table tableau_usmca_claims
 ref table usmca_claimed_share_recent
+ref table partner_measures_on_us
+ref table tableau_wto_notices
 ref table 'Scenario duty'
 ref table 'Column 1 rate'
 ref table 'Condition share'

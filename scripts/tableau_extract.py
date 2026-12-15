@@ -33,8 +33,13 @@ reading of the CSV files:
     reconciliation   the sixth fact: per partner, the seven bridges from the IMF's figure for US imports to its
                      Comtrade codes, with where each step starts and ends and the one that is the reason (the mart
                      comtrade_imf_reconciliation of this build)
+    partner_measures the seventh fact: per partner, WTO notice of proposed suspension of concessions against US
+                     goods and product group, the US exports the notice's list reaches and the points of duty it
+                     would add (the mart partner_measures_on_us of this build)
+    wto_notices      one row per such notice, keyed on its symbol: the member, the date, the status with the
+                     notice's sentence that states it, the rate and the form sentence (the measure as a dimension)
 
-All ten sit in the schema "Extract" of data/tableau/tariff_history.hyper. The workbook
+All twelve sit in the schema "Extract" of data/tableau/tariff_history.hyper. The workbook
 data/tableau/tariff_history.twb reads them from the file beside it.
 
 The Hyper API is a free library (Apache 2.0) that runs Tableau's Hyper engine locally; it needs no Tableau
@@ -63,6 +68,8 @@ TABLES = {
     "list_triples": ("tableau_list_triples", ["heading_a", "heading_b", "heading_c", "partner_iso3", "product_group"]),
     "list_sets": ("tableau_list_sets", ["list_set", "partner_iso3", "product_group", "mask"]),
     "reconciliation": ("tableau_reconciliation", ["partner_iso3", "step"]),
+    "partner_measures": ("tableau_partner_measures", ["partner_iso3", "symbol", "product_group"]),
+    "wto_notices": ("tableau_wto_notices", ["symbol"]),
 }
 
 # How each fact joins its dimensions: (fact table, fact column, dimension table, dimension column).
@@ -78,7 +85,10 @@ JOINS = [("rates", "reporter_iso3", "countries", "country_iso3"), ("rates", "par
          ("list_triples", "product_group", "product_groups", "product_group"),
          ("list_sets", "partner_iso3", "countries", "country_iso3"),
          ("list_sets", "product_group", "product_groups", "product_group"),
-         ("reconciliation", "partner_iso3", "countries", "country_iso3")]
+         ("reconciliation", "partner_iso3", "countries", "country_iso3"),
+         ("partner_measures", "partner_iso3", "countries", "country_iso3"),
+         ("partner_measures", "product_group", "product_groups", "product_group"),
+         ("partner_measures", "symbol", "wto_notices", "symbol")]
 
 
 class ExtractError(RuntimeError):

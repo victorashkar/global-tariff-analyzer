@@ -1,9 +1,10 @@
 version: 2
 
-# The star schema that scripts/tableau_extract.py writes into data/tableau/tariff_history.hyper: six facts
-# (tableau_rates, tableau_list_coverage, tableau_usmca_claims, tableau_list_triples, tableau_list_sets and
-# tableau_reconciliation) and four dimensions (tableau_countries, tableau_product_groups,
-# tableau_refreshes, and tableau_lists, which the Power BI model also reads).
+# The star schema that scripts/tableau_extract.py writes into data/tableau/tariff_history.hyper: seven facts
+# (tableau_rates, tableau_list_coverage, tableau_usmca_claims, tableau_list_triples, tableau_list_sets,
+# tableau_reconciliation and tableau_partner_measures) and five dimensions (tableau_countries,
+# tableau_product_groups, tableau_refreshes, and tableau_lists and tableau_wto_notices, which the Power BI model also
+# reads).
 models:
   - name: tableau_rates
     description: >
@@ -185,3 +186,31 @@ models:
         data_tests:
           - not_null
           - relationships: {arguments: {to: ref('tableau_product_groups'), field: product_group}}
+  - name: tableau_partner_measures
+    description: >
+      Per partner, WTO notice against US goods and product group: US exports, the dollars the notice's list reaches,
+      the covered share and the points of duty it would add (partner_measures_on_us, the newest date of this build).
+    data_tests:
+      - unique_together: {arguments: {columns: [partner_iso3, symbol, product_group]}}
+    columns:
+      - name: partner_iso3
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_countries'), field: country_iso3}}
+      - name: symbol
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_wto_notices'), field: symbol}}
+      - name: product_group
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_product_groups'), field: product_group}}
+  - name: tableau_wto_notices
+    description: >
+      One row per WTO notice of proposed suspension of concessions against US goods, with its status in the notice's
+      words: the notice dimension of the Tableau extract and of the Power BI model.
+    columns:
+      - name: symbol
+        data_tests: [unique, not_null]
+      - name: status
+        data_tests: [not_null]
