@@ -14,10 +14,12 @@ its tests and its part of HOW_IT_WORKS.md.
   regulations and the UK's, India's and Japan's own lists once they publish them, with the date each applies from.
 
 ## 2. Shipments
-- The 32 lists of companies not examined that the reader does not split (printed without numbers, as exporter and
-  producer pairs, or in the text), and the rates of the 50 orders not read yet: 24 whose stored notices print no rate
-  table, 15 from notices covering several countries that do not say which rows are whose. The scopes of orders whose
-  notices predate the Federal Register's online text.
+- The rates of the 20 orders still not read (`data/adcvd/rate_gaps.csv`): the 9 whose notices predate the Federal
+  Register's online text and the 6 whose only stored notices are yearly lists of old orders need the printed
+  Federal Register or ITA's own rate list; biodiesel from Indonesia (countervailing) and polyester staple fiber from
+  China (countervailing) need their rows tied to the country by the case number or the order of the tables; pressure
+  pipe from China (countervailing) needs its 2009 final determination, which the case search does not return. The
+  scopes of orders whose notices predate the Federal Register's online text.
 - Drawback conditions the stored text does not hold: the annexes (13)(a) of 2026-06960 points to (page images), and polysilicon's paragraph (8) of 2026-16400, whose headings are not in
   the stored schedule yet.
 - USMCA rules of origin, what is left: the 178 ways to qualify kept as text, production on non-originating materials
@@ -47,6 +49,23 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+Deposit rates of the 50 orders not read and the 32 lists of companies not examined (14 December 2026): rates stated
+in words in the cash deposit paragraph ("The cash deposit rate for Onoda will be 24.27", "are part of the China-wide
+entity"), 18 rows under 5 orders; one table of several countries split by the country printed over its rows, or
+named just above it, 11 orders; the final determination an order with no rates points to, found among the case's
+documents and stored with the sentence that points to it, 10 orders; and per-class country-wide rates, a table head
+of up to 14 lines and an order notice passed over before, 5 more. Orders with no rate fell from 50 to 20, each with
+its reason. The lists of companies not examined are split when printed without numbers, as exporter and producer
+pairs (726 rows from 4 notices; a separate rate belongs to the pair) or in a footnote: 90 notices, 3,803 items, 4,133
+names; 6 notices that name no company are left. Every rate keeps the row or sentence it was read from and its
+heading, shown on the shipment page, the workbook's Deposit rates sheet and the brief; a test checks all 7,018 rows
+and 4,133 names against their quotes. Hand-checked on the page, the workbook's formulas and the brief: Onoda's cement
+(24.27%, $24,270.00 on $100,000), Booyoung's brass rod from Korea (7.45%, $7,450.00) and Chen Hui's engines made by
+Kohler Motors (336.61%, $336,610.00). `scripts/sharepoint_library.py changed` writes a new *Deposit rate* column (13th
+in the provisioning template) where a kept version was worked out on the all-others rate and the order now gives the
+company a different rate, only where the file does not already say so (fake Graph transport; never run against a
+tenant).
+
 Partner measures against US goods from WTO notifications (14 December 2026): `sources/wto.py` reads the 23
 Article 12.5 notices circulated from 1 January 2025 from docs.wto.org, 18 against the US, each with its status quoted
 word for word (all proposed) and its product lines (6,260, all the EU's; the UK's, India's and Japan's notices list

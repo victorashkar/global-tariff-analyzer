@@ -25,8 +25,8 @@ def deposit_basis(entry, name):
             return "the " + basis
         return "the %s, because %s has no company-specific rate stored" % (basis, pick.company)
     if pick.kind == "appendix":
-        return ("the rate Federal Register notice %s sets for the companies the review did not examine one by one, "
-                "whose appendix names %s" % (pick.document_number, pick.found_as))
+        return ("the rate Federal Register notice %s sets for the companies not examined one by one, whose list "
+                "names %s" % (pick.document_number, pick.found_as))
     return "the rate of %s in Federal Register notice %s" % (pick.found_as, pick.document_number)
 
 

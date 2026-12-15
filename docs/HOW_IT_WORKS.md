@@ -226,13 +226,15 @@ stored on the server.
 files on a shared drive, and the question it asks every week is which of those files the latest proclamation has
 changed. So a kept version can also be published to a SharePoint document library
 (`scripts/sharepoint_library.py publish`). The library holds two files per kept version, its Excel workbook and its
-PowerPoint brief, and on each file twelve columns a broker can sort and filter: the entry date, the origin, the HTS
+PowerPoint brief, and on each file thirteen columns a broker can sort and filter: the entry date, the origin, the HTS
 code, the total of duty and fees, the **schedule date** (the date of the stored tariff schedule the figures were
 worked out on), the kept version's id, the kept inputs themselves, which of the two files it is, two columns
 the program fills in later, **Changed since kept** and **What changed**, and the **exporter and producer** chosen
 for the deposits (each once, antidumping first), so that a team can find every kept version of one supplier, and the
 **drawback rule** on each chapter 99 heading with the conditions its proclamation sets (for drones, "9903.08.23:
-manufacturing only (2026-16979 (8)) if (8)(a), (8)(b), (8)(c)"). The inputs are there so that the program
+manufacturing only (2026-16979 (8)) if (8)(a), (8)(b), (8)(c)"), and the **deposit rate** each AD/CVD deposit was
+worked out on ("Antidumping A-588-815: company rate 24.27% for Onoda", or "all-others rate 70.23%" when the company
+had no rate of its own stored). The inputs are there so that the program
 can read the library back (`scripts/sharepoint_library.py changed`), work every kept version out again on today's
 stored schedule, and mark it *Changed* when the total is different, or when the stored history records, since its
 schedule date, a change to its own HTS line, to a chapter 99 heading on its worksheet or to any heading that names
@@ -243,7 +245,15 @@ warning sign, and hovering over it shows what changed. In the tests, the inputs 
 [worked example](WORKED_EXAMPLE_SHIPMENT.md) filed with a total of $7,650.14 (case D's) are worked out today at
 $8,624.18 and marked "Total 7650.14 when kept, 8624.18 on today's stored data (+974.04)"; the same inputs kept
 before heading 9903.05.30 on China ends in a history written by hand for the test are marked "9903.05.30 new status". The two files are
-not rewritten: they are what the client was shown on that date, and the flag says they are out of date. The program
+not rewritten: they are what the client was shown on that date, and the flag says they are out of date.
+
+The **Deposit rate** column answers a question the total alone does not: *why* did the deposit move? A version kept
+when its company had no rate stored was worked out on the all-others rate. If the order now gives that company a rate
+of its own, and it differs, the review rewrites that line of the column: "worked out on the all-others rate 70.23%
+for Onoda; the order now gives Onoda its own rate, 24.27%, in notice 95-20929", with the sentence of the notice. On
+$100,000 of cement that is $45,960.00 less deposit. A line is written only where the file does not already say so,
+so a second review writes nothing; a file published before the column existed is left alone, since nothing says
+which rate it used. The program
 signs in as an app with a certificate, not as a person, and only when four settings are present; without them, the
 versions stay in the page's link as before. It has never been run against a real SharePoint site.
 
@@ -633,16 +643,27 @@ into one entity, or a company with its trade names): each name gets a row, so th
 them, and the item is counted once. In SQLite, `deposit_appendix_company` holds one row per name and notice, with the
 item's number and the item as printed; `deposit_rates_for_case.sql` joins each name to the same notice's row for the
 companies not selected and ranks it with the companies' own rows, newest first, so the newest segment that names a
-company wins whether it named it in the table or in the appendix. 83 notices under 43 orders have such a list read:
-3,042 items, 3,372 names. A notice that covers several countries is skipped, so that a name is never put under the
+company wins whether it named it in the table or in the appendix. 90 notices under 51 orders have such a list read:
+3,803 items, 4,133 names. A notice that covers several countries is skipped, so that a name is never put under the
 wrong order. Each of the three lists checked by hand was counted item by item against the notice: threaded rod from
 India (2026-23272) 14 companies, rectangular pipe from Mexico (2026-18087) 5, softwood lumber from Canada,
 countervailing (2026-23520) 215.
 
+Lists are printed in three other ways, and each is read now. *Without numbers*, one company to a line, a long name
+going on to the next line: a line joins the one above when the one above does not end like a company name ("Co.,",
+"and"). *As exporter and producer pairs*, in two columns, which in China and Vietnam is how a separate rate is given:
+it belongs to the pair, so an exporter selling goods made by a producer it is not listed with pays the country-wide
+rate. The engines order on China (2021-09318) lists 15 pairs that pay 336.61% (342.88% less export subsidies); Chen
+Hui exporting engines made by Kohler Motors pays 336.61%, the same exporter with a producer it is not listed with
+pays the China-wide 535.48%. *Inside the text*, in a footnote: "(1) BFN Forgings Private Limited; (2) Echjay
+Industries Pvt. Ltd.; and (3) Munish Forge Private Limited" (forged flanges from India, 2026-11374). Of the 32 notices
+whose list could not be split, 6 are left, and none of them names a company anywhere in its text.
+
 **Where the rates come from.** `python scripts/refresh.py rates` searches the Federal Register for each of the 907
 orders the worksheet can find, and keeps the final results of its three newest reviews and the order notice: only
-their rate tables, the sentence that gives the period, the cash deposit section and the appendix of companies not
-examined. The tables are printed as
+their rate tables, the sentence that gives the period, the cash deposit section, the paragraphs that state a rate in
+words, the appendix of companies not examined, and the final determination an order with no rates points to. The
+tables are printed as
 fixed-width text, with names wrapped over several lines and dot leaders; the reader splits columns where the rows
 start their text (the column heads are centred, so they cannot say), reads a cash deposit column instead of the
 margin when an order nets export subsidies off it, and keeps each row under the country it is printed beneath when
@@ -653,7 +674,37 @@ when its deposit column is "adjusted for subsidy offsets"; before that rule, the
 set both orders was also read for the countervailing order, and 21 countervailing orders on China took the
 China-wide antidumping rate as their rate for all others. In SQLite, `deposit_notice` has one row per case and
 notice (segment, period, the all-others rate it states) and `deposit_rate` one row per company and notice. 857 orders
-have rates (6,703 company rows from 1,480 notices); 830 have a rate for all others.
+have rates (6,991 company rows from 1,761 case notices); 862 have a rate for all others.
+
+**One table for several countries.** An order notice often sets the orders on four or five countries at once, in one
+table. The reader keeps each row under the country printed over it: a line naming the country between two rules
+("Korea" over the rows of Booyoung and Daechang in the brass rod orders, 2024-13041), a section line ("Exporter/
+Producer from India:"), or the country named just above the table ("South Africa" over the second table of the lemon
+juice orders, after the table of Brazil). Booyoung Industry pays 7.45% under the Korean order, not the 9.18% margin
+printed beside it, because the table's last column is the cash deposit "adjusted for subsidy offsets". 11 orders
+that had no rate because their rows could not be tied to a country are read this way.
+
+**Rates stated in words.** Some notices print no table at all: an old review of one company, or a review that finds
+everyone part of the country-wide entity. They state the rate in a sentence of the cash deposit paragraph, and the
+reader reads those sentences when a notice gives the order nothing in a table: "(1) The cash deposit rate for Onoda
+will be 24.27" and "(4) the ``all others'' rate ... will be 70.23 percent" (cement from Japan, 1995); "Wah Yuen,
+Tianjin Tonghe, and Ningbo Homey are part of the China-wide entity" with "the rate previously established for the
+China-wide entity, 114.90 percent, is not changed" (pencils from China, 2023), which gives those three companies
+114.90%. It skips sentences about assessment (what is owed for past entries, not the deposit from now on) and
+preliminary results. 18 rates come from sentences, under 5 orders.
+
+**Rates in another notice.** Some order notices print no rates and point elsewhere: "a cash deposit equal to the
+rates noted below", followed by a picture of the table that the online text leaves out, or "in an amount based on the
+net countervailable subsidy rates ... as noted in the Final Determination". The reader then looks among the case's
+Federal Register documents for the final determination of the same kind (countervailing only for a C case),
+published on or before the order, on the page the footnote cites when it cites one, fetches it and stores it with
+the sentence that pointed to it. 10 orders are read this way, such as thermoformed molded fiber products from Vietnam
+(order 2026-01604, final determination 2025-18890: Vietnam-wide entity 212.27%).
+
+**Every rate quotes its line.** Each rate keeps the row or sentence it was read from and the heading it is printed
+under, and the shipment page, the workbook's Deposit rates sheet (columns *Printed under* and *Printed as*) and the
+brief show them, so a broker can find it in the notice. A test checks every one of the 7,018 rows: the quote is in
+the notice, the rate is a figure of the quote, and the company's name is made of the quote's words.
 
 **Choosing on the worksheet.** Under the case number there is a list of the case's companies with each rate and the
 date of the notice that set it (a company from an appendix is marked "not examined, named in the appendix of the
@@ -669,15 +720,24 @@ company-specific rate is stored for ... so the all-others rate applies". A typed
 November 2026), $15,310.00. Deposits: $20,020.00. Choose "All others" for the antidumping order instead and it
 becomes 6.04%, $6,040.00. A test checks these figures in the app and in the workbook's formulas.
 
-**What is left out.** 32 notices print a rate for the companies not examined but no list the reader can split: the
-names are printed without numbers, as exporter and producer pairs, or in the text. When a company's own rate is
-older than such a rate, the worksheet says that the later one applies if the company is on that notice's list. A
+**Worked by hand, three more.** $100,000 of each, FOB. Cement from Japan sold by Onoda (rate in words): 24.27%,
+$24,270.00. Brass rod from Korea sold by Booyoung (the Korea rows of a five-country table): 7.45%, $7,450.00. Engines
+from China exported by Chen Hui and made by Kohler Motors (a pair of the order's list): 336.61%, $336,610.00. A test
+checks each on the shipment page, in the workbook through its formulas, and in the brief, with the line of the
+notice each quotes.
+
+**What is left out.** 6 notices print a rate for the companies not examined but name none of them (aluminum sheet
+from Turkey, raw honey): when a company's own rate is older than such a rate, the worksheet says that the later one
+applies if the company is on that notice's list. A
 company spelt differently in two notices ("Mangal Steel Enterprise Limited" and "Mangal Steel Enterprises Limited")
 shows twice, each row with its date. Rates in dollars per kilogram (frozen fish fillets from
-Vietnam, garlic from China) are shown but not counted, since the worksheet's deposit is a share of value. 50 orders
-have no rate read (`data/adcvd/rate_gaps.csv`, each with its reason: 24 whose stored notices print no rate table and
-state no all-others rate, 15 whose notice covers several countries without saying which rows are whose, 9 with no
-notice in the Federal Register's online text, 2 suspended by an agreement). The rates are deposits: the duty owed is set later, by the review of
+Vietnam, garlic from China) are shown but not counted, since the worksheet's deposit is a share of value. 20 orders
+have no rate read (`data/adcvd/rate_gaps.csv`, each with its reason): 9 with no notice in the Federal Register's
+online text; 6 whose only stored notices are Commerce's yearly lists of old orders it did not revoke, which print no
+rates; 2 suspended by an agreement; 2 whose notice prints rows of another country under the head (biodiesel from
+Indonesia under "Argentina", 2017-28480) or two tables both headed "from China" (2018-05371), so the rows cannot be
+tied to the order; and 1 whose order points to a final determination the Federal Register's search for the case does
+not return (pressure pipe from China, E9-6103). The rates are deposits: the duty owed is set later, by the review of
 the period the goods entered in.
 
 ### Exemption lists: why a duty does not apply

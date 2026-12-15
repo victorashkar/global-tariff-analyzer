@@ -99,7 +99,8 @@ def _save(book):
 
 DEPOSIT_SHEET = "Deposit rates"
 DEPOSIT_HEADER = ("Key (case|company)", "Case", "Kind", "Exporter and producer (the choice)", "Exporter",
-                  "Producer", "Deposit rate", "Set by", "Published", "Period", "Notice")
+                  "Producer", "Deposit rate", "Set by", "Published", "Period", "Notice", "Printed under",
+                  "Printed as")
 RATE_LOOKUP = ('=IF(ISNUMBER({typed}),{typed},IF({company}="",0,INDEX(\'%s\'!$G:$G,MATCH({case}&"|"&{company},'
                '\'%s\'!$A:$A,0))))' % (DEPOSIT_SHEET, DEPOSIT_SHEET))
 
@@ -118,23 +119,25 @@ def _deposit_sheet(sheet, store, entry):
         lines = [(r.label, r.exporter, r.producer, r.rate, "%s%s %s" % (
                   "not examined one by one, named in the appendix of " if r.kind == "appendix" else "",
                   "review results" if r.segment == "review" else "order or determination", r.document_number),
-                  r.document_date, " to ".join(p for p in (r.period_start, r.period_end) if p), r.url)
+                  r.document_date, " to ".join(p for p in (r.period_start, r.period_end) if p), r.url,
+                  r.paragraph, r.quote)
                  for r in rates if r.unit == "percent"]
         if others is not None and others.unit == "percent":
             lines.append((deposits.ALL_OTHERS, "any producer or exporter not listed above", "", others.rate,
                           "%s, %s %s" % (others.basis, "review results" if others.segment == "review" else
                                          "order or determination", others.document_number), others.document_date,
-                          " to ".join(p for p in (others.period_start, others.period_end) if p), others.url))
+                          " to ".join(p for p in (others.period_start, others.period_end) if p), others.url,
+                          others.paragraph, others.quote))
         if not lines:
             continue
         first = row
-        for label, exporter, producer, rate, set_by, published, period, url in lines:
+        for label, exporter, producer, rate, set_by, published, period, url, paragraph, quote in lines:
             sheet.cell(row, 1, '=B%d&"|"&D%d' % (row, row)).font = PLAIN
             for col, value in enumerate((case, kind, label, exporter, producer), 2):
                 _text(sheet.cell(row, col), value).font = PLAIN
             cell = sheet.cell(row, 7, rate / 100)
             cell.number_format, cell.font = PERCENT, PLAIN
-            for col, value in enumerate((set_by, published, period, url), 8):
+            for col, value in enumerate((set_by, published, period, url, paragraph, quote), 8):
                 _text(sheet.cell(row, col), value).font = PLAIN
             row += 1
         ranges[case] = "'%s'!$D$%d:$D$%d" % (DEPOSIT_SHEET, first, row - 1)
@@ -143,7 +146,7 @@ def _deposit_sheet(sheet, store, entry):
                                   "the review set for them); a producer or exporter not listed pays the rate for all "
                                   "others. Rates per kilogram are left out.")
     note.font = PLAIN
-    for col, width in enumerate((30, 11, 15, 60, 40, 30, 12, 40, 11, 24, 60)):
+    for col, width in enumerate((30, 11, 15, 60, 40, 30, 12, 40, 11, 24, 60, 30, 80)):
         sheet.column_dimensions[get_column_letter(col + 1)].width = width
     sheet.freeze_panes = "A2"
     return ranges

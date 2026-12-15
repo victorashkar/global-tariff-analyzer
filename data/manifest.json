@@ -501,22 +501,24 @@
   "url": "https://wits.worldbank.org/API/V1/wits/datasource/tradestats-tariff/country/ALL"
  },
  "deposit_rates": {
-  "appendix_companies": 3042,
-  "appendix_names": 3372,
-  "cases": 857,
+  "appendix_companies": 3803,
+  "appendix_names": 4133,
+  "cases": 887,
   "failures": 0,
   "files": [
    "data/adcvd/rate_notices.jsonl",
    "data/adcvd/rate_gaps.csv"
   ],
-  "gaps": 50,
+  "gaps": 20,
   "licence": "US government work",
-  "notices": 1480,
+  "notices": 1491,
   "orders": 907,
   "page": "https://access.trade.gov/adcvd",
-  "records": 6703,
-  "retrieved": "2026-12-10",
+  "pointed_to": 10,
+  "records": 6991,
+  "retrieved": "2026-12-14",
   "source": "Final results of administrative reviews and order notices of ITA in the Federal Register",
+  "text_rates": 18,
   "url": "https://www.federalregister.gov/api/v1/documents.json"
  },
  "events": {

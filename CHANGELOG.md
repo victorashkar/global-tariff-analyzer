@@ -4,6 +4,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Deposit rates are read for 30 more AD/CVD orders (887 of 907; 20 left, each with its reason): from sentences of
+  notices that print no table (Onoda's cement from Japan, 24.27%), from one table of several countries split by the
+  country over the rows (Booyoung's brass rod from Korea, 7.45%), and from the final determination an order points
+  to. Lists of companies not examined printed without numbers, as exporter and producer pairs (Chen Hui with Kohler
+  Motors, 336.61%) or in a footnote are offered by name: 4,133 names from 90 notices, up from 3,372 from 83. The
+  shipment page, the workbook's Deposit rates sheet and the brief quote the row or sentence of the notice behind
+  each rate and the heading it is printed under. The SharePoint library gains a *Deposit rate* column, which the
+  `changed` review rewrites where a kept version was worked out on the all-others rate and the company now has a
+  different rate of its own. ([#142])
 - The measures partners have notified to the WTO against US goods since 2025 are stored and reach the map: 18
   notices of proposed suspension of concessions (the UK 10, India 4, the EU 3, Japan 1), each with its status quoted
   word for word (all are proposals) and its product list by HS code with the extra rate. A new map measure adds the

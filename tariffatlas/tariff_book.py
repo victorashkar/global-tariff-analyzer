@@ -133,6 +133,8 @@ class DepositRate:
     document_date: str
     url: str
     notices: int                # how many stored notices name the company
+    quote: str = ""             # the table row, sentence or appendix item that gives the rate, as printed
+    paragraph: str = ""         # the heading it is printed under
 
     @property
     def label(self):
@@ -153,6 +155,8 @@ class AllOthers:
     document_title: str
     document_date: str
     url: str
+    quote: str = ""             # the table row or sentence that states it, as printed
+    paragraph: str = ""         # the heading it is printed under
 
 
 def company_key(name):
@@ -422,18 +426,21 @@ class TariffBook:
         rows = []
         for rate in rates:
             key = company_key(rate["exporter"]) + ("|" + company_key(rate["producer"]) if rate["producer"] else "")
-            rows.append(dict(rate, company_key=key))
+            rows.append(dict({"quote": "", "paragraph": "", "source": "table"}, **rate, company_key=key))
+        notices = [dict({"all_others_quote": "", "all_others_paragraph": ""}, **n) for n in notices]
+        appendix = [dict({"producer": ""}, **a) for a in appendix]
         with self.lock, self.connection:
             self.connection.executemany(
                 "INSERT INTO deposit_notice VALUES (:case_number, :document_number, :document_title, :document_date, "
-                ":url, :segment, :period_start, :period_end, :all_others_rate, :all_others_unit, :all_others_basis)",
+                ":url, :segment, :period_start, :period_end, :all_others_rate, :all_others_unit, :all_others_basis, "
+                ":all_others_quote, :all_others_paragraph)",
                 notices)
             self.connection.executemany(
                 "INSERT OR IGNORE INTO deposit_rate VALUES (:case_number, :document_number, :exporter, :producer, "
-                ":company_key, :rate, :unit, :kind)", rows)
+                ":company_key, :rate, :unit, :kind, :quote, :paragraph, :source)", rows)
             self.connection.executemany(
                 "INSERT INTO deposit_appendix_company VALUES (:case_number, :document_number, :position, :company, "
-                ":company_key, :listed_as, :heading)", appendix)
+                ":producer, :company_key, :listed_as, :heading)", appendix)
 
     def appendix_notices(self, case_number):
         """The notices under one order whose appendix of companies not selected was read, by document number."""

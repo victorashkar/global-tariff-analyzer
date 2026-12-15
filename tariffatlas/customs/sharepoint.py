@@ -4,7 +4,9 @@ A kept version is what the shipment page's "Keep this version" link holds: the f
 stored data it was worked out on. `Library.publish` uploads its Excel workbook and PowerPoint brief to the library
 and fills the library's columns on both files; `Library.review` reads the library back, works every kept version
 out again on today's stored data and marks the files whose duty would change, or whose drawback rule or
-conditions (the 'Drawback rule' column) are no longer those in data/programs.json.
+conditions (the 'Drawback rule' column) are no longer those in data/programs.json. The 'Deposit rate' column says
+which rate each AD/CVD deposit was worked out on; where that was the all-others (or country-wide) rate and the
+order now gives the chosen company a rate of its own that differs, the review writes the flag in that column.
 
 Nothing here runs unless the four settings below are all set in the environment: the app signs in as an Entra ID
 app registration with a certificate (client credentials), never as a person, and no secret is ever written to a
@@ -15,6 +17,7 @@ import base64
 import datetime
 import hashlib
 import json
+import re
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -51,6 +54,7 @@ COLUMNS = (
     ("ChangeNote", "What changed", "Note"),
     ("DepositCompany", "Exporter and producer", "Text"),
     ("DrawbackRule", "Drawback rule", "Note"),
+    ("DepositRate", "Deposit rate", "Note"),
 )
 TEXT_LIMIT = 255            # a SharePoint Text column holds at most 255 characters
 CHOICES = {"Document": tuple(DOCUMENTS.values()), "ChangedSinceKept": (NOT_CHANGED, CHANGED)}
@@ -210,7 +214,8 @@ def column_values(version, result, entry_date, document):
             "TotalDuty": round(result.owed, 2), "ScheduleDate": version.kept_on.isoformat(),
             "KeptVersionId": version.id, "KeptLink": version.query, "Document": document,
             "ChangedSinceKept": NOT_CHANGED, "ChangeNote": "", "DepositCompany": deposit_company(result),
-            "DrawbackRule": drawback.rule_summary(result, store_programs(result))}
+            "DrawbackRule": drawback.rule_summary(result, store_programs(result)),
+            "DepositRate": deposit_rates_used(result)}
 
 
 def store_programs(result):
@@ -229,6 +234,57 @@ def deposit_company(result):
             chosen.append(pick.company)
     text = "; ".join(chosen)
     return text if len(text) <= TEXT_LIMIT else text[:TEXT_LIMIT - 3] + "..."
+
+
+def _basis(pick):
+    """'company rate', 'all-others rate' or 'China-wide entity rate': what a deposit was worked out on."""
+    if not pick.fallback:
+        return "company rate"
+    return "%s rate" % pick.found_as if "wide" in pick.found_as else "all-others rate"
+
+
+def deposit_rates_used(result):
+    """One line per kind of order whose deposit came from a company chosen on the page: 'Antidumping A-122-857:
+    all-others rate 6.04% for Absolute Lumber Products Ltd.'. A rate typed in, or a rate per kilogram, is left out:
+    no stored rate was used. '' when there is none."""
+    lines = []
+    for kind in ("antidumping", "countervailing"):
+        pick = getattr(result.entry, kind + "_pick", None)
+        if pick is None or not pick.usable or getattr(result.entry, kind + "_typed"):
+            continue
+        lines.append("%s %s: %s %g%% for %s" % (kind.capitalize(), pick.case_number, _basis(pick), pick.rate,
+                                                pick.company))
+    return "\n".join(lines)
+
+
+# A line of the 'Deposit rate' column, as published or as flagged by the review.
+KEPT_DEPOSIT = re.compile(r"(Antidumping|Countervailing) ([AC]-\d{3}-\d{3}): (?:worked out on the )?(.+? rate) "
+                          r"(\d+(?:\.\d+)?)% for (.+?)(?:; the order now gives .*)?$")
+
+
+def deposit_flag(kept, result):
+    """The 'Deposit rate' column after a review: each kept line whose deposit was worked out on the all-others or
+    country-wide rate, where today's stored notices give the same company a rate of its own that differs, says so
+    and quotes the notice; the other lines stay as kept. None when no line is flagged, or the column was never
+    written (a file published before it existed)."""
+    if not kept:
+        return None
+    out, flagged = [], False
+    for line in kept.splitlines():
+        found = KEPT_DEPOSIT.match(line)
+        pick = getattr(result.entry, found.group(1).lower() + "_pick", None) if found else None
+        if (found and found.group(3) != "company rate" and pick is not None and not pick.fallback
+                and pick.case_number == found.group(2) and pick.unit == "percent"
+                and abs(pick.rate - float(found.group(4))) >= 0.005):
+            flagged = True
+            line = ("%s %s: worked out on the %s %s%% for %s; the order now gives %s its own rate, %g%%, in notice "
+                    "%s of %s" % (found.group(1), found.group(2), found.group(3), found.group(4), found.group(5),
+                                  pick.found_as, pick.rate, pick.document_number, pick.document_date))
+            if pick.quote:
+                line += ", printed %s\u201c%s\u201d" % ("under \u201c%s\u201d as " % pick.paragraph
+                                                        if pick.paragraph else "", pick.quote)
+        out.append(line)
+    return "\n".join(out) if flagged else None
 
 
 def file_names(version, result):
@@ -250,6 +306,8 @@ class Review:
     items: list = field(default_factory=list)       # [{"id", "name", "url", "flag", "note"}]
     kept_drawback: str = None                       # the 'Drawback rule' column; None on files published before it
     today_drawback: str = None
+    deposit: str = None                             # the 'Deposit rate' column with the review's flag; None when
+                                                    # no deposit was worked out on an all-others rate now replaced
 
     @property
     def drawback_changed(self):
@@ -259,7 +317,7 @@ class Review:
     @property
     def changed(self):
         moved = self.today_total is not None and abs(self.today_total - self.kept_total) >= 0.005
-        return bool(self.problem or self.changes or moved or self.drawback_changed)
+        return bool(self.problem or self.changes or moved or self.drawback_changed or self.deposit)
 
     @property
     def note(self):
@@ -276,6 +334,8 @@ class Review:
         if self.drawback_changed:
             parts.append("Drawback rule when kept: %s; now: %s." % (self.kept_drawback or "none",
                                                                      self.today_drawback or "none"))
+        if self.deposit:
+            parts.append("A company rate now replaces the all-others rate of a deposit (see Deposit rate).")
         return " ".join(parts)
 
 
@@ -367,7 +427,8 @@ class Library:
 
     def review(self, store, write=True):
         """[Review] of every kept version in the library, by version id. With write, the 'Changed since kept' and
-        'What changed' columns of each file are set where they differ from what is found now."""
+        'What changed' columns of each file are set where they differ from what is found now, and the 'Deposit
+        rate' column where the review flags it and the file does not already say so."""
         found = {}
         for item in self.items():
             values = item.get("fields", {})
@@ -388,17 +449,23 @@ class Library:
                     review.today_total = round(result.owed, 2)
                     review.changes = versions.schedule_changes(store.history, kept_on, result)
                     review.today_drawback = drawback.rule_summary(result, store.programs)
+                    review.deposit = deposit_flag(values.get("DepositRate"), result)
             found[version_id].items.append({"id": item["id"], "name": values.get("FileLeafRef", ""),
                                             "url": item.get("webUrl", ""), "flag": values.get("ChangedSinceKept"),
-                                            "note": values.get("ChangeNote") or ""})
+                                            "note": values.get("ChangeNote") or "",
+                                            "deposit": values.get("DepositRate")})
         reviews = sorted(found.values(), key=lambda r: (not r.changed, r.kept_on, r.version_id))
         if write:
             for review in reviews:
                 flag = CHANGED if review.changed else NOT_CHANGED
                 for item in review.items:
+                    values = {}
                     if (item["flag"], item["note"]) != (flag, review.note):
-                        self.call("PATCH", "/drives/%s/items/%s/listItem/fields" % (self.drive(), item["id"]),
-                                  {"ChangedSinceKept": flag, "ChangeNote": review.note})
+                        values.update(ChangedSinceKept=flag, ChangeNote=review.note)
+                    if review.deposit is not None and item["deposit"] != review.deposit:
+                        values["DepositRate"] = review.deposit
+                    if values:
+                        self.call("PATCH", "/drives/%s/items/%s/listItem/fields" % (self.drive(), item["id"]), values)
         return reviews
 
 
