@@ -45,6 +45,8 @@ class Pick:
     url: str = ""
     kind: str = ""              # the row's kind: company, or appendix (named in a review's list of companies not
                                 # examined one by one, at that review's rate for them); '' for a fall-back
+    quote: str = ""             # the table row, sentence or appendix item that gives the rate, as printed
+    paragraph: str = ""         # the heading it is printed under
 
     @property
     def usable(self):
@@ -63,6 +65,18 @@ def _period(row):
         return "%s %s to %s" % ("period of review" if row.segment == "review" else "period of investigation",
                                 row.period_start, row.period_end)
     return "the %s" % ("review" if row.segment == "review" else "investigation")
+
+
+def printed(row):
+    """Where a notice prints the rate, for the worksheet: 'notice 2021-09318, under "Appendix": "..."'."""
+    if not row.quote:
+        return ""
+    return "Notice %s%s: \u201c%s\u201d" % (row.document_number, ", under \u201c%s\u201d" % row.paragraph
+                                         if row.paragraph else "", row.quote)
+
+
+def _examined_in(row):
+    return "review" if row.segment == "review" else "investigation"
 
 
 def _segment(row):
@@ -85,11 +99,14 @@ def find(book, case_number, company):
         row = None
         if wanted_producer and wanted_exporter + "|" + wanted_producer in pairs:
             row = pairs[wanted_exporter + "|" + wanted_producer]
-            how = "the rate of this exporter and producer pair"
+            how = ("the rate the %s set for the companies it did not examine one by one (its list of them names "
+                   "this exporter and producer pair)" % _examined_in(row) if row.kind == "appendix" else
+                   "the rate of this exporter and producer pair")
         elif wanted_exporter in singles:
             row = singles[wanted_exporter]
-            how = ("the rate the review set for the companies it did not examine one by one (its appendix lists "
-                   "this company among them)" if row.kind == "appendix" else "the company's own rate")
+            how = ("the rate the %s set for the companies it did not examine one by one (its appendix lists "
+                   "this company among them)" % _examined_in(row) if row.kind == "appendix" else
+                   "the company's own rate")
         elif not producer and not singles and any(key.startswith(wanted_exporter + "|") for key in pairs):
             raise DepositError("Under %s a rate belongs to an exporter and producer pair. Choose the pair, or "
                                "type the exporter and the producer as 'Exporter | Producer'." % case_number)
@@ -97,7 +114,8 @@ def find(book, case_number, company):
             row = singles[wanted_producer]
             how = "the producer's rate, because the exporter has none of its own"
             if row.kind == "appendix":
-                how += " (the rate for the companies the review did not examine, whose appendix lists the producer)"
+                how += (" (the rate for the companies the %s did not examine, whose appendix lists the producer)"
+                        % _examined_in(row))
         if row is not None:
             why = "%s: %s from the %s published %s (%s)." % (row.label, how, _segment(row), row.document_date,
                                                            _period(row))
@@ -111,8 +129,11 @@ def find(book, case_number, company):
                 why += (" A later review (published %s) set %g%% for the companies it did not examine one by one; "
                         "if %s is listed in that notice, that rate applies instead." % (
                             later[0].document_date, later[0].rate, row.exporter))
+            if row.quote:
+                why += " " + printed(row) + "."
             return Pick(case_number, company, row.rate, row.unit, row.label, False, why,
-                        row.document_number, row.document_title, row.document_date, row.url, row.kind)
+                        row.document_number, row.document_title, row.document_date, row.url, row.kind,
+                        row.quote, row.paragraph)
     others = book.all_others(case_number)
     lead = ("The" if exporter.casefold() == ALL_OTHERS.casefold() else
             "No company-specific rate is stored for %s%s under %s, so the" % (
@@ -123,10 +144,13 @@ def find(book, case_number, company):
                     % (lead, case_number))
     basis = "%s rate" % others.basis if "wide" in others.basis else "all-others rate"
     amount = "%g%%" % others.rate if others.unit == "percent" else "$%g per kilogram" % others.rate
-    return Pick(case_number, company, others.rate, others.unit, others.basis, True,
-                "%s %s applies: %s, from the %s published %s." % (lead, basis, amount, _segment(others),
-                                                                  others.document_date),
-                others.document_number, others.document_title, others.document_date, others.url)
+    why = "%s %s applies: %s, from the %s published %s." % (lead, basis, amount, _segment(others),
+                                                          others.document_date)
+    if others.quote:
+        why += " " + printed(others) + "."
+    return Pick(case_number, company, others.rate, others.unit, others.basis, True, why,
+                others.document_number, others.document_title, others.document_date, others.url, "",
+                others.quote, others.paragraph)
 
 
 def choices(book, case_number):

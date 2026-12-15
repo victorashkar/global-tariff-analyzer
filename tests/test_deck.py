@@ -339,8 +339,9 @@ def test_a_company_named_only_in_an_appendix_gives_the_same_deposits_in_the_brie
     _, chosen = tables_of(slide)
     assert [row[:3] for row in chosen[1:]] == [["Antidumping", "A-122-857", "10.64%"],
                                               ["Countervailing", "C-122-858", "14.08%"]]
-    assert chosen[1][3] == ("the rate Federal Register notice 2026-21296 sets for the companies the review did not "
-                            "examine one by one, whose appendix names Absolute Lumber Products Ltd.")
+    assert chosen[1][3] == ("the rate Federal Register notice 2026-21296 sets for the companies not examined one by "
+                            "one, whose list names Absolute Lumber Products Ltd. Notice 2026-21296, under "
+                            "\u201cNon-Selected Exporters/Producers\u201d: \u201cAbsolute Lumber Products Ltd.\u201d")
     assert "2026-23520" in chosen[2][3]
     bars, table = stack(presentation)
     assert bars["Antidumping deposit"] == 10640.00 and bars["Countervailing deposit"] == 14080.00

@@ -273,7 +273,8 @@ def shipment_sources(store, result, orders=()):
 
 
 def deposit_lines(entry):
-    """[(kind, case, rate, basis)] of the deposit chosen under each kind of order."""
+    """[(kind, case, rate, basis)] of the deposit chosen under each kind of order; basis ends with the row or
+    sentence of the notice that prints the rate."""
     out = []
     for kind in deposits.KINDS:
         case, rate = getattr(entry, kind + "_case"), getattr(entry, kind)
@@ -282,6 +283,8 @@ def deposit_lines(entry):
             continue
         if rate:
             basis = deposit_basis(entry, kind)
+            if pick is not None and pick.quote and pick.usable and not getattr(entry, kind + "_typed"):
+                basis = basis.rstrip(".") + ". " + deposits.printed(pick)
         elif pick is not None:
             basis = pick.why
         else:
