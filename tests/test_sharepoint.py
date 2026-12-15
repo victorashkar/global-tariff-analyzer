@@ -183,7 +183,7 @@ def test_the_worked_example_is_published_with_its_column_values(store):
     expected = {"EntryDate": "2026-12-14", "Origin": "CHN", "HTSCode": "7326.90.86", "TotalDuty": 8624.18,
                 "ScheduleDate": "2026-12-09", "KeptVersionId": version_id, "KeptLink": CASE_A,
                 "Document": "Excel workbook", "ChangedSinceKept": "Not changed", "ChangeNote": "", "DepositCompany": "",
-                "DrawbackRule": "9903.05.31: no rule stated"}
+                "DrawbackRule": "9903.05.31: no rule stated", "DepositRate": ""}
     workbook_columns, deck_columns = (r.json() for r in graph.sent("PATCH"))
     assert workbook_columns == expected
     assert deck_columns == {**expected, "Document": "PowerPoint brief"}
@@ -205,7 +205,7 @@ def test_the_exporter_and_producer_chosen_is_written_so_that_versions_can_be_fil
     library(graph).publish(store, sharepoint.KeptVersion(LUMBER, DEC9), datetime.date(2026, 12, 14))
     written = [r.json() for r in graph.sent("PATCH")]
     assert [w["DepositCompany"] for w in written] == ["Absolute Lumber Products Ltd."] * 2
-    assert len(written[0]) == len(sharepoint.COLUMNS) == 12
+    assert len(written[0]) == len(sharepoint.COLUMNS) == 13
     other = sharepoint.KeptVersion(LUMBER.replace("countervailing_company=Absolute+Lumber+Products+Ltd.",
                                                   "countervailing_company=Canfor+Corporation"), DEC9).assess(store)
     assert sharepoint.deposit_company(other) == "Absolute Lumber Products Ltd.; Canfor Corporation"
@@ -287,7 +287,7 @@ def test_a_version_kept_before_a_stored_heading_change_is_flagged_changed(made_s
     lists = [r for r in graph.requests if "/list/items" in r.url]
     assert [r.url for r in lists] == [
         GRAPH + "/drives/drive-1/list/items?$expand=fields($select=EntryDate,Origin,HTSCode,TotalDuty,ScheduleDate,"
-        "KeptVersionId,KeptLink,Document,ChangedSinceKept,ChangeNote,DepositCompany,DrawbackRule,FileLeafRef)&$top=200",
+        "KeptVersionId,KeptLink,Document,ChangedSinceKept,ChangeNote,DepositCompany,DrawbackRule,DepositRate,FileLeafRef)&$top=200",
         GRAPH + "/drives/drive-1/list/items?$skiptoken=2"]
     assert [(r.url.split("/items/")[1].split("/")[0], r.json()) for r in graph.sent("PATCH")] == [
         ("item-1", {"ChangedSinceKept": "Changed", "ChangeNote": "Recorded since 2026-01-05: 9903.05.30 new status."}),
@@ -355,6 +355,72 @@ def test_a_version_kept_under_another_drawback_rule_is_flagged_changed(made_stor
     assert [r.json() for r in graph.sent("PATCH")] == [{"ChangedSinceKept": "Changed", "ChangeNote": found["old"].note}]
 
 
+CEMENT = ("origin=JPN&hts=2523.29.00.00&price=100000&terms=FOB&transport=ocean&antidumping_case=A-588-815"
+          "&antidumping_company=Onoda")
+KEPT_ON_ALL_OTHERS = "Antidumping A-588-815: all-others rate 70.23% for Onoda"
+
+
+def cement_item(item_id, version, document, deposit, total, flag="Not changed", note=""):
+    fields = {"FileLeafRef": "%s.%s" % (item_id, document), "KeptVersionId": version, "Origin": "JPN",
+              "HTSCode": "2523.29.00.00", "TotalDuty": total, "ScheduleDate": "2026-12-09T00:00:00Z",
+              "KeptLink": CEMENT, "ChangedSinceKept": flag, "ChangeNote": note}
+    if deposit is not None:
+        fields["DepositRate"] = deposit
+    return {"id": item_id, "webUrl": "%s/%s-%s" % (LIBRARY, item_id, document), "fields": fields}
+
+
+def test_the_deposit_rate_column_says_which_rate_each_deposit_was_worked_out_on(store):
+    """$100,000 of cement from Onoda (A-588-815): the 1995 review states its rate in words, 24.27%."""
+    graph = FakeGraph()
+    library(graph).publish(store, sharepoint.KeptVersion(CEMENT, DEC9), datetime.date(2026, 12, 14))
+    assert [r.json()["DepositRate"] for r in graph.sent("PATCH")] == [
+        "Antidumping A-588-815: company rate 24.27% for Onoda"] * 2
+    typed = sharepoint.KeptVersion(CEMENT.replace("&antidumping_company=Onoda", "&antidumping=30"), DEC9)
+    assert sharepoint.deposit_rates_used(typed.assess(store)) == ""     # a rate typed in is not a stored rate
+
+
+def test_a_version_worked_out_on_the_all_others_rate_is_flagged_where_the_company_now_has_its_own(store):
+    """Four kept versions of the same cement on 9 December 2026, as the library would hold them:
+
+    'old' was published when Onoda's rate, stated only in the words of the 1995 review, was not read: its deposit
+    was worked out on the all-others rate, 70.23%, so its total was 45,960.00 higher (70.23% - 24.27% = 45.96% of
+    $100,000). Today Onoda has its own 24.27%: both of its files get the flag in 'Deposit rate', and 'Changed'.
+    'new' was published with the company rate: nothing is written. 'seen' was flagged by an earlier review and says
+    so already: nothing is written. 'pre' was published before the column existed: it gets no flag (nothing says
+    which rate it used), though its total is flagged as before."""
+    today = round(sharepoint.KeptVersion(CEMENT, DEC9).assess(store).owed, 2)
+    kept = round(today + 45960.00, 2)
+    flagged = ("Antidumping A-588-815: worked out on the all-others rate 70.23% for Onoda; the order now gives Onoda "
+               "its own rate, 24.27%, in notice 95-20929 of 1995-08-23, printed under \u201cFinal Results of "
+               "Review\u201d as \u201c(1) The cash deposit rate for Onoda will be 24.27\u201d")
+    note = ("Total %.2f when kept, %.2f on today's stored data (-45960.00). A company rate now replaces the "
+            "all-others rate of a deposit (see Deposit rate)." % (kept, today))
+    graph = FakeGraph([{"value": [
+        cement_item("item-1", "old", "xlsx", KEPT_ON_ALL_OTHERS, kept),
+        cement_item("item-2", "old", "pptx", KEPT_ON_ALL_OTHERS, kept),
+        cement_item("item-3", "new", "xlsx", "Antidumping A-588-815: company rate 24.27% for Onoda", today),
+        cement_item("item-4", "seen", "xlsx", flagged, kept, "Changed", note),
+        cement_item("item-5", "pre", "xlsx", None, kept)]}])
+    found = {r.version_id: r for r in library(graph).review(store)}
+    assert found["old"].deposit == found["seen"].deposit == flagged and found["old"].note == note
+    assert found["new"].deposit is None and not found["new"].changed
+    assert found["pre"].deposit is None and found["pre"].changed
+    assert [(r.url.split("/items/")[1].split("/")[0], r.json()) for r in graph.sent("PATCH")] == [
+        ("item-1", {"ChangedSinceKept": "Changed", "ChangeNote": note, "DepositRate": flagged}),
+        ("item-2", {"ChangedSinceKept": "Changed", "ChangeNote": note, "DepositRate": flagged}),
+        ("item-5", {"ChangedSinceKept": "Changed", "ChangeNote": "Total %.2f when kept, %.2f on today's stored data "
+                                                                "(-45960.00)." % (kept, today)})]
+    out = io.StringIO()
+    graph = FakeGraph([{"value": [cement_item("item-1", "old", "xlsx", KEPT_ON_ALL_OTHERS, kept)]}])
+    assert sharepoint_library.main(["changed", "--no-write"], environ=ENVIRONMENT, send=graph, store=store, out=out,
+                                   credential=StubCredential()) == 0
+    assert out.getvalue().splitlines()[2] == "    Deposit rate: " + flagged
+    assert graph.sent("PATCH") == []
+    lines = sharepoint.deposit_flag(KEPT_ON_ALL_OTHERS + "\nCountervailing C-588-999: all-others rate 5% for Onoda",
+                                    sharepoint.KeptVersion(CEMENT, DEC9).assess(store)).splitlines()
+    assert lines == [flagged, "Countervailing C-588-999: all-others rate 5% for Onoda"]   # other lines stay as kept
+
+
 # The library's template and column formatting ---------------------------------------------------------------------
 
 PNP = "{http://schemas.dev.office.com/PnP/2022/09/ProvisioningSchema}"
@@ -363,8 +429,9 @@ FORMAT = ROOT / "sharepoint" / "changed-since-kept.column-format.json"
 
 
 def test_the_provisioning_template_has_exactly_the_columns_the_code_writes(store):
-    """Twelve columns: the exporter and producer chosen (a Text column of at most 255 characters, so that a view can
-    filter on it), then the drawback rule and conditions (a Note column), each in both views."""
+    """Thirteen columns: the exporter and producer chosen (a Text column of at most 255 characters, so that a view
+    can filter on it), the drawback rule and conditions and the deposit rates used (Note columns), each in both
+    views."""
     template = ET.parse(TEMPLATE).getroot()
     fields = template.find(".//%sSiteFields" % PNP).findall("Field")
     assert [(f.get("Name"), f.get("DisplayName"), f.get("Type")) for f in fields] == list(sharepoint.COLUMNS)
@@ -380,9 +447,9 @@ def test_the_provisioning_template_has_exactly_the_columns_the_code_writes(store
     assert {"ChangedSinceKept", "ChangeNote"} <= names        # what review writes back
     for view in template.iter("View"):
         assert {r.get("Name") for r in view.find("ViewFields")} - {"DocIcon", "LinkFilename"} <= names
-        assert {"DepositCompany", "DrawbackRule"} <= {r.get("Name") for r in view.find("ViewFields")}
+        assert {"DepositCompany", "DrawbackRule", "DepositRate"} <= {r.get("Name") for r in view.find("ViewFields")}
     company = [f for f in fields if f.get("Name") == "DepositCompany"][0]
-    assert (len(fields), company.get("MaxLength")) == (12, str(sharepoint.TEXT_LIMIT))
+    assert (len(fields), company.get("MaxLength")) == (13, str(sharepoint.TEXT_LIMIT))
     rule = [f for f in fields if f.get("Name") == "DrawbackRule"][0]
     assert rule.get("UnlimitedLengthInDocumentLibrary") == "TRUE" and "DrawbackRule" in written
 
