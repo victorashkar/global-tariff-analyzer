@@ -12,7 +12,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   shipment page, the workbook's Deposit rates sheet and the brief quote the row or sentence of the notice behind
   each rate and the heading it is printed under. The SharePoint library gains a *Deposit rate* column, which the
   `changed` review rewrites where a kept version was worked out on the all-others rate and the company now has a
-  different rate of its own.
+  different rate of its own. ([#142])
 - The measures partners have notified to the WTO against US goods since 2025 are stored and reach the map: 18
   notices of proposed suspension of concessions (the UK 10, India 4, the EU 3, Japan 1), each with its status quoted
   word for word (all are proposals) and its product list by HS code with the extra rate. A new map measure adds the
