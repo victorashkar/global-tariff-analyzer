@@ -20,7 +20,8 @@ POSCO = "POSCO, POSCO International Corporation; POSCO Mobility Solution; Taecha
 
 def rows(path):
     return [row for entry in deposit_rates.excerpt(path.read_text(encoding="utf-8"))["tables"]
-            for row in deposit_rates.rows_of(entry["table"])]
+            for row in [{k: v for k, v in r.items() if k not in ("quote", "heading")}
+                        for r in deposit_rates.rows_of(entry["table"])]]
 
 
 # -- two notices read by hand -----------------------------------------------
@@ -32,7 +33,8 @@ def test_the_ctl_plate_review_from_korea_read_by_hand():
     found = deposit_rates.excerpt(PLATE.read_text(encoding="utf-8"))
     assert rows(PLATE) == [{"exporter": POSCO, "producer": "", "rate": 0.60, "unit": "percent", "kind": "company",
                             "section": ""}]
-    assert deposit_rates.all_others(found["deposits"]) == (7.10, "percent", "all-others rate")
+    assert deposit_rates.all_others(found["deposits"]) == (7.10, "percent", "all-others rate",
+                                                           "7.10 percent ad valorem, the all-others rate")
     assert deposit_rates.period(found["period"]) == ("review", "2024-05-01", "2025-04-30")
     title = ("Carbon and Alloy Steel Cut-to-Length Plate From the Republic of Korea: Final Results of Antidumping "
              "Duty Administrative Review; 2024-2025")
@@ -180,7 +182,8 @@ def test_a_rate_in_dollars_per_kilogram_keeps_its_unit():
     """From the frozen fish fillets from Vietnam (2026-19373): a margin in dollars per kilogram."""
     assert deposit_rates.rows_of(FISH) == [{"exporter": "Can Tho Import Export Seafood Joint Stock Company",
                                             "producer": "", "rate": 0.20, "unit": "USD/kg", "kind": "company",
-                                            "section": ""}]
+                                            "section": "", "heading": "",
+                                            "quote": "Can Tho Import Export Seafood Joint Stock $0.20 Company"}]
 
 
 @pytest.mark.parametrize("title,segment", [
@@ -357,10 +360,29 @@ def test_the_remaining_gaps_each_keep_a_reason():
     import csv
     with (DATA / "adcvd" / "rate_gaps.csv").open(encoding="utf-8") as handle:
         gaps = list(csv.DictReader(handle))
-    assert len(gaps) == 50                         # 105 before the appendix and multi-country reading
-    assert all(g["reason"].strip() for g in gaps)
-    suspended = [g["case_number"] for g in gaps if "suspended by an agreement" in g["reason"]]
-    assert "A-201-845" in suspended                 # sugar from Mexico, under a suspension agreement
+    # 105 before the appendix and multi-country reading, 50 before the text, the country headings and the final
+    # determinations the orders point to were read. Each that is left says why, by kind.
+    assert len(gaps) == 20
+    kinds = {}
+    for g in gaps:
+        reason = g["reason"]
+        kind = ("suspended" if "suspended by an agreement" in reason else
+                "not online" if "no order notice in the Federal Register's online text" in reason else
+                "revocation lists" if "yearly lists of old orders it did not revoke" in reason else
+                "no country heading" if "none says which rows are" in reason else
+                "determination not found" if "sends the reader to the final determination" in reason else
+                "no rate stated" if "none states a rate in its text" in reason else "other")
+        kinds.setdefault(kind, []).append(g["case_number"])
+    assert kinds == {
+        "suspended": ["A-201-845", "A-821-802"],    # sugar from Mexico; uranium from Russia
+        "not online": ["A-351-809", "A-357-818", "A-533-806", "A-570-826", "A-570-935", "A-583-605", "A-583-820",
+                       "C-351-504", "C-533-807"],
+        "revocation lists": ["A-351-503", "A-351-602", "A-570-002", "A-583-803", "A-588-602", "A-588-704"],
+        "no country heading": ["C-560-831", "C-570-061"],
+        "determination not found": ["C-570-931"]}
+    # The rows of 2017-28480 that belong to Indonesia are printed under a head naming Argentina, so they are
+    # left unread rather than put under the wrong order.
+    assert "2017-28480" in next(g["reason"] for g in gaps if g["case_number"] == "C-560-831")
 
 
 def test_the_worksheet_offers_a_company_named_in_an_appendix_and_charges_its_rate(browser):

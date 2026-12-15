@@ -136,6 +136,8 @@ CREATE TABLE deposit_notice (
     all_others_rate   REAL,                  -- the rate for every producer and exporter without one; NULL if not stated
     all_others_unit   TEXT NOT NULL,         -- percent or USD/kg; '' when no all-others rate is stated
     all_others_basis  TEXT NOT NULL,         -- 'all-others rate' or, in a non-market economy, 'China-wide entity'
+    all_others_quote  TEXT NOT NULL,         -- the table row or sentence that states it, as printed; '' when none
+    all_others_paragraph TEXT NOT NULL,      -- the heading it is printed under
     PRIMARY KEY (case_number, document_number)
 );
 
@@ -151,6 +153,10 @@ CREATE TABLE deposit_rate (
     unit             TEXT NOT NULL,          -- percent or USD/kg
     kind             TEXT NOT NULL,          -- company, or non-selected (the rate of the companies listed in
                                              -- the notice's appendix, deposit_appendix_company)
+    quote            TEXT NOT NULL,          -- the table row or sentence that states the rate, as printed
+    paragraph        TEXT NOT NULL,          -- where: the table's heading, the country section, or the paragraph
+                                             -- heading over the sentence
+    source           TEXT NOT NULL,          -- table, or text (a rate stated in a sentence of a notice with no table)
     PRIMARY KEY (case_number, document_number, company_key),
     FOREIGN KEY (case_number, document_number) REFERENCES deposit_notice (case_number, document_number)
 );
@@ -164,7 +170,9 @@ CREATE TABLE deposit_appendix_company (
     document_number  TEXT NOT NULL,
     position         INTEGER NOT NULL,       -- the item's number in the appendix list
     company          TEXT NOT NULL,          -- one name of the item: an item naming several (affiliates collapsed
-                                             -- into one entity, trade names) has a row for each, split at ';'
+                                             -- into one entity, trade names) has a row for each, split at ';'.
+                                             -- In a list of exporter and producer pairs, the exporter
+    producer         TEXT NOT NULL,          -- the producer of a pair; '' in a list of single companies
     company_key      TEXT NOT NULL,          -- as in deposit_rate
     listed_as        TEXT NOT NULL,          -- the whole item, as printed
     heading          TEXT NOT NULL,          -- the appendix heading, as printed

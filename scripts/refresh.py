@@ -665,14 +665,16 @@ def refresh_adcvd(log=print):
 
 def refresh_deposit_rates(log=print):
     """For each order with a stored scope, the final results of its three newest reviews and its order
-    notice, cut to their rate tables, period, cash deposit section and the appendix that lists the companies
-    not examined one by one (data/adcvd/rate_notices.jsonl). Cases
+    notice, cut to their rate tables, period, cash deposit section, the paragraphs that state a rate in words
+    and the appendix (or the sentence) that lists the companies not examined one by one, and the final
+    determination an order notice with no rates points to (data/adcvd/rate_notices.jsonl). Cases
     with no rate read are kept in data/adcvd/rate_gaps.csv with the reason."""
     cases_text = (DATA / "adcvd" / "cases.json").read_text(encoding="utf-8")
     documents = [json.loads(line) for line in (DATA / "adcvd" / "notices.jsonl").read_text(encoding="utf-8").splitlines()]
     orders, _ = adcvd.parse(cases_text, documents, {r["name"]: r["iso3"] for r in registry()})
     countries = {o["case_number"]: o["country"] for o in orders}
-    kept, failures = deposit_rates.fetch(sorted(countries), ROOT / ".cache" / "adcvd", log=log, pause=0.05)
+    kept, failures = deposit_rates.fetch(sorted(countries), ROOT / ".cache" / "adcvd", log=log, countries=countries,
+                                         pause=0.05)
     notices, rates, gaps = deposit_rates.parse(kept, countries)
     if len({n["case_number"] for n in notices}) < len(countries) // 2:
         raise SystemExit("rates read for only %d of %d orders; refusing to replace the stored file"
@@ -694,6 +696,8 @@ def refresh_deposit_rates(log=print):
            appendix_companies=len({(a["case_number"], a["document_number"], a["position"])
                                    for a in deposit_rates.appendix_companies(kept, notices)}),
            appendix_names=len(deposit_rates.appendix_companies(kept, notices)),
+           pointed_to=len([d for d in kept if d.get("pointed_from")]),
+           text_rates=len([r for r in rates if r["source"] == "text"]),
            gaps=len(gaps), failures=len(failures), licence="US government work")
 
 
