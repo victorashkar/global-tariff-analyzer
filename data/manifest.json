@@ -711,6 +711,46 @@
   "source": "IMF IMTS data message attributes and codelists for US imports; US Census Bureau, Guide to Foreign Trade Statistics, section 2",
   "url": "https://api.imf.org/external/sdmx/2.1/data/IMF.STA,IMTS/USA.MG_CIF_USD.FJI+PAN.A?startPeriod=2023&endPeriod=2023"
  },
+ "us_exports": {
+  "files": [
+   "data/wto/us_exports_hs6.csv"
+  ],
+  "licence": "UN Comtrade terms of use; cite UN Comtrade",
+  "partners": [
+   "AUT",
+   "BEL",
+   "BGR",
+   "HRV",
+   "CYP",
+   "CZE",
+   "DNK",
+   "EST",
+   "FIN",
+   "FRA",
+   "DEU",
+   "GRC",
+   "HUN",
+   "IRL",
+   "ITA",
+   "LVA",
+   "LTU",
+   "LUX",
+   "MLT",
+   "NLD",
+   "POL",
+   "PRT",
+   "ROU",
+   "SVK",
+   "SVN",
+   "ESP",
+   "SWE"
+  ],
+  "records": 50236,
+  "retrieved": "2026-12-14",
+  "source": "UN Comtrade, US exports by 6-digit HS code to each place a WTO notice with a product list taxes, FOB (public preview API, flow X)",
+  "url": "https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=842&period=2025&flowCode=X",
+  "year": 2025
+ },
  "usmca": {
   "files": [
    "data/usmca/chapter4_annexes.txt",
@@ -800,5 +840,21 @@
   "retrieved": "2026-12-01",
   "source": "World Bank World Development Indicators",
   "url": "https://api.worldbank.org/v2/"
+ },
+ "wto_notifications": {
+  "against_us": 18,
+  "files": [
+   "data/wto/notices.jsonl",
+   "data/wto/notices.csv",
+   "data/wto/notice_lines.csv"
+  ],
+  "gaps": [],
+  "licence": "WTO documents, public (unrestricted)",
+  "lines": 6260,
+  "records": 23,
+  "retrieved": "2026-12-14",
+  "since": "2025-01-01",
+  "source": "WTO, Council for Trade in Goods: immediate notifications under Article 12.5 of the Agreement on Safeguards of proposed suspension of concessions and other obligations referred to in paragraph 2 of Article 8 (G/L and G/SG/N/12 documents, read from their public PDF on docs.wto.org)",
+  "url": "https://docs.wto.org/dol2fe/Pages/FE_Search/FE_S_S006.aspx?Query=(@Symbol=%20g/sg/n/12/*/*)&Language=ENGLISH&Context=FomerScriptedSearch&languageUIChanged=true"
  }
 }

@@ -1,0 +1,116 @@
+"""The steps of `scripts/refresh.py wto_notifications` and of the Airflow task of the same name.
+
+1. `notices`: read every G/L notice of sources/wto.SYMBOLS, and any newer one the WTO's search lists, from its PDF on
+   docs.wto.org; write data/wto/notices.jsonl (each notice whole, with what was read from it),
+   data/wto/notices.csv (the notices against the United States) and data/wto/notice_lines.csv (their product lines).
+2. `exports`: US exports by 6-digit HS code in EXPORT_YEAR to every place a notice with a product list taxes
+   (UN Comtrade, flow X, FOB), data/wto/us_exports_hs6.csv: the weights the dbt mart partner_measures_on_us shares
+   and averages by.
+
+A notice that cannot be read keeps its stored record; a run that reads none, or a partner whose exports cannot be
+fetched, stops before anything is written over.
+"""
+import csv
+import json
+from pathlib import Path
+
+from . import trade_refresh
+from .sources import comtrade, http, wto
+
+FOLDER = ("wto",)
+NOTICES = "notices.jsonl"
+NOTICES_CSV = "notices.csv"
+LINES = "notice_lines.csv"
+EXPORTS = "us_exports_hs6.csv"
+LINE_FIELDS = ["symbol", "member", "annex", "code", "line", "hs6", "extra_rate"]
+EXPORT_FIELDS = ["partner", "year", "hs6", "value_usd"]
+# US exports of the latest full year Comtrade holds when the notices were read (2025): the trade a list reaches now.
+EXPORT_YEAR = 2025
+
+
+def folder(data):
+    return Path(data).joinpath(*FOLDER)
+
+
+def stored(data):
+    """{symbol: record} of data/wto/notices.jsonl, {} before the first refresh."""
+    path = folder(data) / NOTICES
+    if not path.exists():
+        return {}
+    return {r["symbol"]: r for r in map(json.loads, path.read_text(encoding="utf-8").splitlines())}
+
+
+def _write_csv(path, rows, fields):
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def search_pages(fetch=http.get_text, log=print):
+    """The WTO's search pages of G/SG/N/12 notices, one per member of wto.SEARCHED; a page that cannot be read is
+    reported and left out (the stored list of symbols still holds)."""
+    pages = []
+    for member in wto.SEARCHED:
+        try:
+            pages.append(fetch(wto.SEARCH % member, pause=1.0))
+        except http.FetchError as exc:
+            log("  search for %s not read: %s" % (member.upper(), exc))
+    return pages
+
+
+def notices(data, retrieved, fetch_text=wto.fetch_text, pages=None, log=print):
+    """Read the notices and write the three files; return (records, symbols not read)."""
+    known = stored(data)
+    wanted = list(wto.SYMBOLS) + wto.new_symbols(pages or [])
+    records, missing = [], []
+    for symbol in wanted:
+        try:
+            records.append(wto.read(symbol, fetch_text(symbol), retrieved))
+        except (http.FetchError, ValueError) as exc:
+            missing.append(symbol)
+            log("  %s not read (%s); stored copy kept" % (symbol, exc))
+            if symbol in known:
+                records.append(known[symbol])
+    if not any(r.get("against_us") for r in records):
+        raise http.FetchError("no notice against the United States was read; the stored files are kept")
+    out = folder(data)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / NOTICES).write_text("".join(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n" for r in records),
+                               encoding="utf-8")
+    _write_csv(out / NOTICES_CSV, wto.notices_csv(records), wto.NOTICE_FIELDS)
+    _write_csv(out / LINES, wto.lines_csv(records), LINE_FIELDS)
+    for r in records:
+        if r.get("against_us"):
+            log("  %s %s (%s): %s, %d product lines" % (r["symbol"], r["member"], r["circulated"], r["status"],
+                                                         len(r["lines"])))
+    return records, missing
+
+
+def listed_places(records):
+    """The places taxed by a notice against the US that lists products, in the order of wto.MEMBERS."""
+    places = []
+    for r in records:
+        if r.get("against_us") and r.get("lines"):
+            places += [p for p in r["places"] if p not in places]
+    return places
+
+
+def exports(data, records, year=EXPORT_YEAR, cache=None, pause=trade_refresh.PAUSE, log=print,
+            fetch=comtrade.fetch_records):
+    """US exports by 6-digit code to every place of `listed_places`, written to data/wto/us_exports_hs6.csv; the
+    rows. Codes are those of the stored schedule (trade_refresh.codes_asked), the same set US imports are asked by."""
+    data = Path(data)
+    codes = trade_refresh.codes_asked(data)
+    partners = dict(trade_refresh.partners(data))
+    rows = []
+    for iso3 in listed_places(records):
+        if not partners.get(iso3):
+            raise http.FetchError("%s has no Comtrade partner code in data/comtrade/partner_codes.csv" % iso3)
+        found = fetch(iso3, year, codes, pause=pause, log=log, cache=cache, partner=partners[iso3], flow="X")
+        rows += [{"partner": iso3, "year": year, "hs6": hs6, "value_usd": round(r["value_usd"])}
+                 for hs6, r in sorted(found.items()) if r["value_usd"] > 0]
+        log("  %s: US exports under %d codes in %d" % (iso3, sum(1 for r in found.values() if r["value_usd"] > 0),
+                                                       year))
+    _write_csv(folder(data) / EXPORTS, rows, EXPORT_FIELDS)
+    return rows
