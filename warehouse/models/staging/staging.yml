@@ -287,3 +287,60 @@ models:
           - relationships: {arguments: {to: ref('stg_lists'), field: heading}}
       - name: annual_limit
         data_tests: [not_null]
+  - name: stg_wto_notices
+    description: >
+      The WTO notices of proposed suspension of concessions against US goods since 2025 (Article 12.5 of the Agreement
+      on Safeguards), one row per notice, with the status the notice states and the sentence that states it.
+    columns:
+      - name: symbol
+        data_tests: [unique, not_null]
+      - name: member
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('notifying_members'), field: member}}
+      - name: circulated
+        description: On or after 1 January 2025, the period the refresh reads.
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: "cast('2025-01-01' as date)", high: "cast('2100-01-01' as date)"}}
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['proposed', 'in force', 'suspended', 'withdrawn']
+      - name: status_quote
+        data_tests: [not_null]
+      - name: rate
+        description: The one rate the form sentence names, in percent; null when it names none.
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 1000}}
+  - name: stg_wto_notice_lines
+    description: >
+      One row per product line of those notices, with its 6-digit HS code and extra rate. The test
+      wto_lines_are_real_hs_codes holds every 6-digit code to a line of the stored US schedule (HS codes agree to 6
+      digits), and wto_one_rate_per_code a code to one rate within a notice.
+    data_tests:
+      - unique_together: {arguments: {columns: [symbol, annex, code]}}
+    columns:
+      - name: symbol
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_wto_notices'), field: symbol}}
+      - name: code
+        description: Eight digits, as the EU's Combined Nomenclature prints them.
+        data_tests: [not_null]
+      - name: hs6
+        data_tests: [not_null]
+      - name: extra_rate
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 1000}}
+  - name: stg_us_exports_hs6
+    description: US exports (FOB) by partner, year and 6-digit HS code, from UN Comtrade.
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, year, hs6]}}
+    columns:
+      - name: value_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1.0e13}}

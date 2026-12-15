@@ -169,7 +169,8 @@ def test_copy_into_loads_each_stored_csv_by_the_position_of_its_header(capsys, t
              "list_codes": "hts/list_codes.csv", "code_trade": "comtrade/us_imports_hs6.csv",
              "countries": "countries.csv", "note52_lists": "hts/note52_lists.csv", "imf_imports": "imf/us_imports.csv",
              "comtrade_chapter99": "comtrade/chapter99.csv",
-             "census_country_totals": "census/country_totals.csv"}
+             "census_country_totals": "census/country_totals.csv", "wto_notices": "wto/notices.csv",
+             "us_exports": "wto/us_exports_hs6.csv"}
     for table, path in files.items():
         with (DATA / path).open() as handle:
             header = next(csv.reader(handle))
@@ -312,3 +313,25 @@ def test_the_vehicles_and_wood_models_read_the_raw_tables_on_snowflake(compiled)
     assert re.search(r"from dummy\.raw\.census_hts10\b", staged)
     mart = (compiled / "models" / "marts" / "vehicles_wood_off_lists.sql").read_text()
     assert 'census_hts10:"retrieved"' in mart
+
+
+def test_the_wto_notice_lines_are_emptied_and_copied_in_again_with_the_columns_of_their_header(
+        capsys, tmp_path, monkeypatch):
+    """RAW.WTO_NOTICE_LINES is infra/'s typed table (a blank extra_rate is NULL): emptied and refilled from the file."""
+    statements = show_load(capsys, tmp_path, monkeypatch)
+    at = next(n for n, s in enumerate(statements)
+              if s.startswith("truncate table ") and s.endswith(".raw.wto_notice_lines;"))
+    copy = statements[at + 1]
+    with (DATA / "wto" / "notice_lines.csv").open() as handle:
+        header = next(csv.reader(handle))
+    assert re.search(r"wto_notice_lines \(([^)]*)\)", copy).group(1).split(", ") == header
+    assert "from @raw.tariff_files/wto/ files = ('notice_lines.csv')" in copy
+    assert ".raw.tariff_wto_notice_lines_csv'" in copy and "force = true" in copy
+    assert not any(re.match(r"create or replace table \w+\.raw\.wto_notice_lines\b", s) for s in statements)
+
+
+def test_the_notice_lines_model_reads_the_raw_table_on_snowflake(compiled):
+    staged = (compiled / "models" / "staging" / "stg_wto_notice_lines.sql").read_text()
+    assert re.search(r"from dummy\.raw\.wto_notice_lines\b", staged)
+    mart = (compiled / "models" / "marts" / "partner_measures_on_us.sql").read_text()
+    assert 'wto_notifications:"retrieved"' in mart and 'us_exports:"retrieved"' in mart

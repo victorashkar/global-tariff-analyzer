@@ -189,3 +189,16 @@ seeds:
                 values: ['at least', 'at most']
       - name: quote
         data_tests: [not_null]
+  - name: notifying_members
+    description: >
+      The members that have notified the WTO of a proposed suspension of concessions against US goods, as each notice
+      names it ("at the request of the delegation of ..."), and the places of the map whose imports its measure
+      taxes: the EU's 27 members apply one customs tariff. The same pairs as MEMBERS in tariffatlas/sources/wto.py (a
+      test holds the two together).
+    config:
+      column_types: {member: varchar, iso3: varchar}
+    data_tests:
+      - unique_together: {arguments: {columns: [member, iso3]}}
+    columns:
+      - name: iso3
+        data_tests: [unique, not_null]

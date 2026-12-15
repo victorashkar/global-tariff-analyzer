@@ -106,6 +106,8 @@ def write_refresh(folder, months=MONTHS):
     manifest = {n: {"files": [], "retrieved": DAY} for n in names}
     manifest["census"] = {"files": [], "retrieved": DAY}
     manifest["census_hts10"] = {"files": [], "retrieved": DAY}
+    manifest["wto_notifications"] = {"files": [], "retrieved": DAY}
+    manifest["us_exports"] = {"files": [], "retrieved": DAY}
     (folder / "census").mkdir(parents=True, exist_ok=True)
     (folder / "census" / "imports_hts10_ch44_87_94.csv").write_text("partner,year,hts10,value_usd\n")
     (folder / "census" / "imports_hs6_ch44_87_94.csv").write_text("partner,year,hs6,value_usd\n")

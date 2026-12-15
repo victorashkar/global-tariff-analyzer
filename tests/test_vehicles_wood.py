@@ -324,6 +324,8 @@ def write_refresh(folder):
         "JPN,2025,%s,%d\n" % row for row in sorted(totals.items())))
     manifest = json.loads((folder / "manifest.json").read_text())
     manifest["census_hts10"] = {"files": [], "retrieved": "2026-12-13"}
+    manifest["wto_notifications"] = {"files": [], "retrieved": "2026-12-13"}
+    manifest["us_exports"] = {"files": [], "retrieved": "2026-12-13"}
     (folder / "manifest.json").write_text(json.dumps(manifest))
     return folder
 

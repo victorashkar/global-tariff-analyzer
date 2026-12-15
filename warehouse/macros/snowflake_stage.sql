@@ -17,6 +17,7 @@
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_hts10 --target snowflake   a new year's 10-digit file
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months_hts10 --target snowflake  new months by 10-digit number
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_comtrade_totals --target snowflake  Comtrade's totals, replaced
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_wto_notice_lines --target snowflake  the WTO notices' lines, replaced
         dbt run-operation restore_history --target snowflake     the snapshot tables from history/*.csv
         dbt build --target snowflake                             (both as TRANSFORMER, the profile's default)
 
@@ -31,7 +32,7 @@
         {'table': 'manifest', 'path': 'manifest.json', 'format': 'json',
          'columns': {'hts': 'variant', 'fedreg': 'variant', 'chapters': 'variant', 'wits': 'variant',
                      'wits_bound': 'variant', 'lists': 'variant', 'comtrade': 'variant', 'census': 'variant',
-                     'census_hts10': 'variant'}},
+                     'census_hts10': 'variant', 'wto_notifications': 'variant', 'us_exports': 'variant'}},
         {'table': 'chapter99', 'path': 'hts/chapter99.json', 'format': 'json',
          'columns': {'release': 'variant', 'headings': 'variant'}},
         {'table': 'programs', 'path': 'programs.json', 'format': 'json',
@@ -74,6 +75,11 @@
          'columns': {'document_number': 'varchar', 'citation': 'varchar', 'title': 'varchar',
                      'publication_date': 'varchar', 'text': 'varchar', 'text_chars': 'integer'}},
         {'table': 'census_hs6', 'path': 'census/imports_hs6_ch44_87_94.csv', 'format': 'csv',
+         'columns': ['partner', 'year', 'hs6', 'value_usd']},
+        {'table': 'wto_notices', 'path': 'wto/notices.csv', 'format': 'csv',
+         'columns': ['symbol', 'member', 'circulated', 'status', 'status_quote', 'rate', 'form_quote',
+                     'measure_quote', 'lines', 'url']},
+        {'table': 'us_exports', 'path': 'wto/us_exports_hs6.csv', 'format': 'csv',
          'columns': ['partner', 'year', 'hs6', 'value_usd']},
         {'table': 'document_parts', 'path': 'federal_register/document_parts.jsonl', 'format': 'json',
          'columns': {'document_number': 'varchar', 'title': 'varchar', 'part': 'varchar', 'heading': 'varchar',
@@ -206,6 +212,42 @@
 {% endmacro %}
 
 
+{#- The product lines of the WTO notices against US goods (data/wto/notice_lines.csv) land in the table
+    raw.wto_notice_lines, which infra/snowflake.tf creates with typed columns and its own file format (a blank extra
+    rate is a null there: the EU's notice G/L/1574 lists its products at no stated rate). A refresh reads every notice
+    again and writes the file whole, so LOADER empties the table (TRUNCATE, granted on this table and the Comtrade
+    totals alone) and copies the file in again, with force. The staging model stg_wto_notice_lines reads it. Its
+    columns, in the order of the file's header (tests/test_snowflake_target.py checks them against the file and
+    infra/snowflake.tf). -#}
+{% macro snowflake_wto_notice_lines_columns() %}
+    {{ return(['symbol', 'member', 'annex', 'code', 'line', 'hs6', 'extra_rate']) }}
+{% endmacro %}
+
+
+{% macro snowflake_wto_notice_lines_load() %}
+    {%- set table = target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.wto_notice_lines' -%}
+    {{ return([
+        'truncate table ' ~ table,
+        'copy into ' ~ table ~ ' (' ~ snowflake_wto_notice_lines_columns() | join(', ') ~ ') from '
+            ~ snowflake_stage_path('wto/') ~ " files = ('notice_lines.csv')"
+            ~ " file_format = (format_name = '" ~ snowflake_file_format('wto_notice_lines_csv') ~ "')"
+            ~ ' force = true on_error = abort_statement'
+    ]) }}
+{% endmacro %}
+
+
+{#- Run by LOADER after `put file://data/wto/notice_lines.csv @raw.tariff_files/wto/ overwrite = true`. -#}
+{% macro load_wto_notice_lines() %}
+    {%- if target.type != 'snowflake' -%}
+        {{ exceptions.raise_compiler_error('load_wto_notice_lines is for the snowflake target; DuckDB reads data/ in place') }}
+    {%- endif -%}
+    {%- for sql in snowflake_wto_notice_lines_load() -%}
+        {% do run_query(sql) %}
+    {%- endfor -%}
+    {{ log('replaced raw.wto_notice_lines from ' ~ snowflake_stage_path('wto/notice_lines.csv'), info=true) }}
+{% endmacro %}
+
+
 {% macro snowflake_stage_path(path) -%}@{{ var('snowflake_stage') }}/{{ path }}{%- endmacro %}
 
 
@@ -273,6 +315,7 @@
     {{ print(snowflake_census_hts10_load() ~ ';') }}
     {{ print(snowflake_census_hts10_monthly_load() ~ ';') }}
     {%- for sql in snowflake_comtrade_totals_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
+    {%- for sql in snowflake_wto_notice_lines_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for table, spec in history_tables().items() -%}
         {%- for sql in snowflake_copy_into(target.schema ~ '.' ~ table ~ '_csv', 'history/' ~ spec.file, 'csv',
                                            spec.columns) -%}

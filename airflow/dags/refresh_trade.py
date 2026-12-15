@@ -6,6 +6,7 @@
     census_totals ----------------------------------------------------------------------> reconcile
     census_hts10 ----------------------------------------------------------------------> history
     census_claims ---------------------------------------------------------------------> history
+    wto_notifications -----------------------------------------------------------------> history
 
 Why one task per partner: the Comtrade preview has no key and throttles hard (HTTP 429, then 403 for some
 minutes). As one loop, the first long refusal would stop every partner after it. As separate tasks, a refused
@@ -40,6 +41,14 @@ chapters 44, 87 and 94 (census_monthly_hts10), both from the one monthly zip in 
 two USMCA claims marts with everything upstream of them and their tests in a scratch database
 (+usmca_claimed_share +usmca_claimed_share_recent, which takes in the incremental models usmca_claims_monthly and
 usmca_claims_monthly_hts10), so a month whose 10-digit lines do not add up to its 6-digit file to the dollar fails
+here, before `history` records it. It steps aside for a TRADE_DATA_DIR copy like census_hts10.
+
+`wto_notifications` reads the notices partners have filed with the WTO since 2025 proposing to suspend concessions
+against US goods (Article 12.5 of the Agreement on Safeguards), each from its PDF on docs.wto.org, and asks Comtrade
+for US exports by 6-digit code to every place a notice with a product list taxes (scripts/refresh.py
+wto_notifications; in the `comtrade` pool, with the fetch tasks' retries, since it calls the same address). It then
+builds the mart partner_measures_on_us with everything upstream and its tests in a scratch database
+(+partner_measures_on_us), so a listed code that is not a real HS code, or a covered share outside 0 to 100%, fails
 here, before `history` records it. It steps aside for a TRADE_DATA_DIR copy like census_hts10.
 
 `chapter_99` asks Comtrade for each partner that came in for its chapter 99 total, one call a partner, largest
@@ -159,6 +168,17 @@ def census_claims():
     return {"months": len(files), "built": warehouse.build_models("+usmca_claimed_share +usmca_claimed_share_recent")}
 
 
+def wto_notifications():
+    """The WTO notices against US goods and US exports by code to the places they tax, then a dbt build of the mart
+    partner_measures_on_us and every model and test upstream of it."""
+    if DATA.resolve() != (ROOT / "data").resolve():
+        raise AirflowSkipException("the WTO notices are written to %s, not TRADE_DATA_DIR" % (ROOT / "data"))
+    import refresh
+    import warehouse
+    refresh.refresh_wto_notifications()
+    return {"built": warehouse.build_models("+partner_measures_on_us")}
+
+
 def chapter_99(ti, pause=trade_refresh.PAUSE):
     """Each partner that came in, largest first: its chapter 99 total. Refused fails the try, and Airflow retries."""
     got = ti.xcom_pull(task_ids="merge")["got"]
@@ -240,6 +260,18 @@ with DAG(
     # The monthly zips come from census.gov too: outside the comtrade pool and last in line, like census_hts10.
     census_claims_task = PythonOperator(task_id="census_claims", python_callable=census_claims, priority_weight=0,
                                         weight_rule="absolute")
+    # The notices come from docs.wto.org, the exports from the Comtrade preview: in the pool, with the same retries.
+    notified = PythonOperator(
+        task_id="wto_notifications",
+        python_callable=wto_notifications,
+        retries=SETTINGS["retries"],
+        retry_delay=datetime.timedelta(seconds=SETTINGS["retry_delay"]),
+        retry_exponential_backoff=True,
+        max_retry_delay=datetime.timedelta(seconds=SETTINGS["max_retry_delay"]),
+        pool=POOL,
+        priority_weight=0,
+        weight_rule="absolute",
+    )
     spark = PythonOperator(task_id="shares", python_callable=shares)
     # One call a partner to the same address, so in the same pool, with the fetch tasks' retries and waits.
     unspecified = PythonOperator(
@@ -275,3 +307,4 @@ with DAG(
     census_whole >> bridged
     census_lines >> dated
     census_claims_task >> dated
+    notified >> dated
