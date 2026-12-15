@@ -307,6 +307,24 @@
       dd.append(el("a", "WITS " + t.citation.period, { href: t.citation.url }), ", retrieved " + t.citation.retrieved + ".");
       list.append(dd);
     });
+    if (c.notified) {
+      // The extra duty the partner's WTO notices list against US goods, with their status in the notices' words.
+      const n = c.notified;
+      list.append(el("dt", "Extra duty notified to the WTO against US goods"));
+      if (n.points === null) {
+        list.append(el("dd", "Nothing added: " + n.reason + "."));
+      } else {
+        const statuses = Array.from(new Set(n.notices.filter(function (m) { return n.symbols.indexOf(m.symbol) >= 0; })
+          .map(function (m) { return m.status; })));
+        const dd = el("dd", n.points.toFixed(2) + " points over all US goods if applied (" + statuses.join(" and ") + "): ");
+        n.notices.filter(function (m) { return n.symbols.indexOf(m.symbol) >= 0; }).forEach(function (m, i) {
+          if (i) dd.append(", ");
+          dd.append(el("a", m.symbol, { href: m.url }));
+        });
+        dd.append(".");
+        list.append(dd);
+      }
+    }
     if (state.flows && state.flowData) {
       const fl = Object.values(state.flowData.countries).find(function (x) { return x.iso3 === c.iso3; });
       if (fl) { list.append(el("dt", "Trade flow to the US")); list.append(el("dd", describeFlow(fl))); }

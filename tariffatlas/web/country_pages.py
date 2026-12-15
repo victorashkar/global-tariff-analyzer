@@ -1,7 +1,7 @@
 """The page, the JSON and the exports of one country."""
 from flask import Blueprint, Response, abort, jsonify, render_template, request
 
-from .. import analysis, charts, unit_rates
+from .. import analysis, charts, measures, unit_rates
 from ..store import TRIPLE_PARTS, US, WORLD
 from .csvfile import csv_response
 from .inputs import read_points
@@ -110,6 +110,7 @@ def country_pages(store):
                                nexts=store.set_nexts(iso3, chosen_headings(result))
                                if result["list_triple"] and (result["list_set"] or not result["more_parts"]) else [],
                                triple_parts=TRIPLE_PARTS, documents=store.documents, is_us=iso3 == US,
+                               notified=measures.view(store, iso3) if iso3 != US else None,
                                args=request.args)
 
     @pages.get("/api/country/<iso3>")
@@ -120,7 +121,14 @@ def country_pages(store):
         for view in tables_for(iso3):
             tables[view["key"]] = {"title": view["title"], "gap": view["gap"], "citation": view["citation"],
                                    "total": view["table"].total if view["table"] else None}
-        return jsonify(iso3=iso3, name=place["name"], notes=store.notes(iso3), tables=tables,
+        notified = None
+        if iso3 != US:
+            points, symbols = store.partner_measures.added(iso3)
+            notified = {"points": round(points, 4) if symbols else None, "symbols": symbols,
+                        "reason": store.partner_measures.reason(iso3, place["name"]),
+                        "notices": [{k: n[k] for k in ("symbol", "circulated", "status", "status_quote", "url")}
+                                    for n in store.partner_measures.notices_for(iso3)]}
+        return jsonify(iso3=iso3, name=place["name"], notes=store.notes(iso3), tables=tables, notified=notified,
                        bindings=store.bindings(iso3),
                        country_wide=[{"htsno": h["htsno"], "kind": h["kind"], "points": h["points"],
                                       "program": h["program"]["name"], "citation": store.heading_citation(h)}

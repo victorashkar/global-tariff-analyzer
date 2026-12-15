@@ -31,6 +31,24 @@
 </section>
 {% endfor %}
 
+{% if notified %}{% set n = notified %}
+<section id="notified"><h2>Measures {{ place.name }} has notified to the WTO against US goods</h2>
+{% if not n.notices %}<p class="missing">Nothing notified: {{ n.reason }}.</p>{% else %}
+<p class="explain">A member that treats a US tariff as a safeguard may raise its own duties on US goods by about as much trade (Article 8.2 of the Agreement on Safeguards), and must first notify the WTO's Council for Trade in Goods (Article 12.5). A notice is a proposal: it reserves a right, and the duty applies only once the member enacts it. Each status below is the notice's own sentence.</p>
+<table><thead><tr><th>Notice</th><th>Circulated</th><th>Status, in the notice's words</th><th>Form, in the notice's words</th><th>Product lines</th></tr></thead><tbody>
+{% for m in n.notices %}<tr><td><a href="{{ m.url }}" rel="noopener">{{ m.symbol }}</a></td><td>{{ m.circulated }}</td><td>{{ m.status }}: "{{ m.status_quote }}"</td><td>"{{ m.form_quote }}"</td><td>{{ m.lines }}</td></tr>{% endfor %}
+</tbody></table>
+{% if n.rows %}
+<p>US goods the lists reach, by WITS product group, matched by 6-digit HS code to US exports to {{ place.name }} in {{ n.rows[0].year }} (UN Comtrade, FOB). The rate on US goods adds each rated notice's extra duty, spread over all the group's US exports, to WITS's applied rate of {{ n.wits_year }}{% if n.reason %}; {{ n.reason }}{% endif %}.</p>
+<table><thead><tr><th>Group</th><th>US exports</th><th>Applied by WITS</th>{% for m in n.listed %}<th>{{ m.symbol }}: share of US goods listed</th><th>{{ m.symbol }}: points added</th>{% endfor %}<th>Points added</th><th>Rate on US goods with the notified duty</th></tr></thead><tbody>
+{% for r in n.rows %}<tr><td>{{ r.group }}</td><td>{{ r.exports_usd|money }}</td><td>{{ r.applied|pct if r.applied is not none else 'no WITS figure' }}</td>{% for c in r.notices %}<td>{{ c.covered_share|pct if c else '' }}</td><td>{{ ('%.2f'|format(c.extra_points)) if c and c.extra_points is not none else ('no rate named' if c else '') }}</td>{% endfor %}<td>{{ '%.2f'|format(r.added) if r.added is not none else 'none' }}</td><td>{{ r.total|pct if r.total is not none else '' }}</td></tr>{% endfor %}
+</tbody></table>
+<p class="small">Source: the dbt mart partner_measures_on_us, kept as data/history/partner_measures_on_us.csv dated {{ n.as_of }}, from the notices on docs.wto.org (read {{ n.citation.retrieved }}) and US exports by code from UN Comtrade. A code counts as listed when the list names any 8-digit line of it, so where a list names only some lines of a code the share is an upper bound. WITS weights its rate by the partner's own imports from the US of an earlier year, the notified points by US exports of {{ n.rows[0].year }}: the sum is a guide, not one consistent average.</p>
+{% elif n.reason %}<p class="missing">Nothing is added to the rate on US goods: {{ n.reason }}.</p>{% endif %}
+{% endif %}
+</section>
+{% endif %}
+
 {% if own_rates %}
 {% set first = own_rates.values()|first %}
 <section id="ordinary"><h2>Ordinary US rates on goods from {{ place.name }}, from its own trade by code</h2>

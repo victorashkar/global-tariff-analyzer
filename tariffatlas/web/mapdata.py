@@ -6,6 +6,8 @@ METRICS = {
     "mfn": {"label": "MFN tariff it charges (trade-weighted, %)", "unit": "%"},
     "applied": {"label": "Applied tariff it charges, all partners (trade-weighted, %)", "unit": "%"},
     "on_us": {"label": "Applied tariff it charges on US goods (trade-weighted, %)", "unit": "%"},
+    "on_us_notified": {"label": "Applied tariff it charges on US goods, plus the extra duty notified to the WTO "
+                                "against them (trade-weighted, %)", "unit": "%"},
     "us_on": {"label": "Ordinary US tariff on it, before chapter 99 (trade-weighted, %)", "unit": "%"},
     "us_extra": {"label": "US country-wide chapter 99 duty on it (headline points)", "unit": " pts"},
     "overhang": {"label": "Room to raise tariffs under its WTO bindings: bound minus MFN simple average, all "
@@ -33,6 +35,24 @@ def _overhang(store, iso3):
             "note": "bound %.2f%%, MFN %.2f%%" % (row["bound_simple"], row["mfn_simple"])}
 
 
+def _notified(store, iso3):
+    """WITS's applied rate on US goods plus the points of the extra duty the partner's WTO notices list (the dbt mart
+    partner_measures_on_us, all products), with the notices and their status in the note; the WITS rate alone, with
+    the reason nothing is added, for a partner whose notices give no rate or that has none."""
+    base = _table_value(store, iso3, US, "ahs_weighted")
+    if base["value"] is None:
+        return base
+    measures = store.partner_measures
+    points, symbols = measures.added(iso3)
+    if not symbols:
+        return dict(base, note="WITS %.2f%%, nothing added: %s" % (base["value"], measures.reason(iso3, store.name(iso3))))
+    status = sorted({n["status"] for n in measures.notices_for(iso3) if n["symbol"] in symbols})
+    return dict(base, value=round(base["value"] + points, 2),
+                note="WITS %.2f%% (%s) + %.2f points notified to the WTO in %s (%s, on US exports of %d)" % (
+                    base["value"], base["period"], points, ", ".join(symbols), " and ".join(status),
+                    measures.by_group(iso3)["All Products"][symbols[0]]["year"]))
+
+
 def value(store, metric, iso3):
     if metric == "overhang":
         return _overhang(store, iso3)
@@ -44,6 +64,8 @@ def value(store, metric, iso3):
         return {"value": None, "why": "this measure is about other countries"}
     if metric == "on_us":
         return _table_value(store, iso3, US, "ahs_weighted")
+    if metric == "on_us_notified":
+        return _notified(store, iso3)
     if metric == "us_on":
         return _table_value(store, US, iso3, "ahs_weighted")
     heading = default_heading(store, iso3)
