@@ -412,6 +412,37 @@ def unit_lines(lines, units, countries, subheadings, year=UNITS_YEAR, month=UNIT
 QUOTA_FILE = "quota_lines_hts10.csv"
 QUOTA_FIELDNAMES = ["heading"] + UNIT_FIELDNAMES
 
+# The same lines month by month, for filling the quota in order of entry (the dbt mart quota_fill_monthly): note
+# 33(i) limits the quota to 25,000 vehicles a quarter as well as 100,000 a year, so the year's total alone cannot
+# say how many cars entered beyond it. Each monthly file's year to date less the file before it (January alone), as
+# `one_month` takes the USMCA claims, so the months of the year add up to the December file's year to date, line for
+# line (quota_lines_hts10.csv; a dbt test holds them to it). One file of every month of QUOTA_MONTHLY_YEAR.
+QUOTA_MONTHLY_FILE = "quota_monthly_hts10.csv"
+QUOTA_MONTHLY_FIELDNAMES = ["heading", "partner", "year", "month", "hts10", "unit1", "quantity1", "value_usd"]
+QUOTA_MONTHLY_YEAR = 2025
+QUOTA_CHAPTER = "87"
+
+
+def quota_month(heading, year, month, to_date, before=None):
+    """[row of QUOTA_MONTHLY_FIELDNAMES] of one month: `to_date` (unit_lines of that month's file, year to date)
+    less `before` (unit_lines of the file before it in the same year; None in January), line by line. A line whose
+    quantity and value are both 0 in the month is dropped; a negative month (a revision) is kept as it is, so that
+    the months still add up to the year. Two files naming one line in different units raise CensusError."""
+    now = {(r["partner"], r["hts10"]): r for r in to_date}
+    earlier = {(r["partner"], r["hts10"]): r for r in before or []}
+    rows = []
+    for key in sorted(set(now) | set(earlier)):
+        a, b = now.get(key, {}), earlier.get(key, {})
+        if a and b and a["unit1"] != b["unit1"]:
+            raise CensusError("line %s of %s is in %s, and in %s the month before" % (key[1], key[0], a["unit1"],
+                                                                                    b["unit1"]))
+        quantity = a.get("quantity1", 0) - b.get("quantity1", 0)
+        value = a.get("value_usd", 0) - b.get("value_usd", 0)
+        if quantity or value:
+            rows.append({"heading": heading, "partner": key[0], "year": year, "month": month, "hts10": key[1],
+                         "unit1": (a or b)["unit1"], "quantity1": quantity, "value_usd": value})
+    return rows
+
 
 # -- Chapters 44, 87 and 94 by partner and 10-digit number ------------------------------------------------------
 #

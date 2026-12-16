@@ -27,6 +27,9 @@
     python scripts/refresh.py census_quota the partner's 2025 imports, with the number of vehicles, of every 10-digit
                                            line under the subheadings of a list's tariff-rate quota (note 33(i):
                                            the UK's cars under 9903.94.31), from the December file (same cache)
+    python scripts/refresh.py census_quota_monthly the same lines month by month through 2025, from each monthly
+                                           file's year to date less the one before (same cache), for filling the
+                                           quota in order of entry, 25,000 a quarter and 100,000 a year
     python scripts/refresh.py comtrade_totals every partner's total over all goods in 2023 at CIF and at FOB (one
                                            Comtrade call), for the reconciliation with the IMF
     python scripts/refresh.py census_totals each country's 2023 and 2025 imports on every basis Census publishes
@@ -605,6 +608,47 @@ def refresh_census_quota(cache=None, data=None):
     return rows
 
 
+def refresh_census_quota_monthly(cache=None, data=None, last_month=12):
+    """The partner's US imports for consumption of every 10-digit line under the subheadings of each tariff-rate quota
+    of data/hts/quotas.csv, month by month through `last_month` of census.QUOTA_MONTHLY_YEAR (each monthly file's year
+    to date less the one before it, census.quota_month), with the number of vehicles and the value: what the dbt mart
+    quota_fill_monthly fills the quota with in order of entry, 25,000 a quarter and 100,000 a year (note 33(i)). On
+    Snowflake the file replaces the rows of RAW.CENSUS_QUOTA_MONTHLY (dbt run-operation load_census_quota_monthly)."""
+    cache, data = Path(cache or CACHE / "census"), Path(data or DATA)
+    quotas = read_csv(data / "hts" / "quotas.csv")
+    year = census.QUOTA_MONTHLY_YEAR
+    rows, files, before = [], [], {}
+    for month in range(1, last_month + 1):
+        archive = census.fetch(year, month, cache)
+        countries_by_code = census_countries(archive)
+        units = census.concordance(census.zipped_lines(archive, census.CONCORD))
+        to_date = {}
+        for quota in quotas:
+            partner = {code: iso3 for code, iso3 in countries_by_code.items() if iso3 == quota["partner"]}
+            to_date[quota["heading"]] = census.unit_lines(
+                census.detail_lines(archive, [census.QUOTA_CHAPTER]), units, partner,
+                set(quota["subheadings"].split()), year=year, month=month)
+            found = census.quota_month(quota["heading"], year, month, to_date[quota["heading"]],
+                                       before.get(quota["heading"]))
+            rows += found
+            print("  census_quota_monthly: %s %d-%02d, %d lines, %d vehicles" % (
+                quota["heading"], year, month, len(found), sum(r["quantity1"] for r in found)), flush=True)
+        before = to_date
+        files.append(census.monthly_url(year, month))
+    if not rows:
+        raise http.FetchError("the Census files hold no line under any quota in %d" % year)
+    write_csv(data / "census" / census.QUOTA_MONTHLY_FILE, rows, census.QUOTA_MONTHLY_FIELDNAMES)
+    record("census_quota_monthly", source="US Census Bureau, U.S. Imports of Merchandise (IMDB), imports for "
+                                          "consumption by 10-digit HTS number with quantity 1, of the partner and "
+                                          "subheadings each tariff-rate quota of data/hts/quotas.csv names, by month "
+                                          "(each file's year to date less the file before it)",
+           url=census.PAGE, files=["data/census/" + census.QUOTA_MONTHLY_FILE], records=len(rows), year=year,
+           months="%d-01 to %d-%02d" % (year, year, last_month), monthly_files=files, layout=census.LAYOUT,
+           quotas=[q["heading"] for q in quotas], licence="US government work")
+    print("  census_quota_monthly: %d rows, %d vehicles" % (len(rows), sum(r["quantity1"] for r in rows)))
+    return rows
+
+
 def census_countries(archive):
     """{Census country code: ISO3} of one monthly zip's COUNTRY.TXT, by the names of data/countries.csv and of
     Comtrade's partner list."""
@@ -1000,11 +1044,12 @@ def refresh_wto_notifications():
 # Datasets whose refresh records the history afterwards. comtrade, notes and census have no snapshot, but the marts
 # scenario_list_coverage and usmca_claimed_share are built from them and kept with their date.
 SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes", "census", "census_hts10",
-               "census_monthly_hts10", "census_quota", "wto_notifications"}
+               "census_monthly_hts10", "census_quota", "census_quota_monthly", "wto_notifications"}
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "census_units": refresh_census_units,
          "census_hts10": refresh_census_hts10, "census_quota": refresh_census_quota,
+         "census_quota_monthly": refresh_census_quota_monthly,
          "census_monthly_hts10": refresh_census_monthly_hts10, "comtrade_totals": refresh_comtrade_totals,
          "census_totals": refresh_census_totals,
          "census_charges": refresh_census_charges, "trade_notes": refresh_trade_notes, "adcvd": refresh_adcvd,

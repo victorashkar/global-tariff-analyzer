@@ -102,3 +102,8 @@ relationship measures_group
 relationship measures_notice
 	fromColumn: partner_measures_on_us.symbol
 	toColumn: tableau_wto_notices.symbol
+
+/// The UK's car quota filled month by month: its partner is a country of the dimension.
+relationship quota_fill_partner
+	fromColumn: tableau_quota_fill.partner_iso3
+	toColumn: tableau_countries.country_iso3

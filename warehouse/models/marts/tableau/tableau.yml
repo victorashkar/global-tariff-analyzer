@@ -1,8 +1,8 @@
 version: 2
 
-# The star schema that scripts/tableau_extract.py writes into data/tableau/tariff_history.hyper: seven facts
+# The star schema that scripts/tableau_extract.py writes into data/tableau/tariff_history.hyper: eight facts
 # (tableau_rates, tableau_list_coverage, tableau_usmca_claims, tableau_list_triples, tableau_list_sets,
-# tableau_reconciliation and tableau_partner_measures) and five dimensions (tableau_countries,
+# tableau_reconciliation, tableau_partner_measures and tableau_quota_fill) and five dimensions (tableau_countries,
 # tableau_product_groups, tableau_refreshes, and tableau_lists and tableau_wto_notices, which the Power BI model also
 # reads).
 models:
@@ -37,6 +37,27 @@ models:
       - name: overhang
         data_tests:
           - within_range: {arguments: {low: 0, high: 1000}}
+  - name: tableau_quota_fill
+    description: >
+      A tariff-rate quota filled month by month in order of entry (quota_fill_monthly: the UK's cars under 9903.94.31,
+      25,000 a quarter plus what is carried into it, 100,000 a year), one row per quota and month: the month's cars and
+      dollars, the quarter's room and cars within, and the month's cars and dollars within and beyond. Also a table of
+      the Power BI model, related to the country table on partner_iso3.
+    data_tests:
+      - unique_together: {arguments: {columns: [quota_heading, month]}}
+    columns:
+      - name: partner_iso3
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_countries'), field: country_iso3}}
+      - name: within_vehicles
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: vehicles}}
+      - name: within_usd
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: census_usd}}
   - name: tableau_usmca_claims
     description: >
       US imports from Canada and Mexico by month, scope ('all', 'note52', and off the steel and aluminum

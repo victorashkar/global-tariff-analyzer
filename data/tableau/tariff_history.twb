@@ -17,7 +17,10 @@
      step ends and reaches back by the bridge's dollars to where it starts, one partner a page. The seventh data
      source joins the seventh fact, "partner_measures" (per partner, WTO notice against US goods and group, the US
      exports the notice lists and the duty it would add), to the countries, the product groups and the notice
-     dimension "wto_notices"; its sheet, one notice a page, divides summed dollars as the others do. -->
+     dimension "wto_notices"; its sheet, one notice a page, divides summed dollars as the others do. The eighth
+     data source joins the eighth fact, "quota_fill" (the UK's car quota filled month by month in order of entry,
+     25,000 a quarter and 100,000 a year), to the countries; its sheet draws the cars within each month, coloured by
+     quarter, with the share of the dollars within as a sum over a sum. -->
 <workbook original-version='18.1' source-build='2023.3.0' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
   <preferences>
     <preference name='ui.encoding.shelf.height' value='24' />
@@ -505,6 +508,65 @@
         <calculation class='tableau' formula='SUM([extra_duty_usd]) / SUM([exports_usd]) * 100' />
       </column>
     </datasource>
+    <datasource caption='UK car quota by month' inline='true' name='federated.quota_fill' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='tariff_history.hyper' name='hyper.tariff_history'>
+            <connection authentication='auth-none' author-locale='en_US' class='hyper' dbname='tariff_history.hyper' default-settings='hyper' schema='Extract' sslmode='' username='tableau_internal_user' />
+          </named-connection>
+        </named-connections>
+        <relation join='inner' type='join'>
+          <clause type='join'>
+            <expression op='='>
+              <expression op='[quota_fill].[partner_iso3]' />
+              <expression op='[countries].[country_iso3]' />
+            </expression>
+          </clause>
+          <relation connection='hyper.tariff_history' name='quota_fill' table='[Extract].[quota_fill]' type='table' />
+          <relation connection='hyper.tariff_history' name='countries' table='[Extract].[countries]' type='table' />
+        </relation>
+        <cols>
+          <map key='[quota_heading]' value='[quota_fill].[quota_heading]' />
+          <map key='[list_heading]' value='[quota_fill].[list_heading]' />
+          <map key='[partner_iso3]' value='[quota_fill].[partner_iso3]' />
+          <map key='[year]' value='[quota_fill].[year]' />
+          <map key='[quarter]' value='[quota_fill].[quarter]' />
+          <map key='[month]' value='[quota_fill].[month]' />
+          <map key='[vehicles]' value='[quota_fill].[vehicles]' />
+          <map key='[census_usd]' value='[quota_fill].[census_usd]' />
+          <map key='[room]' value='[quota_fill].[room]' />
+          <map key='[carried_in]' value='[quota_fill].[carried_in]' />
+          <map key='[within_vehicles]' value='[quota_fill].[within_vehicles]' />
+          <map key='[beyond_vehicles]' value='[quota_fill].[beyond_vehicles]' />
+          <map key='[within_usd]' value='[quota_fill].[within_usd]' />
+          <map key='[beyond_usd]' value='[quota_fill].[beyond_usd]' />
+          <map key='[quota_points]' value='[quota_fill].[quota_points]' />
+          <map key='[list_points]' value='[quota_fill].[list_points]' />
+          <map key='[country_name]' value='[countries].[country_name]' />
+        </cols>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='Quota heading' datatype='string' name='[quota_heading]' role='dimension' type='nominal' />
+      <column caption='List heading' datatype='string' name='[list_heading]' role='dimension' type='nominal' />
+      <column caption='Partner' datatype='string' name='[partner_iso3]' role='dimension' type='nominal' />
+      <column caption='Year' datatype='integer' name='[year]' role='dimension' type='ordinal' />
+      <column caption='Quarter' datatype='integer' name='[quarter]' role='dimension' type='ordinal' />
+      <column caption='Month' datatype='date' name='[month]' role='dimension' type='ordinal' />
+      <column caption='Cars' datatype='integer' name='[vehicles]' role='measure' type='quantitative' />
+      <column caption='Cars&apos; value (USD)' datatype='real' name='[census_usd]' role='measure' type='quantitative' />
+      <column caption='Room in the quarter' datatype='integer' name='[room]' role='measure' type='quantitative' />
+      <column caption='Carried into the quarter' datatype='integer' name='[carried_in]' role='measure' type='quantitative' />
+      <column caption='Cars within the quota' datatype='integer' name='[within_vehicles]' role='measure' type='quantitative' />
+      <column caption='Cars beyond the quota' datatype='integer' name='[beyond_vehicles]' role='measure' type='quantitative' />
+      <column caption='Within the quota (USD)' datatype='real' name='[within_usd]' role='measure' type='quantitative' />
+      <column caption='Beyond the quota (USD)' datatype='real' name='[beyond_usd]' role='measure' type='quantitative' />
+      <column caption='Quota points' datatype='real' name='[quota_points]' role='measure' type='quantitative' />
+      <column caption='List points' datatype='real' name='[list_points]' role='measure' type='quantitative' />
+      <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
+      <column caption='Share of the dollars within the quota (%)' datatype='real' name='[Calculation_share_within]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([within_usd]) / SUM([census_usd]) * 100' />
+      </column>
+    </datasource>
   </datasources>
   <worksheets>
     <worksheet name='Overhang by country and group'>
@@ -957,6 +1019,50 @@
         <cols>[federated.partner_measures].[none:product_group:nk]</cols>
       </table>
     </worksheet>
+    <worksheet name='UK cars within and beyond the quota by month'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run>The UK&apos;s car quota (9903.94.31) filled month by month in order of entry, 25,000 a quarter and 100,000 a year: cars within each month, and the share of the dollars within</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='UK car quota by month' name='federated.quota_fill' />
+          </datasources>
+          <datasource-dependencies datasource='federated.quota_fill'>
+            <column caption='Month' datatype='date' name='[month]' role='dimension' type='ordinal' />
+            <column caption='Quarter' datatype='integer' name='[quarter]' role='dimension' type='ordinal' />
+            <column caption='Cars within the quota' datatype='integer' name='[within_vehicles]' role='measure' type='quantitative' />
+            <column caption='Share of the dollars within the quota (%)' datatype='real' name='[Calculation_share_within]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='SUM([within_usd]) / SUM([census_usd]) * 100' />
+            </column>
+            <column-instance column='[month]' derivation='None' name='[none:month:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[quarter]' derivation='None' name='[none:quarter:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[within_vehicles]' derivation='Sum' name='[sum:within_vehicles:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_share_within]' derivation='User' name='[usr:Calculation_share_within:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.quota_fill].[none:quarter:ok]' />
+              <text column='[federated.quota_fill].[usr:Calculation_share_within:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.quota_fill].[sum:within_vehicles:qk]</rows>
+        <cols>[federated.quota_fill].[none:month:qk]</cols>
+      </table>
+    </worksheet>
   </worksheets>
   <windows source-height='30'>
     <window class='worksheet' maximized='true' name='Overhang by country and group'>
@@ -1147,6 +1253,28 @@
       </cards>
     </window>
     <window class='worksheet' name='Share of US goods on a WTO notice&apos;s list'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+    </window>
+    <window class='worksheet' name='UK cars within and beyond the quota by month'>
       <cards>
         <edge name='left'>
           <strip size='160'>
