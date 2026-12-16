@@ -12,7 +12,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   split. With the truck parts list chosen, Mexico's lost sales on the country page go from $39.30 to $39.22 billion;
   with no list, Mexico's from $16.43 to $16.41 billion and Canada's from $6.56 to $6.58 billion. Tableau and Power BI
   gain the scopes off the steel list and off the truck parts list; the refresh and the Airflow task stop if the lists
-  name a line in a chapter not yet read.
+  name a line in a chapter not yet read. ([#146])
 - Freight by code: each partner and 6-digit code has its own FOB / CIF from Census's import charges by 10-digit line
   (December 2023 and 2025 files, `scripts/refresh.py census_charges`), with the partner's ratio only where Census has
   no line, and the reason. The AVEs by unit value, the ordinary-rate groups, the country page and the coverage report
