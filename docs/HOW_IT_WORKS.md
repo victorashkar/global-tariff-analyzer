@@ -1249,6 +1249,67 @@ plant's wage. It does not apply the change of heading of Article 2, the parts of
 averaging periods of Articles 5, 6.2 and 7.5, the transition rules of Article 8, or the 85% transaction value
 option for a core part whose own rule has one. The thresholds are those from January 1, 2023 on.
 
+### The UK's cars on one shipment: which rate on the day of entry
+
+Section 18 below charges the UK's cars on a whole year: 81.75% of the dollars within note 33(i)'s quota at 7.5 points,
+the rest at the car list's 25. A broker filing one car shipment needs something else: which rate this entry pays on
+the day it enters. A tariff-rate quota is filled in order of entry, first come first served. The first 25,000 UK cars
+of a quarter (plus any unused vehicles carried in: the first quarter's go to the third, the second's to the fourth),
+and no more than 100,000 in the year, pay 7.5 points under 9903.94.31; every car after that pays 25 under 9903.94.01,
+even if the year as a whole stays under 100,000. So the shipment page asks for the **date of entry** and the number of
+vehicles (the quantity), and works out
+
+    room left = MAX(0, MIN(25,000 + carried in - used this quarter, 100,000 - used this year))
+    within    = MIN(vehicles, room left)          pays 7.5 points
+    beyond    = vehicles - within                 pays 25 points
+
+The value is split at the shipment's own value per car, so 9903.94.31's line is value x 7.5% x within / vehicles and
+9903.94.01's is value x 25% x beyond / vehicles.
+
+**Where "used" comes from.** CBP counts the cars entered under the quota and reports the fill; the broker types it
+(used this quarter, used this year, and for a third or fourth quarter the unused quantity carried in). If the boxes
+are left blank, the fill is **estimated** from Census's monthly counts, the months the dbt mart `quota_fill_monthly`
+fills, up to the month before entry, and the worksheet says "estimated, not CBP's count". Census's 2025 months stand
+in for 2026, whose months are not stored yet: for an entry on 2 March 2026 the estimate is January's 11,254 cars and
+February's first 13,746, the quarter's whole 25,000, so a shipment of 40 cars that day pays 25 on all of them. For 10
+February it is January's 11,254, leaving 13,746. An estimate is only as good as the year standing in for this one, which
+is why a broker should type CBP's count when it has one.
+
+**A file of shipments: the split entry.** In a batch the file's own cars are added to the fill in order of entry date,
+because the file's first car shipment uses up room the later ones would have had. Four UK car entries of the first
+quarter of 2026, HTS 8703.23.01.40 (2.5%), each with CBP's fill typed as 24,100 used before the file:
+
+| Entry | Date | Cars | Value | Used before it | Room left | Within (7.5) | Beyond (25) |
+|---|---|---|---|---|---|---|---|
+| UK-1 | 3 Feb | 300 | $13,500,000 | 24,100 | 900 | 300 | 0 |
+| UK-2 | 10 Feb | 400 | $16,000,000 | 24,100 + 300 = 24,400 | 600 | 400 | 0 |
+| UK-3 | 17 Feb | 500 | $21,000,000 | 24,400 + 400 = 24,800 | 200 | 200 | 300 |
+| UK-4 | 2 Mar | 250 | $12,500,000 | 24,800 + 200 = 25,000 | 0 | 0 | 250 |
+
+UK-3 is the **split entry**: only 200 places are left when it enters, so 200 of its 500 cars pay 7.5 and 300 pay 25.
+Its value per car is $21,000,000 / 500 = $42,000, so
+
+    9903.94.31   $21,000,000 x 7.5% x 200 / 500 =   $630,000.00
+    9903.94.01   $21,000,000 x 25%  x 300 / 500 = $3,150,000.00
+
+With the 2.5% ordinary duty ($525,000.00), the processing fee at its cap ($670.86) and the harbor fee ($26,250.00),
+UK-3 owes $4,331,920.86. Entered alone it would have found 900 places and paid 7.5 on all 500 cars, $1,575,000.00 of
+chapter 99 duty instead of $3,780,000.00: the order of the file matters, and the file is sorted by date, not by its
+lines. The four entries pay $9,117,500.00 of chapter 99 duty and owe $10,773,933.44 in all.
+
+**In Excel, PowerPoint and SharePoint.** The batch workbook gets a Quota sheet with one row per car shipment in date
+order: the national fill (an input, typed or estimated), the file's earlier cars within (a running formula that starts
+again at each new quarter and year), the room left as the MAX and MIN above against two named limits, 25,000 and
+100,000, and the within and beyond shares, which the Chapter 99 sheet's two lines multiply. Typing CBP's fill as
+24,000 instead of 24,100 on every row moves the line by 100: UK-3 then takes 300 within and 200 beyond, and its
+9903.94.31 line becomes $945,000.00. The one-shipment workbook has the same inputs and formulas. The brief gets a
+slide with the rule, the table above and a sentence naming the entry that crosses the line. A version kept in the
+SharePoint library carries three more columns: the quarter (2026 Q1), the fill used with its split, and its source
+(CBP's fill, typed, or estimated from Census months). When the review works a kept version out again and the fill
+differs, because an estimate now rests on more Census months, the file is flagged Changed and today's fill is written
+in front of the kept one, as a changed deposit rate is. The tests (tests/test_uk_car_quota.py) work the four entries
+above by hand and hold the workbook's formulas, the slide's text and the library's columns to them.
+
 ## 9. US stocks: an event study
 
 Question: did an industry move differently from its usual link to the market when a tariff action was signed?

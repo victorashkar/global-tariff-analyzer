@@ -386,6 +386,21 @@ the task `census_quota_monthly` of `refresh_trade` reads the months and builds t
 measures `Quota cars within`, `Quota cars beyond`, `Quota share within (%)` and `Quota duty (USD)`, followed in Python
 to the mart and the country page (never opened in Power BI or Tableau Desktop).
 
+**The UK's car quota on a shipment, by date of entry (`tariffatlas/customs/quota.py`).** On the one-shipment and batch
+pages a UK car of the quota's 12 subheadings, with 9903.94.31 or 9903.94.01 chosen, needs the date of entry and the
+number of vehicles. Its cars within the quota, MIN(vehicles, MAX(0, MIN(25,000 + carried in - used this quarter,
+100,000 - used this year))), pay 7.5 points and the rest 25, the value split at the shipment's own value per car. The
+used counts are the national fill the broker types as CBP reports it, or, left blank, an estimate from Census's months
+up to the month before entry (2025's months standing in for 2026), which the worksheet calls an estimate. In a batch
+the file's own cars are added in order of entry date: four UK car entries of the first quarter of 2026 with 24,100
+used before them (300, 400, 500 and 250 cars) leave 200 places for the third, which splits into 200 cars at 7.5 and 300
+at 25 ($630,000.00 and $3,150,000.00 on $21,000,000), and the fourth pays 25 on all of it; the file owes
+$10,773,933.44. The batch workbook has a Quota sheet whose running fill, MIN against the named limits 25,000 and
+100,000, and within and beyond shares are formulas the Chapter 99 lines multiply; the brief has a slide of the fill
+and the split; the SharePoint library has three more columns (below). `tests/test_uk_car_quota.py` works the four
+entries by hand and holds the workbook's formulas (worked out by `tests/formula_evaluator.py`), the page, the slide's
+text and the library's columns and review flag to them.
+
 **How much of Canada's and Mexico's trade entered free under USMCA (`usmca_claimed_share`).** Their country-wide
 duties (9903.05.29 and 9903.05.55) do not apply to goods "entered free of duty under" USMCA (US note 52(g) and (h)),
 a condition no HTS code settles. The US Census Bureau records, for each import line, the special program the
@@ -1086,13 +1101,16 @@ against a real tenant).** A kept version lives in the shipment page's link, whic
 its files in SharePoint and asks each week which of them the latest proclamation has changed.
 `scripts/sharepoint_library.py publish "<page link>" --entry-date YYYY-MM-DD` uploads a kept version's Excel workbook
 and PowerPoint brief to a document library through Microsoft Graph (one PUT up to 4 MB, an upload session in pieces
-of 3,276,800 bytes above it) and sets thirteen library columns on each file: entry date, origin, HTS code, total duty and
+of 3,276,800 bytes above it) and sets sixteen library columns on each file: entry date, origin, HTS code, total duty and
 fees, schedule date, the kept version's id (12 hex digits of SHA-256 of the sorted inputs and the schedule date), the
 kept inputs, which file it is, *Changed since kept*, *What changed*, and *Exporter and producer* (the companies chosen
 for the deposits, a Text column so that a view can filter the kept versions by company), *Drawback rule* (the
 drawback rule of each chapter 99 heading and the paragraphs of the conditions its proclamation sets, a Note column)
 and *Deposit rate* (a Note column, one line per order: the stored rate each deposit was worked out on, "Antidumping
-A-588-815: company rate 24.27% for Onoda", or the all-others or country-wide rate when the company had none).
+A-588-815: company rate 24.27% for Onoda", or the all-others or country-wide rate when the company had none), and for a
+UK car under note 33(i)'s quota *Quota quarter* (2026 Q1), *Quota fill* (the fill used before the entry and the split:
+"2026 Q1: 11,254 used of the quarter's 25,000, 11,254 of the year's 100,000; 40 of 40 vehicles within, 0 beyond") and
+*Quota fill source* (CBP's fill, typed, or estimated from Census months).
 A kept link that carries a share exported publishes the workbook and the brief with that drawback claim. `scripts/sharepoint_library.py changed`
 reads the library back page by page, works every kept version out again on today's stored data and marks it
 *Changed* when its total differs or when the stored history records a change since its schedule date that can move
@@ -1101,8 +1119,10 @@ longer the ones in its *Drawback rule* column, writing the two columns only wher
 line of *Deposit rate* where the deposit was worked out on the all-others rate and the order now gives the company a
 different rate of its own ("worked out on the all-others rate 70.23% for Onoda; the order now gives Onoda its own
 rate, 24.27%, in notice 95-20929 ..."), and marks the version *Changed*; it writes the column only where the file
-does not already say so, and leaves files published before the column alone. `sharepoint/provisioning.xml`
-is a PnP provisioning template of the library, its thirteen columns and two views (all versions; changed only), and
+does not already say so, and leaves files published before the column alone. Where the quota fill worked out today
+differs from the kept one (an estimate on Census months stored since), it marks the version *Changed* and writes
+today's fill in front of the kept one in *Quota fill*, once. `sharepoint/provisioning.xml`
+is a PnP provisioning template of the library, its sixteen columns and two views (all versions; changed only), and
 `sharepoint/changed-since-kept.column-format.json` is the column formatting that colours *Changed* red and
 *Not changed* green with the reason on hover (the template carries the same JSON as the column's formatter).
 The app signs in as an Entra ID app registration with a certificate (client credentials with a signed client
@@ -1118,7 +1138,8 @@ of a lumber version (Absolute Lumber Products Ltd., once for both orders), the *
 (written on publish; on review, written on the two files of a version worked out on Onoda's all-others rate and on
 no file that already says so or predates the column), the *Drawback rule* of a drone version
 kept with 60% used to make exports and its workbook's refund of 2,786.58, a version flagged because its *Drawback rule*
-predates the conditions of 2026-16979, the *Changed* flag of a
+predates the conditions of 2026-16979, the quota columns of a UK car of 10 March 2026 published on January's Census
+month alone and flagged on review once February is counted (all 40 cars then beyond), the *Changed* flag of a
 version kept before a heading change in a history written for the test, that the template's columns are exactly the
 fields the code writes, and the client assertion signed by a certificate made in the test and checked with its
 public key. This code has never been run against a real SharePoint tenant or Microsoft Graph: no tenant, app
@@ -1232,6 +1253,9 @@ The origin workbook of the electric fork-lift truck in [docs/HOW_IT_WORKS.md](do
 8427.10.40, Party-specific item 8427.10.aa) reaches the page's verdict by its formulas: does not meet, at 56.00% by
 transaction value and 48.24% by net cost, and meets with its Accumulation switch at 1 (66.00% and 60.00%)
 (`tests/test_origin_workbook.py`, through the same evaluator).
+Four UK car entries of the first quarter of 2026 (HTS 8703.23.01.40; 300, 400, 500 and 250 cars after 24,100 used
+nationally) owe $10,773,933.44 on the batch page and in the batch workbook's formulas; the third splits into 200 cars at
+7.5 points and 300 at 25 (`tests/test_uk_car_quota.py`).
 The PowerPoint brief of each worked example in [docs/WORKED_EXAMPLE_SHIPMENT.md](docs/WORKED_EXAMPLE_SHIPMENT.md)
 (cases A, B, C, D, F and G) carries the same amounts to the cent in its chart and its table, and the brief of the 60
 synthetic shipments sums to the same $433,722.28 (`tests/test_deck.py`, which opens each file with python-pptx and
@@ -1612,7 +1636,10 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   2025 months fill the quota in order of entry, 25,000 a quarter and 100,000 a year, and 25% on the rest. Within a
   month the order of entry is not known, so a month's cars within are valued at its own average; the limits are
   those from 2026 (2025's own was 65,205 from June 30), and Census's 2025 months stand in for the year the trade by
-  code is from (2023). Five of them are given by a condition instead of
+  code is from (2023). On a shipment the quota is applied by date of entry, but the fill it starts from is only as
+  good as its source: CBP's count when the broker types it, otherwise Census's 2025 months up to the month before
+  entry standing in for 2026's, which are not stored; entries before 2026 (the first-year limit of 65,205) are
+  refused. Five of them are given by a condition instead of
   codes (truck parts certified for US production, 9903.74.09; intermodal chassis and ship-to-shore cranes, both from
   10 January 2027; the certified drones of the UK, 9903.08.23, and of the EU, Japan, Korea, Switzerland,
   Liechtenstein and Taiwan, 9903.08.24, whose parts must come from those countries or the US): a scenario takes one

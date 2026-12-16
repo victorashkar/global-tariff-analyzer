@@ -4,6 +4,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- A UK car under note 33(i)'s quota is charged on the one-shipment and batch pages by its date of entry: the cars
+  that fit in the quota left that quarter and year pay 9903.94.31's 7.5 points and the rest 9903.94.01's 25, the
+  value split at the shipment's own value per car. The fill used before the entry is CBP's count typed by the broker,
+  or an estimate from Census's months up to the month before entry, said as such. In a file, the cars are added in
+  date order, so the entry that crosses 25,000 splits: of four first-quarter entries after 24,100 used, the third
+  pays 7.5 on 200 of its 500 cars and 25 on 300. The batch workbook gets a Quota sheet of live formulas, the brief a
+  quota slide, and the SharePoint library three columns (quarter, fill used, its source), with a kept version whose
+  fill has changed flagged on review. The new form fields are entry_date, quota_quarter_used, quota_year_used and
+  quota_carried_in.
 - The UK's car quota (9903.94.31, note 33(i)) is filled month by month in order of entry from Census's 2025 monthly
   counts, at most 25,000 vehicles a quarter (unused vehicles carried from the first quarter to the third and from the
   second to the fourth) and 100,000 a year, instead of spreading the year's 100,000 over all 111,723 cars. The first

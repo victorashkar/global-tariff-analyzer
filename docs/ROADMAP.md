@@ -36,8 +36,10 @@ its tests and its part of HOW_IT_WORKS.md.
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
 - The UK's car quota on its own year: Census's 2026 months, where the 100,000 and 25,000 limits are in force, in place
-  of 2025's months standing in for them, and the order of entry within a month (entries by date, which Census does
-  not publish), now valued at the month's average.
+  of 2025's months standing in for them, both on the country page and in the fill a shipment estimates when no CBP
+  count is typed; and on the country page the order of entry within a month (entries by date, which Census does not
+  publish), now valued at the month's average. CBP's own fill reports read by the app, so that the broker need not
+  type them.
 - Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025. The covered shares of note
   52's lists by 10-digit line in the 13 chapters the claims are now read in, so that the trade the condition applies
   to and the claims on it are measured the same way there (the covered share still splits each code evenly).
@@ -50,6 +52,15 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+The UK's car quota on a shipment and a batch by date of entry (16 December 2026): a UK car of note 33(i)'s
+subheadings with 9903.94.31 or 9903.94.01 chosen is charged 7.5 points on the cars that fit in what is left of the
+quarter's 25,000 (plus any carried in) and the year's 100,000, and 25 on the rest, from the national fill the broker
+types as CBP reports it or, failing that, Census's months up to the month before entry, said as an estimate. In a
+batch the file's cars are added in date order: four first-quarter entries of 300, 400, 500 and 250 cars after 24,100
+used split the third into 200 within and 300 beyond ($630,000.00 at 7.5 and $3,150,000.00 at 25 on $21,000,000), and
+the file owes $10,773,933.44. A Quota sheet of live formulas in the batch workbook (the same inputs and formulas on
+the one-shipment worksheet), a quota slide in the brief, and three SharePoint columns (quarter, fill used, source) with
+a changed fill flagged on review, tested against the fake Graph transport; never run against a tenant.
 The UK's car quota filled by quarter from Census's monthly counts (16 December 2026): the UK's 2025 imports of the
 quota's lines month by month (`data/census/quota_monthly_hts10.csv`, 213 lines adding up to December's 111,723 cars
 and $7,211,473,115), the dbt mart `quota_fill_monthly` filling note 33(i)'s quota in order of entry, 25,000 a quarter
