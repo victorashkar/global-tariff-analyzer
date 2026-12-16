@@ -7,6 +7,7 @@
     census_hts10 ----------------------------------------------------------------------> history
     census_claims ---------------------------------------------------------------------> history
     census_charges --------------------------------------------------------------------> history
+    census_quota_monthly --------------------------------------------------------------> history
     wto_notifications -----------------------------------------------------------------> history
 
 Why one task per partner: the Comtrade preview has no key and throttles hard (HTTP 429, then 403 for some
@@ -45,6 +46,14 @@ codes do not add up to each country's Census total within a dollar, or a ratio o
 `history` records anything. `shares` then gives each partner and 6-digit code its own FOB / CIF (the Spark job
 freight_by_code, before the ordinary rates and the AVEs that read it), and `report` scales each code by it. It steps
 aside for a TRADE_DATA_DIR copy like census_hts10.
+
+`census_quota_monthly` reads every monthly Census file of 2025 (the same cache) for the UK's imports of the lines
+under the twelve subheadings of the car quota of note 33(i), month by month with the number of vehicles
+(scripts/refresh.py census_quota_monthly), and builds the dbt mart quota_fill_monthly and int_list_quotas with
+everything upstream and their tests in a scratch database, so a quarter that takes more than 25,000 cars plus what is
+carried into it, a year beyond 100,000, or months that do not add up to the December file's year line by line fail
+here, before `history` records the within share the country page charges at 7.5 points. It steps aside for a
+TRADE_DATA_DIR copy like census_hts10.
 
 `census_claims` fetches each month Census has published since the last one stored, for Canada and Mexico: the
 6-digit file by program and rate provision (scripts/refresh.py census) and the same month by 10-digit number in
@@ -182,6 +191,18 @@ def census_charges():
     return {"lines": len(rows), "built": warehouse.build_models("+freight_by_code census_charges_add_up_to_country_totals")}
 
 
+def census_quota_monthly():
+    """The UK's cars under the quota's subheadings month by month through 2025, then a dbt build of quota_fill_monthly
+    and int_list_quotas with every model and test upstream of them."""
+    if DATA.resolve() != (ROOT / "data").resolve():
+        raise AirflowSkipException("the Census file is written to %s, not TRADE_DATA_DIR" % (ROOT / "data"))
+    import refresh
+    import warehouse
+    rows = refresh.refresh_census_quota_monthly()
+    return {"rows": len(rows), "built": warehouse.build_models(
+        "+quota_fill_monthly +int_list_quotas quota_months_add_up_to_the_year")}
+
+
 def census_claims():
     """The months Census has published since the last stored, by 6-digit code and by 10-digit number (the chapters
     of census.CLAIM_CHAPTERS, checked against the stored lists first), then a dbt build of the USMCA claims marts and
@@ -292,6 +313,9 @@ with DAG(
     # The December files come from census.gov too: outside the comtrade pool and last in line, like census_hts10.
     census_freight = PythonOperator(task_id="census_charges", python_callable=census_charges, priority_weight=0,
                                     weight_rule="absolute")
+    # The monthly files come from census.gov too: outside the comtrade pool and last in line, like census_hts10.
+    census_quota = PythonOperator(task_id="census_quota_monthly", python_callable=census_quota_monthly,
+                                  priority_weight=0, weight_rule="absolute")
     # The notices come from docs.wto.org, the exports from the Comtrade preview: in the pool, with the same retries.
     notified = PythonOperator(
         task_id="wto_notifications",
@@ -340,4 +364,5 @@ with DAG(
     census_lines >> dated
     census_claims_task >> dated
     census_freight >> dated
+    census_quota >> dated
     notified >> dated

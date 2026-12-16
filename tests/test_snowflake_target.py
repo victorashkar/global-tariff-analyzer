@@ -323,6 +323,31 @@ def test_the_comtrade_totals_are_emptied_and_copied_in_again_with_the_columns_of
     assert not any(re.match(r"create or replace table \w+\.raw\.comtrade_totals\b", s) for s in statements)
 
 
+def test_the_quota_months_are_emptied_and_copied_in_again_with_the_columns_of_their_header(
+        capsys, tmp_path, monkeypatch):
+    """RAW.CENSUS_QUOTA_MONTHLY is infra/'s typed table: never re-created, emptied and refilled from the one file,
+    which a refresh writes whole (every month of the year read again)."""
+    statements = show_load(capsys, tmp_path, monkeypatch)
+    at = next(n for n, s in enumerate(statements)
+              if s.startswith("truncate table ") and s.endswith(".raw.census_quota_monthly;"))
+    copy = statements[at + 1]
+    with (DATA / "census" / "quota_monthly_hts10.csv").open() as handle:
+        header = next(csv.reader(handle))
+    assert re.search(r"census_quota_monthly \(([^)]*)\)", copy).group(1).split(", ") == header
+    assert "from @raw.tariff_files/census/ files = ('quota_monthly_hts10.csv')" in copy
+    assert ".raw.tariff_census_quota_monthly_csv'" in copy and "force = true" in copy
+    assert not any(re.match(r"create or replace table \w+\.raw\.census_quota_monthly\b", s) for s in statements)
+
+
+def test_the_quota_fill_reads_the_raw_months_table_on_snowflake(compiled):
+    staged = (compiled / "models" / "staging" / "stg_census_quota_monthly.sql").read_text()
+    assert re.search(r"from dummy\.raw\.census_quota_monthly\b", staged)
+    mart = (compiled / "models" / "marts" / "quota_fill_monthly.sql").read_text()
+    assert "stg_census_quota_monthly" in mart and "stg_list_quotas" in mart
+    quotas = (compiled / "models" / "intermediate" / "int_list_quotas.sql").read_text()
+    assert "quota_fill_monthly" in quotas
+
+
 def test_the_valuation_basis_reads_the_raw_totals_table_on_snowflake(compiled):
     model = (compiled / "models" / "intermediate" / "int_valuation_basis.sql").read_text()
     assert re.search(r"from dummy\.raw\.comtrade_totals\b", model)
