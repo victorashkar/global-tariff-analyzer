@@ -394,6 +394,37 @@ def unit_lines(lines, units, countries, subheadings, year=UNITS_YEAR, month=UNIT
 QUOTA_FILE = "quota_lines_hts10.csv"
 QUOTA_FIELDNAMES = ["heading"] + UNIT_FIELDNAMES
 
+# The same lines month by month, so that the quota can be filled in the order the cars came (note 33(i) counts a
+# calendar year's vehicles from January 1, at most 25,000 in a quarter): one file per month from January 2025
+# (QUOTA_FIRST) to the latest Census has published, data/census/quota_monthly/YYYY-MM.csv. Each month is its file's
+# year to date less the file before it, line by line (`quota_month`), as the USMCA files are, so a year's months add
+# up to its December year to date (2025: the 111,723 vehicles of QUOTA_FILE, which a dbt test checks). The dbt model
+# quota_vehicles_monthly takes in only the months it does not hold yet.
+QUOTA_FIRST = (2025, 1)
+QUOTA_MONTHLY_FOLDER = "quota_monthly"
+QUOTA_MONTHLY_FIELDNAMES = ["heading", "partner", "year", "month", "hts10", "unit1", "vehicles", "value_usd"]
+
+
+def quota_month(heading, year, number, to_date, before=None):
+    """[row of QUOTA_MONTHLY_FIELDNAMES] of one month of a quota's lines: `to_date` (unit_lines of that month's file,
+    of the quota's partner and subheadings) less `before` (the same of the file before it in the same year; None in
+    January), line by line. vehicles is quantity 1 (unit NO for every line of 8703). A line whose quantity and value
+    are both 0 in the month is dropped; a negative month (a revision) is kept, so the months add up to the year to
+    date. Sorted by partner and number."""
+    def keyed(rows):
+        return {(r["partner"], r["hts10"]): r for r in rows or []}
+    now, earlier = keyed(to_date), keyed(before)
+    out = []
+    for key in sorted(set(now) | set(earlier)):
+        row, old = now.get(key, {}), earlier.get(key, {})
+        vehicles = row.get("quantity1", 0) - old.get("quantity1", 0)
+        value = row.get("value_usd", 0) - old.get("value_usd", 0)
+        if not vehicles and not value:
+            continue
+        out.append({"heading": heading, "partner": key[0], "year": year, "month": number, "hts10": key[1],
+                    "unit1": row.get("unit1") or old.get("unit1"), "vehicles": vehicles, "value_usd": value})
+    return out
+
 
 # -- Chapters 44, 87 and 94 by partner and 10-digit number ------------------------------------------------------
 #
