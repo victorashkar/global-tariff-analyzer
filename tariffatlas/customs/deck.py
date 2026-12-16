@@ -12,6 +12,10 @@ with them. It has four kinds of slide:
     sources             each rule and Federal Register document behind a line, with its link
     orders and deposits the antidumping and countervailing orders found, the deposit rate chosen and why, and
                         in a file the rows that could not be read
+    UK car quota        when the UK's car quota reaches a shipment: the quarter, the fill used before it and where
+                        that count came from, and the vehicles and dollars within (9903.94.31) and beyond (9903.94.01);
+                        in a file, one row per car shipment in order of entry date, the one that crosses the line
+                        named
     drawback            when a share exported is given: each duty line's refund, and each condition a
                         proclamation sets on drawback of its duty, met or not; the notes quote the conditions
 
@@ -26,7 +30,7 @@ from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE
 from pptx.util import Inches, Pt
 
-from . import deposits, drawback, fees, rates, stacking
+from . import deposits, drawback, fees, quota, rates, stacking
 from .entry import CBP_FEE_NAMES, deposit_basis
 from .workbook import VALUATION_RULE, source_rows
 from ..sources import adcvd
@@ -374,10 +378,73 @@ def shipment_deck(store, result, orders=(), schedule=fees.FISCAL_2027, claim=Non
                   (2.3, 6.4, 3.6), "Each chapter 99 status quotes the stored Federal Register document that keeps the "
                   "heading running, word for word. Links open the document itself.", "No sources.")
 
+    if result.quota is not None:
+        _quota_slide(deck, "The UK's car quota on this entry", [(None, result)])
     _orders_slide(deck, store, result, orders)
     if claim is not None and claim.share > 0:
         _drawback_slide(deck, store, result, claim)
     return _save(deck)
+
+
+QUOTA_TABLE = ("Reference", "Entered", "Vehicles", "Used this quarter", "Used this year", "Room left", "Within",
+               "Beyond", "At 7.5 points", "At 25 points")
+
+
+def quota_duty(result, part):
+    return sum(s.amount for s in result.steps if s.part == "chapter 99" and s.layer.quota_part == part)
+
+
+def quota_rows(items):
+    """[row of QUOTA_TABLE] of (reference, Assessment) pairs the quota reaches, in the order given."""
+    out = []
+    for reference, result in items:
+        split = result.quota
+        out.append((reference or "this shipment", split.date.isoformat(), format(split.vehicles, ","),
+                    format(split.fill.quarter_total, ","), format(split.fill.year_total, ","),
+                    format(split.room, ","), format(split.within, ","), format(split.beyond, ","),
+                    dollars(quota_duty(result, "within")), dollars(quota_duty(result, "beyond"))))
+    return out
+
+
+def quota_lines(items):
+    """The slide's sentences: the rule, where each fill came from, and each shipment that crosses the line."""
+    split = items[0][1].quota
+    lines = ["Heading %s charges the UK's cars 7.5 points on at most %s vehicles a quarter (plus unused vehicles "
+             "carried in) and %s a year (US note %s); the cars beyond pay the passenger-vehicle list's 25 points "
+             "(%s). The quota is filled in order of entry." % (
+                 split.heading, format(split.quarter_limit, ","), format(split.annual_limit, ","), split.note,
+                 quota.LIST_HEADING)]
+    for reference, result in items:
+        found = result.quota
+        if found.within and found.beyond:
+            lines.append("%s crosses the line: %s used before it leaves %s, so %s of its %s vehicles pay 7.5 points "
+                         "and %s pay 25, the value split at its own value per car." % (
+                             reference or "This shipment", format(found.fill.quarter_total, ","),
+                             format(found.room, ","), format(found.within, ","), format(found.vehicles, ","),
+                             format(found.beyond, ",")))
+    sources = sorted({quota.SOURCES[r.quota.fill.source] for _, r in items})
+    lines.append("Fill used: %s." % " and ".join(sources))
+    return lines
+
+
+def _quota_slide(deck, title, items):
+    """One slide of the UK's car quota: the rule and the split in sentences, and a table of each shipment it
+    reaches. items: [(reference or None, Assessment)] in order of entry."""
+    notes = ["How each fill was counted:"] + ["%s: %s" % (reference or "This shipment", r.quota.fill.basis)
+                                               for reference, r in items]
+    notes += ["", "Room left = MAX(0, MIN(quarter limit + carried in - used this quarter, yearly limit - used this "
+                  "year)); within = MIN(vehicles, room left). The used counts include the file's earlier cars within "
+                  "the quota, in order of entry date."]
+    slide = _blank(deck, title, "\n".join(notes))
+    lines = quota_lines(items)
+    _text_box(slide, Inches(0.5), Inches(1.2), WIDE - Inches(1), Inches(2.0), lines, size=13)
+    rows = quota_rows(items)
+    _table(slide, Inches(0.5), Inches(3.6), WIDE - Inches(1), QUOTA_TABLE, rows[:9],
+           (1.4, 1.1, 0.9, 1.2, 1.1, 1.0, 0.9, 0.9, 1.45, 1.45), size=10, numeric=range(2, 10))
+    if len(rows) > 9:
+        _table_slides(deck, title + " (more shipments)", QUOTA_TABLE, rows[9:],
+                      (1.4, 1.1, 0.9, 1.2, 1.1, 1.0, 0.9, 0.9, 1.45, 1.45), "\n".join(notes), "")
+    return slide
 
 
 def short_reason(refund):
@@ -564,6 +631,10 @@ def batch_deck(store, assessed, rejected, synthetic=False, schedule=fees.FISCAL_
     rows = [(label, text, (link, link) if link else "") for label, text, link in batch_sources(store, assessed)]
     _table_slides(deck, "The rules and documents behind the lines", ("Line", "Rule or document", "Link"), rows,
                   (2.3, 6.4, 3.6), "Each source is listed once, however many shipments use it.", "No sources.")
+
+    reached = [item for item, _, _ in quota.in_entry_order(assessed, lambda a: a.result.quota)]
+    if reached:
+        _quota_slide(deck, "The UK's car quota, in order of entry", [(i.reference, i.result) for i in reached])
 
     deposit_rows = [(item.reference,) + line for item in assessed for line in deposit_lines(item.result.entry)]
     order_rows = []

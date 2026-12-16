@@ -1,11 +1,16 @@
 """The UK's car quota (US note 33(i), heading 9903.94.31) on one shipment and on a file, by date of entry: a batch of
-four entries in one quarter around the 25,000 line worked by hand, the fill estimated from Census's months, and what
-the quota asks for when it is missing."""
+four entries in one quarter around the 25,000 line worked by hand, the Excel workbook's formulas worked out by
+tests/formula_evaluator.py against the page, the PowerPoint slide's text, and the fill estimated from Census's
+months."""
 import datetime
+import io
 
+import openpyxl
+import pptx
 import pytest
 
-from tariffatlas.customs import batch, quota
+from formula_evaluator import Evaluator
+from tariffatlas.customs import batch, deck, quota, workbook
 
 CAR = "8703.23.01.40"        # spark-ignition cars of 1,500 to 3,000 cc; 2.5%, one of note 33(i)'s subheadings
 # Four entries of the same quarter, in the file out of date order. CBP's fill typed on each: 24,100 used of the first
@@ -72,6 +77,106 @@ def test_a_shipment_alone_does_not_count_the_files_cars(store):
                                        "quota_quarter_used": "24100", "quota_year_used": "24100"})
     assert (result.quota.within, result.quota.beyond) == (500, 0)
     assert chapter_99(result)["9903.94.31"] == 1575000.0 and chapter_99(result)["9903.94.01"] == 0.0
+
+
+def batch_book(store):
+    _, assessed = four(store)
+    return assessed, openpyxl.load_workbook(io.BytesIO(workbook.batch_workbook(store, assessed, [])))
+
+
+def test_the_batch_workbooks_quota_sheet_is_live_and_agrees_with_the_page(store, browser):
+    """The Quota sheet fills the quarter row by row in date order with formulas; its within and beyond, the chapter 99
+    lines that use them and the file's total agree with the app, and the page prints the same total. Typing CBP's fill
+    as 24,000 for 24,100 on every row moves the line by 100: UK-3 then takes 300 within and 200 beyond, and its
+    9903.94.31 line 21,000,000 x 7.5% x 300 / 500 = 945,000.00."""
+    assessed, book = batch_book(store)
+    assert book.sheetnames == ["Fees", "Shipments", "Quota", "Chapter 99", "Not read", "Sources"]
+    sheet = book["Quota"]
+    c = workbook.QUOTA_COLUMNS
+    first = workbook.QUOTA_FIRST
+    assert [sheet["%s%d" % (c["reference"], r)].value for r in range(first, first + 4)] == ["UK-1", "UK-2", "UK-3",
+                                                                                         "UK-4"]
+    assert sheet["%s%d" % (c["room"], first + 2)].value == (
+        "=MAX(0,MIN(Quota_quarter_limit+I9-M9,Quota_annual_limit-N9))")
+    assert sheet["%s%d" % (c["within"], first + 2)].value == "=MIN(F9,O9)"
+    assert sheet["%s%d" % (c["file quarter"], first + 2)].value == "=IF(AND(D9=D8,E9=E8),K8+P8,0)"
+    values = Evaluator(book)
+    got = [(values.value("Quota", "%s%d" % (c["quarter used"], r)), values.value("Quota", "%s%d" % (c["within"], r)),
+            values.value("Quota", "%s%d" % (c["beyond"], r))) for r in range(first, first + 4)]
+    assert got == [(24100, 300, 0), (24400, 400, 0), (24800, 200, 300), (25000, 0, 250)]
+    layers = {(row[0].value, row[2].value): row[8].value for row in book["Chapter 99"].iter_rows(min_row=2)}
+    assert "Quota!R9" in layers[(2, "9903.94.31")] and "Quota!S9" in layers[(2, "9903.94.01")]
+    amounts = {key: values.value("Chapter 99", "I%d" % row) for row, key in enumerate(layers, 2)}
+    assert amounts[(2, "9903.94.31")] == 630000.0 and amounts[(2, "9903.94.01")] == 3150000.0
+    for item in assessed:
+        for heading, amount in chapter_99(item.result).items():
+            assert amounts[(item.line, heading)] == pytest.approx(amount, abs=1e-6)
+    owed = values.name("Total_Duty_and_fees_owed")
+    assert owed == pytest.approx(10773933.44, abs=1e-6)
+    page = browser.text("/shipments", data={"table": FOUR})
+    assert "Owed: <strong>$10,773,933.44</strong>" in page and 'id="quota"' in page
+    assert "<td>UK-3</td><td>2026-02-17</td><td class=\"num\">500</td><td class=\"num\">24,800</td>" in page
+    for r in range(first, first + 4):
+        values.set("Quota", "%s%d" % (c["national quarter"], r), 24000)
+        values.set("Quota", "%s%d" % (c["national year"], r), 24000)
+    assert [values.value("Quota", "%s%d" % (c["within"], r)) for r in range(first, first + 4)] == [300, 400, 300, 0]
+    assert values.value("Chapter 99", "I%d" % (list(layers).index((2, "9903.94.31")) + 2)) == 945000.0
+
+
+def test_the_one_shipment_workbook_splits_the_crossing_entry_with_formulas(store):
+    """UK-3 alone with CBP's fill typed as 24,800: Quota_room = MIN(25,000 + 0 - 24,800, 100,000 - 24,800) = 200, so
+    9903.94.31 = 630,000.00 and 9903.94.01 = 3,150,000.00, owed 4,331,920.86 as on the page."""
+    result = batch.assess_text(store, {"origin": "GBR", "price": "21000000", "hts": CAR, "quantity": "500",
+                                       "product_lists": "9903.94.31", "entry_date": "2026-02-17",
+                                       "quota_quarter_used": "24800", "quota_year_used": "24800"})
+    book = openpyxl.load_workbook(io.BytesIO(workbook.shipment_workbook(store, result)))
+    values = Evaluator(book)
+    assert (values.name("Quota_room"), values.name("Quota_within"), values.name("Quota_beyond")) == (200, 200, 300)
+    lines = {row[0].value: row[1].value for row in book["Worksheet"].iter_rows() if row[0].value and
+             str(row[0].value).startswith("Heading 9903.94") and str(row[1].value).startswith("=IF(Heading")}
+    assert lines["Heading 9903.94.01"] == ("=IF(Heading_9903_94_01_counted=1,ROUND(Quota_beyond_share*Customs_value*"
+                                           "Heading_9903_94_01/100+(1-Quota_beyond_share)*0/100*Customs_value,2),0)")
+    assert values.name("Owed") == pytest.approx(result.owed, abs=1e-6) == 4331920.86
+    values.set_name("Quota_quarter_used", 25000)
+    values.set_name("Quota_year_used", 25000)
+    assert values.name("Owed") == pytest.approx(525000 + 21000000 * 0.25 + 670.86 + 26250, abs=1e-6)
+
+
+def slide_text(content, title):
+    found = [s for s in pptx.Presentation(io.BytesIO(content)).slides if s.shapes.title.text == title]
+    assert len(found) == 1, title
+    texts = [sh.text_frame.text for sh in found[0].shapes if sh.has_text_frame and sh != found[0].shapes.title]
+    tables = [[[cell.text for cell in row.cells] for row in sh.table.rows] for sh in found[0].shapes if sh.has_table]
+    return texts, tables, found[0].notes_slide.notes_text_frame.text
+
+
+def test_the_batch_brief_has_a_quota_slide_naming_the_split_entry(store):
+    _, assessed = four(store)
+    texts, tables, notes = slide_text(deck.batch_deck(store, assessed, []), "The UK's car quota, in order of entry")
+    assert texts[0].splitlines() == [
+        "Heading 9903.94.31 charges the UK's cars 7.5 points on at most 25,000 vehicles a quarter (plus unused "
+        "vehicles carried in) and 100,000 a year (US note 33(i)); the cars beyond pay the passenger-vehicle list's 25 "
+        "points (9903.94.01). The quota is filled in order of entry.",
+        "UK-3 crosses the line: 24,800 used before it leaves 200, so 200 of its 500 vehicles pay 7.5 points and 300 "
+        "pay 25, the value split at its own value per car.",
+        "Fill used: CBP's fill, typed."]
+    assert tables[0][0] == list(deck.QUOTA_TABLE)
+    assert tables[0][3] == ["UK-3", "2026-02-17", "500", "24,800", "24,800", "200", "200", "300", "$630,000.00",
+                            "$3,150,000.00"]
+    assert "UK-1: typed as CBP reports it" in notes
+
+
+def test_the_one_shipment_brief_says_the_fill_was_estimated(store):
+    """An entry of 2 March 2026 with no fill typed: Census's 2025 January (11,254 cars) and February (16,592, of
+    which 13,746 fit) used the quarter's 25,000, so its 40 cars all pay 25."""
+    result = batch.assess_text(store, {"origin": "GBR", "price": "1800000", "hts": CAR, "quantity": "40",
+                                       "product_lists": "9903.94.31", "entry_date": "2026-03-02"})
+    texts, tables, notes = slide_text(deck.shipment_deck(store, result), "The UK's car quota on this entry")
+    assert texts[0].splitlines()[-1] == "Fill used: estimated from Census months."
+    assert tables[0][1] == ["this shipment", "2026-03-02", "40", "25,000", "25,000", "0", "0", "40", "$0.00",
+                            "$450,000.00"]
+    assert "estimated, not CBP's count: Census's 2025 months January to February filled in order, standing in for " \
+           "2026, whose months are not stored" in notes
 
 
 @pytest.mark.parametrize("date,used", [

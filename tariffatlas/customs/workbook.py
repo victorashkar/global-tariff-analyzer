@@ -13,6 +13,10 @@ line and the total move:
                         that counts the column 1 rate (9903.08.24) is a MIN over named inputs, the duty without
                         the cap against what the cap leaves above the ordinary duty:
                         ROUND(MAX(0, MIN(uncapped / 100 x value, cap / 100 x value - ordinary duty)), 2)
+    UK car quota        room left = MAX(0, MIN(quarter limit + carried in - used this quarter, yearly limit - used
+                        this year)); within = MIN(vehicles, room left); 9903.94.31's line is value x 7.5 / 100 x
+                        within / vehicles and 9903.94.01's value x 25 / 100 x beyond / vehicles; in a batch the
+                        Quota sheet adds the file's earlier cars within, row by row in order of entry date
     deposit rate        the rate typed in, else the chosen company's, looked up on the Deposit rates sheet:
                         INDEX(rates, MATCH(case & "|" & company, keys, 0)); the company cell is a dropdown
                         of the case's producers and exporters and "All others"
@@ -228,6 +232,56 @@ def chapter_99_formula(kind, points, counted, value="Customs_value", ordinary="O
     return "=IF(%s=1,ROUND(%s,2),0)" % (counted, amount)
 
 
+def _share_of(step, condition, rest, quota_shares):
+    """The share and rest arguments of chapter_99_formula for one step: a quota line takes its part of the vehicles
+    (quota_shares: {"within": ref, "beyond": ref}) and nothing on the rest; a heading on a stated condition the
+    condition's share and the replaced heading's points; any other line neither."""
+    if step.layer.quota is not None:
+        return {"share": quota_shares[step.layer.quota_part], "rest": "0"}
+    if step.layer.share is not None:
+        return {"share": condition, "rest": rest}
+    return {}
+
+
+QUOTA_SHARES = {"within": "Quota_within_share", "beyond": "Quota_beyond_share"}
+QUOTA_ROOM = "=MAX(0,MIN({limit}+{carried}-{quarter},{annual}-{year}))"
+
+
+def _quota_limits(out, split):
+    out.put("Quota: most vehicles a quarter", split.quarter_limit, "Quota_quarter_limit",
+            "US note %s, before any unused quantity carried in" % split.note, WHOLE, True)
+    out.put("Quota: most vehicles a year", split.annual_limit, "Quota_annual_limit", "US note %s" % split.note,
+            WHOLE, True)
+
+
+def _quota_inputs(out, split):
+    """The UK's car quota on one shipment: the fill used before it (national, as typed or estimated), the limits,
+    and the split as formulas."""
+    fill = split.fill
+    out.put("Date of entry", split.date.isoformat(), "Entry_date", "the quota is filled in order of entry; %s" %
+            fill.label, None, True)
+    _quota_limits(out, split)
+    out.put("Quota used this quarter before this entry", fill.quarter_total, "Quota_quarter_used", fill.basis,
+            WHOLE, True)
+    out.put("Quota used this year before this entry", fill.year_total, "Quota_year_used", fill.basis, WHOLE, True)
+    out.put("Quota carried into this quarter", fill.carried_in, "Quota_carried_in",
+            "the first quarter's unused vehicles go to the third, the second's to the fourth", WHOLE, True)
+    out.put("Quota: vehicles in this shipment", "=Quantity", "Quota_vehicles", "the quantity, in vehicles", WHOLE)
+    out.put("Quota: room left", QUOTA_ROOM.format(limit="Quota_quarter_limit", carried="Quota_carried_in",
+                                                  quarter="Quota_quarter_used", annual="Quota_annual_limit",
+                                                  year="Quota_year_used"),
+            "Quota_room", "MAX(0, MIN(quarter limit + carried in - used this quarter, yearly limit - used this year))",
+            WHOLE)
+    out.put("Quota: vehicles within", "=MIN(Quota_vehicles,Quota_room)", "Quota_within", "at heading %s's points"
+            % split.heading, WHOLE)
+    out.put("Quota: vehicles beyond", "=Quota_vehicles-Quota_within", "Quota_beyond",
+            "at the passenger-vehicle list's points", WHOLE)
+    out.put("Quota: share of the vehicles within", "=Quota_within/Quota_vehicles", "Quota_within_share",
+            "the value is split at the shipment's own value per car", PERCENT)
+    out.put("Quota: share of the vehicles beyond", "=Quota_beyond/Quota_vehicles", "Quota_beyond_share", "",
+            PERCENT)
+
+
 PROCESSING = ('=IF({exempt}=1,0,IF({kind}="formal",ROUND(MIN(MAX({value}*MPF_rate,MPF_floor),MPF_cap),2),'
               'IF({kind}="informal automated",Informal_automated_fee,IF({kind}="informal manual",'
               'Informal_manual_fee,Informal_by_CBP_fee))))')
@@ -420,6 +474,8 @@ def shipment_workbook(store, result, refunds_wanted=None, orders=(), schedule=fe
         out.put("Heading %s counted (1 yes, 0 no)" % heading["htsno"], 1 if step.layer.counted else 0,
                 layer_name(step) + "_counted", step.layer.why if not step.layer.counted else
                 "counted; the app decides which headings apply, see Sources", "0", True)
+    if result.quota is not None:
+        _quota_inputs(out, result.quota)
     out.blank()
 
     out.heading("Inputs: entry and fees")
@@ -490,7 +546,10 @@ def shipment_workbook(store, result, refunds_wanted=None, orders=(), schedule=fe
     for step in layers:
         name, heading = layer_name(step), step.layer.heading
         capped = step.layer.cap is not None
-        if capped:
+        if step.layer.quota is not None:
+            note = "points x value / 100 x the share of the vehicles %s the quota (Quota_%s_share)" % (
+                step.layer.quota_part, step.layer.quota_part)
+        elif capped:
             note = ("cap: MAX(0, MIN(duty without the cap, cap x value / 100 - ordinary duty)); %s"
                     % step.rule.split("; ", 1)[-1])
         elif heading["kind"] == "additive":
@@ -500,8 +559,7 @@ def shipment_workbook(store, result, refunds_wanted=None, orders=(), schedule=fe
         layer_refs[name] = out.put(
             "Heading %s%s" % (heading["htsno"], ", cap of %g%% with column 1" % step.layer.cap if capped else ""),
             chapter_99_formula(heading["kind"], name, name + "_counted", uncapped=name + "_uncapped" if capped else None,
-                               share="Condition_share" if step.layer.share is not None else None,
-                               rest=name + "_uncapped"),
+                               **_share_of(step, "Condition_share", name + "_uncapped", QUOTA_SHARES)),
             note=note, number_format=MONEY, source=heading["url"])
     out.put("Antidumping duty cash deposit", "=ROUND(Customs_value*Antidumping_rate,2)", "Antidumping_deposit",
             "value x deposit rate", MONEY)
@@ -747,6 +805,82 @@ SUMMED = ("Customs value", "Ordinary duty", "Chapter 99 duty", "Deposits", "Proc
           "Harbor fee", "APHIS fee", "CBP fee", "Duty and fees owed", "Goods cost", "Landed cost")
 
 
+QUOTA_HEADER = (  # (header, key, width, number format)
+    ("Line", "line", 6, "0"), ("Reference", "reference", 14, None), ("Date of entry", "date", 12, None),
+    ("Year", "year", 6, "0"), ("Quarter", "quarter", 8, "0"), ("Vehicles", "vehicles", 9, WHOLE),
+    ("National used this quarter", "national quarter", 12, WHOLE),
+    ("National used this year", "national year", 12, WHOLE), ("Carried in", "carried", 9, WHOLE),
+    ("Fill source", "source", 40, None), ("File's earlier cars within, this quarter", "file quarter", 12, WHOLE),
+    ("File's earlier cars within, this year", "file year", 12, WHOLE), ("Used this quarter", "quarter used", 11, WHOLE),
+    ("Used this year", "year used", 11, WHOLE), ("Room left", "room", 10, WHOLE), ("Within", "within", 9, WHOLE),
+    ("Beyond", "beyond", 9, WHOLE), ("Within share", "within share", 10, PERCENT),
+    ("Beyond share", "beyond share", 10, PERCENT))
+QUOTA_COLUMNS = {key: get_column_letter(i) for i, (_, key, _, _) in enumerate(QUOTA_HEADER, 1)}
+QUOTA_INPUTS = ("national quarter", "national year", "carried")   # the fill used, typed or estimated: inputs
+QUOTA_FIRST = 7                                   # the first row of the table on the Quota sheet
+
+
+def _quota_sheet(book, store, assessed, columns, rows_of):
+    """The Quota sheet of a batch: one row per shipment the UK's car quota reaches, in order of entry date then line,
+    each filling the quota after the file's earlier rows of its quarter and year. Returns {line: its row}."""
+    from . import quota
+    reached = quota.in_entry_order(assessed, lambda a: a.result.quota)
+    if not reached:
+        return {}
+    sheet = book.create_sheet("Quota")
+    out = _Sheet(book, sheet)
+    split = reached[0][0].result.quota
+    out.heading("The UK's car quota (heading %s, US note %s), filled row by row in order of entry" % (
+        split.heading, split.note), TITLE)
+    out.heading("Each row uses the national fill before it (typed as CBP reports it, or estimated from Census's "
+                "months, as the source says) plus the file's own earlier cars within, of the same quarter and year.",
+                PLAIN)
+    _quota_limits(out, split)
+    out.blank()
+    header_row = QUOTA_FIRST - 1
+    for col, (text, _, width, _) in enumerate(QUOTA_HEADER, 1):
+        cell = sheet.cell(header_row, col, text)
+        cell.font, cell.alignment = BOLD, Alignment(wrap_text=True, vertical="top")
+        sheet.column_dimensions[get_column_letter(col)].width = width
+    c, found = QUOTA_COLUMNS, {}
+    for r, (item, _, _) in enumerate(reached, QUOTA_FIRST):
+        split, fill = item.result.quota, item.result.quota.fill
+        found[item.line] = r
+        values = {"line": item.line, "reference": item.reference, "date": split.date.isoformat(), "year": fill.year,
+                  "quarter": fill.quarter, "national quarter": fill.quarter_used, "national year": fill.year_used,
+                  "carried": fill.carried_in, "source": "%s: %s" % (quota.SOURCES[fill.source], fill.basis)}
+        first = r == QUOTA_FIRST
+        formulas = {
+            "vehicles": "=Shipments!%s%d" % (columns["Quantity"], rows_of[item.line]),
+            "file quarter": "=0" if first else "=IF(AND({y}{r}={y}{p},{q}{r}={q}{p}),{fq}{p}+{w}{p},0)".format(
+                y=c["year"], q=c["quarter"], fq=c["file quarter"], w=c["within"], r=r, p=r - 1),
+            "file year": "=0" if first else "=IF({y}{r}={y}{p},{fy}{p}+{w}{p},0)".format(
+                y=c["year"], fy=c["file year"], w=c["within"], r=r, p=r - 1),
+            "quarter used": "={a}{r}+{b}{r}".format(a=c["national quarter"], b=c["file quarter"], r=r),
+            "year used": "={a}{r}+{b}{r}".format(a=c["national year"], b=c["file year"], r=r),
+            "room": QUOTA_ROOM.format(limit="Quota_quarter_limit", carried="%s%d" % (c["carried"], r),
+                                      quarter="%s%d" % (c["quarter used"], r), annual="Quota_annual_limit",
+                                      year="%s%d" % (c["year used"], r)),
+            "within": "=MIN({v}{r},{room}{r})".format(v=c["vehicles"], room=c["room"], r=r),
+            "beyond": "={v}{r}-{w}{r}".format(v=c["vehicles"], w=c["within"], r=r),
+            "within share": "={w}{r}/{v}{r}".format(w=c["within"], v=c["vehicles"], r=r),
+            "beyond share": "={b}{r}/{v}{r}".format(b=c["beyond"], v=c["vehicles"], r=r)}
+        for col, (_, key, _, number_format) in enumerate(QUOTA_HEADER, 1):
+            cell = sheet.cell(r, col)
+            if key in QUOTA_INPUTS:
+                _input(cell, values[key], number_format)
+                continue
+            if key in values:
+                _text(cell, values[key])
+            else:
+                cell.value = formulas[key]
+            cell.font = PLAIN
+            if number_format:
+                cell.number_format = number_format
+    sheet.freeze_panes = "C%d" % QUOTA_FIRST
+    return found
+
+
 def _batch_row(item):
     entry, sale = item.result.entry, item.result.entry.sale
     shared = any(s.per == "arrival" and s.rule.startswith("charged once") for s in item.result.steps)
@@ -803,6 +937,8 @@ def batch_workbook(store, assessed, rejected, synthetic=False, schedule=fees.FIS
         _name(book, "Total_" + header.replace(" ", "_"), sheet, "%s%d" % (col, total))
     sheet.freeze_panes = "C3"
 
+    quota_rows = _quota_sheet(book, store, assessed, columns, {item.line: r for r, item in enumerate(
+        sorted(assessed, key=lambda a: a.line), first)})
     layers = book.create_sheet("Chapter 99")
     layer_header = ("Line", "Reference", "Heading", "Action", "Kind", "Points", "Counted (1/0)", "Why",
                     "Amount (formula)")
@@ -821,14 +957,19 @@ def batch_workbook(store, assessed, rejected, synthetic=False, schedule=fees.FIS
                 _text(layers.cell(row, col), value).font = PLAIN
             # a heading met by part of the value (stacking._shared) is entered at the points worked out for it
             shared = step.layer.share is not None
+            quota_ref = quota_rows.get(item.line)
             _input(layers.cell(row, 6), round(step.layer.points, 6) if shared else heading["points"], "0.0##")
             _input(layers.cell(row, 7), 1 if step.layer.counted else 0, "0")
             _text(layers.cell(row, 8), step.layer.why).font = PLAIN
             value = "Shipments!%s%d" % (columns["Customs value"], r)
             ordinary = "(Shipments!{a}{r}*{v}+Shipments!{s}{r}*Shipments!{q}{r})".format(
                 a=columns["Ad valorem rate"], s=columns["Specific rate"], q=columns["Quantity"], r=r, v=value)
+            parts = {}
+            if step.layer.quota is not None:
+                parts = {"share": "Quota!%s%d" % (QUOTA_COLUMNS[step.layer.quota_part + " share"], quota_ref),
+                         "rest": "0"}
             cell = layers.cell(row, 9, chapter_99_formula("additive" if shared else heading["kind"], "F%d" % row,
-                                                          "G%d" % row, value, ordinary))
+                                                          "G%d" % row, value, ordinary, **parts))
             cell.font, cell.number_format = PLAIN, MONEY
             row += 1
     for col, width in enumerate((6, 14, 12, 50, 9, 8, 9, 70, 14)):
