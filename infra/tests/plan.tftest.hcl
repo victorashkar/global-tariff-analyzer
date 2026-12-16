@@ -204,6 +204,11 @@ run "census_monthly_hts10" {
   }
 
   assert {
+    condition     = strcontains(snowflake_table.census_monthly_hts10.comment, "(chapters 40, 44, 70, 72, 73, 74, 76, 83, 84, 85, 87, 90, 94)")
+    error_message = "The table names the 13 chapters of the steel, aluminum, truck, car and wood lists' 8- and 10-digit lines."
+  }
+
+  assert {
     condition     = alltrue([for c in snowflake_table.census_monthly_hts10.column : !c.nullable]) && snowflake_table.census_monthly_hts10.column[3].type == "VARCHAR(10)"
     error_message = "No column may be null, and the 10-digit number is text so that its leading zero stays."
   }

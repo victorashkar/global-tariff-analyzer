@@ -3867,10 +3867,11 @@ points could reach at most that share:
 On $41.72 billion of the group's trade (WITS, 2023, old rate 0%), at the central elasticity 2.53 and pass-through
 0.95, Canada loses **$2.54 billion** of sales in this group. With half the trade taken to meet the condition it was
 $4.50 billion, and the range ran from $0 (all claimed) to $8.34 billion (none claimed). For the whole of Canada's
-scenario the lost sales go from $21.21 billion ($7.06 to $34.87 billion) under the assumption to **$6.56 billion
-($4.73 to $8.05 billion)**; Mexico's from $35.32 billion ($11.73 to $58.17 billion) to **$16.43 billion ($11.84 to
-$20.14 billion)**. What is left of the range comes from the elasticity and pass-through. (Until the claims were read
-by 10-digit number off the car and wood lists, next subsection, they were $8.82 and $18.65 billion. Before passenger vehicles
+scenario the lost sales go from $21.21 billion ($7.06 to $34.87 billion) under the assumption to **$6.58 billion
+($4.74 to $8.07 billion)**; Mexico's from $35.32 billion ($11.73 to $58.17 billion) to **$16.41 billion ($11.83 to
+$20.12 billion)**. What is left of the range comes from the elasticity and pass-through. (Until the steel, aluminum
+and truck chapters were read by line too, they were $6.56 and $16.43 billion; until the claims were read by 10-digit
+number off the car and wood lists, next subsection, $8.82 and $18.65 billion. Before passenger vehicles
 left the country-wide duty, the figures off the lists were $13.67 and $27.26 billion; with each group's whole share
 over all 19 months, as the page did before that, $13.08 and $24.16 billion; with April to December 2025 alone, $11.25
 and $21.14 billion.)
@@ -3885,9 +3886,10 @@ shows both. Four things still keep the figure from being exact:
 
 - The months run from April 2025 to October 2026. In 2025 the claim freed goods from heading 9903.01.10, under a
   condition in nearly the same words as today's heading 9903.05.93; the share fell through 2026 (above).
-- The share is of the trade off note 52's lists, and outside chapters 44, 87 and 94 that trade is measured by
-  splitting each 6-digit code evenly over its 8-digit subheadings, as the covered share is; there the claims are
-  stored by code, not by subheading. In those three chapters they are stored by 10-digit number (next subsection).
+- The share is of the trade off note 52's lists, and outside the 13 chapters where a section 232 list names lines
+  of 8 or 10 digits that trade is measured by splitting each 6-digit code evenly over its 8-digit subheadings, as
+  the covered share is; there the claims are stored by code, not by subheading. In those 13 chapters they are
+  stored by 10-digit number (the next two subsections).
 - The trade the scenario scales is of 2023, the claims of 2025 and 2026.
 - Census counts claims as filed; a claim Customs later denies is still counted.
 
@@ -3945,6 +3947,74 @@ program by program, so nothing is lost or counted twice in the swap. The same re
 list and the goods off it, where the old rule took the code's share for both parts: in the latest 12 months only 8
 codes are split, the largest Mexico's upholstered wooden seats (9401.61), 10.4% claimed free on the wood list and
 99.1% off it.
+
+### Steel derivatives and truck parts, line by line
+
+The car and wood lists are not the only ones that name lines finer than a 6-digit code. The steel and aluminum
+derivatives of US note 16(c) (heading 9903.82.02) name 224 subheadings of 8 digits and 21 lines of 10, and the parts
+of medium- and heavy-duty vehicles of note 38(i) (heading 9903.74.08) 145 subheadings and 37 lines, spread over
+chapters 40 (tyres), 70 (glass), 72 to 76 (iron, steel, copper, aluminum), 83 (fittings), 84 (engines, pumps,
+compressors), 85 (electrical parts), 87, 90 (instruments) and 94 (seats). Canada and Mexico ship most of what the US
+buys of both, and claim USMCA on much of it. So the monthly files by 10-digit number now cover every chapter where
+one of these lists, or the car and wood lists, names a line of 8 or 10 digits: 13 chapters (`census.CLAIM_CHAPTERS`),
+about 15,000 lines a month instead of 2,500. A test works the 13 out of the stored lists again, so a list that comes
+to name a line in a fourteenth chapter shows, and the refresh and the Airflow task stop until it is added.
+
+**Why an even split misleads.** By code, a 6-digit code's claims had to be spread evenly over its subheadings. In
+8414.59 (fans, blowers, turbochargers) the truck parts list names one of four subheadings (8414.59.30,
+turbochargers) and one of the four lines of another (8414.59.65.40, fans for motor vehicles), so 5/16 of the code's
+trade, and the same 5/16 of its claims, were put on the list. Line by line the two parts are nothing alike. Mexico,
+November 2025 to October 2026:
+
+| Mexico, 8414.59 | Imports | Claimed, entered free |
+|---|---|---|
+| Lines on the truck parts list | $470,560,409 | $160,475,077 (34.1%) |
+| Lines off it | $470,778,168 | $301,703,364 (64.1%) |
+
+The even split gives both parts the code's 49.1%. Air compressors and the like (8414.80) are starker: 8.8% claimed
+free on the list, 43.7% off it.
+
+**By hand, Mexico's truck parts over the latest 12 months.** Take every line of
+`data/census/usmca_monthly_hts10/2025-11.csv` to `2026-10.csv` that an entry of heading 9903.74.08 starts, and add
+up the imports and the dollars claimed free (program S or S+, a rate provision that is not dutiable). Then do the
+same the old way from the 6-digit files (`data/census/usmca_monthly/`): each code's dollars times the share of its
+subheadings (and of their 10-digit lines) the list names, the rule of `int_list_units`.
+
+| Mexico, truck parts (9903.74.08), Nov 2025 to Oct 2026 | Imports on the list | Claimed, entered free |
+|---|---|---|
+| Line by line | $64,346,793,314 | $49,772,201,161 (**77.35%**) |
+| Even split over each code's subheadings | $59,534,276,099 | $47,151,615,006 (79.20%) |
+
+The even split puts $4.81 billion too little on the list and takes 1.85 points too much of it as claimed. Inside the
+list the claims differ by chapter: engines, pumps and bearings (chapter 84) 63.72%, electrical parts (chapter 85)
+89.50%. The test `test_mexicos_truck_parts_worked_by_hand_line_by_line_and_by_the_even_split` repeats both sums.
+
+**What the page reads, and what it changes.** The country page charges the country-wide duty only on the trade off
+the chosen list, so the USMCA condition is read on that trade (scope `9903.74.08`), now every line of the 13 chapters
+on or off the list by its own number. Chapter 87 was already read this way (the subsection above), so the change
+comes from the other twelve. Mexico with the truck parts list chosen: the claimed share off the list over the
+latest 12 months goes from 80.49% to **80.71%** and the central lost sales from $39.30 billion to **$39.22 billion**.
+With no list (off note 52's lists), Mexico's lost sales go from $16.43 billion to **$16.41 billion** and Canada's
+from $6.56 billion to **$6.58 billion**: there the lines only decide which goods note 52's lists take out, and the
+only group that moves is miscellaneous goods, where codes of chapter 90 (instruments) that those lists name in part
+now count their own lines (Canada's trade off the lists in the group $10.28 billion to $10.52 billion, claimed 82.71%
+to 82.45%). The steel list moves
+less, because a 6-digit code there is rarely split: only 6 codes are, for each partner, against 35 for Mexico's
+truck parts outside chapter 87.
+
+**How the warehouse does it.** `int_usmca_hts10_list_marks` gives one row for each line and each list that names
+it, by the same rule as the lists' units (an entry is the start of the line's number; a list whose note leaves out
+another list's codes does not name its lines). `int_usmca_hts10_lines` turns that into one row per line with a flag
+for the car, wood, steel and aluminum, truck and truck parts lists and the list of headings. The marks are taken at
+every build and not stored in the incremental model `usmca_claims_monthly_hts10`, which takes in each month once: a
+list amended later (note 16(c) gained 407 codes in August 2025) must mark every month's lines by its entries as they
+now read. Two dbt tests guard the swap: every month's lines add up to the 6-digit file of the same month to the
+dollar in all 13 chapters, and on every line the dollars claimed stay between nothing and the line's imports.
+
+The Tableau fact `tableau_usmca_claims` carries the two new scopes (off the steel list, off the truck parts list)
+beside `all` and `note52`, and the Power BI claims measures read them from the scope slicer: with `9903.74.08` on the
+slicer and Mexico in view, *Claimed share, latest 12 months (%)* gives 80.71, the page's figure; a test follows every
+window for both partners and both lists to the page within 0.01 points.
 
 ### Why recent months matter
 

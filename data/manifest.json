@@ -118,8 +118,18 @@
  },
  "census_monthly_hts10": {
   "chapters": [
+   "40",
    "44",
+   "70",
+   "72",
+   "73",
+   "74",
+   "76",
+   "83",
+   "84",
+   "85",
    "87",
+   "90",
    "94"
   ],
   "files": [
@@ -170,9 +180,9 @@
   "months": "2025-04 to 2026-10",
   "programs": "https://www.census.gov/foreign-trade/reference/codes/csc.html",
   "rate_provisions": "https://www.census.gov/foreign-trade/reference/rpcodes.html",
-  "records": 47021,
-  "retrieved": "2026-12-14",
-  "source": "US Census Bureau, U.S. Imports of Merchandise (IMDB), imports for consumption from Canada and Mexico by 10-digit HTS number, program indicator and rate provision, chapters 44, 87 and 94, by month",
+  "records": 289099,
+  "retrieved": "2026-12-16",
+  "source": "US Census Bureau, U.S. Imports of Merchandise (IMDB), imports for consumption from Canada and Mexico by 10-digit HTS number, program indicator and rate provision, in the chapters of the 8- and 10-digit lines of US notes 16, 33, 37 and 38, by month",
   "url": "https://www.census.gov/foreign-trade/data/IMDB.html"
  },
  "census_quota": {

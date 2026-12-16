@@ -213,12 +213,13 @@ def test_every_group_with_trade_off_the_lists_uses_its_own_claimed_share_of_the_
 
 def test_the_whole_diversion_totals_under_each_window(store):
     """From scripts/results.py, section 8, CES change for the country in billions: with no claims, Canada -20.69 and
-    Mexico -33.74; with the claims of all 19 months -6.05 and -14.13; of the latest 12 months -6.50 and -15.50;
-    weighted -6.86 and -15.08. Canada's claims fell, so more trade pays the duty; Mexico's weighted window sits above
+    Mexico -33.74; with the claims of all 19 months -6.07 and -14.11; of the latest 12 months -6.51 and -15.48;
+    weighted -6.87 and -15.06 (read by line in chapters 44, 87 and 94 alone: -6.05, -6.50, -6.86 and -14.13, -15.50,
+    -15.08). Canada's claims fell, so more trade pays the duty; Mexico's weighted window sits above
     its latest 12 months (October 2026 was claimed more than the months before it). Before the claims were read by
     10-digit line, off the car and wood lists: -8.04, -8.62, -9.09 and -16.61, -17.53, -17.68. (Before cars and wood
     products left the country-wide duty: -25.68, -12.62, -13.31, -14.04 and -40.88, -23.96, -25.42, -25.62.)"""
-    expected = {"CAN": (-20.69, -6.05, -6.5, -6.86, 85.1), "MEX": (-33.74, -14.13, -15.5, -15.08, 77.6)}
+    expected = {"CAN": (-20.69, -6.07, -6.51, -6.87, 85.1), "MEX": (-33.74, -14.11, -15.48, -15.06, 77.6)}
     for iso3, (none, pooled, latest, weighted, share) in expected.items():
         result = trade_shift.run(store, iso3)
         windows = {w["window"]: w for w in result["usmca_windows"]}
@@ -246,17 +247,17 @@ def test_the_every_origin_page_reads_the_latest_12_months_and_shows_the_other_wi
     assert {u["months"] for u in result["usmca"].values()} == {"2025-11 to 2026-10"}
     change = {r["iso3"]: r["change"] for r in result["rows"]}
     was = {r["iso3"]: r["change"] for r in before["rows"]}
-    assert (round(was["CAN"] / 1e9, 2), round(change["CAN"] / 1e9, 2)) == (-9.35, 4.63)
-    assert (round(was["MEX"] / 1e9, 2), round(change["MEX"] / 1e9, 2)) == (-16.71, 1.38)
-    assert (round(before["change"] / 1e9, 2), round(result["change"] / 1e9, 2)) == (-204.86, -182.35)
+    assert (round(was["CAN"] / 1e9, 2), round(change["CAN"] / 1e9, 2)) == (-9.35, 4.61)
+    assert (round(was["MEX"] / 1e9, 2), round(change["MEX"] / 1e9, 2)) == (-16.71, 1.39)
+    assert (round(before["change"] / 1e9, 2), round(result["change"] / 1e9, 2)) == (-204.86, -182.36)
     # From scripts/results.py, section 8. Canada and Mexico gain under every window now that their cars pay no
     # country-wide duty and the claims are read off the car list (before the 10-digit claims: Canada +2.58 and
     # Mexico -0.49 over the latest 12 months, all imports -185.29).
     windows = {w["window"]: w for w in result["usmca_windows"]}
     assert [(w, round(windows[w]["origins"]["CAN"]["change"] / 1e9, 2), round(windows[w]["origins"]["MEX"]["change"] / 1e9, 2),
              round(windows[w]["change"] / 1e9, 2)) for w in ("all months", "latest 12 months", "weighted")] == [
-        ("all months", 5.0, 2.72, -181.09), ("latest 12 months", 4.63, 1.38, -182.35),
-        ("weighted", 4.21, 1.82, -182.3)]
+        ("all months", 4.99, 2.74, -181.09), ("latest 12 months", 4.61, 1.39, -182.36),
+        ("weighted", 4.2, 1.84, -182.3)]
     assert windows["latest 12 months"]["used"] and windows["latest 12 months"]["origins"]["CAN"]["change"] == change["CAN"]
     assert round(windows["latest 12 months"]["origins"]["CAN"]["share"] * 100, 1) == 85.1
 
@@ -296,9 +297,9 @@ def test_the_pages_and_exports_name_the_windows_shares_and_changes(browser):
     assert rows["CAN"]["usmca_claims_window"] == "latest 12 months"
     assert rows["CHN"]["usmca_claims_months"] == rows["CHN"]["change_usd_all_months"] == ""
     assert [round(int(rows["CAN"]["change_usd_%s" % w]) / 1e9, 2) for w in ("latest_12_months", "all_months",
-                                                                            "weighted")] == [4.63, 5.0, 4.21]
+                                                                            "weighted")] == [4.61, 4.99, 4.2]
     assert rows["CAN"]["change_usd"] == rows["CAN"]["change_usd_latest_12_months"]
-    assert rows["MEX"]["usmca_claimed_share_latest_12_months"] == "0.775717621"
+    assert rows["MEX"]["usmca_claimed_share_latest_12_months"] == "0.775876086"
 
 
 def test_another_window_is_the_same_scenario_with_only_the_claims_changed(store):
@@ -329,4 +330,4 @@ def test_the_worked_example_doc_gives_the_pages_figures(store, transport_months)
         g = windows[window]["groups"]["Transportation"]
         assert abs(g["ces"]["target"] - by_hand[0]) < 10 and abs(g["ces"]["rest"] - by_hand[1]) < 10
     assert "| Latest 12, November 2025 to October 2026 (used) | $17,802,067,575 | $25,042,157,076 | 71.09% |" in section
-    assert "from $6.05 billion\nto $6.50 billion" in section
+    assert "from $6.07 billion\nto $6.51 billion" in section

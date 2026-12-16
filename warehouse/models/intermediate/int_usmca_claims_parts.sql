@@ -1,5 +1,7 @@
 -- Each month's USMCA claims of Canada and Mexico by part, the unit int_usmca_scopes gives each scope's kept share
--- of: in a month usmca_claims_monthly_hts10 holds, every 10-digit line of chapters 44, 87 and 94 (part = hts10),
+-- of: in a month usmca_claims_monthly_hts10 holds, every 10-digit line of the chapters of the var
+-- usmca_line_chapters (line_chapters(): where the car, wood, steel and aluminum derivative and truck lists name
+-- lines of 8 and 10 digits; part = hts10),
 -- and every 6-digit code of the other chapters (part = hs6) from usmca_claims_monthly; in a month it does not
 -- hold, every code (part = hs6). The lines of a month add up to its codes in those chapters to the dollar (the test
 -- usmca_claims_hts10_add_up_to_hs6), so the parts of a month hold each of its dollars once. usmca_claimed_share,
@@ -12,7 +14,7 @@ select
     m.year, m.month, m.partner, m.hs6, m.hs6 as part,
     m.imports_usd, m.claimed_usd, m.claimed_dutiable_usd, m.program_free_usd, m.dutiable_usd
 from {{ ref('usmca_claims_monthly') }} as m
-where substr(m.hs6, 1, 2) not in ('44', '87', '94')
+where substr(m.hs6, 1, 2) not in {{ line_chapters() }}
    or not exists (select 1 from line_months as l where l.year = m.year and l.month = m.month)
 
 union all

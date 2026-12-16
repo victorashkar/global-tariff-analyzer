@@ -58,8 +58,8 @@ imports as (
     where substr(c.hs6, 1, 2) <= '97'
 ),
 
--- Each part's share in each scope (all, note52, a list heading; int_usmca_scopes): a code, or in chapters 44, 87
--- and 94 each of its 10-digit lines, so that a code split between a list and the goods off it keeps the claims of
+-- Each part's share in each scope (all, note52, a list heading; int_usmca_scopes): a code, or in the chapters of
+-- usmca_line_chapters each of its 10-digit lines, so that a code split between a list and the goods off it keeps the claims of
 -- the lines off the list, not the code's claimed share times the share off the list. The pairs of lists are left to
 -- usmca_claimed_share_recent, which reads every scope by window of months.
 off_list as (

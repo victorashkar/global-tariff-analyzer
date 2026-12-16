@@ -4,6 +4,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- USMCA claims of Canada and Mexico are read line by line for the steel and aluminum derivatives (note 16(c)) and
+  the truck parts (note 38): the monthly Census files by 10-digit number now cover the 13 chapters where a section
+  232 list names lines of 8 and 10 digits (40, 44, 70, 72 to 76, 83 to 85, 87, 90, 94), each line is marked on or
+  off each list, and the claimed share off a list no longer splits a code's claims evenly over its subheadings.
+  Mexico's truck parts over the latest 12 months were 77.35% claimed free line by line, against 79.20% by the even
+  split. With the truck parts list chosen, Mexico's lost sales on the country page go from $39.30 to $39.22 billion;
+  with no list, Mexico's from $16.43 to $16.41 billion and Canada's from $6.56 to $6.58 billion. Tableau and Power BI
+  gain the scopes off the steel list and off the truck parts list; the refresh and the Airflow task stop if the lists
+  name a line in a chapter not yet read. ([#146])
 - Freight by code: each partner and 6-digit code has its own FOB / CIF from Census's import charges by 10-digit line
   (December 2023 and 2025 files, `scripts/refresh.py census_charges`), with the partner's ratio only where Census has
   no line, and the reason. The AVEs by unit value, the ordinary-rate groups, the country page and the coverage report

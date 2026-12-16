@@ -179,8 +179,8 @@ models:
         data_tests: [not_null]
   - name: stg_census_imports_hts10
     description: >
-      The monthly Census imports of stg_census_imports by 10-digit HTS number, in chapters 44, 87 and 94 (Census,
-      data/census/usmca_monthly_hts10/YYYY-MM.csv), with the 6-digit code of each line. Every rate provision must
+      The monthly Census imports of stg_census_imports by 10-digit HTS number, in the chapters of usmca_line_chapters
+      (Census, data/census/usmca_monthly_hts10/YYYY-MM.csv), with the 6-digit code of each line. Every rate provision must
       be one of Census's list.
     data_tests:
       - unique_together: {arguments: {columns: [year, month, partner, hts10, program, rate_provision]}}

@@ -18,7 +18,7 @@ models:
   - name: int_usmca_scopes
     description: >
       For Canada and Mexico, each 6-digit code of their Census imports in chapters 1 to 97, and each 10-digit line
-      of chapters 44, 87 and 94 (part), and the share of its dollars each scope keeps (a line 1 or 0; every scope
+      of the chapters of usmca_line_chapters (part), and the share of its dollars each scope keeps (a line 1 or 0; every scope
       but 'all' leaves out the lines on the passenger-vehicle and wood lists): 'all', 'note52' (off note 52's unconditional lists), a list heading (off that list)
       and 'A+B' (off both lists of a pair of live headings). The scopes of usmca_claimed_share and
       usmca_claimed_share_recent.
@@ -55,21 +55,38 @@ models:
                 values: ['both add', 'A only', 'B only', 'one of the two', 'cap, then add', 'not settled']
   - name: int_usmca_hts10_lines
     description: >
-      Each 10-digit line of usmca_claims_monthly_hts10 (Canada and Mexico, chapters 44, 87 and 94), marked on or
-      off the passenger-vehicle and wood lists by the rule of int_vehicles_wood_lines (macro mark_vehicles_wood)
-      and on or off note 52's unconditional lists by the rule of int_note52_code_shares.
+      Each 10-digit line of usmca_claims_monthly_hts10 (Canada and Mexico, the chapters of usmca_line_chapters),
+      marked on or off the passenger-vehicle and wood lists by the rule of int_vehicles_wood_lines (macro
+      mark_vehicles_wood), on or off the steel and aluminum derivatives (9903.82.02), the trucks and buses
+      (9903.74.01, 9903.74.02) and the truck parts (9903.74.08) by int_usmca_hts10_list_marks, with every list
+      naming it in lists, and on or off note 52's unconditional lists by the rule of int_note52_code_shares.
     data_tests:
       - unique_together: {arguments: {columns: [partner, hts10]}}
     columns:
+      - name: on_metals
+        data_tests: [not_null]
+      - name: on_trucks
+        data_tests: [not_null]
+      - name: on_truck_parts
+        data_tests: [not_null]
+      - name: lists
+        data_tests: [not_null]
       - name: on_vehicles
         data_tests: [not_null]
       - name: on_wood
         data_tests: [not_null]
       - name: on_note52
         data_tests: [not_null]
+  - name: int_usmca_hts10_list_marks
+    description: >
+      One row per 10-digit line of usmca_claims_monthly_hts10 and list heading naming it (an entry of the list is
+      a prefix of the line's number; a list whose note leaves out other lists' codes does not name their lines).
+      Taken at every build, so a list amended later marks every month's lines by its entries as they now read.
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, hts10, heading]}}
   - name: int_usmca_claims_parts
     description: >
-      Each month's USMCA claims by part: the 10-digit lines of chapters 44, 87 and 94 in a month
+      Each month's USMCA claims by part: the 10-digit lines of the chapters of usmca_line_chapters in a month
       usmca_claims_monthly_hts10 holds, the 6-digit codes of usmca_claims_monthly otherwise.
     data_tests:
       - unique_together: {arguments: {columns: [year, month, partner, part]}}

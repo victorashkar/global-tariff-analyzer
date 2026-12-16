@@ -1,5 +1,5 @@
 -- The 10-digit lines of each month stg_census_imports_hts10 holds add up to the 6-digit file of the same month
--- (stg_census_imports) in chapters 44, 87 and 94, partner by partner, code by code, program by program and rate
+-- (stg_census_imports) in the chapters of line_chapters(), partner by partner, code by code, program by program and rate
 -- provision by rate provision, to the dollar: both are whole dollars read from the same Census files, so any
 -- difference is a line lost or counted twice. A month with no 10-digit file is read by code
 -- (int_usmca_claims_parts) and is not checked here. Rows returned fail.
@@ -18,7 +18,7 @@ codes as (
     select c.year, c.month, c.partner, c.hs6, c.program, c.rate_provision, c.value_usd, c.dutiable_usd, c.duty_usd
     from {{ ref('stg_census_imports') }} as c
     join line_months as m on m.year = c.year and m.month = c.month
-    where substr(c.hs6, 1, 2) in ('44', '87', '94')
+    where substr(c.hs6, 1, 2) in {{ line_chapters() }}
 )
 
 select coalesce(l.year, c.year) as year, coalesce(l.month, c.month) as month,
