@@ -23,7 +23,7 @@ It is not a classification tool, a filing tool or a forecast.
 
 Real public data only, listed with links, licences and dates in [DATA.md](DATA.md): World Bank WITS tariff tables
 and the bound rates WITS computes (published as World Bank indicators),
-the USITC tariff schedule (chapters 1 to 97 and headings 9903), the Federal Register API, World Bank indicators, IMF trade by partner (US imports for 2022 to 2025), US Census Bureau imports from Canada and Mexico by code and special program claimed, and from every country by 10-digit number in chapters 44, 87 and 94,
+the USITC tariff schedule (chapters 1 to 97 and headings 9903), the Federal Register API, World Bank indicators, IMF trade by partner (US imports for 2022 to 2025), US Census Bureau imports from Canada and Mexico by code and special program claimed, and from every country by 10-digit number in chapters 44, 87 and 94 (from Canada and Mexico by month in the 13 chapters where a section 232 list names lines of 8 and 10 digits),
 the WTO's notices of proposed suspension of concessions against US goods (Article 12.5 of the Agreement on Safeguards, docs.wto.org) with UN Comtrade's US exports by code to the members they tax,
 and the Kenneth R. French industry returns. A small synthetic sample of shipments is made by a script and labelled synthetic wherever it shows.
 
@@ -95,11 +95,15 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    `usmca_claims_monthly`, an incremental model keyed on year, month, partner and code, so a new month's file adds
    that month and leaves the earlier ones alone (delete+insert on DuckDB, merge on Snowflake, chosen by a dispatched
    macro); on Snowflake the monthly files land in a RAW table that Terraform creates, appended by one COPY INTO. In
-   chapters 44, 87 and 94, where the car and wood lists name lines of 8 and 10 digits, the claims are also stored by
-   10-digit number (`data/census/usmca_monthly_hts10/`, the incremental model `usmca_claims_monthly_hts10`, keyed on
-   year, month, partner and number, with its own RAW table `CENSUS_MONTHLY_HTS10`); `int_usmca_hts10_lines` marks each
-   line on or off the car and wood lists (the macro `mark_vehicles_wood`, the rule of `int_vehicles_wood_lines`) and
-   note 52's lists, `int_usmca_claims_parts` reads a month by line in those chapters when it has the lines and by code
+   the 13 chapters where the car, wood, steel and aluminum derivative and truck lists name lines of 8 and 10 digits
+   (`census.CLAIM_CHAPTERS`, the dbt var `usmca_line_chapters`, checked against the stored lists by
+   `census.claim_chapters`), the claims are also stored by 10-digit number (`data/census/usmca_monthly_hts10/`, the
+   incremental model `usmca_claims_monthly_hts10`, keyed on year, month, partner and number, with its own RAW table
+   `CENSUS_MONTHLY_HTS10`); `int_usmca_hts10_list_marks` gives each line every list that names it, taken at each
+   build rather than stored in the incremental model so that an amended list marks old months too;
+   `int_usmca_hts10_lines` flags each line on or off the car and wood lists (the macro `mark_vehicles_wood`, the rule
+   of `int_vehicles_wood_lines`), the steel and aluminum derivatives, the trucks and the truck parts, and note 52's
+   lists, `int_usmca_claims_parts` reads a month by line in those chapters when it has the lines and by code
    elsewhere, and `int_usmca_scopes` gives a line 1 or 0 in each scope, every scope but `all` leaving the car and wood
    lines out, so a code split between a list and the goods off it keeps each part's own claims instead of one share
    taken as independent of the list (a dbt test holds the lines to the 6-digit file of their month to the dollar). The

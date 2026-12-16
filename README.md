@@ -244,7 +244,7 @@ Download everything again (the WITS part takes a while because requests are spac
 .venv/bin/python scripts/refresh.py partners       # Comtrade's code for each partner
 .venv/bin/python scripts/refresh.py comtrade       # US imports by code from every partner; the keyless API throttles, so it is slow
 .venv/bin/python scripts/refresh.py census         # US imports from Canada and Mexico by code, program and rate provision, one file per month (only months not stored yet)
-.venv/bin/python scripts/refresh.py census_monthly_hts10  # the same months by 10-digit number in chapters 44, 87 and 94 (same zips)
+.venv/bin/python scripts/refresh.py census_monthly_hts10  # the same months by 10-digit number in the 13 chapters of the car, wood, steel, aluminum and truck lists (same zips)
 .venv/bin/python scripts/refresh.py census_units   # every country's 2025 imports by 10-digit number with quantities and units (the December file)
 .venv/bin/python scripts/refresh.py census_hts10   # every country's 2025 imports by 10-digit number in chapters 44, 87 and 94, and their 6-digit totals (same file)
 .venv/bin/python scripts/refresh.py adcvd          # AD/CVD orders: one Federal Register search per open case (about 2 hours)
@@ -479,6 +479,31 @@ task `census_claims` of `refresh_trade` fetches the new months by code and by li
 with everything upstream and their tests before the history is recorded. The Power BI claims measures read
 `tableau_usmca_claims`, which now comes from the lines, and a test holds them to the mart within 0.01 points.
 
+**The same claims line by line for the steel and aluminum derivatives and the truck parts.** The lists of US note
+16(c) (heading 9903.82.02) and note 38(b), (c) and (i) (trucks, buses and their parts, 9903.74.01, .02 and .08) also
+name lines of 8 and 10 digits, in chapters 40, 70, 72, 73, 74, 76, 83, 84, 85 and 90 as well as 87 and 94, and Canada
+and Mexico ship most of what the US buys of both. `scripts/refresh.py census_monthly_hts10` now keeps every line of
+13 chapters (`census.CLAIM_CHAPTERS`: 40, 44, 70, 72, 73, 74, 76, 83, 84, 85, 87, 90 and 94; 289,099 rows in the same
+19 files, read again from the cached zips in 76 seconds). `census.claim_chapters` works the chapters out of the stored
+lists, and the refresh step and the Airflow task `census_claims` refuse to run when the lists name a line outside
+them (the chapter must be added to `CLAIM_CHAPTERS` and the dbt var `usmca_line_chapters` first; a stored month read
+for other chapters is then read again). `int_usmca_hts10_list_marks` gives each line every list that names it, and
+`int_usmca_hts10_lines` flags the car, wood, steel and aluminum, truck and truck parts lists per line; the marks are
+taken at each build, not stored in the incremental model, so an amended list marks the old months too. Two dbt tests
+hold it: each month's lines add up to its 6-digit file to the dollar in all 13 chapters, and no line has more claimed
+than imported. Worked by hand from the stored files (`tests/test_usmca_claims_hts10.py`), Mexico's truck parts
+(9903.74.08) over the latest 12 months were $64,346,793,314 on the list line by line, 77.35% claimed free, where the
+old even split over each code's subheadings gave $59,534,276,099 and 79.20%; inside a code the two sides differ far
+more (Mexico's fans, 8414.59: 34.1% claimed free on the list, 64.1% off it). With the truck parts list chosen,
+Mexico's claimed share off the list goes from 80.49% to 80.71% and its central lost sales from $39.30 billion to
+$39.22 billion; with no list, Mexico's lost sales go from $16.43 billion to $16.41 billion and Canada's from $6.56
+billion to $6.58 billion (only miscellaneous goods move, through chapter 90). The Tableau fact `tableau_usmca_claims`
+gains the scopes off the steel list and off the truck parts list, which the Power BI claims measures take from the
+scope slicer; `tests/test_powerbi.py` follows each window for both partners and both lists to the country page
+within 0.01 points (Mexico off the truck parts list, latest 12 months: 80.71). The Snowflake table's comment names
+the 13 chapters from a Terraform local that a test holds to `census.CLAIM_CHAPTERS`; written and planned against
+mocked providers, never applied. The Power BI measures were not opened in Power BI.
+
 **Partner measures against US goods from WTO notices (`partner_measures_on_us`).** The map's rate on US goods is
 WITS's applied rate, a year or more old, so it leaves out the duties partners have prepared since 2025 against the
 US ones. Those are notified to the WTO first: a member that treats a US duty as a safeguard may suspend concessions
@@ -579,8 +604,9 @@ never been opened in Tableau, and the extract has been read only through the Hyp
 figures. `powerbi/TariffHistory.pbip` is a Power BI Project saved as text: the semantic model in TMDL
 (`TariffHistory.SemanticModel/definition/`, one file per table) and a report of four pages in the PBIR JSON format
 (`TariffHistory.Report/`). The model has the four Tableau tables, the list dimension `tableau_lists`, the monthly USMCA claims of the Tableau star
-(`tableau_usmca_claims`: the code-level rows of `usmca_claims_monthly`, and in chapters 44, 87 and 94 the lines of
-`usmca_claims_monthly_hts10`, added up by month, partner, scope and product group, since a code has no product group
+(`tableau_usmca_claims`: the code-level rows of `usmca_claims_monthly`, and in the 13 chapters of `census.CLAIM_CHAPTERS`
+the lines of `usmca_claims_monthly_hts10`, added up by month, partner, scope (`all`, `note52`, off the steel list,
+off the truck parts list) and product group, since a code has no product group
 key to relate on), a date table (the dbt model `powerbi_dates`, every
 day from the first month of claims, April 2025, to the last refresh), the marts `scenario_list_coverage`,
 `list_pair_overlap`, `list_triple_overlap`, `list_set_overlap`, `list_set_rates` and `usmca_claimed_share_recent`, a What-if table
@@ -1324,19 +1350,21 @@ share in place of the assumption that half the conditional trade is claimed:
 | Canada, half of the USMCA condition met, as before | $21.21 billion ($7.06 to $34.87 billion) |
 | Canada, each group's whole share entered free under USMCA, every month (the page before) | $13.08 billion ($9.49 to $15.96 billion) |
 | Canada, each group's share off note 52's lists, latest 12 months (the page until the 10-digit claims) | $8.82 billion ($6.36 to $10.81 billion) |
-| Canada, the same off the car and wood lists too, read by 10-digit line (the page now) | $6.56 billion ($4.73 to $8.05 billion) |
+| Canada, the same off the car and wood lists too, read by 10-digit line in chapters 44, 87 and 94 | $6.56 billion ($4.73 to $8.05 billion) |
+| Canada, the same read by 10-digit line in all 13 chapters of the steel, aluminum, truck, car and wood lists (the page now) | $6.58 billion ($4.74 to $8.07 billion) |
 | Mexico, half of the USMCA condition met, as before | $35.32 billion ($11.73 to $58.17 billion) |
 | Mexico, each group's whole share entered free under USMCA, every month (the page before) | $24.16 billion ($17.54 to $29.45 billion) |
 | Mexico, each group's share off note 52's lists, latest 12 months (the page until the 10-digit claims) | $18.65 billion ($13.46 to $22.85 billion) |
-| Mexico, the same off the car and wood lists too, read by 10-digit line (the page now) | $16.43 billion ($11.84 to $20.14 billion) |
+| Mexico, the same off the car and wood lists too, read by 10-digit line in chapters 44, 87 and 94 | $16.43 billion ($11.84 to $20.14 billion) |
+| Mexico, the same read by 10-digit line in all 13 chapters (the page now) | $16.41 billion ($11.83 to $20.12 billion) |
 
-Off note 52's lists and off the car and wood lists (read by 10-digit line in chapters 44, 87 and 94), the share and the lost sales under each window of months (central; before the 10-digit claims, 76.93%, 75.55% and 74.11% for Canada with $8.21, $8.82 and $9.29 billion, and 70.93%, 69.20% and 68.79% for Mexico with $17.66, $18.65 and $18.81 billion):
+Off note 52's lists and off the car and wood lists (read by 10-digit line in the 13 chapters of `census.CLAIM_CHAPTERS`), the share and the lost sales under each window of months (central; read by line in chapters 44, 87 and 94 alone, 86.50%, 85.15% and 84.40% for Canada with $6.11, $6.56 and $6.93 billion, and 79.58%, 77.57% and 78.02% for Mexico with $14.93, $16.43 and $15.96 billion; before the 10-digit claims, 76.93%, 75.55% and 74.11% for Canada with $8.21, $8.82 and $9.29 billion, and 70.93%, 69.20% and 68.79% for Mexico with $17.66, $18.65 and $18.81 billion):
 
 | Months | Canada: claimed share, lost sales | Mexico: claimed share, lost sales |
 |---|---|---|
-| Every month, April 2025 to October 2026 | 86.50%, $6.11 billion | 79.58%, $14.93 billion |
-| Latest 12 months, November 2025 to October 2026 (used) | 85.15%, $6.56 billion | 77.57%, $16.43 billion |
-| Weighted, half-life 6 months | 84.40%, $6.93 billion | 78.02%, $15.96 billion |
+| Every month, April 2025 to October 2026 | 86.48%, $6.12 billion | 79.60%, $14.91 billion |
+| Latest 12 months, November 2025 to October 2026 (used) | 85.13%, $6.58 billion | 77.59%, $16.41 billion |
+| Weighted, half-life 6 months | 84.38%, $6.94 billion | 78.04%, $15.94 billion |
 
 The whole-group rows are from before cars and wood products left the country-wide duty; with April to December 2025 alone they were $11.25 and $21.14 billion. The band is about a fifth as wide as before;
 what is left is the elasticity and pass-through. Taking a free entry under a special program (rate provision 18 or
@@ -1355,17 +1383,17 @@ Canada's stone and glass it is 94.36% off the lists against 87.87% of the whole 
 
 | Diversion, CES, Canada's and Mexico's own heading | Half met | Claims, all 19 months | Claims, latest 12 months (used) | Claims, weighted |
 |---|---|---|---|---|
-| Canada's claimed share, groups the page reaches | | 86.50% | 85.15% | 84.40% |
-| Canada's sales to the US | -$20.69 billion | -$6.05 billion | -$6.50 billion | -$6.86 billion |
-| Other origins' sales, Canada's page | +$7.53 billion | +$2.24 billion | +$2.41 billion | +$2.54 billion |
-| Mexico's claimed share, groups the page reaches | | 79.58% | 77.57% | 78.02% |
-| Mexico's sales to the US | -$33.74 billion | -$14.13 billion | -$15.50 billion | -$15.08 billion |
-| Other origins' sales, Mexico's page | +$11.77 billion | +$4.80 billion | +$5.24 billion | +$5.11 billion |
-| Every origin at once: Canada | -$9.35 billion | +$5.00 billion | +$4.63 billion | +$4.21 billion |
-| Every origin at once: Mexico | -$16.71 billion | +$2.72 billion | +$1.38 billion | +$1.82 billion |
-| Every origin at once: all US imports | -$204.86 billion | -$181.09 billion | -$182.35 billion | -$182.30 billion |
+| Canada's claimed share, groups the page reaches | | 86.48% | 85.13% | 84.38% |
+| Canada's sales to the US | -$20.69 billion | -$6.07 billion | -$6.51 billion | -$6.87 billion |
+| Other origins' sales, Canada's page | +$7.53 billion | +$2.25 billion | +$2.41 billion | +$2.55 billion |
+| Mexico's claimed share, groups the page reaches | | 79.60% | 77.59% | 78.04% |
+| Mexico's sales to the US | -$33.74 billion | -$14.11 billion | -$15.48 billion | -$15.06 billion |
+| Other origins' sales, Mexico's page | +$11.77 billion | +$4.79 billion | +$5.23 billion | +$5.11 billion |
+| Every origin at once: Canada | -$9.35 billion | +$4.99 billion | +$4.61 billion | +$4.20 billion |
+| Every origin at once: Mexico | -$16.71 billion | +$2.74 billion | +$1.39 billion | +$1.84 billion |
+| Every origin at once: all US imports | -$204.86 billion | -$181.09 billion | -$182.36 billion | -$182.30 billion |
 
-Before the claims were read by 10-digit line, the latest-12-months column was 75.55%, -$8.62 and +$3.13 billion for Canada's page, 69.20%, -$17.53 and +$5.88 billion for Mexico's, and +$2.58, -$0.49 and -$185.29 billion every origin at once: the cars both countries claim but pay their own duty on pulled their transport equipment's share down, and that lower share was then set against the trade off the car list. The shares are those of the country page, so the three pages now agree on the same group. With most of its
+Read by line in chapters 44, 87 and 94 alone, before the steel, aluminum and truck chapters were added, the latest-12-months column was 85.15%, -$6.50 and +$2.41 billion for Canada's page, 77.57%, -$15.50 and +$5.24 billion for Mexico's, and +$4.63, +$1.38 and -$182.35 billion every origin at once. Before the claims were read by 10-digit line at all, it was 75.55%, -$8.62 and +$3.13 billion for Canada's page, 69.20%, -$17.53 and +$5.88 billion for Mexico's, and +$2.58, -$0.49 and -$185.29 billion every origin at once: the cars both countries claim but pay their own duty on pulled their transport equipment's share down, and that lower share was then set against the trade off the car list. The shares are those of the country page, so the three pages now agree on the same group. With most of its
 conditional trade claimed and its cars out of the country-wide duty, Canada's duty is lighter than most origins', so
 in the every-origin scenario it gains from buyers turning away from the others under every window of months. Both pages show all three windows with their shares and changes, and their CSV exports carry each group's
 share and change (the every-origin file each origin's) under each. `tests/test_diversion_usmca.py` works Canada's

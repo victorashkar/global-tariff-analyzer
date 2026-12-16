@@ -37,9 +37,9 @@ its tests and its part of HOW_IT_WORKS.md.
   tariff does not depend on the other's; a model where it does needs general equilibrium.
 - The UK's car quota by date of entry: the first 100,000 vehicles of a year at 7.5% and its 25,000 a quarter, which
   needs entries by date; today a year's share within it (Census's 2025 count) is applied to the 2023 trade.
-- Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025. USMCA claims by 10-digit
-  number outside chapters 44, 87 and 94, for the lists of 8- and 10-digit lines elsewhere (steel and aluminum
-  derivatives, truck parts), where the claims are still split evenly over a code's subheadings.
+- Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025. The covered shares of note
+  52's lists by 10-digit line in the 13 chapters the claims are now read in, so that the trade the condition applies
+  to and the claims on it are measured the same way there (the covered share still splits each code evenly).
 
 ## 4. Event study
 - Placebo windows after the real actions as well as before them, once the data run far enough past August 2026 for
@@ -49,6 +49,19 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+USMCA claims by 10-digit line for the steel and aluminum derivatives and the truck parts (16 December 2026): the
+monthly Census files by 10-digit number cover the 13 chapters where note 16(c), note 38(b), (c), (i) and the car and
+wood lists name lines of 8 and 10 digits (289,099 rows in 19 files, up from 47,021 in chapters 44, 87 and 94), each
+line marked on or off each list at every build (`int_usmca_hts10_list_marks`, `int_usmca_hts10_lines`), and the
+claimed share read off those lists line by line instead of splitting a code's claims evenly over its subheadings.
+dbt tests hold the lines to Census's 6-digit files by month to the dollar and the claims under the imports on every
+line. Mexico's truck parts over the latest 12 months, by hand: 77.35% claimed free on $64.35 billion line by line,
+79.20% on $59.53 billion by the even split. With the truck parts list chosen, Mexico's central lost sales go from
+$39.30 to $39.22 billion; with no list from $16.43 to $16.41 billion, Canada's from $6.56 to $6.58 billion. The Tableau
+fact and the Power BI claims measures carry the scopes off the steel list and off the truck parts list, followed in
+Python to the app within 0.01 points; the Snowflake table names the chapters from a Terraform local and the Airflow
+task checks them against the lists before reading. Never run against Snowflake or opened in Power BI.
+
 Freight by code from Census's charges by 10-digit line (15 December 2026): general imports, charges and CIF by
 country and 10-digit line from the December IMDB files of 2023 and 2025 (688,078 lines, which add up to Census's
 country totals to the dollar for all 436 country-years), the dbt mart and PySpark job `freight_by_code` (a sixth task

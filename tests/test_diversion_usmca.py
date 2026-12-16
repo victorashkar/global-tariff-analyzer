@@ -330,4 +330,4 @@ def test_the_worked_example_doc_gives_the_pages_figures(store, transport_months)
         g = windows[window]["groups"]["Transportation"]
         assert abs(g["ces"]["target"] - by_hand[0]) < 10 and abs(g["ces"]["rest"] - by_hand[1]) < 10
     assert "| Latest 12, November 2025 to October 2026 (used) | $17,802,067,575 | $25,042,157,076 | 71.09% |" in section
-    assert "from $6.05 billion\nto $6.50 billion" in section
+    assert "from $6.07 billion\nto $6.51 billion" in section
