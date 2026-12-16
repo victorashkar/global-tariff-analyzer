@@ -302,9 +302,9 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
                      "merge": ("success", 1), "manifest": ("success", 1), "history": ("success", 1),
                      # The Spark job reads the repository's data/, never a TRADE_DATA_DIR copy, so it steps aside.
                      "shares": ("skipped", 1), "chapter_99": ("success", 2), "report": ("success", 1),
-                     # So does the Census task, and the history runs all the same.
+                     # So do the Census tasks, and the history runs all the same.
                      "census_hts10": ("skipped", 1), "census_claims": ("skipped", 1),
-                     "census_charges": ("skipped", 1),
+                     "census_charges": ("skipped", 1), "census_quota": ("skipped", 1),
                      "wto_notifications": ("skipped", 1),
                      "totals": ("success", 1), "census_totals": ("skipped", 1),
                      "reconcile": ("skipped", 1)}
