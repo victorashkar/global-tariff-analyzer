@@ -3721,20 +3721,94 @@ country CSV carries the same columns (`paired_headings`, `uncertified_share`, `u
 
 **The UK's cars and their quota.** Note 33(i) gives the UK's passenger vehicles a tariff-rate quota: under heading
 9903.94.31 they pay 7.5% on top instead of the car list's 25%, but only up to 100,000 vehicles a year (65,205 in
-2025), and "Articles entered in excess of this quantity are subject to all applicable tariffs". A quota is a cheap
-rate for the first so many units. The trade data has dollars by code, not vehicles, so Census's file of 2025 imports
-with quantities counts them: 111,723 UK vehicles under the quota's twelve subheadings (32 lines, every one in number of
-vehicles). 100,000 of 111,723 fit, so 100,000 / 111,723 = 89.5% of the cars' dollars pay 7.5:
+2025) and 25,000 a quarter, and "Articles entered in excess of this quantity are subject to all applicable tariffs".
+The trade data has dollars by code, not vehicles, so Census's monthly files count them (how the quota fills, month by
+month, is the next part). Over 2025, filled under the rule in force since 2026, 89,976 of the year's 111,723 cars fit,
+worth $5,895,694,684.12 of the year's $7,211,473,115, so 81.75% of the cars' dollars pay 7.5:
 
 | UK transport equipment on the car list | Dollars | Points | Duty |
 |---|---|---|---|
-| cars within the quota | $6,573,183,504 x 100,000 / 111,723 = $5,883,464,912.33 | 7.5 | $441,259,868.42 |
-| cars beyond it, and 8704's light trucks | $6,574,280,137 - $5,883,464,912.33 = $690,815,224.67 | 25 | $172,703,806.17 |
-| total | | | $613,963,674.59 |
+| cars within the quota | $6,573,183,504 x 5,895,694,684.12 / 7,211,473,115 = $5,373,865,009.86 | 7.5 | $403,039,875.74 |
+| cars beyond it, and 8704's light trucks | $6,574,280,137 - $5,373,865,009.86 = $1,200,415,127.14 | 25 | $300,103,781.79 |
+| total | | | $703,143,657.52 |
 
-against $1,643,570,034.25 if all paid 25. The share is a year's average: in reality the first 100,000 cars of the
-year pay 7.5 and the rest 25 (with at most 25,000 a quarter), and the 2025 count stands in for the 2023 trade. The
-country page shows "Within and beyond the tariff-rate quota" beside the list.
+against $1,643,570,034.25 if all paid 25. Before the months were counted, the share was the yearly limit over the
+year's cars, 100,000 / 111,723 = 89.5%, and the duty $613,963,674.59: it let all of the first quarter's 46,747 cars in,
+where the quarter holds 25,000. The 2025 count stands in for the 2023 trade. The country page shows "Within and
+beyond the tariff-rate quota" beside the list.
+
+### How a tariff-rate quota fills
+
+A tariff-rate quota is a low rate for the first so many units of a period and the ordinary rate after that. Customs
+counts the units in the order they are entered: the importer whose cars arrive while there is room pays the low rate,
+the one who arrives after the room is gone pays the high one, whatever the goods. So the question a broker asks is
+not "what share of the year's cars fit?" but "was there room on the day my cars were entered?".
+
+Note 33(i) sets three limits on the UK's cars under 9903.94.31:
+
+- a year: 100,000 vehicles from January 1, 2026 (65,205 in 2025), starting again each January 1;
+- a quarter: at most 25,000 in January to March, April to June, July to September and October to December;
+- a carry-forward: what the first quarter leaves unused is added to the third quarter's 25,000, what the second leaves
+  to the fourth's. Nothing carries into the first or second, and nothing crosses a year.
+
+Census publishes the UK's cars of the quota's twelve subheadings once a month (each monthly file gives the year to
+date, so a month is its file less the file before it). The dbt mart `quota_fill_monthly` fills each quarter month by
+month, in the order the months came:
+
+    the quarter's room   = 25,000 + what was carried in (and no more than the year's limit leaves)
+    cars within (month)  = the smaller of the month's cars and the room left when the month began
+    cars beyond (month)  = the month's cars - cars within
+    room left (month)    = room when it began - cars within
+
+**Worked by hand: the first quarter of 2025, under the rule in force since 2026.** From the stored monthly files:
+
+| Month of 2025 | Cars | Room when it began | Within | Beyond | Room left |
+|---|---|---|---|---|---|
+| January | 11,254 | 25,000 | 11,254 | 0 | 13,746 |
+| February | 16,592 | 13,746 | 13,746 | 2,846 | 0 |
+| March | 18,901 | 0 | 0 | 18,901 | 0 |
+| quarter | 46,747 | | 25,000 | 21,747 | |
+
+The room ran out during February. Census counts a month, not a day, so the day is estimated as if February's cars came
+evenly over its 28 days: the room lasted 13,746 / 16,592 = 0.8285 of the month, 23.2 days, so it ran out on about
+February 24 (the first day plus the 23 whole days). A car entered on February 23 fit and paid 7.5%; one entered on
+February 24 or in March paid 25%. The quarter left nothing unused, so the third quarter starts with 25,000. The second
+quarter's 24,515 cars all fit and leave 485, which the fourth quarter adds: 25,485.
+
+That is why counting by month changes the answer. The yearly share let the 46,747 cars of the first quarter in as if
+the year's 100,000 were open to them; month by month only 25,000 fit, and the 2025 cars that fit come to 89,976, not
+100,000, though the year brought more than 100,000. Each month's cars are charged at that month's average price
+(February's within part is 912,551,097 x 13,746 / 16,592 = $756,022,624.12), so the share of dollars within is
+81.75%, against 80.53% of the cars: the cars that came early in the year cost a little more than the average.
+
+**The quota as it applied.** The heading's own words start it "with respect to entries on or after June 30, 2025".
+June's cars cannot be told apart by day, so the first month counted is July 2025, and the 71,262 cars of January to
+June 2025 come before the quota (the car list's 25%). The mart keeps this as the basis 'as entered', which the
+shipment page reads; the rule over every month from January is the basis 'standing', which the country page uses for
+a year of cars. As entered, no quarter has filled through October 2026, the latest month Census has published:
+
+| Quarter | Room | Cars | Left |
+|---|---|---|---|
+| 2025 Q3 | 25,000 | 22,570 | 2,430 |
+| 2025 Q4 | 25,000 | 17,891 | 7,109 |
+| 2026 Q1 | 25,000 | 22,115 | 2,885, carried to Q3 |
+| 2026 Q2 | 25,000 | 23,411 | 1,589, carried to Q4 |
+| 2026 Q3 | 25,000 + 2,885 = 27,885 | 23,962 | 3,923 |
+| 2026 Q4, October only | 25,000 + 1,589 = 26,589 | 9,693 | 16,896 at the end of October |
+
+**On the shipment page.** With an entry date, a UK car under 9903.94.31 (or under 9903.94.01, for a code the quota
+names) is charged 7.5% where its quarter still had room on that date and 25% under 9903.94.01 where the room had run
+out, or where the date comes before June 30, 2025. A date in a month Census has not published yet cannot be settled:
+the car is charged 7.5% as claimed, and the page says how much of the quarter's room was left at the end of the latest
+month. When the next month arrives and shows the room ran out before that date, the SharePoint review flags the kept
+version (its *Quota period* column gains the day the room ran out). The Excel workbook's Quota sheet holds the
+quarters and months and a formula that picks the rate from the entry date, so changing the date moves the duty; the
+PowerPoint brief charts the year's cars within, beyond and before the quota by month.
+
+Two assumptions are stated wherever the rate is shown: every UK car Census counts under the twelve subheadings is
+taken to claim the quota while there is room (an importer who did not claim it would leave room for later cars), and
+the day the room ran out is the even-spread estimate above, not CBP's own count, which CBP keeps by the minute of
+entry.
 
 **Paired with another list.** A certified drone part can also be a car part. The marts pair a list on a stated
 condition only where a proclamation settles what a good on both pays, and Proclamation 11055 does for the drones and
