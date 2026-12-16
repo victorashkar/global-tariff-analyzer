@@ -11,9 +11,10 @@ sharepoint/provisioning.xml filled in.
 changed reads the library back, works every kept version out again on today's stored data and prints the ones
 whose total would change, or for which the stored schedule records a change since it was kept that can move it.
 It also flags a version whose AD/CVD deposit was worked out on the all-others (or country-wide) rate where the
-order now gives the chosen company a rate of its own that differs. Unless --no-write, it sets the 'Changed since
-kept' and 'What changed' columns of their files, and the 'Deposit rate' column of the flagged ones, each only where
-the file does not already say so.
+order now gives the chosen company a rate of its own that differs, and a UK car whose quota fill worked out today
+differs from the one it was kept on. Unless --no-write, it sets the 'Changed since kept' and 'What changed' columns
+of their files, and the 'Deposit rate' and 'Quota fill' columns of the flagged ones, each only where the file does
+not already say so.
 
 Both need four environment variables, and do nothing without them:
 
@@ -85,6 +86,8 @@ def main(argv=None, environ=None, send=sharepoint.urllib_send, store=None, out=s
                                             review.note), file=out)
         for line in (review.deposit or "").splitlines():
             print("    Deposit rate: %s" % line, file=out)
+        if review.quota:
+            print("    Quota fill: %s" % review.quota, file=out)
         for item in review.items:
             print("    %s" % (item["url"] or item["name"]), file=out)
     return 0

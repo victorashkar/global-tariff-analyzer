@@ -183,7 +183,8 @@ def test_the_worked_example_is_published_with_its_column_values(store):
     expected = {"EntryDate": "2026-12-14", "Origin": "CHN", "HTSCode": "7326.90.86", "TotalDuty": 8624.18,
                 "ScheduleDate": "2026-12-09", "KeptVersionId": version_id, "KeptLink": CASE_A,
                 "Document": "Excel workbook", "ChangedSinceKept": "Not changed", "ChangeNote": "", "DepositCompany": "",
-                "DrawbackRule": "9903.05.31: no rule stated", "DepositRate": ""}
+                "DrawbackRule": "9903.05.31: no rule stated", "DepositRate": "",
+                "QuotaQuarter": "", "QuotaFill": "", "QuotaFillSource": ""}
     workbook_columns, deck_columns = (r.json() for r in graph.sent("PATCH"))
     assert workbook_columns == expected
     assert deck_columns == {**expected, "Document": "PowerPoint brief"}
@@ -205,7 +206,7 @@ def test_the_exporter_and_producer_chosen_is_written_so_that_versions_can_be_fil
     library(graph).publish(store, sharepoint.KeptVersion(LUMBER, DEC9), datetime.date(2026, 12, 14))
     written = [r.json() for r in graph.sent("PATCH")]
     assert [w["DepositCompany"] for w in written] == ["Absolute Lumber Products Ltd."] * 2
-    assert len(written[0]) == len(sharepoint.COLUMNS) == 13
+    assert len(written[0]) == len(sharepoint.COLUMNS) == 16
     other = sharepoint.KeptVersion(LUMBER.replace("countervailing_company=Absolute+Lumber+Products+Ltd.",
                                                   "countervailing_company=Canfor+Corporation"), DEC9).assess(store)
     assert sharepoint.deposit_company(other) == "Absolute Lumber Products Ltd.; Canfor Corporation"
@@ -287,7 +288,8 @@ def test_a_version_kept_before_a_stored_heading_change_is_flagged_changed(made_s
     lists = [r for r in graph.requests if "/list/items" in r.url]
     assert [r.url for r in lists] == [
         GRAPH + "/drives/drive-1/list/items?$expand=fields($select=EntryDate,Origin,HTSCode,TotalDuty,ScheduleDate,"
-        "KeptVersionId,KeptLink,Document,ChangedSinceKept,ChangeNote,DepositCompany,DrawbackRule,DepositRate,FileLeafRef)&$top=200",
+        "KeptVersionId,KeptLink,Document,ChangedSinceKept,ChangeNote,DepositCompany,DrawbackRule,DepositRate,"
+            "QuotaQuarter,QuotaFill,QuotaFillSource,FileLeafRef)&$top=200",
         GRAPH + "/drives/drive-1/list/items?$skiptoken=2"]
     assert [(r.url.split("/items/")[1].split("/")[0], r.json()) for r in graph.sent("PATCH")] == [
         ("item-1", {"ChangedSinceKept": "Changed", "ChangeNote": "Recorded since 2026-01-05: 9903.05.30 new status."}),
@@ -429,9 +431,9 @@ FORMAT = ROOT / "sharepoint" / "changed-since-kept.column-format.json"
 
 
 def test_the_provisioning_template_has_exactly_the_columns_the_code_writes(store):
-    """Thirteen columns: the exporter and producer chosen (a Text column of at most 255 characters, so that a view
-    can filter on it), the drawback rule and conditions and the deposit rates used (Note columns), each in both
-    views."""
+    """Sixteen columns: the exporter and producer chosen (a Text column of at most 255 characters, so that a view
+    can filter on it), the drawback rule and conditions and the deposit rates used (Note columns), and the UK car
+    quota's quarter, fill and fill source, each in both views."""
     template = ET.parse(TEMPLATE).getroot()
     fields = template.find(".//%sSiteFields" % PNP).findall("Field")
     assert [(f.get("Name"), f.get("DisplayName"), f.get("Type")) for f in fields] == list(sharepoint.COLUMNS)
@@ -449,7 +451,7 @@ def test_the_provisioning_template_has_exactly_the_columns_the_code_writes(store
         assert {r.get("Name") for r in view.find("ViewFields")} - {"DocIcon", "LinkFilename"} <= names
         assert {"DepositCompany", "DrawbackRule", "DepositRate"} <= {r.get("Name") for r in view.find("ViewFields")}
     company = [f for f in fields if f.get("Name") == "DepositCompany"][0]
-    assert (len(fields), company.get("MaxLength")) == (13, str(sharepoint.TEXT_LIMIT))
+    assert (len(fields), company.get("MaxLength")) == (16, str(sharepoint.TEXT_LIMIT))
     rule = [f for f in fields if f.get("Name") == "DrawbackRule"][0]
     assert rule.get("UnlimitedLengthInDocumentLibrary") == "TRUE" and "DrawbackRule" in written
 

@@ -5,7 +5,11 @@
 #
 # The data is part of the image and read-only: the app never writes to it. After a trade refresh in the
 # Airflow container, `docker compose build app` copies the new data in.
-FROM python:3.12-slim-bookworm
+# PYTHON_BASE is the same image from another registry when Docker Hub refuses to serve it: CI pulls it from
+# mirror.gcr.io, Google's cache of Docker Hub's official images, because Docker Hub rate-limits the shared IP
+# addresses of GitHub's runners.
+ARG PYTHON_BASE=python:3.12-slim-bookworm
+FROM ${PYTHON_BASE}
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app

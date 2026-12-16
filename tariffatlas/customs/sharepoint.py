@@ -6,7 +6,10 @@ and fills the library's columns on both files; `Library.review` reads the librar
 out again on today's stored data and marks the files whose duty would change, or whose drawback rule or
 conditions (the 'Drawback rule' column) are no longer those in data/programs.json. The 'Deposit rate' column says
 which rate each AD/CVD deposit was worked out on; where that was the all-others (or country-wide) rate and the
-order now gives the chosen company a rate of its own that differs, the review writes the flag in that column.
+order now gives the chosen company a rate of its own that differs, the review writes the flag in that column. A UK
+car under note 33(i)'s quota is kept with its quarter, the fill used before it (as 'Quota fill' sums it up) and that
+fill's source (CBP's count typed, or the estimate from Census's months); where the fill worked out again today
+differs (an estimate on Census months stored since), the review writes the flag in 'Quota fill' the same way.
 
 Nothing here runs unless the four settings below are all set in the environment: the app signs in as an Entra ID
 app registration with a certificate (client credentials), never as a person, and no secret is ever written to a
@@ -23,7 +26,7 @@ import uuid
 from dataclasses import dataclass, field
 from urllib.parse import quote, unquote, urlencode, urlsplit
 
-from . import batch, deck, drawback, versions, workbook
+from . import batch, deck, drawback, quota, versions, workbook
 from .reading import ReadingError
 
 GRAPH = "https://graph.microsoft.com/v1.0"
@@ -55,6 +58,9 @@ COLUMNS = (
     ("DepositCompany", "Exporter and producer", "Text"),
     ("DrawbackRule", "Drawback rule", "Note"),
     ("DepositRate", "Deposit rate", "Note"),
+    ("QuotaQuarter", "Quota quarter", "Text"),
+    ("QuotaFill", "Quota fill", "Note"),
+    ("QuotaFillSource", "Quota fill source", "Text"),
 )
 TEXT_LIMIT = 255            # a SharePoint Text column holds at most 255 characters
 CHOICES = {"Document": tuple(DOCUMENTS.values()), "ChangedSinceKept": (NOT_CHANGED, CHANGED)}
@@ -210,12 +216,40 @@ class KeptVersion:
 def column_values(version, result, entry_date, document):
     """{internal name: value} written on one file of a kept version when it is published."""
     code = result.entry.schedule.code if result.entry.schedule else ""
-    return {"EntryDate": entry_date.isoformat(), "Origin": result.entry.origin, "HTSCode": code,
+    split = result.quota
+    return {"EntryDate": (result.entry.entry_date or entry_date).isoformat(), "Origin": result.entry.origin,
+            "HTSCode": code,
             "TotalDuty": round(result.owed, 2), "ScheduleDate": version.kept_on.isoformat(),
             "KeptVersionId": version.id, "KeptLink": version.query, "Document": document,
             "ChangedSinceKept": NOT_CHANGED, "ChangeNote": "", "DepositCompany": deposit_company(result),
             "DrawbackRule": drawback.rule_summary(result, store_programs(result)),
-            "DepositRate": deposit_rates_used(result)}
+            "DepositRate": deposit_rates_used(result), "QuotaQuarter": split.fill.label if split else "",
+            "QuotaFill": quota_used(result), "QuotaFillSource": quota.SOURCES[split.fill.source] if split else ""}
+
+
+def quota_used(result):
+    """The fill of the UK's car quota a shipment was worked out on and its split, in one line ('2026 Q1: 24,800 used
+    of the quarter's 25,000, 24,800 of the year's 100,000; 200 of 500 vehicles within, 300 beyond'); '' when the
+    quota does not reach it."""
+    return result.quota.summary() if result.quota is not None else ""
+
+
+QUOTA_CHANGED = "; the fill changed since kept, which used "
+
+
+def quota_flag(kept, result):
+    """The 'Quota fill' column after a review: today's fill and split, followed by the one the version was kept on,
+    where the two differ (an estimate worked out again on Census months stored since, or a quota that no longer
+    reaches the shipment). None when they agree, or the column was never written or left blank (no quota when
+    kept). A column the review already flagged is read back as the fill it was kept on, so the flag is written
+    once."""
+    if not kept:
+        return None
+    original = kept.split(QUOTA_CHANGED, 1)[1] if QUOTA_CHANGED in kept else kept
+    today = quota_used(result)
+    if today == original:
+        return None
+    return "%s%s%s" % (today or "no quota applied today", QUOTA_CHANGED, original)
 
 
 def store_programs(result):
@@ -308,6 +342,8 @@ class Review:
     today_drawback: str = None
     deposit: str = None                             # the 'Deposit rate' column with the review's flag; None when
                                                     # no deposit was worked out on an all-others rate now replaced
+    quota: str = None                               # the 'Quota fill' column with the review's flag; None when the
+                                                    # fill is the one kept
 
     @property
     def drawback_changed(self):
@@ -317,7 +353,7 @@ class Review:
     @property
     def changed(self):
         moved = self.today_total is not None and abs(self.today_total - self.kept_total) >= 0.005
-        return bool(self.problem or self.changes or moved or self.drawback_changed or self.deposit)
+        return bool(self.problem or self.changes or moved or self.drawback_changed or self.deposit or self.quota)
 
     @property
     def note(self):
@@ -336,6 +372,8 @@ class Review:
                                                                      self.today_drawback or "none"))
         if self.deposit:
             parts.append("A company rate now replaces the all-others rate of a deposit (see Deposit rate).")
+        if self.quota:
+            parts.append("The UK car quota's fill differs from the one kept (see Quota fill).")
         return " ".join(parts)
 
 
@@ -428,7 +466,7 @@ class Library:
     def review(self, store, write=True):
         """[Review] of every kept version in the library, by version id. With write, the 'Changed since kept' and
         'What changed' columns of each file are set where they differ from what is found now, and the 'Deposit
-        rate' column where the review flags it and the file does not already say so."""
+        rate' and 'Quota fill' columns where the review flags them and the file does not already say so."""
         found = {}
         for item in self.items():
             values = item.get("fields", {})
@@ -450,10 +488,12 @@ class Library:
                     review.changes = versions.schedule_changes(store.history, kept_on, result)
                     review.today_drawback = drawback.rule_summary(result, store.programs)
                     review.deposit = deposit_flag(values.get("DepositRate"), result)
+                    review.quota = quota_flag(values.get("QuotaFill"), result)
             found[version_id].items.append({"id": item["id"], "name": values.get("FileLeafRef", ""),
                                             "url": item.get("webUrl", ""), "flag": values.get("ChangedSinceKept"),
                                             "note": values.get("ChangeNote") or "",
-                                            "deposit": values.get("DepositRate")})
+                                            "deposit": values.get("DepositRate"),
+                                            "quota": values.get("QuotaFill")})
         reviews = sorted(found.values(), key=lambda r: (not r.changed, r.kept_on, r.version_id))
         if write:
             for review in reviews:
@@ -464,6 +504,8 @@ class Library:
                         values.update(ChangedSinceKept=flag, ChangeNote=review.note)
                     if review.deposit is not None and item["deposit"] != review.deposit:
                         values["DepositRate"] = review.deposit
+                    if review.quota is not None and item["quota"] != review.quota:
+                        values["QuotaFill"] = review.quota
                     if values:
                         self.call("PATCH", "/drives/%s/items/%s/listItem/fields" % (self.drive(), item["id"]), values)
         return reviews

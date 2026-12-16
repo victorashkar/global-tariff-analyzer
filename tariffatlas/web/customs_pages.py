@@ -5,7 +5,7 @@ from flask import Blueprint, Response, render_template, request
 from werkzeug.datastructures import MultiDict
 
 from .. import charts, history
-from ..customs import batch, deck, deposits, drawback, fees, sourcing, stacking, valuation, versions, workbook
+from ..customs import batch, deck, deposits, drawback, fees, quota, sourcing, stacking, valuation, versions, workbook
 from ..customs.reading import COLUMNS, ReadingError
 from ..paths import SYNTHETIC_SHIPMENTS
 from ..sources import adcvd
@@ -285,6 +285,7 @@ def customs_pages(store, library=None):
                                assessed=assessed, rejected=rejected, origins=origins, table=text,
                                chart=origin_chart(store, origins), columns=("reference",) + COLUMNS,
                                owed=sum(a.result.owed for a in assessed), export=export,
+                               quota_rows=quota.in_entry_order(assessed, lambda a: a.result.quota),
                                value=sum(a.result.entered_value for a in assessed))
 
     @pages.post("/export/shipments.pptx")
