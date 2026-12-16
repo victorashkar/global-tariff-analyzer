@@ -32,6 +32,7 @@
         <Field ID="{e5045b7f-39a4-4809-bba9-3507fe57a4ad}" Name="DepositCompany" StaticName="DepositCompany" DisplayName="Exporter and producer" Type="Text" MaxLength="255" Group="Kept shipment versions" Description="The exporter and producer chosen for the AD/CVD deposits, as the worksheet names them (Exporter | Producer), each once; blank when none was chosen. Filter the kept versions by company here." />
         <Field ID="{cb386a5d-1d73-4733-8eb9-7e8876976ded}" Name="DrawbackRule" StaticName="DrawbackRule" DisplayName="Drawback rule" Type="Note" NumLines="3" RichText="FALSE" UnlimitedLengthInDocumentLibrary="TRUE" Group="Kept shipment versions" Description="The drawback rule and the conditions its proclamation sets on each chapter 99 heading of the kept version, with the document and paragraph, as data/programs.json stated them when it was published. The review flags the version Changed when they differ from today's." />
         <Field ID="{2edef4af-0a05-465c-8762-8e4a41209eb4}" Name="DepositRate" StaticName="DepositRate" DisplayName="Deposit rate" Type="Note" NumLines="3" RichText="FALSE" UnlimitedLengthInDocumentLibrary="TRUE" Group="Kept shipment versions" Description="Which stored rate each AD/CVD deposit was worked out on, one line per order: company rate, all-others rate or country-wide entity rate, with the company chosen. Set when the version is published; the review rewrites a line only where a deposit was worked out on the all-others rate and the order now gives that company a different rate of its own, quoting the notice." />
+        <Field ID="{7c1e5a52-3f0b-4b8e-9d1a-6b2f4c8e0a31}" Name="QuotaPeriod" StaticName="QuotaPeriod" DisplayName="Quota period" Type="Text" MaxLength="255" Group="Kept shipment versions" Description="For goods entered under a tariff-rate quota (the UK's cars, 9903.94.31): the quota heading, the quarter of the entry date, what the entry date found in it (before, within, beyond, not known) and the points charged. The review flags the version Changed and adds the day the room ran out where a later monthly count shows it ran out before the entry date." />
       </pnp:SiteFields>
       <pnp:Lists>
         <pnp:ListInstance Title="Kept shipment versions" Description="Excel workbooks and PowerPoint briefs of kept shipment versions, with the stored schedule each was worked out on." TemplateType="101" Url="KeptShipmentVersions" EnableVersioning="true" MaxVersionLimit="50" OnQuickLaunch="true" RemoveExistingContentTypes="false">
@@ -49,6 +50,7 @@
                 <FieldRef Name="DepositCompany" />
                 <FieldRef Name="DrawbackRule" />
                 <FieldRef Name="DepositRate" />
+                <FieldRef Name="QuotaPeriod" />
                 <FieldRef Name="Document" />
                 <FieldRef Name="ChangeNote" />
               </ViewFields>
@@ -68,6 +70,7 @@
                 <FieldRef Name="DepositCompany" />
                 <FieldRef Name="DrawbackRule" />
                 <FieldRef Name="DepositRate" />
+                <FieldRef Name="QuotaPeriod" />
                 <FieldRef Name="Document" />
                 <FieldRef Name="ChangeNote" />
               </ViewFields>
@@ -89,6 +92,7 @@
             <pnp:FieldRef ID="e5045b7f-39a4-4809-bba9-3507fe57a4ad" Name="DepositCompany" />
             <pnp:FieldRef ID="cb386a5d-1d73-4733-8eb9-7e8876976ded" Name="DrawbackRule" />
             <pnp:FieldRef ID="2edef4af-0a05-465c-8762-8e4a41209eb4" Name="DepositRate" />
+            <pnp:FieldRef ID="7c1e5a52-3f0b-4b8e-9d1a-6b2f4c8e0a31" Name="QuotaPeriod" />
           </pnp:FieldRefs>
         </pnp:ListInstance>
       </pnp:Lists>

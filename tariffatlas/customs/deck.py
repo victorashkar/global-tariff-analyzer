@@ -14,6 +14,9 @@ with them. It has four kinds of slide:
                         in a file the rows that could not be read
     drawback            when a share exported is given: each duty line's refund, and each condition a
                         proclamation sets on drawback of its duty, met or not; the notes quote the conditions
+    quota               for goods of a tariff-rate quota with an entry date (the UK's cars, 9903.94.31): a native
+                        stacked column chart of the year's months (cars within the quota, beyond it once a
+                        quarter's room ran out, and before it opened), with the rate the entry date gives and why
 
 Every slide's speaker notes say what its figures assume.
 """
@@ -374,10 +377,63 @@ def shipment_deck(store, result, orders=(), schedule=fees.FISCAL_2027, claim=Non
                   (2.3, 6.4, 3.6), "Each chapter 99 status quotes the stored Federal Register document that keeps the "
                   "heading running, word for word. Links open the document itself.", "No sources.")
 
+    if result.quota is not None:
+        _quota_slide(deck, store, result.quota)
     _orders_slide(deck, store, result, orders)
     if claim is not None and claim.share > 0:
         _drawback_slide(deck, store, result, claim)
     return _save(deck)
+
+
+QUOTA_SERIES = (("Within the quota", "within", BLUE), ("Beyond it: the quarter's room had run out", "beyond",
+                                                         RGBColor(0xC0, 0x39, 0x2B)),
+                ("Before the quota opened", "before", RGBColor(0x9E, 0x9E, 0x9E)))
+
+
+def quota_rows(store, status):
+    """[(month 'YYYY-MM', cars within, beyond, before, room left after it, day the room ran out or '')] of the entry
+    year's months Census has published."""
+    return [("%d-%02d" % (m.year, m.month), m.within, m.beyond, m.before, m.room_after,
+             m.fill_date.isoformat() if m.fill_date else "")
+            for m in store.quota.year_months(status.heading, status.year)]
+
+
+def _quota_slide(deck, store, status):
+    """The quota's fill over the entry's year, as an editable stacked column chart, and the rate the entry date gives."""
+    rows = quota_rows(store, status)
+    notes = ["Heading %s: at most 100,000 of %s's passenger vehicles a calendar year (65,205 in 2025) and 25,000 a "
+             "quarter, what the first quarter leaves unused carried to the third and the second's to the fourth "
+             "(U.S. note 33(i)). Census's count of the cars under the quota's subheadings, by month, filled in the "
+             "order they came; the day a quarter's room ran out is an estimate from that month's cars coming evenly."
+             % (status.heading, store.name(status.partner)), status.sentence()]
+    notes += ["%s: %s within, %s beyond, %s before the quota, %s left%s" % (
+        month, format(w, ","), format(b, ","), format(o, ","), format(left, ","),
+        ", room ran out on about " + day if day else "") for month, w, b, o, left, day in rows]
+    slide = _blank(deck, "Quota of %s on %s: %g points" % (status.heading, status.entered, status.points),
+                   "\n".join(notes))
+    if rows:
+        data = CategoryChartData(number_format="#,##0")
+        data.categories = [r[0] for r in rows]
+        for (name, _, _), column in zip(QUOTA_SERIES, (1, 2, 3)):
+            data.add_series(name, [r[column] for r in rows])
+        chart = slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_STACKED, Inches(0.4), Inches(1.3), Inches(8.2),
+                                       Inches(5.6), data).chart
+        chart.has_title = True
+        chart.chart_title.text_frame.text = "%s's cars under the quota in %d, by month" % (
+            store.name(status.partner), status.year)
+        chart.chart_title.text_frame.paragraphs[0].runs[0].font.size = Pt(14)
+        chart.has_legend = True
+        chart.legend.include_in_layout = False
+        chart.legend.font.size = Pt(10)
+        chart.value_axis.tick_labels.number_format = "#,##0"
+        chart.value_axis.tick_labels.number_format_is_linked = False
+        for series, (_, _, colour) in zip(chart.plots[0].series, QUOTA_SERIES):
+            series.format.fill.solid()
+            series.format.fill.fore_color.rgb = colour
+    _text_box(slide, Inches(8.8), Inches(1.4), Inches(4.2), Inches(5.6),
+              [status.sentence(), "%s: points on the entry date %g (heading %s)." % (
+                  status.period, status.points, status.heading_charged)], size=12)
+    return slide
 
 
 def short_reason(refund):

@@ -1,4 +1,5 @@
 """One shipment assessed from sale to landed cost, as a worksheet a reader can follow."""
+import datetime
 import re
 from dataclasses import dataclass, field, replace
 
@@ -69,6 +70,7 @@ class Entry:
     food: bool = False                    # food under FDA's prior notice rule (21 CFR 1.276)
     arrival: str = ""                     # in a batch, entries naming the same arrival share its fee
     exempt: str = ""                      # key of fees.EXEMPTIONS: why the arrival owes a fee nothing
+    entered: datetime.date = None         # the day the goods are, or are to be, entered: decides a quota's rate
 
     def __post_init__(self):
         if self.origin == "USA":
@@ -134,6 +136,7 @@ class Assessment:
     steps: list
     goods_cost: float
     notes: list = field(default_factory=list)
+    quota: object = None      # quota.Status of a tariff-rate quota the entry date decides; None when none applies
 
     def part(self, name):
         return sum(s.amount for s in self.steps if s.part == name)
@@ -177,13 +180,17 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
     steps.append(Step("duty", "Ordinary duty (%s)" % entry.rate.kind, ordinary_rule(entry, value, percent),
                       fees.cents(ordinary), entry.schedule.url if entry.schedule else ""))
     code = entry.schedule.code if entry.schedule else None
-    for layer in stacking.layers(store, entry.origin, percent, entry.product_lists, entry.exception,
+    lists, quota = quota_lists(store, entry, code)
+    for layer in stacking.layers(store, entry.origin, percent, lists, entry.exception,
                                  entry.two_headings, code, entry.claim, entry.condition_share):
         heading = layer.heading
         label = "%s, %s" % (heading["htsno"], heading["program"]["name"])
         if layer.cap is not None:
             label += ", cap of %g%% with column 1" % layer.cap
-        steps.append(Step("chapter 99", label, layer.why,
+        why = layer.why
+        if quota is not None and heading["htsno"] == quota.heading_charged:
+            why = (why + "; " if why else "") + quota.sentence()
+        steps.append(Step("chapter 99", label, why,
                           fees.cents(value * layer.points / 100), heading["url"], heading["program"]["id"],
                           layer=layer))
     for name in ("antidumping", "countervailing"):
@@ -212,11 +219,26 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
         steps.append(prior_notice_step(entry))
     notes = rate_notes(entry) + stacking.conditional_notes(store, entry.origin, code, entry.exception) + \
         notes_for(entry, value, schedule)
-    result = Assessment(entry, value, steps, valuation.delivered_cost_before_duty(entry.sale), notes)
+    result = Assessment(entry, value, steps, valuation.delivered_cost_before_duty(entry.sale), notes, quota)
     if entry.sale.first_sale is not None:
         notes.insert(0, first_sale_note(result, assess(store, replace(entry, sale=replace(entry.sale, first_sale=None)),
                                                        schedule)))
     return result
+
+
+def quota_lists(store, entry, code):
+    """(the product-list headings to charge, quota.Status or None). With an entry date, goods of a tariff-rate
+    quota's partner on its heading (or on its list's heading under a subheading the quota names: the UK's cars of
+    9903.94.01) pay the quota's heading where its quarter still had room that day, else the list's heading
+    (customs/quota.py); without a date the headings chosen are charged as chosen."""
+    if entry.entered is None:
+        return entry.product_lists, None
+    heading = store.quota.quota_for(entry.origin, code, entry.product_lists)
+    if heading is None:
+        return entry.product_lists, None
+    status = store.quota.status(heading, entry.entered)
+    other = status.list_heading if status.heading_charged == heading else heading
+    return tuple(dict.fromkeys(status.heading_charged if h == other else h for h in entry.product_lists)), status
 
 
 def exemption(entry):
