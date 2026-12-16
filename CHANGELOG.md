@@ -10,7 +10,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   takes an entry date and says whether the quarter's room was left on it (7.5 points) or had run out (25), and in which
   month; the workbook gains a Quota sheet and a rate formula on the entry date, the brief a quota slide, and the
   SharePoint library a *Quota period* column that the `changed` review flags. The UK's yearly share within the quota
-  is 89,976 of 111,723 cars instead of 100,000 / 111,723, so its cars pay $703,143,657.52 instead of $613,963,674.59.
+  is 89,976 of 111,723 cars instead of 100,000 / 111,723, so its cars pay $703,143,657.52 instead of $613,963,674.59. ([#145])
 
 - Freight by code: each partner and 6-digit code has its own FOB / CIF from Census's import charges by 10-digit line
   (December 2023 and 2025 files, `scripts/refresh.py census_charges`), with the partner's ratio only where Census has
