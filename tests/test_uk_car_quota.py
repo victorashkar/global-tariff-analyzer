@@ -1,7 +1,7 @@
 """The UK's car quota (US note 33(i), heading 9903.94.31) on one shipment and on a file, by date of entry: a batch of
 four entries in one quarter around the 25,000 line worked by hand, the Excel workbook's formulas worked out by
-tests/formula_evaluator.py against the page, the PowerPoint slide's text, and the fill estimated from Census's
-months."""
+tests/formula_evaluator.py against the page, the PowerPoint slide's text, the fill estimated from Census's months,
+and the SharePoint columns and review flag against the fake Graph of test_sharepoint.py."""
 import datetime
 import io
 
@@ -10,7 +10,8 @@ import pptx
 import pytest
 
 from formula_evaluator import Evaluator
-from tariffatlas.customs import batch, deck, quota, workbook
+from tariffatlas.customs import batch, deck, quota, sharepoint, workbook
+from test_sharepoint import FakeGraph, library
 
 CAR = "8703.23.01.40"        # spark-ignition cars of 1,500 to 3,000 cc; 2.5%, one of note 33(i)'s subheadings
 # Four entries of the same quarter, in the file out of date order. CBP's fill typed on each: 24,100 used of the first
@@ -230,3 +231,67 @@ def test_the_shipment_page_says_which_rate_the_cars_pay(browser):
     assert ("UK car quota, 2026 Q1: 24,800 used of the quarter's 25,000, 24,800 of the year's 100,000, so 200 are "
             "left: 200 of the 500 vehicles pay 7.5 points and 300 pay 25.") in page
     assert "9903.94.01, Passenger vehicles, light trucks and parts, beyond the quota" in page
+
+
+# SharePoint ---------------------------------------------------------------------------------------------------------
+
+KEPT = ("origin=GBR&price=1800000&terms=FOB&hts=%s&quantity=40&transport=ocean&product_lists=9903.94.31"
+        "&entry_date=2026-03-10" % CAR)
+DEC9 = datetime.date(2026, 12, 9)
+JANUARY_ONLY = {2025: [(1, 11254, 0)]}
+
+
+def as_listed(published):
+    """The library's list items as Graph would return them after publish: each file's id with the columns written."""
+    return [{"id": request.url.split("/items/")[1].split("/")[0], "webUrl": "", "fields": dict(
+        request.json(), FileLeafRef="file-%d" % i, ScheduleDate=request.json()["ScheduleDate"] + "T00:00:00Z")}
+        for i, request in enumerate(published.sent("PATCH"))]
+
+
+def test_the_library_keeps_the_quarter_the_fill_and_its_source_and_flags_a_changed_fill(store, monkeypatch):
+    """A UK car of 10 March 2026, its fill estimated, published when only Census's January 2025 was stored: 11,254
+    used, room 13,746, all 40 cars within at 7.5 (1,800,000 x 7.5% = 135,000.00). On today's months (February
+    fills the quarter to 25,000) all 40 pay 25 (450,000.00): the review flags both files Changed and writes today's
+    fill in front of the kept one in 'Quota fill', once."""
+    monkeypatch.setattr(quota, "stored_months", lambda: JANUARY_ONLY)
+    version = sharepoint.KeptVersion(KEPT, DEC9)
+    published = FakeGraph()
+    library(published).publish(store, version, datetime.date(2026, 12, 14))
+    kept_fill = ("2026 Q1: 11,254 used of the quarter's 25,000, 11,254 of the year's 100,000; 40 of 40 vehicles "
+                 "within, 0 beyond")
+    written = [r.json() for r in published.sent("PATCH")]
+    assert [(w["EntryDate"], w["QuotaQuarter"], w["QuotaFill"], w["QuotaFillSource"]) for w in written] == [
+        ("2026-03-10", "2026 Q1", kept_fill, "estimated from Census months")] * 2
+    kept_total = written[0]["TotalDuty"]
+    monkeypatch.undo()
+
+    today = version.assess(store)
+    assert round(today.owed - kept_total, 2) == 450000.00 - 135000.00
+    flagged = ("2026 Q1: 25,000 used of the quarter's 25,000, 25,000 of the year's 100,000; 0 of 40 vehicles within, "
+               "40 beyond; the fill changed since kept, which used " + kept_fill)
+    graph = FakeGraph([{"value": as_listed(published)}])
+    (review,) = library(graph).review(store)
+    assert review.changed and review.quota == flagged
+    assert review.note == ("Total %.2f when kept, %.2f on today's stored data (+315000.00). The UK car quota's fill "
+                           "differs from the one kept (see Quota fill)." % (kept_total, round(today.owed, 2)))
+    assert [(r.url.split("/items/")[1].split("/")[0], r.json()) for r in graph.sent("PATCH")] == [
+        (item, {"ChangedSinceKept": "Changed", "ChangeNote": review.note, "QuotaFill": flagged})
+        for item in ("item-1", "item-2")]
+    again = [dict(item, fields=dict(item["fields"], ChangedSinceKept="Changed", ChangeNote=review.note,
+                                    QuotaFill=flagged)) for item in as_listed(published)]
+    graph = FakeGraph([{"value": again}])
+    (review,) = library(graph).review(store)
+    assert review.quota == flagged and graph.sent("PATCH") == []          # already flagged: nothing written
+
+
+def test_a_typed_fill_is_kept_as_typed_and_not_flagged(store):
+    version = sharepoint.KeptVersion(KEPT + "&quota_quarter_used=24980&quota_year_used=24980", DEC9)
+    published = FakeGraph()
+    library(published).publish(store, version, DEC9)
+    columns = published.sent("PATCH")[0].json()
+    assert (columns["QuotaFill"], columns["QuotaFillSource"]) == (
+        "2026 Q1: 24,980 used of the quarter's 25,000, 24,980 of the year's 100,000; 20 of 40 vehicles within, "
+        "20 beyond", "CBP's fill, typed")
+    graph = FakeGraph([{"value": as_listed(published)}])
+    (review,) = library(graph).review(store)
+    assert not review.changed and review.quota is None and graph.sent("PATCH") == []

@@ -32,6 +32,9 @@
         <Field ID="{e5045b7f-39a4-4809-bba9-3507fe57a4ad}" Name="DepositCompany" StaticName="DepositCompany" DisplayName="Exporter and producer" Type="Text" MaxLength="255" Group="Kept shipment versions" Description="The exporter and producer chosen for the AD/CVD deposits, as the worksheet names them (Exporter | Producer), each once; blank when none was chosen. Filter the kept versions by company here." />
         <Field ID="{cb386a5d-1d73-4733-8eb9-7e8876976ded}" Name="DrawbackRule" StaticName="DrawbackRule" DisplayName="Drawback rule" Type="Note" NumLines="3" RichText="FALSE" UnlimitedLengthInDocumentLibrary="TRUE" Group="Kept shipment versions" Description="The drawback rule and the conditions its proclamation sets on each chapter 99 heading of the kept version, with the document and paragraph, as data/programs.json stated them when it was published. The review flags the version Changed when they differ from today's." />
         <Field ID="{2edef4af-0a05-465c-8762-8e4a41209eb4}" Name="DepositRate" StaticName="DepositRate" DisplayName="Deposit rate" Type="Note" NumLines="3" RichText="FALSE" UnlimitedLengthInDocumentLibrary="TRUE" Group="Kept shipment versions" Description="Which stored rate each AD/CVD deposit was worked out on, one line per order: company rate, all-others rate or country-wide entity rate, with the company chosen. Set when the version is published; the review rewrites a line only where a deposit was worked out on the all-others rate and the order now gives that company a different rate of its own, quoting the notice." />
+        <Field ID="{5b0c7e2a-3f4d-4a8e-9c61-2d7f0b9e4a13}" Name="QuotaQuarter" StaticName="QuotaQuarter" DisplayName="Quota quarter" Type="Text" MaxLength="255" Group="Kept shipment versions" Description="The year and quarter of entry of a UK car under the quota of US note 33(i) (heading 9903.94.31), for example 2026 Q1; blank when the quota does not reach the shipment." />
+        <Field ID="{8e3f1c6d-7a2b-4c59-b0e4-6f1d2a9c8b57}" Name="QuotaFill" StaticName="QuotaFill" DisplayName="Quota fill" Type="Note" NumLines="3" RichText="FALSE" UnlimitedLengthInDocumentLibrary="TRUE" Group="Kept shipment versions" Description="The quota used before the entry, this quarter and this year, against the 25,000 and 100,000 limits, and the vehicles within and beyond. Set when the version is published; the review adds the fill worked out today in front of it where the two differ." />
+        <Field ID="{c47a9d20-1e6b-4f83-a5d2-9b0e7c3f6a28}" Name="QuotaFillSource" StaticName="QuotaFillSource" DisplayName="Quota fill source" Type="Text" MaxLength="255" Group="Kept shipment versions" Description="Where the quota used came from: CBP's fill, typed by the broker, or estimated from Census months up to the month before entry." />
       </pnp:SiteFields>
       <pnp:Lists>
         <pnp:ListInstance Title="Kept shipment versions" Description="Excel workbooks and PowerPoint briefs of kept shipment versions, with the stored schedule each was worked out on." TemplateType="101" Url="KeptShipmentVersions" EnableVersioning="true" MaxVersionLimit="50" OnQuickLaunch="true" RemoveExistingContentTypes="false">
@@ -49,6 +52,9 @@
                 <FieldRef Name="DepositCompany" />
                 <FieldRef Name="DrawbackRule" />
                 <FieldRef Name="DepositRate" />
+                <FieldRef Name="QuotaQuarter" />
+                <FieldRef Name="QuotaFill" />
+                <FieldRef Name="QuotaFillSource" />
                 <FieldRef Name="Document" />
                 <FieldRef Name="ChangeNote" />
               </ViewFields>
@@ -68,6 +74,9 @@
                 <FieldRef Name="DepositCompany" />
                 <FieldRef Name="DrawbackRule" />
                 <FieldRef Name="DepositRate" />
+                <FieldRef Name="QuotaQuarter" />
+                <FieldRef Name="QuotaFill" />
+                <FieldRef Name="QuotaFillSource" />
                 <FieldRef Name="Document" />
                 <FieldRef Name="ChangeNote" />
               </ViewFields>
@@ -89,6 +98,9 @@
             <pnp:FieldRef ID="e5045b7f-39a4-4809-bba9-3507fe57a4ad" Name="DepositCompany" />
             <pnp:FieldRef ID="cb386a5d-1d73-4733-8eb9-7e8876976ded" Name="DrawbackRule" />
             <pnp:FieldRef ID="2edef4af-0a05-465c-8762-8e4a41209eb4" Name="DepositRate" />
+            <pnp:FieldRef ID="5b0c7e2a-3f4d-4a8e-9c61-2d7f0b9e4a13" Name="QuotaQuarter" />
+            <pnp:FieldRef ID="8e3f1c6d-7a2b-4c59-b0e4-6f1d2a9c8b57" Name="QuotaFill" />
+            <pnp:FieldRef ID="c47a9d20-1e6b-4f83-a5d2-9b0e7c3f6a28" Name="QuotaFillSource" />
           </pnp:FieldRefs>
         </pnp:ListInstance>
       </pnp:Lists>
