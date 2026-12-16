@@ -8,12 +8,13 @@ meets the condition. Before, the rest paid nothing on that list. Now it pays the
 certified falls to 9903.08.21 (+ 100) or 9903.08.22 (+ 25), whichever subdivision of note 43(c) names its code.
 
 The UK's passenger vehicles (9903.94.01, + 25) have a tariff-rate quota (9903.94.31, note 33(i)): 7.5 within
-100,000 vehicles a year, 25 beyond. Census counts 111,723 UK vehicles in 2025, so 100,000 / 111,723 of their
-dollars are charged 7.5.
+100,000 vehicles a year and 25,000 a quarter, 25 beyond. Census counts 111,723 UK vehicles in 2025; filled month by
+month (issue 139, tests/test_quota_fill.py), 89,976 of them fit, worth $5,895,694,684.12 of the year's
+$7,211,473,115, and that share of their dollars is charged 7.5.
 
 Every figure below is worked from the stored files: data/comtrade/us_imports_hs6.csv (2023 trade by code),
-data/hts/list_codes.csv and chapters.jsonl (which lines a list names), data/hts/quotas.csv and
-data/census/quota_lines_hts10.csv. A code's dollars are split evenly over its 8-digit subheadings, then over a
+data/hts/list_codes.csv and chapters.jsonl (which lines a list names), data/hts/quotas.csv,
+data/census/quota_lines_hts10.csv and data/census/quota_monthly/. A code's dollars are split evenly over its 8-digit subheadings, then over a
 subheading's 10-digit lines (int_list_units).
 """
 import csv
@@ -193,13 +194,16 @@ def test_the_uks_cars_within_and_beyond_the_quota_by_hand(store):
     """The quota's twelve subheadings are each the only subheading of their six-digit code, so the UK's 2023 sales
     of those twelve codes are the cars it names: $6,573,183,504 of the $6,574,280,137 on 9903.94.01's list in
     transport equipment (the other $1,096,633 is light trucks of 8704). Census counts 111,723 UK vehicles of those
-    subheadings in 2025 (32 lines, all in number), so 100,000 / 111,723 of the cars' dollars fit within the quota:
+    subheadings in 2025 (32 lines, all in number). Filled month by month under the 2026 rule (25,000 a quarter), the
+    cars within are worth $5,895,694,684.12 of the year's $7,211,473,115 (tests/test_quota_fill.py), and that share
+    of the cars' dollars fits within the quota:
 
-        within     6,573,183,504 x 100,000 / 111,723                     = $5,883,464,912.33  at 7.5 points
-        beyond     6,574,280,137 - 5,883,464,912.33                     =   $690,815,224.67  at 25 points
-        duty       5,883,464,912.33 x 7.5% + 690,815,224.67 x 25%       =   $613,963,674.59
+        within     6,573,183,504 x 5,895,694,684.12 / 7,211,473,115     = $5,373,865,009.86  at 7.5 points
+        beyond     6,574,280,137 - 5,373,865,009.86                     = $1,200,415,127.14  at 25 points
+        duty       5,373,865,009.86 x 7.5% + 1,200,415,127.14 x 25%     =   $703,143,657.52
 
-    against $1,643,570,034.25 with all of them at 25."""
+    against $1,643,570,034.25 with all of them at 25 (and $613,963,674.59 with the yearly 100,000 / 111,723, which
+    let the first quarter's 46,747 cars all in)."""
     trade = uk_trade()
     subheadings, _ = schedule()
     (quota,) = read(DATA / "hts" / "quotas.csv")
@@ -211,16 +215,21 @@ def test_the_uks_cars_within_and_beyond_the_quota_by_hand(store):
     assert len(lines) == 32 and {r["unit1"] for r in lines} == {"NO"}
     vehicles = sum(int(r["quantity1"]) for r in lines)
     assert vehicles == 111723
-    within = cars * int(quota["annual_limit"]) / vehicles
-    assert round(within, 2) == 5883464912.33
-    duty = within * 0.075 + (6574280137 - within) * 0.25
-    assert round(duty, 2) == 613963674.59 and round(6574280137 * 0.25, 2) == 1643570034.25
+    months = [read(p) for p in sorted((DATA / "census" / "quota_monthly").glob("2025-*.csv"))]
+    assert sum(int(r["vehicles"]) for m in months for r in m) == vehicles
+    year_usd = sum(int(r["value_usd"]) for m in months for r in m)
+    assert year_usd == 7211473115
+    within = cars * 5895694684.12 / year_usd
+    assert round(within, 2) == 5373865009.86
+    duty = round(within, 2) * 0.075 + (6574280137 - round(within, 2)) * 0.25
+    assert round(duty, 2) == 703143657.52 and round(6574280137 * 0.25, 2) == 1643570034.25
+    assert round(cars * 100000 / vehicles * 0.075 + (6574280137 - cars * 100000 / vehicles) * 0.25, 2) == 613963674.59
     part = analysis.list_part(store, "GBR", "9903.94.01")
     row = part["groups"]["Transportation"]
     assert (row["covered_usd"], row["quota_usd"], row["within_quota_usd"], row["quota_heading"]) == (
-        6574280137.0, 6573183504.0, 5883464912.33, "9903.94.31")
+        6574280137.0, 6573183504.0, 5373865009.86, "9903.94.31")
     fields = analysis.list_fields(exact(part), "Transportation", 0.0)
-    assert round(duty_usd(fields, row["imports_usd"]), 2) == 613963674.59
+    assert round(duty_usd(fields, row["imports_usd"]), 2) == 703143657.52
     assert fields["quota_points"] == 7.5 and fields["slice_names"] == ["within the quota of 9903.94.31",
                                                                       "beyond the quota"]
     # A partner without a quota pays 25 on all its cars.
@@ -230,7 +239,7 @@ def test_the_uks_cars_within_and_beyond_the_quota_by_hand(store):
 
 def test_the_quota_carries_into_a_pair_with_the_car_parts_list(store):
     """The UK's cars and car parts (9903.94.05, + 25) add on a good on both; none is on both, so the pair's duty on
-    transport equipment is the cars' $613,963,674.59 plus the parts' 423,332,979.71 x 25% = $105,833,244.93."""
+    transport equipment is the cars' $703,143,657.52 plus the parts' 423,332,979.71 x 25% = $105,833,244.93."""
     first = analysis.list_part(store, "GBR", "9903.94.01")
     second = analysis.list_part(store, "GBR", "9903.94.05")
     pair = analysis.list_pair(store, "GBR", first, second)
@@ -241,7 +250,7 @@ def test_the_quota_carries_into_a_pair_with_the_car_parts_list(store):
     pair = dict(pair, groups=dict(pair["groups"], Transportation=row))
     assert (row["first_only_usd"], row["second_only_usd"], row["both_usd"]) == (6574280137.0, 423332979.71, 0.0)
     fields = analysis.list_fields(first, "Transportation", 0.0, second, pair)
-    assert round(duty_usd(fields, row["imports_usd"]), 2) == round(613963674.59 + 105833244.93, 2)
+    assert round(duty_usd(fields, row["imports_usd"]), 2) == round(703143657.52 + 105833244.93, 2)
 
 
 def test_the_quota_lines_are_read_from_the_census_file(tmp_path, monkeypatch):
@@ -308,4 +317,4 @@ def test_the_country_page_shows_the_uks_cars_within_and_beyond_the_quota(browser
     rows = browser.rows("/export/analysis/GBR.csv?list=9903.94.01")
     transport = next(r for r in rows if r["side"] == "imports" and r["product_group"] == "Transportation")
     assert (transport["quota_heading"], transport["quota_points"]) == ("9903.94.31", "7.5")
-    assert float(transport["within_quota_share"]) == pytest.approx(5883464912.33 / 11314039162, abs=1e-9)
+    assert float(transport["within_quota_share"]) == pytest.approx(5373865009.86 / 11314039162, abs=1e-9)

@@ -338,6 +338,39 @@ models:
           - accepted_values: {arguments: {values: ['additive', 'total']}}
       - name: points
         data_tests: [not_null]
+  - name: quota_vehicles_monthly
+    description: >
+      Incremental by month, as usmca_claims_monthly: the vehicles and dollars of each tariff-rate quota's partner by
+      year, month and 10-digit line under the quota's subheadings (note 33(i): the United Kingdom's passenger
+      vehicles under 9903.94.31). The unique key replaces a month taken in again; delete+insert on DuckDB, merge on
+      Snowflake.
+    data_tests:
+      - unique_together: {arguments: {columns: [year, month, quota_heading, partner, hts10]}}
+    columns:
+      - name: vehicles
+        data_tests: [not_null]
+      - name: unit1
+        data_tests:
+          - accepted_values: {arguments: {values: ['NO']}}
+  - name: quota_fill_monthly
+    description: >
+      How a tariff-rate quota filled by month: each month's vehicles within the quota, beyond it (after the
+      quarter's room ran out) and before it opened, the quarter's room with what the first or second quarter carried
+      into the third or fourth, the room left, and the day the room ran out (if the month's cars came evenly), on
+      two bases: 'as entered' (the note as it applied, from June 30, 2025) and 'standing' (the 2026 rule over every
+      month from January, which the country page charges a year of cars by).
+    data_tests:
+      - unique_together: {arguments: {columns: [basis, quota_heading, partner, year, month]}}
+    columns:
+      - name: basis
+        data_tests:
+          - accepted_values: {arguments: {values: ['as entered', 'standing']}}
+      - name: within_quota
+        data_tests: [not_null]
+      - name: room_after
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 100000}}
   - name: usmca_claims_monthly_hts10
     description: >
       Incremental by month, as usmca_claims_monthly: US imports from Canada and Mexico by year, month and 10-digit

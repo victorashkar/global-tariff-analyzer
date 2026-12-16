@@ -7,6 +7,7 @@
     census_hts10 ----------------------------------------------------------------------> history
     census_claims ---------------------------------------------------------------------> history
     census_charges --------------------------------------------------------------------> history
+    census_quota ----------------------------------------------------------------------> history
     wto_notifications -----------------------------------------------------------------> history
 
 Why one task per partner: the Comtrade preview has no key and throttles hard (HTTP 429, then 403 for some
@@ -53,6 +54,14 @@ two USMCA claims marts with everything upstream of them and their tests in a scr
 (+usmca_claimed_share +usmca_claimed_share_recent, which takes in the incremental models usmca_claims_monthly and
 usmca_claims_monthly_hts10), so a month whose 10-digit lines do not add up to its 6-digit file to the dollar fails
 here, before `history` records it. It steps aside for a TRADE_DATA_DIR copy like census_hts10.
+
+`census_quota` reads, from the same monthly zips, each month since the last stored of the UK's passenger vehicles
+under the twelve subheadings of the tariff-rate quota of heading 9903.94.31 (US note 33(i)), by 10-digit line with
+the number of vehicles (scripts/refresh.py census_quota_monthly). It then builds int_list_quotas with everything
+upstream and its tests in a scratch database (+int_list_quotas, which takes in the incremental model
+quota_vehicles_monthly and the mart quota_fill_monthly), so a year whose months do not add up to the December file's
+count, or a quarter with more cars within the quota than 25,000 and what was carried into it, fails here, before
+`history` records it. It steps aside for a TRADE_DATA_DIR copy like census_hts10.
 
 `wto_notifications` reads the notices partners have filed with the WTO since 2025 proposing to suspend concessions
 against US goods (Article 12.5 of the Agreement on Safeguards), each from its PDF on docs.wto.org, and asks Comtrade
@@ -190,6 +199,17 @@ def census_claims():
     return {"months": len(files), "built": warehouse.build_models("+usmca_claimed_share +usmca_claimed_share_recent")}
 
 
+def census_quota():
+    """The months Census has published since the last stored of the UK's cars under the quota of 9903.94.31, then a
+    dbt build of int_list_quotas and every model and test upstream of it (the monthly fill of the quota)."""
+    if DATA.resolve() != (ROOT / "data").resolve():
+        raise AirflowSkipException("the Census files are written to %s, not TRADE_DATA_DIR" % (ROOT / "data"))
+    import refresh
+    import warehouse
+    files = refresh.refresh_census_quota_monthly()
+    return {"months": len(files), "built": warehouse.build_models("+int_list_quotas")}
+
+
 def wto_notifications():
     """The WTO notices against US goods and US exports by code to the places they tax, then a dbt build of the mart
     partner_measures_on_us and every model and test upstream of it."""
@@ -285,6 +305,9 @@ with DAG(
     # The December files come from census.gov too: outside the comtrade pool and last in line, like census_hts10.
     census_freight = PythonOperator(task_id="census_charges", python_callable=census_charges, priority_weight=0,
                                     weight_rule="absolute")
+    # The monthly zips come from census.gov: outside the comtrade pool and last in line, like census_hts10.
+    census_quota_task = PythonOperator(task_id="census_quota", python_callable=census_quota, priority_weight=0,
+                                       weight_rule="absolute")
     # The notices come from docs.wto.org, the exports from the Comtrade preview: in the pool, with the same retries.
     notified = PythonOperator(
         task_id="wto_notifications",
@@ -333,4 +356,5 @@ with DAG(
     census_lines >> dated
     census_claims_task >> dated
     census_freight >> dated
+    census_quota_task >> dated
     notified >> dated

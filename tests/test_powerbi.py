@@ -1646,15 +1646,16 @@ def test_the_uk_drones_split_into_certified_and_uncertified_points_by_hand(rules
 
 def test_the_uk_cars_within_and_beyond_the_quota_follow_the_app(rules, store):
     """The UK's passenger vehicles and light trucks, 9903.94.01 (+ 25), with the quota of 9903.94.31 (+ 7.5 within
-    100,000 vehicles a year, note 33(i)): of $6,574,280,137.00 listed, $5,883,464,912.33 within the quota.
-    'Listed duty, certified (points)' over the $11,314,039,162.00 the UK sold in transport equipment:
+    100,000 vehicles a year and 25,000 a quarter, note 33(i), filled month by month): of $6,574,280,137.00 listed,
+    $5,373,865,009.86 within the quota. 'Listed duty, certified (points)' over the $11,314,039,162.00 the UK sold in
+    transport equipment:
 
-        (5,883,464,912.33 x 7.5 + (6,574,280,137.00 - 5,883,464,912.33) x 25) / 11,314,039,162.00 = 5.43 points
+        (5,373,865,009.86 x 7.5 + (6,574,280,137.00 - 5,373,865,009.86) x 25) / 11,314,039,162.00 = 6.21 points
 
     which is the app's list duty on the group to 0.01 points; 25 on all of it would be 14.53."""
     view = rules.view(rules.coverage, partner={"GBR"}, product_group={"Transportation"}, heading={"9903.94.01"})
-    want = (5883464912.33 * 7.5 + (6574280137.00 - 5883464912.33) * 25) / 11314039162.00
-    assert rules.listed_duty(view) == pytest.approx(want, abs=1e-9) and round(want, 2) == 5.43
+    want = (5373865009.86 * 7.5 + (6574280137.00 - 5373865009.86) * 25) / 11314039162.00
+    assert rules.listed_duty(view) == pytest.approx(want, abs=1e-9) and round(want, 2) == 6.21
     assert round(6574280137.00 * 25 / 11314039162.00, 2) == 14.53
     assert rules.listed_uncertified(view) == 0.0
     part = analysis.list_part(store, "GBR", "9903.94.01")

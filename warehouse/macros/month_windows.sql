@@ -66,3 +66,11 @@
         power(0.5, {{ months_back }} / {{ half_life() }}.0)
     {%- endif -%}
 {%- endmacro %}
+
+
+{#- A date some whole days after another (quota_fill_monthly: the day a quarter's room ran out). -#}
+{% macro add_days(day, days) -%}
+    {{ return(adapter.dispatch('add_days', 'tariff_history')(day, days)) }}
+{%- endmacro %}
+{% macro duckdb__add_days(day, days) -%}cast({{ day }} + to_days(cast({{ days }} as integer)) as date){%- endmacro %}
+{% macro snowflake__add_days(day, days) -%}dateadd(day, {{ days }}, {{ day }}){%- endmacro %}

@@ -194,6 +194,14 @@
                           'listed_usd': 'double', 'covered_share': 'double', 'codes_listed': 'bigint',
                           'notice_rate': 'double', 'extra_duty_usd': 'double', 'extra_points': 'double',
                           'listed_rate': 'double'}) }}
+    {{ export_dated_mart('quota_fill_monthly', 'basis, quota_heading, partner, year, month',
+                         {'as_of': 'date', 'year': 'integer', 'month': 'integer', 'quarter': 'integer',
+                          'month_start': 'date', 'days_in_month': 'integer', 'in_force': 'boolean',
+                          'vehicles': 'bigint', 'value_usd': 'double', 'year_limit': 'bigint',
+                          'quarter_limit': 'bigint', 'carried_in': 'bigint', 'quarter_room': 'bigint',
+                          'room_before': 'bigint', 'room_after': 'bigint', 'within_quota': 'bigint',
+                          'beyond_quota': 'bigint', 'before_quota': 'bigint', 'within_quota_usd': 'double',
+                          'outside_quota_usd': 'double', 'fill_date': 'date'}) }}
     {{ export_list_set_inputs() }}
 {% endmacro %}
 
@@ -222,7 +230,7 @@
 {% endmacro %}
 
 
-{#- The marts scenario_list_coverage, list_pair_overlap, list_triple_overlap, usmca_claimed_share, usmca_claimed_share_recent, vehicles_wood_off_lists and partner_measures_on_us are kept in data/history/ with the date of their inputs
+{#- The marts scenario_list_coverage, list_pair_overlap, list_triple_overlap, usmca_claimed_share, usmca_claimed_share_recent, vehicles_wood_off_lists, partner_measures_on_us and quota_fill_monthly are kept in data/history/ with the date of their inputs
     (as_of): the rows of earlier dates stay, the rows of the same date are replaced. types: the columns that are
     not text, as the CSV file is read back. fill: {column: expression} for a column added to the model since an
     earlier date was kept, so that the earlier rows say what that date's mart did (until December 2026 every

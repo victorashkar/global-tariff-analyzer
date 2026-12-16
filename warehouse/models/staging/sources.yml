@@ -63,6 +63,17 @@ sources:
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/census/quota_lines_hts10.csv', header = true, all_varchar = true)
+      - name: census_quota_monthly
+        description: >
+          data/census/quota_monthly/YYYY-MM.csv, one file per month from January 2025: the lines of
+          census_quota_lines month by month (each month its file's year to date less the file before it), with the
+          number of vehicles and the value (scripts/refresh.py census_quota_monthly). On Snowflake the files land in
+          the table raw.census_quota_monthly that infra/snowflake.tf creates, one COPY INTO per new file
+          (macros/snowflake_stage.sql, load_census_quota_months).
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/census/quota_monthly/*.csv', header = true, all_varchar = true,
+                     union_by_name = true)
       - name: code_trade
         description: data/comtrade/us_imports_hs6.csv, US imports by partner, year and 6-digit HS code (UN Comtrade).
         meta:

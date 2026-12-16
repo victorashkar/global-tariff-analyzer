@@ -30,6 +30,11 @@ locals {
   # model usmca_claims_monthly_hts10 takes in only its new months.
   census_monthly_hts10_table  = "CENSUS_MONTHLY_HTS10"
   census_monthly_hts10_format = "TARIFF_CENSUS_MONTHLY_HTS10_CSV"
+  # The table the monthly counts of the UK's cars under the quota of 9903.94.31 land in (dbt run-operation
+  # load_census_quota_months), and its file format. The dbt source census_quota_monthly reads it; the incremental
+  # model quota_vehicles_monthly takes in only its new months, and quota_fill_monthly fills the quota from them.
+  census_quota_monthly_table  = "CENSUS_QUOTA_MONTHLY"
+  census_quota_monthly_format = "TARIFF_CENSUS_QUOTA_MONTHLY_CSV"
   # The table Census's import charges by country and 10-digit line land in (dbt run-operation load_census_charges),
   # and its file format. The dbt source census_charges reads it; freight_by_code gives each partner and 6-digit code
   # its own FOB / CIF from it.
@@ -266,6 +271,72 @@ resource "snowflake_table" "census_monthly_hts10" {
   }
   column {
     name     = "DUTY_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+}
+
+# The monthly counts of the quota partner's vehicles by 10-digit line (data/census/quota_monthly/YYYY-MM.csv, put in
+# the stage under census/quota_monthly/): note 33(i)'s quota of 9903.94.31 on the United Kingdom's passenger
+# vehicles. Like CENSUS_MONTHLY it only grows: each COPY INTO adds the files it has not loaded before, so a new
+# month's file is the only one read. A format of its own, so a line with another number of fields stops this load
+# alone.
+resource "snowflake_file_format" "census_quota_monthly_csv" {
+  database                       = snowflake_database.tariff_history.name
+  schema                         = snowflake_schema.layer["RAW"].name
+  name                           = local.census_quota_monthly_format
+  format_type                    = "CSV"
+  skip_header                    = 1
+  field_optionally_enclosed_by   = "\""
+  error_on_column_count_mismatch = true
+  empty_field_as_null            = false
+  null_if                        = []
+  encoding                       = "UTF8"
+}
+
+resource "snowflake_table" "census_quota_monthly" {
+  database = snowflake_database.tariff_history.name
+  schema   = snowflake_schema.layer["RAW"].name
+  name     = local.census_quota_monthly_table
+  comment  = "US imports for consumption of a tariff-rate quota's partner by month and 10-digit line under the quota's subheadings, with the number of vehicles (Census): the UK's cars of 9903.94.31."
+
+  column {
+    name     = "HEADING"
+    type     = "VARCHAR(10)"
+    nullable = false
+  }
+  column {
+    name     = "PARTNER"
+    type     = "VARCHAR(3)"
+    nullable = false
+  }
+  column {
+    name     = "YEAR"
+    type     = "NUMBER(4,0)"
+    nullable = false
+  }
+  column {
+    name     = "MONTH"
+    type     = "NUMBER(2,0)"
+    nullable = false
+  }
+  column {
+    name     = "HTS10"
+    type     = "VARCHAR(10)"
+    nullable = false
+  }
+  column {
+    name     = "UNIT1"
+    type     = "VARCHAR(3)"
+    nullable = false
+  }
+  column {
+    name     = "VEHICLES"
+    type     = "NUMBER(12,0)"
+    nullable = false
+  }
+  column {
+    name     = "VALUE_USD"
     type     = "NUMBER(18,0)"
     nullable = false
   }
@@ -606,6 +677,17 @@ resource "snowflake_grant_privileges_to_account_role" "loader_census_monthly_hts
   depends_on = [snowflake_table.census_monthly_hts10]
 }
 
+# LOADER appends the monthly quota files the same way: INSERT and SELECT on that one table.
+resource "snowflake_grant_privileges_to_account_role" "loader_census_quota_monthly" {
+  account_role_name = snowflake_account_role.loader.name
+  privileges        = ["INSERT", "SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.census_quota_monthly_table}\""
+  }
+  depends_on = [snowflake_table.census_quota_monthly]
+}
+
 # LOADER replaces the totals: TRUNCATE to empty the one table, INSERT (what COPY INTO needs) and SELECT; no DELETE or
 # UPDATE, and no grant on any other table.
 resource "snowflake_grant_privileges_to_account_role" "loader_comtrade_totals" {
@@ -711,6 +793,16 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_census_monthl
   depends_on = [snowflake_table.census_monthly_hts10]
 }
 
+resource "snowflake_grant_privileges_to_account_role" "transformer_census_quota_monthly" {
+  account_role_name = snowflake_account_role.transformer.name
+  privileges        = ["SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.census_quota_monthly_table}\""
+  }
+  depends_on = [snowflake_table.census_quota_monthly]
+}
+
 # LOADER replaces the WTO notices' lines as it does the totals: TRUNCATE, INSERT and SELECT on that one table.
 resource "snowflake_grant_privileges_to_account_role" "loader_wto_notice_lines" {
   account_role_name = snowflake_account_role.loader.name
@@ -753,6 +845,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     loader_census    = [snowflake_account_role.loader.name, local.census_format]
     loader_hts10     = [snowflake_account_role.loader.name, local.census_hts10_format]
     loader_hts10_mon = [snowflake_account_role.loader.name, local.census_monthly_hts10_format]
+    loader_quota_mon = [snowflake_account_role.loader.name, local.census_quota_monthly_format]
     loader_charges   = [snowflake_account_role.loader.name, local.census_charges_format]
     loader_totals    = [snowflake_account_role.loader.name, local.comtrade_totals_format]
     loader_wto       = [snowflake_account_role.loader.name, local.wto_notice_lines_format]
@@ -768,6 +861,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
   }
   depends_on = [snowflake_file_format.csv, snowflake_file_format.json, snowflake_file_format.census_csv,
     snowflake_file_format.census_hts10_csv, snowflake_file_format.census_monthly_hts10_csv,
+    snowflake_file_format.census_quota_monthly_csv,
     snowflake_file_format.census_charges_csv,
   snowflake_file_format.comtrade_totals_csv, snowflake_file_format.wto_notice_lines_csv]
 }

@@ -387,8 +387,9 @@ table scenario_list_coverage
 		summarizeBy: none
 		sourceColumn: quota_points
 
-	/// The share of the partner's quota goods within the quota: the annual limit over the vehicles Census counts,
-	/// at most 1 (100,000 / 111,723 = 0.895070845 for the UK's cars of 2025).
+	/// The share of the partner's quota goods within the quota: the dollars of the cars that fit when the quota is
+	/// filled month by month (25,000 a quarter, 100,000 a year) over the year's dollars, at most 1 (0.817543738 for
+	/// the UK's cars of 2025).
 	column quota_fill
 		dataType: double
 		summarizeBy: none

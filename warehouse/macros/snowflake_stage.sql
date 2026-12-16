@@ -16,6 +16,7 @@
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months --target snowflake  new months only
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_hts10 --target snowflake   a new year's 10-digit file
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months_hts10 --target snowflake  new months by 10-digit number
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_quota_months --target snowflake  new months of the UK's cars
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_charges --target snowflake  a new year's charges by line
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_comtrade_totals --target snowflake  Comtrade's totals, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_wto_notice_lines --target snowflake  the WTO notices' lines, replaced
@@ -33,7 +34,8 @@
         {'table': 'manifest', 'path': 'manifest.json', 'format': 'json',
          'columns': {'hts': 'variant', 'fedreg': 'variant', 'chapters': 'variant', 'wits': 'variant',
                      'wits_bound': 'variant', 'lists': 'variant', 'comtrade': 'variant', 'census': 'variant',
-                     'census_hts10': 'variant', 'wto_notifications': 'variant', 'us_exports': 'variant'}},
+                     'census_hts10': 'variant', 'wto_notifications': 'variant', 'us_exports': 'variant',
+                     'census_quota_monthly': 'variant'}},
         {'table': 'chapter99', 'path': 'hts/chapter99.json', 'format': 'json',
          'columns': {'release': 'variant', 'headings': 'variant'}},
         {'table': 'programs', 'path': 'programs.json', 'format': 'json',
@@ -148,6 +150,36 @@
     {%- endif -%}
     {%- set result = run_query(snowflake_census_hts10_monthly_load()) -%}
     {{ log('loaded ' ~ (result.rows | length) ~ ' new monthly Census 10-digit files into raw.census_monthly_hts10', info=true) }}
+{% endmacro %}
+
+
+{#- The monthly counts of a tariff-rate quota's vehicles by 10-digit line (data/census/quota_monthly/YYYY-MM.csv: the
+    UK's cars under 9903.94.31) land in the table raw.census_quota_monthly, which infra/snowflake.tf creates with
+    typed columns and its own file format, and which only grows as raw.census_monthly does: one COPY INTO reads the
+    folder census/quota_monthly/ of the stage, and Snowflake skips the files the table has loaded, so only a new
+    month's file is read. Its columns, in the order of the files' header (tests/test_snowflake_target.py checks them
+    against the files and infra/snowflake.tf). -#}
+{% macro snowflake_census_quota_monthly_columns() %}
+    {{ return(['heading', 'partner', 'year', 'month', 'hts10', 'unit1', 'vehicles', 'value_usd']) }}
+{% endmacro %}
+
+
+{% macro snowflake_census_quota_monthly_load() %}
+    {{ return('copy into ' ~ target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.census_quota_monthly ('
+              ~ snowflake_census_quota_monthly_columns() | join(', ') ~ ') from '
+              ~ snowflake_stage_path('census/quota_monthly/')
+              ~ " file_format = (format_name = '" ~ snowflake_file_format('census_quota_monthly_csv') ~ "')"
+              ~ " pattern = '.*[0-9]{4}-[0-9]{2}[.]csv' on_error = abort_statement") }}
+{% endmacro %}
+
+
+{#- Run by LOADER after `put file://data/census/quota_monthly/*.csv @raw.tariff_files/census/quota_monthly/`. -#}
+{% macro load_census_quota_months() %}
+    {%- if target.type != 'snowflake' -%}
+        {{ exceptions.raise_compiler_error('load_census_quota_months is for the snowflake target; DuckDB reads data/ in place') }}
+    {%- endif -%}
+    {%- set result = run_query(snowflake_census_quota_monthly_load()) -%}
+    {{ log('loaded ' ~ (result.rows | length) ~ ' new monthly quota files into raw.census_quota_monthly', info=true) }}
 {% endmacro %}
 
 
@@ -347,6 +379,7 @@
     {{ print(snowflake_census_load() ~ ';') }}
     {{ print(snowflake_census_hts10_load() ~ ';') }}
     {{ print(snowflake_census_hts10_monthly_load() ~ ';') }}
+    {{ print(snowflake_census_quota_monthly_load() ~ ';') }}
     {{ print(snowflake_census_charges_load() ~ ';') }}
     {%- for sql in snowflake_comtrade_totals_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_wto_notice_lines_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}

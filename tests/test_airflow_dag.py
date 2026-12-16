@@ -63,7 +63,9 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     # The Census 10-digit lines of chapters 44, 87 and 94 come in on their own branch, before the history.
     assert dag.get_task("census_hts10").upstream_task_ids == set()
     assert dag.get_task("history").upstream_task_ids == {"manifest", "census_hts10", "census_claims",
-                                                         "census_charges", "wto_notifications"}
+                                                         "census_charges", "census_quota", "wto_notifications"}
+    assert dag.get_task("census_quota").upstream_task_ids == set()
+    assert dag.get_task("census_quota").pool != "comtrade" and dag.get_task("census_quota").priority_weight == 0
     # Census's import charges by 10-digit line too, outside the Comtrade pool: the history, then the Spark jobs
     # (freight_by_code among them) and the report all come after it.
     assert dag.get_task("census_charges").upstream_task_ids == set()
@@ -116,6 +118,23 @@ def test_the_census_claims_task_fetches_both_monthly_files_then_builds_the_claim
     monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 7)
     assert dag.get_task("census_claims").python_callable() == {"months": 2, "built": 7}
     assert done == ["census", "census_monthly_hts10", "+usmca_claimed_share +usmca_claimed_share_recent"]
+
+
+def test_the_census_quota_task_reads_the_new_months_then_builds_the_quota_fill(monkeypatch):
+    """census_quota runs the monthly quota step (the UK's cars under 9903.94.31), then a dbt build of int_list_quotas
+    with everything upstream (the incremental model quota_vehicles_monthly, the mart quota_fill_monthly and the tests
+    that hold the months to the year and the quarters to their room); both are replaced by recorders here, as the
+    build is tested in test_quota_fill.py."""
+    import refresh
+    import warehouse
+    monkeypatch.delenv("TRADE_DATA_DIR", raising=False)
+    dag = load()
+    done = []
+    monkeypatch.setattr(refresh, "refresh_census_quota_monthly",
+                        lambda: done.append("census_quota_monthly") or ["a.csv"] * 22)
+    monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 5)
+    assert dag.get_task("census_quota").python_callable() == {"months": 22, "built": 5}
+    assert done == ["census_quota_monthly", "+int_list_quotas"]
 
 
 def test_the_census_charges_task_reads_the_charges_then_builds_freight_by_code(monkeypatch):
