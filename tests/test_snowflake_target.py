@@ -288,6 +288,26 @@ def test_the_census_10_digit_file_is_appended_by_one_copy_into_with_the_columns_
                         r"value_usd varchar\)", s) for s in statements)
 
 
+def test_the_census_charges_file_is_appended_by_one_copy_into_with_the_columns_of_its_header(
+        capsys, tmp_path, monkeypatch):
+    """RAW.CENSUS_CHARGES is infra/'s typed table: never re-created, appended from the one file by its own format."""
+    statements = show_load(capsys, tmp_path, monkeypatch)
+    copy = next(s for s in statements if s.startswith("copy into ") and ".raw.census_charges (" in s)
+    with (DATA / "census" / "charges_hts10.csv").open() as handle:
+        header = next(csv.reader(handle))
+    assert re.search(r"census_charges \(([^)]*)\)", copy).group(1).split(", ") == header
+    assert "from @raw.tariff_files/census/ " in copy and ".raw.tariff_census_charges_csv'" in copy
+    assert "pattern = '.*charges_hts10[.]csv'" in copy
+    assert not any(re.match(r"create or replace table \w+\.raw\.census_charges\b", s) for s in statements)
+
+
+def test_the_freight_models_read_the_raw_charges_table_on_snowflake(compiled):
+    staged = (compiled / "models" / "staging" / "stg_census_charges.sql").read_text()
+    assert re.search(r"from dummy\.raw\.census_charges\b", staged)
+    mart = (compiled / "models" / "marts" / "freight_by_code.sql").read_text()
+    assert "int_census_charges_hs6" in mart and "int_valuation_basis" in mart
+
+
 def test_the_comtrade_totals_are_emptied_and_copied_in_again_with_the_columns_of_their_header(
         capsys, tmp_path, monkeypatch):
     """RAW.COMTRADE_TOTALS is infra/'s typed table: never re-created, emptied and refilled from the one file."""

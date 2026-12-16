@@ -1,11 +1,12 @@
 """The four files the dbt mart comtrade_imf_reconciliation reads, written with their headers only, for the
 hand-made refreshes of the warehouse tests: with no IMF figure and no codes the mart is built empty. Also a
 monthly Census file by 10-digit number with its header only (the source census_monthly_hts10 reads a folder of
-them): with no line, every month is read by 6-digit code (int_usmca_claims_parts). And the three files of the WTO
+them): with no line, every month is read by 6-digit code (int_usmca_claims_parts). Census's charges by 10-digit
+line with their header only: with no codes the mart freight_by_code is built empty. And the three files of the WTO
 notices against US goods with their headers only: with no notice the mart partner_measures_on_us is built empty."""
 
 from tariffatlas import wto_refresh
-from tariffatlas.sources import wto
+from tariffatlas.sources import census, wto
 
 
 def write_empty(folder):
@@ -18,6 +19,8 @@ def write_empty(folder):
     (folder / "census" / "country_totals.csv").write_text(
         "partner,year,general_customs_usd,general_charges_usd,general_cif_usd,consumption_customs_usd,"
         "consumption_charges_usd,consumption_cif_usd,chapter98_cif_usd,chapter99_cif_usd\n")
+    if not (folder / "census" / census.CHARGES_FILE).exists():
+        (folder / "census" / census.CHARGES_FILE).write_text(",".join(census.CHARGES_FIELDNAMES) + "\n")
     (folder / "hts").mkdir(parents=True, exist_ok=True)
     if not (folder / "hts" / "quotas.csv").exists():
         (folder / "hts" / "quotas.csv").write_text(

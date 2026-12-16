@@ -557,3 +557,50 @@ def definitions(text):
             raise CensusError("the guide no longer has the passage %r" % first)
         out[name] = text[start:end + len(last)]
     return out
+
+
+# -- Import charges by country and 10-digit line, for freight by code ---------------------------------------------
+#
+# Every line of IMP_DETL.TXT gives, for general imports, the customs value (gen_val_yr), the import charges
+# (gen_cha_yr: "the aggregate cost of all freight, insurance, and other charges (excluding U.S. import duties)
+# incurred in bringing the merchandise from alongside the carrier at the port of exportation ... and placing it
+# alongside the carrier at the first port of entry in the United States", the guide's definition) and the CIF value
+# (gen_cif_yr, the two added). UN Comtrade's figures for US imports are these general imports at CIF, so one line's
+# customs value over its CIF value is the FOB / CIF of that good from that country. `charge_lines` adds each
+# country's lines up over districts, programs and rate provisions to one row per 10-digit number, chapters 98 and 99
+# included, so a country's lines add up to its total in IMP_CTY.TXT (country_totals.csv's general_charges_usd).
+# The years stored are those of TOTALS_YEARS, each the December file's year to date: 2023, the year of the trade by
+# code, and 2025.
+CHARGES_YEARS = TOTALS_YEARS
+CHARGES_FILE = "charges_hts10.csv"
+CHARGES_FIELDNAMES = ["partner", "year", "hts10", "customs_usd", "charges_usd", "cif_usd"]
+
+
+def charge_lines(lines, countries, year, month=12):
+    """[row of CHARGES_FIELDNAMES]: the year-to-date general imports of every 10-digit line from each country of
+    `countries` ({Census code: iso3}) at customs value, import charges and CIF value, added up over districts,
+    programs and rate provisions; two Census countries of one ISO code (Gaza and the West Bank) are added up. A line
+    of another year or month, a short line, or a number not of 10 digits raises CensusError. A row whose three
+    values are 0 is dropped. Sorted by partner and number."""
+    sums = {}
+    for number, line in enumerate(lines, 1):
+        if not line.strip():
+            continue
+        iso3 = countries.get(field(line, "cty_code"))
+        if iso3 is None:
+            continue
+        if len(line) < DETAIL_GENERAL["gen_cif_yr"][1]:
+            raise CensusError("line %d of %s has %d characters, fewer than the layout" % (number, DETAIL, len(line)))
+        if (int(field(line, "year")), int(field(line, "month"))) != (year, month):
+            raise CensusError("line %d is of %s-%s, not %d-%02d" % (number, field(line, "year"), field(line, "month"),
+                                                                    year, month))
+        code = field(line, "commodity")
+        if len(code) != 10 or not code.isdigit():
+            raise CensusError("line %d has number %r, not 10 digits" % (number, code))
+        row = sums.setdefault((iso3, code), [0, 0, 0])
+        row[0] += int(_cut(line, DETAIL_GENERAL, "gen_val_yr"))
+        row[1] += int(_cut(line, DETAIL_GENERAL, "gen_cha_yr"))
+        row[2] += int(_cut(line, DETAIL_GENERAL, "gen_cif_yr"))
+    return [{"partner": iso3, "year": year, "hts10": code, "customs_usd": customs, "charges_usd": charges,
+             "cif_usd": cif}
+            for (iso3, code), (customs, charges, cif) in sorted(sums.items()) if customs or charges or cif]

@@ -1,5 +1,5 @@
 # The Databricks job of resources/trade_by_code_job.yml, for a team that keeps its jobs in Terraform rather than
-# deploying the asset bundle: the same five tasks with the same dependencies on one job cluster, each a file of
+# deploying the asset bundle: the same six tasks with the same dependencies on one job cluster, each a file of
 # spark/jobs/ with --base on a Unity Catalog volume. Use one of the two, not both, or the workspace has two jobs.
 #
 # The bundle uploads the repository; here the job checks out git_url at git_branch instead, so the tasks import
@@ -42,11 +42,27 @@ resource "databricks_job" "trade_by_code" {
     }
   }
 
+  # Each partner's and 6-digit code's own FOB / CIF from Census's import charges by 10-digit line, the partner's
+  # ratio where Census has no line (it also reads census/charges_hts10.csv and comtrade/totals.csv under the base
+  # path). The ordinary rates and the AVEs read what it writes, so they wait for it.
+  task {
+    task_key        = "freight_by_code"
+    job_cluster_key = "spark"
+    depends_on {
+      task_key = "covered_shares"
+    }
+    spark_python_task {
+      source      = "GIT"
+      python_file = "spark/jobs/freight_by_code.py"
+      parameters  = ["--base", var.databricks_base_path, "--partners", "{{job.parameters.partners}}"]
+    }
+  }
+
   task {
     task_key        = "ordinary_rates"
     job_cluster_key = "spark"
     depends_on {
-      task_key = "covered_shares"
+      task_key = "freight_by_code"
     }
     spark_python_task {
       source      = "GIT"
@@ -85,7 +101,7 @@ resource "databricks_job" "trade_by_code" {
 
   # Every set of live product lists that name a good in common, split into its exclusive parts. It reads the files
   # the dbt build writes to list_sets/ under the base path and the trade by code, nothing the other tasks write, so it
-  # waits for covered_shares alone and runs beside the other three.
+  # waits for covered_shares alone and runs beside the other four.
   task {
     task_key        = "list_sets"
     job_cluster_key = "spark"

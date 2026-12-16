@@ -31,6 +31,9 @@
     python scripts/refresh.py census_totals each country's 2023 and 2025 imports on every basis Census publishes
                                            (general and for consumption; customs value, charges, CIF) and the
                                            general imports CIF of HTS chapters 98 and 99, from the December files
+    python scripts/refresh.py census_charges every country's 2023 and 2025 general imports by 10-digit line at customs
+                                           value, import charges (freight and insurance to the US port) and CIF,
+                                           from the December files (same cache), for freight by code
     python scripts/refresh.py trade_notes  what the IMF says about its US series (valuation, overlap, derivation)
                                            and Census's definitions of what its totals count (data/imf/notes.json)
     python scripts/refresh.py adcvd        Commerce's AD/CVD orders in force and the HTS codes of their scopes
@@ -648,6 +651,32 @@ def refresh_census_totals(cache=None, data=None):
     return rows
 
 
+def refresh_census_charges(cache=None, data=None):
+    """Every country's US general imports in 2023 and 2025 (the December files' year to date) by 10-digit line at
+    customs value, import charges and CIF value (census.charge_lines): what the dbt models stg_census_charges and
+    int_census_charges_hs6 and the Spark job freight_by_code read to give each partner and 6-digit code its own
+    FOB / CIF. On Snowflake the file is appended to RAW.CENSUS_CHARGES by one COPY INTO (dbt run-operation
+    load_census_charges)."""
+    cache, data = Path(cache or CACHE / "census"), Path(data or DATA)
+    rows, files = [], []
+    for year in census.CHARGES_YEARS:
+        archive = census.fetch(year, 12, cache)
+        countries_by_code = census.totals_countries(census.zipped_lines(archive, census.COUNTRIES),
+                                                    census_countries(archive))
+        found = census.charge_lines(census.detail_lines(archive), countries_by_code, year)
+        print("  census_charges: %d, %d lines" % (year, len(found)), flush=True)
+        rows += found
+        files.append(census.monthly_url(year, 12))
+    write_csv(data / "census" / census.CHARGES_FILE, rows, census.CHARGES_FIELDNAMES)
+    record("census_charges", source="US Census Bureau, U.S. Imports of Merchandise (IMDB), general imports by "
+                                    "country and 10-digit HTS number at customs value, import charges and CIF value "
+                                    "(IMP_DETL.TXT)",
+           url=census.PAGE, files=["data/census/" + census.CHARGES_FILE], records=len(rows),
+           years=list(census.CHARGES_YEARS), monthly_files=files, layout=census.LAYOUT,
+           countries=len({r["partner"] for r in rows}), licence="US government work")
+    return rows
+
+
 def refresh_trade_notes():
     """What the IMF publishes about its US import series (the attributes of the data message and the codelists that
     explain them) and Census's definitions of what its totals count, in data/imf/notes.json."""
@@ -953,7 +982,8 @@ STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "census_units": refresh_census_units,
          "census_hts10": refresh_census_hts10, "census_quota": refresh_census_quota,
          "census_monthly_hts10": refresh_census_monthly_hts10, "comtrade_totals": refresh_comtrade_totals,
-         "census_totals": refresh_census_totals, "trade_notes": refresh_trade_notes, "adcvd": refresh_adcvd,
+         "census_totals": refresh_census_totals,
+         "census_charges": refresh_census_charges, "trade_notes": refresh_trade_notes, "adcvd": refresh_adcvd,
          "rates": refresh_deposit_rates, "usmca": refresh_usmca, "usmca_texts": refresh_usmca_texts,
          "usmca_appendix": refresh_usmca_appendix, "fta_origin": refresh_fta_origin, "hts_changes": refresh_hts_changes,
          "wto_notifications": refresh_wto_notifications,

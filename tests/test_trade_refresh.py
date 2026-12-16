@@ -378,4 +378,4 @@ def test_the_gap_arithmetic_of_australia_from_the_stored_files_by_hand():
     assert (report["share_cif"], report["chapter99_usd"], report["chapter99_share_of_gap"],
             report["share_with_chapter99_cif"], report["flagged_cif"]) == ("0.8813", "1251791368", "0.6610", "0.9598", "no")
     # At FOB Australia is flagged (tests/test_valuation_basis.py works it through).
-    assert (report["share_with_chapter99_fob"], report["flagged"]) == ("0.9327", "yes")
+    assert (report["share_with_chapter99_fob"], report["flagged"]) == ("0.9321", "yes")

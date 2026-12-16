@@ -134,8 +134,9 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    has built the dbt mart `comtrade_imf_reconciliation` (seven bridges in whole dollars from each partner's IMF figure
    to its Comtrade codes, from Comtrade's totals at CIF and FOB, Census's totals by country and its chapter 98 and 99
    lines, and the seed `partner_areas`), whose largest bridge is the reason the report gives a flagged partner, and
-   the model `int_valuation_basis` (each partner's FOB / CIF from Comtrade's totals). The report scales the codes
-   by that ratio, so the flag compares customs value with customs value (`flagged`), and keeps the flag at CIF
+   the model `int_valuation_basis` (each partner's FOB / CIF from Comtrade's totals). The report scales each code
+   by its own ratio from `freight_by_code` (Census's charges by 10-digit line; the partner's ratio only where Census
+   has no line, and for chapter 99), so the flag compares customs value with customs value (`flagged`), and keeps the flag at CIF
    beside it (`flagged_cif`); the reason at FOB is the largest bridge once valuation is taken out.
    `airflow/dags/refresh_markets.py` runs the markets refresh as a DAG of its own: `fetch` (the French factors and
    the 12- and 49-industry files, retried, in a one-slot pool `french`), `events`, the four placebo designs as

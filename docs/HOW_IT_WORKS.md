@@ -2050,25 +2050,28 @@ For the world the same figures give FOB / CIF = 0.9721 and freight 2.9% of FOB. 
 `scripts/warehouse.py` writes it to `data/comtrade/valuation_basis.csv`.
 
 **The coverage report at FOB.** Every Comtrade code is CIF and the IMF figure is customs value, so the old 5% test
-set a price with freight against a price without. The report now multiplies each partner's codes and chapter 99 by
-its `fob_to_cif` before dividing by the IMF figure (`comtrade_fob_usd`, `chapter99_fob_usd`, `share_fob`,
-`share_with_chapter99_fob`), and `flagged` is set on that. The CIF columns stay beside it (`share_cif`,
+set a price with freight against a price without. The report first multiplied each partner's codes and chapter 99
+by its `fob_to_cif` before dividing by the IMF figure (`comtrade_fob_usd`, `chapter99_fob_usd`, `share_fob`,
+`share_with_chapter99_fob`), and `flagged` is set on that; since freight by code (the next part) each code is
+multiplied by its own ratio and only chapter 99 by the partner's. The CIF columns stay beside it (`share_cif`,
 `share_with_chapter99_cif`, `flagged_cif`, `reason_cif`), so a reader sees both. At CIF 57 partners are flagged, 56
-of them for freight; at FOB three are:
+of them for freight; at FOB on one ratio per partner three were, and with each code at its own ratio five are:
 
-| Partner | At CIF, with chapter 99 | At FOB, with chapter 99 | Reason at FOB |
-|---|---|---|---|
-| Serbia | 118.96% | 114.04% | partner attribution: Kosovo, $102,535,262 |
-| Australia | 95.98% | 93.27% | revision vintage: -$1,074,137,022 |
-| Samoa | 96.81% | 92.15% | revision vintage: -$524,717 |
+| Partner | At CIF, with chapter 99 | At FOB, one ratio per partner | At FOB, each code its own | Reason at FOB |
+|---|---|---|---|---|
+| Serbia | 118.96% | 114.04% | 112.94% | partner attribution: Kosovo, $102,535,262 |
+| Australia | 95.98% | 93.27% | 93.21% | revision vintage: -$1,074,137,022 |
+| Samoa | 96.81% | 92.15% | 92.13% | revision vintage: -$524,717 |
+| Solomon Islands | 104.62% | 95.16% | 94.60% | revision vintage: -$55,484 |
+| Palau | 108.65% | 95.67% | 94.82% | revision vintage: -$21,678 |
 
 The reason at FOB is the largest of the mart's bridges 1, 2 and 7 (partner attribution, revision vintage,
 unexplained remainder), since the valuation bridge is what the scaling took out (`is_reason_fob` in
 `comtrade_imf_reconciliation`).
 
-**Australia by hand.** Its codes are $14,061,321,262 and its chapter 99 $1,251,791,368: together $15,313,112,630,
-which is Comtrade's CIF total exactly. FOB / CIF is 14,881,013,075 / 15,313,112,630 = 0.97178, so at FOB they are
-$14,881,013,075, Comtrade's FOB total. The IMF has $15,955,150,097, so the share is 14,881,013,075 /
+**Australia by hand** (on one ratio per partner, the first step). Its codes are $14,061,321,262 and its chapter 99
+$1,251,791,368: together $15,313,112,630, which is Comtrade's CIF total exactly. FOB / CIF is 14,881,013,075 /
+15,313,112,630 = 0.97178, so at FOB they are $14,881,013,075, Comtrade's FOB total. The IMF has $15,955,150,097, so the share is 14,881,013,075 /
 15,955,150,097 = 0.9327: 6.73% short, flagged. The gap is 14,881,013,075 - 15,955,150,097 = -$1,074,137,022, which
 is the revision vintage: Comtrade's copy of the US customs value is lower than the IMF's. At CIF, $432,099,555 of
 freight filled most of that hole, so the old report did not flag it.
@@ -2077,8 +2080,9 @@ freight filled most of that hole, so the old report did not flag it.
 $6,163,422; the IMF has $6,688,139, so 6,163,422 / 6,688,139 = 0.9215, 7.85% short, and the gap is again the
 revision vintage, -$524,717.
 
-**Fiji, no longer flagged.** At FOB its codes and chapter 99 are (356,540,077 + 2,238,554) x 0.7227 = $259,299,981,
-0.08% below the IMF's $259,519,979. The note says "flagged at CIF only" and gives the $99,478,650 of freight.
+**Fiji, no longer flagged.** At FOB on its one ratio its codes and chapter 99 are (356,540,077 + 2,238,554) x 0.7227
+= $259,299,981, 0.08% below the IMF's $259,519,979 (with each code at its own ratio, $257,049,390 + $1,617,870 =
+$258,667,260, 0.33% below). The note says "flagged at CIF only" and gives the $99,478,650 of freight.
 
 **The AVEs at FOB.** An ad valorem equivalent divides a duty per unit by a price per unit. US duty is charged on the
 customs value, so the price must be the customs value too. Comtrade's unit values are CIF, which made every AVE by
@@ -2093,17 +2097,85 @@ at CIF, and the AVE was 0.0026 / 0.933306 x 100 = 0.2786%. At FOB the liter cost
 the AVE is 0.0026 / 0.674528 x 100 = **0.3855%**. 0.3855 / 0.2786 = 1.384: the duty was understated by exactly
 Fiji's 38.4% freight share. Only the part per unit moves; a percentage part of a compound rate is already a share of
 the customs value. `unit_values.csv` keeps `unit_value_cif_usd` and `ave_cif` beside the FOB columns, and
-`ordinary_rates.csv` gives each partner's `fob_to_cif` on every row, so the basis is never hidden. Over the 27,370
-lines with an AVE ($80.3 billion of trade), the trade-weighted AVE goes from 4.82% at CIF to 4.90% at FOB; the
-largest change is a Fijian food preparation of 1901.90.36 at $1.128/kg, from 111.4% to 154.2%.
+`ordinary_rates.csv` gives the ratio on every row, so the basis is never hidden. Over the 27,370 lines with an AVE
+($80.3 billion of trade), the trade-weighted AVE went from 4.82% at CIF to 4.90% at FOB on one ratio per partner;
+the largest change was a Fijian food preparation of 1901.90.36 at $1.128/kg, from 111.4% to 154.2%. (Both figures
+are before freight by code, below: Fiji's mineral water is now 0.3038% and the trade-weighted AVE 4.94%.)
 
 The 8-digit AVEs of `unit_values_hts8.py` need no change: Census's values are its customs value (imports for
 consumption), so its unit values are already at FOB. The 6-digit AVE that file shows for comparison (`ave_hs6`) is
 now at FOB too, so the two levels compare like for like.
 
-What this leaves out: one ratio per partner. Freight per dollar is higher on heavy, cheap goods than on light, dear
+What this left out: one ratio per partner. Freight per dollar is higher on heavy, cheap goods than on light, dear
 ones, so a partner's ratio understates the scaling for water and overstates it for chips. Comtrade gives FOB only
-for its totals, not by code, so no stored figure would make the ratio code by code.
+for its totals, not by code; the next part takes the ratio code by code from Census instead.
+
+### Freight by code: why water and sugar from one country carry different freight
+
+A ship or a truck charges by the ton and by the cubic meter, not by the price of what it carries. A container of
+bottled water and a container of computer chips cost about the same to move from Suva to Los Angeles, but the chips
+are worth a thousand times more. So per dollar of goods, freight is large on heavy, cheap goods (water, gravel,
+furniture, cement) and small on light, dear ones (chips, watches, medicines). One country's ratio over all its goods
+is an average of the two, and it is wrong for both.
+
+**What Census publishes.** For every 10-digit line and every country, the monthly import file gives three values of
+general imports: the customs value, the **import charges** ("freight, insurance, and other charges (excluding U.S.
+import duties)" from the foreign port to the first US port) and the CIF value, which is the two added. The December
+file's year to date is the year. `scripts/refresh.py census_charges` reads the December 2023 and 2025 files
+(`data/census/charges_hts10.csv`, 688,078 lines). For each code the FOB / CIF is
+
+    fob_to_cif of a code = customs value of its lines / CIF value of its lines      (from that country, that year)
+
+**Fiji by hand** (2023; `tests/test_freight_by_code.py` works these from the stored lines):
+
+| Code | Goods | Customs value | Charges | CIF | Freight as a share of customs value | FOB / CIF |
+|---|---|---|---|---|---|---|
+| 2201.10 | mineral waters | $55,254 | $5,004 | $60,258 | 9.1% | 0.9170 |
+| 2201.90 | other waters (Fiji Water) | $149,821,259 | $87,748,964 | $237,570,223 | 58.6% | 0.6306 |
+| 1701.14 | raw cane sugar | $9,707,358 | $196,074 | $9,903,432 | 2.0% | 0.9802 |
+| all goods | (Comtrade's totals) | $259,299,981 | $99,478,650 | $358,778,631 | 38.4% | 0.7227 |
+
+The bottled water carries more than half its own price in freight; the raw sugar, shipped in bulk, 2%. The small
+mineral-water line came in at 9.1% (most of its value through one port, the rest by air at $2 of charges each). One
+ratio for Fiji gave each of them 38.4%.
+
+**Where Census has no line.** The dbt mart `freight_by_code` (and the Spark job `freight_by_code.py`, which writes
+`data/comtrade/freight_by_code.csv`) gives each partner and 6-digit code in Comtrade's trade its own ratio when
+Census has a line of that code from that partner in the same year (`basis` = census), and otherwise the partner's
+ratio over all goods from `int_valuation_basis` (`basis` = partner), with the reason. 153,683 of 154,337 codes have
+their own; 654 ($883,800,807 of $3.04 trillion) take the partner's, because Census has no line of the code from the
+partner in 2023 (Census and Comtrade differ in small lines and in revisions). dbt tests hold each country's codes to
+its Census total within a dollar (they match to the dollar for all 436 country-years), check that CIF is customs
+value plus charges on every line, and that every ratio is between 0 and 1.
+
+**What it does to an AVE.** The AVE divides a duty per unit by the customs value of one unit, so a larger freight
+share means a smaller customs value and a larger AVE:
+
+    unit value at FOB = Comtrade's trade / quantity x the code's FOB / CIF
+    AVE               = duty per unit / unit value at FOB x 100 + the percentage part
+
+Fiji's mineral water, 2201.10.00 at 0.26 cents a liter, $0.933306 a liter at CIF:
+
+    on Fiji's one ratio      0.933306 x 0.722730 = $0.674528 a liter     AVE 0.0026 / 0.674528 x 100 = 0.3855%
+    on its own line          0.933306 x 0.916957 = $0.855802 a liter     AVE 0.0026 / 0.855802 x 100 = 0.3038%
+    at CIF (no scaling)                                                   AVE 0.0026 / 0.933306 x 100 = 0.2786%
+
+Its own freight adds 0.0252 points to the CIF figure, where Fiji's one ratio added 0.1069: 0.0816 points too many. Fiji's raw
+cane sugar (1701.14.50, 33.87 cents a kilogram, $0.719752 a kilogram at CIF) moves the most of any line by
+percentage points: 65.11% on the one ratio, **48.01%** on its own (47.06% at CIF). The other way, Panama's leaf
+tobacco (2401.20.05, $5.48 a kilogram) came in with 44.0% freight against Panama's 5.0%, and its AVE goes from
+609.8% to 835.9%. Over all 27,370 AVEs, 14,436 go up and 6,488 down by more than half a hundredth of a point; the
+trade-weighted AVE goes from 4.90% on one ratio per partner to **4.94%**. Spark and SQLite (`unit_values.sql` reads
+the same charges, added up by code, in the table `census_charge`) agree within 0.01 points on every AVE.
+
+`ordinary_rates.csv`'s `fob_to_cif` is now each group's codes at FOB over the same at CIF (Fiji's Food Products
+0.7044, its Animal group 0.6985), and the coverage report multiplies each code by its own ratio and chapter 99 by
+the partner's (`codes_fob_to_cif` beside `fob_to_cif`). The averages of ordinary rates stay on Comtrade's CIF trade.
+
+What is still left out: the charges are Census's figures as Census keeps them today, while Comtrade's copy may be
+an older vintage (the Solomon Islands and Palau are flagged because their codes' ratios sit a little below their
+ratios over all goods, and what is left is that vintage); and a code's ratio is the average over its 10-digit lines,
+so within one code dear and cheap lines still share one ratio.
 
 ### Own goods against all origins: why the two averages differ
 
@@ -2571,7 +2643,8 @@ percentage of the price. The standard way, used by the WTO and the World Bank's 
     unit value  = trade / quantity x FOB / CIF   (dollars per kilogram, per item, per dozen or per liter)
     AVE         = duty per unit / unit value x 100  +  the percentage part of a compound rate
 
-(FOB / CIF puts Comtrade's CIF price on the customs value duty is charged on; see "Like for like" in section 13.)
+(FOB / CIF puts Comtrade's CIF price on the customs value duty is charged on, code by code; see "Like for like" and
+"Freight by code" in section 13.)
 
 The quantity comes from UN Comtrade, which gives with each 6-digit code its **net weight** in kilograms and a
 **quantity** in one unit, named by a code (5 = items, 7 = liters, 8 = kilograms, 11 = dozens). The reader keeps both
@@ -2584,7 +2657,8 @@ The quantity comes from UN Comtrade, which gives with each 6-digit code its **ne
    weight for kg; Comtrade's quantity for items and liters only when its unit code is items or liters; for dozens,
    dozens, or items divided by 12. A rate per item on a code Comtrade counts in kilograms gets **no AVE**: turning
    kilograms into items would need a weight per item, which would be a guess.
-3. Unit value and AVE as above, with the unit value scaled from CIF to FOB by the partner's FOB / CIF.
+3. Unit value and AVE as above, with the unit value scaled from CIF to FOB by the code's own FOB / CIF from
+   Census's import charges (the partner's where Census has no line; "Freight by code" in section 13).
 
 Anything it cannot convert stays apart, with its reason, in `data/comtrade/unit_values.csv` and on the country page:
 a rate in another form (per kilogram of sugar or metal content, per pair, per barrel, per proof liter, a watch's
@@ -2594,10 +2668,12 @@ case and battery rated separately) or a code counted in another unit.
 Subheading 0403.20.50, yogurt over the quota, has the ordinary rate **$1.035/kg + 17%**. Comtrade gives code 0403.20:
 $62,388,453 for 4,765,209 kg.
 
-- Unit value at CIF: 62,388,453 / 4,765,209 = $13.0925 a kilogram. Canada's FOB / CIF is 419,506,270,922 /
-  429,604,898,391 = 0.976493, so at FOB: 13.0925 x 0.976493 = **$12.7847 a kilogram**.
-- Specific part: 1.035 / 12.7847 x 100 = **8.096%** (7.905% at CIF).
-- AVE: 8.096 + 17 = **25.096%** (24.905% at CIF).
+- Unit value at CIF: 62,388,453 / 4,765,209 = $13.0925 a kilogram. Census's lines of 0403.20 from Canada carry
+  $260,166 of charges on $62,128,287 of customs value, so the code's FOB / CIF is 62,128,287 / 62,388,453 =
+  0.995830 (it crosses the border by truck; Canada's over all goods is 0.976493), and at FOB: 13.0925 x 0.995830 =
+  **$13.0379 a kilogram**.
+- Specific part: 1.035 / 13.0379 x 100 = **7.938%** (7.905% at CIF, 8.096% on Canada's one ratio).
+- AVE: 7.938 + 17 = **24.938%** (24.905% at CIF, 25.096% on Canada's one ratio).
 - Code 0403.20 has four subheadings (in-quota at 20%, two at 20% and 17%, and this one), so its $62.4 million is
   split $15,597,113.25 each, and the $13.09 is the price of all yogurt from Canada, in and over the quota. The line is
   marked **spread**: a 6-digit unit value used for an 8-digit line. If over-quota yogurt is dearer than the average,
@@ -4108,3 +4184,7 @@ Terraform against mocked providers; it has never run on a Snowflake account.
 - *Why multiply a unit value by FOB / CIF before taking an AVE?* Duty is a percentage of the customs value, so the
   duty per unit must be divided by the customs value per unit. Divided by the CIF price, an AVE is low by the
   freight share: 38.4% for Fiji, 2.9% for the world.
+- *Why not one freight ratio per country?* Freight is charged by weight and volume, not by price, so Fiji's bottled
+  water came in carrying 58.6% of its price in freight and its raw sugar 2.0%. One ratio of 38.4% made the sugar's
+  AVE 65.11% instead of 48.01%. Census's charges by 10-digit line give each good its own (section 13, "Freight by
+  code").

@@ -76,9 +76,10 @@ def test_the_report_covers_every_partner_in_import_order():
     assert len(flagged) == 57 and all(float(r["share_with_chapter99_cif"]) > 1.05 for r in flagged)
     assert not {"IRL", "CHE", "GBR", "SGP", "NLD", "AUS", "CRI"} & {r["partner"] for r in flagged}
     # Each says why, from the dbt mart comtrade_imf_reconciliation (tests/test_comtrade_reconciliation.py). At FOB,
-    # like for like with the IMF's customs value, three partners are flagged, two of them below the IMF total.
+    # like for like with the IMF's customs value (each code at its own FOB / CIF), five partners are flagged, four of
+    # them below the IMF total.
     assert all(r["reason_cif"] for r in flagged)
-    assert sorted(r["partner"] for r in report if r["flagged"] == "yes") == ["AUS", "SRB", "WSM"]
+    assert sorted(r["partner"] for r in report if r["flagged"] == "yes") == ["AUS", "PLW", "SLB", "SRB", "WSM"]
 
 
 @pytest.mark.parametrize("iso3", NEW)

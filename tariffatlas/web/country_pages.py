@@ -98,7 +98,7 @@ def country_pages(store):
                                exports=store.economy_figure(iso3, "exports_usd"), manifest=store.manifest,
                                recorded=store.recorded_imports(iso3),
                                bindings=store.bindings(iso3), bound_citation=store.bound_citation(),
-                               own_rates=own, tolerance=unit_rates.SCENARIO_TOLERANCE, other_lines=store.non_ad_valorem_lines(iso3),
+                               own_rates=own, partner_fob=store.partner_fob.get(iso3), tolerance=unit_rates.SCENARIO_TOLERANCE, other_lines=store.non_ad_valorem_lines(iso3),
                                world_table=store.table(US, WORLD), list_citation=store.list_citation(),
                                vehicles_wood=store.vehicles_wood_citation(),
                                own_citation=store.ordinary_citation(iso3, next(iter(own.values()))["year"]) if own else None,

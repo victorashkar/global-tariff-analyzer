@@ -16,6 +16,7 @@
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months --target snowflake  new months only
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_hts10 --target snowflake   a new year's 10-digit file
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months_hts10 --target snowflake  new months by 10-digit number
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_charges --target snowflake  a new year's charges by line
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_comtrade_totals --target snowflake  Comtrade's totals, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_wto_notice_lines --target snowflake  the WTO notices' lines, replaced
         dbt run-operation restore_history --target snowflake     the snapshot tables from history/*.csv
@@ -179,6 +180,36 @@
 {% endmacro %}
 
 
+{#- Census's general imports by country and 10-digit number at customs value, import charges and CIF value
+    (data/census/charges_hts10.csv) land in the table raw.census_charges, which infra/snowflake.tf creates with typed
+    columns and its own file format, and which only grows as raw.census_hts10 does: one COPY INTO appends the file,
+    and Snowflake skips a file the table has loaded before, so a file with a later year in its rows adds that year.
+    stg_census_charges reads it; freight_by_code gives each partner and 6-digit code its own FOB / CIF from it. Its
+    columns, in the order of the file's header (tests/test_snowflake_target.py checks them against the file and
+    infra/snowflake.tf). -#}
+{% macro snowflake_census_charges_columns() %}
+    {{ return(['partner', 'year', 'hts10', 'customs_usd', 'charges_usd', 'cif_usd']) }}
+{% endmacro %}
+
+
+{% macro snowflake_census_charges_load() %}
+    {{ return('copy into ' ~ target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.census_charges ('
+              ~ snowflake_census_charges_columns() | join(', ') ~ ') from ' ~ snowflake_stage_path('census/')
+              ~ " file_format = (format_name = '" ~ snowflake_file_format('census_charges_csv') ~ "')"
+              ~ " pattern = '.*charges_hts10[.]csv' on_error = abort_statement") }}
+{% endmacro %}
+
+
+{#- Run by LOADER after `put file://data/census/charges_hts10.csv @raw.tariff_files/census/`. -#}
+{% macro load_census_charges() %}
+    {%- if target.type != 'snowflake' -%}
+        {{ exceptions.raise_compiler_error('load_census_charges is for the snowflake target; DuckDB reads data/ in place') }}
+    {%- endif -%}
+    {%- set result = run_query(snowflake_census_charges_load()) -%}
+    {{ log('loaded ' ~ (result.rows | length) ~ ' new Census charges files into raw.census_charges', info=true) }}
+{% endmacro %}
+
+
 {#- Comtrade's totals over all goods at CIF and at FOB (data/comtrade/totals.csv) land in the table
     raw.comtrade_totals, which infra/snowflake.tf creates with typed columns and its own file format. Comtrade answers
     a whole year in one call, so a refresh replaces the file: LOADER empties the table (TRUNCATE, granted on this table
@@ -316,6 +347,7 @@
     {{ print(snowflake_census_load() ~ ';') }}
     {{ print(snowflake_census_hts10_load() ~ ';') }}
     {{ print(snowflake_census_hts10_monthly_load() ~ ';') }}
+    {{ print(snowflake_census_charges_load() ~ ';') }}
     {%- for sql in snowflake_comtrade_totals_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_wto_notice_lines_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for table, spec in history_tables().items() -%}

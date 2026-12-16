@@ -6,6 +6,7 @@
     census_totals ----------------------------------------------------------------------> reconcile
     census_hts10 ----------------------------------------------------------------------> history
     census_claims ---------------------------------------------------------------------> history
+    census_charges --------------------------------------------------------------------> history
     wto_notifications -----------------------------------------------------------------> history
 
 Why one task per partner: the Comtrade preview has no key and throttles hard (HTTP 429, then 403 for some
@@ -24,8 +25,9 @@ image of airflow/Dockerfile has. It reads the repository's data/, so it is skipp
 points elsewhere. `report` then writes data/comtrade/coverage_report.csv: for each partner, the share of the US
 imports the IMF records from it that its Comtrade codes add up to, and how much of the shortfall Comtrade's chapter
 99 ("commodities not specified according to kind") accounts for, flagged when the codes and chapter 99 together,
-scaled from CIF to FOB by the partner's ratio of the two (data/comtrade/valuation_basis.csv, which `reconcile`
-writes), still differ from the IMF total by more than 5%; the flag at CIF is kept beside it.
+scaled from CIF to FOB (each code by its own ratio from data/comtrade/freight_by_code.csv, which `shares` writes,
+chapter 99 by the partner's ratio from data/comtrade/valuation_basis.csv, which `reconcile` writes), still differ
+from the IMF total by more than 5%; the flag at CIF is kept beside it.
 
 `census_hts10` downloads Census's December 2025 U.S. Imports of Merchandise file (about 300 MB, kept in
 .cache/census, so a rerun reads it from there), writes every country's 10-digit lines of chapters 44, 87 and 94
@@ -34,6 +36,15 @@ and wood products out of the country-wide scenarios (+vehicles_wood_off_lists, w
 tests in a scratch database, so a file whose 10-digit lines do not add up to its 6-digit totals fails here, before
 `history` records anything. Like `shares`, it writes the repository's data/ and steps aside for a TRADE_DATA_DIR
 copy; `history` then runs all the same (trigger rule none_failed).
+
+`census_charges` reads Census's December 2023 and 2025 files (the same cache) for every country's general imports by
+10-digit line at customs value, import charges and CIF value (scripts/refresh.py census_charges), and builds the dbt
+mart freight_by_code with everything upstream and its tests in a scratch database (+freight_by_code, and the test
+census_charges_add_up_to_country_totals, which also reads Census's country totals), so a file whose
+codes do not add up to each country's Census total within a dollar, or a ratio outside 0 to 1, fails here, before
+`history` records anything. `shares` then gives each partner and 6-digit code its own FOB / CIF (the Spark job
+freight_by_code, before the ordinary rates and the AVEs that read it), and `report` scales each code by it. It steps
+aside for a TRADE_DATA_DIR copy like census_hts10.
 
 `census_claims` fetches each month Census has published since the last one stored, for Canada and Mexico: the
 6-digit file by program and rate provision (scripts/refresh.py census) and the same month by 10-digit number in
@@ -156,6 +167,17 @@ def census_hts10():
     return {"lines": lines, "built": warehouse.build_models("+vehicles_wood_off_lists stg_census_hs6")}
 
 
+def census_charges():
+    """Census's import charges by country and 10-digit line for 2023 and 2025, then a dbt build of freight_by_code
+    and every model and test upstream of it."""
+    if DATA.resolve() != (ROOT / "data").resolve():
+        raise AirflowSkipException("the Census file is written to %s, not TRADE_DATA_DIR" % (ROOT / "data"))
+    import refresh
+    import warehouse
+    rows = refresh.refresh_census_charges()
+    return {"lines": len(rows), "built": warehouse.build_models("+freight_by_code census_charges_add_up_to_country_totals")}
+
+
 def census_claims():
     """The months Census has published since the last stored, by 6-digit code and by 10-digit number (chapters 44,
     87 and 94), then a dbt build of the USMCA claims marts and every model and test upstream of them."""
@@ -260,6 +282,9 @@ with DAG(
     # The monthly zips come from census.gov too: outside the comtrade pool and last in line, like census_hts10.
     census_claims_task = PythonOperator(task_id="census_claims", python_callable=census_claims, priority_weight=0,
                                         weight_rule="absolute")
+    # The December files come from census.gov too: outside the comtrade pool and last in line, like census_hts10.
+    census_freight = PythonOperator(task_id="census_charges", python_callable=census_charges, priority_weight=0,
+                                    weight_rule="absolute")
     # The notices come from docs.wto.org, the exports from the Comtrade preview: in the pool, with the same retries.
     notified = PythonOperator(
         task_id="wto_notifications",
@@ -307,4 +332,5 @@ with DAG(
     census_whole >> bridged
     census_lines >> dated
     census_claims_task >> dated
+    census_freight >> dated
     notified >> dated

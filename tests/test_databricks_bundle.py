@@ -32,17 +32,17 @@ def bundle():
     return main, jobs
 
 
-def test_one_job_of_five_tasks_on_one_job_cluster():
+def test_one_job_of_six_tasks_on_one_job_cluster():
     main, jobs = bundle()
     assert main["bundle"]["name"] == "tariffatlas" and list(jobs) == ["trade_by_code"]
     job, _ = jobs["trade_by_code"]
     tasks = job["tasks"]
-    assert [t["task_key"] for t in tasks] == list(JOBS) == ["covered_shares", "ordinary_rates", "unit_values",
-                                                            "unit_values_hts8", "list_sets"]
+    assert [t["task_key"] for t in tasks] == list(JOBS) == ["covered_shares", "freight_by_code", "ordinary_rates",
+                                                            "unit_values", "unit_values_hts8", "list_sets"]
     assert "depends_on" not in tasks[0]
-    for before, task in zip(tasks[:4], tasks[1:4]):
+    for before, task in zip(tasks[:5], tasks[1:5]):
         assert task["depends_on"] == [{"task_key": before["task_key"]}]
-    assert tasks[4]["depends_on"] == [{"task_key": "covered_shares"}]
+    assert tasks[5]["depends_on"] == [{"task_key": "covered_shares"}]
     clusters = [c["job_cluster_key"] for c in job["job_clusters"]]
     assert clusters == ["spark"] and {t["job_cluster_key"] for t in tasks} == {"spark"}
     assert job["job_clusters"][0]["new_cluster"]["data_security_mode"] == "SINGLE_USER"
@@ -83,11 +83,25 @@ def test_the_job_takes_the_partner_list_as_a_parameter_and_the_jobs_read_only_th
     assert [p.name for p in partner_files(tmp_path, arguments(["--partners", "can"])[1])] == ["CAN.csv"]
 
 
-def test_the_fourth_task_waits_for_unit_values_and_takes_the_same_parameters():
+def test_the_second_task_gives_each_code_its_ratio_before_the_ordinary_rates_read_it():
+    """freight_by_code writes comtrade/freight_by_code.csv, which ordinary_rates and unit_values read: it waits for
+    covered_shares, and ordinary_rates waits for it."""
+    _, jobs = bundle()
+    job, folder = jobs["trade_by_code"]
+    task = job["tasks"][1]
+    assert task["task_key"] == "freight_by_code" and task["depends_on"] == [{"task_key": "covered_shares"}]
+    assert job["tasks"][2]["depends_on"] == [{"task_key": "freight_by_code"}]
+    assert (folder / task["spark_python_task"]["python_file"]).resolve() == ROOT / "spark" / "jobs" / \
+        "freight_by_code.py"
+    for reader in ("ordinary_rates", "unit_values"):
+        assert "freight_by_code.csv" in import_module("tariffatlas.spark." + reader).__doc__
+
+
+def test_the_fifth_task_waits_for_unit_values_and_takes_the_same_parameters():
     """unit_values_hts8 rewrites ordinary_rates.csv after unit_values has, so it must wait for that task alone."""
     _, jobs = bundle()
     job, folder = jobs["trade_by_code"]
-    task = job["tasks"][3]
+    task = job["tasks"][4]
     assert task["task_key"] == "unit_values_hts8" and task["depends_on"] == [{"task_key": "unit_values"}]
     assert (folder / task["spark_python_task"]["python_file"]).resolve() == ROOT / "spark" / "jobs" / \
         "unit_values_hts8.py"
@@ -95,17 +109,17 @@ def test_the_fourth_task_waits_for_unit_values_and_takes_the_same_parameters():
                                                        "{{job.parameters.partners}}"]
 
 
-def test_the_fifth_task_waits_for_covered_shares_alone_and_takes_the_same_parameters():
+def test_the_sixth_task_waits_for_covered_shares_alone_and_takes_the_same_parameters():
     """list_sets reads what the dbt build wrote to <base>/list_sets/ and the trade by code, nothing the other tasks
-    write: it waits for the first task only, so on the cluster it runs beside ordinary_rates and the two after it."""
+    write: it waits for the first task only, so on the cluster it runs beside freight_by_code and the three after it."""
     _, jobs = bundle()
     job, folder = jobs["trade_by_code"]
-    task = job["tasks"][4]
+    task = job["tasks"][5]
     assert task["task_key"] == "list_sets" and task["depends_on"] == [{"task_key": "covered_shares"}]
     assert (folder / task["spark_python_task"]["python_file"]).resolve() == ROOT / "spark" / "jobs" / "list_sets.py"
     assert task["spark_python_task"]["parameters"] == ["--base", "${var.base_path}", "--partners",
                                                        "{{job.parameters.partners}}"]
-    written = {t["task_key"] for t in job["tasks"][:4]}
+    written = {t["task_key"] for t in job["tasks"][:5]}
     reads = import_module("tariffatlas.spark.list_sets").__doc__
     assert "list_sets/" in reads and not any(name + ".csv" in reads for name in written)
 

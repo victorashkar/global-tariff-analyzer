@@ -63,7 +63,11 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     # The Census 10-digit lines of chapters 44, 87 and 94 come in on their own branch, before the history.
     assert dag.get_task("census_hts10").upstream_task_ids == set()
     assert dag.get_task("history").upstream_task_ids == {"manifest", "census_hts10", "census_claims",
-                                                         "wto_notifications"}
+                                                         "census_charges", "wto_notifications"}
+    # Census's import charges by 10-digit line too, outside the Comtrade pool: the history, then the Spark jobs
+    # (freight_by_code among them) and the report all come after it.
+    assert dag.get_task("census_charges").upstream_task_ids == set()
+    assert dag.get_task("census_charges").pool != "comtrade" and dag.get_task("census_charges").priority_weight == 0
     assert dag.get_task("history").trigger_rule == "none_failed" and dag.get_task("census_hts10").pool != "comtrade"
     # So do the monthly USMCA claims, by 6-digit code and by 10-digit number, outside the Comtrade pool.
     assert dag.get_task("census_claims").upstream_task_ids == set()
@@ -112,6 +116,23 @@ def test_the_census_claims_task_fetches_both_monthly_files_then_builds_the_claim
     monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 7)
     assert dag.get_task("census_claims").python_callable() == {"months": 2, "built": 7}
     assert done == ["census", "census_monthly_hts10", "+usmca_claimed_share +usmca_claimed_share_recent"]
+
+
+def test_the_census_charges_task_reads_the_charges_then_builds_freight_by_code(monkeypatch):
+    """census_charges runs the refresh step (both December files), then a dbt build of freight_by_code with everything
+    upstream (with the test that holds the codes to each country's Census total); both are replaced by recorders
+    here, as the build is tested in test_freight_by_code.py."""
+    import refresh
+    import warehouse
+    monkeypatch.delenv("TRADE_DATA_DIR", raising=False)
+    dag = load()
+    done = []
+    monkeypatch.setattr(refresh, "refresh_census_charges", lambda: done.append("census_charges") or [{}, {}, {}])
+    monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 11)
+    assert dag.get_task("census_charges").python_callable() == {"lines": 3, "built": 11}
+    assert done == ["census_charges", "+freight_by_code census_charges_add_up_to_country_totals"]
+    from test_freight_by_code import SELECTOR
+    assert done[1] == SELECTOR
 
 
 def test_the_wto_notifications_task_reads_the_notices_then_builds_the_measures_mart(monkeypatch):
@@ -264,6 +285,7 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
                      "shares": ("skipped", 1), "chapter_99": ("success", 2), "report": ("success", 1),
                      # So does the Census task, and the history runs all the same.
                      "census_hts10": ("skipped", 1), "census_claims": ("skipped", 1),
+                     "census_charges": ("skipped", 1),
                      "wto_notifications": ("skipped", 1),
                      "totals": ("success", 1), "census_totals": ("skipped", 1),
                      "reconcile": ("skipped", 1)}

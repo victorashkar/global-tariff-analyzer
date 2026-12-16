@@ -127,6 +127,7 @@ def test_the_schemas_are_the_dbt_layers():
     assert {resolve(f["name"]) for f in formats.values()} == {"TARIFF_CSV", "TARIFF_JSON", "TARIFF_CENSUS_CSV",
                                                                   "TARIFF_CENSUS_HTS10_CSV",
                                                                   "TARIFF_CENSUS_MONTHLY_HTS10_CSV",
+                                                                  "TARIFF_CENSUS_CHARGES_CSV",
                                                                   "TARIFF_COMTRADE_TOTALS_CSV",
                                                                   "TARIFF_WTO_NOTICE_LINES_CSV"}
 
@@ -243,7 +244,7 @@ def test_the_job_has_the_bundles_tasks_in_its_order():
     main, bundled, folder = bundle_job()
     job = resources("databricks_job")["trade_by_code"]
     assert [t["task_key"] for t in job["task"]] == [t["task_key"] for t in bundled["tasks"]] == [
-        "covered_shares", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets"]
+        "covered_shares", "freight_by_code", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets"]
     for ours, theirs in zip(job["task"], bundled["tasks"]):
         key = ours["task_key"]
         assert [d["task_key"] for d in ours.get("depends_on", [])] == [
@@ -264,11 +265,27 @@ def test_the_job_has_the_bundles_tasks_in_its_order():
     assert job["name"] == bundled["name"] and job["max_concurrent_runs"] == bundled["max_concurrent_runs"]
 
 
-def test_the_fourth_task_runs_after_unit_values_with_the_base_path_and_the_partners():
+def test_the_second_task_runs_after_covered_shares_and_before_the_ordinary_rates():
+    """freight_by_code: it waits for covered_shares, and ordinary_rates waits for it, since the ordinary rates and the
+    AVEs read the ratios it writes; its file and parameters as in the bundle."""
+    _, bundled, folder = bundle_job()
+    job = resources("databricks_job")["trade_by_code"]
+    ours, theirs = job["task"][1], bundled["tasks"][1]
+    assert ours["task_key"] == theirs["task_key"] == "freight_by_code"
+    assert ours["depends_on"] == [{"task_key": "covered_shares"}] == theirs["depends_on"]
+    assert job["task"][2]["depends_on"] == [{"task_key": "freight_by_code"}] == bundled["tasks"][2]["depends_on"]
+    (python,) = ours["spark_python_task"]
+    assert python["python_file"] == "spark/jobs/freight_by_code.py" and (ROOT / python["python_file"]).is_file()
+    assert python["parameters"] == ["--base", "${var.databricks_base_path}", "--partners", "{{job.parameters.partners}}"]
+    assert theirs["spark_python_task"]["parameters"] == ["--base", "${var.base_path}", "--partners",
+                                                         "{{job.parameters.partners}}"]
+
+
+def test_the_fifth_task_runs_after_unit_values_with_the_base_path_and_the_partners():
     """unit_values_hts8: its name, the one task it waits for, its file and its parameters, as in the bundle."""
     _, bundled, folder = bundle_job()
     job = resources("databricks_job")["trade_by_code"]
-    ours, theirs = job["task"][3], bundled["tasks"][3]
+    ours, theirs = job["task"][4], bundled["tasks"][4]
     assert ours["task_key"] == theirs["task_key"] == "unit_values_hts8"
     assert ours["depends_on"] == [{"task_key": "unit_values"}] and theirs["depends_on"] == [{"task_key": "unit_values"}]
     (python,) = ours["spark_python_task"]
@@ -278,19 +295,19 @@ def test_the_fourth_task_runs_after_unit_values_with_the_base_path_and_the_partn
                                                          "{{job.parameters.partners}}"]
 
 
-def test_the_fifth_task_waits_for_covered_shares_alone_with_the_base_path_and_the_partners():
+def test_the_sixth_task_waits_for_covered_shares_alone_with_the_base_path_and_the_partners():
     """list_sets: it reads the dbt build's files and the trade by code, nothing the other tasks write, so it waits for
-    the first task only and runs beside the other three, in Terraform as in the bundle."""
+    the first task only and runs beside the other four, in Terraform as in the bundle."""
     _, bundled, folder = bundle_job()
     job = resources("databricks_job")["trade_by_code"]
-    ours, theirs = job["task"][4], bundled["tasks"][4]
+    ours, theirs = job["task"][5], bundled["tasks"][5]
     assert ours["task_key"] == theirs["task_key"] == "list_sets"
     assert ours["depends_on"] == [{"task_key": "covered_shares"}] == theirs["depends_on"]
     (python,) = ours["spark_python_task"]
     assert python["python_file"] == "spark/jobs/list_sets.py" and (ROOT / python["python_file"]).is_file()
     assert python["parameters"] == ["--base", "${var.databricks_base_path}", "--partners", "{{job.parameters.partners}}"]
     waiting = {t["task_key"]: [d["task_key"] for d in t.get("depends_on", [])] for t in job["task"]}
-    assert [key for key, before in waiting.items() if "covered_shares" in before] == ["ordinary_rates", "list_sets"]
+    assert [key for key, before in waiting.items() if "covered_shares" in before] == ["freight_by_code", "list_sets"]
 
 
 def test_the_job_cluster_is_sized_by_variables_with_the_bundles_defaults():
@@ -437,6 +454,41 @@ def test_loader_only_adds_to_the_census_hts10_table_and_transformer_only_reads_i
     usage = granted["file_format_usage"]["for_each"]
     assert usage["loader_hts10"] == ["${snowflake_account_role.loader.name}", "${local.census_hts10_format}"]
     assert not any("hts10" in key for key in usage if key.startswith("transformer"))
+
+
+def test_the_census_charges_table_has_the_columns_of_the_file_in_their_order():
+    """RAW.CENSUS_CHARGES takes data/census/charges_hts10.csv by position, as the macro names its columns, in its own
+    file format."""
+    import csv
+    table = resources("snowflake_table")["census_charges"]
+    assert resolve(table["name"]) == "CENSUS_CHARGES"
+    assert table["schema"] == '${snowflake_schema.layer["RAW"].name}'
+    columns = [c["name"].lower() for c in table["column"]]
+    with (ROOT / "data" / "census" / "charges_hts10.csv").open() as handle:
+        assert next(csv.reader(handle)) == columns
+    macro = (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+    listed = re.search(r"macro snowflake_census_charges_columns\(\) %}\s*{{ return\(\[(.*?)\]\) }}", macro,
+                       re.S).group(1)
+    assert re.findall(r"'(\w+)'", listed) == columns
+    assert all(c["nullable"] is False for c in table["column"])
+    found = resources("snowflake_file_format")["census_charges_csv"]
+    assert resolve(found["name"]) == "TARIFF_CENSUS_CHARGES_CSV" and found["skip_header"] == 1
+    assert found["error_on_column_count_mismatch"] is True
+    assert "snowflake_file_format('census_charges_csv')" in macro
+
+
+def test_loader_only_adds_to_the_census_charges_table_and_transformer_only_reads_it():
+    granted = resources("snowflake_grant_privileges_to_account_role")
+    transformer, loader = granted["transformer_census_charges"], granted["loader_census_charges"]
+    assert role_of(transformer["account_role_name"]) == "TRANSFORMER" and transformer["privileges"] == ["SELECT"]
+    assert role_of(loader["account_role_name"]) == "LOADER" and set(loader["privileges"]) == {"INSERT", "SELECT"}
+    for grant in (transformer, loader):
+        target = grant["on_schema_object"][0]
+        assert target["object_type"] == "TABLE"
+        assert resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."CENSUS_CHARGES"'
+    usage = granted["file_format_usage"]["for_each"]
+    assert usage["loader_charges"] == ["${snowflake_account_role.loader.name}", "${local.census_charges_format}"]
+    assert not any("charges" in key for key in usage if key.startswith("transformer"))
 
 
 def test_the_comtrade_totals_table_has_the_columns_of_the_file_in_their_order():

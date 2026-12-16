@@ -104,6 +104,16 @@ sources:
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/census/imports_hts10_ch44_87_94.csv', header = true, all_varchar = true)
+      - name: census_charges
+        description: >
+          data/census/charges_hts10.csv: US general imports in 2023 and 2025 from every country by 10-digit HTS
+          number at customs value, import charges (freight and insurance to the first US port) and CIF value (US
+          Census Bureau, December IMDB files, year to date; scripts/refresh.py census_charges). On Snowflake the file
+          lands in the table raw.census_charges that infra/snowflake.tf creates, appended by one COPY INTO
+          (macros/snowflake_stage.sql, load_census_charges).
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/census/charges_hts10.csv', header = true, all_varchar = true)
       - name: census_hs6
         description: >
           data/census/imports_hs6_ch44_87_94.csv: the same Census lines added up by partner and 6-digit code as

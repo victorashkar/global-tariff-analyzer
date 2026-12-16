@@ -414,6 +414,16 @@ class TariffBook:
                 [(r["partner"], int(r["year"]), float(r["fob_usd"]) / float(r["cif_usd"])) for r in rows
                  if float(r["cif_usd"]) > 0 and float(r["fob_usd"]) > 0])
 
+    def add_census_charges(self, rows):
+        """rows: (partner, year, hs6, customs_usd, cif_usd) of Census's charges added up by 6-digit code
+        (store.census_charges)."""
+        with self.lock, self.connection:
+            self.connection.executemany("INSERT INTO census_charge VALUES (?, ?, ?, ?, ?)", rows)
+
+    def freight_by_code(self, partner, year):
+        """[(hs6, value_usd, fob_to_cif, basis)] of each code the partner sells in `year`; see freight_by_code.sql."""
+        return self._rows("freight_by_code.sql", partner=partner, year=year)
+
     def add_census_lines(self, rows):
         """rows: {partner, year, hts10, unit1, quantity1, unit2, quantity2, value_usd} of
         data/census/imports_hts10_units.csv (a blank unit is '')."""

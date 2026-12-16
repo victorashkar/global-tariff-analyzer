@@ -32,8 +32,6 @@ its tests and its part of HOW_IT_WORKS.md.
   cumulation with the other Parties' materials.
 
 ## 3. Models
-- Freight by code instead of one ratio per partner: water and chips from one country carry very different freight
-  per dollar, but Comtrade gives FOB only for its totals; Census's charges by 10-digit line would give it.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
@@ -51,6 +49,15 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+Freight by code from Census's charges by 10-digit line (15 December 2026): general imports, charges and CIF by
+country and 10-digit line from the December IMDB files of 2023 and 2025 (688,078 lines, which add up to Census's
+country totals to the dollar for all 436 country-years), the dbt mart and PySpark job `freight_by_code` (a sixth task
+of the Databricks bundle and the Terraform job, after covered_shares) giving each partner and 6-digit code its own
+FOB / CIF: 153,683 of 154,337 codes from Census, 654 from the partner's ratio with the reason. The AVEs by unit
+value, the ordinary-rate groups and the coverage report use it; Fiji's mineral water has 0.9170 for 0.7227 and its
+AVE at FOB is 30.38% for 38.55%. The Snowflake table and the Databricks task were written and planned with
+`terraform test` against mocked providers, never run against either service.
+
 KORUS and CAFTA-DR product-specific rules of origin by code (15 December 2026): Part II of KORUS Annex 6-A (665
 rules, 858 ways to qualify, 746 read into a test) and of CAFTA-DR Annex 4.1 (1,017 rules, 1,190 ways, 1,061 read)
 from USTR's PDFs, as the dbt seed `fta_origin_rules` with a dbt test that every rule's and way's words are in the

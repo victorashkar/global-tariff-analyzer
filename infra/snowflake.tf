@@ -30,6 +30,11 @@ locals {
   # model usmca_claims_monthly_hts10 takes in only its new months.
   census_monthly_hts10_table  = "CENSUS_MONTHLY_HTS10"
   census_monthly_hts10_format = "TARIFF_CENSUS_MONTHLY_HTS10_CSV"
+  # The table Census's import charges by country and 10-digit line land in (dbt run-operation load_census_charges),
+  # and its file format. The dbt source census_charges reads it; freight_by_code gives each partner and 6-digit code
+  # its own FOB / CIF from it.
+  census_charges_table  = "CENSUS_CHARGES"
+  census_charges_format = "TARIFF_CENSUS_CHARGES_CSV"
   # The table Comtrade's totals over all goods at CIF and at FOB land in (dbt run-operation load_comtrade_totals),
   # and its file format. The dbt source comtrade_totals reads it; int_valuation_basis takes each partner's FOB / CIF
   # from it, which the coverage report and the AVEs are scaled by.
@@ -311,6 +316,61 @@ resource "snowflake_table" "census_hts10" {
   }
 }
 
+# Census's general imports by country and 10-digit number at customs value, import charges and CIF value
+# (data/census/charges_hts10.csv, put in the stage under census/), the December files of 2023 and 2025. It only grows
+# as CENSUS_HTS10 does: one COPY INTO appends the file, Snowflake skips a file the table has loaded, and a later
+# year's file (its year in every row) adds that year. Its own format, so that a line of another layout stops the load.
+resource "snowflake_file_format" "census_charges_csv" {
+  database                       = snowflake_database.tariff_history.name
+  schema                         = snowflake_schema.layer["RAW"].name
+  name                           = local.census_charges_format
+  format_type                    = "CSV"
+  skip_header                    = 1
+  field_optionally_enclosed_by   = "\""
+  error_on_column_count_mismatch = true
+  empty_field_as_null            = false
+  null_if                        = []
+  encoding                       = "UTF8"
+}
+
+resource "snowflake_table" "census_charges" {
+  database = snowflake_database.tariff_history.name
+  schema   = snowflake_schema.layer["RAW"].name
+  name     = local.census_charges_table
+  comment  = "US general imports by country, year and 10-digit HTS number at customs value, charges and CIF (Census)."
+
+  column {
+    name     = "PARTNER"
+    type     = "VARCHAR(3)"
+    nullable = false
+  }
+  column {
+    name     = "YEAR"
+    type     = "NUMBER(4,0)"
+    nullable = false
+  }
+  column {
+    name     = "HTS10"
+    type     = "VARCHAR(10)"
+    nullable = false
+  }
+  column {
+    name     = "CUSTOMS_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+  column {
+    name     = "CHARGES_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+  column {
+    name     = "CIF_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+}
+
 # Comtrade's totals over all goods (data/comtrade/totals.csv, put in the stage under comtrade/): one row per partner
 # and year at CIF and at FOB. Unlike the Census tables it does not grow: Comtrade answers the whole year in one call,
 # so a refresh replaces the file, and LOADER empties the table before it copies the file in again
@@ -524,6 +584,17 @@ resource "snowflake_grant_privileges_to_account_role" "loader_census_hts10" {
   depends_on = [snowflake_table.census_hts10]
 }
 
+# LOADER appends the Census charges file the same way: INSERT and SELECT on that one table.
+resource "snowflake_grant_privileges_to_account_role" "loader_census_charges" {
+  account_role_name = snowflake_account_role.loader.name
+  privileges        = ["INSERT", "SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.census_charges_table}\""
+  }
+  depends_on = [snowflake_table.census_charges]
+}
+
 # LOADER appends the monthly 10-digit files the same way: INSERT and SELECT on that one table.
 resource "snowflake_grant_privileges_to_account_role" "loader_census_monthly_hts10" {
   account_role_name = snowflake_account_role.loader.name
@@ -618,6 +689,17 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_census_hts10"
   depends_on = [snowflake_table.census_hts10]
 }
 
+# stg_census_charges reads the charges table: SELECT on it by name, and nothing that writes.
+resource "snowflake_grant_privileges_to_account_role" "transformer_census_charges" {
+  account_role_name = snowflake_account_role.transformer.name
+  privileges        = ["SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.census_charges_table}\""
+  }
+  depends_on = [snowflake_table.census_charges]
+}
+
 # stg_census_imports_hts10 reads the monthly 10-digit table: SELECT on it by name, and nothing that writes.
 resource "snowflake_grant_privileges_to_account_role" "transformer_census_monthly_hts10" {
   account_role_name = snowflake_account_role.transformer.name
@@ -671,6 +753,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     loader_census    = [snowflake_account_role.loader.name, local.census_format]
     loader_hts10     = [snowflake_account_role.loader.name, local.census_hts10_format]
     loader_hts10_mon = [snowflake_account_role.loader.name, local.census_monthly_hts10_format]
+    loader_charges   = [snowflake_account_role.loader.name, local.census_charges_format]
     loader_totals    = [snowflake_account_role.loader.name, local.comtrade_totals_format]
     loader_wto       = [snowflake_account_role.loader.name, local.wto_notice_lines_format]
     transformer_csv  = [snowflake_account_role.transformer.name, local.csv_format]
@@ -685,6 +768,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
   }
   depends_on = [snowflake_file_format.csv, snowflake_file_format.json, snowflake_file_format.census_csv,
     snowflake_file_format.census_hts10_csv, snowflake_file_format.census_monthly_hts10_csv,
+    snowflake_file_format.census_charges_csv,
   snowflake_file_format.comtrade_totals_csv, snowflake_file_format.wto_notice_lines_csv]
 }
 

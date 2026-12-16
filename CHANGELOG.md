@@ -4,6 +4,12 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Freight by code: each partner and 6-digit code has its own FOB / CIF from Census's import charges by 10-digit line
+  (December 2023 and 2025 files, `scripts/refresh.py census_charges`), with the partner's ratio only where Census has
+  no line, and the reason. The AVEs by unit value, the ordinary-rate groups, the country page and the coverage report
+  use it; Fiji's mineral water carries 0.9170 instead of 0.7227 and its AVE at FOB is 30.38% instead of 38.55%. A new
+  PySpark job `freight_by_code` is the sixth task of the Databricks bundle and the Terraform job. ([#144])
+
 - The origin page applies the product-specific rule of the good's code under KORUS and CAFTA-DR, as it does under
   USMCA: 665 KORUS rules (Annex 6-A) and 1,017 CAFTA-DR rules (Annex 4.1), read from USTR's PDFs into a dbt seed
   whose test finds every rule's words in the stored text. Each material is checked for the change and the

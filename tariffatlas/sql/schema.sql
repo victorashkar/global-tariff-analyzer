@@ -83,6 +83,19 @@ CREATE TABLE valuation_basis (
     PRIMARY KEY (partner, year)
 );
 
+-- Census's general imports by partner, year and 6-digit code at customs value and CIF value, the 10-digit lines of
+-- data/census/charges_hts10.csv added up (the rule of the dbt model int_census_charges_hs6), for the years of
+-- code_trade only. customs_usd / cif_usd is the code's own FOB / CIF, which the AVEs take where it exists
+-- (freight_by_code.sql; valuation_basis where Census has no line).
+CREATE TABLE census_charge (
+    partner      TEXT NOT NULL,
+    year         INTEGER NOT NULL,
+    hs6          TEXT NOT NULL,
+    customs_usd  INTEGER NOT NULL,
+    cif_usd      INTEGER NOT NULL,
+    PRIMARY KEY (partner, year, hs6)
+);
+
 -- The 16 WITS product groups by HS chapter, so that code-level trade adds up to the groups of
 -- the WITS tables the scenario starts from.
 CREATE TABLE wits_group (

@@ -11,15 +11,18 @@ percentage. For each one this job:
    for items, dozens and liters only when Comtrade's unit code is that unit (items for dozens, divided by 12);
 3. scales that unit value from CIF to FOB: Comtrade's values include freight and insurance to the US port, but US
    duty is charged on the customs value (19 USC 1401a, the price paid, without international freight), so a rate
-   per unit is a larger share of the FOB price. The ratio is the partner's FOB / CIF over all goods
-   (comtrade/totals.csv, the dbt model int_valuation_basis; ordinary_rates.csv shows it as fob_to_cif):
+   per unit is a larger share of the FOB price. The ratio is the code's own FOB / CIF from Census's import charges
+   by 10-digit line (comtrade/freight_by_code.csv, written by freight_by_code.py; freight_basis 'census'), or the
+   partner's FOB / CIF over all goods (comtrade/totals.csv, the dbt model int_valuation_basis; freight_basis
+   'partner') where Census has no line of the code from the partner, or where freight_by_code.csv is missing:
 
        unit value at CIF = the code's trade / that quantity
        unit value        = unit value at CIF x fob_to_cif
        AVE               = amount per unit / unit value x 100 + the ad valorem part
 
-   ave_cif keeps the AVE at CIF beside it. For Fiji (fob_to_cif 0.7227) every specific part comes out 38.4%
-   larger than at CIF, for the world 2.9%. A partner with no total stays at CIF (fob_to_cif blank).
+   ave_cif keeps the AVE at CIF beside it. Fiji's mineral water (2201.10) carries $5,004 of charges on $55,254 of
+   customs value, fob_to_cif 0.9170, so its AVE is 9.1% larger than at CIF; on the partner's ratio (0.7227) it was
+   38.4% larger. A code with no ratio at all stays at CIF (fob_to_cif blank).
 
 A line whose rate has another form, or whose code Comtrade counts in another unit, gets no AVE: it stays apart with
 the reason in unit_values.csv. Trade is by 6-digit code, so all the subheadings of one code share its unit value;
@@ -41,7 +44,7 @@ from ..sources.comtrade import QUANTITY_UNITS
 from . import arguments, comtrade_folder
 
 FIELDS = ("partner", "year", "product_group", "subheading", "rate", "trade_usd", "hs6_trade_usd", "unit",
-          "hs6_quantity", "unit_value_cif_usd", "fob_to_cif", "unit_value_usd", "specific_usd", "ad_valorem_part",
+          "hs6_quantity", "unit_value_cif_usd", "fob_to_cif", "freight_basis", "unit_value_usd", "specific_usd", "ad_valorem_part",
           "ave_cif", "ave", "subheadings", "spread", "reason")
 NO_TRADE = "Comtrade has no row for this code"
 
@@ -56,13 +59,15 @@ def parts_frame(spark, rates):
                                        "rate_reason string")
 
 
-def unit_values(spark, listed, trade, lines, basis=None):
+def unit_values(spark, listed, trade, lines, basis=None, freight=None):
     """DataFrame of FIELDS, one row per listed subheading, in the order of non_ad_valorem.csv.
 
     listed  partner, year, product_group, subheading (dotted, 0409.00.00), rate, trade_usd   (non_ad_valorem.csv)
     trade   partner, year, hs6, value_usd, net_wgt_kg, qty, qty_unit_code                   (the partner files)
     lines   code, general        (the line printing each 8-digit subheading's rate, to count a code's subheadings)
     basis   partner, year, fob_to_cif   (ordinary_rates.basis_frame); None or a partner missing keeps CIF
+    freight partner, year, hs6, fob_to_cif, basis   (freight_by_code.read_frame): each code's own ratio, which
+            replaces basis where given
     """
     from pyspark.sql import functions as F
 
@@ -82,10 +87,15 @@ def unit_values(spark, listed, trade, lines, basis=None):
                                "qty", "qty_unit_code"), ["partner", "year", "hs6"], "left")
             .join(F.broadcast(per), ["unit", "qty_unit_code"], "left")
             .join(counts, "hs6", "left"))
-    if basis is None:
-        rows = rows.withColumn("fob_to_cif", F.lit(None).cast("double"))
+    if freight is not None:
+        rows = rows.join(freight.select("partner", "year", "hs6", "fob_to_cif",
+                                        F.col("basis").alias("freight_basis")), ["partner", "year", "hs6"], "left")
+    elif basis is None:
+        rows = rows.withColumn("fob_to_cif", F.lit(None).cast("double")).withColumn("freight_basis", F.lit(""))
     else:
-        rows = rows.join(F.broadcast(basis), ["partner", "year"], "left")
+        rows = (rows.join(F.broadcast(basis), ["partner", "year"], "left")
+                .withColumn("freight_basis", F.when(F.col("fob_to_cif").isNotNull(), F.lit("partner"))
+                            .otherwise(F.lit(""))))
     is_kg = F.col("unit") == "kg"
     quantity = (F.when(is_kg & (F.col("net_wgt_kg") > 0), F.col("net_wgt_kg"))
                 .when(~is_kg & F.col("per").isNotNull() & (F.col("qty") > 0), F.col("qty") / F.col("per")))
@@ -161,6 +171,7 @@ def write(rows, path):
             out.writerow([r.partner, r.year, r.product_group, r.subheading, r.rate, "%.2f" % r.trade_usd,
                           number(r.hs6_trade_usd, "%.2f"), r.unit or "", number(r.hs6_quantity, "%.3f"),
                           number(r.unit_value_cif_usd, "%.6f"), number(r.fob_to_cif, "%.6f") if done else "",
+                          (r.freight_basis or "") if done else "",
                           number(r.unit_value_usd, "%.6f"), number(r.specific_usd, "%.6g"),
                           number(r.ad_valorem_part, "%g") if done else "", number(r.ave_cif, "%.6f"),
                           number(r.ave, "%.6f"),
@@ -173,8 +184,10 @@ def run(spark, store, base, partners=None):
     from . import ordinary_rates
     listed, trade, averages = read_inputs(spark, base, partners)
     lines = spark.createDataFrame(store.book.rate_lines(), "code string, general string")
+    from . import freight_by_code
     basis = ordinary_rates.basis_frame(spark, comtrade_folder(base) / "totals.csv")
-    values = unit_values(spark, listed, trade, lines, basis).cache()
+    freight = freight_by_code.read_frame(spark, comtrade_folder(base) / "freight_by_code.csv")
+    values = unit_values(spark, listed, trade, lines, basis, freight).cache()
     rows, rates = values.collect(), with_ave(averages, values).collect()
     folder = comtrade_folder(base)
     write(rows, folder / "unit_values.csv")

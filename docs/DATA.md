@@ -33,6 +33,7 @@ stored copies are committed, so the tests and the app run offline.
 | IMF International Trade in Goods (IMTS): US imports from each partner, yearly, 2022 to 2025 | https://data.imf.org/en/datasets/IMF.STA:IMTS (query: https://api.imf.org/external/sdmx/2.1/data/IMF.STA,IMTS/USA.MG_CIF_USD..A?startPeriod=2022) | IMF terms for statistical data: reuse and redistribution allowed with the citation "Source: International Monetary Fund, International Trade in Goods (IMTS)" ([terms](https://www.imf.org/en/About/copyright-and-terms)); commercial reuse needs the IMF's permission | 2026-12-03 | 819 | `data/imf/us_imports.csv` |
 | UN Comtrade, public preview API (no key): US imports in 2023 from every partner over all goods (`cmdCode=TOTAL`), at CIF (`cifvalue`, which is what `primaryValue` and so every stored code is) and at FOB (`fobvalue`, the customs value), one call for every partner; WLD is the world | https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=842&period=2023&flowCode=M&cmdCode=TOTAL | UN Comtrade terms of use; cite UN Comtrade | 2026-12-13 | 218 (217 partners and the world) | `data/comtrade/totals.csv` |
 | US Census Bureau, U.S. Imports of Merchandise, December 2023 and December 2025 files (year to date, so all of each year, as Census keeps the years today): each country's general imports and imports for consumption at customs value, charges and CIF value (`IMP_CTY.TXT`), and the general imports CIF of HTS chapter 98 and of chapter 99 (only 9999.95.0000, the low-value estimate) from `IMP_DETL.TXT`; Kosovo (country 4803) kept as XKX | https://www.census.gov/trade/downloads/2023/Merch/im_m/IMDB2312.ZIP and .../2025/Merch/im_m/IMDB2512.ZIP | US government work | 2026-12-13 | 436 (217 countries for 2023, 219 for 2025) | `data/census/country_totals.csv` |
+| US Census Bureau, U.S. Imports of Merchandise, December 2023 and December 2025 files (year to date, so all of each year): general imports by country and 10-digit HTS number at customs value, import charges and CIF value (`IMP_DETL.TXT`, the year-to-date general fields), summed over districts; Kosovo kept as XKX. Each country-year adds up to `country_totals.csv` to the dollar, and CIF is customs plus charges on every line | https://www.census.gov/trade/downloads/2023/Merch/im_m/IMDB2312.ZIP and .../2025/Merch/im_m/IMDB2512.ZIP | US government work | 2026-12-15 | 688,078 lines (337,332 for 2023, 350,746 for 2025), 220 countries | `data/census/charges_hts10.csv` |
 | IMF IMTS data message for US imports from Fiji and Panama in 2023 (its dataset, indicator and series attributes) and the IMF codelists that explain them (CL_VALUATION, CL_OVERLAP, CL_DERIVATION_TYPE); US Census Bureau, Guide to Foreign Trade Statistics, section 2 (seven definitions quoted) | https://api.imf.org/external/sdmx/2.1/data/IMF.STA,IMTS/USA.MG_CIF_USD.FJI+PAN.A?startPeriod=2023&endPeriod=2023, https://api.imf.org/external/sdmx/2.1/codelist/IMF/, https://www.census.gov/foreign-trade/guide/sec2.html | IMF terms for statistical data; US government work | 2026-12-13 | 11 (4 IMF codes, 7 definitions) | `data/imf/notes.json` |
 | Kenneth R. French data library, 12 industry portfolios, daily returns | https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html | Returns copyright E. F. Fama and K. R. French; only computed results are stored (the raw files stay in the git-ignored `.cache/french`) | 2026-12-13, downloaded again by the markets DAG in docker compose (first 2026-12-10; the same CRSP 202610 vintage, the same results) (returns through 2026-10-30) | 27 events, two windows (signing day and next; 10 trading days before signing or the announcement, under `pre_event`) | `data/markets/event_study.json` |
 | The same study on random placebo days (computed from the returns above, same download): 2,000 runs with seed 20250402, days from 2016 on whose window shares no day with a listed or left-out action, drawn from any such day and, under `matched`, from the same decile of absolute market return over the window as each event day, and, under `volatility_matched`, for each industry from the same decile of that industry's standard deviation of daily returns over the 60 trading days ending 11 days before the window; the three designs again for the pre-event window under `pre_event` (windows may share days) | https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html | as above | 2026-12-13 (first 2026-12-11) | 2,000 runs | `data/markets/placebo.json` |
@@ -288,9 +289,12 @@ The nine fetched first:
   shortfall chapter 99 accounts for, at most all of it; blank where the codes already reach the IMF total),
   `share_with_chapter99_cif` (codes and chapter 99 over the IMF figure), `flagged_cif` = yes when that is more than 5%
   from 1 and `reason_cif`; then at FOB, the customs value the IMF figure is: `fob_to_cif` (the partner's FOB / CIF,
-  from `valuation_basis.csv`), `comtrade_fob_usd`, `chapter99_fob_usd`, `share_fob`, `share_with_chapter99_fob`,
-  `flagged` = yes when that is more than 5% from 1, and a note saying which case it is. The paragraph below is the
-  report at CIF; at FOB only Serbia (114.04%), Australia (93.27%) and Samoa (92.15%) are flagged.
+  from `valuation_basis.csv`, which chapter 99 and the codes `freight_by_code.csv` has no ratio for are scaled by),
+  `codes_fob_to_cif` (the codes at FOB, each at its own ratio, over the codes at CIF), `comtrade_fob_usd`,
+  `chapter99_fob_usd`, `share_fob`, `share_with_chapter99_fob`, `flagged` = yes when that is more than 5% from 1, and
+  a note saying which case it is. The paragraph below is the report at CIF; at FOB Serbia (112.94%), Australia
+  (93.21%), Samoa (92.13%), the Solomon Islands (94.60%) and Palau (94.82%) are flagged; the last two were within 5%
+  at the partner's ratio, and their own codes carry more freight (0.9038 for 0.9096, 0.8722 for 0.8805).
   On the codes alone 42 partners fall more than 5% short, seven of the 40 largest among them (Singapore 84.3%, the
   Netherlands 85.1%, Australia 88.1%, Switzerland 91.3%, the United Kingdom and Ireland 91.8%, Costa Rica 93.6%).
   Chapter 99 ("commodities not specified"), where the US reports its own chapters 98 and 99, such as US goods
@@ -303,7 +307,13 @@ The nine fetched first:
   the IMF figure and Comtrade's count: valuation basis for 56, partner attribution for Serbia. For a partner flagged
   at FOB, `reason`, `reason_usd` and `unexplained_usd` give the largest bridge once valuation is taken out
   (`is_reason_fob`), its dollars and the unexplained remainder: partner attribution for Serbia, revision vintage for
-  Australia and Samoa, a remainder of $0 for all three.
+  Australia, Samoa, the Solomon Islands and Palau, a remainder of $0 for all five.
+- `data/comtrade/freight_by_code.csv` is computed by the PySpark job `tariffatlas/spark/freight_by_code.py` and is
+  the dbt mart `freight_by_code` row for row: per partner and 6-digit code with trade (154,337 rows, 217 partners),
+  value_usd, Census's customs value, charges and CIF of the code's 10-digit lines from that partner in the trade's
+  year (2023), fob_to_cif (customs over CIF), partner_fob_to_cif (from `valuation_basis.csv`), basis (`census` for
+  153,683 codes, `partner` for 654, $883,800,807 of $3,043,406,781,630), reason (why Census gives no ratio) and
+  value_fob_usd. Fiji's mineral water (2201.10) 0.9170, its other waters (2201.90) 0.6306, the partner 0.7227.
 - `data/comtrade/valuation_basis.csv` is the dbt model `int_valuation_basis`, written beside the reconciliation: per
   partner in `totals.csv` (218 with the world), Comtrade's totals at CIF and FOB, the freight between them,
   `fob_to_cif` and `freight_share_of_fob` (Fiji 0.7227 and 38.4%, the world 0.9721 and 2.9%).
@@ -341,15 +351,16 @@ The nine fetched first:
   per partner and product group (2,802 rows, 217 partners): imports_usd, ad_valorem_usd (on subheadings whose rate is Free or a plain
   percentage), other_usd (specific, compound or other rates, not averaged), unmatched_usd (codes with no line),
   ad_valorem_lines, other_lines, simple_average and weighted_average (percent; blank in a group with no ad valorem
-  subheading), fob_to_cif (the partner's FOB / CIF from `totals.csv`, which its AVEs by code are scaled by; Fiji
-  0.722730), then ave_usd, ave_lines, simple_average_with_ave and weighted_average_with_ave, filled in by the third
+  subheading), fob_to_cif (the group's FOB / CIF: its codes' own ratios from `freight_by_code.csv`, weighted by
+  trade, which its AVEs by code are each scaled by at their own ratio; Fiji's Food Products 0.704363), then ave_usd, ave_lines, simple_average_with_ave and weighted_average_with_ave, filled in by the third
   job (the trade and lines at rates per unit with an ad valorem equivalent, and both averages over the ad valorem and
   AVE lines). `non_ad_valorem.csv` lists the 39,354 partner subheadings behind other_usd with their rate text and
   trade. Each code's trade is split evenly over its 8-digit subheadings.
 - `data/comtrade/unit_values.csv` is computed by the third job (`tariffatlas/spark/unit_values.py`), written on
   2026-12-12: one row per line of `non_ad_valorem.csv` (39,354), with hs6_trade_usd, the rate's unit (kg, each, doz.,
   liter), hs6_quantity (the code's net weight, or its quantity in that unit), unit_value_cif_usd (Comtrade's trade
-  over that quantity), fob_to_cif, unit_value_usd (at FOB: the CIF one times fob_to_cif), specific_usd (dollars
+  over that quantity), fob_to_cif (the code's own FOB / CIF from `freight_by_code.csv`), freight_basis (census, or
+  partner where Census has no line), unit_value_usd (at FOB: the CIF one times fob_to_cif), specific_usd (dollars
   per unit), ad_valorem_part, ave_cif and ave (percent, at CIF and at FOB, the customs value duty is charged on),
   subheadings (of the 6-digit code), spread (yes when the code has more
   than one) and reason (why there is no AVE; blank when there is one). 27,370 rows have an AVE.

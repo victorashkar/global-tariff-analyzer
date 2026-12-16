@@ -529,6 +529,27 @@ models:
       - name: max_month_share
         data_tests:
           - within_range: {arguments: {low: 0, high: 1}}
+  - name: freight_by_code
+    description: >
+      Each partner's FOB / CIF for every 6-digit code in its trade by code (stg_code_trade, latest year): the code's
+      own ratio from Census's import charges by 10-digit line of the same year (basis 'census'), else the partner's
+      ratio over all goods from int_valuation_basis (basis 'partner') with the reason, else none (the code stays at
+      CIF, with the reason). value_fob_usd is the code's Comtrade value times its ratio. tariffatlas/spark/
+      freight_by_code.py writes the same rows to data/comtrade/freight_by_code.csv; tests/test_freight_by_code.py
+      holds the two together.
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, year, hs6]}}
+    columns:
+      - name: partner
+        data_tests: [not_null]
+      - name: fob_to_cif
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 1}}
+      - name: basis
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['census', 'partner', '']
   - name: comtrade_imf_reconciliation
     description: >
       Why UN Comtrade's US imports from a partner differ from the IMF's: from the IMF figure to the partner's

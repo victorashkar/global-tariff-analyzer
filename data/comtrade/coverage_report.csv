@@ -1,218 +1,218 @@
-rank,partner,year,codes,comtrade_usd,imf_usd,share_cif,chapter99_usd,chapter99_share_of_gap,share_with_chapter99_cif,flagged_cif,reason_cif,fob_to_cif,comtrade_fob_usd,chapter99_fob_usd,share_fob,share_with_chapter99_fob,flagged,reason,reason_usd,unexplained_usd,note
-1,MEX,2023,3978,469138086335,475606741986,0.9864,10912494196,1.0000,1.0093,no,,0.9907,464766189389,10810800683,0.9772,0.9999,no,,,,
-2,CAN,2023,4581,409556773847,421096201172,0.9726,19966424122,1.0000,1.0200,no,,0.9765,399929413214,19497077800,0.9497,0.9960,no,,,,
-3,CHN,2023,4647,437963601747,427229201376,1.0251,10053774637,,1.0487,no,,0.9536,417624196905,9586868730,0.9775,1.0000,no,,,,the codes already reach the IMF total
-4,TWN,2023,3223,87591051148,87751716497,0.9982,2327820011,1.0000,1.0247,no,,0.9759,85479996831,2271716626,0.9741,1.0000,no,,,,
-5,VNM,2023,2601,117675984632,114438687697,1.0283,1264067036,,1.0393,no,,0.9621,113221594344,1216218293,0.9894,1.0000,no,,,,the codes already reach the IMF total
-6,DEU,2023,4215,152742297716,159720263738,0.9563,10216886523,1.0000,1.0203,no,,0.9794,149593109957,10006238297,0.9366,0.9992,no,,,,
-7,JPN,2023,3886,147566034300,147340360867,1.0015,4014529990,,1.0288,no,,0.9720,143438087868,3902229318,0.9735,1.0000,no,,,,the codes already reach the IMF total
-8,IRL,2023,1663,75581691681,82290320614,0.9185,7133233035,1.0000,1.0052,no,,0.9949,75193683976,7096613725,0.9138,1.0000,no,,,,chapter 99 closes the gap the codes leave
-9,KOR,2023,3438,117908699641,116234769173,1.0144,1807688600,,1.0300,no,,0.9708,114471181626,1754987127,0.9848,0.9999,no,,,,the codes already reach the IMF total
-10,CHE,2023,2741,47860166407,52443423826,0.9126,4955270141,1.0000,1.0071,no,,0.9914,47446386239,4912428825,0.9047,0.9984,no,,,,chapter 99 closes the gap the codes leave
-11,IND,2023,3933,85929639857,83767700736,1.0258,1349188398,,1.0419,no,,0.9597,82467240138,1294824973,0.9845,0.9999,no,,,,the codes already reach the IMF total
-12,THA,2023,2632,57912518579,56373813495,1.0273,772414258,,1.0410,no,,0.9606,55631812510,741995103,0.9868,1.0000,no,,,,the codes already reach the IMF total
-13,ITA,2023,4004,72938623316,72942324478,0.9999,2232786297,1.0000,1.0306,no,,0.9701,70761208099,2166131586,0.9701,0.9998,no,,,,
-14,FRA,2023,3787,54949347738,57765058952,0.9513,3972319209,1.0000,1.0200,no,,0.9803,53865587746,3893973591,0.9325,0.9999,no,,,,
-15,GBR,2023,3955,58987685078,64285475555,0.9176,5789284441,1.0000,1.0076,no,,0.9815,57894174466,5681962990,0.9006,0.9890,no,,,,chapter 99 closes the gap the codes leave
-16,MYS,2023,2013,45362547354,46146680265,0.9830,1965778996,1.0000,1.0256,no,,0.9750,44229980863,1916699402,0.9585,1.0000,no,,,,
-17,BRA,2023,2816,38326095885,39122337799,0.9796,2672173278,1.0000,1.0480,no,,0.9542,36572433431,2549904368,0.9348,1.0000,no,,,,
-18,SGP,2023,1616,34008174624,40339687760,0.8430,6702042016,1.0000,1.0092,no,,0.9909,33697410664,6640799296,0.8353,1.0000,no,,,,chapter 99 closes the gap the codes leave
-19,NLD,2023,3237,32735509552,38447042647,0.8514,6581557087,1.0000,1.0226,no,,0.9763,31959988142,6425636544,0.8313,0.9984,no,,,,chapter 99 closes the gap the codes leave
-20,IDN,2023,2054,27879778014,26806556475,1.0400,221432451,,1.0483,no,,0.9539,26595321287,211230777,0.9921,1.0000,no,,,,the codes already reach the IMF total
-21,AUS,2023,2420,14061321262,15955150097,0.8813,1251791368,0.6610,0.9598,no,,0.9718,13664544277,1216468798,0.8564,0.9327,yes,revision_vintage,-1074137022,0,"6.73% below the IMF total at FOB after chapter 99: revision vintage, -$1,074,137,022 (Comtrade's copy of the US customs value differs from the IMF's, sent at another time); unexplained remainder $0"
-22,BEL,2023,2744,21994152065,23027322589,0.9551,1506853277,1.0000,1.0206,no,,0.9797,21547077657,1476223520,0.9357,0.9998,no,,,,
-23,ESP,2023,3468,22999851598,23120314352,0.9948,1076844878,1.0000,1.0414,no,,0.9600,22079272694,1033743701,0.9550,0.9997,no,,,,
-24,ISR,2023,2129,20305115343,20820489590,0.9752,857854119,1.0000,1.0164,no,,0.9837,19974771273,843897684,0.9594,0.9999,no,,,,
-25,CHL,2023,1081,16168648984,15541991547,1.0403,454611063,,1.0696,yes,valuation_basis,0.9350,15116946251,425040522,0.9727,1.0000,no,,,,"flagged at CIF only: 6.96% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $1,081,273,274 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-26,COL,2023,1752,16285149772,16158550580,1.0078,672772889,,1.0495,no,,0.9529,15517441183,641057275,0.9603,1.0000,no,,,,the codes already reach the IMF total
-27,PHL,2023,1545,13176117276,13268778517,0.9930,510785441,1.0000,1.0315,no,,0.9695,12773595133,495181265,0.9627,1.0000,no,,,,
-28,AUT,2023,2460,18993597241,19139189268,0.9924,470705961,1.0000,1.0170,no,,0.9757,18532443563,459277489,0.9683,0.9923,no,,,,
-29,ZAF,2023,1611,14011392822,13970716560,1.0029,154490798,,1.0140,no,,0.9791,13718340994,151259584,0.9819,0.9928,no,,,,the codes already reach the IMF total
-30,TUR,2023,2934,15950441551,15498460115,1.0292,569323600,,1.0659,yes,valuation_basis,0.9381,14963317989,534089921,0.9655,0.9999,no,,,,"flagged at CIF only: 6.59% above the IMF total with chapter 99 at CIF, 0.01% below at FOB; Comtrade's CIF total is $1,022,357,241 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-31,SWE,2023,2354,18423516821,18403233469,1.0011,436544905,,1.0248,no,,0.9758,17977175941,425968866,0.9768,1.0000,no,,,,the codes already reach the IMF total
-32,KHM,2023,761,12087229158,11577594672,1.0440,40240563,,1.0475,no,,0.9547,11539178668,38416004,0.9967,1.0000,no,,,,the codes already reach the IMF total
-33,POL,2023,2603,13006253653,13174329629,0.9872,621348321,1.0000,1.0344,no,,0.9665,12571067626,600558160,0.9542,0.9998,no,,,,
-34,CRI,2023,940,9789096981,10458918837,0.9360,1044228135,1.0000,1.0358,no,,0.9654,9450775842,1008138549,0.9036,1.0000,no,,,,chapter 99 closes the gap the codes leave
-35,DNK,2023,2126,11609786997,11634032485,0.9979,216444391,1.0000,1.0165,no,,0.9837,11421105730,212926755,0.9817,1.0000,no,,,,
-36,HUN,2023,1599,10575864889,10832090163,0.9763,419566869,1.0000,1.0151,no,,0.9851,10418704084,413331968,0.9618,1.0000,no,,,,
-37,PER,2023,1272,9145238178,8734908621,1.0470,155445209,,1.0648,yes,valuation_basis,0.9392,8588836695,145987834,0.9833,1.0000,no,,,,"flagged at CIF only: 6.48% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $565,858,858 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-38,SAU,2023,537,16302265593,15877024953,1.0268,207091576,,1.0398,no,,0.9617,15677715333,199157765,0.9874,1.0000,no,,,,the codes already reach the IMF total
-39,BGD,2023,681,8583447243,8281521892,1.0365,85253335,,1.0468,no,,0.9553,8200076310,81445582,0.9902,1.0000,no,,,,the codes already reach the IMF total
-40,ECU,2023,885,8897270753,8600410182,1.0345,323144912,,1.0721,yes,valuation_basis,0.9328,8298937176,301413703,0.9649,1.0000,no,,,,"flagged at CIF only: 7.21% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $620,064,786 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-41,ARG,2023,1130,6560138107,6438256099,1.0189,170115635,,1.0454,no,,0.9566,6275521072,162735027,0.9747,1.0000,no,,,,the codes already reach the IMF total
-42,CZE,2023,2144,7332470522,7496655051,0.9781,410543080,1.0000,1.0329,no,,0.9681,7098870722,397463889,0.9469,1.0000,no,,,,
-43,FIN,2023,1649,7490864960,7372709486,1.0160,131366722,,1.0338,no,,0.9673,7245576204,127065112,0.9828,1.0000,no,,,,the codes already reach the IMF total
-44,ARE,2023,1330,5548632788,6578569462,0.8434,1321645517,1.0000,1.0443,no,,0.9572,5311427186,1265144802,0.8074,0.9997,no,,,,chapter 99 closes the gap the codes leave
-45,DOM,2023,1259,6955221798,7058740964,0.9853,321582916,1.0000,1.0309,no,,0.9700,6746788098,311945737,0.9558,1.0000,no,,,,
-46,NOR,2023,1419,6022814746,6118134780,0.9844,358813197,1.0000,1.0431,no,,0.9587,5774102013,343995970,0.9438,1.0000,no,,,,
-47,SVK,2023,1232,8367102539,8313960553,1.0064,62538495,,1.0139,no,,0.9861,8250475179,61666783,0.9924,0.9998,no,,,,the codes already reach the IMF total
-48,PRT,2023,1965,6605822350,6507364547,1.0151,147398782,,1.0378,no,,0.9636,6365328469,142032530,0.9782,1.0000,no,,,,the codes already reach the IMF total
-49,IRQ,2023,109,8921971355,8495337744,1.0502,19549572,,1.0525,yes,valuation_basis,0.9501,8476763698,18574046,0.9978,1.0000,no,,,,"flagged at CIF only: 5.25% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $446,183,183 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-50,NZL,2023,1472,5402468883,5550540910,0.9733,392476194,1.0000,1.0440,no,,0.9576,5173572140,375847404,0.9321,0.9998,no,,,,
-51,HND,2023,649,5772712686,5564171869,1.0375,65544500,,1.0493,no,,0.9531,5501704449,62467420,0.9888,1.0000,no,,,,the codes already reach the IMF total
-52,PAK,2023,1251,5130108519,4887216093,1.0497,56752823,,1.0613,yes,valuation_basis,0.9422,4833741884,53474209,0.9891,1.0000,no,,,,"flagged at CIF only: 6.13% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $299,645,249 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-53,GTM,2023,833,5242215982,4839763875,1.0832,54540949,,1.0944,yes,valuation_basis,0.9137,4789928604,49835271,0.9897,1.0000,no,,,,"flagged at CIF only: 9.44% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $456,993,056 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-54,HKG,2023,1947,2319020708,4183699878,0.5543,1938919354,1.0000,1.0177,no,,0.9825,2278434109,1904985141,0.5446,0.9999,no,,,,chapter 99 closes the gap the codes leave
-55,GUY,2023,198,3245335452,3271894369,0.9919,123710797,1.0000,1.0297,no,,0.9712,3151750972,120143397,0.9633,1.0000,no,,,,
-56,NGA,2023,436,5817892447,5696147925,1.0214,31965198,,1.0270,no,,0.9737,5665022638,31125287,0.9945,1.0000,no,,,,the codes already reach the IMF total
-57,NIC,2023,411,4882038236,4744419458,1.0290,33220107,,1.0360,no,,0.9652,4712353977,32065481,0.9932,1.0000,no,,,,the codes already reach the IMF total
-58,KAZ,2023,264,2296486930,2233442078,1.0282,20658523,,1.0375,no,,0.9639,2213509409,19912082,0.9911,1.0000,no,,,,the codes already reach the IMF total
-59,ROU,2023,1385,4010884498,3998905511,1.0030,123202649,,1.0338,no,,0.9673,3879707663,119173280,0.9702,1.0000,no,,,,the codes already reach the IMF total
-60,RUS,2023,605,4872581814,4565767899,1.0672,29858713,,1.0737,yes,valuation_basis,0.9313,4537956935,27808164,0.9939,1.0000,no,,,,"flagged at CIF only: 7.37% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $336,675,428 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-61,VEN,2023,270,3813353324,3593645785,1.0611,10959930,,1.0642,yes,valuation_basis,0.9397,3583329982,10298822,0.9971,1.0000,no,,,,"flagged at CIF only: 6.42% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $230,684,450 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-62,SVN,2023,1224,3929308520,3909304661,1.0051,26799311,,1.0120,no,,0.9882,3882803133,26482127,0.9932,1.0000,no,,,,the codes already reach the IMF total
-63,LKA,2023,751,2944785760,2843054964,1.0358,31313790,,1.0468,no,,0.9553,2813141037,29913927,0.9895,1.0000,no,,,,the codes already reach the IMF total
-64,JOR,2023,584,2935941173,2914505965,1.0074,61045197,,1.0283,no,,0.9725,2855091724,59364145,0.9796,1.0000,no,,,,the codes already reach the IMF total
-65,EGY,2023,913,2486069122,2390733256,1.0399,54690822,,1.0628,yes,valuation_basis,0.9410,2339269516,51461390,0.9785,1.0000,no,,,,"flagged at CIF only: 6.28% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $150,029,038 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-66,TTO,2023,323,3259781049,3158588884,1.0320,70323649,,1.0543,yes,valuation_basis,0.9485,3091887229,66701655,0.9789,1.0000,no,,,,"flagged at CIF only: 5.43% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $171,515,814 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-67,BHS,2023,162,898485707,1825256696,0.4923,976204524,1.0000,1.0271,no,,0.9736,874792374,950461722,0.4793,1.0000,no,,,,chapter 99 closes the gap the codes leave
-68,SLV,2023,673,2385810849,2455378477,0.9717,188573350,1.0000,1.0485,no,,0.9538,2275522283,179856194,0.9268,1.0000,no,,,,
-69,GRC,2023,1352,2127203978,2057099883,1.0341,83812275,,1.0748,yes,valuation_basis,0.9302,1978740577,77962786,0.9619,0.9998,no,,,,"flagged at CIF only: 7.48% above the IMF total with chapter 99 at CIF, 0.02% below at FOB; Comtrade's CIF total is $154,312,890 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-70,DZA,2023,83,3139910744,3043448004,1.0317,10954825,,1.0353,no,,0.9659,3032866645,10581359,0.9965,1.0000,no,,,,the codes already reach the IMF total
-71,LAO,2023,174,306122501,305439399,1.0022,8586917,,1.0303,no,,0.9705,297102576,8333903,0.9727,1.0000,no,,,,the codes already reach the IMF total
-72,QAT,2023,156,2047090132,2047567845,0.9998,83373904,1.0000,1.0405,no,,0.9611,1967438013,80129832,0.9609,1.0000,no,,,,
-73,COD,2023,69,277143129,275143757,1.0073,2704279,,1.0171,no,,0.9832,272481090,2658788,0.9903,1.0000,no,,,,the codes already reach the IMF total
-74,CIV,2023,120,996834640,948291764,1.0512,6569038,,1.0581,yes,valuation_basis,0.9451,942083530,6208234,0.9935,1.0000,no,,,,"flagged at CIF only: 5.81% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $55,111,914 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-75,LTU,2023,1216,2164789562,2108819277,1.0265,45684729,,1.0482,no,,0.9540,2065227386,43583614,0.9793,1.0000,no,,,,the codes already reach the IMF total
-76,MAR,2023,864,1671813286,1697003721,0.9852,100005489,1.0000,1.0441,no,,0.9578,1601214635,95782378,0.9436,1.0000,no,,,,
-77,URY,2023,402,884259847,874541843,1.0111,30350919,,1.0458,no,,0.9561,845416598,29017682,0.9667,0.9999,no,,,,the codes already reach the IMF total
-78,BGR,2023,1316,1525905155,1571606046,0.9709,40000725,0.8753,0.9964,no,,0.9678,1476833892,38714350,0.9397,0.9643,no,,,,
-79,UKR,2023,1126,1314315645,1304786301,1.0073,27448852,,1.0283,no,,0.9724,1277979217,26689983,0.9795,0.9999,no,,,,the codes already reach the IMF total
-80,KWT,2023,136,1689586337,1718223684,0.9833,91220695,1.0000,1.0364,no,,0.9649,1630208781,88014903,0.9488,1.0000,no,,,,
-81,LBY,2023,13,1568119718,1536174943,1.0208,445248,,1.0211,no,,0.9794,1535738889,436054,0.9997,1.0000,no,,,,the codes already reach the IMF total
-82,BHR,2023,154,1194484903,1179877762,1.0124,36879489,,1.0436,no,,0.9582,1144540303,35337459,0.9700,1.0000,no,,,,the codes already reach the IMF total
-83,GHA,2023,369,1728863747,1672063493,1.0340,9459333,,1.0396,no,,0.9619,1662955540,9098722,0.9946,1.0000,no,,,,the codes already reach the IMF total
-84,OMN,2023,193,1646925638,1650969607,0.9976,112535858,1.0000,1.0657,yes,valuation_basis,0.9383,1545372933,105596674,0.9360,1.0000,no,,,,"flagged at CIF only: 6.57% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $108,491,889 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-85,ETH,2023,248,469527508,491248501,0.9558,46078643,1.0000,1.0496,no,,0.9528,447346650,43901851,0.9106,1.0000,no,,,,
-86,EST,2023,896,784305604,774911859,1.0121,20338613,,1.0384,no,,0.9630,755322477,19587023,0.9747,1.0000,no,,,,the codes already reach the IMF total
-87,TUN,2023,705,873710828,861408958,1.0143,17511002,,1.0346,no,,0.9658,843803004,16911586,0.9796,0.9992,no,,,,the codes already reach the IMF total
-88,ISL,2023,434,698554591,674429110,1.0358,14010086,,1.0565,yes,valuation_basis,0.9465,661168826,13260284,0.9803,1.0000,no,,,,"flagged at CIF only: 5.65% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $38,135,567 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-89,LUX,2023,500,608171826,690129448,0.8812,110106443,1.0000,1.0408,no,,0.9608,584337999,105791449,0.8467,1.0000,no,,,,chapter 99 closes the gap the codes leave
-90,HRV,2023,834,918584180,901204195,1.0193,11025644,,1.0315,no,,0.9694,890515456,10688739,0.9881,1.0000,no,,,,the codes already reach the IMF total
-91,SRB,2023,869,853200659,731262705,1.1667,16722968,,1.1896,yes,partner_attribution,0.9587,817936580,16031782,1.1185,1.1404,yes,partner_attribution,102535262,0,"14.04% above the IMF total at FOB with chapter 99: partner attribution, $102,535,262 (Comtrade's area for the partner takes in Kosovo, which the IMF counts on its own); unexplained remainder $0"
-92,AGO,2023,21,1205191072,1170441661,1.0297,0,,1.0297,no,,0.9712,1170441661,0,1.0000,1.0000,no,,,,the codes already reach the IMF total
-93,KEN,2023,388,887025745,895268850,0.9908,31488987,1.0000,1.0260,no,,0.9747,864576790,30692060,0.9657,1.0000,no,,,,
-94,MMR,2023,489,898228186,862842111,1.0410,3136153,,1.0446,no,,0.9570,859631010,3001391,0.9963,0.9998,no,,,,the codes already reach the IMF total
-95,MDG,2023,293,732258726,721950495,1.0143,5181486,,1.0215,no,,0.9790,716877845,5072650,0.9930,1.0000,no,,,,the codes already reach the IMF total
-96,PAN,2023,569,377448611,527130936,0.7160,176184715,1.0000,1.0503,yes,valuation_basis,0.9521,359380171,167750765,0.6818,1.0000,no,,,,"flagged at CIF only: 5.03% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $26,502,390 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-97,BOL,2023,254,410257098,411742461,0.9964,13080657,1.0000,1.0282,no,,0.9726,399018050,12722311,0.9691,1.0000,no,,,,
-98,LVA,2023,909,633049482,620488506,1.0202,30151291,,1.0688,yes,valuation_basis,0.9356,592279055,28209451,0.9545,1.0000,no,,,,"flagged at CIF only: 6.88% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $42,712,267 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-99,GAB,2023,66,83751340,80256290,1.0435,5197100,,1.1083,yes,valuation_basis,0.9023,75567057,4689233,0.9416,1.0000,no,,,,"flagged at CIF only: 10.83% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $8,692,150 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-100,UZB,2023,162,95334169,94941593,1.0041,1440141,,1.0193,no,,0.9809,93517904,1412704,0.9850,0.9999,no,,,,the codes already reach the IMF total
-101,PRY,2023,207,271379957,258869680,1.0483,2162074,,1.0567,yes,valuation_basis,0.9464,256823576,2046104,0.9921,1.0000,no,,,,"flagged at CIF only: 5.67% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $14,672,351 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-102,HTI,2023,251,844427436,818711580,1.0314,4940366,,1.0374,no,,0.9639,813949527,4762053,0.9942,1.0000,no,,,,the codes already reach the IMF total
-103,JAM,2023,294,384702264,389637919,0.9873,22104266,1.0000,1.0441,no,,0.9578,368466528,21171391,0.9457,1.0000,no,,,,
-104,ZMB,2023,66,156540418,153329364,1.0209,644826,,1.0251,no,,0.9755,152700356,629008,0.9959,1.0000,no,,,,the codes already reach the IMF total
-105,MKD,2023,319,287323111,286975833,1.0012,3587481,,1.0137,no,,0.9865,283436875,3538958,0.9877,1.0000,no,,,,the codes already reach the IMF total
-106,CMR,2023,257,136609923,127919704,1.0679,2100103,,1.0844,yes,valuation_basis,0.9220,125958705,1936362,0.9847,0.9998,no,,,,"flagged at CIF only: 8.44% above the IMF total with chapter 99 at CIF, 0.02% below at FOB; Comtrade's CIF total is $10,814,959 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-107,MLT,2023,301,190588957,225587799,0.8449,38629023,1.0000,1.0161,no,,0.9837,187491381,38001199,0.8311,0.9996,no,,,,chapter 99 closes the gap the codes leave
-108,NAM,2023,116,128254328,132644238,0.9669,7012463,1.0000,1.0198,no,,0.9806,125767733,6876505,0.9482,1.0000,no,,,,
-109,FRO,2023,38,302749182,274038858,1.1048,154403,,1.1053,yes,valuation_basis,0.9047,273899169,139689,0.9995,1.0000,no,,,,"flagged at CIF only: 10.53% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $28,864,727 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-110,TZA,2023,175,190054246,192484658,0.9874,7879685,1.0000,1.0283,no,,0.9723,184782772,7661129,0.9600,0.9998,no,,,,
-111,BWA,2023,38,499105384,490419589,1.0177,2132706,,1.0221,no,,0.9784,488332914,2086675,0.9957,1.0000,no,,,,the codes already reach the IMF total
-112,SEN,2023,196,163218430,158782908,1.0279,2359430,,1.0428,no,,0.9589,156514635,2262522,0.9857,1.0000,no,,,,the codes already reach the IMF total
-113,LBN,2023,537,195628419,197989189,0.9881,9532035,1.0000,1.0362,no,,0.9650,188790341,9198848,0.9535,1.0000,no,,,,
-114,FJI,2023,158,356540077,259519979,1.3738,2238554,,1.3825,yes,valuation_basis,0.7227,257682111,1617870,0.9929,0.9992,no,,,,"flagged at CIF only: 38.25% above the IMF total with chapter 99 at CIF, 0.08% below at FOB; Comtrade's CIF total is $99,478,650 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-115,UGA,2023,139,117593410,115650219,1.0168,3105507,,1.0437,no,,0.9582,112674612,2975607,0.9743,1.0000,no,,,,the codes already reach the IMF total
-116,MUS,2023,264,292342470,286920309,1.0189,7015681,,1.0433,no,,0.9585,280196118,6724191,0.9766,1.0000,no,,,,the codes already reach the IMF total
-117,LSO,2023,41,231041840,226661288,1.0193,287728,,1.0206,no,,0.9798,226379366,281922,0.9988,1.0000,no,,,,the codes already reach the IMF total
-118,MOZ,2023,90,211076215,209473416,1.0077,3212564,,1.0230,no,,0.9775,206333043,3140373,0.9850,1.0000,no,,,,the codes already reach the IMF total
-119,BIH,2023,443,156404318,152132109,1.0281,3910253,,1.0538,yes,valuation_basis,0.9490,148421435,3710674,0.9756,1.0000,no,,,,"flagged at CIF only: 5.38% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $8,182,462 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-120,SXM,2023,48,2742003,89834960,0.0305,87511826,1.0000,1.0047,no,,0.9954,2729277,87105683,0.0304,1.0000,no,,,,chapter 99 closes the gap the codes leave
-121,MAC,2023,232,106274682,135137322,0.7864,31919582,1.0000,1.0226,no,,0.9779,103923821,31213501,0.7690,1.0000,no,,,,chapter 99 closes the gap the codes leave
-122,NPL,2023,425,139903353,134561236,1.0397,3742924,,1.0675,yes,valuation_basis,0.9368,131055037,3506199,0.9739,1.0000,no,,,,"flagged at CIF only: 6.75% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $9,085,041 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-123,ALB,2023,360,79148480,77399062,1.0226,1598728,,1.0433,no,,0.9585,75862954,1532363,0.9802,1.0000,no,,,,the codes already reach the IMF total
-124,BRN,2023,76,233859338,221720403,1.0547,12931251,,1.1131,yes,valuation_basis,0.8984,210102771,11617632,0.9476,1.0000,no,,,,"flagged at CIF only: 11.31% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $25,070,186 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-125,COG,2023,61,297951748,296700098,1.0042,5664771,,1.0233,no,,0.9772,291162208,5535686,0.9813,1.0000,no,,,,the codes already reach the IMF total
-126,GEO,2023,402,115230878,112845770,1.0211,4220279,,1.0585,yes,valuation_basis,0.9447,108856548,3986822,0.9646,1.0000,no,,,,"flagged at CIF only: 5.85% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $6,607,787 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-127,AZE,2023,86,58910262,69339160,0.8496,12702631,1.0000,1.0328,no,,0.9682,57039842,12299318,0.8226,1.0000,no,,,,chapter 99 closes the gap the codes leave
-128,MDA,2023,319,113416662,108929246,1.0412,1754462,,1.0573,yes,valuation_basis,0.9458,107269870,1659376,0.9848,1.0000,no,,,,"flagged at CIF only: 5.73% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $6,241,878 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-129,GNQ,2023,7,309251480,284938964,1.0853,874022,,1.0884,yes,valuation_basis,0.9188,284135925,803039,0.9972,1.0000,no,,,,"flagged at CIF only: 8.84% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $25,186,538 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-130,TGO,2023,85,90245987,83446334,1.0815,558955,,1.0882,yes,valuation_basis,0.9189,82929124,513637,0.9938,1.0000,no,,,,"flagged at CIF only: 8.82% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $7,362,181 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-131,ZWE,2023,96,118586730,114929062,1.0318,1106379,,1.0415,no,,0.9602,113866719,1062343,0.9908,1.0000,no,,,,the codes already reach the IMF total
-132,CYP,2023,239,40032422,53082582,0.7542,15004951,1.0000,1.0368,no,,0.9645,38610570,14472012,0.7274,1.0000,no,,,,chapter 99 closes the gap the codes leave
-133,PNG,2023,50,80285724,77921770,1.0303,864729,,1.0414,no,,0.9602,77091445,830325,0.9893,1.0000,no,,,,the codes already reach the IMF total
-134,SUR,2023,138,71089837,76262575,0.9322,10739280,1.0000,1.0730,yes,valuation_basis,0.9320,66253850,10008725,0.8688,1.0000,no,,,,"flagged at CIF only: 7.30% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $5,566,542 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-135,LBR,2023,49,66685608,57809427,1.1535,105985,,1.1554,yes,valuation_basis,0.8655,57717695,91732,0.9984,1.0000,no,,,,"flagged at CIF only: 15.54% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $8,982,166 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-136,ARM,2023,369,133895674,132634755,1.0095,4812632,,1.0458,no,,0.9555,127938539,4598514,0.9646,0.9993,no,,,,the codes already reach the IMF total
-137,BLZ,2023,133,51492290,55478292,0.9282,6353554,1.0000,1.0427,no,,0.9591,49384780,6093512,0.8902,1.0000,no,,,,chapter 99 closes the gap the codes leave
-138,CUW,2023,80,56605960,69597269,0.8133,14346091,1.0000,1.0195,no,,0.9809,55525107,14072162,0.7978,1.0000,no,,,,chapter 99 closes the gap the codes leave
-139,SLE,2023,276,22142668,22197600,0.9975,1375143,1.0000,1.0595,yes,valuation_basis,0.9439,20899653,1297947,0.9415,1.0000,no,,,,"flagged at CIF only: 5.95% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $1,320,211 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-140,DJI,2023,20,3875954,47594929,0.0814,44299328,1.0000,1.0122,no,,0.9880,3829262,43765667,0.0805,1.0000,no,,,,chapter 99 closes the gap the codes leave
-141,MWI,2023,42,47104169,44608106,1.0560,76565,,1.0577,yes,valuation_basis,0.9455,44535716,72390,0.9984,1.0000,no,,,,"flagged at CIF only: 5.77% above the IMF total with chapter 99 at CIF, 0.00% above at FOB; Comtrade's CIF total is $2,572,628 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-142,BMU,2023,77,5900364,25112915,0.2350,19586058,1.0000,1.0149,no,,0.9847,5810278,19287019,0.2314,0.9994,no,,,,chapter 99 closes the gap the codes leave
-143,BRB,2023,111,43174460,47931507,0.9008,6693283,1.0000,1.0404,no,,0.9608,41482534,6430986,0.8655,0.9996,no,,,,chapter 99 closes the gap the codes leave
-144,PYF,2023,131,31639884,41645929,0.7597,13945766,1.0000,1.0946,yes,valuation_basis,0.9136,28905420,12740509,0.6941,1.0000,no,,,,"flagged at CIF only: 9.46% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $3,939,721 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-145,MNG,2023,174,29944971,29934231,1.0004,1182815,,1.0399,no,,0.9613,28786867,1137070,0.9617,0.9997,no,,,,the codes already reach the IMF total
-146,RWA,2023,96,38551446,37742266,1.0214,459998,,1.0336,no,,0.9671,37283895,444874,0.9879,0.9996,no,,,,the codes already reach the IMF total
-147,BEN,2023,24,13715667,12451231,1.1016,36609,,1.1045,yes,valuation_basis,0.9054,12418085,33146,0.9973,1.0000,no,,,,"flagged at CIF only: 10.45% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $1,301,045 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-148,TKM,2023,20,1156955,1700892,0.6802,651249,1.0000,1.0631,yes,valuation_basis,0.9407,1088293,612599,0.6398,1.0000,no,,,,"flagged at CIF only: 6.31% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $107,312 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-149,AFG,2023,178,20609202,19945780,1.0333,398412,,1.0532,yes,valuation_basis,0.9495,19567506,378274,0.9810,1.0000,no,,,,"flagged at CIF only: 5.32% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $1,061,834 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-150,KGZ,2023,133,12533666,12694484,0.9873,372131,1.0000,1.0166,no,,0.9836,12328446,366038,0.9712,1.0000,no,,,,
-151,NCL,2023,81,23349621,23432651,0.9965,1277944,1.0000,1.0510,yes,valuation_basis,0.9515,22216712,1215939,0.9481,1.0000,no,,,,"flagged at CIF only: 5.10% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $1,194,914 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-152,GRL,2023,25,27808098,27283388,1.0192,200805,,1.0266,no,,0.9741,27087784,195604,0.9928,1.0000,no,,,,the codes already reach the IMF total
-153,SMR,2023,111,19272670,18651297,1.0333,232524,,1.0458,no,,0.9547,18398931,221982,0.9865,0.9984,no,,,,the codes already reach the IMF total
-154,SWZ,2023,147,31084136,30597261,1.0159,214713,,1.0229,no,,0.9776,30387361,209900,0.9931,1.0000,no,,,,the codes already reach the IMF total
-155,MHL,2023,37,17199673,16820253,1.0226,1873275,,1.1339,yes,valuation_basis,0.8819,15168229,1652024,0.9018,1.0000,no,,,,"flagged at CIF only: 13.39% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $2,252,695 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-156,FLK,2023,15,27381282,26924667,1.0170,295526,,1.0279,no,,0.9728,26637172,287495,0.9893,1.0000,no,,,,the codes already reach the IMF total
-157,KNA,2023,80,16385106,21598781,0.7586,6127290,1.0000,1.0423,no,,0.9594,15720153,5878628,0.7278,1.0000,no,,,,chapter 99 closes the gap the codes leave
-158,BLR,2023,163,49927785,46954132,1.0633,448942,,1.0729,yes,valuation_basis,0.9321,46535691,418441,0.9911,1.0000,no,,,,"flagged at CIF only: 7.29% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $3,422,595 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-159,WSM,2023,34,6361932,6688139,0.9512,112557,0.3450,0.9681,no,,0.9520,6056273,107149,0.9055,0.9215,yes,revision_vintage,-524717,0,"7.85% below the IMF total at FOB after chapter 99: revision vintage, -$524,717 (Comtrade's copy of the US customs value differs from the IMF's, sent at another time); unexplained remainder $0"
-160,CUB,2023,4,3975045,4084664,0.9732,135592,1.0000,1.0064,no,,0.9937,3949929,134735,0.9670,1.0000,no,,,,
-161,VUT,2023,13,6489835,6110534,1.0621,28417,,1.0667,yes,valuation_basis,0.9374,6083894,26640,0.9956,1.0000,no,,,,"flagged at CIF only: 6.67% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $407,718 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-162,TCD,2023,14,86322729,84297524,1.0240,153784,,1.0258,no,,0.9747,84141376,149898,0.9981,0.9999,no,,,,the codes already reach the IMF total
-163,GRD,2023,38,15100718,15127537,0.9982,2177721,1.0000,1.1422,yes,valuation_basis,0.8755,13220909,1906628,0.8740,1.0000,no,,,,"flagged at CIF only: 14.22% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $2,150,902 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-164,LCA,2023,43,7534838,10381309,0.7258,3242769,1.0000,1.0382,no,,0.9632,7257778,3123531,0.6991,1.0000,no,,,,chapter 99 closes the gap the codes leave
-165,SDN,2023,11,13448452,12016956,1.1191,35227,,1.1221,yes,valuation_basis,0.8912,11985561,31395,0.9974,1.0000,no,,,,"flagged at CIF only: 12.21% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $1,466,723 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-166,ATG,2023,65,10872373,12971620,0.8382,2561441,1.0000,1.0356,no,,0.9656,10498306,2473314,0.8093,1.0000,no,,,,chapter 99 closes the gap the codes leave
-167,TLS,2023,22,4731705,4940272,0.9578,307500,1.0000,1.0200,no,,0.9804,4638809,301463,0.9390,1.0000,no,,,,
-168,MNE,2023,97,16581361,16983792,0.9763,710228,1.0000,1.0181,no,,0.9822,16286206,697586,0.9589,1.0000,no,,,,
-169,ABW,2023,65,3730688,15456237,0.2414,12266150,1.0000,1.0350,no,,0.9662,3604612,11851625,0.2332,1.0000,no,,,,chapter 99 closes the gap the codes leave
-170,GIN,2023,116,12935647,13273426,0.9746,1212149,1.0000,1.0659,yes,valuation_basis,0.9382,12136191,1137235,0.9143,1.0000,no,,,,"flagged at CIF only: 6.59% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $874,370 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-171,BDI,2023,9,6462420,6363834,1.0155,16990,,1.0182,no,,0.9822,6347147,16687,0.9974,1.0000,no,,,,the codes already reach the IMF total
-172,SYR,2023,117,11308798,10989159,1.0291,443703,,1.0695,yes,valuation_basis,0.9350,10574275,414884,0.9622,1.0000,no,,,,"flagged at CIF only: 6.95% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $763,342 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-173,YEM,2023,129,6779008,6720982,1.0086,450661,,1.0757,yes,valuation_basis,0.9296,6302030,418952,0.9377,1.0000,no,,,,"flagged at CIF only: 7.57% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $508,687 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-174,VCT,2023,54,5080107,5345537,0.9503,485675,1.0000,1.0412,no,,0.9604,4879081,466456,0.9127,1.0000,no,,,,
-175,BTN,2023,18,963410,1542405,0.6246,681898,1.0000,1.0667,yes,valuation_basis,0.9375,903155,639250,0.5855,1.0000,no,,,,"flagged at CIF only: 6.67% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $102,903 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-176,CPV,2023,54,6029189,6044437,0.9975,348748,1.0000,1.0552,yes,valuation_basis,0.9477,5713925,330512,0.9453,1.0000,no,,,,"flagged at CIF only: 5.52% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $333,500 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-177,MLI,2023,114,7319964,7742142,0.9455,583918,1.0000,1.0209,no,,0.9793,7168196,571811,0.9259,0.9997,no,,,,chapter 99 closes the gap the codes leave
-178,MDV,2023,26,13234541,10515997,1.2585,830191,,1.3375,yes,valuation_basis,0.7477,9895275,620722,0.9410,1.0000,no,,,,"flagged at CIF only: 33.75% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $3,548,735 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-179,PSE,2023,56,6544582,5000998,1.3087,268420,,1.3623,yes,valuation_basis,0.7340,4803968,197030,0.9606,1.0000,no,,,,"flagged at CIF only: 36.23% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $1,812,004 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-180,BFA,2023,46,3979902,4125665,0.9647,259005,1.0000,1.0274,no,,0.9733,3873579,252086,0.9389,1.0000,no,,,,
-181,SYC,2023,64,9080197,10207878,0.8895,2462000,1.0000,1.1307,yes,valuation_basis,0.8844,8030494,2177384,0.7867,1.0000,no,,,,"flagged at CIF only: 13.07% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $1,334,319 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-182,TON,2023,49,2725938,2506383,1.0876,269516,,1.1951,yes,valuation_basis,0.8367,2280871,225512,0.9100,1.0000,no,,,,"flagged at CIF only: 19.51% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $489,071 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-183,NER,2023,114,5135229,46995970,0.1093,42212859,1.0000,1.0075,no,,0.9924,5096354,41893298,0.1084,0.9999,no,,,,chapter 99 closes the gap the codes leave
-184,SSD,2023,10,241520,308642,0.7825,84446,1.0000,1.0561,yes,valuation_basis,0.9469,228684,79958,0.7409,1.0000,no,,,,"flagged at CIF only: 5.61% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $17,324 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-185,DMA,2023,39,1288928,2203495,0.5849,982712,1.0000,1.0309,no,,0.9700,1250263,953232,0.5674,1.0000,no,,,,chapter 99 closes the gap the codes leave
-186,SLB,2023,30,1109739,1146847,0.9676,90046,1.0000,1.0462,no,,0.9096,1009454,81909,0.8802,0.9516,no,,,,
-187,IRN,2023,14,2268851,2228556,1.0181,0,,1.0181,no,,0.9822,2228556,0,1.0000,1.0000,no,,,,the codes already reach the IMF total
-188,KIR,2023,8,403291,409816,0.9841,18045,1.0000,1.0281,no,,0.9727,392264,17552,0.9572,1.0000,no,,,,
-189,CAF,2023,25,1987938,2087836,0.9522,137057,1.0000,1.0178,no,,0.9825,1953176,134660,0.9355,1.0000,no,,,,
-190,COM,2023,13,3337625,3336110,1.0005,10215,,1.0035,no,,0.9965,3325931,10179,0.9969,1.0000,no,,,,the codes already reach the IMF total
-191,AIA,2023,29,828128,1162212,0.7125,397581,1.0000,1.0546,yes,valuation_basis,0.9482,785227,376985,0.6756,1.0000,no,,,,"flagged at CIF only: 5.46% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $63,497 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-192,MRT,2023,61,4441380,13664976,0.3250,9808113,1.0000,1.0428,no,,0.9590,4259194,9405782,0.3117,1.0000,no,,,,chapter 99 closes the gap the codes leave
-193,SOM,2023,17,1537330,3179525,0.4835,1697248,1.0000,1.0173,no,,0.9794,1505717,1662347,0.4736,0.9964,no,,,,chapter 99 closes the gap the codes leave
-194,GMB,2023,38,1610757,1649016,0.9768,88637,1.0000,1.0306,no,,0.9704,1563007,86009,0.9478,1.0000,no,,,,
-195,FSM,2023,63,1393866,1873250,0.7441,553302,1.0000,1.0395,no,,0.9620,1340952,532298,0.7158,1.0000,no,,,,chapter 99 closes the gap the codes leave
-196,TJK,2023,22,947811,1013400,0.9353,83189,1.0000,1.0174,no,,0.9829,931631,81769,0.9193,1.0000,no,,,,chapter 99 closes the gap the codes leave
-197,PLW,2023,9,506427,500256,1.0123,37081,,1.0865,yes,valuation_basis,0.8805,445927,32651,0.8914,0.9567,no,,,,"flagged at CIF only: 8.65% above the IMF total with chapter 99 at CIF, 4.33% below at FOB; Comtrade's CIF total is $64,930 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-198,MSR,2023,41,1493270,1449522,1.0302,110556,,1.1065,yes,valuation_basis,0.9038,1349603,99919,0.9311,1.0000,no,,,,"flagged at CIF only: 10.65% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $154,304 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
-199,STP,2023,39,1676698,1753599,0.9561,124610,1.0000,1.0272,no,,0.9735,1632289,121310,0.9308,1.0000,no,,,,
-200,ERI,2023,14,371725,416231,0.8931,63699,1.0000,1.0461,no,,0.9559,355340,60891,0.8537,1.0000,no,,,,chapter 99 closes the gap the codes leave
-201,NRU,2023,79,1156674,1157890,0.9989,29751,1.0000,1.0246,no,,0.9759,1128855,29035,0.9749,1.0000,no,,,,
-203,GNB,2023,4,620733,607242,1.0222,10022,,1.0387,no,,0.9627,597594,9648,0.9841,1.0000,no,,,,the codes already reach the IMF total
-204,VAT,2023,14,1513917,1609405,0.9407,139903,1.0000,1.0276,no,,0.9731,1473259,136146,0.9154,1.0000,no,,,,chapter 99 closes the gap the codes leave
-,AND,2023,57,53156025,,,381441,,,,,0.9985,53076462,380870,,,,,,,the IMF has no figure for 2023
-,ATF,2023,14,4554975,,,9833,,,,,0.9976,4544097,9810,,,,,,,the IMF has no figure for 2023
-,COK,2023,24,438635,,,117023,,,,,0.9667,424033,113127,,,,,,,the IMF has no figure for 2023
-,CYM,2023,103,13323969,,,17129423,,,,,0.9857,13133371,16884388,,,,,,,the IMF has no figure for 2023
-,HMD,2023,3,242756,,,2288,,,,,0.9787,237576,2239,,,,,,,the IMF has no figure for 2023
-,IOT,2023,17,329593,,,8469,,,,,0.9477,312370,8026,,,,,,,the IMF has no figure for 2023
-,NFK,2023,5,655018,,,31056,,,,,0.9891,647848,30716,,,,,,,the IMF has no figure for 2023
-,NIU,2023,23,3093733,,,144542,,,,,0.9876,3055338,142748,,,,,,,the IMF has no figure for 2023
-,PCN,2023,2,6436,,,9380,,,,,0.9715,6253,9113,,,,,,,the IMF has no figure for 2023
-,SHN,2023,26,6229391,,,724157,,,,,0.9882,6155929,715617,,,,,,,the IMF has no figure for 2023
-,SPM,2023,2,54427,,,270,,,,,0.9573,52101,258,,,,,,,the IMF has no figure for 2023
-,TCA,2023,53,5511996,,,7385923,,,,,0.9676,5333681,7146986,,,,,,,the IMF has no figure for 2023
-,VGB,2023,45,11360459,,,8302097,,,,,0.9887,11232343,8208471,,,,,,,the IMF has no figure for 2023
-,WLF,2023,6,56679,,,1526,,,,,0.9915,56199,1513,,,,,,,the IMF has no figure for 2023
+rank,partner,year,codes,comtrade_usd,imf_usd,share_cif,chapter99_usd,chapter99_share_of_gap,share_with_chapter99_cif,flagged_cif,reason_cif,fob_to_cif,codes_fob_to_cif,comtrade_fob_usd,chapter99_fob_usd,share_fob,share_with_chapter99_fob,flagged,reason,reason_usd,unexplained_usd,note
+1,MEX,2023,3978,469138086335,475606741986,0.9864,10912494196,1.0000,1.0093,no,,0.9907,0.9906,464736067875,10810800683,0.9771,0.9999,no,,,,
+2,CAN,2023,4581,409556773847,421096201172,0.9726,19966424122,1.0000,1.0200,no,,0.9765,0.9757,399593030683,19497077800,0.9489,0.9952,no,,,,
+3,CHN,2023,4647,437963601747,427229201376,1.0251,10053774637,,1.0487,no,,0.9536,0.9528,417310478323,9586868730,0.9768,0.9992,no,,,,the codes already reach the IMF total
+4,TWN,2023,3223,87591051148,87751716497,0.9982,2327820011,1.0000,1.0247,no,,0.9759,0.9755,85442319116,2271716626,0.9737,0.9996,no,,,,
+5,VNM,2023,2601,117675984632,114438687697,1.0283,1264067036,,1.0393,no,,0.9621,0.9619,113195820495,1216218293,0.9891,0.9998,no,,,,the codes already reach the IMF total
+6,DEU,2023,4215,152742297716,159720263738,0.9563,10216886523,1.0000,1.0203,no,,0.9794,0.9784,149444703989,10006238297,0.9357,0.9983,no,,,,
+7,JPN,2023,3886,147566034300,147340360867,1.0015,4014529990,,1.0288,no,,0.9720,0.9714,143349562693,3902229318,0.9729,0.9994,no,,,,the codes already reach the IMF total
+8,IRL,2023,1663,75581691681,82290320614,0.9185,7133233035,1.0000,1.0052,no,,0.9949,0.9947,75178326005,7096613725,0.9136,0.9998,no,,,,chapter 99 closes the gap the codes leave
+9,KOR,2023,3438,117908699641,116234769173,1.0144,1807688600,,1.0300,no,,0.9708,0.9706,114445357595,1754987127,0.9846,0.9997,no,,,,the codes already reach the IMF total
+10,CHE,2023,2741,47860166407,52443423826,0.9126,4955270141,1.0000,1.0071,no,,0.9914,0.9907,47414782788,4912428825,0.9041,0.9978,no,,,,chapter 99 closes the gap the codes leave
+11,IND,2023,3933,85929639857,83767700736,1.0258,1349188398,,1.0419,no,,0.9597,0.9591,82417330946,1294824973,0.9839,0.9993,no,,,,the codes already reach the IMF total
+12,THA,2023,2632,57912518579,56373813495,1.0273,772414258,,1.0410,no,,0.9606,0.9605,55622740608,741995103,0.9867,0.9998,no,,,,the codes already reach the IMF total
+13,ITA,2023,4004,72938623316,72942324478,0.9999,2232786297,1.0000,1.0306,no,,0.9701,0.9694,70708531469,2166131586,0.9694,0.9991,no,,,,
+14,FRA,2023,3787,54949347738,57765058952,0.9513,3972319209,1.0000,1.0200,no,,0.9803,0.9796,53828501607,3893973591,0.9319,0.9993,no,,,,
+15,GBR,2023,3955,58987685078,64285475555,0.9176,5789284441,1.0000,1.0076,no,,0.9815,0.9803,57825839743,5681962990,0.8995,0.9879,no,,,,chapter 99 closes the gap the codes leave
+16,MYS,2023,2013,45362547354,46146680265,0.9830,1965778996,1.0000,1.0256,no,,0.9750,0.9742,44193328725,1916699402,0.9577,0.9992,no,,,,
+17,BRA,2023,2816,38326095885,39122337799,0.9796,2672173278,1.0000,1.0480,no,,0.9542,0.9518,36479699726,2549904368,0.9325,0.9976,no,,,,
+18,SGP,2023,1616,34008174624,40339687760,0.8430,6702042016,1.0000,1.0092,no,,0.9909,0.9901,33671815930,6640799296,0.8347,0.9993,no,,,,chapter 99 closes the gap the codes leave
+19,NLD,2023,3237,32735509552,38447042647,0.8514,6581557087,1.0000,1.0226,no,,0.9763,0.9727,31840261833,6425636544,0.8282,0.9953,no,,,,chapter 99 closes the gap the codes leave
+20,IDN,2023,2054,27879778014,26806556475,1.0400,221432451,,1.0483,no,,0.9539,0.9536,26585757206,211230777,0.9918,0.9996,no,,,,the codes already reach the IMF total
+21,AUS,2023,2420,14061321262,15955150097,0.8813,1251791368,0.6610,0.9598,no,,0.9718,0.9711,13654667852,1216468798,0.8558,0.9321,yes,revision_vintage,-1074137022,0,"6.79% below the IMF total at FOB after chapter 99: revision vintage, -$1,074,137,022 (Comtrade's copy of the US customs value differs from the IMF's, sent at another time); unexplained remainder $0"
+22,BEL,2023,2744,21994152065,23027322589,0.9551,1506853277,1.0000,1.0206,no,,0.9797,0.9793,21538796031,1476223520,0.9354,0.9995,no,,,,
+23,ESP,2023,3468,22999851598,23120314352,0.9948,1076844878,1.0000,1.0414,no,,0.9600,0.9585,22044847381,1033743701,0.9535,0.9982,no,,,,
+24,ISR,2023,2129,20305115343,20820489590,0.9752,857854119,1.0000,1.0164,no,,0.9837,0.9834,19967106670,843897684,0.9590,0.9995,no,,,,
+25,CHL,2023,1081,16168648984,15541991547,1.0403,454611063,,1.0696,yes,valuation_basis,0.9350,0.9335,15093428815,425040522,0.9711,0.9985,no,,,,"flagged at CIF only: 6.96% above the IMF total with chapter 99 at CIF, 0.15% below at FOB; Comtrade's CIF total is $1,081,273,274 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+26,COL,2023,1752,16285149772,16158550580,1.0078,672772889,,1.0495,no,,0.9529,0.9511,15489190871,641057275,0.9586,0.9982,no,,,,the codes already reach the IMF total
+27,PHL,2023,1545,13176117276,13268778517,0.9930,510785441,1.0000,1.0315,no,,0.9695,0.9684,12759987635,495181265,0.9617,0.9990,no,,,,
+28,AUT,2023,2460,18993597241,19139189268,0.9924,470705961,1.0000,1.0170,no,,0.9757,0.9752,18523477022,459277489,0.9678,0.9918,no,,,,
+29,ZAF,2023,1611,14011392822,13970716560,1.0029,154490798,,1.0140,no,,0.9791,0.9791,13718106354,151259584,0.9819,0.9927,no,,,,the codes already reach the IMF total
+30,TUR,2023,2934,15950441551,15498460115,1.0292,569323600,,1.0659,yes,valuation_basis,0.9381,0.9363,14934241253,534089921,0.9636,0.9981,no,,,,"flagged at CIF only: 6.59% above the IMF total with chapter 99 at CIF, 0.19% below at FOB; Comtrade's CIF total is $1,022,357,241 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+31,SWE,2023,2354,18423516821,18403233469,1.0011,436544905,,1.0248,no,,0.9758,0.9754,17969444075,425968866,0.9764,0.9996,no,,,,the codes already reach the IMF total
+32,KHM,2023,761,12087229158,11577594672,1.0440,40240563,,1.0475,no,,0.9547,0.9545,11537722274,38416004,0.9966,0.9999,no,,,,the codes already reach the IMF total
+33,POL,2023,2603,13006253653,13174329629,0.9872,621348321,1.0000,1.0344,no,,0.9665,0.9652,12553636954,600558160,0.9529,0.9985,no,,,,
+34,CRI,2023,940,9789096981,10458918837,0.9360,1044228135,1.0000,1.0358,no,,0.9654,0.9621,9418516767,1008138549,0.9005,0.9969,no,,,,chapter 99 closes the gap the codes leave
+35,DNK,2023,2126,11609786997,11634032485,0.9979,216444391,1.0000,1.0165,no,,0.9837,0.9836,11419608256,212926755,0.9816,0.9999,no,,,,
+36,HUN,2023,1599,10575864889,10832090163,0.9763,419566869,1.0000,1.0151,no,,0.9851,0.9848,10414897358,413331968,0.9615,0.9996,no,,,,
+37,PER,2023,1272,9145238178,8734908621,1.0470,155445209,,1.0648,yes,valuation_basis,0.9392,0.9383,8580706419,145987834,0.9823,0.9991,no,,,,"flagged at CIF only: 6.48% above the IMF total with chapter 99 at CIF, 0.09% below at FOB; Comtrade's CIF total is $565,858,858 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+38,SAU,2023,537,16302265593,15877024953,1.0268,207091576,,1.0398,no,,0.9617,0.9613,15672172428,199157765,0.9871,0.9996,no,,,,the codes already reach the IMF total
+39,BGD,2023,681,8583447243,8281521892,1.0365,85253335,,1.0468,no,,0.9553,0.9550,8196907491,81445582,0.9898,0.9996,no,,,,the codes already reach the IMF total
+40,ECU,2023,885,8897270753,8600410182,1.0345,323144912,,1.0721,yes,valuation_basis,0.9328,0.9304,8277855917,301413703,0.9625,0.9975,no,,,,"flagged at CIF only: 7.21% above the IMF total with chapter 99 at CIF, 0.25% below at FOB; Comtrade's CIF total is $620,064,786 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+41,ARG,2023,1130,6560138107,6438256099,1.0189,170115635,,1.0454,no,,0.9566,0.9562,6272821969,162735027,0.9743,0.9996,no,,,,the codes already reach the IMF total
+42,CZE,2023,2144,7332470522,7496655051,0.9781,410543080,1.0000,1.0329,no,,0.9681,0.9671,7091579427,397463889,0.9460,0.9990,no,,,,
+43,FIN,2023,1649,7490864960,7372709486,1.0160,131366722,,1.0338,no,,0.9673,0.9668,7241830823,127065112,0.9822,0.9995,no,,,,the codes already reach the IMF total
+44,ARE,2023,1330,5548632788,6578569462,0.8434,1321645517,1.0000,1.0443,no,,0.9572,0.9495,5268569500,1265144802,0.8009,0.9932,no,,,,chapter 99 closes the gap the codes leave
+45,DOM,2023,1259,6955221798,7058740964,0.9853,321582916,1.0000,1.0309,no,,0.9700,0.9696,6743720642,311945737,0.9554,0.9996,no,,,,
+46,NOR,2023,1419,6022814746,6118134780,0.9844,358813197,1.0000,1.0431,no,,0.9587,0.9565,5761119154,343995970,0.9416,0.9979,no,,,,
+47,SVK,2023,1232,8367102539,8313960553,1.0064,62538495,,1.0139,no,,0.9861,0.9860,8249864335,61666783,0.9923,0.9997,no,,,,the codes already reach the IMF total
+48,PRT,2023,1965,6605822350,6507364547,1.0151,147398782,,1.0378,no,,0.9636,0.9631,6362092940,142032530,0.9777,0.9995,no,,,,the codes already reach the IMF total
+49,IRQ,2023,109,8921971355,8495337744,1.0502,19549572,,1.0525,yes,valuation_basis,0.9501,0.9500,8476186721,18574046,0.9977,0.9999,no,,,,"flagged at CIF only: 5.25% above the IMF total with chapter 99 at CIF, 0.01% below at FOB; Comtrade's CIF total is $446,183,183 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+50,NZL,2023,1472,5402468883,5550540910,0.9733,392476194,1.0000,1.0440,no,,0.9576,0.9550,5159252888,375847404,0.9295,0.9972,no,,,,
+51,HND,2023,649,5772712686,5564171869,1.0375,65544500,,1.0493,no,,0.9531,0.9529,5500569170,62467420,0.9886,0.9998,no,,,,the codes already reach the IMF total
+52,PAK,2023,1251,5130108519,4887216093,1.0497,56752823,,1.0613,yes,valuation_basis,0.9422,0.9416,4830636338,53474209,0.9884,0.9994,no,,,,"flagged at CIF only: 6.13% above the IMF total with chapter 99 at CIF, 0.06% below at FOB; Comtrade's CIF total is $299,645,249 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+53,GTM,2023,833,5242215982,4839763875,1.0832,54540949,,1.0944,yes,valuation_basis,0.9137,0.9131,4786431375,49835271,0.9890,0.9993,no,,,,"flagged at CIF only: 9.44% above the IMF total with chapter 99 at CIF, 0.07% below at FOB; Comtrade's CIF total is $456,993,056 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+54,HKG,2023,1947,2319020708,4183699878,0.5543,1938919354,1.0000,1.0177,no,,0.9825,0.9762,2263934375,1904985141,0.5411,0.9965,no,,,,chapter 99 closes the gap the codes leave
+55,GUY,2023,198,3245335452,3271894369,0.9919,123710797,1.0000,1.0297,no,,0.9712,0.9708,3150561303,120143397,0.9629,0.9996,no,,,,
+56,NGA,2023,436,5817892447,5696147925,1.0214,31965198,,1.0270,no,,0.9737,0.9736,5664313057,31125287,0.9944,0.9999,no,,,,the codes already reach the IMF total
+57,NIC,2023,411,4882038236,4744419458,1.0290,33220107,,1.0360,no,,0.9652,0.9652,4712131032,32065481,0.9932,1.0000,no,,,,the codes already reach the IMF total
+58,KAZ,2023,264,2296486930,2233442078,1.0282,20658523,,1.0375,no,,0.9639,0.9636,2212888601,19912082,0.9908,0.9997,no,,,,the codes already reach the IMF total
+59,ROU,2023,1385,4010884498,3998905511,1.0030,123202649,,1.0338,no,,0.9673,0.9664,3876231003,119173280,0.9693,0.9991,no,,,,the codes already reach the IMF total
+60,RUS,2023,605,4872581814,4565767899,1.0672,29858713,,1.0737,yes,valuation_basis,0.9313,0.9309,4535985013,27808164,0.9935,0.9996,no,,,,"flagged at CIF only: 7.37% above the IMF total with chapter 99 at CIF, 0.04% below at FOB; Comtrade's CIF total is $336,675,428 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+61,VEN,2023,270,3813353324,3593645785,1.0611,10959930,,1.0642,yes,valuation_basis,0.9397,0.9396,3583178596,10298822,0.9971,1.0000,no,,,,"flagged at CIF only: 6.42% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $230,684,450 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+62,SVN,2023,1224,3929308520,3909304661,1.0051,26799311,,1.0120,no,,0.9882,0.9881,3882546966,26482127,0.9932,0.9999,no,,,,the codes already reach the IMF total
+63,LKA,2023,751,2944785760,2843054964,1.0358,31313790,,1.0468,no,,0.9553,0.9547,2811377029,29913927,0.9889,0.9994,no,,,,the codes already reach the IMF total
+64,JOR,2023,584,2935941173,2914505965,1.0074,61045197,,1.0283,no,,0.9725,0.9720,2853689986,59364145,0.9791,0.9995,no,,,,the codes already reach the IMF total
+65,EGY,2023,913,2486069122,2390733256,1.0399,54690822,,1.0628,yes,valuation_basis,0.9410,0.9398,2336324470,51461390,0.9772,0.9988,no,,,,"flagged at CIF only: 6.28% above the IMF total with chapter 99 at CIF, 0.12% below at FOB; Comtrade's CIF total is $150,029,038 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+66,TTO,2023,323,3259781049,3158588884,1.0320,70323649,,1.0543,yes,valuation_basis,0.9485,0.9477,3089382177,66701655,0.9781,0.9992,no,,,,"flagged at CIF only: 5.43% above the IMF total with chapter 99 at CIF, 0.08% below at FOB; Comtrade's CIF total is $171,515,814 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+67,BHS,2023,162,898485707,1825256696,0.4923,976204524,1.0000,1.0271,no,,0.9736,0.9618,864150896,950461722,0.4734,0.9942,no,,,,chapter 99 closes the gap the codes leave
+68,SLV,2023,673,2385810849,2455378477,0.9717,188573350,1.0000,1.0485,no,,0.9538,0.9514,2269765014,179856194,0.9244,0.9977,no,,,,
+69,GRC,2023,1352,2127203978,2057099883,1.0341,83812275,,1.0748,yes,valuation_basis,0.9302,0.9280,1974006631,77962786,0.9596,0.9975,no,,,,"flagged at CIF only: 7.48% above the IMF total with chapter 99 at CIF, 0.25% below at FOB; Comtrade's CIF total is $154,312,890 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+70,DZA,2023,83,3139910744,3043448004,1.0317,10954825,,1.0353,no,,0.9659,0.9658,3032446508,10581359,0.9964,0.9999,no,,,,the codes already reach the IMF total
+71,LAO,2023,174,306122501,305439399,1.0022,8586917,,1.0303,no,,0.9705,0.9698,296885975,8333903,0.9720,0.9993,no,,,,the codes already reach the IMF total
+72,QAT,2023,156,2047090132,2047567845,0.9998,83373904,1.0000,1.0405,no,,0.9611,0.9597,1964652156,80129832,0.9595,0.9986,no,,,,
+73,COD,2023,69,277143129,275143757,1.0073,2704279,,1.0171,no,,0.9832,0.9832,272481090,2658788,0.9903,1.0000,no,,,,the codes already reach the IMF total
+74,CIV,2023,120,996834640,948291764,1.0512,6569038,,1.0581,yes,valuation_basis,0.9451,0.9448,941761133,6208234,0.9931,0.9997,no,,,,"flagged at CIF only: 5.81% above the IMF total with chapter 99 at CIF, 0.03% below at FOB; Comtrade's CIF total is $55,111,914 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+75,LTU,2023,1216,2164789562,2108819277,1.0265,45684729,,1.0482,no,,0.9540,0.9533,2063653190,43583614,0.9786,0.9992,no,,,,the codes already reach the IMF total
+76,MAR,2023,864,1671813286,1697003721,0.9852,100005489,1.0000,1.0441,no,,0.9578,0.9557,1597791689,95782378,0.9415,0.9980,no,,,,
+77,URY,2023,402,884259847,874541843,1.0111,30350919,,1.0458,no,,0.9561,0.9552,844667608,29017682,0.9658,0.9990,no,,,,the codes already reach the IMF total
+78,BGR,2023,1316,1525905155,1571606046,0.9709,40000725,0.8753,0.9964,no,,0.9678,0.9671,1475673723,38714350,0.9390,0.9636,no,,,,
+79,UKR,2023,1126,1314315645,1304786301,1.0073,27448852,,1.0283,no,,0.9724,0.9722,1277804572,26689983,0.9793,0.9998,no,,,,the codes already reach the IMF total
+80,KWT,2023,136,1689586337,1718223684,0.9833,91220695,1.0000,1.0364,no,,0.9649,0.9631,1627240576,88014903,0.9470,0.9983,no,,,,
+81,LBY,2023,13,1568119718,1536174943,1.0208,445248,,1.0211,no,,0.9794,0.9793,1535734706,436054,0.9997,1.0000,no,,,,the codes already reach the IMF total
+82,BHR,2023,154,1194484903,1179877762,1.0124,36879489,,1.0436,no,,0.9582,0.9584,1144850499,35337459,0.9703,1.0003,no,,,,the codes already reach the IMF total
+83,GHA,2023,369,1728863747,1672063493,1.0340,9459333,,1.0396,no,,0.9619,0.9616,1662391993,9098722,0.9942,0.9997,no,,,,the codes already reach the IMF total
+84,OMN,2023,193,1646925638,1650969607,0.9976,112535858,1.0000,1.0657,yes,valuation_basis,0.9383,0.9357,1541010526,105596674,0.9334,0.9974,no,,,,"flagged at CIF only: 6.57% above the IMF total with chapter 99 at CIF, 0.26% below at FOB; Comtrade's CIF total is $108,491,889 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+85,ETH,2023,248,469527508,491248501,0.9558,46078643,1.0000,1.0496,no,,0.9528,0.9488,445507012,43901851,0.9069,0.9963,no,,,,
+86,EST,2023,896,784305604,774911859,1.0121,20338613,,1.0384,no,,0.9630,0.9625,754905509,19587023,0.9742,0.9995,no,,,,the codes already reach the IMF total
+87,TUN,2023,705,873710828,861408958,1.0143,17511002,,1.0346,no,,0.9658,0.9651,843209815,16911586,0.9789,0.9985,no,,,,the codes already reach the IMF total
+88,ISL,2023,434,698554591,674429110,1.0358,14010086,,1.0565,yes,valuation_basis,0.9465,0.9475,661848054,13260284,0.9813,1.0010,no,,,,"flagged at CIF only: 5.65% above the IMF total with chapter 99 at CIF, 0.10% above at FOB; Comtrade's CIF total is $38,135,567 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+89,LUX,2023,500,608171826,690129448,0.8812,110106443,1.0000,1.0408,no,,0.9608,0.9548,580673199,105791449,0.8414,0.9947,no,,,,chapter 99 closes the gap the codes leave
+90,HRV,2023,834,918584180,901204195,1.0193,11025644,,1.0315,no,,0.9694,0.9692,890284782,10688739,0.9879,0.9997,no,,,,the codes already reach the IMF total
+91,SRB,2023,869,853200659,731262705,1.1667,16722968,,1.1896,yes,partner_attribution,0.9587,0.9492,809864078,16031782,1.1075,1.1294,yes,partner_attribution,102535262,0,"12.94% above the IMF total at FOB with chapter 99: partner attribution, $102,535,262 (Comtrade's area for the partner takes in Kosovo, which the IMF counts on its own); unexplained remainder $0"
+92,AGO,2023,21,1205191072,1170441661,1.0297,0,,1.0297,no,,0.9712,0.9711,1170304570,0,0.9999,0.9999,no,,,,the codes already reach the IMF total
+93,KEN,2023,388,887025745,895268850,0.9908,31488987,1.0000,1.0260,no,,0.9747,0.9684,859026526,30692060,0.9595,0.9938,no,,,,
+94,MMR,2023,489,898228186,862842111,1.0410,3136153,,1.0446,no,,0.9570,0.9569,859478290,3001391,0.9961,0.9996,no,,,,the codes already reach the IMF total
+95,MDG,2023,293,732258726,721950495,1.0143,5181486,,1.0215,no,,0.9790,0.9789,716782284,5072650,0.9928,0.9999,no,,,,the codes already reach the IMF total
+96,PAN,2023,569,377448611,527130936,0.7160,176184715,1.0000,1.0503,yes,valuation_basis,0.9521,0.9394,354590378,167750765,0.6727,0.9909,no,,,,"flagged at CIF only: 5.03% above the IMF total with chapter 99 at CIF, 0.91% below at FOB; Comtrade's CIF total is $26,502,390 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+97,BOL,2023,254,410257098,411742461,0.9964,13080657,1.0000,1.0282,no,,0.9726,0.9736,399420588,12722311,0.9701,1.0010,no,,,,
+98,LVA,2023,909,633049482,620488506,1.0202,30151291,,1.0688,yes,valuation_basis,0.9356,0.9329,590567819,28209451,0.9518,0.9972,no,,,,"flagged at CIF only: 6.88% above the IMF total with chapter 99 at CIF, 0.28% below at FOB; Comtrade's CIF total is $42,712,267 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+99,GAB,2023,66,83751340,80256290,1.0435,5197100,,1.1083,yes,valuation_basis,0.9023,0.8963,75069585,4689233,0.9354,0.9938,no,,,,"flagged at CIF only: 10.83% above the IMF total with chapter 99 at CIF, 0.62% below at FOB; Comtrade's CIF total is $8,692,150 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+100,UZB,2023,162,95334169,94941593,1.0041,1440141,,1.0193,no,,0.9809,0.9814,93563000,1412704,0.9855,1.0004,no,,,,the codes already reach the IMF total
+101,PRY,2023,207,271379957,258869680,1.0483,2162074,,1.0567,yes,valuation_basis,0.9464,0.9463,256794447,2046104,0.9920,0.9999,no,,,,"flagged at CIF only: 5.67% above the IMF total with chapter 99 at CIF, 0.01% below at FOB; Comtrade's CIF total is $14,672,351 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+102,HTI,2023,251,844427436,818711580,1.0314,4940366,,1.0374,no,,0.9639,0.9638,813887378,4762053,0.9941,0.9999,no,,,,the codes already reach the IMF total
+103,JAM,2023,294,384702264,389637919,0.9873,22104266,1.0000,1.0441,no,,0.9578,0.9573,368271012,21171391,0.9452,0.9995,no,,,,
+104,ZMB,2023,66,156540418,153329364,1.0209,644826,,1.0251,no,,0.9755,0.9754,152695875,629008,0.9959,1.0000,no,,,,the codes already reach the IMF total
+105,MKD,2023,319,287323111,286975833,1.0012,3587481,,1.0137,no,,0.9865,0.9863,283393561,3538958,0.9875,0.9998,no,,,,the codes already reach the IMF total
+106,CMR,2023,257,136609923,127919704,1.0679,2100103,,1.0844,yes,valuation_basis,0.9220,0.9209,125801989,1936362,0.9834,0.9986,no,,,,"flagged at CIF only: 8.44% above the IMF total with chapter 99 at CIF, 0.14% below at FOB; Comtrade's CIF total is $10,814,959 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+107,MLT,2023,301,190588957,225587799,0.8449,38629023,1.0000,1.0161,no,,0.9837,0.9811,186987833,38001199,0.8289,0.9973,no,,,,chapter 99 closes the gap the codes leave
+108,NAM,2023,116,128254328,132644238,0.9669,7012463,1.0000,1.0198,no,,0.9806,0.9800,125693881,6876505,0.9476,0.9994,no,,,,
+109,FRO,2023,38,302749182,274038858,1.1048,154403,,1.1053,yes,valuation_basis,0.9047,0.9047,273886249,139689,0.9994,1.0000,no,,,,"flagged at CIF only: 10.53% above the IMF total with chapter 99 at CIF, 0.00% below at FOB; Comtrade's CIF total is $28,864,727 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+110,TZA,2023,175,190054246,192484658,0.9874,7879685,1.0000,1.0283,no,,0.9723,0.9719,184713405,7661129,0.9596,0.9994,no,,,,
+111,BWA,2023,38,499105384,490419589,1.0177,2132706,,1.0221,no,,0.9784,0.9784,488314722,2086675,0.9957,1.0000,no,,,,the codes already reach the IMF total
+112,SEN,2023,196,163218430,158782908,1.0279,2359430,,1.0428,no,,0.9589,0.9585,156444405,2262522,0.9853,0.9995,no,,,,the codes already reach the IMF total
+113,LBN,2023,537,195628419,197989189,0.9881,9532035,1.0000,1.0362,no,,0.9650,0.9638,188554772,9198848,0.9523,0.9988,no,,,,
+114,FJI,2023,158,356540077,259519979,1.3738,2238554,,1.3825,yes,valuation_basis,0.7227,0.7210,257049390,1617870,0.9905,0.9967,no,,,,"flagged at CIF only: 38.25% above the IMF total with chapter 99 at CIF, 0.33% below at FOB; Comtrade's CIF total is $99,478,650 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+115,UGA,2023,139,117593410,115650219,1.0168,3105507,,1.0437,no,,0.9582,0.9575,112591853,2975607,0.9736,0.9993,no,,,,the codes already reach the IMF total
+116,MUS,2023,264,292342470,286920309,1.0189,7015681,,1.0433,no,,0.9585,0.9575,279917513,6724191,0.9756,0.9990,no,,,,the codes already reach the IMF total
+117,LSO,2023,41,231041840,226661288,1.0193,287728,,1.0206,no,,0.9798,0.9798,226373601,281922,0.9987,1.0000,no,,,,the codes already reach the IMF total
+118,MOZ,2023,90,211076215,209473416,1.0077,3212564,,1.0230,no,,0.9775,0.9772,206272580,3140373,0.9847,0.9997,no,,,,the codes already reach the IMF total
+119,BIH,2023,443,156404318,152132109,1.0281,3910253,,1.0538,yes,valuation_basis,0.9490,0.9477,148226753,3710674,0.9743,0.9987,no,,,,"flagged at CIF only: 5.38% above the IMF total with chapter 99 at CIF, 0.13% below at FOB; Comtrade's CIF total is $8,182,462 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+120,SXM,2023,48,2742003,89834960,0.0305,87511826,1.0000,1.0047,no,,0.9954,0.9191,2520134,87105683,0.0281,0.9977,no,,,,chapter 99 closes the gap the codes leave
+121,MAC,2023,232,106274682,135137322,0.7864,31919582,1.0000,1.0226,no,,0.9779,0.9718,103277645,31213501,0.7642,0.9952,no,,,,chapter 99 closes the gap the codes leave
+122,NPL,2023,425,139903353,134561236,1.0397,3742924,,1.0675,yes,valuation_basis,0.9368,0.9354,130867564,3506199,0.9726,0.9986,no,,,,"flagged at CIF only: 6.75% above the IMF total with chapter 99 at CIF, 0.14% below at FOB; Comtrade's CIF total is $9,085,041 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+123,ALB,2023,360,79148480,77399062,1.0226,1598728,,1.0433,no,,0.9585,0.9583,75844670,1532363,0.9799,0.9997,no,,,,the codes already reach the IMF total
+124,BRN,2023,76,233859338,221720403,1.0547,12931251,,1.1131,yes,valuation_basis,0.8984,0.8917,208527287,11617632,0.9405,0.9929,no,,,,"flagged at CIF only: 11.31% above the IMF total with chapter 99 at CIF, 0.71% below at FOB; Comtrade's CIF total is $25,070,186 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+125,COG,2023,61,297951748,296700098,1.0042,5664771,,1.0233,no,,0.9772,0.9772,291162208,5535686,0.9813,1.0000,no,,,,the codes already reach the IMF total
+126,GEO,2023,402,115230878,112845770,1.0211,4220279,,1.0585,yes,valuation_basis,0.9447,0.9512,109606653,3986822,0.9713,1.0066,no,,,,"flagged at CIF only: 5.85% above the IMF total with chapter 99 at CIF, 0.66% above at FOB; Comtrade's CIF total is $6,607,787 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+127,AZE,2023,86,58910262,69339160,0.8496,12702631,1.0000,1.0328,no,,0.9682,0.9644,56814963,12299318,0.8194,0.9968,no,,,,chapter 99 closes the gap the codes leave
+128,MDA,2023,319,113416662,108929246,1.0412,1754462,,1.0573,yes,valuation_basis,0.9458,0.9452,107196199,1659376,0.9841,0.9993,no,,,,"flagged at CIF only: 5.73% above the IMF total with chapter 99 at CIF, 0.07% below at FOB; Comtrade's CIF total is $6,241,878 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+129,GNQ,2023,7,309251480,284938964,1.0853,874022,,1.0884,yes,valuation_basis,0.9188,0.9190,284187986,803039,0.9974,1.0002,no,,,,"flagged at CIF only: 8.84% above the IMF total with chapter 99 at CIF, 0.02% above at FOB; Comtrade's CIF total is $25,186,538 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+130,TGO,2023,85,90245987,83446334,1.0815,558955,,1.0882,yes,valuation_basis,0.9189,0.9185,82890337,513637,0.9933,0.9995,no,,,,"flagged at CIF only: 8.82% above the IMF total with chapter 99 at CIF, 0.05% below at FOB; Comtrade's CIF total is $7,362,181 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+131,ZWE,2023,96,118586730,114929062,1.0318,1106379,,1.0415,no,,0.9602,0.9599,113829020,1062343,0.9904,0.9997,no,,,,the codes already reach the IMF total
+132,CYP,2023,239,40032422,53082582,0.7542,15004951,1.0000,1.0368,no,,0.9645,0.9541,38194287,14472012,0.7195,0.9922,no,,,,chapter 99 closes the gap the codes leave
+133,PNG,2023,50,80285724,77921770,1.0303,864729,,1.0414,no,,0.9602,0.9600,77074119,830325,0.9891,0.9998,no,,,,the codes already reach the IMF total
+134,SUR,2023,138,71089837,76262575,0.9322,10739280,1.0000,1.0730,yes,valuation_basis,0.9320,0.9240,65688944,10008725,0.8614,0.9926,no,,,,"flagged at CIF only: 7.30% above the IMF total with chapter 99 at CIF, 0.74% below at FOB; Comtrade's CIF total is $5,566,542 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+135,LBR,2023,49,66685608,57809427,1.1535,105985,,1.1554,yes,valuation_basis,0.8655,0.8653,57704686,91732,0.9982,0.9998,no,,,,"flagged at CIF only: 15.54% above the IMF total with chapter 99 at CIF, 0.02% below at FOB; Comtrade's CIF total is $8,982,166 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+136,ARM,2023,369,133895674,132634755,1.0095,4812632,,1.0458,no,,0.9555,0.9550,127866062,4598514,0.9640,0.9987,no,,,,the codes already reach the IMF total
+137,BLZ,2023,133,51492290,55478292,0.9282,6353554,1.0000,1.0427,no,,0.9591,0.9606,49465461,6093512,0.8916,1.0015,no,,,,chapter 99 closes the gap the codes leave
+138,CUW,2023,80,56605960,69597269,0.8133,14346091,1.0000,1.0195,no,,0.9809,0.9714,54985393,14072162,0.7901,0.9922,no,,,,chapter 99 closes the gap the codes leave
+139,SLE,2023,276,22142668,22197600,0.9975,1375143,1.0000,1.0595,yes,valuation_basis,0.9439,0.9409,20833845,1297947,0.9386,0.9970,no,,,,"flagged at CIF only: 5.95% above the IMF total with chapter 99 at CIF, 0.30% below at FOB; Comtrade's CIF total is $1,320,211 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+140,DJI,2023,20,3875954,47594929,0.0814,44299328,1.0000,1.0122,no,,0.9880,0.9426,3653298,43765667,0.0768,0.9963,no,,,,chapter 99 closes the gap the codes leave
+141,MWI,2023,42,47104169,44608106,1.0560,76565,,1.0577,yes,valuation_basis,0.9455,0.9454,44532805,72390,0.9983,0.9999,no,,,,"flagged at CIF only: 5.77% above the IMF total with chapter 99 at CIF, 0.01% below at FOB; Comtrade's CIF total is $2,572,628 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+142,BMU,2023,77,5900364,25112915,0.2350,19586058,1.0000,1.0149,no,,0.9847,0.9732,5742019,19287019,0.2286,0.9967,no,,,,chapter 99 closes the gap the codes leave
+143,BRB,2023,111,43174460,47931507,0.9008,6693283,1.0000,1.0404,no,,0.9608,0.9578,41353032,6430986,0.8628,0.9969,no,,,,chapter 99 closes the gap the codes leave
+144,PYF,2023,131,31639884,41645929,0.7597,13945766,1.0000,1.0946,yes,valuation_basis,0.9136,0.8830,27939073,12740509,0.6709,0.9768,no,,,,"flagged at CIF only: 9.46% above the IMF total with chapter 99 at CIF, 2.32% below at FOB; Comtrade's CIF total is $3,939,721 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+145,MNG,2023,174,29944971,29934231,1.0004,1182815,,1.0399,no,,0.9613,0.9603,28756403,1137070,0.9607,0.9986,no,,,,the codes already reach the IMF total
+146,RWA,2023,96,38551446,37742266,1.0214,459998,,1.0336,no,,0.9671,0.9667,37269191,444874,0.9875,0.9993,no,,,,the codes already reach the IMF total
+147,BEN,2023,24,13715667,12451231,1.1016,36609,,1.1045,yes,valuation_basis,0.9054,0.9053,12416153,33146,0.9972,0.9998,no,,,,"flagged at CIF only: 10.45% above the IMF total with chapter 99 at CIF, 0.02% below at FOB; Comtrade's CIF total is $1,301,045 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+148,TKM,2023,20,1156955,1700892,0.6802,651249,1.0000,1.0631,yes,valuation_basis,0.9407,0.9083,1050910,612599,0.6179,0.9780,no,,,,"flagged at CIF only: 6.31% above the IMF total with chapter 99 at CIF, 2.20% below at FOB; Comtrade's CIF total is $107,312 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+149,AFG,2023,178,20609202,19945780,1.0333,398412,,1.0532,yes,valuation_basis,0.9495,0.9486,19550421,378274,0.9802,0.9991,no,,,,"flagged at CIF only: 5.32% above the IMF total with chapter 99 at CIF, 0.09% below at FOB; Comtrade's CIF total is $1,061,834 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+150,KGZ,2023,133,12533666,12694484,0.9873,372131,1.0000,1.0166,no,,0.9836,0.9837,12328986,366038,0.9712,1.0000,no,,,,
+151,NCL,2023,81,23349621,23432651,0.9965,1277944,1.0000,1.0510,yes,valuation_basis,0.9515,0.9506,22195409,1215939,0.9472,0.9991,no,,,,"flagged at CIF only: 5.10% above the IMF total with chapter 99 at CIF, 0.09% below at FOB; Comtrade's CIF total is $1,194,914 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+152,GRL,2023,25,27808098,27283388,1.0192,200805,,1.0266,no,,0.9741,0.9741,27089099,195604,0.9929,1.0000,no,,,,the codes already reach the IMF total
+153,SMR,2023,111,19272670,18651297,1.0333,232524,,1.0458,no,,0.9547,0.9521,18349408,221982,0.9838,0.9957,no,,,,the codes already reach the IMF total
+154,SWZ,2023,147,31084136,30597261,1.0159,214713,,1.0229,no,,0.9776,0.9774,30382736,209900,0.9930,0.9998,no,,,,the codes already reach the IMF total
+155,MHL,2023,37,17199673,16820253,1.0226,1873275,,1.1339,yes,valuation_basis,0.8819,0.8695,14954256,1652024,0.8891,0.9873,no,,,,"flagged at CIF only: 13.39% above the IMF total with chapter 99 at CIF, 1.27% below at FOB; Comtrade's CIF total is $2,252,695 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+156,FLK,2023,15,27381282,26924667,1.0170,295526,,1.0279,no,,0.9728,0.9726,26630062,287495,0.9891,0.9997,no,,,,the codes already reach the IMF total
+157,KNA,2023,80,16385106,21598781,0.7586,6127290,1.0000,1.0423,no,,0.9594,0.9482,15536698,5878628,0.7193,0.9915,no,,,,chapter 99 closes the gap the codes leave
+158,BLR,2023,163,49927785,46954132,1.0633,448942,,1.0729,yes,valuation_basis,0.9321,0.9311,46489356,418441,0.9901,0.9990,no,,,,"flagged at CIF only: 7.29% above the IMF total with chapter 99 at CIF, 0.10% below at FOB; Comtrade's CIF total is $3,422,595 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+159,WSM,2023,34,6361932,6688139,0.9512,112557,0.3450,0.9681,no,,0.9520,0.9517,6054501,107149,0.9053,0.9213,yes,revision_vintage,-524717,0,"7.87% below the IMF total at FOB after chapter 99: revision vintage, -$524,717 (Comtrade's copy of the US customs value differs from the IMF's, sent at another time); unexplained remainder $0"
+160,CUB,2023,4,3975045,4084664,0.9732,135592,1.0000,1.0064,no,,0.9937,0.9945,3953033,134735,0.9678,1.0008,no,,,,
+161,VUT,2023,13,6489835,6110534,1.0621,28417,,1.0667,yes,valuation_basis,0.9374,0.9372,6082118,26640,0.9953,0.9997,no,,,,"flagged at CIF only: 6.67% above the IMF total with chapter 99 at CIF, 0.03% below at FOB; Comtrade's CIF total is $407,718 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+162,TCD,2023,14,86322729,84297524,1.0240,153784,,1.0258,no,,0.9747,0.9747,84142272,149898,0.9982,0.9999,no,,,,the codes already reach the IMF total
+163,GRD,2023,38,15100718,15127537,0.9982,2177721,1.0000,1.1422,yes,valuation_basis,0.8755,0.8631,13034151,1906628,0.8616,0.9877,no,,,,"flagged at CIF only: 14.22% above the IMF total with chapter 99 at CIF, 1.23% below at FOB; Comtrade's CIF total is $2,150,902 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+164,LCA,2023,43,7534838,10381309,0.7258,3242769,1.0000,1.0382,no,,0.9632,0.9517,7171226,3123531,0.6908,0.9917,no,,,,chapter 99 closes the gap the codes leave
+165,SDN,2023,11,13448452,12016956,1.1191,35227,,1.1221,yes,valuation_basis,0.8912,0.8909,11981729,31395,0.9971,0.9997,no,,,,"flagged at CIF only: 12.21% above the IMF total with chapter 99 at CIF, 0.03% below at FOB; Comtrade's CIF total is $1,466,723 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+166,ATG,2023,65,10872373,12971620,0.8382,2561441,1.0000,1.0356,no,,0.9656,0.9659,10501344,2473314,0.8096,1.0002,no,,,,chapter 99 closes the gap the codes leave
+167,TLS,2023,22,4731705,4940272,0.9578,307500,1.0000,1.0200,no,,0.9804,0.9795,4634572,301463,0.9381,0.9991,no,,,,
+168,MNE,2023,97,16581361,16983792,0.9763,710228,1.0000,1.0181,no,,0.9822,0.9818,16279907,697586,0.9586,0.9996,no,,,,
+169,ABW,2023,65,3730688,15456237,0.2414,12266150,1.0000,1.0350,no,,0.9662,0.9692,3615831,11851625,0.2339,1.0007,no,,,,chapter 99 closes the gap the codes leave
+170,GIN,2023,116,12935647,13273426,0.9746,1212149,1.0000,1.0659,yes,valuation_basis,0.9382,0.9343,12085665,1137235,0.9105,0.9962,no,,,,"flagged at CIF only: 6.59% above the IMF total with chapter 99 at CIF, 0.38% below at FOB; Comtrade's CIF total is $874,370 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+171,BDI,2023,9,6462420,6363834,1.0155,16990,,1.0182,no,,0.9822,0.9821,6346844,16687,0.9973,1.0000,no,,,,the codes already reach the IMF total
+172,SYR,2023,117,11308798,10989159,1.0291,443703,,1.0695,yes,valuation_basis,0.9350,0.9323,10543629,414884,0.9595,0.9972,no,,,,"flagged at CIF only: 6.95% above the IMF total with chapter 99 at CIF, 0.28% below at FOB; Comtrade's CIF total is $763,342 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+173,YEM,2023,129,6779008,6720982,1.0086,450661,,1.0757,yes,valuation_basis,0.9296,0.9247,6268452,418952,0.9327,0.9950,no,,,,"flagged at CIF only: 7.57% above the IMF total with chapter 99 at CIF, 0.50% below at FOB; Comtrade's CIF total is $508,687 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+174,VCT,2023,54,5080107,5345537,0.9503,485675,1.0000,1.0412,no,,0.9604,0.9623,4888468,466456,0.9145,1.0018,no,,,,
+175,BTN,2023,18,963410,1542405,0.6246,681898,1.0000,1.0667,yes,valuation_basis,0.9375,0.8940,861257,639250,0.5584,0.9728,no,,,,"flagged at CIF only: 6.67% above the IMF total with chapter 99 at CIF, 2.72% below at FOB; Comtrade's CIF total is $102,903 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+176,CPV,2023,54,6029189,6044437,0.9975,348748,1.0000,1.0552,yes,valuation_basis,0.9477,0.9449,5697022,330512,0.9425,0.9972,no,,,,"flagged at CIF only: 5.52% above the IMF total with chapter 99 at CIF, 0.28% below at FOB; Comtrade's CIF total is $333,500 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+177,MLI,2023,114,7319964,7742142,0.9455,583918,1.0000,1.0209,no,,0.9793,0.9783,7160827,571811,0.9249,0.9988,no,,,,chapter 99 closes the gap the codes leave
+178,MDV,2023,26,13234541,10515997,1.2585,830191,,1.3375,yes,valuation_basis,0.7477,0.7337,9710429,620722,0.9234,0.9824,no,,,,"flagged at CIF only: 33.75% above the IMF total with chapter 99 at CIF, 1.76% below at FOB; Comtrade's CIF total is $3,548,735 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+179,PSE,2023,56,6544582,5000998,1.3087,268420,,1.3623,yes,valuation_basis,0.7340,0.7216,4722313,197030,0.9443,0.9837,no,,,,"flagged at CIF only: 36.23% above the IMF total with chapter 99 at CIF, 1.63% below at FOB; Comtrade's CIF total is $1,812,004 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+180,BFA,2023,46,3979902,4125665,0.9647,259005,1.0000,1.0274,no,,0.9733,0.9715,3866481,252086,0.9372,0.9983,no,,,,
+181,SYC,2023,64,9080197,10207878,0.8895,2462000,1.0000,1.1307,yes,valuation_basis,0.8844,0.8585,7795345,2177384,0.7637,0.9770,no,,,,"flagged at CIF only: 13.07% above the IMF total with chapter 99 at CIF, 2.30% below at FOB; Comtrade's CIF total is $1,334,319 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+182,TON,2023,49,2725938,2506383,1.0876,269516,,1.1951,yes,valuation_basis,0.8367,0.8081,2202883,225512,0.8789,0.9689,no,,,,"flagged at CIF only: 19.51% above the IMF total with chapter 99 at CIF, 3.11% below at FOB; Comtrade's CIF total is $489,071 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+183,NER,2023,114,5135229,46995970,0.1093,42212859,1.0000,1.0075,no,,0.9924,0.9796,5030255,41893298,0.1070,0.9985,no,,,,chapter 99 closes the gap the codes leave
+184,SSD,2023,10,241520,308642,0.7825,84446,1.0000,1.0561,yes,valuation_basis,0.9469,0.9162,221280,79958,0.7169,0.9760,no,,,,"flagged at CIF only: 5.61% above the IMF total with chapter 99 at CIF, 2.40% below at FOB; Comtrade's CIF total is $17,324 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+185,DMA,2023,39,1288928,2203495,0.5849,982712,1.0000,1.0309,no,,0.9700,0.9555,1231534,953232,0.5589,0.9915,no,,,,chapter 99 closes the gap the codes leave
+186,SLB,2023,30,1109739,1146847,0.9676,90046,1.0000,1.0462,no,,0.9096,0.9038,1003022,81909,0.8746,0.9460,yes,revision_vintage,-55484,0,"5.40% below the IMF total at FOB after chapter 99: revision vintage, -$55,484 (Comtrade's copy of the US customs value differs from the IMF's, sent at another time); unexplained remainder $0"
+187,IRN,2023,14,2268851,2228556,1.0181,0,,1.0181,no,,0.9822,0.9822,2228553,0,1.0000,1.0000,no,,,,the codes already reach the IMF total
+188,KIR,2023,8,403291,409816,0.9841,18045,1.0000,1.0281,no,,0.9727,0.9714,391771,17552,0.9560,0.9988,no,,,,
+189,CAF,2023,25,1987938,2087836,0.9522,137057,1.0000,1.0178,no,,0.9825,0.9816,1951382,134660,0.9346,0.9991,no,,,,
+190,COM,2023,13,3337625,3336110,1.0005,10215,,1.0035,no,,0.9965,0.9965,3325895,10179,0.9969,1.0000,no,,,,the codes already reach the IMF total
+191,AIA,2023,29,828128,1162212,0.7125,397581,1.0000,1.0546,yes,valuation_basis,0.9482,0.9401,778558,376985,0.6699,0.9943,no,,,,"flagged at CIF only: 5.46% above the IMF total with chapter 99 at CIF, 0.57% below at FOB; Comtrade's CIF total is $63,497 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+192,MRT,2023,61,4441380,13664976,0.3250,9808113,1.0000,1.0428,no,,0.9590,0.9309,4134330,9405782,0.3025,0.9909,no,,,,chapter 99 closes the gap the codes leave
+193,SOM,2023,17,1537330,3179525,0.4835,1697248,1.0000,1.0173,no,,0.9794,0.9582,1473017,1662347,0.4633,0.9861,no,,,,chapter 99 closes the gap the codes leave
+194,GMB,2023,38,1610757,1649016,0.9768,88637,1.0000,1.0306,no,,0.9704,0.9719,1565479,86009,0.9493,1.0015,no,,,,
+195,FSM,2023,63,1393866,1873250,0.7441,553302,1.0000,1.0395,no,,0.9620,0.9502,1324471,532298,0.7070,0.9912,no,,,,chapter 99 closes the gap the codes leave
+196,TJK,2023,22,947811,1013400,0.9353,83189,1.0000,1.0174,no,,0.9829,0.9818,930583,81769,0.9183,0.9990,no,,,,chapter 99 closes the gap the codes leave
+197,PLW,2023,9,506427,500256,1.0123,37081,,1.0865,yes,valuation_basis,0.8805,0.8722,441698,32651,0.8829,0.9482,yes,revision_vintage,-21678,0,"5.18% below the IMF total at FOB after chapter 99: revision vintage, -$21,678 (Comtrade's copy of the US customs value differs from the IMF's, sent at another time); unexplained remainder $0"
+198,MSR,2023,41,1493270,1449522,1.0302,110556,,1.1065,yes,valuation_basis,0.9038,0.8978,1340728,99919,0.9249,0.9939,no,,,,"flagged at CIF only: 10.65% above the IMF total with chapter 99 at CIF, 0.61% below at FOB; Comtrade's CIF total is $154,304 above its FOB total (freight and insurance to the US port, which the customs value leaves out)"
+199,STP,2023,39,1676698,1753599,0.9561,124610,1.0000,1.0272,no,,0.9735,0.9723,1630185,121310,0.9296,0.9988,no,,,,
+200,ERI,2023,14,371725,416231,0.8931,63699,1.0000,1.0461,no,,0.9559,0.9509,353465,60891,0.8492,0.9955,no,,,,chapter 99 closes the gap the codes leave
+201,NRU,2023,79,1156674,1157890,0.9989,29751,1.0000,1.0246,no,,0.9759,0.9753,1128139,29035,0.9743,0.9994,no,,,,
+203,GNB,2023,4,620733,607242,1.0222,10022,,1.0387,no,,0.9627,0.9624,597370,9648,0.9837,0.9996,no,,,,the codes already reach the IMF total
+204,VAT,2023,14,1513917,1609405,0.9407,139903,1.0000,1.0276,no,,0.9731,0.9757,1477186,136146,0.9178,1.0024,no,,,,chapter 99 closes the gap the codes leave
+,AND,2023,57,53156025,,,381441,,,,,0.9985,0.9985,53076372,380870,,,,,,,the IMF has no figure for 2023
+,ATF,2023,14,4554975,,,9833,,,,,0.9976,0.9976,4544079,9810,,,,,,,the IMF has no figure for 2023
+,COK,2023,24,438635,,,117023,,,,,0.9667,0.9619,421922,113127,,,,,,,the IMF has no figure for 2023
+,CYM,2023,103,13323969,,,17129423,,,,,0.9857,0.9844,13115718,16884388,,,,,,,the IMF has no figure for 2023
+,HMD,2023,3,242756,,,2288,,,,,0.9787,0.9787,237576,2239,,,,,,,the IMF has no figure for 2023
+,IOT,2023,17,329593,,,8469,,,,,0.9477,0.9464,311935,8026,,,,,,,the IMF has no figure for 2023
+,NFK,2023,5,655018,,,31056,,,,,0.9891,0.9899,648386,30716,,,,,,,the IMF has no figure for 2023
+,NIU,2023,23,3093733,,,144542,,,,,0.9876,0.9871,3053898,142748,,,,,,,the IMF has no figure for 2023
+,PCN,2023,2,6436,,,9380,,,,,0.9715,0.9301,5986,9113,,,,,,,the IMF has no figure for 2023
+,SHN,2023,26,6229391,,,724157,,,,,0.9882,0.9874,6151133,715617,,,,,,,the IMF has no figure for 2023
+,SPM,2023,2,54427,,,270,,,,,0.9573,0.9570,52089,258,,,,,,,the IMF has no figure for 2023
+,TCA,2023,53,5511996,,,7385923,,,,,0.9676,0.9671,5330861,7146986,,,,,,,the IMF has no figure for 2023
+,VGB,2023,45,11360459,,,8302097,,,,,0.9887,0.9885,11229532,8208471,,,,,,,the IMF has no figure for 2023
+,WLF,2023,6,56679,,,1526,,,,,0.9915,0.9903,56127,1513,,,,,,,the IMF has no figure for 2023
