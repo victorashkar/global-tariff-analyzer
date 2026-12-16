@@ -72,6 +72,26 @@
   "source": "US Census Bureau, U.S. Imports of Merchandise (IMDB), imports for consumption from Canada and Mexico by HTS code, program indicator and rate provision, by month",
   "url": "https://www.census.gov/foreign-trade/data/IMDB.html"
  },
+ "census_charges": {
+  "countries": 220,
+  "files": [
+   "data/census/charges_hts10.csv"
+  ],
+  "layout": "https://www.census.gov/foreign-trade/reference/products/layouts/imdb.html",
+  "licence": "US government work",
+  "monthly_files": [
+   "https://www.census.gov/trade/downloads/2023/Merch/im_m/IMDB2312.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2512.ZIP"
+  ],
+  "records": 688078,
+  "retrieved": "2026-12-15",
+  "source": "US Census Bureau, U.S. Imports of Merchandise (IMDB), general imports by country and 10-digit HTS number at customs value, import charges and CIF value (IMP_DETL.TXT)",
+  "url": "https://www.census.gov/foreign-trade/data/IMDB.html",
+  "years": [
+   2023,
+   2025
+  ]
+ },
  "census_hts10": {
   "chapters": [
    "44",

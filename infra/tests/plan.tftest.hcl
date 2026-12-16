@@ -224,6 +224,52 @@ run "census_monthly_hts10" {
   }
 }
 
+# The table Census's import charges by country and 10-digit line land in, its own file format and the grants on it:
+# LOADER may only add rows, TRANSFORMER (stg_census_charges) may only read them.
+run "census_charges" {
+  command = plan
+
+  assert {
+    condition     = snowflake_table.census_charges.name == "CENSUS_CHARGES" && snowflake_table.census_charges.schema == "RAW"
+    error_message = "The Census charges land in RAW.CENSUS_CHARGES."
+  }
+
+  assert {
+    condition     = join(",", [for c in snowflake_table.census_charges.column : c.name]) == "PARTNER,YEAR,HTS10,CUSTOMS_USD,CHARGES_USD,CIF_USD"
+    error_message = "The columns are those of data/census/charges_hts10.csv, in its order (COPY INTO loads by position)."
+  }
+
+  assert {
+    condition     = alltrue([for c in snowflake_table.census_charges.column : !c.nullable]) && snowflake_table.census_charges.column[2].type == "VARCHAR(10)" && snowflake_table.census_charges.column[4].type == "NUMBER(18,0)"
+    error_message = "No column may be null, the 10-digit number is text so that its leading zero stays, and the dollars are whole."
+  }
+
+  assert {
+    condition     = snowflake_file_format.census_charges_csv.name == "TARIFF_CENSUS_CHARGES_CSV" && snowflake_file_format.census_charges_csv.skip_header == 1 && snowflake_file_format.census_charges_csv.error_on_column_count_mismatch == true
+    error_message = "The file skips its header and a line of another layout stops the load."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.loader_census_charges.account_role_name == "LOADER" && toset(snowflake_grant_privileges_to_account_role.loader_census_charges.privileges) == toset(["INSERT", "SELECT"])
+    error_message = "LOADER adds rows to the charges table and nothing more."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_census_charges.account_role_name == "TRANSFORMER" && toset(snowflake_grant_privileges_to_account_role.transformer_census_charges.privileges) == toset(["SELECT"])
+    error_message = "TRANSFORMER only reads the charges table."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_census_charges.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"CENSUS_CHARGES\"" && snowflake_grant_privileges_to_account_role.loader_census_charges.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"CENSUS_CHARGES\""
+    error_message = "Both grants name the one table."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.file_format_usage["loader_charges"].account_role_name == "LOADER" && !contains(keys(snowflake_grant_privileges_to_account_role.file_format_usage), "transformer_charges")
+    error_message = "Only LOADER uses the charges file's format."
+  }
+}
+
 # The table the Census 10-digit lines of chapters 44, 87 and 94 land in, its own file format and the grants on it:
 # LOADER may only add rows, TRANSFORMER (stg_census_hts10) may only read them.
 run "census_hts10" {

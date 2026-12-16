@@ -134,6 +134,24 @@ models:
       - name: freight_usd
         data_tests:
           - within_range: {arguments: {low: 0, high: 1000000000000}}
+  - name: int_census_charges_hs6
+    description: >
+      Census's general imports by country, year and 6-digit code (the 10-digit lines of stg_census_charges added up)
+      at customs value, charges and CIF, with the code's own fob_to_cif (customs value / CIF) and
+      freight_share_of_fob (charges / customs value). The test census_charges_add_up_to_country_totals holds each
+      country's codes to its Census total within a dollar.
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, year, hs6]}}
+    columns:
+      - name: partner
+        data_tests: [not_null]
+      - name: fob_to_cif
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 1}}
+      - name: charges_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1.0e13}}
   - name: int_condition_pairs
     description: >
       Each list given by a condition no code can show, with the heading its note sends a good that does not meet it

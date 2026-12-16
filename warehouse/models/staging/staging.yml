@@ -224,6 +224,30 @@ models:
         data_tests:
           - not_null
           - within_range: {arguments: {low: 0, high: 1.0e13}}
+  - name: stg_census_charges
+    description: >
+      US general imports in 2023 and 2025 from every country by 10-digit HTS number at customs value, import charges
+      and CIF value (Census, data/census/charges_hts10.csv), with the 6-digit code of each line. Census's CIF value is
+      the customs value plus the charges, line by line.
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, year, hts10]}}
+    columns:
+      - name: partner
+        data_tests: [not_null]
+      - name: hts10
+        data_tests: [not_null]
+      - name: customs_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1.0e13}}
+      - name: charges_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1.0e13}}
+      - name: cif_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1.0e13}}
   - name: stg_census_hs6
     description: >
       The same Census lines added up by partner and 6-digit code (data/census/imports_hs6_ch44_87_94.csv).
