@@ -26,8 +26,10 @@ its tests and its part of HOW_IT_WORKS.md.
   in the region (Article 4.11.3, which needs the supplier's costs), the chapter notes of chapters 61 to 63 (sewing
   thread, pocket bags, fabrics that must be formed in the region), Canada's and Mexico's lines for the three items
   Section C leaves out (only the US text prints lines for them), and of the automotive Appendix the change of heading
-  of its Article 2, the parts of Tables B to G, heavy trucks and the averaging periods; and the product-specific rules
-  of KORUS and CAFTA-DR by code.
+  of its Article 2, the parts of Tables B to G, heavy trucks and the averaging periods.
+- KORUS and CAFTA-DR rules of origin, what is left: the 112 and 129 ways kept as text, KORUS's textile rules (Annex
+  4-A) and textile de minimis (Article 4.2.7), the chapter and section notes of both annexes, and accumulation and
+  cumulation with the other Parties' materials.
 
 ## 3. Models
 - Freight by code instead of one ratio per partner: water and chips from one country carry very different freight
@@ -49,6 +51,19 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+KORUS and CAFTA-DR product-specific rules of origin by code (15 December 2026): Part II of KORUS Annex 6-A (665
+rules, 858 ways to qualify, 746 read into a test) and of CAFTA-DR Annex 4.1 (1,017 rules, 1,190 ways, 1,061 read)
+from USTR's PDFs, as the dbt seed `fta_origin_rules` with a dbt test that every rule's and way's words are in the
+stored text. The rule counts match the code lines each annex prints (665; 1,016 plus the two quota rules of 22.07),
+and three rules per agreement were checked by hand (KORUS 0901.22, 04.01-04.10, 8402.90; CAFTA-DR 02.07, 52.08-52.12,
+61.09-61.11). The origin page applies the rule of the good's code under both agreements: the change of chapter,
+heading or subheading and the exceptions per material, de minimis under KORUS Article 6.6.1 and CAFTA-DR Article
+4.6.1 with the exclusions of Annex 6-B and Annex 4.6, CAFTA-DR's textile de minimis by weight (Article 3.25.7 and
+3.25.8), and the rule's build-up and build-down tests, each row quoting the rule. A Korean electric range that fails
+the change of heading is saved by de minimis ($450, 4.50% of $10,000); a Guatemalan T-shirt of Chinese jersey fabric
+fails the yarn-forward rule (0.19 of 0.2 kg); both give the same verdict on the page, through the workbook's
+formulas and in the brief.
+
 Deposit rates of the 50 orders not read and the 32 lists of companies not examined (14 December 2026): rates stated
 in words in the cash deposit paragraph ("The cash deposit rate for Onoda will be 24.27", "are part of the China-wide
 entity"), 18 rows under 5 orders; one table of several countries split by the country printed over its rows, or

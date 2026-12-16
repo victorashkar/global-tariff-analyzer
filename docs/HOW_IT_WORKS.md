@@ -1075,8 +1075,95 @@ accumulation (materials from Canada, Mexico or the US count as originating, so l
 the automotive Appendix for vehicle parts (the page says when a rule's footnote sends a part there; a whole passenger
 vehicle or light truck is tested below), the chapter notes of
 chapters 61 to 63 (for example Chapter 61's rules on sewing thread and pocket bags), conditions in words such as "at
-least 70 percent by weight" (quoted as conditions), or the rules of KORUS and CAFTA-DR by code. De minimis by weight
-trusts the weights given.
+least 70 percent by weight" (quoted as conditions). De minimis by weight trusts the weights given.
+
+### Rules of origin by code under KORUS and CAFTA-DR
+
+**The same idea, other annexes.** The agreements with Korea (KORUS) and with Central America and the Dominican
+Republic (CAFTA-DR) also say, code by code, how much a producer must do to a non-originating material. The rules are
+in KORUS Annex 6-A and CAFTA-DR Annex 4.1 and use the same words as USMCA: "a change to heading 04.01 through 04.10
+from any other chapter, except from subheadings 1901.90 and 2106.90". The program reads both annexes from USTR's
+PDFs with the USMCA reader (665 KORUS rules with 858 ways to qualify, 1,017 CAFTA-DR rules with 1,190 ways), stores
+the text it read in `data/fta_origin/texts.jsonl` and the rules in the seed `warehouse/seeds/fta_origin_rules.csv`,
+and a dbt test checks that every rule's words are in the stored text. Each annex prints one rule per code or range,
+so the count is easy to check: KORUS prints 665 code lines, CAFTA-DR 1,016, and 22.07 (ethyl alcohol) has two
+rules, one within its quota and one outside it.
+
+Two differences from USMCA matter:
+
+- **The value test is measured differently.** Where a rule asks for regional value content, it gives two levels,
+  such as "35 percent under the build-up method, or 45 percent under the build-down method". Build-up counts what
+  is originating: originating materials / adjusted value. Build-down counts what is not: (adjusted value -
+  non-originating materials) / adjusted value. Build-up is the harder of the two, so it asks less. The adjusted
+  value is the customs value without international freight and insurance, the agreements' word for what USMCA calls
+  the transaction value.
+- **De minimis has no shortcut.** Under KORUS Article 6.6.1 and CAFTA-DR Article 4.6.1, the materials that fail the
+  change are ignored if they are worth no more than 10% of the adjusted value. There is no total-cost base and no
+  USMCA Article 4.12.3, under which small non-originating content also waives the value test: under KORUS and
+  CAFTA-DR a rule that asks for value content always gets the test. The exclusions are KORUS Annex 6-B (eleven
+  subparagraphs) and CAFTA-DR Annex 4.6 (nine), stored as code ranges with their words: imported milk in cheese,
+  sugar in sugar goods, citrus in juice, and for any good of chapters 1 to 24 a material of the good's own
+  subheading. Imported milk (0401.20) in Korean cheese (0406.90) fails the change of chapter, and even at 5% of
+  the value, Annex 6-B (b) keeps de minimis out.
+
+**Clothes are weighed, not priced.** For a textile or apparel good both agreements send de minimis elsewhere.
+CAFTA-DR Article 3.25.7 forgives fibers or yarns that fail the change if they weigh no more than 10% of the
+component that decides the good's tariff classification (for a T-shirt, the shirt's body fabric), and Article
+3.25.8 refuses any non-originating elastomeric yarn (spandex) in that component. The page asks for that weight and a
+weight per material. KORUS Article 6.6.2 sends textiles to Article 4.2.7 and Annex 6-A sends chapters 50 to 63 to
+Annex 4-A, neither of which is stored, so for a Korean textile the page says so and applies no rule.
+
+**Worked by hand: a Korean electric range, 8516.60.40.** The figures are invented; this is the page's example "an
+electric range from Korea saved by de minimis". The range's adjusted value is $10,000; $2,500 of its materials are originating. The non-originating
+materials: a stainless steel housing of 7326.90 ($1,800), a control board of 8537.10 ($1,200) and heating elements
+of 8516.80 ($450), $3,450 in all. The rule of 8516.60: "A change to subheading 8516.60 from any other heading; or A
+change to subheading 8516.60 from subheading 8516.90, whether or not there is also a change from any other heading,
+provided that there is a regional value content of not less than: (a) 35 percent under the build-up method, or (b)
+45 percent under the build-down method."
+
+| Way | Step | Working | Result |
+|---|---|---|---|
+| 1. change of heading | housing, 7326.90 | heading 73.26 is not 85.16 | makes the change |
+| | control board, 8537.10 | heading 85.37 is not 85.16 | makes the change |
+| | heating elements, 8516.80 | heading 85.16 is the good's own | fails |
+| | de minimis | $450 / $10,000 = 4.50%, at most 10% (Article 6.6.1); Annex 6-B names no good of chapter 85 | ignored: way 1 met |
+| 2. from 8516.90, with value content | heating elements | 8516.80 is neither 8516.90 nor another heading | fails; de minimis saves it as above |
+| | build-down | (10,000 - 3,450) / 10,000 = 65.50% against 45% | met |
+| | build-up | 2,500 / 10,000 = 25.00% against 35% | not met, but one method is enough |
+
+The range originates. Make the heating elements cost $1,200 and they are 12% of the value: de minimis no longer
+forgives them, and since the second way allows a material only from 8516.90 (parts), both ways fail and so does the
+range.
+
+**Worked by hand: a Guatemalan cotton T-shirt, 6109.10.00.** The page's example "a T-shirt sewn in Guatemala from Chinese fabric". The
+shirt's adjusted value is $6.00, of which $1.20 is originating; it weighs 0.2 kg. It is cut and sewn in
+Guatemala from Chinese cotton jersey fabric of 6006.22 ($2.10, 0.19 kg) and carries a woven label
+of 5807.10 ($0.05, 0.002 kg). The rule of 61.09 through 61.11 is the "yarn-forward" rule: "A change to heading 61.09
+through 61.11 from any other chapter, except from heading 51.11 through 51.13, 52.04 through 52.12, 53.10 through
+53.11, chapter 54, heading 55.08 through 55.16, or 60.01 through 60.06, provided that the good is cut or knit to
+shape, or both, and sewn or otherwise assembled in the territory of one or more of the Parties." The exceptions are
+the yarns and fabrics, so a shirt is originating only if its yarn, and the fabric knit from it, come from the region.
+
+| Step | Working | Result |
+|---|---|---|
+| label, 5807.10 | chapter 58 is not 61, and 58.07 is not excepted | makes the change |
+| fabric, 6006.22 | chapter 60 is not 61, but 60.01 through 60.06 is excepted | fails |
+| de minimis by weight | 0.19 kg / 0.2 kg = 95%, more than 10% (Article 3.25.7) | not ignored |
+
+The shirt does not originate under CAFTA-DR, whatever its value content (build-down (6.00 - 2.15) / 6.00 = 64.17%,
+build-up 1.20 / 6.00 = 20.00%): the rule of 61.09 asks for no value test, only the change. The condition "cut or knit
+to shape ... and sewn" is quoted, not checked. Article 3.25.7 speaks of fibers and yarns; the page weighs whatever
+material fails, so a light non-originating fabric could be forgiven where the article would not forgive it.
+
+**In the workbook and the brief.** The Excel workbook of a KORUS or CAFTA-DR check has the same sheets as USMCA's
+without the item and concordance sheets: Origin check (the named inputs `Adjusted_value`, `De_minimis_percent`, the
+materials, and `RVC_build_up` and `RVC_build_down` as formulas), one sheet per way (each material's change as a
+formula on its code, the value that fails, `De_minimis_limit` = 10% x `Adjusted_value`, and the rule's thresholds
+for build-up and build-down), and Sources quoting the rule, Article 6.6 or 4.6 and, for a CAFTA-DR textile, Article
+3.25.7 and 3.25.8. Worked by the tests' formula evaluator, the range's workbook gives a $1,000 limit, $450 failing,
+de minimis saving way 1, build-down met and build-up not met in way 2, and "meets"; the shirt's gives 0.19 kg failing
+and "does not meet". The PowerPoint brief adds a slide per rule: a table of each material against each way, the
+de minimis and value content lines, and notes quoting the rule.
 
 ### Cars and light trucks: the automotive Appendix (USMCA)
 

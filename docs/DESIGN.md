@@ -41,7 +41,11 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    automotive Appendix to Annex 4-B comes from two seeds quoting its stored text, `automotive_core_parts` (Table A.1)
    and `automotive_thresholds` (Articles 3, 6 and 7), into the tables of `sql/automotive.sql`, which
    `customs/automotive.py` reads by SQL for the four tests of a passenger vehicle or light truck (the dbt model
-   `stg_automotive_requirements` sets the same thresholds out one row per vehicle).
+   `stg_automotive_requirements` sets the same thresholds out one row per vehicle). The product-specific rules of KORUS
+   Annex 6-A and CAFTA-DR Annex 4.1 come from the seed `fta_origin_rules` (read by `sources/fta_rules.py` with the
+   USMCA reader) into the same `origin_rule` and `origin_alternative` tables, marked by agreement, with their
+   exclusions from de minimis in `sql/fta_de_minimis.sql`; `customs/tariff_shift.py` takes each agreement's terms
+   (annex, de minimis article and base, exclusions, textile article) from one table.
 3. Domain modules, each one idea: `customs/` (value, rates, stacking, deposits, fees, drawback, origin content),
    `impact.py` (first-round price and quantity), `binding.py` (room under WTO bindings), `diversion.py` and `trade_shift.py` (where trade moves),
    `terms_of_trade.py`, `structure.py`, `ranking.py`, `events.py` (two windows, the t test, a calendar-time portfolio and a t test adjusted for
