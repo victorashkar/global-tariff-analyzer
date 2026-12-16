@@ -16,3 +16,6 @@ SECTION_C_SUPPLEMENT = ROOT / "warehouse" / "seeds" / "section_c_supplement.csv"
 # passenger vehicle or light truck must meet, each quoting data/usmca/appendix_automotive.txt; the origin page reads them.
 AUTOMOTIVE_CORE_PARTS = ROOT / "warehouse" / "seeds" / "automotive_core_parts.csv"
 AUTOMOTIVE_THRESHOLDS = ROOT / "warehouse" / "seeds" / "automotive_thresholds.csv"
+# The dbt seed of the product-specific rules of KORUS (Annex 6-A) and CAFTA-DR (Annex 4.1), one row per way to qualify,
+# read from data/fta_origin/texts.jsonl (sources/fta_rules.py); the origin page loads it.
+FTA_ORIGIN_RULES = ROOT / "warehouse" / "seeds" / "fta_origin_rules.csv"

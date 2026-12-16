@@ -55,6 +55,7 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     (folder / "federal_register").mkdir(exist_ok=True)
     shutil.copy(STORED_DOCUMENTS, folder / "federal_register" / "documents.jsonl")
     shutil.copy(STORED_DOCUMENTS.with_name("document_parts.jsonl"), folder / "federal_register" / "document_parts.jsonl")
+    shutil.copytree(STORED_DOCUMENTS.parent.parent / "fta_origin", folder / "fta_origin")
     # The registry names the countries of the Tableau dimension tableau_countries (tests/test_tableau.py).
     (folder / "countries.csv").write_text("iso3,numeric,name,wits_code,wits_year\nVNM,704,Vietnam,VNM,2023\n")
     (folder / "hts" / "chapter99.json").write_text(json.dumps({"release": {"name": "test"}, "headings": headings}))

@@ -168,6 +168,15 @@ sources:
         meta:
           external_location: >-
             read_json('{{ var('data_dir') }}/federal_register/document_parts.jsonl', format = 'newline_delimited')
+      - name: fta_origin_texts
+        description: >
+          data/fta_origin/texts.jsonl, the passages of KORUS and CAFTA-DR the origin check applies, one per line with
+          the agreement, the passage ('Annex 6-A, Part II' and 'Annex 4.1, Part II', the product-specific rules;
+          'Article 6.6', 'Annex 6-B', 'Article 4.6', 'Annex 4.6', 'Article 3.25.7 and 3.25.8'), the USTR PDF it was
+          read from and its text, cleaned of page numbers and footnotes (scripts/refresh.py fta_origin).
+        meta:
+          external_location: >-
+            read_json('{{ var('data_dir') }}/fta_origin/texts.jsonl', format = 'newline_delimited')
       - name: wto_notices
         description: >
           data/wto/notices.csv, the WTO notices of proposed suspension of concessions against US goods since 2025

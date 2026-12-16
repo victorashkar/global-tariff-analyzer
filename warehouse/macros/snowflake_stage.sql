@@ -83,7 +83,9 @@
          'columns': ['partner', 'year', 'hs6', 'value_usd']},
         {'table': 'document_parts', 'path': 'federal_register/document_parts.jsonl', 'format': 'json',
          'columns': {'document_number': 'varchar', 'title': 'varchar', 'part': 'varchar', 'heading': 'varchar',
-                     'char_start': 'integer', 'char_end': 'integer', 'page_images': 'integer'}}
+                     'char_start': 'integer', 'char_end': 'integer', 'page_images': 'integer'}},
+        {'table': 'fta_origin_texts', 'path': 'fta_origin/texts.jsonl', 'format': 'json',
+         'columns': {'agreement': 'varchar', 'passage': 'varchar', 'url': 'varchar', 'text': 'varchar'}}
     ]) }}
 {% endmacro %}
 

@@ -1,0 +1,211 @@
+"""KORUS Annex 6-A and CAFTA-DR Annex 4.1: the product-specific rules of origin by code, and the de minimis articles
+that forgive the materials that miss them.
+
+Both annexes are written in the grammar of USMCA Annex 4-B (they come from the same NAFTA model), so the rules are
+read by `usmca.parse_rules`: each chapter, heading or subheading with its alternatives, each alternative with the
+change of tariff classification it asks for, the codes it excepts or lets a material come from, and any regional
+value content test. Two things differ:
+
+* the value test is by the build-up and build-down methods (and, for some KORUS engines and vehicle parts, net
+  cost): "provided there is a regional value content of not less than: (a) 35 percent under the build-up method, or
+  (b) 45 percent under the build-down method";
+* the PDF's layout: page numbers "6-26" and "Annex 4.1-46", footnote marks glued to a word ("method2"), and a
+  section's number and title on lines of their own.
+
+KORUS prints no rule for chapters 50 to 63 in Annex 6-A: "See Annex 4-A (Specific Rules of Origin for Textile or
+Apparel Goods)", which is not stored. CAFTA-DR prints them in Annex 4.1 itself, after the notes for chapters 50 to
+63.
+
+What is stored, in data/fta_origin/texts.jsonl, one record per passage: Part II of each annex (the rules, cleaned
+of page furniture, `excerpt`), the de minimis article of each agreement (KORUS Article 6.6, CAFTA-DR Article 4.6),
+the exceptions to it (KORUS Annex 6-B, CAFTA-DR Annex 4.6), and CAFTA-DR Article 3.25.7 and 3.25.8, the de minimis
+by weight of a textile or apparel good that Article 4.6.2 sends it to. The rules read from the excerpts are the dbt
+seed warehouse/seeds/fta_origin_rules.csv, one row per way to qualify (`seed_rows`); a dbt test finds every row's
+words in the stored text, and a Python test holds the seed to what `parse` reads.
+"""
+import re
+from dataclasses import dataclass
+
+from . import http, usmca
+
+AGREEMENTS = ("KORUS", "CAFTA-DR")
+SECTION = re.compile(r"^Section [IVXL]+\b")
+FOOTNOTE = re.compile(r"^\d{1,2}\s+(?:“|[A-Z])")
+# A code's own words that are not a rule: "See Annex 4-A (Specific Rules of Origin for Textile or Apparel Goods) for goods
+# with an outer surface of textile materials." (KORUS 42.02, 70.19, 94.04) and "Heading Rule 1: ..." (KORUS 96.19).
+NOTES = ("Note", "See Annex", "Heading Rule")
+# A paragraph that heads the rules of some goods of a code (CAFTA-DR 22.07: "Within quota:"); KORUS's "For subheading
+# 8413.92, no change in tariff classification is required, provided that there is a regional value content of not less
+# than:" is a way of the rule, not a scope.
+SCOPE = r"(?:For (?!.*\bno change\b).*|Within quota|Outside quota):"
+CONTINUED = (" or", " and", ",", " through", " from")
+TITLE = re.compile(r"^(?:Chapter \d{1,2}|Section [IVXL]+)$")
+GLUED_MARK = re.compile(r"(?<=[a-z]{2})\d{1,2}\b|(?<=[a-z]{2}\.)\d{1,2}$")
+# Words the CAFTA-DR PDF's text layer splits in two, each seen in the stored text (KORUS's splits none).
+SPLIT_WORDS = {"ch ange": "change", "ch apter": "chapter", "chapte r": "chapter", "or igin": "origin", "ru les": "rules",
+               "de fined": "defined", "de scribed": "described", "bot h": "both", "bo th": "both",
+               "terr itory": "territory", "territo ry": "territory", "th e": "the", "Di stillation": "Distillation",
+               "anal ytical": "analytical", "cont rolled": "controlled", "im ported": "imported", "pe rformed": "performed",
+               "separa tion": "separation", "elimin ation": "elimination", "eliminati on": "elimination",
+               "notchi ng": "notching", "at tachments": "attachments"}
+
+
+@dataclass(frozen=True)
+class Annex:
+    agreement: str
+    name: str                   # "Annex 6-A (Specific Rules of Origin)"
+    url: str
+    start: str                  # the line Part II starts on
+    end: str                    # the line after the last rule, or '' for the end of the file
+    page: str                   # pattern of a page number line
+
+
+ANNEXES = {
+    "KORUS": Annex("KORUS", "Annex 6-A (Specific Rules of Origin)",
+                   "https://ustr.gov/sites/default/files/Annex_6-A_SPECIFIC_RULES_OF_ORIGIN.pdf",
+                   "Part II -- Specific Rules of Origin", "", r"^6-\d+$"),
+    "CAFTA-DR": Annex("CAFTA-DR", "Annex 4.1 (Specific Rules of Origin)",
+                      "https://ustr.gov/sites/default/files/uploads/agreements/cafta/asset_upload_file23_3943.pdf",
+                      "Part II – Specific Rules of Origin", "Appendix 4.1-A", r"^Annex 4\.1-\d+$"),
+}
+
+# The articles: (agreement, passage, URL of the chapter's PDF, the line the passage starts on, the line after it).
+CHAPTER_URLS = {
+    "KORUS": "https://ustr.gov/sites/default/files/KORUS%20-CHAPTER%20SIX-%20RULES%20OF%20ORIGIN%20AND%20ORIGIN%20PROCEDURES.pdf",
+    "KORUS Annex 6-B": "https://ustr.gov/sites/default/files/Annex_6-B_EXCEPTIONS_TO_ARTICLE%206.6.pdf",
+    "CAFTA-DR": "https://ustr.gov/sites/default/files/uploads/agreements/cafta/asset_upload_file240_3921.pdf",
+    "CAFTA-DR Chapter 3": "https://ustr.gov/sites/default/files/uploads/agreements/cafta/asset_upload_file721_3920.pdf",
+}
+PASSAGES = (
+    ("KORUS", "Article 6.6", "KORUS", "ARTICLE 6.6: DE MINIMIS", "ARTICLE 6.7"),
+    ("KORUS", "Annex 6-B", "KORUS Annex 6-B", "Article 6.6 shall not apply to:", ""),
+    ("CAFTA-DR", "Article 4.6", "CAFTA-DR", "Article 4.6: De Minimis", "Article 4.7"),
+    ("CAFTA-DR", "Annex 4.6", "CAFTA-DR", "Article 4.6 shall not apply to:", "Annex 4.7"),
+    ("CAFTA-DR", "Article 3.25.7 and 3.25.8", "CAFTA-DR Chapter 3", "De Minimis", "Treatment of Sets"),
+)
+
+
+def pdf_text(data):
+    return usmca.pdf_text(data)
+
+
+def fetch(url, **kwargs):
+    return http.get(url, timeout=120, **kwargs)
+
+
+def _clean(line, page):
+    line = re.sub(r"\s+", " ", line).strip()
+    if re.match(page, line) or FOOTNOTE.match(line):
+        return None
+    for split, whole in SPLIT_WORDS.items():
+        line = re.sub(r"\b%s\b" % split, whole, line)
+    line = GLUED_MARK.sub("", line)
+    return re.sub(r"\b(\d{4}\.) (\d{2})\b", r"\1\2", line.replace(" ,", ","))
+
+
+def _lines(text, start, end, page):
+    """The cleaned lines from the line that starts with `start` to the one before the line that starts with `end`,
+    runs of blank lines kept as one."""
+    lines = [re.sub(r"\s+", " ", line).strip() for line in text.splitlines()]
+    first = next(i for i, line in enumerate(lines) if line.startswith(start))
+    last = next((i for i, line in enumerate(lines) if i > first and end and line.startswith(end)), len(lines))
+    out = []
+    for line in text.splitlines()[first:last]:
+        line = _clean(line, page)
+        if line is None:
+            continue
+        if out and out[-1].endswith(CONTINUED) and usmca.HEADER.fullmatch(line) and not usmca.HEADER.match(line).group("rest"):
+            out[-1] += " " + line   # a code alone on a line that ends a sentence ("except from 7011.20 or" / "8540.91"),
+            continue                # not the heading of the next rule
+        if (TITLE.match(line) or re.fullmatch(SCOPE, line)) and out and out[-1]:
+            out.append("")      # the PDF does not always leave a blank line before a chapter's or section's title
+        if line or (out and out[-1]):
+            out.append(line)
+        if re.fullmatch(SCOPE, line):
+            out.append("")      # CAFTA-DR 22.07: "Within quota:" and "Outside quota:" each head their own rule
+    return "\n".join(out).strip() + "\n"
+
+
+def excerpt(text, agreement):
+    """Part II of the annex (the rules), one line as printed per line, without page numbers and footnotes."""
+    annex = ANNEXES[agreement]
+    return _lines(text, annex.start, annex.end, annex.page)
+
+
+def passage(text, start, end):
+    """A passage of a chapter's or annex's text, from its first line to the line before `end`, without page
+    numbers ("6-5", "4-19", "3-21") and footnotes."""
+    return _lines(text, start, end, r"^\d-\d+$")
+
+
+def parse(text):
+    """[rule] of an excerpt, as usmca.parse_rules reads them (see its docstring); the rules of a code are those
+    of the narrowest printed code or range that holds it. A code whose only words send it elsewhere ("See Annex 4-A
+    (Specific Rules of Origin for Textile or Apparel Goods).") keeps them as its rule, a way the page quotes and
+    leaves to the reader; where they come before a rule ("for goods with an outer surface of textile materials"),
+    they are the rule's note."""
+    return usmca.parse_rules(text, SECTION, NOTES, "^%s$" % SCOPE, keep_noted=True)
+
+
+def flat(text):
+    """The words of a stored text on one line, as the rules quote them: a line end is a space."""
+    return text.replace("\n", " ").replace("  ", " ")
+
+
+SEED_FIELDS = ("agreement", "rule", "first", "last", "level", "chapter", "chapter_title", "scope", "note", "rvc_role",
+               "rule_text", "way", "ways", "way_text", "shift", "within", "except_from", "also_from", "rvc_build_up",
+               "rvc_build_down", "rvc_net_cost", "condition_text", "applies_to", "parsed")
+
+
+def _ranges(ranges):
+    return " ".join(low if low == high else "%s-%s" % (low, high) for low, high in ranges)
+
+
+def read_ranges(text):
+    """'0401-0406 190190' -> [('0401', '0406'), ('190190', '190190')]."""
+    return [tuple(part.split("-")) if "-" in part else (part, part) for part in (text or "").split()]
+
+
+def seed_rows(agreement, rules):
+    """Rows of the seed fta_origin_rules for one agreement's rules: one per way to qualify."""
+    rows = []
+    for number, rule in enumerate(rules, 1):
+        for position, a in enumerate(rule["alternatives"], 1):
+            rows.append({"agreement": agreement, "rule": number, "first": rule["first"], "last": rule["last"],
+                         "level": rule["level"], "chapter": rule["chapter"], "chapter_title": rule["chapter_title"],
+                         "scope": rule["scope"], "note": rule["note"], "rvc_role": rule["rvc_role"],
+                         "rule_text": rule["text"], "way": position,
+                         "ways": len(rule["alternatives"]), "way_text": a["text"], "shift": a["shift"] or "",
+                         "within": a["within"] or "", "except_from": _ranges(a["except_from"]),
+                         "also_from": _ranges(a["also_from"]),
+                         "rvc_build_up": _number(a["rvc_build_up"]), "rvc_build_down": _number(a["rvc_build_down"]),
+                         "rvc_net_cost": _number(a["rvc_net_cost"]), "condition_text": a["condition"],
+                         "applies_to": a["applies_to"], "parsed": int(a["parsed"])})
+    return rows
+
+
+def _number(value):
+    return "" if value is None else str(value)
+
+
+def rules_from_seed(rows, agreement):
+    """[rule] as usmca.parse gives them, from the seed's rows of one agreement, in order (for TariffBook.add_origin_rules)."""
+    rules = {}
+    for row in rows:
+        if row["agreement"] != agreement:
+            continue
+        rule = rules.setdefault(int(row["rule"]), {
+            "first": row["first"], "last": row["last"], "level": row["level"], "chapter": row["chapter"],
+            "chapter_title": row["chapter_title"], "scope": row["scope"], "note": row["note"], "vehicle_note": False,
+            "rvc_role": row["rvc_role"], "text": row["rule_text"], "alternatives": []})
+        rule["alternatives"].append({
+            "text": row["way_text"], "shift": row["shift"] or None, "within": row["within"] or None,
+            "except_from": read_ranges(row["except_from"]), "also_from": read_ranges(row["also_from"]),
+            "rvc_transaction_value": None, "rvc_net_cost": _int(row["rvc_net_cost"]),
+            "rvc_build_up": _int(row["rvc_build_up"]), "rvc_build_down": _int(row["rvc_build_down"]),
+            "condition": row["condition_text"], "applies_to": row["applies_to"], "parsed": row["parsed"] in ("1", 1)})
+    return [rules[number] for number in sorted(rules)]
+
+
+def _int(text):
+    return int(text) if str(text).strip() else None

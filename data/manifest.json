@@ -566,6 +566,26 @@
   "truncated": 0,
   "url": "https://www.federalregister.gov/api/v1/documents.json"
  },
+ "fta_origin": {
+  "files": [
+   "data/fta_origin/texts.jsonl",
+   "warehouse/seeds/fta_origin_rules.csv"
+  ],
+  "gaps": 241,
+  "licence": "US government work",
+  "records": 1682,
+  "retrieved": "2026-12-15",
+  "source": "KORUS Annex 6-A (Specific Rules of Origin) Part II, Article 6.6 and Annex 6-B; CAFTA-DR Annex 4.1 (Specific Rules of Origin) Part II, Article 4.6, Annex 4.6 and Article 3.25.7 and 3.25.8, USTR",
+  "url": "https://ustr.gov/sites/default/files/Annex_6-A_SPECIFIC_RULES_OF_ORIGIN.pdf",
+  "urls": [
+   "https://ustr.gov/sites/default/files/Annex_6-A_SPECIFIC_RULES_OF_ORIGIN.pdf",
+   "https://ustr.gov/sites/default/files/uploads/agreements/cafta/asset_upload_file23_3943.pdf",
+   "https://ustr.gov/sites/default/files/Annex_6-B_EXCEPTIONS_TO_ARTICLE%206.6.pdf",
+   "https://ustr.gov/sites/default/files/KORUS%20-CHAPTER%20SIX-%20RULES%20OF%20ORIGIN%20AND%20ORIGIN%20PROCEDURES.pdf",
+   "https://ustr.gov/sites/default/files/uploads/agreements/cafta/asset_upload_file240_3921.pdf",
+   "https://ustr.gov/sites/default/files/uploads/agreements/cafta/asset_upload_file721_3920.pdf"
+  ]
+ },
  "hts": {
   "files": [
    "data/hts/chapter99.json"
