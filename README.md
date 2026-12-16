@@ -136,6 +136,19 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   thresholds that differ for a light truck switch on `Vehicle_type`). A PowerPoint brief of the check (python-pptx)
   draws the four tests as a native bar chart PowerPoint can edit, with a table of the figures, the result and the
   article behind each.
+  Under KORUS and CAFTA-DR the page applies the product-specific rule of the good's code the same way, from KORUS
+  Annex 6-A (665 rules, 858 ways to qualify) and CAFTA-DR Annex 4.1 (1,017 rules, 1,190 ways), read from USTR's
+  PDFs into a dbt seed whose test finds every rule's words in the stored text. De minimis is each agreement's own:
+  10% of the adjusted value (KORUS Article 6.6.1, CAFTA-DR Article 4.6.1), with the exclusions of KORUS Annex 6-B
+  and CAFTA-DR Annex 4.6, and without USMCA's waiver of the value test (Article 4.12.3). A CAFTA-DR textile or
+  apparel good takes de minimis by weight (Article 3.25.7: 10% of the weight of the component that decides its
+  classification; Article 3.25.8: no non-originating elastomeric yarn). A rule's value test is scored by the
+  build-up and build-down methods (or net cost, for the few KORUS rules that allow it). Two examples are linked on
+  the page: a Korean electric range whose heating elements stay in heading 85.16 but are 4.5% of its value, so de
+  minimis saves it, and a Guatemalan cotton T-shirt knit from non-originating jersey fabric, which fails the
+  yarn-forward rule of 61.09. The workbook of such a check has the same formulas (tariff shift, de minimis by
+  value or weight, build-up and build-down) and a Sources sheet quoting the rule and the articles; the brief gets
+  a slide per rule, each material against each way.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
   its own US duty at once (Taiwan included, from its imports by code), each reaching the covered share of its goods
   where its trade by code is stored. Taiwan starts from the ordinary rate of its own goods (below).
@@ -179,6 +192,7 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Extra US duties, headings 9903 | USITC Harmonized Tariff Schedule | `data/hts/chapter99.json` |
 | Change records of the schedule (lines deleted, added and redesignated, with date and source; 4 editions, 13,161 entries) and the 33 Section C lines followed through them | USITC Harmonized Tariff Schedule | `data/hts/change_records/`, `warehouse/seeds/section_c_concordance.csv` |
 | Exemption lists of US notes 50 and 52 (10,877 entries) | USITC HTS, chapter 99 PDF | `data/hts/notes_50_52.txt` |
+| KORUS product-specific rules of origin (Annex 6-A Part II, 665 rules) and Article 6.6 and Annex 6-B (de minimis); CAFTA-DR Annex 4.1 Part II (1,017 rules), Article 4.6, Annex 4.6 and Article 3.25.7-8 | USTR, KORUS and CAFTA-DR text PDFs | `data/fta_origin/texts.jsonl`, `warehouse/seeds/fta_origin_rules.csv` |
 | USMCA product-specific rules of origin (Annex 4-B, 1,037 rules), the exceptions to de minimis (Annex 4-A), the table of Party-specific tariff items (Annex 4-B Section C, 140 items) and Articles 4.11 and 4.12 | USTR, USMCA Chapter 4 PDF | `data/usmca/chapter4_annexes.txt`, `data/usmca/annex_4b_section_c.txt`, `data/usmca/articles_4_11_4_12.txt` |
 | The US lines of the three Party-specific items Section C leaves out (three passages of General Note 11) | USITC, HTSUS General Notes PDF | `data/usmca/general_note_11_items.txt`, `warehouse/seeds/section_c_supplement.csv` |
 | De minimis by weight for textile and apparel goods (Article 6.1, paragraphs 1 to 3) | USTR, USMCA Chapter 6 PDF | `data/usmca/chapter6_article_6_1.txt` |
@@ -235,6 +249,7 @@ Download everything again (the WITS part takes a while because requests are spac
 .venv/bin/python scripts/refresh.py rates          # deposit rates of each producer and exporter under those orders (slow)
 .venv/bin/python scripts/refresh.py usmca          # USMCA Annexes 4-A and 4-B, from the Chapter 4 PDF (needs pypdf)
 .venv/bin/python scripts/refresh.py usmca_texts    # General Note 11's lines for three USMCA items, and Chapter 6's Article 6.1
+.venv/bin/python scripts/refresh.py fta_origin     # KORUS Annex 6-A and CAFTA-DR Annex 4.1 rules of origin, and their de minimis articles (needs pypdf)
 .venv/bin/python scripts/refresh.py history        # only record the stored data in data/history (dbt) and write the Tableau extract
 .venv/bin/python scripts/refresh.py tableau        # the same step
 ```
@@ -395,6 +410,15 @@ them and between 0 and 1. The month arithmetic (`make_date` and `date_diff('mont
 every month, 78.44% over the latest 12, 79.78% weighted. The country page reads the latest 12 months off note 52's
 lists (off the list with one product list, off both with two) and shows Canada's lost sales under all three, each
 with the share it used. Every model built locally on DuckDB; the Snowflake SQL was only compiled.
+
+**The rules of origin of KORUS and CAFTA-DR (`fta_origin_rules`).** `scripts/refresh.py fta_origin` reads Part II of
+KORUS Annex 6-A and CAFTA-DR Annex 4.1 from USTR's PDFs with the USMCA reader (`tariffatlas/sources/fta_rules.py`
+mends the two PDFs' page numbers, footnote marks and split words first), stores the passages it read in
+`data/fta_origin/texts.jsonl`, and writes the seed `fta_origin_rules` (one row per way to qualify: 2,048 rows, 1,682
+rules). The staging model `stg_fta_origin_texts` reads the JSON lines, and the dbt test
+`fta_origin_rules_quote_the_annex` fails if a rule's or a way's words are not in the stored text of its annex, or if
+a way read as a test asks for nothing. On Snowflake the file loads through the same `snowflake_stage` macro (a JSON
+file format); that SQL was only compiled, never run against Snowflake. The app reads the seed CSV, not the warehouse.
 
 `tests/test_census.py` reads the real lines of three codes, stored in
 `tests/data/census/`, and checks them by hand to the dollar against the 2025 months added up;
@@ -1566,8 +1590,11 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   of polarization, "on contents and container", "the rate applicable to each garment in the ensemble"); those codes
   ask for the rate to be typed. Agreement rates are listed, not applied, and only free trade agreement partners are
   matched to an origin: the beneficiary lists of GSP, AGOA and the Caribbean Basin programs are not stored.
-- The origin page reads the product-specific rule of the good's code for USMCA only; for KORUS and CAFTA-DR it
-  applies the value test with each agreement's usual thresholds. Of USMCA's 1,417 ways to qualify, 178 use words the
+- Of KORUS's 858 ways to qualify, 112 are not turned into a test, and 129 of CAFTA-DR's 1,190 (goods described
+  in words, the 22.07 quota split, processes); the page quotes them. KORUS Annex 6-A sends textile and apparel
+  goods (chapters 50 to 63) to Annex 4-A, and KORUS's textile de minimis (Article 4.2.7) is not stored, so the page
+  says so and applies no rule there. The chapter and section notes of both annexes are quoted with a rule, not
+  applied, and the exclusions of Annex 6-B and Annex 4.6 are matched by code. Of USMCA's 1,417 ways to qualify, 178 use words the
   reader does not turn into a test (materials described in words, "more than one of the following", processes);
   the page quotes them and leaves them to the reader, and it quotes, without checking, conditions such as "at least
   70 percent by weight". A good or material given with 6 digits only is matched on a Party-specific item's whole

@@ -181,9 +181,10 @@ CREATE TABLE deposit_appendix_company (
 );
 CREATE INDEX deposit_appendix_company_case ON deposit_appendix_company (case_number);
 
--- USMCA product-specific rules of origin (Annex 4-B, Section B), as read by tariffatlas/sources/usmca.py.
--- One row per printed rule: a code or a range of codes, and, where the annex splits a code's goods
--- ("For a good of subheading 8408.20 for use in a heavy truck:"), one row per scope.
+-- Product-specific rules of origin: USMCA's (Annex 4-B, Section B), as read by tariffatlas/sources/usmca.py, and
+-- KORUS's (Annex 6-A) and CAFTA-DR's (Annex 4.1), from the dbt seed warehouse/seeds/fta_origin_rules.csv
+-- (tariffatlas/sources/fta_rules.py). One row per printed rule: a code or a range of codes, and, where the annex
+-- splits a code's goods ("For a good of subheading 8408.20 for use in a heavy truck:"), one row per scope.
 CREATE TABLE origin_rule (
     rule_id        INTEGER PRIMARY KEY,
     first          TEXT NOT NULL,           -- digits of the first code: 0405, 840290, 190110aa
@@ -195,8 +196,10 @@ CREATE TABLE origin_rule (
     note           TEXT NOT NULL,           -- the annex's note on the rule, if any
     vehicle_note   INTEGER NOT NULL,        -- 1 when a footnote sends goods for vehicles of chapter 87 to the Appendix
     rule_text      TEXT NOT NULL,           -- the rule as printed
-    rvc_role       TEXT NOT NULL            -- none, addition (every way needs RVC) or alternative (some ways do)
+    rvc_role       TEXT NOT NULL,           -- none, addition (every way needs RVC) or alternative (some ways do)
+    agreement      TEXT NOT NULL            -- USMCA, KORUS or CAFTA-DR
 );
+CREATE INDEX origin_rule_agreement ON origin_rule (agreement, level);
 
 -- The alternatives of a rule, joined by "or" in the annex. A good meets the rule when it meets any one.
 CREATE TABLE origin_alternative (
@@ -210,6 +213,8 @@ CREATE TABLE origin_alternative (
     condition_text         TEXT NOT NULL,   -- a further condition this program does not check ('' if none)
     applies_to             TEXT NOT NULL,   -- the target's words when they narrow the good ('' if none)
     parsed                 INTEGER NOT NULL,-- 0: the words did not fit the grammar; quoted, not applied
+    rvc_build_up           REAL,            -- percent, KORUS and CAFTA-DR: VOM / AV
+    rvc_build_down         REAL,            -- percent, KORUS and CAFTA-DR: (AV - VNM) / AV
     PRIMARY KEY (rule_id, position)
 );
 
@@ -307,8 +312,9 @@ FROM walk w
 WHERE NOT EXISTS (SELECT 1 FROM origin_item_concordance c
                   WHERE c.section_c_line = w.section_c_line AND c.from_line = w.line AND c.step = w.step + 1);
 
--- Annex 4-A: the non-originating materials de minimis (Article 4.12) cannot save, by the good they go into.
--- Typed in from the annex (usmca_de_minimis.sql); each row quotes the subparagraph it comes from.
+-- The non-originating materials de minimis cannot save, by the good they go into: USMCA Annex 4-A (Article 4.12),
+-- KORUS Annex 6-B (Article 6.6) and CAFTA-DR Annex 4.6 (Article 4.6). Typed in from the annexes
+-- (usmca_de_minimis.sql, fta_de_minimis.sql); each row quotes the subparagraph it comes from.
 -- An empty material range means any material; same_subheading = 1 limits the row to a material classified
 -- in the good's own subheading (subparagraph (k)).
 CREATE TABLE de_minimis_exception (
@@ -318,7 +324,8 @@ CREATE TABLE de_minimis_exception (
     good_low         TEXT NOT NULL,
     good_high        TEXT NOT NULL,
     same_subheading  INTEGER NOT NULL,
-    quote            TEXT NOT NULL
+    quote            TEXT NOT NULL,
+    agreement        TEXT NOT NULL DEFAULT 'USMCA'
 );
 
 -- The parts of each ordinary rate text (column 1 general, trimmed) as tariffatlas/unit_rates.py reads

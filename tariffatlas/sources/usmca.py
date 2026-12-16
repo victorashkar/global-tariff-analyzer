@@ -57,7 +57,16 @@ RVC = re.compile(r",? provided (?:that )?there is (?:also )?a regional value con
                  r"(?:\(a\)\s*)?(?:(?P<tv>\d+) percent (?:where|under) the transaction value(?: method)? is used"
                  r"(?:[;,]?\s*or\s*(?:\(b\)\s*)?)?)?(?:(?P<nc>\d+) percent (?:where|under) the net cost method(?: is used)?)?"
                  r"\.?\s*$")
-ALTERNATIVE_BREAK = re.compile(r"[;,]\s*(?:or\s+)?(?=(?:A change|No required change|No required tariff change|No change) )")
+# The same clause as KORUS Annex 6-A and CAFTA-DR Annex 4.1 write it, by the build-up and build-down methods (and,
+# for some KORUS goods, net cost): "provided there is a regional value content of not less than: (a) 35 percent
+# under the build-up method, or (b) 45 percent under the build-down method".
+RVC_LEVEL = r"(?:\([a-c]\)\s*)?(?P<level>\d+) percent (?:where|under|when) the (?P<method>build[- ]?up|build[- ]?down|net cost|transaction value)[- ]method(?: is used)?"
+RVC_METHODS = re.compile(r",? provided (?:that )?there is (?:also )?(?:a )?regional value content of not less than:?\s*"
+                         r"(?P<levels>%s(?:[;,]?\s*(?:or|and)?\s*%s)*)\.?\s*$" % ((re.sub(r"\?P<\w+>", "", RVC_LEVEL),) * 2))
+METHOD_KEYS = {"transaction value": "rvc_transaction_value", "net cost": "rvc_net_cost", "build-up": "rvc_build_up",
+               "build-down": "rvc_build_down"}
+ALTERNATIVE_BREAK = re.compile(r"[;,]\s*(?:or\s+)?(?=(?:A change|No required change|No required tariff change|No change) |"
+                               r"For (?:sub)?headings? [\d.]+[^;]*?, no change )")
 
 
 def pdf_text(data):
@@ -95,7 +104,7 @@ def excerpt(text):
     return "\n".join(out).strip() + "\n"
 
 
-def paragraphs(text):
+def paragraphs(text, section=SECTION, notes=("Note",)):
     """[paragraph text] of the excerpt, whitespace joined. A blank line ends a paragraph, and so does a line
     that starts a rule, a note, a chapter or a scope ("For a good of subheading 8408.20 for use in a heavy
     truck:"), since the PDF does not always leave a blank line before one."""
@@ -103,7 +112,7 @@ def paragraphs(text):
     for line in text.splitlines():
         heading = HEADER.match(line)
         starts = (heading and re.match(r"^(?:%s|Note|For )|$" % "|".join(STARTS), heading.group("rest") or "")
-                  or line.startswith("Note") or CHAPTER.match(line) or SECTION.match(line)
+                  or line.startswith(notes) or CHAPTER.match(line) or section.match(line)
                   or (line.startswith("For ") and previous.endswith((".", ":", ";"))))
         if not line.strip() or starts:
             out.append([])
@@ -126,10 +135,10 @@ def digits(code):
 def code_ranges(text):
     """[(low, high)] digit ranges named in a list such as "heading 51.06 through 51.13, 52.04 through 52.12
     or Chapter 54 through 55". A bare number counts as a chapter only after the word Chapter."""
-    tokens = re.findall(r"Chapters?|tariff items?|subheadings?|headings?|through|%s|\b\d{1,2}\b" % CODE, text)
+    tokens = re.findall(r"[Cc]hapters?|tariff items?|subheadings?|headings?|through|%s|\b\d{1,2}\b" % CODE, text)
     out, chapter, pending_through = [], False, False
     for token in tokens:
-        if token.startswith("Chapter"):
+        if token.startswith(("Chapter", "chapter")):
             chapter = True
         elif token.startswith(("heading", "subheading", "tariff item")):
             chapter = False
@@ -201,10 +210,16 @@ def parse_alternative(text):
     rest = text.strip().rstrip(";.").strip()
     rest = re.sub(r";?\s*or$", "", rest).strip()
     alternative = {"text": text.strip(), "shift": None, "also_from": [], "within": None, "except_from": [],
-                   "rvc_transaction_value": None, "rvc_net_cost": None, "condition": "", "applies_to": "",
-                   "parsed": True}
+                   "rvc_transaction_value": None, "rvc_net_cost": None, "rvc_build_up": None, "rvc_build_down": None,
+                   "condition": "", "applies_to": "", "parsed": True}
     rvc = RVC.search(rest)
-    if rvc:
+    methods = RVC_METHODS.search(rest)
+    if methods and re.search(r"build[- ]?(?:up|down)", methods.group("levels")):
+        for found in re.finditer(RVC_LEVEL, methods.group("levels")):
+            method = re.sub(r"^build[- ]?", "build-", found.group("method"))
+            alternative[METHOD_KEYS[method]] = int(found.group("level"))
+        rest = rest[:methods.start()].strip(" ,")
+    elif rvc:
         alternative["rvc_transaction_value"] = int(rvc.group("tv")) if rvc.group("tv") else None
         alternative["rvc_net_cost"] = int(rvc.group("nc")) if rvc.group("nc") else None
         if alternative["rvc_transaction_value"] is None and alternative["rvc_net_cost"] is None:
@@ -218,9 +233,23 @@ def parse_alternative(text):
             alternative["parsed"] = False
     no_change = re.match(r"^No (?:required )?(?:tariff )?change(?: in tariff classification)? (?:is )?(?:required )?(?:to|for) "
                          r"(?:a good of )?(?:any of )?(.*)$", rest)
+    # KORUS and CAFTA-DR also write it without the good: "No change in tariff classification is required", and
+    # KORUS for some subheadings of the rule only: "For subheading 8413.92, no change in tariff classification is
+    # required, provided ...".
+    bare = re.match(r"^No change in (?:a )?tariff classification is required$", rest)
+    some = re.match(r"^For ((?:sub)?headings? .+?), no change in (?:a )?tariff classification is required$", rest)
+    if some:
+        alternative["applies_to"] = some.group(1)
+    if bare or some:
+        alternative["parsed"] &= alternative["rvc_build_down"] is not None
+        return alternative
     if no_change:
-        level, alternative["applies_to"] = _target(no_change.group(1))
-        alternative["parsed"] &= level is not None and alternative["rvc_net_cost"] is not None
+        # CAFTA-DR: "No change in tariff classification to subheading 8431.10, ... is required provided ...".
+        level, alternative["applies_to"] = _target(re.sub(r" is required$", "", no_change.group(1)))
+        # USMCA's "No required change" ways all give a net cost threshold; KORUS's and CAFTA-DR's give build-up and
+        # build-down instead.
+        alternative["parsed"] &= level is not None and (alternative["rvc_net_cost"] is not None
+                                                         or alternative["rvc_build_down"] is not None)
         return alternative
     change = re.match(r"^A change to (?P<target>.+?) from (?P<sources>.+)$", rest)
     if not change:
@@ -238,7 +267,7 @@ def parse_alternative(text):
             alternative["parsed"] = False
         else:
             alternative["except_from"] = code_ranges(excepted.group(1))
-            words = re.sub(r"Chapters?|tariff items?|subheadings?|headings?|through|%s|\b\d{1,2}\b|,|\bor\b|\band\b"
+            words = re.sub(r"[Cc]hapters?|tariff items?|subheadings?|headings?|through|%s|\b\d{1,2}\b|,|\bor\b|\band\b"
                            % CODE, "", excepted.group(1)).strip()
             if words or not alternative["except_from"]:
                 alternative["parsed"] = False
@@ -264,7 +293,7 @@ def split_alternatives(text):
 def rvc_role(alternatives):
     """'none' when no alternative asks for regional value content, 'addition' when every one does (the
     good needs the change and the content), 'alternative' when some do and some do not."""
-    asks = [a["rvc_net_cost"] is not None or a["rvc_transaction_value"] is not None for a in alternatives]
+    asks = [any(a.get(key) is not None for key in METHOD_KEYS.values()) for a in alternatives]
     return "none" if not any(asks) else "addition" if all(asks) else "alternative"
 
 
@@ -275,6 +304,15 @@ def parse(text):
     A code with rules for parts of its goods ("For a good of subheading 8408.20 for use in a heavy truck:")
     gives one rule per scope, each with the same codes; scope is '' for the usual case.
     """
+    return parse_rules(annex_4b(text))
+
+
+def parse_rules(text, section=SECTION, notes=("Note",), scope=r"^For .*:$", keep_noted=False):
+    """[rule] of a text that holds only rules, chapter titles, notes and section titles, in the annex's own layout
+    (Section B of USMCA Annex 4-B, or Part II of KORUS Annex 6-A and CAFTA-DR Annex 4.1, which print a section's
+    number and title on lines of their own: section is the pattern of such a paragraph). notes: the words a note on a
+    rule starts with; scope: the pattern of a paragraph that limits the rules after it to some goods of the code;
+    keep_noted: keep a code whose only words are a note ("See Annex 4-A"), the note as its rule."""
     rules, current, chapter, state = [], None, ("", ""), None
     footnoted = {code for line in text.splitlines() for code in _footnoted(line)}
 
@@ -285,13 +323,13 @@ def parse(text):
         rules.append(rule)
         return rule
 
-    for paragraph in paragraphs(annex_4b(text)):
+    for paragraph in paragraphs(text, section, notes):
         heading = HEADER.match(paragraph)
         rest = (heading.group("rest") or "") if heading else ""
         title = CHAPTER.match(paragraph)
         if title:
             chapter, current, state = (title.group(1).zfill(2), title.group(2)), None, None
-        elif SECTION.match(paragraph):
+        elif section.match(paragraph):
             current, state = None, None
         elif heading and (not rest or rest.startswith(STARTS + ("For ", "Note"))):
             codes = heading.group("first"), heading.group("last")
@@ -305,13 +343,13 @@ def parse(text):
                 current["text"], state = rest, "rule"
         elif current is None:
             continue
-        elif paragraph.startswith("For ") and paragraph.endswith(":"):
+        elif re.match(scope, paragraph):
             if current["text"] or current["scope"]:
                 current = start(*_printed(current), paragraph.rstrip(":"), "", current["note"])
             else:
                 current["scope"] = paragraph.rstrip(":")
             state = "scope"
-        elif paragraph.startswith("Note"):
+        elif paragraph.startswith(notes):
             if THEREAFTER.match(paragraph):
                 current["text"] = ""
             current["note"] = (current["note"] + " " + paragraph).strip()
@@ -321,6 +359,10 @@ def parse(text):
             state = "rule"
         elif state == "note":
             current["note"] += " " + paragraph
+    if keep_noted:
+        for rule in rules:
+            if not rule["text"] and rule["note"]:
+                rule["text"], rule["note"] = rule["note"], ""
     rules = [r for r in rules if r["text"]]
     for rule in rules:
         rule["alternatives"] = [parse_alternative(a) for a in split_alternatives(rule["text"])]

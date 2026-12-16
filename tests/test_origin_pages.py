@@ -84,6 +84,10 @@ def test_more_listed_materials_than_vnm_is_refused(browser):
     assert 'role="alert"' in html and "add up to 3,000, more than the non-originating materials (VNM) of 100" in html
 
 
-def test_a_code_under_another_agreement_is_not_used(browser):
-    html = browser.text("/origin?agreement=KORUS&hts=8402.90&value=100&non_originating=10")
-    assert "stored for USMCA only" in html and "Rule of origin of" not in html
+def test_a_code_under_another_agreement_takes_that_agreements_rule(browser):
+    # KORUS Annex 6-A prints its own rule for 8402.90: a change of heading, or no change with 35% by build-up or 45% by
+    # build-down. Steel of 73.08 makes the change.
+    html = browser.text("/origin?agreement=KORUS&hts=8402.90&value=100&materials=7308.90%2C+10")
+    assert "Rule of origin of 8402.90 (KORUS Annex 6-A)" in html
+    assert "<q>A change to subheading 8402.90 from any other heading</q>" in html
+    assert "The good meets the product-specific rule</strong> of 8402.90, so it originates under KORUS" in html

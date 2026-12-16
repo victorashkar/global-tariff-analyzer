@@ -20,6 +20,6 @@ SELECT r.rule_id, r.first, r.last, r.level, r.chapter, r.chapter_title, r.scope,
        EXISTS (SELECT 1 FROM good_items g WHERE g.item = r.first) AS applies,
        COALESCE((SELECT max(g.partial) FROM good_items g WHERE g.item = r.first), 0) AS partial
 FROM origin_rule r
-WHERE r.level = 'tariff item'
+WHERE r.agreement = 'USMCA' AND r.level = 'tariff item'
   AND (substr(r.first, 1, 6) = substr(:code, 1, 6) OR r.first IN (SELECT item FROM good_items))
 ORDER BY applies DESC, r.rule_id;

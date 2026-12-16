@@ -9,9 +9,9 @@ from . import binding, history, programs
 from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
 from .measures import PartnerMeasures
-from .paths import (AUTOMOTIVE_CORE_PARTS, AUTOMOTIVE_THRESHOLDS, DATA, SECTION_C_CONCORDANCE, SECTION_C_SUPPLEMENT,
-                    STACKING_RULES)
-from .sources import adcvd, census, comtrade, deposit_rates, fedreg, notes, usmca, wits
+from .paths import (AUTOMOTIVE_CORE_PARTS, AUTOMOTIVE_THRESHOLDS, DATA, FTA_ORIGIN_RULES, SECTION_C_CONCORDANCE,
+                    SECTION_C_SUPPLEMENT, STACKING_RULES)
+from .sources import adcvd, census, comtrade, deposit_rates, fedreg, fta_rules, notes, usmca, wits
 
 US = "USA"
 WORLD = "WLD"
@@ -88,6 +88,19 @@ class Store:
                 self.book.add_concordance(_csv(SECTION_C_CONCORDANCE))
             if SECTION_C_SUPPLEMENT.exists():
                 self.book.add_origin_supplement(_csv(SECTION_C_SUPPLEMENT))
+        # KORUS and CAFTA-DR: the rules are the dbt seed read from the stored annexes; the texts are quoted by the page,
+        # the workbook and the brief.
+        self.fta_texts = {}
+        fta_texts = data / "fta_origin" / "texts.jsonl"
+        if fta_texts.exists():
+            for line in fta_texts.read_text(encoding="utf-8").splitlines():
+                record = json.loads(line)
+                self.fta_texts[(record["agreement"], record["passage"])] = record
+            if FTA_ORIGIN_RULES.exists():
+                seed = _csv(FTA_ORIGIN_RULES)
+                for agreement in fta_rules.AGREEMENTS:
+                    self.book.add_origin_rules(fta_rules.rules_from_seed(seed, agreement), agreement)
+        self.book.fta_texts = {key: record["text"] for key, record in self.fta_texts.items()}
         articles = data / "usmca" / "articles_4_11_4_12.txt"
         self.usmca_articles = articles.read_text(encoding="utf-8") if articles.exists() else ""
         chapter6 = data / "usmca" / "chapter6_article_6_1.txt"
@@ -442,7 +455,16 @@ class Store:
         return {"source": "Final results of reviews and order notices in the Federal Register", "url": adcvd.SEARCH_PAGE,
                 "retrieved": entry["retrieved"], "cases": entry["cases"], "gaps": entry["gaps"]}
 
-    def origin_rules_citation(self):
+    def origin_rules_citation(self, agreement="USMCA"):
+        """Where an agreement's product-specific rules were read, with the counts of rules and ways stored; None when
+        they are not stored."""
+        if agreement != "USMCA":
+            entry = self.manifest.get("fta_origin")
+            annex = fta_rules.ANNEXES.get(agreement)
+            if not entry or annex is None:
+                return None
+            return {"source": "%s %s, USTR" % (agreement, annex.name), "url": annex.url,
+                    "retrieved": entry["retrieved"], **self.book.origin_counts(agreement)}
         entry = self.manifest.get("usmca")
         if not entry:
             return None

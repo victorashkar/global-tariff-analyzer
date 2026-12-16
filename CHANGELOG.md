@@ -4,6 +4,14 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The origin page applies the product-specific rule of the good's code under KORUS and CAFTA-DR, as it does under
+  USMCA: 665 KORUS rules (Annex 6-A) and 1,017 CAFTA-DR rules (Annex 4.1), read from USTR's PDFs into a dbt seed
+  whose test finds every rule's words in the stored text. Each material is checked for the change and the
+  exceptions; de minimis follows each agreement's own article (KORUS 6.6.1, CAFTA-DR 4.6.1, 10% of the adjusted
+  value, with the exclusions of Annex 6-B and Annex 4.6; CAFTA-DR textiles by weight under Article 3.25.7 and 3.25.8);
+  a rule's value test is scored by build-up and build-down. A Korean electric range is saved by de minimis ($450 of
+  $10,000) and a Guatemalan T-shirt of Chinese jersey fabric fails the yarn-forward rule. The workbook's tariff-shift,
+  de minimis and value-content formulas and its Sources sheet, and the brief's slides, cover both agreements. ([#143])
 - Deposit rates are read for 30 more AD/CVD orders (887 of 907; 20 left, each with its reason): from sentences of
   notices that print no table (Onoda's cement from Japan, 24.27%), from one table of several countries split by the
   country over the rows (Booyoung's brass rod from Korea, 7.45%), and from the final determination an order points

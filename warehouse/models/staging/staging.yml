@@ -262,6 +262,22 @@ models:
         data_tests: [not_null]
       - name: today_line
         data_tests: [not_null]
+  - name: stg_fta_origin_texts
+    description: >
+      The stored passages of KORUS (Annex 6-A Part II, Article 6.6, Annex 6-B) and CAFTA-DR (Annex 4.1 Part II,
+      Article 4.6, Annex 4.6, Article 3.25.7 and 3.25.8), each with its words on one line (flat_text). The test
+      fta_origin_rules_quote_the_annex holds the seed fta_origin_rules to the two annexes' text.
+    data_tests:
+      - unique_together: {arguments: {columns: [agreement, passage]}}
+    columns:
+      - name: agreement
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['KORUS', 'CAFTA-DR']
+      - name: passage_text
+        data_tests: [not_null]
   - name: stg_automotive_requirements
     description: >
       The thresholds of the Appendix to USMCA Annex 4-B for a passenger vehicle and for a light truck, one row per

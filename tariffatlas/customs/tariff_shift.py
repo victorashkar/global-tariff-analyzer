@@ -1,8 +1,9 @@
-"""USMCA product-specific rules of origin: does each non-originating material make the change of tariff
-classification the rule of the good's code asks for, and does the good then originate?
+"""Product-specific rules of origin of USMCA, KORUS and CAFTA-DR: does each non-originating material make the change
+of tariff classification the rule of the good's code asks for, and does the good then originate?
 
-The rules are those of Annex 4-B, stored in SQLite (see sources/usmca.py and tariff_book.py). For each
-way the rule offers (its alternatives, joined by "or"):
+The rules are those of USMCA Annex 4-B, KORUS Annex 6-A and CAFTA-DR Annex 4.1, stored in SQLite (see
+sources/usmca.py, sources/fta_rules.py and tariff_book.py). Below, the USMCA articles; KORUS and CAFTA-DR differ as
+the paragraph after the list says. For each way the rule offers (its alternatives, joined by "or"):
 
 1. Each non-originating material is checked against the shift. A material of a code the rule excepts
    fails even if it changes chapter; a material of a code the rule names ("from subheading 8401.40")
@@ -19,6 +20,17 @@ way the rule offers (its alternatives, joined by "or"):
 3. If the alternative also asks for regional value content, the good must score at least the rule's
    thresholds by one of the two methods (regional_value.qualify). Under Article 4.12.3 a good whose
    non-originating materials are all worth 10 percent or less need not meet it.
+
+KORUS and CAFTA-DR (TERMS below). De minimis is KORUS Article 6.6.1 and CAFTA-DR Article 4.6.1: the failing materials
+may be worth no more than 10 percent of the good's adjusted value (no total cost base), unless KORUS Annex 6-B or
+CAFTA-DR Annex 4.6 excludes them (fta_de_minimis.sql). Neither has USMCA's Article 4.12.3: a way that asks for
+regional value content asks it whatever the non-originating materials are worth, and the content is by the build-up
+(VOM / AV) and build-down ((AV - VNM) / AV) methods (some KORUS engines and parts: net cost too). A CAFTA-DR textile or
+apparel good (chapters 50 to 63) is counted by weight under Article 3.25.7, to which Article 4.6.2 sends it: the
+failing fibers and yarns of the component that determines its classification may weigh no more than 10 percent of
+that component, and Article 3.25.8 lets no non-originating elastomeric yarn into it. KORUS prints its textile rules in
+Annex 4-A, which is not stored, so a KORUS good of chapters 50 to 63 finds no rule here. Neither agreement has
+Party-specific tariff items with stored national lines: an item a rule names is matched on its whole subheading.
 
 The good originates when any alternative is met. An alternative whose words the reader could not turn
 into data, or that carries a condition no code can settle (weights, processes, "of a kind for use in a
@@ -47,6 +59,7 @@ materials those were, so the result can list them.
 import re
 from dataclasses import dataclass, field
 
+from ..sources import usmca
 from ..tariff_book import digits
 from .regional_value import qualify
 
@@ -61,6 +74,27 @@ ELASTOMERIC_LIMIT = 7.0         # percent of the same weight, for the elastomeri
 ELASTOMERIC_CODES = ("540244", "540411")    # the schedule's own "Elastomeric" yarn and monofilament
 UNLISTED = "materials without a code"
 WEIGHT = re.compile(r"^(\d+(?:\.\d+)?)\s*(kg|g)$", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Terms:
+    """What an agreement's own articles say about the parts of the check that differ between agreements."""
+    annex: str                  # where the rules are printed
+    article: str                # de minimis by value
+    exceptions: str             # the annex of materials de minimis cannot save
+    value: str                  # the value de minimis and the content are counted on
+    total_cost: bool            # de minimis on the higher of the value and the total cost (USMCA Article 4.12.1)
+    waiver: str                 # the article that waives value content when all VNM is within de minimis, or ''
+    weight_article: str         # de minimis by weight of a textile or apparel good, or '' when not stored
+    textile_headings: tuple     # headings outside chapters 50 to 63 counted as textile goods
+
+
+TERMS = {
+    "USMCA": Terms("Annex 4-B", "Article 4.12.1", "Annex 4-A", "transaction value", True, "Article 4.12.3", "Article 6.1",
+                   ("9619",)),
+    "KORUS": Terms("Annex 6-A", "Article 6.6.1", "Annex 6-B", "adjusted value", False, "", "", ()),
+    "CAFTA-DR": Terms("Annex 4.1", "Article 4.6.1", "Annex 4.6", "adjusted value", False, "", "Article 3.25.7", ()),
+}
 
 
 class ShiftError(ValueError):
@@ -140,14 +174,26 @@ class Assessment:
     displaced: list = field(default_factory=list)      # [OriginRule] of the code's subheading an item's rule displaces
     named: list = field(default_factory=list)          # [PartyItem] the applied rules' words name, with their lines
     weight: float = None        # kg of the good or of the component that determines classification (textile goods)
+    agreement: str = "USMCA"
+
+    @property
+    def terms(self):
+        return TERMS[self.agreement]
 
     @property
     def textile(self):
-        return is_textile(self.good)
+        return is_textile(self.good, self.agreement)
 
     @property
     def textile_paragraph(self):
         return textile_paragraph(self.good)
+
+    @property
+    def weighed_whole(self):
+        """What the weight given is the weight of: the good, or the component that determines its classification."""
+        if self.agreement == "USMCA" and self.textile_paragraph == 2:
+            return "the good"
+        return "the component that determines its classification"
 
     @property
     def renumbered(self):
@@ -209,9 +255,9 @@ def read_code(text, what):
     return code
 
 
-def is_textile(good):
-    """A textile or apparel good of Article 4.12.4: chapters 50 to 63, or heading 96.19."""
-    return TEXTILE_CHAPTERS[0] <= good[:2] <= TEXTILE_CHAPTERS[1] or good[:4] in TEXTILE_HEADINGS
+def is_textile(good, agreement="USMCA"):
+    """A textile or apparel good: chapters 50 to 63, and under USMCA heading 96.19 (Article 4.12.4)."""
+    return TEXTILE_CHAPTERS[0] <= good[:2] <= TEXTILE_CHAPTERS[1] or good[:4] in TERMS[agreement].textile_headings
 
 
 def textile_paragraph(good):
@@ -314,10 +360,16 @@ def check_material(alternative, rule, good, material, item_lines=None, good_item
     return MaterialCheck(material, True, "%s is another %s than %s" % (dotted(m[:size]), shift, dotted(good[:size])))
 
 
+def _codes_only(words):
+    """True when a way's target is only codes ("subheading 8413.92"), so the good's code says if the way is for it."""
+    return bool(re.fullmatch(r"(?:sub)?headings? [\d.]+(?:(?:,| through|,? or) [\d.]+)*", words))
+
+
 def assess_alternative(book, rule, alternative, good, materials, unlisted, costs, item_lines=None, good_item=None,
-                       weight=None):
+                       weight=None, agreement="USMCA"):
     """AlternativeResult of one way to meet the rule. costs: regional_value.Costs of the good; weight: kg of the good
     or of the component that determines its classification, for de minimis by weight (textile goods)."""
+    terms = TERMS[agreement]
     if not alternative.parsed:
         return AlternativeResult(alternative, "unread", [], [
             "The program could not turn the words of this way into a test; read it by hand."])
@@ -332,7 +384,7 @@ def assess_alternative(book, rule, alternative, good, materials, unlisted, costs
     if unlisted:
         lines.append("$%s of non-originating materials has no code, so it cannot be shown to make the change."
                      % figure(unlisted))
-    bases = [costs.value] + ([costs.total_cost] if costs.total_cost else [])
+    bases = [costs.value] + ([costs.total_cost] if costs.total_cost and terms.total_cost else [])
     limit = max(bases) * DE_MINIMIS / 100
     result = AlternativeResult(alternative, "fails", checks, lines, failing_value, limit, caveats=caveats)
     if any(c.passes is None for c in checks):
@@ -340,20 +392,19 @@ def assess_alternative(book, rule, alternative, good, materials, unlisted, costs
         return result
     shift_met = not failing_value
     if not shift_met:
-        shift_met = _de_minimis(book, good, failing, unlisted, failing_value, limit, costs, lines, weight)
+        shift_met = _de_minimis(book, good, failing, unlisted, failing_value, limit, costs, lines, weight, agreement)
         if shift_met:
             for c in failing:
                 c.saved = True
     if not shift_met:
         return result
     if alternative.asks_value_content:
-        if costs.non_originating <= limit:
+        if terms.waiver and costs.non_originating <= limit:
             lines.append("Regional value content is not needed: all non-originating materials, $%s, are no more than "
-                         "%g%% of $%s (Article 4.12.3)." % (figure(costs.non_originating), DE_MINIMIS, figure(max(bases))))
+                         "%g%% of $%s (%s)." % (figure(costs.non_originating), DE_MINIMIS, figure(max(bases)),
+                                               terms.waiver))
         else:
-            thresholds = {method: level for method, level in (("transaction value", alternative.rvc_transaction_value),
-                                                               ("net cost", alternative.rvc_net_cost)) if level is not None}
-            result.tests, skipped = qualify(costs, thresholds)
+            result.tests, skipped = qualify(costs, alternative.thresholds)
             for test in result.tests:
                 lines.append("Regional value content by %s: %s = %.2f%%, the rule asks %g%%: %s." % (
                     test.score.method, test.score.formula, test.score.content, test.threshold,
@@ -363,36 +414,48 @@ def assess_alternative(book, rule, alternative, good, materials, unlisted, costs
                 return result
     if alternative.condition:
         caveats.append("The rule also says: “%s”. That is not checked here." % alternative.condition)
-    if alternative.applies_to:
+    if alternative.applies_to and _codes_only(alternative.applies_to):
+        if not any(low <= good[:len(low)] <= high for low, high in usmca.code_ranges(alternative.applies_to)):
+            result.status = "fails"
+            lines.append("This way is only for %s, and the good is %s." % (alternative.applies_to, good))
+            return result
+    elif alternative.applies_to:
         caveats.append("This way is for: “%s”. The code alone cannot say whether the good is that." %
                        alternative.applies_to)
     result.status = "unchecked" if caveats else "meets"
     return result
 
 
-def _de_minimis(book, good, failing, unlisted, failing_value, limit, costs, lines, weight=None):
+def _de_minimis(book, good, failing, unlisted, failing_value, limit, costs, lines, weight=None, agreement="USMCA"):
     """Can de minimis ignore the materials that fail? Adds the reasoning to lines."""
-    if is_textile(good):
-        return _weight_de_minimis(book, good, failing, unlisted, lines, weight)
+    terms = TERMS[agreement]
+    if is_textile(good, agreement):
+        if not terms.weight_article:
+            lines.append("De minimis is not applied: a textile or apparel good takes its own de minimis (KORUS Article "
+                         "6.6.2 sends it to Article 4.2.7), which is not stored.")
+            return False
+        return _weight_de_minimis(book, good, failing, unlisted, lines, weight, agreement)
     for c in failing:
-        c.excluded = book.de_minimis_exceptions(c.material.code, good)
+        c.excluded = book.de_minimis_exceptions(c.material.code, good, agreement)
     excluded = [c for c in failing if c.excluded]
     for c in excluded:
         letter, quote = c.excluded[0]
-        lines.append("De minimis cannot save %s: Annex 4-A %s excludes it: “%s”" % (c.material.label, letter, quote))
-    if unlisted and book.de_minimis_goods(good):
-        lines.append("De minimis cannot save the materials without a code: Annex 4-A names goods of %s, so each "
-                     "material's code must be known." % dotted(good[:6]))
+        lines.append("De minimis cannot save %s: %s %s excludes it: “%s”" % (c.material.label, terms.exceptions, letter,
+                                                                            quote))
+    if unlisted and book.de_minimis_goods(good, agreement):
+        lines.append("De minimis cannot save the materials without a code: %s names goods of %s, so each "
+                     "material's code must be known." % (terms.exceptions, dotted(good[:6])))
         return False
     if excluded:
         return False
     share = 100 * failing_value / costs.value
-    base = "of the transaction value $%s" % figure(costs.value)
-    if costs.total_cost and costs.total_cost > costs.value:
+    base = "of the %s $%s" % (terms.value, figure(costs.value))
+    if terms.total_cost and costs.total_cost and costs.total_cost > costs.value:
         share, base = 100 * failing_value / costs.total_cost, "of the total cost $%s" % figure(costs.total_cost)
     if failing_value <= limit + 1e-9:
         lines.append("De minimis: the materials that do not make the change are worth $%s, %.2f%% %s, no more "
-                     "than %g%%, so they are ignored (Article 4.12.1)." % (figure(failing_value), share, base, DE_MINIMIS))
+                     "than %g%%, so they are ignored (%s)." % (figure(failing_value), share, base, DE_MINIMIS,
+                                                               terms.article))
         return True
     lines.append("De minimis: the materials that do not make the change are worth $%s, %.2f%% %s, more than "
                  "%g%% ($%s), so they cannot be ignored." % (figure(failing_value), share, base, DE_MINIMIS, figure(limit)))
@@ -415,14 +478,40 @@ def article_6_1_words(book, good):
     return number, weight.group(0) if weight else "", re.sub(r"\s+", " ", elastomeric.group(0)) if elastomeric else ""
 
 
-def _weight_de_minimis(book, good, failing, unlisted, lines, weight):
-    """De minimis by weight for a textile or apparel good (Article 4.12.4, Articles 6.1.2 and 6.1.3): the materials
-    that fail may weigh no more than 10 percent of the good or of the component, and their elastomeric content no more
-    than 7 percent. Adds the reasoning, quoting the article, to lines."""
+def article_3_25_words(book):
+    """(the 10 percent words of CAFTA-DR Article 3.25.7, the words of 3.25.8 on elastomeric yarns), quoted from the
+    stored passage the store gives the book (book.fta_texts); ('', '') when none is stored."""
+    text = (getattr(book, "fta_texts", {}) or {}).get(("CAFTA-DR", "Article 3.25.7 and 3.25.8"), "")
+    words = re.sub(r"\s+", " ", text)
+    ten = re.search(r"shall nonetheless be considered to be an originating good if the total weight of all such fibers "
+                    r"or yarns in that component is not more than ten percent of the total weight of that component", words)
+    elastic = re.search(r"a good containing elastomeric yarns in the component of the good that determines the tariff "
+                        r"classification of the good shall originate only if such yarns are wholly formed in the "
+                        r"territory of a Party", words)
+    return ten.group(0) if ten else "", elastic.group(0) if elastic else ""
+
+
+def weight_terms(book, good, agreement="USMCA"):
+    """(article, lead words, the 10 percent words, the elastomeric words, what is weighed, elastomeric limit percent) of
+    de minimis by weight: USMCA Articles 6.1.2 and 6.1.3 (7 percent elastomeric content), CAFTA-DR Article 3.25.7 and
+    3.25.8 (no non-originating elastomeric yarn at all)."""
+    if agreement == "CAFTA-DR":
+        ten, elastic = article_3_25_words(book)
+        return ("Article 3.25.7", "De minimis by weight (Article 4.6.2 sends a textile or apparel good to Article 3.25.7)",
+                ten, elastic, "the component that determines its classification", 0.0)
     number, ten, seven = article_6_1_words(book, good)
     article = "Article 6.1.%d" % number
     whole = "the good" if number == 2 else "the component that determines its classification"
-    lead = "De minimis by weight (Article 4.12.4 sends a textile or apparel good to %s)" % article
+    return (article, "De minimis by weight (Article 4.12.4 sends a textile or apparel good to %s)" % article, ten, seven,
+            whole, ELASTOMERIC_LIMIT)
+
+
+def _weight_de_minimis(book, good, failing, unlisted, lines, weight, agreement="USMCA"):
+    """De minimis by weight for a textile or apparel good (USMCA Article 4.12.4, Articles 6.1.2 and 6.1.3; CAFTA-DR
+    Article 4.6.2, Article 3.25.7 and 3.25.8): the materials that fail may weigh no more than 10 percent of the good or
+    of the component, and their elastomeric content no more than 7 percent (USMCA) or nothing (CAFTA-DR). Adds the
+    reasoning, quoting the article, to lines."""
+    article, lead, ten, seven, whole, elastomeric_limit = weight_terms(book, good, agreement)
     if not weight:
         lines.append("%s: give the weight of %s and of each material that does not make the change; without them "
                      "de minimis cannot be applied. %s: “%s”." % (lead, whole, article, ten))
@@ -440,7 +529,11 @@ def _weight_de_minimis(book, good, failing, unlisted, lines, weight):
     elastic = [c for c in failing if c.material.elastomeric]
     elastic_weight = sum(c.material.weight for c in elastic)
     share, elastic_share = 100 * total / weight, 100 * elastic_weight / weight
-    if elastic and round(elastic_share, 9) > ELASTOMERIC_LIMIT:
+    if elastic and not elastomeric_limit:
+        lines.append("%s cannot save %s: it is elastomeric yarn, and Article 3.25.8 says “%s”." % (
+            lead, ", ".join(c.material.label for c in elastic), seven))
+        return False
+    if elastic and round(elastic_share, 9) > elastomeric_limit:
         lines.append("%s cannot save %s: the elastomeric content weighs %s kg, %.2f%% of the %s kg of %s, and %s says "
                      "“%s” (%g%% is %s kg)." % (lead, ", ".join(c.material.label for c in elastic), kilos(elastic_weight),
                                                elastic_share, kilos(weight), whole, article, seven, ELASTOMERIC_LIMIT,
@@ -448,7 +541,7 @@ def _weight_de_minimis(book, good, failing, unlisted, lines, weight):
         return False
     if round(share, 9) <= WEIGHT_DE_MINIMIS:
         elastic_words = (" (elastomeric content %s kg, %.2f%%, within %g%%)" % (kilos(elastic_weight), elastic_share,
-                                                                            ELASTOMERIC_LIMIT)) if elastic else ""
+                                                                            elastomeric_limit)) if elastic else ""
         lines.append("%s: the materials that do not make the change weigh %s kg, %.2f%% of the %s kg of %s%s, no more "
                      "than %g%%, so they are ignored. %s: “%s”." % (lead, kilos(total), share, kilos(weight), whole,
                                                                elastic_words, WEIGHT_DE_MINIMIS, article, ten))
@@ -509,8 +602,19 @@ def named_items(rules, lines):
     return out
 
 
-def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weight=None):
-    """Assessment of a good under the USMCA rule of its code. materials: [Material], non-originating;
+def no_items():
+    """An item lookup that knows no Party-specific tariff item: KORUS and CAFTA-DR store no national lines, so an item a
+    rule names is matched on its whole subheading."""
+    def lines(item):
+        return frozenset()
+    lines.origin = lambda item, line: None
+    lines.item = lambda key: None
+    return lines
+
+
+def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weight=None, agreement="USMCA"):
+    """Assessment of a good under the rule of its code of one agreement (USMCA, KORUS or CAFTA-DR; only USMCA has
+    Party-specific tariff items with national lines, renumbering and accumulation, below). materials: [Material], non-originating;
     unlisted: dollars of non-originating materials given no code; accumulated: [Material] the caller counted
     as originating under Article 4.11 (left out of materials and of the costs' VNM already); weight: kg of the good, or
     of the component that determines its classification, for de minimis by weight of a textile good (Article 6.1).
@@ -523,6 +627,12 @@ def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weig
     today (8473.40.41), both items' rules are applied, each with its own item, and the verdict can depend on which
     goods of the line it is."""
     good = read_code(good_text, "the good's code")
+    if agreement != "USMCA":
+        rules = book.origin_rules(good, agreement)
+        results = [RuleResult(rule, [assess_alternative(book, rule, a, good, materials, unlisted, costs, no_items(), None,
+                                                        weight, agreement)
+                                     for a in rule.alternatives]) for rule in rules]
+        return Assessment(good, results, [], materials, unlisted, weight=weight, agreement=agreement)
     item_rows = book.origin_item_rules(good)
     applying = [(rule, partial) for rule, applies, partial in item_rows if applies]
     item, partial, items = None, False, []

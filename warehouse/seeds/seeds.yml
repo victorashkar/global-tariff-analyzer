@@ -112,6 +112,54 @@ seeds:
         data_tests: [not_null]
       - name: lines_quote
         data_tests: [not_null]
+  - name: fta_origin_rules
+    description: >
+      The product-specific rules of origin of KORUS (Annex 6-A) and CAFTA-DR (Annex 4.1), read from Part II of each
+      annex as stored in data/fta_origin/texts.jsonl (scripts/refresh.py fta_origin, tariffatlas/sources/fta_rules.py):
+      one row per way to qualify of each rule, the rule numbered in the order printed. A rule is a chapter's heading
+      or subheading or a range of them (first, last as digits: 0401 to 0410 is heading 04.01 through 04.10), with
+      its chapter and the rule's words (rule_text); a way gives its words (way_text), the change of tariff
+      classification a non-originating material must make (shift: chapter, heading, subheading, tariff item, or
+      group for "outside that group"; empty when none), the codes it excepts or lets a material come from anyway
+      (except_from, also_from: digit ranges low-high, space-separated), the regional value content it asks for by the
+      build-up, build-down or net cost method (percent), any condition no code settles (condition_text), and
+      parsed = 0 when its words did not fit the grammar the program reads (quoted on the page, not applied). The
+      test fta_origin_rules_quote_the_annex finds every rule's and way's words in the stored annex;
+      tests/test_fta_rules.py holds the file to what the parser reads from the stored text and checks rules by hand.
+      tariff_book.py loads it into SQLite for the origin page.
+    config:
+      column_types: {agreement: varchar, rule: integer, first: varchar, last: varchar, level: varchar,
+                     chapter: varchar, chapter_title: varchar, scope: varchar, note: varchar, rvc_role: varchar,
+                     rule_text: varchar, way: integer, ways: integer, way_text: varchar, shift: varchar,
+                     within: varchar, except_from: varchar, also_from: varchar, rvc_build_up: double,
+                     rvc_build_down: double, rvc_net_cost: double, condition_text: varchar, applies_to: varchar,
+                     parsed: integer}
+    data_tests:
+      - unique_together: {arguments: {columns: [agreement, rule, way]}}
+    columns:
+      - name: agreement
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['KORUS', 'CAFTA-DR']
+      - name: level
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['heading', 'subheading', 'tariff item']
+      - name: rvc_role
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['none', 'alternative', 'addition']
+      - name: way_text
+        data_tests: [not_null]
+      - name: parsed
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [0, 1]
   - name: section_c_concordance
     description: >
       The 33 US lines of the table of USMCA Annex 4-B Section C that are no longer lines of the schedule, followed

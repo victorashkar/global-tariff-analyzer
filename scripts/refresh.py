@@ -40,6 +40,9 @@
                                            Party-specific tariff items) and Articles 4.11-4.12, from the Chapter 4 PDF
     python scripts/refresh.py usmca_appendix  the Appendix to Annex 4-B (core parts of Table A.1, steel and aluminum,
                                            labor value content of passenger vehicles and light trucks), same PDF
+    python scripts/refresh.py fta_origin   the product-specific rules of origin of KORUS (Annex 6-A) and CAFTA-DR
+                                           (Annex 4.1), their de minimis articles and exceptions, from USTR's PDFs,
+                                           and the dbt seed warehouse/seeds/fta_origin_rules.csv read from them
     python scripts/refresh.py hts_changes  the four USITC change records of the schedule (2005 Supplement 1, 2007,
                                            2017 and 2022) the concordance of USMCA Section C's renumbered US lines
                                            cites, as text (data/hts/change_records/)
@@ -87,8 +90,8 @@ from tariffatlas import countries, market_refresh, trade_refresh, wto_refresh  #
 from tariffatlas.customs import rates                                   # noqa: E402
 from tariffatlas.paths import CACHE, DATA, ROOT                          # noqa: E402
 from tariffatlas.tariff_book import company_key                           # noqa: E402
-from tariffatlas.sources import (adcvd, census, comtrade, deposit_rates, fedreg, french, hts, hts_changes, http, imf,  # noqa: E402
-                                 list_notes, notes, usmca, wits, worldbank, wto)
+from tariffatlas.sources import (adcvd, census, comtrade, deposit_rates, fedreg, fta_rules, french, hts, hts_changes,  # noqa: E402
+                                 http, imf, list_notes, notes, usmca, wits, worldbank, wto)
 from tariffatlas.store import US                                         # noqa: E402
 
 ATLAS = ROOT / "tariffatlas" / "web" / "static" / "vendor" / "countries-50m.json"
@@ -373,6 +376,39 @@ def refresh_usmca_appendix():
                                     "Rules of Origin for Automotive Goods), Articles 1, 3, 6 and 7 and Tables A.1 and "
                                     "A.2, USTR",
            url=usmca.PDF_URL, files=["data/usmca/appendix_automotive.txt"], records=len(parts),
+           licence="US government work")
+
+
+def refresh_fta_origin():
+    """KORUS Annex 6-A and CAFTA-DR Annex 4.1 (Part II, the product-specific rules), the de minimis article of each
+    (KORUS 6.6, CAFTA-DR 4.6) with its exceptions (Annex 6-B, Annex 4.6), and CAFTA-DR Article 3.25.7 and 3.25.8 (de
+    minimis by weight of a textile or apparel good), stored in data/fta_origin/texts.jsonl; then the rules read from
+    the stored text, one row per way to qualify, as the dbt seed warehouse/seeds/fta_origin_rules.csv."""
+    texts = {key: fta_rules.pdf_text(fta_rules.fetch(url)) for key, url in fta_rules.CHAPTER_URLS.items()}
+    records, rows = [], []
+    for agreement, annex in fta_rules.ANNEXES.items():
+        text = fta_rules.excerpt(fta_rules.pdf_text(fta_rules.fetch(annex.url)), agreement)
+        rules = fta_rules.parse(text)
+        if len(rules) < 500:
+            raise SystemExit("only %d %s rules read; refusing to replace the stored file" % (len(rules), agreement))
+        records.append({"agreement": agreement, "passage": annex.name.split(" (")[0] + ", Part II", "url": annex.url,
+                        "text": text})
+        rows += fta_rules.seed_rows(agreement, rules)
+    for agreement, label, source, start, end in fta_rules.PASSAGES:
+        records.append({"agreement": agreement, "passage": label, "url": fta_rules.CHAPTER_URLS[source],
+                        "text": fta_rules.passage(texts[source], start, end)})
+    folder = DATA / "fta_origin"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "texts.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records),
+                                        encoding="utf-8")
+    write_csv(ROOT / "warehouse" / "seeds" / "fta_origin_rules.csv", rows, fta_rules.SEED_FIELDS)
+    record("fta_origin", source="KORUS Annex 6-A (Specific Rules of Origin) Part II, Article 6.6 and Annex 6-B; "
+                                "CAFTA-DR Annex 4.1 (Specific Rules of Origin) Part II, Article 4.6, Annex 4.6 and "
+                                "Article 3.25.7 and 3.25.8, USTR",
+           url=fta_rules.ANNEXES["KORUS"].url, urls=[annex.url for annex in fta_rules.ANNEXES.values()]
+           + sorted(fta_rules.CHAPTER_URLS.values()), files=["data/fta_origin/texts.jsonl",
+                                                             "warehouse/seeds/fta_origin_rules.csv"],
+           records=len({(r["agreement"], r["rule"]) for r in rows}), gaps=sum(not r["parsed"] for r in rows),
            licence="US government work")
 
 
@@ -919,7 +955,7 @@ STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_
          "census_monthly_hts10": refresh_census_monthly_hts10, "comtrade_totals": refresh_comtrade_totals,
          "census_totals": refresh_census_totals, "trade_notes": refresh_trade_notes, "adcvd": refresh_adcvd,
          "rates": refresh_deposit_rates, "usmca": refresh_usmca, "usmca_texts": refresh_usmca_texts,
-         "usmca_appendix": refresh_usmca_appendix, "hts_changes": refresh_hts_changes,
+         "usmca_appendix": refresh_usmca_appendix, "fta_origin": refresh_fta_origin, "hts_changes": refresh_hts_changes,
          "wto_notifications": refresh_wto_notifications,
          "fedreg": refresh_fedreg, "fedreg_texts": refresh_fedreg_texts, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "placebo": refresh_placebo, "history": refresh_history, "tableau": refresh_history}

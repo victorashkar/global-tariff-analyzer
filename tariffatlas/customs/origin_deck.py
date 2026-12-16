@@ -1,4 +1,5 @@
-"""A short PowerPoint brief of a USMCA origin check, for a client who will not read the workbook.
+"""A short PowerPoint brief of an origin check under USMCA, KORUS or CAFTA-DR, for a client who will not read the
+workbook.
 
 Drawn from the same result as the origin page (web.origin_pages.assess), so its figures cannot disagree with it:
 
@@ -9,6 +10,10 @@ Drawn from the same result as the origin page (web.origin_pages.assess), so its 
                         provision behind each; the notes quote each provision as stored
     core parts          each core part's regional value content by net cost and the super-core of Article 3.9
     labor value content the purchases counted at US$16 an hour or more, and the three parts of the content
+    rule of the code    KORUS and CAFTA-DR, when a code was given: the product-specific rule (KORUS Annex 6-A,
+                        CAFTA-DR Annex 4.1), a table of each material against each way (the change it makes or
+                        misses, de minimis, the value content the way asks for) and the verdict; the notes quote
+                        the rule's words and the de minimis article the check applied
     value content       the regional value content by each method at the agreement's usual thresholds, and the
                         product-specific rule's verdict when the code has one
 
@@ -137,6 +142,49 @@ def _lvc_slide(deck, vehicle):
     _text_box(slide, Inches(7.9), Inches(3.4), Inches(5.0), Inches(3.5), vehicle.test("lvc").lines[-3:], size=12)
 
 
+WAY_STATUS = {"meets": "met", "fails": "not met", "unchecked": "met, if the condition holds", "unread": "read by hand"}
+
+
+def _rule_slides(deck, store, result):
+    """The product-specific rule of the good's code: one slide per rule (a code with scopes has several)."""
+    shift = result["shift"]
+    terms = shift.terms
+    for rule_result in shift.rules:
+        rule = rule_result.rule
+        notes = ["The rule as printed in %s %s (%s): “%s”" % (result["code"], terms.annex, rule.printed, rule.text)]
+        notes += ["Way %d, %s: %s" % (r.alternative.position, WAY_STATUS[r.status], " ".join(r.lines + r.caveats))
+                  for r in rule_result.results]
+        notes.append("De minimis is %s%s; materials and their codes are the producer's, as typed." % (
+            terms.article, ", with the exclusions of %s" % terms.exceptions))
+        slide = _blank(deck, "Rule of %s (%s %s): %s" % (rule.printed, result["code"], terms.annex,
+                                                          WAY_STATUS[rule_result.verdict] if rule_result.verdict in
+                                                          WAY_STATUS else rule_result.verdict), "\n".join(notes))
+        header = ("Material", "Value") + tuple("Way %d" % r.alternative.position for r in rule_result.results)
+        rows = []
+        for index, m in enumerate(shift.materials):
+            cells = [m.label, tariff_shift.figure(m.value)]
+            for r in rule_result.results:
+                check = r.checks[index] if index < len(r.checks) else None
+                cells.append("not read" if check is None else "saved by de minimis" if check.saved else
+                             "changes" if check.passes else "undecided" if check.passes is None else "fails: " + check.reason)
+            rows.append(tuple(cells))
+        ways = len(rule_result.results)
+        width = 12.33 - 4.5
+        if rows:
+            _table(slide, Inches(0.5), Inches(1.3), WIDE - Inches(1), header, rows,
+                   (3.3, 1.2) + (width / ways,) * ways, 10, numeric=(1,))
+        lines = []
+        for r in rule_result.results:
+            last = [l for l in r.lines if l.startswith(("De minimis", "Regional value content"))]
+            lines.append("Way %d (%s): “%s”%s" % (r.alternative.position, WAY_STATUS[r.status],
+                                                   r.alternative.text[:160] + ("…" if len(r.alternative.text) > 160 else ""),
+                                                   (" " + " ".join(last)) if last else ""))
+        lines.append("The good %s the rule of %s." % (VERDICTS.get(rule_result.verdict, rule_result.verdict),
+                                                      tariff_shift.dotted(shift.good)))
+        _text_box(slide, Inches(0.5), Inches(1.6) + Inches(0.32) * (len(rows) + 1), WIDE - Inches(1), Inches(3.2),
+                  lines, size=11)
+
+
 def _value_slide(deck, result):
     shift = result["shift"]
     rows = [(t.score.method, t.score.formula, "%.2f%%" % t.score.content, "%g%%" % t.threshold,
@@ -144,14 +192,14 @@ def _value_slide(deck, result):
     rows += [(method, "not scored: " + reason, "", "", "") for method, reason in result["skipped"]]
     lines = []
     if shift is not None:
-        if shift.rules:
-            lines.append("The good %s the product-specific rule of %s (Annex 4-B)." % (
-                VERDICTS.get(shift.verdict, shift.verdict), tariff_shift.dotted(shift.good)))
-        elif "8701" <= shift.good[:4] <= "8708":
+        if shift.rules and result["code"] != "USMCA":
+            lines.append("The good %s the product-specific rule of %s (%s)." % (
+                VERDICTS.get(shift.verdict, shift.verdict), tariff_shift.dotted(shift.good), shift.terms.annex))
+        elif shift.agreement == "USMCA" and "8701" <= shift.good[:4] <= "8708":
             lines.append("Section B of Annex 4-B prints no rule for %s: the Appendix gives the rules of headings "
                          "87.01 to 87.08." % tariff_shift.dotted(shift.good))
         else:
-            lines.append("No rule of Annex 4-B was found for %s." % tariff_shift.dotted(shift.good))
+            lines.append("No rule of %s was found for %s." % (shift.terms.annex, tariff_shift.dotted(shift.good)))
     slide = _blank(deck, "Regional value content at the agreement's usual thresholds",
                    "These are the usual pair of thresholds of %s; a product-specific rule, or the automotive Appendix, "
                    "can set others." % result["code"])
@@ -169,13 +217,16 @@ def origin_deck(store, result):
     lines = []
     if shift is not None:
         lines.append("HTS %s" % tariff_shift.dotted(shift.good))
+        if shift.rules and result["code"] != "USMCA":
+            lines.append("The good %s the product-specific rule of %s %s." % (
+                VERDICTS.get(shift.verdict, shift.verdict), result["code"], shift.terms.annex))
     lines.append("Value %s, non-originating materials %s." % (tariff_shift.figure(result["costs"].value),
                                                               tariff_shift.figure(result["costs"].non_originating)))
     if vehicle is not None:
         lines.append("A %s under the Appendix to Annex 4-B: %s." % (vehicle.vehicle, {
             "meets": "meets all four tests", "fails": "does not meet the Appendix",
             "incomplete": "not shown to meet the Appendix"}[vehicle.verdict]))
-    citation = store.appendix_citation() if vehicle is not None else store.origin_rules_citation()
+    citation = store.appendix_citation() if vehicle is not None else store.origin_rules_citation(result["code"])
     if citation:
         lines.append("Rules from %s, retrieved %s." % (citation["source"], citation["retrieved"]))
     _title_slide(deck, what, lines, NOT_A_RULING)
@@ -183,5 +234,7 @@ def origin_deck(store, result):
         _tests_slide(deck, vehicle)
         _core_slide(deck, vehicle)
         _lvc_slide(deck, vehicle)
+    if shift is not None and shift.rules and result["code"] != "USMCA":
+        _rule_slides(deck, store, result)
     _value_slide(deck, result)
     return _save(deck)
