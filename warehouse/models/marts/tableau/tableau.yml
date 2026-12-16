@@ -39,9 +39,10 @@ models:
           - within_range: {arguments: {low: 0, high: 1000}}
   - name: tableau_usmca_claims
     description: >
-      US imports from Canada and Mexico by month, scope ('all', 'note52') and WITS product group, with the
-      dollars entered free under USMCA and their share (int_usmca_claims_by_month, the monthly claims of
-      usmca_claims_monthly added up by group). Also a table of the Power BI model, related to the country,
+      US imports from Canada and Mexico by month, scope ('all', 'note52', and off the steel and aluminum
+      derivatives '9903.82.02' and off the truck parts '9903.74.08') and WITS product group, with the dollars
+      entered free under USMCA and their share (int_usmca_claims_by_month, the monthly claims of
+      usmca_claims_monthly added up by group, by 10-digit line in the chapters of usmca_line_chapters). Also a table of the Power BI model, related to the country,
       product group and date tables on the keys tested here.
     data_tests:
       - unique_together: {arguments: {columns: [month, partner_iso3, scope, product_group]}}
@@ -60,7 +61,7 @@ models:
           - relationships: {arguments: {to: ref('tableau_product_groups'), field: product_group}}
       - name: scope
         data_tests:
-          - accepted_values: {arguments: {values: ['all', 'note52']}}
+          - accepted_values: {arguments: {values: ['all', 'note52', '9903.82.02', '9903.74.08']}}
       - name: claimed_usd
         data_tests:
           - not_above: {arguments: {ceiling: imports_usd}}

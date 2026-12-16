@@ -1423,7 +1423,7 @@ def test_the_window_measures_state_the_marts_rules_in_dax(model):
 
 
 @pytest.mark.parametrize("iso3", ["CAN", "MEX"])
-@pytest.mark.parametrize("scope", ["note52", "all"])
+@pytest.mark.parametrize("scope", ["note52", "all", "9903.82.02", "9903.74.08"])
 def test_each_window_measure_gives_the_marts_share_by_group_and_over_all_groups(claims, iso3, scope):
     """The measures read the monthly fact; the mart weighs each code's months and adds the codes up. The two
     agree within 0.01 points for every group and over all of a partner's groups (dollars over dollars)."""
@@ -1445,18 +1445,21 @@ def test_each_window_measure_gives_the_marts_share_by_group_and_over_all_groups(
 
 def test_canada_and_mexico_over_all_groups_off_note_52s_lists():
     """From the claims fact, the figures of the report page (no slicer: scope note52, which leaves out note 52's
-    lists and the car and wood lines, read by 10-digit number in chapters 44, 87 and 94), in percent:
+    lists and the car and wood lines, read by 10-digit number in the 13 chapters of usmca_line_chapters), in
+    percent:
 
                     all months   latest 12 months   weighted   April 2025   December 2025   October 2026
-        Canada         80.72          79.39           78.69       79.12         86.25           73.22
-        Mexico         78.42          76.35           76.69       79.06         78.68           76.06
+        Canada         80.71          79.38           78.67       79.09         86.24           73.21
+        Mexico         78.44          76.37           76.70       79.08         78.69           76.07
 
     Both fell, Canada most: the latest 12 months sit below the 19 pooled; Canada's weighted window lower still,
     Mexico's a little above its latest 12, its October 2026 being claimed more than the months before it. (With the
-    cars in, before the 10-digit claims: Canada 72.78, 71.38, 70.05; Mexico 70.26, 68.46, 67.98.)"""
+    cars in, before the 10-digit claims: Canada 72.78, 71.38, 70.05; Mexico 70.26, 68.46, 67.98. Read by line in
+    chapters 44, 87 and 94 alone, before the steel, aluminum and truck chapters were: Canada 80.72, 79.39, 78.69;
+    Mexico 78.42, 76.35, 76.69.)"""
     rules = ClaimsRules(read_csv(EXPORTS / "tableau_usmca_claims.csv"),
                         read_csv(DATA / "history" / "usmca_claimed_share_recent.csv"))
-    expected = {"CAN": (80.72, 79.39, 78.69, 79.12, 86.25, 73.22), "MEX": (78.42, 76.35, 76.69, 79.06, 78.68, 76.06)}
+    expected = {"CAN": (80.71, 79.38, 78.67, 79.09, 86.24, 73.21), "MEX": (78.44, 76.37, 76.70, 79.08, 78.69, 76.07)}
     for iso3, figures in expected.items():
         view = [r for r in rules.claims if r["partner_iso3"] == iso3]
         months = [rules.claimed_share([r for r in view if r["month"] == datetime.date(*m, 1)])
@@ -1464,6 +1467,30 @@ def test_canada_and_mexico_over_all_groups_off_note_52s_lists():
         assert tuple(round(x, 2) for x in [rules.all_months(view), rules.latest_12_months(view),
                                            rules.weighted(view), *months]) == figures
     assert rules.latest_claims_month() == datetime.date(2026, 10, 1)
+
+
+@pytest.mark.parametrize("iso3", ["CAN", "MEX"])
+@pytest.mark.parametrize("heading", ["9903.74.08", "9903.82.02"])
+def test_the_claims_measures_on_a_list_scope_follow_the_country_page(claims, store, iso3, heading):
+    """With the truck parts (9903.74.08) or the steel and aluminum derivatives (9903.82.02) chosen on the country
+    page, the USMCA condition is read on the trade off that list, every line of the 13 chapters of
+    usmca_line_chapters on or off it by its own number. The claims measures with that scope on the slicer, over
+    all of the partner's groups, give the claimed share the page shows under each window within 0.01 points."""
+    from tariffatlas import analysis
+    result = analysis.analyse(store, iso3, draws=50, list_heading=heading)
+    windows = {w["window"]: w for w in result["usmca_windows"]}
+    view = [r for r in claims.claims if r["partner_iso3"] == iso3]
+    for window, rule in WINDOWS.items():
+        assert rule(claims, view, heading) == pytest.approx(windows[window]["share"] * 100, abs=CLOSE), window
+
+
+def test_mexico_off_the_truck_parts_by_window():
+    """Mexico, off the truck parts list (scope 9903.74.08), in percent: all months 83.00, latest 12 months 80.71,
+    weighted 80.20. (Before the truck-parts chapters were read by line, the latest 12 months gave 80.49.)"""
+    rules = ClaimsRules(read_csv(EXPORTS / "tableau_usmca_claims.csv"),
+                        read_csv(DATA / "history" / "usmca_claimed_share_recent.csv"))
+    view = [r for r in rules.claims if r["partner_iso3"] == "MEX"]
+    assert tuple(round(f(rules, view, "9903.74.08"), 2) for f in WINDOWS.values()) == (83.00, 80.71, 80.20)
 
 
 def test_canadas_transport_equipment_worked_by_hand_from_the_monthly_files(claims):

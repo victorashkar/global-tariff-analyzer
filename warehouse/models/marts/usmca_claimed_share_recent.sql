@@ -7,7 +7,7 @@
 --   'latest 12 months'  the latest 12 months, weight 1; the country page's scenario uses this one
 --   'weighted'          every month, weight 0.5 ^ (months before the latest / 6)
 --
--- weighting states the rule in words. Each part's months (a code, or in chapters 44, 87 and 94 a 10-digit line of
+-- weighting states the rule in words. Each part's months (a code, or in the chapters of usmca_line_chapters a 10-digit line of
 -- it: int_usmca_claims_parts) are weighed first, then the codes are added up by scope
 -- (int_usmca_scopes) and WITS product group, as usmca_claimed_share adds up its pooled sums. The dollar columns
 -- are the weighted sums (plain dollars in the first two windows; in 'weighted', dollars times each month's

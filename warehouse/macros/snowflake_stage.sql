@@ -120,8 +120,8 @@
 {% endmacro %}
 
 
-{#- The monthly Census files by 10-digit number (data/census/usmca_monthly_hts10/YYYY-MM.csv, chapters 44, 87 and
-    94) land in the table raw.census_monthly_hts10, which infra/snowflake.tf creates with typed columns and its own
+{#- The monthly Census files by 10-digit number (data/census/usmca_monthly_hts10/YYYY-MM.csv, the chapters of the
+    var usmca_line_chapters) land in the table raw.census_monthly_hts10, which infra/snowflake.tf creates with typed columns and its own
     file format, and which only grows as raw.census_monthly does: one COPY INTO reads the folder
     census/usmca_monthly_hts10/ of the stage, and Snowflake skips the files the table has loaded, so only a new
     month's file is read. Its columns, in the order of the files' header (tests/test_snowflake_target.py checks them

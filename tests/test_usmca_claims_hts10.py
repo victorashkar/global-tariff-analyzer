@@ -1,22 +1,26 @@
 """The USMCA claims of Canada and Mexico by 10-digit number: the files of data/census/usmca_monthly_hts10/, the
 incremental dbt model usmca_claims_monthly_hts10, and the claimed share the marts read off the passenger-vehicle
-list where a 6-digit code is split between that list and the goods off it.
+list and the steel and aluminum derivatives where a 6-digit code is split between a list and the goods off it.
 
 A refresh made by hand. The passenger-vehicle list (heading 9903.94.01, US note 33(b), in force) names 8704.21.01,
 one of the two subheadings of 8704.21 in this schedule (8704.21.01 and 8704.21.90), so code 870421 is half on the
-list on the even split of int_list_units. The steel list of 9903.82.02 and note 52(b) are those of
-test_usmca_claimed_share (730630 half on each). Census imports from Canada (program, rate provision, dollars):
+list on the even split of int_list_units. The steel list of 9903.82.02 names 7306.30.10 and note 52(b) names
+7306.30.50, the two subheadings of 7306.30 (those of test_usmca_claimed_share: 730630 half on each by code).
+Chapters 73 and 87 are both in the var usmca_line_chapters, so both codes are read line by line; chapter 27 is
+not, so 2711.21 is read by code. Census imports from Canada (program, rate provision, dollars):
 
                                          April 2025   May 2025
     8704.21.01.00  on the car list    S 69 dutiable      900                claimed, but the car pays its own duty
                                       S 18 program       100        200     claimed and free
     8704.21.90.00  off the list       S 18 program       300                claimed and free
                                       0 61 dutiable      200        100     no claim
-    7306.30        (by code only)     S 19 program       250        350
-                                      0 69 dutiable      400
+    7306.30.10.00  on the steel list  S 19 program        50        100     claimed and free
+                                      0 69 dutiable      400                no claim
+    7306.30.50.00  on note 52(b)      S 19 program       200        250     claimed and free
+    2711.21        (by code only)     S 18 program       100
 
 The 6-digit file of each month holds the same dollars by code (870421: S 69 900, S 18 400, 0 61 200 in April; S 18
-200, 0 61 100 in May).
+200, 0 61 100 in May; 730630: S 19 250, 0 69 400 in April, S 19 350 in May).
 
 By hand, Canada's Transportation, both months:
 
@@ -28,10 +32,20 @@ The country-wide duty reaches only the trade off the car list (its goods pay hea
 share that meets the USMCA condition is 50%. By code, the old reading took the code's 33.3% for the trade off the
 list as well: off the list it counted half the code, 900 of imports and 300 claimed. Line by line the marts give
 scope 'note52' and scope '9903.94.01' 600 of imports and 300 claimed, 0.5; scope 'all' keeps 1,800 and 600.
-Metals, which has no 10-digit file, is read by code as before (730630 half on note 52's list: 500 and 300).
+
+Canada's Metals, both months (all of it 7306.30):
+
+    on the steel list (7306.30.10)   imports 550   claimed 150 (27.3%)
+    off it (7306.30.50)              imports 450   claimed 450 (100%)
+    whole code                       imports 1,000 claimed 600 (60%)
+
+Split evenly over the code's two subheadings, as by code, each half would hold 500 of imports and 300 claimed
+(60%): off the steel list (scope '9903.82.02') line by line gives 450 and 450, 100%; off note 52's list (scope
+'note52', which leaves out 7306.30.50) 550 and 150, 27.3%, where the even split gave 500 and 300.
 
 Run month by month, April alone and then May added (twice), both monthly models and the mart are those of one build
-of both months to the dollar; a 10-digit file that does not add up to its month's 6-digit file stops the build.
+of both months to the dollar; a 10-digit file that does not add up to its month's 6-digit file, or a line with
+more claimed than imported, stops the build.
 """
 import csv
 import json
@@ -56,10 +70,13 @@ PROGRAMS = base.PROGRAMS + [
 LINES = base.LINES + ["8704.21.01", "8704.21.90"]
 
 APRIL_LINES = [("CAN", "8704210100", "S", "69", "dutiable", 900), ("CAN", "8704210100", "S", "18", "program", 100),
-               ("CAN", "8704219000", "S", "18", "program", 300), ("CAN", "8704219000", "0", "61", "dutiable", 200)]
-MAY_LINES = [("CAN", "8704210100", "S", "18", "program", 200), ("CAN", "8704219000", "0", "61", "dutiable", 100)]
-METALS = {(2025, 4): [("CAN", "730630", "S", "19", "program", 250), ("CAN", "730630", "0", "69", "dutiable", 400)],
-          (2025, 5): [("CAN", "730630", "S", "19", "program", 350)]}
+               ("CAN", "8704219000", "S", "18", "program", 300), ("CAN", "8704219000", "0", "61", "dutiable", 200),
+               ("CAN", "7306301000", "S", "19", "program", 50), ("CAN", "7306301000", "0", "69", "dutiable", 400),
+               ("CAN", "7306305000", "S", "19", "program", 200)]
+MAY_LINES = [("CAN", "8704210100", "S", "18", "program", 200), ("CAN", "8704219000", "0", "61", "dutiable", 100),
+             ("CAN", "7306301000", "S", "19", "program", 100), ("CAN", "7306305000", "S", "19", "program", 250)]
+# Codes of a chapter outside usmca_line_chapters: in the 6-digit file only.
+BY_CODE = {(2025, 4): [("CAN", "271121", "S", "18", "program", 100)], (2025, 5): []}
 LINE_MONTHS = {(2025, 4): APRIL_LINES, (2025, 5): MAY_LINES}
 
 
@@ -80,9 +97,10 @@ def write_lines(folder, year, month, rows):
 
 
 def write_month(folder, year, month, lines=None):
-    """Both files of a month: the 6-digit file (Metals and the lines added up by code) and the 10-digit one."""
+    """Both files of a month: the 6-digit file (the lines added up by code, and the codes of BY_CODE) and the
+    10-digit one."""
     lines = LINE_MONTHS[year, month] if lines is None else lines
-    base.write_month(folder, year, month, METALS[year, month] + by_code(LINE_MONTHS[year, month]))
+    base.write_month(folder, year, month, BY_CODE[year, month] + by_code(LINE_MONTHS[year, month]))
     write_lines(folder, year, month, lines)
 
 
@@ -139,16 +157,22 @@ def test_off_the_car_list_the_claimed_share_is_that_of_the_lines_off_it(built):
         assert float(row["claimed_share"]) == 0.5
 
 
-def test_a_code_without_a_10_digit_file_is_read_by_code_as_before(built):
+def test_the_steel_code_is_read_line_by_line_off_each_list(built):
     mart = built[0]
     assert figures(mart["CAN", "all", "Metals"]) == (1000, 600, 0, 400)
-    assert figures(mart["CAN", "note52", "Metals"]) == (500, 300, 0, 200)
-    assert figures(mart["CAN", "9903.82.02", "Metals"]) == (500, 300, 0, 200)
+    assert figures(mart["CAN", "9903.82.02", "Metals"]) == (450, 450, 0, 0)
+    assert float(mart["CAN", "9903.82.02", "Metals"]["claimed_share"]) == 1.0
+    assert figures(mart["CAN", "note52", "Metals"]) == (550, 150, 0, 400)
+    assert float(mart["CAN", "note52", "Metals"]["claimed_share"]) == round(150 / 550, 9)
+
+
+def test_a_code_outside_the_line_chapters_is_read_by_code(built):
+    assert figures(built[0]["CAN", "all", "Fuels"]) == (100, 100, 0, 0)
 
 
 def test_the_monthly_model_holds_one_row_per_month_partner_and_line(built):
     lines = built[1]
-    assert len(lines) == len({row[:4] for row in lines}) == 4
+    assert len(lines) == len({row[:4] for row in lines}) == 8
     # (year, month, partner, hts10, hs6, imports, claimed, claimed dutiable, free under 18 or 19, dutiable)
     assert (2025, 4, "CAN", "8704210100", "870421", 1000, 100, 900, 100, 900) in lines
     assert (2025, 5, "CAN", "8704219000", "870421", 100, 0, 0, 0, 100) in lines
@@ -176,6 +200,18 @@ def test_a_10_digit_file_that_does_not_add_up_to_its_6_digit_file_stops_the_buil
         warehouse.record(data, tmp_path / "history")
 
 
+def test_a_line_with_more_claimed_than_imported_stops_the_build(tmp_path):
+    """8704.21.90.00 with 600 claimed free and a revision printed as -300 with no claim: the line's imports, 300, fall
+    under its claims. Both files hold it alike, so the lines still add up to the codes; the claims test stops it."""
+    data = write_refresh(tmp_path / "data", months=[(2025, 4)])
+    revised = [r for r in APRIL_LINES if r[1] != "8704219000"] + [
+        ("CAN", "8704219000", "S", "18", "program", 600), ("CAN", "8704219000", "0", "61", "dutiable", -300)]
+    base.write_month(data, 2025, 4, BY_CODE[2025, 4] + by_code(revised))
+    write_lines(data, 2025, 4, revised)
+    with pytest.raises(warehouse.WarehouseError, match="usmca_claims_hts10_claimed_within_imports"):
+        warehouse.record(data, tmp_path / "history")
+
+
 # -- The stored files --------------------------------------------------------------------------------------------
 
 FOLDER = DATA / "census" / census.HTS10_MONTHLY_FOLDER
@@ -190,7 +226,7 @@ def test_there_is_a_10_digit_file_for_every_month_of_6_digit_codes():
     six = sorted(p.name for p in (DATA / "census" / census.MONTHLY_FOLDER).glob("*.csv"))
     assert sorted(p.name for p in FOLDER.glob("*.csv")) == six and six[0] == "2025-04.csv" and len(six) == 19
     entry = json.loads((DATA / "manifest.json").read_text())["census_monthly_hts10"]
-    assert entry["months"] == "2025-04 to 2026-10" and entry["chapters"] == ["44", "87", "94"]
+    assert entry["months"] == "2025-04 to 2026-10" and entry["chapters"] == list(census.CLAIM_CHAPTERS)
     assert entry["files"] == ["data/census/%s/%s" % (census.HTS10_MONTHLY_FOLDER, name) for name in six]
 
 
@@ -199,12 +235,99 @@ def test_a_stored_months_lines_add_up_to_its_6_digit_file_to_the_dollar(name):
     """The same check as the dbt test usmca_claims_hts10_add_up_to_hs6, in plain Python, on two stored months."""
     lines, codes = defaultdict(int), defaultdict(int)
     for r in read(FOLDER / name):
-        assert r["hts10"][:2] in census.LIST_CHAPTERS and len(r["hts10"]) == 10
+        assert r["hts10"][:2] in census.CLAIM_CHAPTERS and len(r["hts10"]) == 10
         lines[r["partner"], r["hts10"][:6], r["program"], r["rate_provision"]] += int(r["value_usd"])
     for r in read(DATA / "census" / census.MONTHLY_FOLDER / name):
-        if r["hs6"][:2] in census.LIST_CHAPTERS:
+        if r["hs6"][:2] in census.CLAIM_CHAPTERS:
             codes[r["partner"], r["hs6"], r["program"], r["rate_provision"]] += int(r["value_usd"])
     assert dict(lines) == dict(codes)
+
+
+def test_the_line_chapters_are_those_of_the_lists_8_and_10_digit_entries():
+    """census.CLAIM_CHAPTERS, the dbt var usmca_line_chapters and the chapters the stored lists of notes 16(c), 33(b),
+    37 and 38(b), (c), (i) name lines of 8 and 10 digits in are the same 13: chapter 44 (wood), 72, 73, 74 and 76
+    (steel, aluminum and copper derivatives), 40, 70, 83, 84, 85 and 90 (truck parts: tyres, glass, fittings,
+    engines, electrical parts, instruments), 87 (cars, trucks, buses, parts) and 94 (furniture, truck seats)."""
+    import yaml
+    from tariffatlas.paths import ROOT
+    found = census.claim_chapters(read(DATA / "hts" / "list_codes.csv"))
+    assert found == census.CLAIM_CHAPTERS == ("40", "44", "70", "72", "73", "74", "76", "83", "84", "85", "87",
+                                              "90", "94")
+    project = yaml.safe_load((ROOT / "warehouse" / "dbt_project.yml").read_text())
+    assert tuple(project["vars"]["usmca_line_chapters"]) == census.CLAIM_CHAPTERS
+    # Note 38(j) names whole chapters and is left out; the steel and aluminum derivatives alone reach four chapters.
+    assert "38j" not in census.CLAIM_LISTS
+    assert set(census.claim_chapters(read(DATA / "hts" / "list_codes.csv"), lists=("16c",))) == {
+        "72", "73", "74", "76"}
+
+
+# The latest 12 months held, the window the country page reads.
+LATEST_12 = ["2025-11.csv", "2025-12.csv"] + ["2026-%02d.csv" % m for m in range(1, 11)]
+
+
+def even_split_shares(entries):
+    """{hs6: share of the code on a list}, by the rule of int_list_units: a code's trade split evenly over its
+    8-digit subheadings in data/hts/chapters.jsonl, a subheading's over its 10-digit lines; a subheading is on the
+    list when an entry of up to 8 digits is its prefix, a line when an entry of 10 digits is the line."""
+    from fractions import Fraction
+    subs, stats = defaultdict(set), defaultdict(set)
+    for raw in (DATA / "hts" / "chapters.jsonl").read_text(encoding="utf-8").splitlines():
+        code = json.loads(raw)["htsno"].replace(".", "")
+        if len(code) in (8, 10):
+            subs[code[:6]].add(code[:8])
+            if len(code) == 10:
+                stats[code[:8]].add(code)
+    shares = {}
+    for hs6, subheadings in subs.items():
+        share = Fraction(0)
+        for sub in subheadings:
+            if any(len(e) <= 8 and sub.startswith(e) for e in entries):
+                share += Fraction(1, len(subheadings))
+            elif stats.get(sub):
+                share += Fraction(sum(1 for line in stats[sub] if line in entries), len(subheadings) * len(stats[sub]))
+        if share:
+            shares[hs6] = share
+    return shares
+
+
+def test_mexicos_truck_parts_worked_by_hand_line_by_line_and_by_the_even_split():
+    """Mexico, parts of medium- and heavy-duty vehicles (heading 9903.74.08, US note 38(i): 145 entries of 8 digits
+    and 37 of 10 in chapters 40, 70, 73, 83, 84, 85, 87, 90 and 94), November 2025 to October 2026, claimed free when
+    the program is S or S+ and the rate provision is not dutiable:
+
+        line by line (data/census/usmca_monthly_hts10/)
+            imports on the list   $64,346,793,314   claimed free $49,772,201,161   77.35%
+        split evenly over each code's subheadings (data/census/usmca_monthly/, the rule of int_list_units)
+            imports on the list   $59,534,276,099   claimed free $47,151,615,006   79.20%
+
+    The even split puts $4.81 billion less on the list and 1.85 points more of it claimed. Line by line the list is
+    claimed least in chapter 84 (engines, pumps, bearings: 63.72%) and most in chapter 85 (89.50%), which an even
+    split over each code's subheadings blurs together with the goods off the list."""
+    entries = [r["hts_prefix"] for r in read(DATA / "hts" / "list_codes.csv") if r["heading"] == "9903.74.08"]
+    assert len(entries) == 182
+    lines, chapters = [0, 0], defaultdict(lambda: [0, 0])
+    codes = defaultdict(lambda: [0, 0])
+    for name in LATEST_12:
+        for r in read(FOLDER / name):
+            if r["partner"] == "MEX" and any(r["hts10"].startswith(e) for e in entries):
+                value, free = int(r["value_usd"]), r["program"] in census.USMCA and r["kind"] != "dutiable"
+                for sums in (lines, chapters[r["hts10"][:2]]):
+                    sums[0] += value
+                    sums[1] += value if free else 0
+        for r in read(DATA / "census" / census.MONTHLY_FOLDER / name):
+            if r["partner"] == "MEX":
+                value = int(r["value_usd"])
+                codes[r["hs6"]][0] += value
+                codes[r["hs6"]][1] += value if r["program"] in census.USMCA and r["kind"] != "dutiable" else 0
+    assert lines == [64346793314, 49772201161]
+    assert round(lines[1] / lines[0] * 100, 2) == 77.35
+    shares = even_split_shares(entries)
+    even = [sum(float(shares.get(hs6, 0)) * sums[i] for hs6, sums in codes.items()) for i in (0, 1)]
+    assert [round(x) for x in even] == [59534276099, 47151615006]
+    assert round(even[1] / even[0] * 100, 2) == 79.20
+    assert round(even[1] / even[0] * 100 - lines[1] / lines[0] * 100, 2) == 1.85
+    assert {c: round(v[1] / v[0] * 100, 2) for c, v in chapters.items() if c in ("84", "85")} == {"84": 63.72,
+                                                                                                  "85": 89.50}
 
 
 def car_list():

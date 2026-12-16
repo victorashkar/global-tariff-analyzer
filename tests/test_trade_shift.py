@@ -83,10 +83,11 @@ def test_the_coverage_assumption_reaches_only_origins_without_covered_shares(sto
     # away from the others outweighs it. From data/comtrade/covered_shares.csv (imports x covered share, summed over
     # the groups): Libya (its crude oil is off the lists) and Russia; and Canada and Mexico, whose trade on the USMCA
     # condition meets it in the share Census recorded as claimed off note 52's lists and off the car and wood lists
-    # (read by 10-digit line in chapters 44, 87 and 94): Canada's duty reaches $27.5 billion of its $395.3 billion
-    # (7.0%; $37.2 billion while its cars, claimed but dutiable, lowered the share of the trade off the car list) and
-    # it gains $4.63 billion; Mexico's reaches $69.1 billion of $461.4 billion (15.0%; $78.9 billion before) and it
-    # gains $1.38 billion, where it lost $487 million. Slovenia loses $8.7 million. Slovakia gains too since its cars
+    # (read by 10-digit line in the 13 chapters of census.CLAIM_CHAPTERS): Canada's duty reaches $27.6 billion of its
+    # $395.3 billion (7.0%; $37.2 billion while its cars, claimed but dutiable, lowered the share of the trade off the
+    # car list) and it gains $4.61 billion; Mexico's reaches $69.0 billion of $461.4 billion (15.0%; $78.9 billion
+    # before) and it gains $1.39 billion, where it lost $487 million. (Read by line in chapters 44, 87 and 94 alone:
+    # $27.5 and $69.1 billion reached, gains of $4.63 and $1.38 billion.) Slovenia loses $8.7 million. Slovakia gains too since its cars
     # pay their own section 232 heading and no country-wide duty: 98.0% of its $6.65 billion of transport equipment is
     # on the car list (data/history/vehicles_wood_off_lists.csv), so its duty reaches $1.47 billion of its $8.35
     # billion (17.7%), and it gains $9.4 million (fewer buyers turn from Canada and Mexico now that they lose less).
@@ -94,7 +95,7 @@ def test_the_coverage_assumption_reaches_only_origins_without_covered_shares(sto
     assert gainers == {"CAN", "LBY", "MEX", "RUS", "SVK"}
     rows = {r["iso3"]: r for r in result["rows"]}
     assert round(rows["SVK"]["change"] / 1e5) == 94
-    assert round(rows["CAN"]["change"] / 1e7) == 463 and round(rows["MEX"]["change"] / 1e7) == 138
+    assert round(rows["CAN"]["change"] / 1e7) == 461 and round(rows["MEX"]["change"] / 1e7) == 139
     assert all(r["change"] > 0 for r in result["rows"] if r["iso3"] not in by_code and r["before"] > 1e9)
 
 

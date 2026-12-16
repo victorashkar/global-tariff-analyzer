@@ -66,3 +66,12 @@
         power(0.5, {{ months_back }} / {{ half_life() }}.0)
     {%- endif -%}
 {%- endmacro %}
+
+
+{#- The chapters the monthly Census files hold by 10-digit number (the var usmca_line_chapters), as a SQL list of
+    two-digit text: ('40', '44', ...). A month that has its 10-digit file is read by line in these chapters and by
+    code elsewhere (int_usmca_claims_parts), and its lines are held to its 6-digit file in them
+    (usmca_claims_hts10_add_up_to_hs6). -#}
+{% macro line_chapters() -%}
+    ({% for c in var('usmca_line_chapters') %}'{{ c }}'{% if not loop.last %}, {% endif %}{% endfor %})
+{%- endmacro %}

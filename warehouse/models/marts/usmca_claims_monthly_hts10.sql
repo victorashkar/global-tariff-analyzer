@@ -4,7 +4,8 @@
     incremental_strategy=month_strategy(),
     on_schema_change='fail'
 ) }}
--- usmca_claims_monthly by 10-digit number instead of 6-digit code, in chapters 44, 87 and 94 (stg_census_imports_hts10):
+-- usmca_claims_monthly by 10-digit number instead of 6-digit code, in the chapters of usmca_line_chapters
+-- (stg_census_imports_hts10):
 -- US imports from Canada and Mexico by month and line, with the dollars entered free under USMCA. Incremental by
 -- month as usmca_claims_monthly, with the same rule: a run takes in only the months the table does not hold yet (or
 -- every month from the var census_reload_from on, or all with `dbt build --full-refresh`), and the unique key
@@ -14,7 +15,9 @@
 -- The columns are those of usmca_claims_monthly (imports_usd, claimed_usd, claimed_dutiable_usd, program_free_usd,
 -- dutiable_usd), with hs6 the code the line belongs to. The models int_usmca_claims_parts and int_usmca_scopes read
 -- the lines in place of their code wherever the month has them, so that a code split between a list and the goods
--- off it has the claims of each part as filed, not one share for the whole code.
+-- off it has the claims of each part as filed, not one share for the whole code. Which lists a line is on is marked
+-- at every build by int_usmca_hts10_list_marks and int_usmca_hts10_lines, not stored here: a month taken in once is
+-- not taken in again, and a list amended since must still mark its lines by the entries as they now read.
 with new_rows as (
     select *
     from {{ ref('stg_census_imports_hts10') }}

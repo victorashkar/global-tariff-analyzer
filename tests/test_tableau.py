@@ -377,11 +377,13 @@ def test_the_usmca_fact_holds_every_month_of_both_partners(built):
     facts = built["tables"]["usmca_claims"]
     months = sorted({f["month"] for f in facts})
     assert (months[0], months[-1], len(months)) == (day("2025-04-01"), day("2026-10-01"), 19)
-    # 16 groups on the whole trade; off note 52's lists, the groups usmca_claimed_share has (one per partner is
-    # on the lists whole), every month each.
+    # 16 groups on the whole trade, off the steel list and off the truck parts list; off note 52's lists, the groups
+    # usmca_claimed_share has (one per partner is on the lists whole), every month each.
     pooled = read_csv(HISTORY / "usmca_claimed_share.csv")
-    groups = sum(r["scope"] in ("all", "note52") and r["as_of"] == "2026-12-11" for r in pooled)
-    assert groups == 2 * 16 + 2 * 15
+    scopes = ("all", "note52", "9903.82.02", "9903.74.08")
+    groups = sum(r["scope"] in scopes and r["as_of"] == "2026-12-11" for r in pooled)
+    assert groups == 2 * 16 + 2 * 15 + 2 * 2 * 16
+    assert {f["scope"] for f in facts} == set(scopes)
     assert len(facts) == built["counts"]["usmca_claims"] == groups * 19
     assert all(0 <= f["claimed_share"] <= 1 and f["claimed_usd"] <= f["imports_usd"] + 0.01 for f in facts)
 

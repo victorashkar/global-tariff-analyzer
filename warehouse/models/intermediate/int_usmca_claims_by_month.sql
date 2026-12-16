@@ -1,7 +1,9 @@
 {{ config(materialized='table') }}
--- The USMCA claims of int_usmca_claims_parts (usmca_claims_monthly, by 10-digit line in chapters 44, 87 and 94) added up by month, partner, scope and WITS product group, for the two
--- scopes the country page and the diversion pages start from: 'all' (the whole group) and 'note52' (off the
--- unconditional lists of US note 52). Each code's dollars count times the part of the code the scope keeps
+-- The USMCA claims of int_usmca_claims_parts (usmca_claims_monthly, by 10-digit line in the chapters of
+-- usmca_line_chapters) added up by month, partner, scope and WITS product group, for the two scopes the country
+-- page and the diversion pages start from, 'all' (the whole group) and 'note52' (off the unconditional lists of US
+-- note 52), and the two the country page reads when the steel and aluminum derivatives or the truck parts are the
+-- list chosen: '9903.82.02' (off note 16(c)'s list) and '9903.74.08' (off note 38(i)'s), each read line by line. Each code's dollars count times the part of the code the scope keeps
 -- (int_usmca_scopes), as in usmca_claimed_share. The Tableau fact tableau_usmca_claims is these rows, and
 -- usmca_claimed_share_recent takes from them the lowest and highest monthly share of each window. Every scope
 -- by month (with the 78 pairs of lists) ran the local DuckDB build out of memory; the windows themselves are
@@ -27,7 +29,7 @@ monthly as (
         {{ ordered_sum('c.dutiable_usd * s.kept', 'c.part') }} as dutiable_usd
     from {{ ref('int_usmca_scopes') }} as s
     join codes as c on c.partner = s.partner and c.part = s.part
-    where s.scope in ('all', 'note52')
+    where s.scope in ('all', 'note52', '9903.82.02', '9903.74.08')
     group by s.partner, s.scope, s.list_key, s.what, c.product_group, c.first_chapter, c.year, c.month
 ),
 

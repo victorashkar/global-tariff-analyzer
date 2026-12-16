@@ -116,9 +116,9 @@ def test_canadas_lost_sales_under_each_window_of_months(store, canada):
     assert [w["used"] for w in canada["usmca_windows"]] == [False, True, False]
     assert windows["latest 12 months"]["lost_sales"] == canada["imports"]["central"]["lost_sales"]
     assert (round(windows["all months"]["share"], 4), round(windows["latest 12 months"]["share"], 4),
-            round(windows["weighted"]["share"], 4)) == (0.865, 0.8515, 0.844)
+            round(windows["weighted"]["share"], 4)) == (0.8648, 0.8513, 0.8438)
     assert (round(windows["all months"]["lost_sales"] / 1e9, 2), round(windows["latest 12 months"]["lost_sales"] / 1e9, 2),
-            round(windows["weighted"]["lost_sales"] / 1e9, 2)) == (6.11, 6.56, 6.93)
+            round(windows["weighted"]["lost_sales"] / 1e9, 2)) == (6.12, 6.58, 6.94)
     assert windows["latest 12 months"]["months"] == "2025-11 to 2026-10"
     assert windows["weighted"]["weighting"].endswith("half-life 6 months")
     # Less claimed in recent months leaves more trade under the duty, so more sales lost.
@@ -168,9 +168,9 @@ def test_the_worked_group_of_how_it_works(store, canada):
     assert (reach[0.0] / 1e9, reach[0.5] / 1e9, reach[1.0]) == (pytest.approx(8.342, abs=5e-4),
                                                                  pytest.approx(4.495, abs=5e-4), 0.0)
     band = analysis.analyse(store, "CAN")["imports"]["band"]["lost_sales"]
-    assert canada["imports"]["central"]["lost_sales"] / 1e9 == pytest.approx(6.56, abs=0.005)
-    assert (round(band["p5"] / 1e9, 2), round(band["p95"] / 1e9, 2)) == (4.73, 8.05)
+    assert canada["imports"]["central"]["lost_sales"] / 1e9 == pytest.approx(6.58, abs=0.005)
+    assert (round(band["p5"] / 1e9, 2), round(band["p95"] / 1e9, 2)) == (4.74, 8.07)
     mexico = analysis.analyse(store, "MEX")["imports"]
-    assert mexico["central"]["lost_sales"] / 1e9 == pytest.approx(16.43, abs=0.005)
+    assert mexico["central"]["lost_sales"] / 1e9 == pytest.approx(16.41, abs=0.005)
     assert (round(mexico["band"]["lost_sales"]["p5"] / 1e9, 2), round(mexico["band"]["lost_sales"]["p95"] / 1e9, 2)) == \
-        (11.84, 20.14)
+        (11.83, 20.12)
