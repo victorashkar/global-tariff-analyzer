@@ -45,6 +45,11 @@ locals {
   # from it, which the coverage report and the AVEs are scaled by.
   comtrade_totals_table  = "COMTRADE_TOTALS"
   comtrade_totals_format = "TARIFF_COMTRADE_TOTALS_CSV"
+  # The table the UK's cars under the quota's subheadings land in month by month (dbt run-operation
+  # load_census_quota_monthly), and its file format. The dbt source census_quota_monthly reads it; quota_fill_monthly
+  # fills note 33(i)'s quota from it in order of entry, 25,000 a quarter and 100,000 a year.
+  census_quota_monthly_table  = "CENSUS_QUOTA_MONTHLY"
+  census_quota_monthly_format = "TARIFF_CENSUS_QUOTA_MONTHLY_CSV"
   # The table the product lines of the WTO notices against US goods land in (dbt run-operation load_wto_notice_lines),
   # and its file format. The dbt source wto_notice_lines reads it; the mart partner_measures_on_us matches each line's
   # 6-digit code to US exports.
@@ -426,6 +431,73 @@ resource "snowflake_table" "comtrade_totals" {
   }
 }
 
+# The quota partner's US imports of every 10-digit line under a tariff-rate quota's subheadings, month by month
+# (data/census/quota_monthly_hts10.csv, put in the stage under census/): one row per quota heading, month and line,
+# with the number of vehicles (quantity 1, unit NO) and the value. A refresh reads every month of the year again and
+# writes the file whole, so LOADER empties the table before it copies the file in (macros/snowflake_stage.sql,
+# load_census_quota_monthly). Quantity and value are signed: a month Census revised below the one before is kept as
+# it is, so that the months add up to the year. Its own format, so that a line of another layout stops the load.
+resource "snowflake_file_format" "census_quota_monthly_csv" {
+  database                       = snowflake_database.tariff_history.name
+  schema                         = snowflake_schema.layer["RAW"].name
+  name                           = local.census_quota_monthly_format
+  format_type                    = "CSV"
+  skip_header                    = 1
+  field_optionally_enclosed_by   = "\""
+  error_on_column_count_mismatch = true
+  empty_field_as_null            = false
+  null_if                        = []
+  encoding                       = "UTF8"
+}
+
+resource "snowflake_table" "census_quota_monthly" {
+  database = snowflake_database.tariff_history.name
+  schema   = snowflake_schema.layer["RAW"].name
+  name     = local.census_quota_monthly_table
+  comment  = "US imports for consumption of a quota partner's lines under the quota's subheadings, by month (Census)."
+
+  column {
+    name     = "HEADING"
+    type     = "VARCHAR(10)"
+    nullable = false
+  }
+  column {
+    name     = "PARTNER"
+    type     = "VARCHAR(3)"
+    nullable = false
+  }
+  column {
+    name     = "YEAR"
+    type     = "NUMBER(4,0)"
+    nullable = false
+  }
+  column {
+    name     = "MONTH"
+    type     = "NUMBER(2,0)"
+    nullable = false
+  }
+  column {
+    name     = "HTS10"
+    type     = "VARCHAR(10)"
+    nullable = false
+  }
+  column {
+    name     = "UNIT1"
+    type     = "VARCHAR(3)"
+    nullable = false
+  }
+  column {
+    name     = "QUANTITY1"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+  column {
+    name     = "VALUE_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+}
+
 # The product lines of the WTO notices of proposed suspension of concessions against US goods
 # (data/wto/notice_lines.csv, put in the stage under wto/): one row per 8-digit CN code a notice lists, with its
 # 6-digit HS code and extra rate. A refresh reads every notice again and writes the file whole, so LOADER empties the
@@ -623,6 +695,17 @@ resource "snowflake_grant_privileges_to_account_role" "loader_comtrade_totals" {
   depends_on = [snowflake_table.comtrade_totals]
 }
 
+# LOADER replaces the quota's months the same way: TRUNCATE, INSERT and SELECT on that one table.
+resource "snowflake_grant_privileges_to_account_role" "loader_census_quota_monthly" {
+  account_role_name = snowflake_account_role.loader.name
+  privileges        = ["INSERT", "SELECT", "TRUNCATE"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.census_quota_monthly_table}\""
+  }
+  depends_on = [snowflake_table.census_quota_monthly]
+}
+
 # TRANSFORMER: reads RAW and the stage (restore_history copies data/history/*.csv from it into STAGING) ...
 resource "snowflake_grant_privileges_to_account_role" "transformer_raw" {
   account_role_name = snowflake_account_role.transformer.name
@@ -749,6 +832,17 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_comtrade_tota
   depends_on = [snowflake_table.comtrade_totals]
 }
 
+# stg_census_quota_monthly reads the quota's months: SELECT on the table by name, and nothing that writes.
+resource "snowflake_grant_privileges_to_account_role" "transformer_census_quota_monthly" {
+  account_role_name = snowflake_account_role.transformer.name
+  privileges        = ["SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.census_quota_monthly_table}\""
+  }
+  depends_on = [snowflake_table.census_quota_monthly]
+}
+
 # Both loading roles use both file formats; only LOADER loads the Census files, the Comtrade totals and the WTO
 # notices' lines to their own tables, so only it uses their formats.
 resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
@@ -761,6 +855,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     loader_charges   = [snowflake_account_role.loader.name, local.census_charges_format]
     loader_totals    = [snowflake_account_role.loader.name, local.comtrade_totals_format]
     loader_wto       = [snowflake_account_role.loader.name, local.wto_notice_lines_format]
+    loader_quota     = [snowflake_account_role.loader.name, local.census_quota_monthly_format]
     transformer_csv  = [snowflake_account_role.transformer.name, local.csv_format]
     transformer_json = [snowflake_account_role.transformer.name, local.json_format]
   }
@@ -773,7 +868,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
   }
   depends_on = [snowflake_file_format.csv, snowflake_file_format.json, snowflake_file_format.census_csv,
     snowflake_file_format.census_hts10_csv, snowflake_file_format.census_monthly_hts10_csv,
-    snowflake_file_format.census_charges_csv,
+    snowflake_file_format.census_charges_csv, snowflake_file_format.census_quota_monthly_csv,
   snowflake_file_format.comtrade_totals_csv, snowflake_file_format.wto_notice_lines_csv]
 }
 

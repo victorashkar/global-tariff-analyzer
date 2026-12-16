@@ -1,0 +1,137 @@
+/// A tariff-rate quota filled month by month in order of entry: US note 33(i)'s 9903.94.31 on the United Kingdom's cars of twelve subheadings of 8703, at most 25,000 vehicles a quarter (a quarter's unused quantity carried to the quarter after next) and 100,000 a year at 7.5 points, the rest at the list's 25 (dbt model tableau_quota_fill, from Census's monthly imports; one row per quota and month).
+table tableau_quota_fill
+
+	/// The cars within the quota, summed over the months in view.
+	measure 'Quota cars within' = SUM ( tableau_quota_fill[within_vehicles] )
+		formatString: #,0
+		displayFolder: Car quota
+
+	/// The cars beyond the quota, summed over the months in view.
+	measure 'Quota cars beyond' = SUM ( tableau_quota_fill[beyond_vehicles] )
+		formatString: #,0
+		displayFolder: Car quota
+
+	/// The dollars within the quota over all the cars' dollars, in percent, both summed over the months in view: over
+	/// the year, the share the country page charges at the quota's points.
+	measure 'Quota share within (%)' =
+			DIVIDE ( SUM ( tableau_quota_fill[within_usd] ), SUM ( tableau_quota_fill[census_usd] ) ) * 100
+		formatString: 0.00
+		displayFolder: Car quota
+
+	/// The duty the quota and its list add on the cars' dollars: within at the quota's points, beyond at the list's.
+	measure 'Quota duty (USD)' =
+			SUMX (
+				tableau_quota_fill,
+				tableau_quota_fill[within_usd] * tableau_quota_fill[quota_points] / 100
+					+ tableau_quota_fill[beyond_usd] * tableau_quota_fill[list_points] / 100
+			)
+		formatString: #,0
+		displayFolder: Car quota
+
+	column quota_heading
+		dataType: string
+		summarizeBy: none
+		sourceColumn: quota_heading
+
+	column list_heading
+		dataType: string
+		summarizeBy: none
+		sourceColumn: list_heading
+
+	column partner_iso3
+		dataType: string
+		summarizeBy: none
+		sourceColumn: partner_iso3
+
+	column year
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: year
+
+	column quarter
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: quarter
+
+	/// The first day of the month Census counts the cars in.
+	column month
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: month
+
+	column vehicles
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: vehicles
+
+	column census_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: census_usd
+
+	column carried_in
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: carried_in
+
+	/// What the quarter may take: 25,000 plus the unused quantity carried into it (the first quarter's to the third, the second's to the fourth), no more than what is left of the year's 100,000.
+	column room
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: room
+
+	column quarter_vehicles
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: quarter_vehicles
+
+	column quarter_within
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: quarter_within
+
+	/// The month's cars within the quota: what the quarter's cars within leave after its earlier months, at most the month's own cars.
+	column within_vehicles
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: within_vehicles
+
+	column beyond_vehicles
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: beyond_vehicles
+
+	/// The month's dollars within the quota: its cars within at the month's own value per car.
+	column within_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: within_usd
+
+	column beyond_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: beyond_usd
+
+	/// The quota heading's points (9903.94.31: 7.5), charged on the dollars within.
+	column quota_points
+		dataType: double
+		summarizeBy: none
+		sourceColumn: quota_points
+
+	/// The list heading's points (9903.94.01: 25), charged on the dollars beyond.
+	column list_points
+		dataType: double
+		summarizeBy: none
+		sourceColumn: list_points
+
+	partition tableau_quota_fill = m
+		mode: import
+		source =
+				let
+				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "powerbi\tableau_quota_fill.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
+				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "TABLEAU_QUOTA_FILL", Kind = "Table"]}[Data], Text.Lower),
+				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
+				    Typed = Table.TransformColumnTypes(Raw, {{"quota_heading", type text}, {"list_heading", type text}, {"partner_iso3", type text}, {"year", Int64.Type}, {"quarter", Int64.Type}, {"month", type date}, {"vehicles", Int64.Type}, {"census_usd", type number}, {"carried_in", Int64.Type}, {"room", Int64.Type}, {"quarter_vehicles", Int64.Type}, {"quarter_within", Int64.Type}, {"within_vehicles", Int64.Type}, {"beyond_vehicles", Int64.Type}, {"within_usd", type number}, {"beyond_usd", type number}, {"quota_points", type number}, {"list_points", type number}}, "en-US")
+				in
+				    Typed

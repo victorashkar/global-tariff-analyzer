@@ -96,7 +96,7 @@ def test_the_model_lists_every_table_and_parameter_it_defines(model):
     assert set(model.tables) == {"tableau_rates", "tableau_countries", "tableau_product_groups", "tableau_refreshes",
                                  "tableau_lists", "powerbi_dates", "scenario_list_coverage", "list_pair_overlap", "list_triple_overlap", "list_set_overlap", "list_set_rates", "Scenario duty",
                                  "Compare from", "Column 1 rate", "Condition share", "Claimed heading", "tableau_usmca_claims", "usmca_claimed_share_recent",
-                                 "partner_measures_on_us", "tableau_wto_notices"}
+                                 "partner_measures_on_us", "tableau_wto_notices", "tableau_quota_fill"}
     assert model.properties["model"].get("discourageImplicitMeasures") is True
 
 
@@ -125,7 +125,7 @@ def test_a_measure_name_is_not_also_a_column_name(model):
 
 def test_each_imported_table_reads_a_csv_whose_header_is_its_columns_in_order(model):
     imported = [t for t in model.tables.values() if next(iter(t.partitions.values()))["kind"] == "m"]
-    assert len(imported) == 15
+    assert len(imported) == 16
     for table in imported:
         path = csv_file(table)
         assert path is not None and path.exists(), table.name
@@ -166,7 +166,7 @@ def test_every_relationship_is_many_to_one_on_a_key_dbt_tests_unique(model):
     models = dbt_models()
     files = {name: read_csv(csv_file(table)) for name, table in model.tables.items() if csv_file(table)}
     active = {}
-    assert len(model.relationships) == 22
+    assert len(model.relationships) == 23
     for name, relationship in model.relationships.items():
         many_table, many_column = relationship["fromColumn"].split(".")
         one_table, one_column = relationship["toColumn"].split(".")
@@ -873,6 +873,38 @@ class PartnerRules:
         return applied + self.notified(view)
 
 
+class QuotaRules:
+    """The car-quota measures as Python, on data/powerbi/tableau_quota_fill.csv. A view is the rows of the months in
+    view (a quarter, the year)."""
+
+    def __init__(self, months):
+        self.rows = [dict(r, quarter=int(r["quarter"]), within_vehicles=int(r["within_vehicles"]),
+                          beyond_vehicles=int(r["beyond_vehicles"]), census_usd=float(r["census_usd"]),
+                          within_usd=float(r["within_usd"]), beyond_usd=float(r["beyond_usd"]),
+                          quota_points=float(r["quota_points"]), list_points=float(r["list_points"]))
+                     for r in months]
+
+    @staticmethod
+    def within(view):
+        """'Quota cars within': SUM of within_vehicles."""
+        return sum(r["within_vehicles"] for r in view)
+
+    @staticmethod
+    def beyond(view):
+        return sum(r["beyond_vehicles"] for r in view)
+
+    @staticmethod
+    def share(view):
+        """'Quota share within (%)': the sum of dollars within over the sum of all the dollars, times 100."""
+        total = sum(r["census_usd"] for r in view)
+        return sum(r["within_usd"] for r in view) / total * 100 if total else None
+
+    @staticmethod
+    def duty(view):
+        """'Quota duty (USD)': each month's dollars within at the quota's points and beyond at the list's."""
+        return sum(r["within_usd"] * r["quota_points"] / 100 + r["beyond_usd"] * r["list_points"] / 100 for r in view)
+
+
 MEASURES = {
     "Claims scope": ClaimsRules.claims_scope, "Latest claims month": ClaimsRules.latest_claims_month,
     "Claimed share (%)": ClaimsRules.claimed_share, "Claimed share, all months (%)": ClaimsRules.all_months,
@@ -897,6 +929,8 @@ MEASURES = {
     "US exports listed (USD)": PartnerRules.listed, "Share of US goods listed (%)": PartnerRules.share,
     "Notified extra duty (points)": PartnerRules.notified,
     "Rate on US goods with the notified duty (%)": PartnerRules.with_notified,
+    "Quota cars within": QuotaRules.within, "Quota cars beyond": QuotaRules.beyond,
+    "Quota share within (%)": QuotaRules.share, "Quota duty (USD)": QuotaRules.duty,
 }
 
 
@@ -1673,15 +1707,17 @@ def test_the_uk_drones_split_into_certified_and_uncertified_points_by_hand(rules
 
 def test_the_uk_cars_within_and_beyond_the_quota_follow_the_app(rules, store):
     """The UK's passenger vehicles and light trucks, 9903.94.01 (+ 25), with the quota of 9903.94.31 (+ 7.5 within
-    100,000 vehicles a year, note 33(i)): of $6,574,280,137.00 listed, $5,883,464,912.33 within the quota.
-    'Listed duty, certified (points)' over the $11,314,039,162.00 the UK sold in transport equipment:
+    100,000 vehicles a year and 25,000 a quarter, note 33(i), filled month by month): of $6,574,280,137.00 listed,
+    $5,373,865,009.86 within the quota. 'Listed duty, certified (points)' over the $11,314,039,162.00 the UK sold in
+    transport equipment:
 
-        (5,883,464,912.33 x 7.5 + (6,574,280,137.00 - 5,883,464,912.33) x 25) / 11,314,039,162.00 = 5.43 points
+        (5,373,865,009.86 x 7.5 + (6,574,280,137.00 - 5,373,865,009.86) x 25) / 11,314,039,162.00 = 6.21 points
 
-    which is the app's list duty on the group to 0.01 points; 25 on all of it would be 14.53."""
+    which is the app's list duty on the group to 0.01 points; the yearly share gave 5.43, and 25 on all of it would
+    be 14.53."""
     view = rules.view(rules.coverage, partner={"GBR"}, product_group={"Transportation"}, heading={"9903.94.01"})
-    want = (5883464912.33 * 7.5 + (6574280137.00 - 5883464912.33) * 25) / 11314039162.00
-    assert rules.listed_duty(view) == pytest.approx(want, abs=1e-9) and round(want, 2) == 5.43
+    want = (5373865009.86 * 7.5 + (6574280137.00 - 5373865009.86) * 25) / 11314039162.00
+    assert rules.listed_duty(view) == pytest.approx(want, abs=1e-9) and round(want, 2) == 6.21
     assert round(6574280137.00 * 25 / 11314039162.00, 2) == 14.53
     assert rules.listed_uncertified(view) == 0.0
     part = analysis.list_part(store, "GBR", "9903.94.01")
@@ -1785,3 +1821,35 @@ def test_the_share_listed_per_notice_is_the_marts_covered_share(partner_rules):
         assert partner_rules.share(view) == pytest.approx(float(r["covered_share"]), abs=CLOSE)
     two = [r for r in partner_rules.rows if r["partner"] == "DEU" and r["product_group"] == "All Products"]
     assert len({r["symbol"] for r in two}) == 3 and partner_rules.exports(two) is None     # one notice only
+
+
+# The UK's car quota filled month by month.
+
+def test_the_quota_measures_sum_the_months_and_divide_the_sums_in_dax(model):
+    measures = model.tables["tableau_quota_fill"].measures
+    assert measures["Quota cars within"]["expression"] == "SUM ( tableau_quota_fill[within_vehicles] )"
+    share = measures["Quota share within (%)"]["expression"]
+    assert "DIVIDE ( SUM ( tableau_quota_fill[within_usd] ), SUM ( tableau_quota_fill[census_usd] ) ) * 100" in share
+    duty = measures["Quota duty (USD)"]["expression"]
+    assert "tableau_quota_fill[within_usd] * tableau_quota_fill[quota_points] / 100" in duty
+    assert "tableau_quota_fill[beyond_usd] * tableau_quota_fill[list_points] / 100" in duty
+    assert model.relationships["quota_fill_partner"]["toColumn"] == "tableau_countries.country_iso3"
+
+
+def test_the_quota_measures_by_quarter_and_year_follow_the_mart_and_the_country_page(store):
+    """Over the year the measures give the share the country page charges at 7.5 points: 89,976 cars within and
+    21,747 beyond, $5,895,694,684.12 of $7,211,473,115 within, 81.75%. By quarter: the first 25,000 within of
+    46,747 cars, (766,176,251 + 756,022,624.12) / (766,176,251 + 912,551,097 + 1,159,249,958) = 53.64% of its dollars
+    (25,000 / 46,747 = 53.48% of its cars: March's cars, all beyond, were the dearer); the other three all within.
+    The duty: 5,895,694,684.12 x 7.5% + 1,315,778,430.88 x 25% = 442,177,101.31 + 328,944,607.72 = $771,121,709.03."""
+    quota = QuotaRules(read_csv(EXPORTS / "tableau_quota_fill.csv"))
+    year = quota.rows
+    assert (quota.within(year), quota.beyond(year)) == (89976, 21747)
+    assert round(quota.share(year), 2) == 81.75
+    assert round(quota.duty(year), 2) == round(5895694684.12 * 0.075 + 1315778430.88 * 0.25, 2) == 771121709.03
+    by_quarter = {q: [r for r in year if r["quarter"] == q] for q in (1, 2, 3, 4)}
+    assert [quota.within(v) for v in by_quarter.values()] == [25000, 24515, 22570, 17891]
+    assert round(quota.share(by_quarter[1]), 2) == 53.64 and round(25000 / 46747 * 100, 2) == 53.48 and quota.share(by_quarter[2]) == 100.0
+    # The country page's list part takes the same share: within over listed dollars on the quota's codes.
+    row = analysis.list_part(store, "GBR", "9903.94.01")["groups"]["Transportation"]
+    assert row["within_quota_usd"] / row["quota_usd"] == pytest.approx(quota.share(year) / 100, abs=1e-8)

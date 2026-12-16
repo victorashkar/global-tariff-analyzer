@@ -204,6 +204,36 @@
   "url": "https://www.census.gov/foreign-trade/data/IMDB.html",
   "year": 2025
  },
+ "census_quota_monthly": {
+  "files": [
+   "data/census/quota_monthly_hts10.csv"
+  ],
+  "layout": "https://www.census.gov/foreign-trade/reference/products/layouts/imdb.html",
+  "licence": "US government work",
+  "monthly_files": [
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2501.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2502.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2503.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2504.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2505.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2506.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2507.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2508.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2509.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2510.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2511.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2512.ZIP"
+  ],
+  "months": "2025-01 to 2025-12",
+  "quotas": [
+   "9903.94.31"
+  ],
+  "records": 213,
+  "retrieved": "2026-12-16",
+  "source": "US Census Bureau, U.S. Imports of Merchandise (IMDB), imports for consumption by 10-digit HTS number with quantity 1, of the partner and subheadings each tariff-rate quota of data/hts/quotas.csv names, by month (each file's year to date less the file before it)",
+  "url": "https://www.census.gov/foreign-trade/data/IMDB.html",
+  "year": 2025
+ },
  "census_totals": {
   "files": [
    "data/census/country_totals.csv"

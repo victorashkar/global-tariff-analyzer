@@ -17,6 +17,7 @@
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_hts10 --target snowflake   a new year's 10-digit file
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months_hts10 --target snowflake  new months by 10-digit number
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_charges --target snowflake  a new year's charges by line
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_quota_monthly --target snowflake  the quota's months, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_comtrade_totals --target snowflake  Comtrade's totals, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_wto_notice_lines --target snowflake  the WTO notices' lines, replaced
         dbt run-operation restore_history --target snowflake     the snapshot tables from history/*.csv
@@ -210,6 +211,41 @@
 {% endmacro %}
 
 
+{#- The quota partner's imports of the lines under a tariff-rate quota's subheadings, month by month
+    (data/census/quota_monthly_hts10.csv), land in the table raw.census_quota_monthly, which infra/snowflake.tf creates
+    with typed columns and its own file format. A refresh reads every month of the year again and writes the file
+    whole, so LOADER empties the table (TRUNCATE, granted on this table) and copies the file in again, with force.
+    stg_census_quota_monthly reads it; quota_fill_monthly fills the quota from it. Its columns, in the order of the
+    file's header (tests/test_snowflake_target.py checks them against the file and infra/snowflake.tf). -#}
+{% macro snowflake_census_quota_monthly_columns() %}
+    {{ return(['heading', 'partner', 'year', 'month', 'hts10', 'unit1', 'quantity1', 'value_usd']) }}
+{% endmacro %}
+
+
+{% macro snowflake_census_quota_monthly_load() %}
+    {%- set table = target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.census_quota_monthly' -%}
+    {{ return([
+        'truncate table ' ~ table,
+        'copy into ' ~ table ~ ' (' ~ snowflake_census_quota_monthly_columns() | join(', ') ~ ') from '
+            ~ snowflake_stage_path('census/') ~ " files = ('quota_monthly_hts10.csv')"
+            ~ " file_format = (format_name = '" ~ snowflake_file_format('census_quota_monthly_csv') ~ "')"
+            ~ ' force = true on_error = abort_statement'
+    ]) }}
+{% endmacro %}
+
+
+{#- Run by LOADER after `put file://data/census/quota_monthly_hts10.csv @raw.tariff_files/census/ overwrite = true`. -#}
+{% macro load_census_quota_monthly() %}
+    {%- if target.type != 'snowflake' -%}
+        {{ exceptions.raise_compiler_error('load_census_quota_monthly is for the snowflake target; DuckDB reads data/ in place') }}
+    {%- endif -%}
+    {%- for sql in snowflake_census_quota_monthly_load() -%}
+        {% do run_query(sql) %}
+    {%- endfor -%}
+    {{ log('replaced raw.census_quota_monthly from ' ~ snowflake_stage_path('census/quota_monthly_hts10.csv'), info=true) }}
+{% endmacro %}
+
+
 {#- Comtrade's totals over all goods at CIF and at FOB (data/comtrade/totals.csv) land in the table
     raw.comtrade_totals, which infra/snowflake.tf creates with typed columns and its own file format. Comtrade answers
     a whole year in one call, so a refresh replaces the file: LOADER empties the table (TRUNCATE, granted on this table
@@ -348,6 +384,7 @@
     {{ print(snowflake_census_hts10_load() ~ ';') }}
     {{ print(snowflake_census_hts10_monthly_load() ~ ';') }}
     {{ print(snowflake_census_charges_load() ~ ';') }}
+    {%- for sql in snowflake_census_quota_monthly_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_comtrade_totals_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_wto_notice_lines_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for table, spec in history_tables().items() -%}

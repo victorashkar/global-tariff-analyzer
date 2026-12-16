@@ -63,7 +63,8 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    "not subject to"; five given by a condition the user must state, with the share of the listed trade that meets it,
    the rest charged at the heading the note pairs the list with (`int_condition_pairs`, from the seed
    `condition_pairs`, applied unit by unit in `int_condition_units`: an uncertified drone to 9903.08.21 or .22); and
-   the UK's car quota of note 33(i), `int_list_quotas`, 100,000 of the 111,723 vehicles Census counts for 2025 at
+   the UK's car quota of note 33(i), `int_list_quotas`, the share of the cars' dollars within the quota when the mart
+   `quota_fill_monthly` fills it month by month from Census's 2025 counts, 25,000 a quarter and 100,000 a year, at
    9903.94.31's 7.5, the rest at the list's 25),
    which the country scenario applies to a list duty; the mart `list_pair_overlap` splits each pair
    of lists into the trade on A only, B only and both, unit by unit on the same split (`int_list_units`), for a

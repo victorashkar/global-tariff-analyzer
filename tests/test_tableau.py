@@ -151,7 +151,8 @@ def test_every_fact_row_joins_to_its_dimensions(built):
         ("usmca_claims", "product_group"): 0, ("list_triples", "partner_iso3"): 0,
         ("list_triples", "product_group"): 0, ("list_sets", "partner_iso3"): 0, ("list_sets", "product_group"): 0,
         ("reconciliation", "partner_iso3"): 0, ("partner_measures", "partner_iso3"): 0,
-        ("partner_measures", "product_group"): 0, ("partner_measures", "symbol"): 0}
+        ("partner_measures", "product_group"): 0, ("partner_measures", "symbol"): 0,
+        ("quota_fill", "partner_iso3"): 0}
 
 
 def test_the_list_dimension_reads_back_from_the_extract_with_each_new_list(built):
@@ -294,7 +295,7 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
     assert [d.get("name") for d in sources] == ["federated.tariff_history", "federated.list_coverage",
                                                 "federated.usmca_claims", "federated.list_triples",
                                                 "federated.list_sets", "federated.reconciliation",
-                                                "federated.partner_measures"]
+                                                "federated.partner_measures", "federated.quota_fill"]
     fields, used_tables = {}, set()
     for datasource in sources:
         connection = datasource.find("connection/named-connections/named-connection/connection")
@@ -318,7 +319,7 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
             if column.find("calculation") is not None:
                 assert set(bracketed(column.find("calculation").get("formula"))) <= mapped, name
         fields[datasource.get("name")] = mapped | calculated
-    # Between them the seven data sources read every table of the extract.
+    # Between them the eight data sources read every table of the extract.
     assert sorted(used_tables) == sorted(columns)
     # The sheets: every field on a shelf, in a filter, an encoding or a column instance is one of those.
     sheets = root.findall("worksheets/worksheet")
@@ -328,7 +329,8 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
                                                "Trade on all three of three product lists",
                                                "Trade in each exclusive part of a set of lists",
                                                "From the IMF figure to the Comtrade codes",
-                                               "Share of US goods on a WTO notice's list"]
+                                               "Share of US goods on a WTO notice's list",
+                                               "UK cars within and beyond the quota by month"]
     for sheet in sheets:
         used = [i.get("column") for i in sheet.iter("column-instance")]
         used += [c.get("name") for c in sheet.iter("column") if c.get("name")]
@@ -575,3 +577,26 @@ def test_the_partner_measures_fact_is_the_mart_with_the_notice_as_a_dimension(bu
     notices = {n["symbol"]: n for n in built["tables"]["wto_notices"]}
     assert len(notices) == 18 and {f["symbol"] for f in facts} <= set(notices)
     assert notices["G/L/1574"]["notice_rate"] is None and notices["G/L/1574"]["lists_products"] is True
+
+
+# The eighth fact: the UK's car quota filled month by month.
+
+def test_the_quota_fact_reads_back_as_the_mart_with_the_first_quarter_full(built):
+    """The fact holds the 12 months of 2025 as data/powerbi/tableau_quota_fill.csv does: 89,976 cars within the quota
+    and 21,747 beyond, all of the beyond in the first quarter (February's last 2,846 and March's 18,901)."""
+    facts = built["tables"]["quota_fill"]
+    exported = read_csv(DATA / "powerbi" / "tableau_quota_fill.csv")
+    assert len(facts) == len(exported) == 12
+    assert [f["within_vehicles"] for f in facts] == [int(r["within_vehicles"]) for r in exported]
+    assert sum(f["within_vehicles"] for f in facts) == 89976 and sum(f["beyond_vehicles"] for f in facts) == 21747
+    assert [f["beyond_vehicles"] for f in facts if f["beyond_vehicles"]] == [2846, 18901]
+    assert facts[0]["month"] == datetime.date(2025, 1, 1) and facts[9]["room"] == 25485
+
+
+def test_the_quota_sheet_draws_the_cars_within_by_month_and_divides_summed_dollars():
+    sheet = next(s for s in ElementTree.parse(str(WORKBOOK)).getroot().findall("worksheets/worksheet")
+                 if s.get("name") == "UK cars within and beyond the quota by month")
+    assert sheet.find("table/cols").text == "[federated.quota_fill].[none:month:qk]"
+    assert sheet.find("table/rows").text == "[federated.quota_fill].[sum:within_vehicles:qk]"
+    formula = sheet.find(".//column[@name='[Calculation_share_within]']/calculation").get("formula")
+    assert formula == "SUM([within_usd]) / SUM([census_usd]) * 100"
