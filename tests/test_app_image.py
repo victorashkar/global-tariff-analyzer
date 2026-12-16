@@ -40,3 +40,19 @@ def test_the_browser_tests_run_on_a_pinned_image_with_no_way_out_but_the_app():
     assert tests["depends_on"] == {"app": {"condition": "service_healthy"}}
     assert tests["environment"]["APP_URL"] == "http://atlas:5000"
     assert app["networks"]["tests"]["aliases"] == ["atlas"] and "default" in app["networks"]
+
+
+def test_both_python_images_build_on_python_3_12_bookworm_and_ci_takes_the_same_tag_from_a_mirror():
+    yaml = __import__("pytest").importorskip("yaml")                  # spark/requirements.txt
+    default = "python:3.12-slim-bookworm"
+    for name in ("Dockerfile", "airflow/Dockerfile"):
+        lines = (ROOT / name).read_text().splitlines()
+        assert f"ARG PYTHON_BASE={default}" in lines, name
+        assert [line for line in lines if line.startswith("FROM ")] == ["FROM ${PYTHON_BASE}"], name
+    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text())
+    for service in ("app", "airflow"):
+        assert compose["services"][service]["build"]["args"]["PYTHON_BASE"] == "${PYTHON_BASE:-%s}" % default
+    # Docker Hub's official images sit under library/ on mirror.gcr.io: the same tag, not another image.
+    ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text())
+    for job in ("docker", "browser-tests"):
+        assert ci["jobs"][job]["env"]["PYTHON_BASE"] == "mirror.gcr.io/library/" + default

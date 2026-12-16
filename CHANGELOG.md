@@ -4,6 +4,9 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The Python base image of the app and Airflow images is a build argument, PYTHON_BASE (python:3.12-slim-bookworm
+  by default), so the same tag can come from a mirror when Docker Hub refuses to serve it; CI takes it from
+  mirror.gcr.io, as Docker Hub answered GitHub's shared runners with HTTP 429.
 - A UK car under note 33(i)'s quota is charged on the one-shipment and batch pages by its date of entry: the cars
   that fit in the quota left that quarter and year pay 9903.94.31's 7.5 points and the rest 9903.94.01's 25, the
   value split at the shipment's own value per car. The fill used before the entry is CBP's count typed by the broker,

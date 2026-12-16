@@ -76,14 +76,18 @@ jobs:
   docker:
     # Both images are built (never pushed) and the app image is started and asked for its pages.
     runs-on: ubuntu-latest
+    # Docker Hub refuses GitHub's shared runner addresses at times (HTTP 429, too many requests), so the Python base
+    # image comes from mirror.gcr.io, Google's cache of Docker Hub's official images; the image is the same.
+    env:
+      PYTHON_BASE: mirror.gcr.io/library/python:3.12-slim-bookworm
     steps:
       - uses: actions/checkout@v5
       - name: docker-compose.yml is valid
         run: docker compose config -q
       - name: Build the app image
-        run: docker build -t tariff-atlas-app .
+        run: docker build --build-arg PYTHON_BASE -t tariff-atlas-app .
       - name: Build the Airflow image (Airflow, dbt, PySpark, Java 17)
-        run: docker build -f airflow/Dockerfile -t tariff-atlas-airflow .
+        run: docker build --build-arg PYTHON_BASE -f airflow/Dockerfile -t tariff-atlas-airflow .
       - name: The Airflow image has Java 17 and parses the trade and markets DAGs
         run: |
           docker run --rm tariff-atlas-airflow java -version
@@ -102,6 +106,10 @@ jobs:
     # The Playwright tests of the map (browser_tests/) in their own image, pinned by digest, against the app image on
     # the compose network `tests`, which is internal: the test container reaches the app and nothing else.
     runs-on: ubuntu-latest
+    # Docker Hub refuses GitHub's shared runner addresses at times (HTTP 429, too many requests), so the Python base
+    # image comes from mirror.gcr.io, Google's cache of Docker Hub's official images; the image is the same.
+    env:
+      PYTHON_BASE: mirror.gcr.io/library/python:3.12-slim-bookworm
     steps:
       - uses: actions/checkout@v5
       - name: Build the app and browser-test images
