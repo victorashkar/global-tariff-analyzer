@@ -429,6 +429,18 @@ def test_the_monthly_hts10_table_has_the_columns_of_the_monthly_files_in_their_o
     assert "snowflake_file_format('census_monthly_hts10_csv')" in macro
 
 
+def test_the_monthly_hts10_table_takes_the_chapters_of_the_lists():
+    """local.census_line_chapters, census.CLAIM_CHAPTERS and the dbt var usmca_line_chapters are the same 13 chapters,
+    and the table's comment names them through the local."""
+    import yaml
+    from tariffatlas.sources import census
+    assert LOCALS["census_line_chapters"] == list(census.CLAIM_CHAPTERS)
+    project = yaml.safe_load((WAREHOUSE / "dbt_project.yml").read_text())
+    assert project["vars"]["usmca_line_chapters"] == list(census.CLAIM_CHAPTERS)
+    comment = resources("snowflake_table")["census_monthly_hts10"]["comment"]
+    assert '${join(", ", local.census_line_chapters)}' in comment
+
+
 def test_loader_only_adds_to_the_monthly_hts10_table_and_transformer_only_reads_it():
     granted = resources("snowflake_grant_privileges_to_account_role")
     transformer, loader = granted["transformer_census_monthly_hts10"], granted["loader_census_monthly_hts10"]

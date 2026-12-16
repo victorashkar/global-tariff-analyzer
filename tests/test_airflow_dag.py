@@ -114,8 +114,29 @@ def test_the_census_claims_task_fetches_both_monthly_files_then_builds_the_claim
     monkeypatch.setattr(refresh, "refresh_census_monthly_hts10",
                         lambda: done.append("census_monthly_hts10") or ["a.csv", "b.csv"])
     monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 7)
-    assert dag.get_task("census_claims").python_callable() == {"months": 2, "built": 7}
+    chapters = ["40", "44", "70", "72", "73", "74", "76", "83", "84", "85", "87", "90", "94"]
+    assert dag.get_task("census_claims").python_callable() == {"months": 2, "chapters": chapters, "built": 7}
     assert done == ["census", "census_monthly_hts10", "+usmca_claimed_share +usmca_claimed_share_recent"]
+
+
+def test_the_census_claims_task_stops_before_reading_when_a_list_reaches_another_chapter(monkeypatch, tmp_path):
+    """A list amended to name a 10-digit line in chapter 39 (outside census.CLAIM_CHAPTERS) stops the task before
+    any Census file is read: that chapter's codes would otherwise be split evenly over their subheadings."""
+    import shutil
+
+    import refresh
+    from tariffatlas.paths import DATA
+    monkeypatch.delenv("TRADE_DATA_DIR", raising=False)
+    dag = load()
+    (tmp_path / "hts").mkdir()
+    codes = (DATA / "hts" / "list_codes.csv").read_text(encoding="utf-8")
+    (tmp_path / "hts" / "list_codes.csv").write_text(
+        codes + "38i,9903.74.08,Parts of medium- and heavy-duty vehicles,3926.90.9985,3926909985\n", encoding="utf-8")
+    monkeypatch.setattr(refresh, "DATA", tmp_path)
+    monkeypatch.setattr(refresh, "refresh_census", lambda: pytest.fail("a Census file was read"))
+    with pytest.raises(refresh.http.FetchError, match="chapters 39, 40, 44"):
+        dag.get_task("census_claims").python_callable()
+    shutil.rmtree(tmp_path / "hts")
 
 
 def test_the_census_charges_task_reads_the_charges_then_builds_freight_by_code(monkeypatch):

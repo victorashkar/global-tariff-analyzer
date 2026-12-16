@@ -15,8 +15,9 @@
                                            rate provision, one file per month from April 2025 to the latest Census
                                            has published; only months not stored yet are read, each from two
                                            monthly Census files of up to 300 MB (kept in the ignored .cache/census)
-    python scripts/refresh.py census_monthly_hts10 the same monthly files by 10-digit number in chapters 44, 87
-                                           and 94, where the car and wood lists name their lines (same cache)
+    python scripts/refresh.py census_monthly_hts10 the same monthly files by 10-digit number in the 13 chapters
+                                           where the car, wood, steel and aluminum derivative and truck
+                                           lists name lines of 8 and 10 digits (same cache)
     python scripts/refresh.py census_units the value and quantities (with their units) of US imports of every
                                            10-digit line under a subheading with a rate per unit, from every
                                            country, all of 2025, from the December Census file (same cache)
@@ -486,20 +487,42 @@ def refresh_census(force=False):
            licence="US government work")
 
 
+def check_claim_chapters(data=None):
+    """census.CLAIM_CHAPTERS, after checking that the stored lists (data/hts/list_codes.csv) name their lines of 8
+    and 10 digits in those chapters and no other; FetchError naming the difference otherwise."""
+    found = census.claim_chapters(read_csv(Path(data or DATA) / "hts" / "list_codes.csv"))
+    if found != census.CLAIM_CHAPTERS:
+        raise http.FetchError(
+            "the lists of census.CLAIM_LISTS name lines of 8 and 10 digits in chapters %s, but census.CLAIM_CHAPTERS "
+            "is %s: set both it and the dbt var usmca_line_chapters to the chapters found, then read every month "
+            "again" % (", ".join(found), ", ".join(census.CLAIM_CHAPTERS)))
+    return found
+
+
 def refresh_census_monthly_hts10(force=False, cache=None, data=None, last=None):
-    """The monthly files of refresh_census by 10-digit number, in chapters 44, 87 and 94 (census.LIST_CHAPTERS, where
-    the passenger-vehicle and wood lists name their lines), one file per month from April 2025 to the latest Census
-    has published (data/census/usmca_monthly_hts10/YYYY-MM.csv): each month is its file's year to date less the file
-    before it, line by line. A month already stored is not read again unless force. Same zips as refresh_census."""
+    """The monthly files of refresh_census by 10-digit number, in census.CLAIM_CHAPTERS (every chapter where the
+    passenger-vehicle, wood, steel and aluminum derivative and truck lists name lines of 8 and 10 digits), one file
+    per month from April 2025 to the latest Census has published (data/census/usmca_monthly_hts10/YYYY-MM.csv): each month is its file's year to date less the file
+    before it, line by line. A month already stored is not read again unless force, or unless the stored files were
+    read for other chapters than census.CLAIM_CHAPTERS (the manifest's `chapters`): then every month is read again,
+    since a month missing a chapter would leave that chapter's codes without lines. Same zips as refresh_census.
+
+    The stored lists (data/hts/list_codes.csv) must name their lines of 8 and 10 digits in census.CLAIM_CHAPTERS
+    alone (census.claim_chapters); a list that has come to name a line in another chapter raises FetchError before
+    anything is read, as the chapter must first be added there and to the dbt var usmca_line_chapters."""
     cache, data = Path(cache or CACHE / "census"), Path(data or DATA)
     folder = data / "census" / census.HTS10_MONTHLY_FOLDER
+    check_claim_chapters(data)
+    stored = json.loads((data / "manifest.json").read_text()) if (data / "manifest.json").exists() else {}
+    read_for = stored.get("census_monthly_hts10", {}).get("chapters")
+    force = force or (read_for is not None and read_for != list(census.CLAIM_CHAPTERS))
     last = last or latest_census_month(cache)
     to_date = {}
 
     def by_line(year, month):
         if (year, month) not in to_date:
-            lines = census.detail_lines(census.fetch(year, month, cache), census.LIST_CHAPTERS)
-            to_date[year, month] = census.by_line(census.detail(lines), census.LIST_CHAPTERS)
+            lines = census.detail_lines(census.fetch(year, month, cache), census.CLAIM_CHAPTERS)
+            to_date[year, month] = census.by_line(census.detail(lines), census.CLAIM_CHAPTERS)
         return to_date[year, month]
 
     months = census.months_after(census.FIRST, last)
@@ -516,8 +539,9 @@ def refresh_census_monthly_hts10(force=False, cache=None, data=None, last=None):
     records = sum(len(read_csv(data.parent / f)) for f in files)
     record("census_monthly_hts10", source="US Census Bureau, U.S. Imports of Merchandise (IMDB), imports for "
                                           "consumption from Canada and Mexico by 10-digit HTS number, program "
-                                          "indicator and rate provision, chapters 44, 87 and 94, by month",
-           url=census.PAGE, files=files, records=records, chapters=list(census.LIST_CHAPTERS),
+                                          "indicator and rate provision, in the chapters "
+                                          "of the 8- and 10-digit lines of US notes 16, 33, 37 and 38, by month",
+           url=census.PAGE, files=files, records=records, chapters=list(census.CLAIM_CHAPTERS),
            months="%d-%02d to %d-%02d" % (census.FIRST + tuple(last)),
            monthly_files=[census.monthly_url(y, m) for y, m in [(2025, 3)] + months],
            rate_provisions=census.CODES_PAGE, programs=census.PROGRAMS_PAGE, layout=census.LAYOUT,

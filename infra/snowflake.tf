@@ -25,11 +25,16 @@ locals {
   # and wood-product lists or not.
   census_hts10_table  = "CENSUS_HTS10"
   census_hts10_format = "TARIFF_CENSUS_HTS10_CSV"
-  # The table the monthly Census files by 10-digit number land in (chapters 44, 87 and 94; dbt run-operation
-  # load_census_months_hts10), and its file format. The dbt source census_monthly_hts10 reads it; the incremental
-  # model usmca_claims_monthly_hts10 takes in only its new months.
+  # The table the monthly Census files by 10-digit number land in (dbt run-operation load_census_months_hts10), and
+  # its file format. The dbt source census_monthly_hts10 reads it; the incremental model usmca_claims_monthly_hts10
+  # takes in only its new months.
   census_monthly_hts10_table  = "CENSUS_MONTHLY_HTS10"
   census_monthly_hts10_format = "TARIFF_CENSUS_MONTHLY_HTS10_CSV"
+  # The chapters those files hold: every chapter where the car and wood lists (US notes 33(b), 37), the steel and
+  # aluminum derivatives (note 16(c)) and the truck lists (note 38(b), (c), (i)) name lines of 8 and 10 digits
+  # (census.CLAIM_CHAPTERS and the dbt var usmca_line_chapters; tests/test_infra.py keeps the three equal). Each
+  # month's file holds every line of these chapters, about 15,000 rows, so a COPY INTO of a new month reads one file.
+  census_line_chapters = ["40", "44", "70", "72", "73", "74", "76", "83", "84", "85", "87", "90", "94"]
   # The table Census's import charges by country and 10-digit line land in (dbt run-operation load_census_charges),
   # and its file format. The dbt source census_charges reads it; freight_by_code gives each partner and 6-digit code
   # its own FOB / CIF from it.
@@ -196,8 +201,8 @@ resource "snowflake_table" "census_monthly" {
   }
 }
 
-# The monthly Census files by 10-digit number in chapters 44, 87 and 94 (data/census/usmca_monthly_hts10/YYYY-MM.csv,
-# put in the stage under census/usmca_monthly_hts10/). Like CENSUS_MONTHLY it only grows: each COPY INTO adds the
+# The monthly Census files by 10-digit number in the chapters of local.census_line_chapters
+# (data/census/usmca_monthly_hts10/YYYY-MM.csv, put in the stage under census/usmca_monthly_hts10/). Like CENSUS_MONTHLY it only grows: each COPY INTO adds the
 # files it has not loaded before, so a new month's file is the only one read. A format of its own, so a line with
 # another number of fields stops this load without touching the 6-digit files'.
 resource "snowflake_file_format" "census_monthly_hts10_csv" {
@@ -217,7 +222,7 @@ resource "snowflake_table" "census_monthly_hts10" {
   database = snowflake_database.tariff_history.name
   schema   = snowflake_schema.layer["RAW"].name
   name     = local.census_monthly_hts10_table
-  comment  = "US imports from Canada and Mexico by month, 10-digit number (chapters 44, 87, 94), program indicator and rate provision (Census)."
+  comment  = "US imports from Canada and Mexico by month, 10-digit number (chapters ${join(", ", local.census_line_chapters)}), program indicator and rate provision (Census)."
 
   column {
     name     = "YEAR"

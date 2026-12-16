@@ -124,13 +124,31 @@ FIELDNAMES = ["partner", "hs6", "program", "rate_provision", "kind", "value_usd"
 MONTHLY_FIELDNAMES = ["year", "month"] + FIELDNAMES
 MONTHLY_FOLDER = "usmca_monthly"
 
-# The same monthly files by 10-digit number, in the chapters where the section 232 lists of passenger vehicles and
-# light trucks (US note 33(b)) and of wood products (note 37(b), (d) and (f)) name lines of 8 and 10 digits
-# (LIST_CHAPTERS: 44, 87 and 94). A 6-digit code there can hold goods on a list and goods off it (8704.21: light
-# trucks and heavier ones; 9401.61: upholstered wooden seats and others), and the claims of the two can differ a
-# great deal; by number, each line's claim is its own. data/census/usmca_monthly_hts10/YYYY-MM.csv, one per month
-# as the 6-digit files, read by the dbt model usmca_claims_monthly_hts10; a dbt test holds every line to the
-# 6-digit file of its month to the dollar.
+# The same monthly files by 10-digit number, in every chapter where a section 232 list the claims are set against
+# names lines of 8 and 10 digits (CLAIM_CHAPTERS): passenger vehicles and light trucks (US note 33(b)) and wood
+# products (note 37(b), (d) and (f)) in chapters 44, 87 and 94; the steel and aluminum derivatives (note 16(c)) in
+# chapters 72, 73, 74 and 76; and medium- and heavy-duty vehicles, buses and their parts (note 38(b), (c) and (i))
+# in chapters 40, 70, 73, 83, 84, 85, 87, 90 and 94. A 6-digit code there can hold goods on a list and goods off it
+# (8704.21: light trucks and heavier ones; 9401.61: upholstered wooden seats and others; 8483.10: crankshafts for
+# trucks and other transmission shafts; 7326.90: steel derivatives and other articles of iron), and the claims of
+# the two can differ a great deal; by number, each line's claim is its own, where by code the claims could only be
+# split evenly over the code's subheadings. data/census/usmca_monthly_hts10/YYYY-MM.csv, one per month as the
+# 6-digit files, read by the dbt model usmca_claims_monthly_hts10; a dbt test holds every line to the 6-digit file
+# of its month to the dollar. `claim_chapters` works the chapters out of the stored lists, and a test holds
+# CLAIM_CHAPTERS to it, so a list that comes to name a line in another chapter shows.
+CLAIM_CHAPTERS = ("40", "44", "70", "72", "73", "74", "76", "83", "84", "85", "87", "90", "94")
+# The lists whose 8- and 10-digit entries set CLAIM_CHAPTERS, by list key (data/hts/lists.csv). Note 38(j) is left
+# out: it names whole chapters (2 digits) and applies only when the importer certifies the use.
+CLAIM_LISTS = ("16c", "33b", "37b", "37d", "37f", "38b", "38c", "38i")
+
+
+def claim_chapters(list_codes, lists=CLAIM_LISTS):
+    """The two-digit chapters of every entry of 8 or 10 digits of `lists` in list_codes (rows of
+    data/hts/list_codes.csv), sorted."""
+    return tuple(sorted({r["hts_prefix"][:2] for r in list_codes
+                         if r["list_key"] in lists and len(r["hts_prefix"]) >= 8}))
+
+
 HTS10_MONTHLY_FOLDER = "usmca_monthly_hts10"
 HTS10_MONTHLY_FIELDNAMES = ["year", "month", "partner", "hts10", "program", "rate_provision", "kind", "value_usd",
                             "dutiable_usd", "duty_usd"]

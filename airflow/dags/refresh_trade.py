@@ -48,7 +48,11 @@ aside for a TRADE_DATA_DIR copy like census_hts10.
 
 `census_claims` fetches each month Census has published since the last one stored, for Canada and Mexico: the
 6-digit file by program and rate provision (scripts/refresh.py census) and the same month by 10-digit number in
-chapters 44, 87 and 94 (census_monthly_hts10), both from the one monthly zip in .cache/census. It then builds the
+the 13 chapters where the car, wood, steel and aluminum derivative and truck lists name lines of 8 and 10 digits
+(census.CLAIM_CHAPTERS: 40, 44, 70, 72, 73, 74, 76, 83, 84, 85, 87, 90 and 94; census_monthly_hts10), both from the
+one monthly zip in .cache/census. Before reading anything it checks that the stored lists name their 8- and
+10-digit lines in those chapters alone, so a list amended to reach another chapter stops the task instead of
+leaving that chapter's codes split evenly over their subheadings. It then builds the
 two USMCA claims marts with everything upstream of them and their tests in a scratch database
 (+usmca_claimed_share +usmca_claimed_share_recent, which takes in the incremental models usmca_claims_monthly and
 usmca_claims_monthly_hts10), so a month whose 10-digit lines do not add up to its 6-digit file to the dollar fails
@@ -179,15 +183,18 @@ def census_charges():
 
 
 def census_claims():
-    """The months Census has published since the last stored, by 6-digit code and by 10-digit number (chapters 44,
-    87 and 94), then a dbt build of the USMCA claims marts and every model and test upstream of them."""
+    """The months Census has published since the last stored, by 6-digit code and by 10-digit number (the chapters
+    of census.CLAIM_CHAPTERS, checked against the stored lists first), then a dbt build of the USMCA claims marts and
+    every model and test upstream of them."""
     if DATA.resolve() != (ROOT / "data").resolve():
         raise AirflowSkipException("the Census files are written to %s, not TRADE_DATA_DIR" % (ROOT / "data"))
     import refresh
     import warehouse
+    chapters = refresh.check_claim_chapters()
     refresh.refresh_census()
     files = refresh.refresh_census_monthly_hts10()
-    return {"months": len(files), "built": warehouse.build_models("+usmca_claimed_share +usmca_claimed_share_recent")}
+    return {"months": len(files), "chapters": list(chapters),
+            "built": warehouse.build_models("+usmca_claimed_share +usmca_claimed_share_recent")}
 
 
 def wto_notifications():

@@ -26,6 +26,11 @@ vars:
   # usmca_claims_monthly takes in only the months it does not hold. 'YYYY-MM' takes that month and every later one
   # in again (Census revises a year's months once a year); blank takes in new months only.
   census_reload_from: ""
+  # The chapters data/census/usmca_monthly_hts10/ holds by 10-digit number (census.CLAIM_CHAPTERS): every chapter
+  # where the car and wood lists (notes 33(b), 37), the steel and aluminum derivatives (note 16(c)) or the truck
+  # lists (note 38(b), (c), (i)) name lines of 8 and 10 digits. int_usmca_claims_parts reads a month's codes of these
+  # chapters by line; tests/test_usmca_claims_hts10.py holds the list to census.CLAIM_CHAPTERS.
+  usmca_line_chapters: ["40", "44", "70", "72", "73", "74", "76", "83", "84", "85", "87", "90", "94"]
   # comtrade_imf_reconciliation: the year whose Comtrade codes are set against the IMF (trade_refresh.YEAR).
   reconciliation_year: 2023
 
