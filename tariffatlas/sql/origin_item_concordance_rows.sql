@@ -5,7 +5,8 @@
 -- leaves out (origin_item_supplement) are General Note 11's, not Section C's, and are not rows of the sheet.
 SELECT i.item, i.printed, i.description, s.section_c_line, s.today_line, s.steps, s.path, s.changes, s.share,
        s.holds_more, s.entries,
-       EXISTS (SELECT 1 FROM origin_rule r WHERE r.level = 'tariff item' AND r.first = i.item) AS has_rule
+       EXISTS (SELECT 1 FROM origin_rule r WHERE r.agreement = 'USMCA' AND r.level = 'tariff item' AND r.first = i.item)
+           AS has_rule
 FROM origin_item_line l
 JOIN origin_item i ON i.item = l.item
 JOIN origin_item_successor s ON s.section_c_line = l.line

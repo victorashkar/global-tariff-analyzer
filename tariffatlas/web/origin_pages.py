@@ -1,7 +1,7 @@
 """Page and export that test a good's origin under a trade agreement: its regional value content by each
-method, under USMCA the product-specific rule of its code (change of tariff classification, de minimis,
-and value content where the rule asks for it), and for a passenger vehicle or light truck the four tests of the
-Appendix to Annex 4-B (customs/automotive.py)."""
+method, the product-specific rule of its code under USMCA, KORUS or CAFTA-DR (change of tariff classification, de
+minimis, and value content where the rule asks for it), and for a passenger vehicle or light truck the four tests of
+the USMCA Appendix to Annex 4-B (customs/automotive.py)."""
 from flask import Blueprint, Response, render_template, request
 
 from .. import charts
@@ -59,6 +59,19 @@ AUTO_LVC_EXAMPLE = dict(AUTO_EXAMPLE, auto_technology_wages="90000000")
 TRUCK_EXAMPLE = dict(AUTO_EXAMPLE, hts="8704.21.01", auto_vehicle="light truck",
                      auto_purchases=AUTO_EXAMPLE["auto_purchases"].replace("5600, 24.50", "6440, 24.50"))
 AUTO_EXAMPLES = (AUTO_EXAMPLE, AUTO_STEEL_EXAMPLE, AUTO_LVC_EXAMPLE, TRUCK_EXAMPLE)
+# An invented electric range of 8516.60.40 made in Korea, worked by hand in docs/HOW_IT_WORKS.md: its heating elements
+# of 8516.80 stay in heading 85.16, so they miss the change of heading KORUS Annex 6-A asks, but at $450 of an
+# adjusted value of $10,000 (4.5%) Article 6.6.1 forgives them. At $1,200 (12%) it would not.
+KOREA_EXAMPLE = {"agreement": "KORUS", "hts": "8516.60.40", "value": "10000", "originating": "2500",
+                 "materials": "7326.90.86, 1800, stainless steel housing\n8537.10.91, 1200, control board\n"
+                              "8516.80.80, 450, heating elements"}
+# An invented cotton T-shirt of 6109.10.00 sewn in Guatemala from jersey knit in China, worked by hand in
+# docs/HOW_IT_WORKS.md: CAFTA-DR's rule of 61.09 excepts fabric of 60.01 to 60.06 (yarn forward), and the fabric is 0.19
+# kg of the 0.2 kg body, 95%, far over the 10% of Article 3.25.7.
+GUATEMALA_EXAMPLE = {"agreement": "CAFTA-DR", "hts": "6109.10.00", "value": "6", "originating": "1.2", "weight": "0.2",
+                     "materials": "6006.22.90, 2.10, cotton jersey knit fabric, 0.19 kg\n5807.10.20, 0.05, woven label, "
+                                  "0.002 kg"}
+FTA_EXAMPLES = (KOREA_EXAMPLE, GUATEMALA_EXAMPLE)
 MAX_WEIGHT = 1e6                # kg
 VERDICTS = {"meets": "meets", "fails": "does not meet", "unchecked": "meets, if the conditions below hold,",
             "unread": "cannot be decided here for", "depends": "may or may not meet, depending on which goods of the code it is,"}
@@ -118,11 +131,9 @@ def assess(args, store=None):
         code, costs, thresholds, materials, unlisted, accumulated = read(args)
         shift, shift_note = None, ""
         if args.get("hts", "").strip():
-            if code != "USMCA":
-                shift_note = "Product-specific rules are stored for USMCA only; the code was not used."
-            elif store is not None:
+            if store is not None:
                 shift = tariff_shift.assess(store.book, args["hts"], materials, costs, unlisted, accumulated,
-                                            read_weight(args))
+                                            read_weight(args), agreement=code)
         elif materials:
             shift_note = "Enter the good's HTS code to test the materials against the rule of origin of that code."
         vehicle, vehicle_note = None, ""
@@ -179,19 +190,23 @@ def origin_pages(store=None):
             [(t.score.method, t.score.content, t.threshold) for t in result["tests"]], ("content", "threshold"))
         given = request.args.to_dict()
         given.pop("accumulate", None)
-        invented = example or given in (SHIFT_EXAMPLE, ITEM_EXAMPLE, RENUMBERED_EXAMPLE, TEXTILE_EXAMPLE) + AUTO_EXAMPLES
+        invented = example or given in (SHIFT_EXAMPLE, ITEM_EXAMPLE, RENUMBERED_EXAMPLE, TEXTILE_EXAMPLE) + AUTO_EXAMPLES \
+            + FTA_EXAMPLES
         return render_template("origin.html", result=result, args=args, example=invented, agreements=AGREEMENTS,
                                methods=METHODS, figures=FIGURES, field_name=field_name, chart=chart,
                                shift_example=SHIFT_EXAMPLE, item_example=ITEM_EXAMPLE,
                                renumbered_example=RENUMBERED_EXAMPLE, textile_example=TEXTILE_EXAMPLE,
                                auto_example=AUTO_EXAMPLE, auto_steel_example=AUTO_STEEL_EXAMPLE,
                                auto_lvc_example=AUTO_LVC_EXAMPLE, truck_example=TRUCK_EXAMPLE,
+                               korea_example=KOREA_EXAMPLE, guatemala_example=GUATEMALA_EXAMPLE,
                                vehicles=automotive.VEHICLES, vehicle_rows=automotive.rows,
                                core_parts=store.book.core_parts() if store else [],
                                appendix_source=store.appendix_citation() if store else None,
                                parties=tariff_shift.PARTIES,
                                verdicts=VERDICTS, dotted=tariff_shift.dotted,
-                               rules_source=store.origin_rules_citation() if store else None)
+                               rules_source=store.origin_rules_citation() if store else None,
+                               sources={code: store.origin_rules_citation(code) for code in AGREEMENTS} if store else {},
+                               terms=tariff_shift.TERMS)
 
     @pages.get("/export/origin.csv")
     def export():
@@ -214,9 +229,9 @@ def origin_pages(store=None):
         if result["problem"]:
             return Response(result["problem"], status=400, mimetype="text/plain")
         if not result["shift"]:
-            return Response("The origin workbook is for a USMCA good with its HTS code: choose USMCA and enter the "
-                            "good's code.", status=400, mimetype="text/plain")
-        name = "usmca_origin_%s.xlsx" % result["shift"].good
+            return Response("The origin workbook is for a good with its HTS code: enter the good's code.", status=400,
+                            mimetype="text/plain")
+        name = "%s_origin_%s.xlsx" % (result["code"].lower().replace("-", "_"), result["shift"].good)
         return Response(origin_workbook.origin_workbook(store, result), mimetype=MIMETYPE,
                         headers={"Content-Disposition": 'attachment; filename="%s"' % name})
 

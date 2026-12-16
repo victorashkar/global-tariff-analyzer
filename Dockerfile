@@ -28,6 +28,9 @@ COPY warehouse/seeds/section_c_supplement.csv warehouse/seeds/section_c_suppleme
 # passenger vehicle or light truck with them.
 COPY warehouse/seeds/automotive_core_parts.csv warehouse/seeds/automotive_core_parts.csv
 COPY warehouse/seeds/automotive_thresholds.csv warehouse/seeds/automotive_thresholds.csv
+# The product-specific rules of origin of KORUS Annex 6-A and CAFTA-DR Annex 4.1 (dbt seed): the origin page applies
+# the rule of the good's code under those agreements.
+COPY warehouse/seeds/fta_origin_rules.csv warehouse/seeds/fta_origin_rules.csv
 # Root owns the code and data; the app runs as a user that can only read them.
 RUN chmod -R a-w /app \
     && useradd --create-home --uid 10001 atlas
