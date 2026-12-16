@@ -183,7 +183,7 @@ def test_the_worked_example_is_published_with_its_column_values(store):
     expected = {"EntryDate": "2026-12-14", "Origin": "CHN", "HTSCode": "7326.90.86", "TotalDuty": 8624.18,
                 "ScheduleDate": "2026-12-09", "KeptVersionId": version_id, "KeptLink": CASE_A,
                 "Document": "Excel workbook", "ChangedSinceKept": "Not changed", "ChangeNote": "", "DepositCompany": "",
-                "DrawbackRule": "9903.05.31: no rule stated", "DepositRate": ""}
+                "DrawbackRule": "9903.05.31: no rule stated", "DepositRate": "", "QuotaPeriod": ""}
     workbook_columns, deck_columns = (r.json() for r in graph.sent("PATCH"))
     assert workbook_columns == expected
     assert deck_columns == {**expected, "Document": "PowerPoint brief"}
@@ -205,7 +205,7 @@ def test_the_exporter_and_producer_chosen_is_written_so_that_versions_can_be_fil
     library(graph).publish(store, sharepoint.KeptVersion(LUMBER, DEC9), datetime.date(2026, 12, 14))
     written = [r.json() for r in graph.sent("PATCH")]
     assert [w["DepositCompany"] for w in written] == ["Absolute Lumber Products Ltd."] * 2
-    assert len(written[0]) == len(sharepoint.COLUMNS) == 13
+    assert len(written[0]) == len(sharepoint.COLUMNS) == 14
     other = sharepoint.KeptVersion(LUMBER.replace("countervailing_company=Absolute+Lumber+Products+Ltd.",
                                                   "countervailing_company=Canfor+Corporation"), DEC9).assess(store)
     assert sharepoint.deposit_company(other) == "Absolute Lumber Products Ltd.; Canfor Corporation"
@@ -287,7 +287,8 @@ def test_a_version_kept_before_a_stored_heading_change_is_flagged_changed(made_s
     lists = [r for r in graph.requests if "/list/items" in r.url]
     assert [r.url for r in lists] == [
         GRAPH + "/drives/drive-1/list/items?$expand=fields($select=EntryDate,Origin,HTSCode,TotalDuty,ScheduleDate,"
-        "KeptVersionId,KeptLink,Document,ChangedSinceKept,ChangeNote,DepositCompany,DrawbackRule,DepositRate,FileLeafRef)&$top=200",
+        "KeptVersionId,KeptLink,Document,ChangedSinceKept,ChangeNote,DepositCompany,DrawbackRule,DepositRate,QuotaPeriod,"
+        "FileLeafRef)&$top=200",
         GRAPH + "/drives/drive-1/list/items?$skiptoken=2"]
     assert [(r.url.split("/items/")[1].split("/")[0], r.json()) for r in graph.sent("PATCH")] == [
         ("item-1", {"ChangedSinceKept": "Changed", "ChangeNote": "Recorded since 2026-01-05: 9903.05.30 new status."}),
@@ -421,6 +422,63 @@ def test_a_version_worked_out_on_the_all_others_rate_is_flagged_where_the_compan
     assert lines == [flagged, "Countervailing C-588-999: all-others rate 5% for Onoda"]   # other lines stay as kept
 
 
+CAR = "origin=GBR&hts=8703.23.01.40&price=60000&terms=FOB&transport=ocean&product_lists=9903.94.01"
+
+
+def quota_store(last=None):
+    """The real store with the quota months of the standing basis (the 2026 rule over 2025's months, where the first
+    quarter's room ran out on about 24 February 2025), cut to the months up to `last` as if Census had published
+    no more."""
+    from tariffatlas.customs import quota
+    from tariffatlas.store import Store
+    made = Store()
+    loaded = quota.QuotaMonths.load(made.data, {h["htsno"]: h for h in made.headings}, basis="standing")
+    if last is not None:
+        loaded.months = {heading: {key: m for key, m in months.items() if key <= last}
+                         for heading, months in loaded.months.items()}
+    made.quota = loaded
+    return made
+
+
+def test_a_kept_version_entered_after_the_quarters_room_ran_out_is_flagged_changed():
+    """$60,000 of UK cars entered on 10 March 2025, kept when Census had published only January: the quarter had
+    13,746 of its 25,000 left at the end of January, so the version was charged 9903.94.31's 7.5 points as claimed
+    ($4,500.00) and its 'Quota period' says 'not known'. February's count shows the room ran out on about 24
+    February, before the entry: the review flags the version, rewrites the column with the day, and the total moves
+    by 25% - 7.5% of $60,000 = $10,500.00."""
+    early, later = quota_store((2025, 1)), quota_store()
+    kept_on = later.history.dates()[-1]
+    entered = datetime.date(2025, 3, 10)
+    graph = FakeGraph()
+    library(graph).publish(early, sharepoint.KeptVersion(CAR, kept_on), entered)
+    written = graph.sent("PATCH")[0].json()
+    kept = "9903.94.31 2025 Q1 (January to March): not known on 2025-03-10, 7.5 points"
+    assert written["QuotaPeriod"] == kept and written["EntryDate"] == "2025-03-10"
+    item = {"id": "item-1", "webUrl": LIBRARY + "/car.xlsx", "fields": dict(written, FileLeafRef="car.xlsx",
+                                                                           ScheduleDate=kept_on.isoformat())}
+    graph = FakeGraph([{"value": [item]}])
+    review, = library(graph).review(later)
+    flagged = (kept + "; the room of 2025 Q1 (January to March) ran out on about 2025-02-24 (during February 2025), "
+               "before this entry: now 25 points (heading 9903.94.01)")
+    assert review.changed and review.quota == flagged
+    assert round(review.today_total - review.kept_total, 2) == 10500.00
+    assert review.note.endswith("Entered after the quota's room ran out (see Quota period).")
+    patch, = graph.sent("PATCH")
+    assert patch.json()["QuotaPeriod"] == flagged and patch.json()["ChangedSinceKept"] == "Changed"
+    # Read again with the column already flagged, nothing more is written to it.
+    item["fields"].update(patch.json())
+    graph = FakeGraph([{"value": [item]}])
+    library(graph).review(later)
+    assert graph.sent("PATCH") == []
+    # A version within the room is not flagged for it.
+    graph = FakeGraph()
+    library(graph).publish(later, sharepoint.KeptVersion(CAR, kept_on), datetime.date(2025, 2, 10))
+    assert graph.sent("PATCH")[0].json()["QuotaPeriod"] == (
+        "9903.94.31 2025 Q1 (January to March): within on 2025-02-10, 7.5 points")
+    assert sharepoint.quota_flag(graph.sent("PATCH")[0].json()["QuotaPeriod"],
+                                 later.quota.status("9903.94.31", datetime.date(2025, 2, 10))) is None
+
+
 # The library's template and column formatting ---------------------------------------------------------------------
 
 PNP = "{http://schemas.dev.office.com/PnP/2022/09/ProvisioningSchema}"
@@ -429,9 +487,9 @@ FORMAT = ROOT / "sharepoint" / "changed-since-kept.column-format.json"
 
 
 def test_the_provisioning_template_has_exactly_the_columns_the_code_writes(store):
-    """Thirteen columns: the exporter and producer chosen (a Text column of at most 255 characters, so that a view
-    can filter on it), the drawback rule and conditions and the deposit rates used (Note columns), each in both
-    views."""
+    """Fourteen columns: the exporter and producer chosen and the quota period (Text columns of at most 255
+    characters, so that a view can filter on them), the drawback rule and conditions and the deposit rates used (Note
+    columns), each in both views."""
     template = ET.parse(TEMPLATE).getroot()
     fields = template.find(".//%sSiteFields" % PNP).findall("Field")
     assert [(f.get("Name"), f.get("DisplayName"), f.get("Type")) for f in fields] == list(sharepoint.COLUMNS)
@@ -449,7 +507,10 @@ def test_the_provisioning_template_has_exactly_the_columns_the_code_writes(store
         assert {r.get("Name") for r in view.find("ViewFields")} - {"DocIcon", "LinkFilename"} <= names
         assert {"DepositCompany", "DrawbackRule", "DepositRate"} <= {r.get("Name") for r in view.find("ViewFields")}
     company = [f for f in fields if f.get("Name") == "DepositCompany"][0]
-    assert (len(fields), company.get("MaxLength")) == (13, str(sharepoint.TEXT_LIMIT))
+    assert (len(fields), company.get("MaxLength")) == (14, str(sharepoint.TEXT_LIMIT))
+    period = [f for f in fields if f.get("Name") == "QuotaPeriod"][0]
+    assert (period.get("Type"), period.get("MaxLength")) == ("Text", str(sharepoint.TEXT_LIMIT))
+    assert all("QuotaPeriod" in {r.get("Name") for r in view.find("ViewFields")} for view in template.iter("View"))
     rule = [f for f in fields if f.get("Name") == "DrawbackRule"][0]
     assert rule.get("UnlimitedLengthInDocumentLibrary") == "TRUE" and "DrawbackRule" in written
 

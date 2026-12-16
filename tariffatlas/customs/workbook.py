@@ -28,6 +28,11 @@ line and the total move:
                         who pays it and its rule
     exemptions          a 1/0 flag per arrival for APHIS's fee and for CBP's sets the line to 0; the rule
                         that waives it is quoted beside the flag and listed on the Fees sheet
+    quota               for goods of a tariff-rate quota (the UK's cars, 9903.94.31), the heading's points are
+                        picked from the entry date on the Quota sheet: the list's 25 before the quota opened or on
+                        and after the day the quarter's room ran out, else the quota's 7.5:
+                        IF(Entry_date<Quota_from,25,IF(AND(filled=1,Entry_date>=fill day),25,7.5)), the quarter
+                        found as YEAR(Entry_date)*10+INT((MONTH(Entry_date)+2)/3) in its table of quarters
     drawback            ROUND(paid x share exported x 99%, 2) on each line the rule allows; a chapter 99 line whose
                         proclamation sets conditions multiplies its 1/0 allowance by a named 1/0 input per
                         condition (Drawback_2026_16979_8c and the like), quoted on the Sources sheet
@@ -397,8 +402,21 @@ def shipment_workbook(store, result, refunds_wanted=None, orders=(), schedule=fe
         out.put("Share meeting the condition", entry.condition_share, "Condition_share",
                 "the part of the value stated to meet the condition of a heading whose note gives one no code can "
                 "show; the rest pays the heading it would replace", PERCENT, True)
+    quota = result.quota
+    if quota is not None:
+        _quota_sheet(book, store, quota)
     for step in layers:
         heading = step.layer.heading
+        if quota is not None and heading["htsno"] == quota.heading_charged:
+            out.put("Heading %s within the quota, %s beyond it: points on the entry date" % (
+                quota.heading, quota.list_heading), "=Quota_rate", layer_name(step),
+                "picked from the entry date on the Quota sheet: %g within the quarter's room, %g before the quota "
+                "opened or once the room ran out" % (quota.quota_points, quota.list_points), "0.0##",
+                source=heading["url"])
+            out.put("Heading %s counted (1 yes, 0 no)" % heading["htsno"], 1 if step.layer.counted else 0,
+                    layer_name(step) + "_counted", "counted; the app decides which headings apply, see Sources",
+                    "0", True)
+            continue
         if step.layer.share is not None and step.layer.cap is None:
             out.put("Heading %s: points the rest of the value pays" % heading["htsno"], step.layer.uncapped,
                     layer_name(step) + "_uncapped", "heading %s, which the condition would replace" %
@@ -588,6 +606,84 @@ def shipment_workbook(store, result, refunds_wanted=None, orders=(), schedule=fe
     _fee_widths(fee_sheet.sheet)
     _sources(book.create_sheet("Sources"), store, result, orders, schedule, aqi)
     return _save(book)
+
+
+QUOTA_SHEET = "Quota"
+QUOTA_KEY = "YEAR(Entry_date)*10+INT((MONTH(Entry_date)+2)/3)"
+QUOTA_QUARTERS = ("Key (year x 10 + quarter)", "Year", "Quarter", "Months published", "Room (limit + carried in)",
+                  "Carried in", "Cars within", "Cars beyond", "Room left after the latest month",
+                  "Room ran out (1 yes, 0 no)", "Room ran out on about")
+QUOTA_MONTHS = ("Year", "Month", "Quarter", "Cars", "Room when it began", "Within", "Beyond", "Before the quota",
+                "Room left after it", "Room ran out on about")
+DATE = "yyyy-mm-dd"
+
+
+def _quota_sheet(book, store, quota):
+    """The Quota sheet: the entry date and the two rates as inputs, the quota's quarters and months (Census's count of
+    the partner's cars, filled in the order they came, from quota_fill_monthly), and the formula that picks the rate
+    from the entry date. The Worksheet's heading points cell is =Quota_rate."""
+    sheet = book.create_sheet(QUOTA_SHEET)
+    out = _Sheet(book, sheet)
+    months = [m for key, m in sorted(store.quota.months.get(quota.heading, {}).items())]
+    quarters = {}
+    for m in months:
+        quarters.setdefault((m.year, m.quarter), []).append(m)
+    first = 16                                             # first row of the table of quarters
+    last = first + len(quarters)
+    keys, filled, fills = ("'%s'!$A$%d:$A$%d" % (QUOTA_SHEET, first + 1, max(last, first + 1)),
+                           "'%s'!$J$%d:$J$%d" % (QUOTA_SHEET, first + 1, max(last, first + 1)),
+                           "'%s'!$K$%d:$K$%d" % (QUOTA_SHEET, first + 1, max(last, first + 1)))
+    out.heading("Tariff-rate quota of heading %s: %s's passenger vehicles (U.S. note 33(i))" % (
+        quota.heading, store.name(quota.partner)), TITLE)
+    out.heading("At most 100,000 cars a calendar year (65,205 in 2025) and 25,000 a quarter; what the first quarter "
+                "leaves unused is carried to the third, the second's to the fourth. Census's monthly count, filled in "
+                "the order the months came; the day the room ran out is an estimate (the month's cars spread evenly).",
+                PLAIN)
+    out.put("Entry date", quota.entered, "Entry_date", "change it and the rate below is picked again", DATE, True)
+    out.put("Heading %s points, within the quota" % quota.heading, quota.quota_points, "Quota_points", "", "0.0##",
+            True, "https://hts.usitc.gov/search?query=" + quota.heading)
+    out.put("Heading %s points, beyond it" % quota.list_heading, quota.list_points, "Quota_list_points", "",
+            "0.0##", True, "https://hts.usitc.gov/search?query=" + quota.list_heading)
+    out.put("The quota opened on", quota.quota_from, "Quota_from", "in the heading's own words", DATE, True)
+    out.put("Quarter of the entry date", "=" + QUOTA_KEY, "Quota_key", "year x 10 + quarter", "0")
+    out.put("Quarter in the table below (1 yes, 0 no)", "=IF(COUNTIF(%s,Quota_key)>0,1,0)" % keys, "Quota_found",
+            "0 for a quarter Census has not published a month of yet")
+    out.put("Its room ran out (1 yes, 0 no)", "=IF(Quota_found=1,INDEX(%s,MATCH(Quota_key,%s,0)),0)" % (filled, keys),
+            "Quota_filled", "", "0")
+    out.put("On about", '=IF(Quota_filled=1,INDEX(%s,MATCH(Quota_key,%s,0)),"")' % (fills, keys),
+            "Quota_fill_date", "the day the quarter's room ran out", DATE)
+    out.put("Points on the entry date",
+            "=IF(Entry_date<Quota_from,Quota_list_points,IF(AND(Quota_filled=1,Entry_date>=Quota_fill_date),"
+            "Quota_list_points,Quota_points))", "Quota_rate",
+            "the list's points before the quota opened or on and after the day the room ran out; else the quota's. "
+            "A date after the latest month published is charged the quota's points as claimed", "0.0##", font=BOLD)
+    out.put("Latest month Census has published", "%d-%02d" % quota.latest if quota.latest else "", None,
+            "the app's status for this entry: %s" % quota.sentence())
+    assert out.row < first, "the inputs run into the table of quarters"
+    for col, text in enumerate(QUOTA_QUARTERS, 1):
+        sheet.cell(first, col, text).font = BOLD
+    for row, ((year, quarter), group) in enumerate(sorted(quarters.items()), first + 1):
+        fill = next((m.fill_date for m in group if m.fill_date), None)
+        values = (year * 10 + quarter, year, quarter, len(group), group[0].quarter_room, group[0].carried_in,
+                  sum(m.within for m in group), sum(m.beyond for m in group), group[-1].room_after,
+                  1 if fill else 0, fill)
+        for col, value in enumerate(values, 1):
+            cell = sheet.cell(row, col, value)
+            cell.font = PLAIN
+            cell.number_format = DATE if col == 11 else ("0" if col <= 4 or col == 10 else WHOLE)
+    top = last + 2
+    for col, text in enumerate(QUOTA_MONTHS, 1):
+        sheet.cell(top, col, text).font = BOLD
+    for row, m in enumerate(months, top + 1):
+        values = (m.year, m.month, m.quarter, m.vehicles, m.room_before, m.within, m.beyond, m.before,
+                  m.room_after, m.fill_date)
+        for col, value in enumerate(values, 1):
+            cell = sheet.cell(row, col, value)
+            cell.font = PLAIN
+            cell.number_format = DATE if col == 10 else ("0" if col <= 3 else WHOLE)
+    for col, width in zip("ABCDEFGHIJK", (44, 14, 60, 30, 18, 12, 12, 12, 18, 14, 16)):
+        sheet.column_dimensions[col].width = width
+    return sheet
 
 
 def _fee_widths(sheet):

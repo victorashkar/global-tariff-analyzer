@@ -359,8 +359,26 @@ Certified truck parts pair with 9903.74.08, but note 38(j)(ii) keeps 9903.74.08'
 uncertified truck part is on it: the UK's at 50% pay $1,350,778,693.71 and the other half nothing. The UK's car quota
 (9903.94.31, note 33(i): 7.5 on top within 100,000 vehicles a year, 25 beyond) is read from its note into
 `data/hts/quotas.csv`, and `scripts/refresh.py census_quota` stores Census's 2025 UK imports of its 12 subheadings
-with their quantities (`data/census/quota_lines_hts10.csv`: 32 lines, 111,723 vehicles). `int_list_quotas` charges
-100,000 / 111,723 of the cars' dollars at 7.5: $613,963,674.59 on transport equipment instead of $1,643,570,034.25.
+with their quantities (`data/census/quota_lines_hts10.csv`: 32 lines, 111,723 vehicles). The quota fills by date of
+entry, so `scripts/refresh.py census_quota_monthly` also stores each month's UK imports of those lines
+(`data/census/quota_monthly/`, January 2025 to October 2026, 381 rows: a month is its file's year to date less the
+month before's). The incremental dbt model `quota_vehicles_monthly` takes only months it has not seen, and the mart
+`quota_fill_monthly` fills each quarter in turn: 25,000 a quarter, the first quarter's unused room carried into the
+third and the second's into the fourth, never past the 100,000 of the year; each month takes the room the months
+before it left, the rest is beyond, and the day the room runs out is estimated by spreading the month's cars evenly
+over its days. It gives two bases: `as entered`, from 30 June 2025 when the heading's words open the quota (no
+quarter has filled through October 2026; the third quarter of 2026 ended 3,923 cars short of its 27,885), and
+`standing`, the 2026 rule over every month of 2025, where the first quarter fills about 24 February 2025 and 89,976
+of the 111,723 cars fit. dbt tests hold the months to the year's count line by line and each quarter to its room.
+`int_list_quotas` charges the standing share of the cars' dollars within the quota ($5,895,694,684.12 of
+$7,211,473,115) at 7.5: $703,143,657.52 on transport equipment instead of $1,643,570,034.25 (the yearly 100,000 /
+111,723 gave $613,963,674.59, letting all 46,747 cars of the first quarter in). The shipment page takes an entry date
+and says whether the quarter's room was left on it; the workbook's Quota sheet and the brief's quota slide do the
+same, and the SharePoint library's *Quota period* column records it (see the quota section of HOW_IT_WORKS). The
+Airflow task `census_quota` of `refresh_trade` fetches the months and rebuilds the marts before the history; on
+Snowflake the files land in `RAW.CENSUS_QUOTA_MONTHLY` (Terraform, below), appended by one COPY INTO (`dbt
+run-operation load_census_quota_months`). The load is compiled with the rest and the table and grants have a run in CI's `terraform test` against mocked
+providers; none of it was run against Snowflake, and the SharePoint column was never provisioned on a tenant.
 `tests/test_condition_pairs.py` works all three from the stored files. On Snowflake the two new files load through the
 same stage and COPY INTO as the other stored files (`snowflake_stored_files`), compiled with the rest and never run
 against Snowflake.
@@ -610,7 +628,7 @@ number order into the set's name and charges each part its folded rule from `lis
 lists above column 1, less the smaller of a one-of-two pair, or the largest where a pair is not settled); `Listed duty (points)`, which also takes a rate in all
 with the column 1 rate chosen (Japan's car parts in Transportation at 2.40: 1.07 points, 2.13 at 25), and is the sum
 of `Listed duty, certified (points)` (the share chosen in `Condition share` of a conditional list at its own rate,
-and a quota list's dollars within the quota at the quota's rate: the UK's cars in Transportation 5.43 points, 14.53 if
+and a quota list's dollars within the quota at the quota's rate: the UK's cars in Transportation 6.21 points, 14.53 if
 all paid 25) and `Listed duty, uncertified (points)` (the rest of a conditional list's dollars that its paired heading
 names, at that heading's points, the lower of two when `Heading claimed` is "lower": the UK's drones in
 Transportation at 40% certified, 0.79 and 11.78 points); the two- and any-number-of-lists measures charge the same
@@ -997,9 +1015,10 @@ time. `infra/` is Terraform with two providers at exact versions (`Snowflake-Lab
 | Table and file format of the monthly Census files by 10-digit number | `RAW.CENSUS_MONTHLY_HTS10` (year, month, partner, 10-digit number, program, rate provision, kind and three amounts, typed, none null), `RAW.TARIFF_CENSUS_MONTHLY_HTS10_CSV` (its own format; refuses a line of another layout) | the months `usmca_claims_monthly_hts10` takes in; only ever added to |
 | Table and file format of the Census 10-digit lines | `RAW.CENSUS_HTS10` (partner, year, 10-digit number, dollars, typed, none null), `RAW.TARIFF_CENSUS_HTS10_CSV` (its own format; refuses a line of another layout) | the lines of chapters 44, 87 and 94 `stg_census_hts10` reads; only ever added to |
 | Table and file format of Census's import charges | `RAW.CENSUS_CHARGES` (partner, year, 10-digit number, customs value, charges and CIF in whole dollars, typed, none null), `RAW.TARIFF_CENSUS_CHARGES_CSV` (its own format; refuses a line of another layout) | the lines `stg_census_charges` reads, from which `freight_by_code` gives each code its own FOB / CIF; only ever added to |
+| Table and file format of the monthly quota files | `RAW.CENSUS_QUOTA_MONTHLY` (quota heading, partner, year, month, 10-digit number, unit, vehicles and dollars, typed, none null), `RAW.TARIFF_CENSUS_QUOTA_MONTHLY_CSV` (its own format; refuses a line of another layout) | the months `quota_vehicles_monthly` takes in, which `quota_fill_monthly` fills the UK's car quota from; only ever added to |
 | Table and file format of Comtrade's totals | `RAW.COMTRADE_TOTALS` (partner, Comtrade code, year, dollars at CIF and at FOB, typed, none null), `RAW.TARIFF_COMTRADE_TOTALS_CSV` (its own format) | the totals `int_valuation_basis` takes each partner's FOB / CIF from; replaced whole on each refresh, since Comtrade answers a year in one call |
-| Role `LOADER` | usage on the warehouse, database and `RAW`, create table in `RAW`, read and write on the stage, insert and select on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_HTS10` and `RAW.CENSUS_CHARGES`, insert, select and truncate on `RAW.COMTRADE_TOTALS` (the only truncate granted), and their file formats | `load_stored_files`, `load_census_months`, `load_census_months_hts10`, `load_census_hts10`, `load_census_charges`, `load_comtrade_totals` |
-| Role `TRANSFORMER` | the same usage, select on the tables of `RAW` (and by name on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_HTS10`, `RAW.CENSUS_CHARGES` and `RAW.COMTRADE_TOTALS`, so the grants do not depend on the order objects are created in), read on the stage, create table and view in `STAGING` and `MARTS` | dbt (the profile's default role); the incremental model needs nothing more, since it merges into its own table in `MARTS` |
+| Role `LOADER` | usage on the warehouse, database and `RAW`, create table in `RAW`, read and write on the stage, insert and select on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_HTS10`, `RAW.CENSUS_CHARGES` and `RAW.CENSUS_QUOTA_MONTHLY`, insert, select and truncate on `RAW.COMTRADE_TOTALS` (the only truncate granted), and their file formats | `load_stored_files`, `load_census_months`, `load_census_months_hts10`, `load_census_hts10`, `load_census_charges`, `load_census_quota_months`, `load_comtrade_totals` |
+| Role `TRANSFORMER` | the same usage, select on the tables of `RAW` (and by name on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_HTS10`, `RAW.CENSUS_CHARGES`, `RAW.CENSUS_QUOTA_MONTHLY` and `RAW.COMTRADE_TOTALS`, so the grants do not depend on the order objects are created in), read on the stage, create table and view in `STAGING` and `MARTS` | dbt (the profile's default role); the incremental model needs nothing more, since it merges into its own table in `MARTS` |
 | Role `READER` | usage on the warehouse, database and `MARTS`, select on its tables and views (now and future) | Tableau and Power BI |
 | Databricks job | `tariffatlas trade by code`: the bundle's six tasks on one job cluster of `databricks_num_workers` workers (1) of `databricks_node_type_id` (`m5d.large`), Runtime 17.3, checked out from this repository | the same job as `databricks.yml`, for a team that keeps jobs in Terraform; use one or the other |
 
@@ -1558,10 +1577,12 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
   chips, patented medicines and drones; section 301 lists 1, 2, 3 and 4A and the 2024 increases on China), one or two
   at a time as parts of a scenario on the country and diversion pages, one on the every-origin page (a list whose
   heading names no country). Each partner pays its own heading's rate where the list's note names one. The UK's
-  cars pay the quota's 7.5% (9903.94.31, note 33(i)) on 100,000 / 111,723 of their dollars, the share of the
-  vehicles Census counts for 2025 that fit within the 100,000 a year, and 25% on the rest; the share is a year's
-  average: the quota fills by date of entry and its 25,000 a quarter is not modelled, and Census's 2025 count stands
-  in for the year the trade by code is from (2023). Five of them are given by a condition instead of
+  cars pay the quota's 7.5% (9903.94.31, note 33(i)) on the share of their dollars that fits within the quota when
+  Census's 2025 months are filled in order under 25,000 a quarter (89,976 of 111,723 vehicles, $5,895,694,684.12 of
+  $7,211,473,115), and 25% on the rest. The fill is estimated within a month by spreading its cars evenly over its
+  days, since Census publishes months, not entry dates; the shipment page's answer for an entry in the month the room
+  ran out rests on that estimate. Census's 2025 months stand in for the year the trade by code is from (2023), and
+  the quota as entered opened on 30 June 2025, so the standing basis applies a rule 2025 did not yet have. Five of them are given by a condition instead of
   codes (truck parts certified for US production, 9903.74.09; intermodal chassis and ship-to-shore cranes, both from
   10 January 2027; the certified drones of the UK, 9903.08.23, and of the EU, Japan, Korea, Switzerland,
   Liechtenstein and Taiwan, 9903.08.24, whose parts must come from those countries or the US): a scenario takes one

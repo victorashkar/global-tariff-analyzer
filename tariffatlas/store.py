@@ -532,6 +532,13 @@ class Store:
         """The dated history of the schedule in data/history/, read on first use."""
         return history.History.load(self.data / "history")
 
+    @cached_property
+    def quota(self):
+        """The months of the tariff-rate quotas (data/history/quota_fill_monthly.csv, basis 'as entered'): whether a
+        quota had room on an entry date (customs/quota.py)."""
+        from .customs.quota import QuotaMonths
+        return QuotaMonths.load(self.data, {h["htsno"]: h for h in self.headings})
+
     def name(self, iso3):
         return "World" if iso3 == WORLD else self.countries[iso3]["name"]
 

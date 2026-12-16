@@ -301,6 +301,28 @@ def test_the_census_charges_file_is_appended_by_one_copy_into_with_the_columns_o
     assert not any(re.match(r"create or replace table \w+\.raw\.census_charges\b", s) for s in statements)
 
 
+def test_the_monthly_quota_files_are_appended_by_one_copy_into_with_the_columns_of_their_header(
+        capsys, tmp_path, monkeypatch):
+    """RAW.CENSUS_QUOTA_MONTHLY only grows: one COPY INTO over census/quota_monthly/, which Snowflake reads only for
+    the files it has not loaded before."""
+    statements = show_load(capsys, tmp_path, monkeypatch)
+    copy = next(s for s in statements if s.startswith("copy into ") and ".raw.census_quota_monthly (" in s)
+    for path in sorted((DATA / "census" / "quota_monthly").glob("*.csv")):
+        with path.open() as handle:
+            header = next(csv.reader(handle))
+        assert re.search(r"census_quota_monthly \(([^)]*)\)", copy).group(1).split(", ") == header, path.name
+    assert "from @raw.tariff_files/census/quota_monthly/ " in copy
+    assert ".raw.tariff_census_quota_monthly_csv'" in copy and "pattern = '.*[0-9]{4}-[0-9]{2}[.]csv'" in copy
+    assert not any(re.match(r"create or replace table \w+\.raw\.census_quota_monthly\b", s) for s in statements)
+
+
+def test_the_quota_models_read_the_raw_quota_table_on_snowflake(compiled):
+    staged = (compiled / "models" / "staging" / "stg_census_quota_monthly.sql").read_text()
+    assert re.search(r"from dummy\.raw\.census_quota_monthly\b", staged)
+    mart = (compiled / "models" / "marts" / "quota_fill_monthly.sql").read_text()
+    assert "quota_vehicles_monthly" in mart and "dateadd(" in mart
+
+
 def test_the_freight_models_read_the_raw_charges_table_on_snowflake(compiled):
     staged = (compiled / "models" / "staging" / "stg_census_charges.sql").read_text()
     assert re.search(r"from dummy\.raw\.census_charges\b", staged)

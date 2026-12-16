@@ -194,6 +194,66 @@
   "url": "https://www.census.gov/foreign-trade/data/IMDB.html",
   "year": 2025
  },
+ "census_quota_monthly": {
+  "files": [
+   "data/census/quota_monthly/2025-01.csv",
+   "data/census/quota_monthly/2025-02.csv",
+   "data/census/quota_monthly/2025-03.csv",
+   "data/census/quota_monthly/2025-04.csv",
+   "data/census/quota_monthly/2025-05.csv",
+   "data/census/quota_monthly/2025-06.csv",
+   "data/census/quota_monthly/2025-07.csv",
+   "data/census/quota_monthly/2025-08.csv",
+   "data/census/quota_monthly/2025-09.csv",
+   "data/census/quota_monthly/2025-10.csv",
+   "data/census/quota_monthly/2025-11.csv",
+   "data/census/quota_monthly/2025-12.csv",
+   "data/census/quota_monthly/2026-01.csv",
+   "data/census/quota_monthly/2026-02.csv",
+   "data/census/quota_monthly/2026-03.csv",
+   "data/census/quota_monthly/2026-04.csv",
+   "data/census/quota_monthly/2026-05.csv",
+   "data/census/quota_monthly/2026-06.csv",
+   "data/census/quota_monthly/2026-07.csv",
+   "data/census/quota_monthly/2026-08.csv",
+   "data/census/quota_monthly/2026-09.csv",
+   "data/census/quota_monthly/2026-10.csv"
+  ],
+  "layout": "https://www.census.gov/foreign-trade/reference/products/layouts/imdb.html",
+  "licence": "US government work",
+  "monthly_files": [
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2501.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2502.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2503.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2504.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2505.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2506.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2507.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2508.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2509.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2510.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2511.ZIP",
+   "https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2512.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2601.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2602.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2603.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2604.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2605.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2606.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2607.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2608.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2609.ZIP",
+   "https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2610.ZIP"
+  ],
+  "months": "2025-01 to 2026-10",
+  "quotas": [
+   "9903.94.31"
+  ],
+  "records": 381,
+  "retrieved": "2026-12-16",
+  "source": "US Census Bureau, U.S. Imports of Merchandise (IMDB), imports for consumption by month and 10-digit HTS number with the number of vehicles, of the partner and subheadings each tariff-rate quota of data/hts/quotas.csv names",
+  "url": "https://www.census.gov/foreign-trade/data/IMDB.html"
+ },
  "census_totals": {
   "files": [
    "data/census/country_totals.csv"

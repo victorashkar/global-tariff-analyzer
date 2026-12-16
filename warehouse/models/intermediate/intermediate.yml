@@ -192,8 +192,9 @@ models:
                 values: ['both add', 'paired only', 'other only', 'one of the two', 'cap, then add', 'not settled']
   - name: int_list_quotas
     description: >
-      Each tariff-rate quota of a list with the share of the partner's goods of it that fits within it: the quota's
-      yearly limit over the vehicles Census counts in 2025 (note 33(i): 100,000 of the UK's 111,723 cars), at most 1.
+      Each tariff-rate quota of a list with the share of the partner's goods of it that fits within it: the dollars
+      of 2025's cars that fit when the quota is filled month by month under the 2026 rule (100,000 a year, 25,000 a
+      quarter; quota_fill_monthly, basis 'standing') over the dollars of the year's 111,723 UK cars, at most 1.
     columns:
       - name: quota_heading
         data_tests: [unique, not_null]

@@ -128,6 +128,7 @@ def test_the_schemas_are_the_dbt_layers():
                                                                   "TARIFF_CENSUS_HTS10_CSV",
                                                                   "TARIFF_CENSUS_MONTHLY_HTS10_CSV",
                                                                   "TARIFF_CENSUS_CHARGES_CSV",
+                                                                  "TARIFF_CENSUS_QUOTA_MONTHLY_CSV",
                                                                   "TARIFF_COMTRADE_TOTALS_CSV",
                                                                   "TARIFF_WTO_NOTICE_LINES_CSV"}
 
@@ -489,6 +490,42 @@ def test_loader_only_adds_to_the_census_charges_table_and_transformer_only_reads
     usage = granted["file_format_usage"]["for_each"]
     assert usage["loader_charges"] == ["${snowflake_account_role.loader.name}", "${local.census_charges_format}"]
     assert not any("charges" in key for key in usage if key.startswith("transformer"))
+
+
+def test_the_census_quota_monthly_table_has_the_columns_of_the_files_in_their_order():
+    """RAW.CENSUS_QUOTA_MONTHLY takes each data/census/quota_monthly/YYYY-MM.csv by position, as the macro names its
+    columns, in its own file format."""
+    import csv
+    table = resources("snowflake_table")["census_quota_monthly"]
+    assert resolve(table["name"]) == "CENSUS_QUOTA_MONTHLY"
+    assert table["schema"] == '${snowflake_schema.layer["RAW"].name}'
+    columns = [c["name"].lower() for c in table["column"]]
+    files = sorted((ROOT / "data" / "census" / "quota_monthly").glob("*.csv"))
+    assert len(files) == 22
+    for path in files:
+        with path.open() as handle:
+            assert next(csv.reader(handle)) == columns, path.name
+    macro = (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+    listed = re.search(r"macro snowflake_census_quota_monthly_columns\(\) %}\s*{{ return\(\[(.*?)\]\) }}", macro,
+                       re.S).group(1)
+    assert re.findall(r"'(\w+)'", listed) == columns
+    assert all(c["nullable"] is False for c in table["column"])
+    found = resources("snowflake_file_format")["census_quota_monthly_csv"]
+    assert resolve(found["name"]) == "TARIFF_CENSUS_QUOTA_MONTHLY_CSV" and found["skip_header"] == 1
+    assert found["error_on_column_count_mismatch"] is True
+
+
+def test_loader_only_adds_to_the_census_quota_monthly_table_and_transformer_only_reads_it():
+    granted = resources("snowflake_grant_privileges_to_account_role")
+    transformer, loader = granted["transformer_census_quota_monthly"], granted["loader_census_quota_monthly"]
+    assert role_of(transformer["account_role_name"]) == "TRANSFORMER" and transformer["privileges"] == ["SELECT"]
+    assert role_of(loader["account_role_name"]) == "LOADER" and set(loader["privileges"]) == {"INSERT", "SELECT"}
+    for grant in (transformer, loader):
+        target = grant["on_schema_object"][0]
+        assert resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."CENSUS_QUOTA_MONTHLY"'
+    usage = granted["file_format_usage"]["for_each"]
+    assert usage["loader_quota_mon"] == ["${snowflake_account_role.loader.name}",
+                                         "${local.census_quota_monthly_format}"]
 
 
 def test_the_comtrade_totals_table_has_the_columns_of_the_file_in_their_order():

@@ -234,6 +234,47 @@ run "census_monthly_hts10" {
   }
 }
 
+# The table the monthly counts of the UK's cars under the quota of 9903.94.31 land in, its own file format and the
+# grants on it: LOADER may only add rows, TRANSFORMER (stg_census_quota_monthly) may only read them.
+run "census_quota_monthly" {
+  command = plan
+
+  assert {
+    condition     = snowflake_table.census_quota_monthly.name == "CENSUS_QUOTA_MONTHLY" && snowflake_table.census_quota_monthly.schema == "RAW"
+    error_message = "The monthly quota files land in RAW.CENSUS_QUOTA_MONTHLY."
+  }
+
+  assert {
+    condition     = join(",", [for c in snowflake_table.census_quota_monthly.column : c.name]) == "HEADING,PARTNER,YEAR,MONTH,HTS10,UNIT1,VEHICLES,VALUE_USD"
+    error_message = "The columns are those of data/census/quota_monthly/*.csv, in its order (COPY INTO loads by position)."
+  }
+
+  assert {
+    condition     = alltrue([for c in snowflake_table.census_quota_monthly.column : !c.nullable]) && snowflake_table.census_quota_monthly.column[4].type == "VARCHAR(10)"
+    error_message = "No column may be null, and the 10-digit number is text so that its leading zero stays."
+  }
+
+  assert {
+    condition     = snowflake_file_format.census_quota_monthly_csv.name == "TARIFF_CENSUS_QUOTA_MONTHLY_CSV" && snowflake_file_format.census_quota_monthly_csv.skip_header == 1 && snowflake_file_format.census_quota_monthly_csv.error_on_column_count_mismatch == true
+    error_message = "The file skips its header and a line of another layout stops the load."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.loader_census_quota_monthly.account_role_name == "LOADER" && toset(snowflake_grant_privileges_to_account_role.loader_census_quota_monthly.privileges) == toset(["INSERT", "SELECT"])
+    error_message = "LOADER adds rows to the monthly quota table and nothing more."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_census_quota_monthly.account_role_name == "TRANSFORMER" && toset(snowflake_grant_privileges_to_account_role.transformer_census_quota_monthly.privileges) == toset(["SELECT"])
+    error_message = "TRANSFORMER only reads the monthly quota table."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.file_format_usage["loader_quota_mon"].account_role_name == "LOADER" && !contains(keys(snowflake_grant_privileges_to_account_role.file_format_usage), "transformer_quota_mon")
+    error_message = "Only LOADER uses the monthly quota files' format."
+  }
+}
+
 # The table Census's import charges by country and 10-digit line land in, its own file format and the grants on it:
 # LOADER may only add rows, TRANSFORMER (stg_census_charges) may only read them.
 run "census_charges" {

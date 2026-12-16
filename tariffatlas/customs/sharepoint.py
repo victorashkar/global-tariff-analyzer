@@ -7,6 +7,10 @@ out again on today's stored data and marks the files whose duty would change, or
 conditions (the 'Drawback rule' column) are no longer those in data/programs.json. The 'Deposit rate' column says
 which rate each AD/CVD deposit was worked out on; where that was the all-others (or country-wide) rate and the
 order now gives the chosen company a rate of its own that differs, the review writes the flag in that column.
+The 'Quota period' column records the tariff-rate quota period of a kept version entered under one (the UK's cars of
+9903.94.31: '9903.94.31 2026 Q4 (October to December): not known on 2026-11-20, 7.5 points'); where a later
+monthly Census file shows the quarter's room ran out before the entry date, the review flags the version and
+rewrites the column with the day it ran out.
 
 Nothing here runs unless the four settings below are all set in the environment: the app signs in as an Entra ID
 app registration with a certificate (client credentials), never as a person, and no secret is ever written to a
@@ -55,6 +59,7 @@ COLUMNS = (
     ("DepositCompany", "Exporter and producer", "Text"),
     ("DrawbackRule", "Drawback rule", "Note"),
     ("DepositRate", "Deposit rate", "Note"),
+    ("QuotaPeriod", "Quota period", "Text"),
 )
 TEXT_LIMIT = 255            # a SharePoint Text column holds at most 255 characters
 CHOICES = {"Document": tuple(DOCUMENTS.values()), "ChangedSinceKept": (NOT_CHANGED, CHANGED)}
@@ -193,9 +198,13 @@ class KeptVersion:
     def id(self):
         return versions.kept_id(self.query, self.kept_on)
 
-    def assess(self, store):
-        """The Assessment of the kept inputs on today's stored data; ReadingError when they no longer read."""
-        return batch.assess_text(store, versions.kept_fields(self.query))
+    def assess(self, store, entered=None):
+        """The Assessment of the kept inputs on today's stored data; ReadingError when they no longer read. entered:
+        the library's entry date, used for a quota where the kept inputs give none."""
+        fields = versions.kept_fields(self.query)
+        if entered is not None and not fields["entered"]:
+            fields["entered"] = entered.isoformat()
+        return batch.assess_text(store, fields)
 
     def claim(self):
         """The drawback.Claim the kept link holds (share exported, kind, conditions ticked), or None."""
@@ -215,7 +224,33 @@ def column_values(version, result, entry_date, document):
             "KeptVersionId": version.id, "KeptLink": version.query, "Document": document,
             "ChangedSinceKept": NOT_CHANGED, "ChangeNote": "", "DepositCompany": deposit_company(result),
             "DrawbackRule": drawback.rule_summary(result, store_programs(result)),
-            "DepositRate": deposit_rates_used(result)}
+            "DepositRate": deposit_rates_used(result), "QuotaPeriod": quota_period(result.quota)}
+
+
+# A value of the 'Quota period' column, as published.
+KEPT_QUOTA = re.compile(r"^(\d{4}\.\d{2}\.\d{2}) (\d{4}) Q(\d) \([^)]*\): (before|within|beyond|not known) on "
+                        r"(\d{4}-\d{2}-\d{2}), ([\d.]+) points")
+
+
+def quota_period(status):
+    """'9903.94.31 2026 Q3 (July to September): within on 2026-08-14, 7.5 points': the quota period of a kept
+    version, what the entry date found in it and the points charged; '' when no quota applies."""
+    if status is None:
+        return ""
+    return "%s %s: %s on %s, %g points" % (status.heading, status.period, status.state, status.entered, status.points)
+
+
+def quota_flag(kept, status):
+    """The 'Quota period' column after a review: where the kept version was charged the quota's points (within the
+    room, or in a month not yet published) and today's months show the quarter's room ran out on or before the entry
+    date, the kept value with the day it ran out and the points now. None when nothing is flagged, or the column was
+    never written."""
+    found = KEPT_QUOTA.match(kept or "")
+    if not found or status is None or found.group(4) not in ("within", "not known") or status.state != "beyond":
+        return None
+    return "%s; the room of %s ran out on about %s (during %s), before this entry: now %g points (heading %s)" % (
+        kept.split("; the room")[0], status.period, status.fill_date, status.filled_month, status.points,
+        status.list_heading)
 
 
 def store_programs(result):
@@ -308,6 +343,8 @@ class Review:
     today_drawback: str = None
     deposit: str = None                             # the 'Deposit rate' column with the review's flag; None when
                                                     # no deposit was worked out on an all-others rate now replaced
+    quota: str = None                               # the 'Quota period' column with the review's flag; None when
+                                                    # the entry did not come after its quarter's room ran out
 
     @property
     def drawback_changed(self):
@@ -317,7 +354,7 @@ class Review:
     @property
     def changed(self):
         moved = self.today_total is not None and abs(self.today_total - self.kept_total) >= 0.005
-        return bool(self.problem or self.changes or moved or self.drawback_changed or self.deposit)
+        return bool(self.problem or self.changes or moved or self.drawback_changed or self.deposit or self.quota)
 
     @property
     def note(self):
@@ -336,6 +373,8 @@ class Review:
                                                                      self.today_drawback or "none"))
         if self.deposit:
             parts.append("A company rate now replaces the all-others rate of a deposit (see Deposit rate).")
+        if self.quota:
+            parts.append("Entered after the quota's room ran out (see Quota period).")
         return " ".join(parts)
 
 
@@ -401,7 +440,7 @@ class Library:
     def publish(self, store, version, entry_date):
         """[(name, driveItem)] of the workbook and the brief of a kept version, each with the library's columns
         set. Raises ReadingError when the kept inputs cannot be assessed."""
-        result = version.assess(store)
+        result = version.assess(store, entry_date)
         code = result.entry.schedule.code if result.entry.schedule else ""
         orders = store.orders_for(code, result.entry.origin)
         claim = version.claim()
@@ -441,8 +480,9 @@ class Library:
                                                     kept_on, float(values.get("TotalDuty") or 0),
                                                     kept_drawback=values.get("DrawbackRule"))
                 version = KeptVersion(values.get("KeptLink", ""), kept_on)
+                entered = values.get("EntryDate")
                 try:
-                    result = version.assess(store)
+                    result = version.assess(store, datetime.date.fromisoformat(entered[:10]) if entered else None)
                 except ReadingError as exc:
                     review.problem = "The kept inputs cannot be assessed any more: %s" % " ".join(exc.problems)
                 else:
@@ -450,10 +490,12 @@ class Library:
                     review.changes = versions.schedule_changes(store.history, kept_on, result)
                     review.today_drawback = drawback.rule_summary(result, store.programs)
                     review.deposit = deposit_flag(values.get("DepositRate"), result)
+                    review.quota = quota_flag(values.get("QuotaPeriod"), result.quota)
             found[version_id].items.append({"id": item["id"], "name": values.get("FileLeafRef", ""),
                                             "url": item.get("webUrl", ""), "flag": values.get("ChangedSinceKept"),
                                             "note": values.get("ChangeNote") or "",
-                                            "deposit": values.get("DepositRate")})
+                                            "deposit": values.get("DepositRate"),
+                                            "quota": values.get("QuotaPeriod")})
         reviews = sorted(found.values(), key=lambda r: (not r.changed, r.kept_on, r.version_id))
         if write:
             for review in reviews:
@@ -464,6 +506,8 @@ class Library:
                         values.update(ChangedSinceKept=flag, ChangeNote=review.note)
                     if review.deposit is not None and item["deposit"] != review.deposit:
                         values["DepositRate"] = review.deposit
+                    if review.quota is not None and item["quota"] != review.quota:
+                        values["QuotaPeriod"] = review.quota[:TEXT_LIMIT]
                     if values:
                         self.call("PATCH", "/drives/%s/items/%s/listItem/fields" % (self.drive(), item["id"]), values)
         return reviews

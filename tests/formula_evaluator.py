@@ -3,10 +3,11 @@ without Excel or LibreOffice.
 
 It reads cells, ranges (A1:B9, whole columns A:A, on another sheet as 'Chapter 99'!A:A), defined names (of a cell
 or of a range),
-numbers, text, the operators + - * / & = <> < > <= >= and unary minus, and the functions SUM, SUMIF, COUNTIF
-(an exact criterion), MIN, MAX, ROUND, INT, IF, AND, OR, NOT, ISNUMBER, LEFT, LEN, and INDEX with an exact MATCH. ROUND rounds halves away from zero,
-as Excel does. Anything else raises, so a formula the evaluator does not know cannot pass by accident.
+numbers, text, dates (as Excel's serial numbers, days since 1899-12-30), the operators + - * / & = <> < > <= >= and
+unary minus, and the functions SUM, SUMIF, COUNTIF (an exact criterion), MIN, MAX, ROUND, INT, IF, AND, OR, NOT,
+ISNUMBER, LEFT, LEN, YEAR, MONTH, and INDEX with an exact MATCH. ROUND rounds halves away from zero, as Excel does. Anything else raises, so a formula the evaluator does not know cannot pass by accident.
 """
+import datetime
 import math
 import re
 from decimal import ROUND_HALF_UP, Decimal
@@ -48,7 +49,20 @@ def excel_round(value, digits):
     return float(exact.quantize(Decimal(1).scaleb(-int(digits)), rounding=ROUND_HALF_UP))
 
 
+EPOCH = datetime.date(1899, 12, 30)
+
+
+def serial(value):
+    """A date or datetime as Excel's serial number (whole days since 1899-12-30); anything else unchanged."""
+    if isinstance(value, datetime.datetime):
+        value = value.date()
+    if isinstance(value, datetime.date):
+        return float((value - EPOCH).days)
+    return value
+
+
 def number(value):
+    value = serial(value)
     if value is None or value == "":
         return 0.0
     if isinstance(value, bool):
@@ -275,6 +289,9 @@ class Evaluator:
             return text(scalar(args[0]))[:int(number(scalar(args[1]))) if len(args) > 1 else 1]
         if name == "LEN":
             return float(len(text(scalar(args[0]))))
+        if name in ("YEAR", "MONTH"):
+            day = EPOCH + datetime.timedelta(days=int(number(scalar(args[0]))))
+            return float(day.year if name == "YEAR" else day.month)
         if name == "MATCH":
             wanted, where, how = scalar(args[0]), args[1], number(scalar(args[2]))
             if how != 0:
@@ -323,6 +340,7 @@ def text(value):
 
 
 def compare(op, left, right):
+    left, right = serial(left), serial(right)
     left = "" if left is None and isinstance(right, str) else left
     right = "" if right is None and isinstance(left, str) else right
     if isinstance(left, str) and isinstance(right, str):

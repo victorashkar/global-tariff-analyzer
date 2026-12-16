@@ -35,8 +35,8 @@ its tests and its part of HOW_IT_WORKS.md.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
-- The UK's car quota by date of entry: the first 100,000 vehicles of a year at 7.5% and its 25,000 a quarter, which
-  needs entries by date; today a year's share within it (Census's 2025 count) is applied to the 2023 trade.
+- The UK's car quota by entry date within a month, should CBP publish its fill by day; today the day a quarter's
+  room ran out is estimated by spreading a month's cars evenly over its days.
 - Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025. USMCA claims by 10-digit
   number outside chapters 44, 87 and 94, for the lists of 8- and 10-digit lines elsewhere (steel and aluminum
   derivatives, truck parts), where the claims are still split evenly over a code's subheadings.
@@ -49,6 +49,17 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+The UK's car quota by date of entry (16 December 2026): Census's monthly UK imports of the quota's 12 subheadings by
+10-digit line, January 2025 to October 2026 (`data/census/quota_monthly/`, 381 rows, each month its file's year to
+date less the month before's), the incremental dbt model `quota_vehicles_monthly` and the mart `quota_fill_monthly`,
+which fills 25,000 a quarter with the first and second quarters' unused room carried into the third and fourth, as
+entered from 30 June 2025 (no quarter filled through October 2026) and under the standing rule over 2025 (the first
+quarter fills about 24 February; 89,976 of 111,723 cars fit). The yearly share within the quota now comes from that
+fill. The shipment page, the workbook's Quota sheet and formula, the brief's quota slide and the SharePoint
+library's *Quota period* column (which the `changed` review flags for a version entered after the room ran out)
+take an entry date. The Snowflake RAW table and its COPY INTO were written for CI's compile and `terraform test`, never run
+against Snowflake; the SharePoint column was never provisioned on a tenant.
+
 Freight by code from Census's charges by 10-digit line (15 December 2026): general imports, charges and CIF by
 country and 10-digit line from the December IMDB files of 2023 and 2025 (688,078 lines, which add up to Census's
 country totals to the dollar for all 436 country-years), the dbt mart and PySpark job `freight_by_code` (a sixth task

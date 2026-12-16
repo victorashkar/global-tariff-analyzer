@@ -2,7 +2,9 @@
 hand-made refreshes of the warehouse tests: with no IMF figure and no codes the mart is built empty. Also a
 monthly Census file by 10-digit number with its header only (the source census_monthly_hts10 reads a folder of
 them): with no line, every month is read by 6-digit code (int_usmca_claims_parts). Census's charges by 10-digit
-line with their header only: with no codes the mart freight_by_code is built empty. And the three files of the WTO
+line with their header only: with no codes the mart freight_by_code is built empty. A monthly file of the UK's
+car quota with its header only: with no month the marts quota_vehicles_monthly and quota_fill_monthly are built
+empty. And the three files of the WTO
 notices against US goods with their headers only: with no notice the mart partner_measures_on_us is built empty."""
 
 from tariffatlas import wto_refresh
@@ -34,6 +36,10 @@ def write_empty(folder):
     if not any(hts10.glob("*.csv")):
         (hts10 / "2025-04.csv").write_text(
             "year,month,partner,hts10,program,rate_provision,kind,value_usd,dutiable_usd,duty_usd\n")
+    quota = folder / "census" / census.QUOTA_MONTHLY_FOLDER
+    quota.mkdir(parents=True, exist_ok=True)
+    if not any(quota.glob("*.csv")):
+        (quota / "2025-01.csv").write_text(",".join(census.QUOTA_MONTHLY_FIELDNAMES) + "\n")
     notices = folder / "wto"
     notices.mkdir(parents=True, exist_ok=True)
     for name, fields in (("notices.csv", wto.NOTICE_FIELDS), ("notice_lines.csv", wto_refresh.LINE_FIELDS),

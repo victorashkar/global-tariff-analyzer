@@ -326,6 +326,7 @@ def write_refresh(folder):
     manifest["census_hts10"] = {"files": [], "retrieved": "2026-12-13"}
     manifest["wto_notifications"] = {"files": [], "retrieved": "2026-12-13"}
     manifest["us_exports"] = {"files": [], "retrieved": "2026-12-13"}
+    manifest["census_quota_monthly"] = {"files": [], "retrieved": "2026-12-13"}
     (folder / "manifest.json").write_text(json.dumps(manifest))
     return folder
 
