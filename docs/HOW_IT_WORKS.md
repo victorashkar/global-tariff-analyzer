@@ -3722,19 +3722,50 @@ country CSV carries the same columns (`paired_headings`, `uncertified_share`, `u
 **The UK's cars and their quota.** Note 33(i) gives the UK's passenger vehicles a tariff-rate quota: under heading
 9903.94.31 they pay 7.5% on top instead of the car list's 25%, but only up to 100,000 vehicles a year (65,205 in
 2025), and "Articles entered in excess of this quantity are subject to all applicable tariffs". A quota is a cheap
-rate for the first so many units. The trade data has dollars by code, not vehicles, so Census's file of 2025 imports
-with quantities counts them: 111,723 UK vehicles under the quota's twelve subheadings (32 lines, every one in number of
-vehicles). 100,000 of 111,723 fit, so 100,000 / 111,723 = 89.5% of the cars' dollars pay 7.5:
+rate for the first so many units. The note also caps each quarter: no more than 25,000 vehicles in January to March,
+April to June, July to September or October to December, "except to the extent of any unused quantity carried
+forward from a prior quarter", and Customs carries the first quarter's unused vehicles to the third and the second's
+to the fourth. So the quota fills in order of entry: once a quarter's 25,000 are in, every later car of that quarter
+pays 25, even if the year as a whole stays under 100,000.
+
+The trade data has dollars by code, not vehicles, so Census's monthly import files count them: each month's file
+gives the year to date of every 10-digit line, and a month is its file less the one before
+(`data/census/quota_monthly_hts10.csv`: 213 lines over the 12 months of 2025, adding up line by line to December's
+111,723 vehicles and $7,211,473,115). The dbt mart `quota_fill_monthly` fills the quota month by month with the
+limits the note sets from 2026, 25,000 a quarter and 100,000 a year, taking 2025's months as the year to come:
+
+| 2025 | UK cars | Room in the quarter | Within | Beyond | Dollars | Within | Beyond |
+|---|---|---|---|---|---|---|---|
+| Jan to Mar | 46,747 | 25,000 | 25,000 | 21,747 | $2,837,977,306 | $1,522,198,875.12 | $1,315,778,430.88 |
+| Apr to Jun | 24,515 | 25,000 | 24,515 | 0 | $1,395,831,743 | $1,395,831,743 | $0 |
+| Jul to Sep | 22,570 | 25,000 + 0 from Jan to Mar | 22,570 | 0 | $1,541,577,224 | $1,541,577,224 | $0 |
+| Oct to Dec | 17,891 | 25,000 + 485 from Apr to Jun | 17,891 | 0 | $1,436,086,842 | $1,436,086,842 | $0 |
+| year | 111,723 | 100,000 | 89,976 | 21,747 | $7,211,473,115 | $5,895,694,684.12 | $1,315,778,430.88 |
+
+Inside the first quarter the months fill in order: January's 11,254 cars all fit; February's first 13,746 fit and its
+other 2,846 do not; March's 18,901 are all beyond. Census does not say in what order a month's cars came in, so a
+month's cars within are valued at that month's own average: 2,846 x $912,551,097 / 16,592 = $156,528,472.88 of
+February beyond, plus all of March's $1,159,249,958. The first quarter used its whole 25,000, so it carries nothing to
+the third; the second left 485 unused, which the fourth may take, but the fourth had only 17,891 cars.
+
+So $5,895,694,684.12 / $7,211,473,115 = 81.75% of the cars' dollars pay 7.5, not the 100,000 / 111,723 = 89.5% of a
+yearly share that spreads the year's limit over every car alike. The yearly share put 100,000 cars within; the
+quarters put 89,976. It is lower again in dollars than in cars (89,976 / 111,723 = 80.5%) the other way round: the
+cars beyond were dearer than the average in March and cheaper in February. The country page takes that 81.75% of the
+dollars of the twelve subheadings in the 2023 trade by code:
 
 | UK transport equipment on the car list | Dollars | Points | Duty |
 |---|---|---|---|
-| cars within the quota | $6,573,183,504 x 100,000 / 111,723 = $5,883,464,912.33 | 7.5 | $441,259,868.42 |
-| cars beyond it, and 8704's light trucks | $6,574,280,137 - $5,883,464,912.33 = $690,815,224.67 | 25 | $172,703,806.17 |
-| total | | | $613,963,674.59 |
+| cars within the quota | $6,573,183,504 x 5,895,694,684.12 / 7,211,473,115 = $5,373,865,009.86 | 7.5 | $403,039,875.74 |
+| cars beyond it, and 8704's light trucks | $6,574,280,137 - $5,373,865,009.86 = $1,200,415,127.14 | 25 | $300,103,781.79 |
+| total | | | $703,143,657.52 |
 
-against $1,643,570,034.25 if all paid 25. The share is a year's average: in reality the first 100,000 cars of the
-year pay 7.5 and the rest 25 (with at most 25,000 a quarter), and the 2025 count stands in for the 2023 trade. The
-country page shows "Within and beyond the tariff-rate quota" beside the list.
+against $613,963,674.59 with the yearly share and $1,643,570,034.25 if all paid 25. The 2025 months stand in for the
+2023 trade, and in 2025 itself the heading began on June 30 with a first-year limit of 65,205; the fill shows what the
+limits that run from 2026 do to a year shaped like 2025, in which the cars came early. The country page shows "Within
+and beyond the tariff-rate quota" beside the list, and the fill by month is the Tableau fact `quota_fill` and the Power
+BI table `tableau_quota_fill`, whose measures give the cars within, the share within and the duty for the months in
+view (tests/test_quota_fill.py works three made-up quarters of 30,000, 20,000 and 40,000 cars by hand, line by line).
 
 **Paired with another list.** A certified drone part can also be a car part. The marts pair a list on a stated
 condition only where a proclamation settles what a good on both pays, and Proclamation 11055 does for the drones and

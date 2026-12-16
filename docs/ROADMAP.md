@@ -35,8 +35,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
-- The UK's car quota by date of entry: the first 100,000 vehicles of a year at 7.5% and its 25,000 a quarter, which
-  needs entries by date; today a year's share within it (Census's 2025 count) is applied to the 2023 trade.
+- The UK's car quota on its own year: Census's 2026 months, where the 100,000 and 25,000 limits are in force, in place
+  of 2025's months standing in for them, and the order of entry within a month (entries by date, which Census does
+  not publish), now valued at the month's average.
 - Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025. The covered shares of note
   52's lists by 10-digit line in the 13 chapters the claims are now read in, so that the trade the condition applies
   to and the claims on it are measured the same way there (the covered share still splits each code evenly).
@@ -49,6 +50,16 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+The UK's car quota filled by quarter from Census's monthly counts (16 December 2026): the UK's 2025 imports of the
+quota's lines month by month (`data/census/quota_monthly_hts10.csv`, 213 lines adding up to December's 111,723 cars
+and $7,211,473,115), the dbt mart `quota_fill_monthly` filling note 33(i)'s quota in order of entry, 25,000 a quarter
+with the first quarter's unused vehicles carried to the third and the second's to the fourth, and 100,000 a year, and
+`int_list_quotas` taking the share of dollars within from it in place of the year's 100,000 / 111,723. The first
+quarter's 46,747 cars take 25,000, so 89,976 cars are within and 21,747 beyond; 81.75% of the dollars pay 7.5, not
+89.51%, and the UK's transport equipment on the car list pays $703,143,657.52, not $613,963,674.59. A dbt test holds
+every quarter to 25,000 plus what is carried into it and every year to 100,000; three made-up quarters are worked by
+hand in tests. A Snowflake RAW table from Terraform with LOADER's and TRANSFORMER's grants, an Airflow task in
+`refresh_trade`, a Tableau fact and a Power BI table with four measures.
 USMCA claims by 10-digit line for the steel and aluminum derivatives and the truck parts (16 December 2026): the
 monthly Census files by 10-digit number cover the 13 chapters where note 16(c), note 38(b), (c), (i) and the car and
 wood lists name lines of 8 and 10 digits (289,099 rows in 19 files, up from 47,021 in chapters 44, 87 and 94), each
