@@ -10,11 +10,21 @@
 --     simple_average    = average rate of the ad valorem subheadings with trade (each counts once)
 --     weighted_average  = sum(trade x rate) / sum(trade) over the same subheadings
 --
--- The trade is Comtrade's, at CIF. Scaling one partner's trade to FOB would not move either average, but it moves
--- the AVEs of unit_values.sql, so each row also gives fob_to_cif, the partner's FOB / CIF over all goods that the
--- AVEs are scaled by (valuation_basis; NULL when no total is stored), as tariffatlas/spark/ordinary_rates.py does.
+-- The trade is Comtrade's, at CIF, and the averages stay on it. The AVEs of unit_values.sql are scaled to FOB code by
+-- code (freight_by_code.sql: each code's own FOB / CIF from Census's charges, else the partner's), so each row also
+-- gives fob_to_cif, the group's codes at FOB over the same at CIF,
+--
+--     fob_to_cif = sum(trade x the code's fob_to_cif) / sum(trade)    over the group's codes with a ratio
+--
+-- (NULL when no code has one), as tariffatlas/spark/ordinary_rates.py does.
 WITH traded AS (
-    SELECT hs6, value_usd FROM code_trade WHERE partner = :partner AND year = :year AND value_usd > 0
+    SELECT t.hs6, t.value_usd,
+           coalesce(CASE WHEN c.customs_usd > 0 AND c.cif_usd > 0 THEN CAST(c.customs_usd AS REAL) / c.cif_usd END,
+                    v.fob_to_cif) AS fob_to_cif
+    FROM code_trade AS t
+    LEFT JOIN census_charge AS c ON c.partner = t.partner AND c.year = t.year AND c.hs6 = t.hs6
+    LEFT JOIN valuation_basis AS v ON v.partner = t.partner AND v.year = t.year
+    WHERE t.partner = :partner AND t.year = :year AND t.value_usd > 0
 ),
 -- Each 8-digit subheading has one line that prints its rate: the 8-digit line, or a 10-digit line when the
 -- schedule has no 8-digit line above it (0101.30.00.00 Asses).
@@ -33,10 +43,10 @@ rated AS (
     FROM subheading
 ),
 line AS (
-    SELECT t.hs6, t.value_usd / r.subheadings AS value_usd, r.ad_valorem, 1 AS matched
+    SELECT t.hs6, t.value_usd / r.subheadings AS value_usd, r.ad_valorem, 1 AS matched, t.fob_to_cif
     FROM rated AS r JOIN traded AS t ON t.hs6 = r.hs6
     UNION ALL
-    SELECT hs6, value_usd, NULL, 0 FROM traded WHERE hs6 NOT IN (SELECT hs6 FROM rated)
+    SELECT hs6, value_usd, NULL, 0, fob_to_cif FROM traded WHERE hs6 NOT IN (SELECT hs6 FROM rated)
 )
 SELECT g.product_group,
        sum(l.value_usd)                                                              AS imports_usd,
@@ -48,7 +58,8 @@ SELECT g.product_group,
        avg(l.ad_valorem)                                                             AS simple_average,
        sum(l.value_usd * l.ad_valorem)
            / sum(CASE WHEN l.ad_valorem IS NOT NULL THEN l.value_usd END)            AS weighted_average,
-       (SELECT fob_to_cif FROM valuation_basis WHERE partner = :partner AND year = :year) AS fob_to_cif
+       sum(l.value_usd * l.fob_to_cif)
+           / sum(CASE WHEN l.fob_to_cif IS NOT NULL THEN l.value_usd END)            AS fob_to_cif
 FROM line AS l
 JOIN wits_group AS g ON substr(l.hs6, 1, 2) BETWEEN g.first_chapter AND g.last_chapter
 GROUP BY g.product_group

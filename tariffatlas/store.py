@@ -58,6 +58,26 @@ class Table:
         return any(r[f] is not None for r in self.rows.values() for f in RATE_FIELDS)
 
 
+def census_charges(path, years):
+    """[(partner, year, hs6, customs_usd, cif_usd)] of data/census/charges_hts10.csv (Census's 10-digit lines) added
+    up by 6-digit code, for `years` only (those of the trade by code); [] without the file."""
+    if not path.exists():
+        return []
+    wanted, sums = {str(y) for y in years}, {}
+    with path.open(newline="", encoding="utf-8") as handle:
+        reader = csv.reader(handle)
+        header = next(reader)
+        at = {name: header.index(name) for name in ("partner", "year", "hts10", "customs_usd", "cif_usd")}
+        for row in reader:
+            if row[at["year"]] not in wanted:
+                continue
+            key = (row[at["partner"]], int(row[at["year"]]), row[at["hts10"]][:6])
+            found = sums.setdefault(key, [0, 0])
+            found[0] += int(row[at["customs_usd"]])
+            found[1] += int(row[at["cif_usd"]])
+    return [key + tuple(values) for key, values in sorted(sums.items())]
+
+
 class Store:
     def __init__(self, data=DATA):
         self.data = data
@@ -114,7 +134,12 @@ class Store:
         rows = [dict(r, year=int(r["year"]), value_usd=float(r["value_usd"])) for r in _csv(trade)] if trade.exists() else []
         self.book.add_trade(rows)
         totals = data / "comtrade" / "totals.csv"
-        self.book.add_valuation_basis(_csv(totals) if totals.exists() else [])
+        totals = _csv(totals) if totals.exists() else []
+        self.book.add_valuation_basis(totals)
+        self.partner_fob = {r["partner"]: float(r["fob_usd"]) / float(r["cif_usd"]) for r in totals
+                            if float(r["cif_usd"]) > 0 and float(r["fob_usd"]) > 0}
+        self.book.add_census_charges(census_charges(data / "census" / "charges_hts10.csv",
+                                                    {r["year"] for r in rows}))
         lines = data / "census" / "imports_hts10_units.csv"
         self.book.add_census_lines(_csv(lines) if lines.exists() else [])
         self.covered = defaultdict(dict)
@@ -154,6 +179,7 @@ class Store:
                 unit_value_usd=_number(value.get("unit_value_usd")), unit=value.get("unit") or "",
                 ave_cif=_number(value.get("ave_cif")), unit_value_cif_usd=_number(value.get("unit_value_cif_usd")),
                 spread=value.get("spread") == "yes", reason=value.get("reason", "no unit value computed yet"),
+                fob_to_cif=_number(value.get("fob_to_cif")), freight_basis=value.get("freight_basis") or "",
                 ave_hts8=_number(value8.get("ave")), unit_value_hts8_usd=_number(value8.get("unit_value_usd")),
                 unit_hts8=value8.get("unit") or "", census_units=value8.get("census_units") or "",
                 reason_hts8=value8.get("reason", "no unit value by subheading computed yet")))
@@ -686,8 +712,8 @@ class Store:
         ordinary US rate (percent) on US imports from this partner, from its
         trade by code, as tariffatlas/spark/ordinary_rates.py, unit_values.py (AVEs from each 6-digit code's unit
         value) and unit_values_hts8.py (AVEs from each 8-digit subheading's unit value) wrote them to
-        data/comtrade/ordinary_rates.csv; {} when it has no row. fob_to_cif is the partner's FOB / CIF the AVEs by
-        code are scaled by (None: they stay at CIF). The first two averages are None in a group with no
+        data/comtrade/ordinary_rates.csv; {} when it has no row. fob_to_cif is the group's codes at FOB over the same
+        at CIF, each code scaled by its own ratio from Census's charges (None: the AVEs stay at CIF). The first two averages are None in a group with no
         ad valorem subheading; those with AVE, in a group with neither an ad valorem subheading nor an AVE."""
         return self.ordinary.get(iso3, {})
 

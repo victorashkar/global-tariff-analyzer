@@ -24,10 +24,15 @@ point per group:
     weighted average  = sum(trade x rate) / sum(trade), over the same subheadings
 
 Every Comtrade value is CIF (freight and insurance to the US port included); US duty is charged on the customs
-value, roughly FOB. The averages above do not change with the basis, since each partner's trade would be scaled by
-one ratio, but an AVE does: unit_values.py divides by unit values at FOB. This job writes the ratio it uses,
-fob_to_cif (the partner's FOB / CIF over all goods in comtrade/totals.csv, the dbt model int_valuation_basis), on
-every row; blank for a partner with no total, whose AVEs then stay at CIF.
+value, roughly FOB. The averages above are kept on Comtrade's CIF trade, but an AVE changes with the basis:
+unit_values.py divides by unit values at FOB, each code scaled by its own FOB / CIF from Census's import charges
+(comtrade/freight_by_code.csv, written by freight_by_code.py; the partner's ratio over all goods where Census has no
+line). This job writes on every row the group's ratio, fob_to_cif: the group's codes at FOB over the same at CIF,
+
+    fob_to_cif = sum(trade x the code's fob_to_cif) / sum(trade)    over the group's codes with a ratio
+
+which is the partner's FOB / CIF over all goods (comtrade/totals.csv, the dbt model int_valuation_basis) when
+freight_by_code.csv is missing; blank for a partner with neither, whose AVEs then stay at CIF.
 """
 import csv
 import sys
@@ -80,7 +85,7 @@ def subheading_trade(trade, lines, groups):
     return (split.join(F.broadcast(groups), (split.chapter >= groups.first_chapter)
                        & (split.chapter <= groups.last_chapter))
             .select("partner", "year", "product_group", "first_chapter", "sub8", "rate_text", "ad_valorem",
-                    "value_usd"))
+                    "value_usd", "hs6"))
 
 
 def basis_frame(spark, path):
@@ -95,13 +100,22 @@ def basis_frame(spark, path):
             .select("partner", "year", (F.col("fob_usd") / F.col("cif_usd")).alias("fob_to_cif")))
 
 
-def ordinary_rates(trade, lines, groups, basis=None):
+def ordinary_rates(trade, lines, groups, basis=None, freight=None):
     """(averages, non_ad_valorem) DataFrames: one row of FIELDS per partner and product group with trade, and one
     row of OTHER_FIELDS per subheading whose rate is not ad valorem, largest trade first within each group.
-    basis (partner, year, fob_to_cif; basis_frame) fills fob_to_cif; None leaves it blank."""
+    freight (partner, year, hs6, fob_to_cif; freight_by_code.read_frame) gives fob_to_cif as the group's codes at
+    FOB over the same at CIF; without it, basis (partner, year, fob_to_cif; basis_frame) fills in the partner's
+    ratio; with neither it is blank."""
     from pyspark.sql import functions as F
 
-    rows = subheading_trade(trade, lines, groups).cache()
+    rows = subheading_trade(trade, lines, groups)
+    if freight is not None:
+        rows = rows.join(freight.select("partner", "year", "hs6", F.col("fob_to_cif").alias("code_ratio")),
+                         ["partner", "year", "hs6"], "left")
+    else:
+        rows = rows.withColumn("code_ratio", F.lit(None).cast("double"))
+    rows = rows.cache()
+    has_ratio = F.col("code_ratio").isNotNull()
     ad = F.col("ad_valorem").isNotNull()
     other = F.col("sub8").isNotNull() & F.col("ad_valorem").isNull()
     averages = (rows.groupBy("partner", "year", "product_group", "first_chapter").agg(
@@ -114,6 +128,8 @@ def ordinary_rates(trade, lines, groups, basis=None):
         F.avg("ad_valorem").alias("simple_average"),
         (F.sum(F.col("value_usd") * F.col("ad_valorem")) / F.sum(F.when(ad, F.col("value_usd"))))
         .alias("weighted_average"),
+        (F.sum(F.col("value_usd") * F.col("code_ratio")) / F.sum(F.when(has_ratio, F.col("value_usd"))))
+        .alias("group_fob_to_cif"),
         *[F.lit(None).cast(kind).alias(name) for name, kind in (
             ("ave_usd", "double"), ("ave_lines", "int"), ("simple_average_with_ave", "double"),
             ("weighted_average_with_ave", "double"), ("ave_hts8_usd", "double"), ("ave_hts8_lines", "int"),
@@ -121,7 +137,9 @@ def ordinary_rates(trade, lines, groups, basis=None):
             ("covered_share_with_ave", "double"), ("covered_share_with_ave_hts8", "double"),
             ("scenario_basis", "string"))])
         .orderBy("partner", "first_chapter"))
-    if basis is None:
+    if freight is not None:
+        averages = averages.withColumn("fob_to_cif", F.col("group_fob_to_cif"))
+    elif basis is None:
         averages = averages.withColumn("fob_to_cif", F.lit(None).cast("double"))
     else:
         averages = averages.join(F.broadcast(basis), ["partner", "year"], "left")
@@ -135,12 +153,16 @@ def ordinary_rates(trade, lines, groups, basis=None):
 
 
 def inputs(spark, store, trade, base=DATA):
-    """(trade, lines, groups, basis) DataFrames; trade is the one covered_shares.inputs read from the partner files,
-    basis the FOB-to-CIF ratios of base/comtrade/totals.csv."""
+    """(trade, lines, groups, basis, freight) DataFrames; trade is the one covered_shares.inputs read from the
+    partner files, basis the FOB-to-CIF ratios of base/comtrade/totals.csv, freight each code's ratio from
+    base/comtrade/freight_by_code.csv (None when freight_by_code.py has not written it)."""
+    from . import freight_by_code
     lines = spark.createDataFrame(store.book.rate_lines(), "code string, general string")
     groups = spark.createDataFrame(store.book.wits_groups(),
                                    "first_chapter string, last_chapter string, product_group string")
-    return trade, lines, groups, basis_frame(spark, comtrade_folder(base) / "totals.csv")
+    folder = comtrade_folder(base)
+    return (trade, lines, groups, basis_frame(spark, folder / "totals.csv"),
+            freight_by_code.read_frame(spark, folder / "freight_by_code.csv"))
 
 
 def _number(value, pattern):

@@ -93,6 +93,38 @@ def test_each_row_gives_the_ratio_the_aves_are_scaled_by():
     assert [r[:-1] for r in found] == AAA and [r[-1] for r in found] == [0.8, 0.8]
 
 
+# Each code's own ratio, by hand. Census's lines of AAA in 2023: 0709.99 $600 of customs value on $1,000 CIF (0.6,
+# heavy, cheap vegetables), 0805.10 none, 8504.40 $1,960 on $2,000 (0.98, dear transformers). AAA's totals give 0.8,
+# which 0805.10 takes. Vegetable: (1,000 x 0.6 + 3,000 x 0.8) / 4,000 = 3,000 / 4,000 = 0.75; Mach and Elec: 0.98.
+# The averages themselves stay on the CIF trade.
+AAA_CHARGES = [("AAA", 2023, "070999", 600, 1000), ("AAA", 2023, "850440", 1960, 2000)]
+
+
+def test_each_group_takes_the_ratio_of_its_own_codes_by_hand():
+    b = book(SCHEDULE_AAA, {"AAA"})
+    b.add_valuation_basis([{"partner": "AAA", "year": "2023", "cif_usd": "1250", "fob_usd": "1000"}])
+    b.add_census_charges(AAA_CHARGES)
+    found = rounded(b.ordinary_rates("AAA", 2023))
+    assert [r[:-1] for r in found] == AAA and [r[-1] for r in found] == [0.75, 0.98]
+    assert [(h, round(r, 6), basis) for h, _, r, basis in b.freight_by_code("AAA", 2023)] == [
+        ("070999", 0.6, "census"), ("080510", 0.8, "partner"), ("850440", 0.98, "census")]
+
+
+def test_the_spark_job_takes_the_ratio_of_its_own_codes_by_hand(spark):
+    from tariffatlas.spark import ordinary_rates as job
+    from tariffatlas.tariff_book import digits
+    trade = spark.createDataFrame([t for t in TRADE if t[0] == "AAA"],
+                                  "partner string, year int, hs6 string, value_usd double")
+    lines = spark.createDataFrame([(digits(r["htsno"]), r["general"]) for r in SCHEDULE_AAA],
+                                  "code string, general string")
+    groups = spark.createDataFrame(GROUPS, "first_chapter string, last_chapter string, product_group string")
+    freight = spark.createDataFrame([("AAA", 2023, "070999", 0.6, "census"), ("AAA", 2023, "080510", 0.8, "partner"),
+                                     ("AAA", 2023, "850440", 0.98, "census")],
+                                    "partner string, year int, hs6 string, fob_to_cif double, basis string")
+    averages, _ = job.ordinary_rates(trade, lines, groups, None, freight)
+    assert as_tuples(averages.collect(), basis=True) == [r + (ratio,) for r, ratio in zip(AAA, (0.75, 0.98))]
+
+
 def test_only_free_and_a_plain_percentage_are_ad_valorem():
     """A percentage of part of the value (the lead content) is not a rate on the goods' value: not averaged."""
     b = TariffBook([line("2607.00.00", "2.5% on the value of the lead content"), line("2601.11.00", " 6% ")],

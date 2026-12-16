@@ -1,4 +1,4 @@
-# The Snowflake objects the dbt project's snowflake target needs and the Databricks job of the five Spark jobs.
+# The Snowflake objects the dbt project's snowflake target needs and the Databricks job of the six Spark jobs.
 # Written for `terraform plan` and `apply`; CI runs only `terraform fmt -check`, `init -backend=false` and
 # `validate`, which sign in nowhere. It has never been applied to a Snowflake account or a Databricks workspace.
 #

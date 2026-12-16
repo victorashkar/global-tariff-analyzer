@@ -1,4 +1,6 @@
-# One job, five tasks on one job cluster. Four in order: covered shares, then the ordinary rates (which list the
+# One job, six tasks on one job cluster. Five in order: covered shares, then each partner's and 6-digit code's own
+# FOB / CIF (freight_by_code: Census's import charges by 10-digit line from <base_path>/census/charges_hts10.csv, the
+# partner's ratio from comtrade/totals.csv where Census has no line), then the ordinary rates (which list the
 # subheadings at rates per unit), then their ad valorem equivalents from Comtrade's 6-digit unit values (which
 # read that list and add the AVE columns to ordinary_rates.csv), then the same from each 8-digit subheading's
 # unit value in Census's 10-digit quantities (which also reads <base_path>/census/imports_hts10_units.csv and adds
@@ -7,10 +9,10 @@
 # AVEs each partner's FOB-to-CIF ratio; a partner missing from it keeps its AVEs at CIF) and --partners from the job parameter `partners`: the
 # same comma list of ISO codes as the Airflow DAG's TRADE_PARTNERS (GBR,FRA,ITA), empty for every partner file.
 #
-# The fifth, list_sets, splits every set of live product lists that name a good in common into its exclusive parts
+# The sixth, list_sets, splits every set of live product lists that name a good in common into its exclusive parts
 # (tariffatlas/spark/list_sets.py). It reads what the dbt build wrote to <base_path>/list_sets/ and the trade by code
 # in <base_path>/comtrade/us_imports_hs6.csv, and needs nothing the other tasks write, so it waits for covered_shares
-# alone (a trade file that cannot be read stops the job there) and runs beside the other three.
+# alone (a trade file that cannot be read stops the job there) and runs beside the other four.
 resources:
   jobs:
     trade_by_code:
@@ -33,9 +35,16 @@ resources:
           spark_python_task:
             python_file: ../spark/jobs/covered_shares.py
             parameters: ["--base", "${var.base_path}", "--partners", "{{job.parameters.partners}}"]
-        - task_key: ordinary_rates
+        - task_key: freight_by_code
           depends_on:
             - task_key: covered_shares
+          job_cluster_key: spark
+          spark_python_task:
+            python_file: ../spark/jobs/freight_by_code.py
+            parameters: ["--base", "${var.base_path}", "--partners", "{{job.parameters.partners}}"]
+        - task_key: ordinary_rates
+          depends_on:
+            - task_key: freight_by_code
           job_cluster_key: spark
           spark_python_task:
             python_file: ../spark/jobs/ordinary_rates.py

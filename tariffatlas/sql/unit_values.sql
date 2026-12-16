@@ -7,7 +7,9 @@
 -- (items for 'each', dozens or items / 12 for 'doz.', liters for 'liter'); any other line keeps a NULL AVE.
 --
 -- Comtrade's trade is CIF and US duty is charged on the customs value (about FOB), so the unit value is scaled by
--- the partner's FOB / CIF over all goods (valuation_basis; 1 when no total is stored):
+-- the code's own FOB / CIF from Census's import charges (census_charge: customs value / CIF value of its lines from
+-- the partner), or the partner's FOB / CIF over all goods (valuation_basis) where Census has no line of the code,
+-- the rule of freight_by_code.sql; 1 when neither is stored:
 --
 --     unit value at CIF  = trade of the 6-digit code / its quantity in the rate's unit
 --     unit value         = unit value at CIF x fob_to_cif
@@ -28,12 +30,14 @@ listed AS (
            CASE WHEN p.unit = 'kg' THEN (CASE WHEN t.net_wgt_kg > 0 THEN t.net_wgt_kg END)
                 WHEN t.qty > 0 THEN t.qty / q.per
            END AS quantity,
-           v.fob_to_cif
+           coalesce(CASE WHEN c.customs_usd > 0 AND c.cif_usd > 0 THEN CAST(c.customs_usd AS REAL) / c.cif_usd END,
+                    v.fob_to_cif) AS fob_to_cif
     FROM subheading AS s
     JOIN traded AS t ON t.hs6 = s.hs6
     JOIN rate_part AS p ON p.rate_text = s.rate_text
     LEFT JOIN unit_quantity AS q ON q.unit = p.unit AND q.qty_unit_code = t.qty_unit_code
     LEFT JOIN valuation_basis AS v ON v.partner = :partner AND v.year = :year
+    LEFT JOIN census_charge AS c ON c.partner = :partner AND c.year = :year AND c.hs6 = s.hs6
     WHERE NOT (s.rate_text = 'Free'
                OR (s.rate_text GLOB '[0-9]*%' AND trim(s.rate_text, '0123456789.') = '%'))
 )

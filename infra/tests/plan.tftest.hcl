@@ -34,27 +34,37 @@ run "defaults" {
   }
 
   assert {
-    condition     = [for t in databricks_job.trade_by_code.task : t.task_key] == ["covered_shares", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets"]
-    error_message = "Five tasks in the bundle's order."
+    condition     = [for t in databricks_job.trade_by_code.task : t.task_key] == ["covered_shares", "freight_by_code", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets"]
+    error_message = "Six tasks in the bundle's order."
   }
 
   assert {
-    condition     = [for d in databricks_job.trade_by_code.task[3].depends_on : d.task_key] == ["unit_values"]
+    condition     = [for d in databricks_job.trade_by_code.task[1].depends_on : d.task_key] == ["covered_shares"] && [for d in databricks_job.trade_by_code.task[2].depends_on : d.task_key] == ["freight_by_code"]
+    error_message = "freight_by_code runs after covered_shares, and ordinary_rates after freight_by_code, whose ratios it reads."
+  }
+
+  assert {
+    condition     = databricks_job.trade_by_code.task[1].spark_python_task[0].python_file == "spark/jobs/freight_by_code.py" && join(" ", databricks_job.trade_by_code.task[1].spark_python_task[0].parameters) == "--base /Volumes/main/tariffatlas/data --partners {{job.parameters.partners}}"
+    error_message = "freight_by_code runs its entry point with the base path and the partner list."
+  }
+
+  assert {
+    condition     = [for d in databricks_job.trade_by_code.task[4].depends_on : d.task_key] == ["unit_values"]
     error_message = "unit_values_hts8 runs after unit_values, which writes ordinary_rates.csv before it."
   }
 
   assert {
-    condition     = databricks_job.trade_by_code.task[3].spark_python_task[0].python_file == "spark/jobs/unit_values_hts8.py" && join(" ", databricks_job.trade_by_code.task[3].spark_python_task[0].parameters) == "--base /Volumes/main/tariffatlas/data --partners {{job.parameters.partners}}"
+    condition     = databricks_job.trade_by_code.task[4].spark_python_task[0].python_file == "spark/jobs/unit_values_hts8.py" && join(" ", databricks_job.trade_by_code.task[4].spark_python_task[0].parameters) == "--base /Volumes/main/tariffatlas/data --partners {{job.parameters.partners}}"
     error_message = "unit_values_hts8 runs its entry point with the base path and the partner list."
   }
 
   assert {
-    condition     = [for d in databricks_job.trade_by_code.task[4].depends_on : d.task_key] == ["covered_shares"]
-    error_message = "list_sets waits for covered_shares alone and runs beside the other three."
+    condition     = [for d in databricks_job.trade_by_code.task[5].depends_on : d.task_key] == ["covered_shares"]
+    error_message = "list_sets waits for covered_shares alone and runs beside the other four."
   }
 
   assert {
-    condition     = databricks_job.trade_by_code.task[4].spark_python_task[0].python_file == "spark/jobs/list_sets.py" && join(" ", databricks_job.trade_by_code.task[4].spark_python_task[0].parameters) == "--base /Volumes/main/tariffatlas/data --partners {{job.parameters.partners}}"
+    condition     = databricks_job.trade_by_code.task[5].spark_python_task[0].python_file == "spark/jobs/list_sets.py" && join(" ", databricks_job.trade_by_code.task[5].spark_python_task[0].parameters) == "--base /Volumes/main/tariffatlas/data --partners {{job.parameters.partners}}"
     error_message = "list_sets runs its entry point with the base path and the partner list."
   }
 

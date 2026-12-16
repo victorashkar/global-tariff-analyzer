@@ -112,26 +112,28 @@ def test_every_partners_bridges_add_up_from_the_imf_figure_to_its_codes():
 
 
 def test_every_flagged_partner_has_a_reason_and_its_remainder_in_dollars():
-    """At CIF 57 partners are flagged, 56 of them for the valuation basis; at FOB, on the same codes times each
-    partner's FOB / CIF, three are: Serbia for Kosovo and Australia and Samoa for the revision vintage."""
+    """At CIF 57 partners are flagged, 56 of them for the valuation basis; at FOB, each code times its own FOB / CIF
+    (freight_by_code.csv) and chapter 99 times the partner's, five are: Serbia for Kosovo and Australia, Samoa, the
+    Solomon Islands and Palau for the revision vintage. The last two were within 5% on the partner's ratio alone."""
     report = rows(DATA / "comtrade" / "coverage_report.csv")
     at_cif = [r for r in report if r["flagged_cif"] == "yes"]
     assert len(at_cif) == 57
     assert collections.Counter(r["reason_cif"] for r in at_cif) == {"valuation_basis": 56, "partner_attribution": 1}
     flagged = [r for r in report if r["flagged"] == "yes"]
     assert {r["partner"]: r["reason"] for r in flagged} == {
-        "SRB": "partner_attribution", "AUS": "revision_vintage", "WSM": "revision_vintage"}
+        "SRB": "partner_attribution", "AUS": "revision_vintage", "WSM": "revision_vintage",
+        "SLB": "revision_vintage", "PLW": "revision_vintage"}
     for r in flagged:
         assert r["reason_usd"] and r["unexplained_usd"] == "0", r["partner"]
         assert "at FOB" in r["note"] and r["note"].endswith("unexplained remainder $0")
     assert next(r for r in flagged if r["partner"] == "SRB")["note"].startswith(
-        "14.04% above the IMF total at FOB with chapter 99: partner attribution, $102,535,262 (Comtrade's area for "
+        "12.94% above the IMF total at FOB with chapter 99: partner attribution, $102,535,262 (Comtrade's area for "
         "the partner takes in Kosovo")
-    # Fiji was flagged at CIF for freight; at FOB it is 0.08% below the IMF total, and the note says why it moved.
+    # Fiji was flagged at CIF for freight; at FOB it is 0.33% below the IMF total, and the note says why it moved.
     fiji = next(r for r in report if r["partner"] == "FJI")
     assert (fiji["flagged_cif"], fiji["reason_cif"], fiji["flagged"], fiji["reason"]) == (
         "yes", "valuation_basis", "no", "")
-    assert fiji["note"] == ("flagged at CIF only: 38.25% above the IMF total with chapter 99 at CIF, 0.08% below at "
+    assert fiji["note"] == ("flagged at CIF only: 38.25% above the IMF total with chapter 99 at CIF, 0.33% below at "
                             "FOB; Comtrade's CIF total is $99,478,650 above its FOB total (freight and insurance to "
                             "the US port, which the customs value leaves out)")
     # Unflagged partners keep their note and no reason.

@@ -383,8 +383,9 @@ def test_three_stored_subheadings_worked_by_hand_from_the_census_quantities():
       $48.3141 a kg; AVE = 0.496 / 48.3141 x 100 + 19.7 = 1.0266 + 19.7 = 20.7266%.
     2204.21.80 wine over 14% alcohol in containers of 2 liters or less, 16.9¢/liter: 2204218030 372,829 liters
       for $972,349 and 2204218060 2,683 liters for $48,923: 375,512 liters for $1,021,272, $2.7197 a liter;
-      AVE = 0.169 / 2.7197 x 100 = 6.2140%. The 6-digit code 2204.21 sold for about $10.41 a liter at CIF, $10.31
-      at FOB (Mexico's FOB / CIF is 0.990681), and gave 1.6394% (1.6241% at CIF).
+      AVE = 0.169 / 2.7197 x 100 = 6.2140%. The 6-digit code 2204.21 sold for about $10.41 a liter at CIF, $10.27
+      at FOB (the code's own FOB / CIF from Census's charges, 0.987224; Mexico's over all goods is 0.990681), and
+      gave 1.6451% (1.6241% at CIF).
     2208.90.80 undenatured ethyl alcohol under 80%, 21.1¢/pf.liter: 2208908010 222,586 proof liters for $4,427,626
       and 2208908020 619,506 for $3,236,464: 842,092 proof liters for $7,664,090, $9.1013 a proof liter;
       AVE = 0.211 / 9.1013 x 100 = 2.3184%. Comtrade's code has no proof liters, so there was no AVE before.
@@ -404,7 +405,7 @@ def test_three_stored_subheadings_worked_by_hand_from_the_census_quantities():
     assert round(7664090 / 842092, 4) == 9.1013 and round(0.211 / (7664090 / 842092) * 100, 4) == 2.3184
     with (DATA / "comtrade" / "unit_values_hts8.csv").open(newline="", encoding="utf-8") as handle:
         job = {r["subheading"]: r for r in csv.DictReader(handle) if r["partner"] == "MEX"}
-    for code, ave, before in (("6205.30.15", 20.7266, "21.304384"), ("2204.21.80", 6.2140, "1.639370"),
+    for code, ave, before in (("6205.30.15", 20.7266, "21.295065"), ("2204.21.80", 6.2140, "1.645111"),
                               ("2208.90.80", 2.3184, "")):
         assert round(float(job[code]["ave"]), 4) == ave and job[code]["ave_hs6"] == before, code
     assert (job["6205.30.15"]["value_usd"], job["6205.30.15"]["quantity"]) == ("218863", "4530.000")
@@ -604,12 +605,12 @@ def read(path):
 
 
 def test_the_four_jobs_write_the_committed_files_under_another_base(spark, store, tmp_path):  # noqa: F811
-    from tariffatlas.spark import base_path, ordinary_rates, unit_values, unit_values_hts8
+    from tariffatlas.spark import base_path, freight_by_code, ordinary_rates, unit_values, unit_values_hts8
     shutil.copytree(DATA / "comtrade" / "partners", tmp_path / "comtrade" / "partners")
-    shutil.copy(DATA / "comtrade" / "totals.csv", tmp_path / "comtrade" / "totals.csv")  # the FOB-to-CIF ratios
-    shutil.copytree(DATA / "census", tmp_path / "census")
+    shutil.copy(DATA / "comtrade" / "totals.csv", tmp_path / "comtrade" / "totals.csv")  # the partners' FOB / CIF
+    shutil.copytree(DATA / "census", tmp_path / "census")  # with charges_hts10.csv, each code's own FOB / CIF
     base = base_path(["--base", str(tmp_path)])
-    for job in (ordinary_rates, unit_values, unit_values_hts8):
+    for job in (freight_by_code, ordinary_rates, unit_values, unit_values_hts8):
         job.run(spark, store, base)
     for name in ("ordinary_rates.csv", "unit_values_hts8.csv"):
         fresh, committed = read(tmp_path / "comtrade" / name), read(DATA / "comtrade" / name)
