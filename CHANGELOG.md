@@ -10,7 +10,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   quarter brought 46,747 cars, so 21,747 pay 25 although the year stays under 100,000: 81.75% of the cars' dollars
   pay 7.5, not 89.51%, and the UK's transport equipment on the car list pays $703.1 million on the country page,
   not $614.0 million. The fill by month is a new Tableau fact and Power BI table; the Airflow refresh gains a task
-  that reads the monthly file, and Snowflake a RAW table from Terraform.
+  that reads the monthly file, and Snowflake a RAW table from Terraform. ([#153])
 - USMCA claims of Canada and Mexico are read line by line for the steel and aluminum derivatives (note 16(c)) and
   the truck parts (note 38): the monthly Census files by 10-digit number now cover the 13 chapters where a section
   232 list names lines of 8 and 10 digits (40, 44, 70, 72 to 76, 83 to 85, 87, 90, 94), each line is marked on or
