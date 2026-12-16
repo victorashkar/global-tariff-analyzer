@@ -70,6 +70,8 @@ class Layer:
     uncapped: float = None    # with a cap: the points the goods would pay without it
     uncapped_heading: str = ""  # with a cap: the heading those points are printed on
     share: float = None       # a heading on a stated condition met by part of the value: that part (0 to 1)
+    quota: object = None      # quota.Split of the UK's car quota on the within and the beyond line, else None
+    quota_part: str = ""      # "within" (9903.94.31) or "beyond" (9903.94.01)
 
 
 def product_list_choices(store, iso3):
@@ -145,12 +147,13 @@ def _pick(choices, htsno, what):
 
 
 def layers(store, iso3, ordinary_percent, product_lists=(), exception=None, two_headings="largest", code=None,
-           claim="higher", condition_share=1.0):
+           claim="higher", condition_share=1.0, quota_split=None):
     """Layers for goods of one origin, zero layers included so that each can be explained.
 
     code: the HTS code of the goods, when known; it decides the unconditional lists of notes 50 and 52. claim: the
     heading claimed on a 'one of the two' pair (_claimed_of_two); condition_share: the part of the value that meets
-    the condition of a heading on a stated condition (_shared).
+    the condition of a heading on a stated condition (_shared); quota_split: the quota.Split of a UK car under note
+    33(i)'s quota (_quota), or None.
     """
     if two_headings not in TWO_HEADINGS:
         raise StackingError("Two country-wide headings can be combined as 'largest' or 'add'.")
@@ -174,6 +177,7 @@ def layers(store, iso3, ordinary_percent, product_lists=(), exception=None, two_
     out = _capped(store, iso3, [_layer(h, ordinary_percent, "") for h in chosen], ordinary_percent, code)
     out = _shared(store, iso3, out, condition_share, code)
     out = _claimed_of_two(store, out, claim)
+    out = _quota(store, out, quota_split)
     wide = [_layer(h, ordinary_percent, excepted.get(h["program"]["id"], "") or _on_list(store, iso3, code, h))
             for h in store.country_wide(iso3)]
     if two_headings == "largest":
@@ -327,6 +331,33 @@ def _claimed_of_two(store, out, claim):
                     kept.heading["htsno"], how, rule["citation"], rule["clause"], rule["quote"]))
     return [layer if layer.heading["htsno"] not in dropped else
             Layer(layer.heading, 0.0, dropped[layer.heading["htsno"]], counted=False) for layer in out]
+
+
+def _quota(store, out, split):
+    """The chosen list layers with the quota heading and the passenger-vehicle list it lowers replaced by two lines
+    at the place of the first of them: the quota heading's points on the cars within the quota and the list's on the
+    cars beyond it, each over all the vehicles (quota.Split). Unchanged when split is None."""
+    if split is None:
+        return out
+    numbers = {split.heading: "within", LIST_HEADING: "beyond"}
+    by_number = {h["htsno"]: h for h in store.headings if h["htsno"] in numbers}
+    taken, placed = [], False
+    for layer in out:
+        if layer.heading["htsno"] not in numbers:
+            taken.append(layer)
+            continue
+        if placed:
+            continue
+        placed = True
+        for number, part in numbers.items():
+            heading = by_number[number]
+            count = split.within if part == "within" else split.beyond
+            taken.append(Layer(heading, heading["points"] * count / split.vehicles,
+                               split.why(part, heading["points"]), quota=split, quota_part=part))
+    return taken
+
+
+LIST_HEADING = "9903.94.01"
 
 
 def _claimed(store, heading, code):

@@ -2,7 +2,7 @@
 import re
 from dataclasses import dataclass, field, replace
 
-from . import fees, rates, stacking, valuation
+from . import fees, quota, rates, stacking, valuation
 
 
 MAX_DEPOSIT = 10.0                        # some antidumping rates pass 200%; none passes 1000%
@@ -69,6 +69,9 @@ class Entry:
     food: bool = False                    # food under FDA's prior notice rule (21 CFR 1.276)
     arrival: str = ""                     # in a batch, entries naming the same arrival share its fee
     exempt: str = ""                      # key of fees.EXEMPTIONS: why the arrival owes a fee nothing
+    entry_date: object = None             # datetime.date of entry, for the UK's car quota (quota.py)
+    quota_typed: object = None            # quota.Typed: the national fill as CBP reports it, else it is estimated
+    quota_file: tuple = (0, 0)            # in a file: cars within of its earlier rows, (same quarter, same year)
 
     def __post_init__(self):
         if self.origin == "USA":
@@ -134,6 +137,7 @@ class Assessment:
     steps: list
     goods_cost: float
     notes: list = field(default_factory=list)
+    quota: object = None      # quota.Split when the UK's car quota reaches the shipment
 
     def part(self, name):
         return sum(s.amount for s in self.steps if s.part == name)
@@ -177,12 +181,15 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
     steps.append(Step("duty", "Ordinary duty (%s)" % entry.rate.kind, ordinary_rule(entry, value, percent),
                       fees.cents(ordinary), entry.schedule.url if entry.schedule else ""))
     code = entry.schedule.code if entry.schedule else None
+    split = quota.for_entry(entry, code)
     for layer in stacking.layers(store, entry.origin, percent, entry.product_lists, entry.exception,
-                                 entry.two_headings, code, entry.claim, entry.condition_share):
+                                 entry.two_headings, code, entry.claim, entry.condition_share, split):
         heading = layer.heading
         label = "%s, %s" % (heading["htsno"], heading["program"]["name"])
         if layer.cap is not None:
             label += ", cap of %g%% with column 1" % layer.cap
+        if layer.quota is not None:
+            label += ", %s the quota" % layer.quota_part
         steps.append(Step("chapter 99", label, layer.why,
                           fees.cents(value * layer.points / 100), heading["url"], heading["program"]["id"],
                           layer=layer))
@@ -212,7 +219,7 @@ def assess(store, entry, schedule=fees.FISCAL_2027):
         steps.append(prior_notice_step(entry))
     notes = rate_notes(entry) + stacking.conditional_notes(store, entry.origin, code, entry.exception) + \
         notes_for(entry, value, schedule)
-    result = Assessment(entry, value, steps, valuation.delivered_cost_before_duty(entry.sale), notes)
+    result = Assessment(entry, value, steps, valuation.delivered_cost_before_duty(entry.sale), notes, split)
     if entry.sale.first_sale is not None:
         notes.insert(0, first_sale_note(result, assess(store, replace(entry, sale=replace(entry.sale, first_sale=None)),
                                                        schedule)))

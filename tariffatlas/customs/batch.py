@@ -1,7 +1,7 @@
 """Many shipments at once. A bad row is reported with its line and reason; the rest still count."""
 from dataclasses import dataclass, replace
 
-from . import rates, stacking, valuation
+from . import quota, rates, stacking, valuation
 from .entry import Assessment, EntryError, assess
 from .reading import ReadingError, read_entry, read_rows
 
@@ -44,7 +44,19 @@ def assess_file(store, raw):
             assessed.append(Assessed(line, reference, assess_text(store, row)))
         except ReadingError as exc:
             rejected.append(Rejected(line, reference, exc.problems))
-    return share_arrivals(assessed, rejected)
+    return share_arrivals(in_quota_order(store, assessed), rejected)
+
+
+def in_quota_order(store, assessed):
+    """The rows with the UK's car quota filled in order of entry date (quota.in_entry_order): a row the quota
+    reaches is worked out again with the file's earlier cars within the quota of its quarter and year added to its
+    fill, so that the row that crosses the line splits into a within part and a beyond part."""
+    again = {}
+    for item, before_q, before_y in quota.in_entry_order(assessed, lambda a: a.result.quota):
+        if before_q or before_y:
+            entry = replace(item.result.entry, quota_file=(before_q, before_y))
+            again[item.line] = replace(item, result=assess(store, entry))
+    return [again.get(item.line, item) for item in assessed]
 
 
 def share_arrivals(assessed, rejected):

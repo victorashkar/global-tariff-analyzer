@@ -1,10 +1,11 @@
 """Turns text typed in a form or read from a CSV row into an Entry, with one message per problem."""
 import csv
+import datetime
 import io
 import math
 
 from . import deposits as deposit_lookup
-from . import fees, rates, valuation
+from . import fees, quota, rates, valuation
 from .entry import Entry, EntryError
 
 MONEY = ("price", "freight", "insurance", "inland_freight", *valuation.ADDITIONS, "first_sale")
@@ -13,7 +14,10 @@ COLUMNS = ("origin", "price", "terms", "freight", "insurance", "inland_freight",
            "claim", "condition_share",
            "antidumping", "countervailing", "antidumping_case", "countervailing_case", "antidumping_company",
            "countervailing_company", "entry_type",
-           "filing", "conveyance", "prepaid", "crossing", "food", "arrival", "carrier_fees", "exempt")
+           "filing", "conveyance", "prepaid", "crossing", "food", "arrival", "carrier_fees", "exempt",
+           "entry_date", "quota_quarter_used", "quota_year_used", "quota_carried_in")
+QUOTA_FIELDS = (("quota_quarter_used", "Quota used this quarter"), ("quota_year_used", "Quota used this year"),
+                ("quota_carried_in", "Quota carried in"))
 DEPOSITS = ("antidumping", "countervailing")
 REQUIRED = ("origin", "price")
 RATE_COLUMNS = ("hts", "rate")          # a file needs one of them; a row needs a code or a rate
@@ -62,6 +66,31 @@ def condition_share(text):
     if not 0 <= value <= 100:
         raise EntryError("Share meeting the condition must be from 0 to 100 percent, not %r." % text)
     return value / 100
+
+
+def entry_date(text):
+    """datetime.date of a date typed as YYYY-MM-DD. Raises EntryError naming the field."""
+    try:
+        return datetime.date.fromisoformat(text)
+    except ValueError:
+        raise EntryError("Date of entry must be written YYYY-MM-DD, for example 2026-02-17, not %r." % text)
+
+
+def quota_typed(text):
+    """quota.Typed of the national fill typed (as CBP reports it), or None when the used counts are blank, so that
+    the fill is estimated. Raises EntryError."""
+    if not any(text[name] for name, _ in QUOTA_FIELDS):
+        return None
+    if not (text["quota_quarter_used"] and text["quota_year_used"]):
+        raise EntryError("Type both the quota used this quarter and used this year, as CBP reports them, or leave "
+                         "all three quota fields blank to estimate them from Census's months.")
+    counts = {}
+    for name, label in QUOTA_FIELDS:
+        if text[name]:
+            counts[name] = whole_number(text[name], label)
+            if counts[name] < 0:
+                raise EntryError("%s cannot be below zero." % label)
+    return quota.Typed(counts["quota_quarter_used"], counts["quota_year_used"], counts.get("quota_carried_in"))
 
 
 def ordinary_rate(text, book):
@@ -125,6 +154,8 @@ def read_entry(fields, book=None):
             problems.append("%s must be yes or no, not %r." % (label, text[name]))
     crossing = attempt(whole_number, text["crossing"], "The crossing") if text["crossing"] else 1
     share = attempt(condition_share, text["condition_share"]) if text["condition_share"] else 1.0
+    entered = attempt(entry_date, text["entry_date"]) if text["entry_date"] else None
+    typed_fill = attempt(quota_typed, text)
     if problems:
         raise ReadingError(problems)
     sale = attempt(lambda: valuation.Sale(terms=text["terms"].upper() or "FOB", **money))
@@ -146,6 +177,7 @@ def read_entry(fields, book=None):
         antidumping_pick=picks.get("antidumping"), countervailing_pick=picks.get("countervailing"),
         antidumping_typed=bool(text["antidumping"]), countervailing_typed=bool(text["countervailing"]),
         entry_type=" ".join(text["entry_type"].lower().split()).replace("cbp", "CBP") or "formal",
+        entry_date=entered, quota_typed=typed_fill,
         **{name: share / 100 for name, share in deposits.items()}))
     if entry is None:
         raise ReadingError(problems)
