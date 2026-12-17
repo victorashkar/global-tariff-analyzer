@@ -1,11 +1,13 @@
-# Databricks asset bundle: the seven Spark jobs of tariffatlas/spark/ as one Databricks job of seven tasks on a
+# Databricks asset bundle: the eight Spark jobs of tariffatlas/spark/ as one Databricks job of eight tasks on a
 # job cluster (resources/trade_by_code_job.yml). Written for `databricks bundle validate` and `deploy`; it has
 # never been deployed or run against a Databricks workspace (see README). Locally the same jobs run with
 # `python -m tariffatlas.spark` in Spark's local mode, reading and writing data/.
 #
 # The tasks read the partner files from <base_path>/comtrade/partners/*.csv and write the CSVs beside them,
 # the layout of data/; freight_by_code also reads <base_path>/census/charges_hts10.csv, unit_values_hts8 <base_path>/census/imports_hts10_units.csv,
-# covered_shares_hts10 <base_path>/census/usmca_monthly_hts10/*.csv (writing comtrade/covered_share_codes.csv), and list_sets
+# covered_shares_hts10 <base_path>/census/usmca_monthly_hts10/*.csv (writing comtrade/covered_share_codes.csv),
+# eu_listed_lines only <base_path>/eurostat/imports_from_us_cn8.csv and <base_path>/wto/notice_lines.csv (writing
+# eurostat/listed_codes.csv and eurostat/listed_groups.csv), and list_sets
 # reads <base_path>/list_sets/*.csv, which the dbt build writes, and writes <base_path>/list_sets/parts.csv. On Databricks base_path is a Unity Catalog volume, which the driver also sees as an
 # ordinary folder under /Volumes, so the jobs' plain file writes work there unchanged.
 bundle:
@@ -24,7 +26,7 @@ sync:
 
 variables:
   base_path:
-    description: Folder laid out like data/ (comtrade/partners/*.csv, census/*.csv, census/usmca_monthly_hts10/*.csv and list_sets/*.csv in, comtrade/*.csv and list_sets/parts.csv out); a Unity Catalog volume.
+    description: Folder laid out like data/ (comtrade/partners/*.csv, census/*.csv, census/usmca_monthly_hts10/*.csv, eurostat/imports_from_us_cn8.csv, wto/notice_lines.csv and list_sets/*.csv in, comtrade/*.csv, eurostat/listed_*.csv and list_sets/parts.csv out); a Unity Catalog volume.
     default: /Volumes/main/tariffatlas/data
   spark_version:
     description: Databricks Runtime of the job cluster (Spark 4, like pyspark 4.0.1 in spark/requirements.txt).

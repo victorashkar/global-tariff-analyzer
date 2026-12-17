@@ -64,7 +64,7 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     assert dag.get_task("census_hts10").upstream_task_ids == set()
     assert dag.get_task("history").upstream_task_ids == {"manifest", "census_hts10", "census_claims",
                                                          "census_charges", "census_quota_monthly",
-                                                         "wto_notifications"}
+                                                         "wto_notifications", "eurostat_cn8"}
     # Census's import charges by 10-digit line too, outside the Comtrade pool: the history, then the Spark jobs
     # (freight_by_code among them) and the report all come after it.
     assert dag.get_task("census_charges").upstream_task_ids == set()
@@ -80,6 +80,11 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     # The WTO notices and US exports by code, on their own branch in the Comtrade pool (the exports call it).
     assert dag.get_task("wto_notifications").upstream_task_ids == set()
     assert dag.get_task("wto_notifications").pool == "comtrade" and dag.get_task("wto_notifications").retries >= 1
+    # Eurostat's CN lines come from ec.europa.eu, not Comtrade: their own branch outside the pool, before the history.
+    assert dag.get_task("eurostat_cn8").upstream_task_ids == set()
+    assert dag.get_task("eurostat_cn8").downstream_task_ids == {"history"}
+    assert dag.get_task("eurostat_cn8").pool != "comtrade" and dag.get_task("eurostat_cn8").priority_weight == 0
+    assert dag.get_task("eurostat_cn8").retries == 2
     assert dag.get_task("history").downstream_task_ids == {"shares"}
     assert dag.get_task("shares").downstream_task_ids == {"report"}
     # Chapter 99 asks only for the partners the merge found, so it comes after every fetch task, through the merge.
@@ -190,6 +195,21 @@ def test_the_wto_notifications_task_reads_the_notices_then_builds_the_measures_m
     monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 9)
     assert dag.get_task("wto_notifications").python_callable() == {"built": 9}
     assert done == ["wto_notifications", "+partner_measures_on_us"]
+
+
+def test_the_eurostat_task_reads_the_cn_lines_then_builds_the_measures_mart(monkeypatch):
+    """eurostat_cn8 runs the refresh step (each EU member's imports from the US by CN line), then a dbt build of
+    partner_measures_on_us with everything upstream; both are replaced by recorders here, as the fetch is tested in
+    test_eurostat.py and the build in test_eu_listed_lines.py."""
+    import refresh
+    import warehouse
+    monkeypatch.delenv("TRADE_DATA_DIR", raising=False)
+    dag = load()
+    done = []
+    monkeypatch.setattr(refresh, "refresh_eurostat_cn8", lambda: done.append("eurostat_cn8"))
+    monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 9)
+    assert dag.get_task("eurostat_cn8").python_callable() == {"built": 9}
+    assert done == ["eurostat_cn8", "+partner_measures_on_us"]
 
 
 def test_the_chapter_99_task_asks_comtrade_through_the_pool_with_the_fetch_tasks_retries(monkeypatch):
@@ -328,7 +348,7 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
                      # So does the Census task, and the history runs all the same.
                      "census_hts10": ("skipped", 1), "census_claims": ("skipped", 1),
                      "census_charges": ("skipped", 1), "census_quota_monthly": ("skipped", 1),
-                     "wto_notifications": ("skipped", 1),
+                     "wto_notifications": ("skipped", 1), "eurostat_cn8": ("skipped", 1),
                      "totals": ("success", 1), "census_totals": ("skipped", 1),
                      "reconcile": ("skipped", 1)}
     assert len(calls) == 12 and histories == ["ran"]

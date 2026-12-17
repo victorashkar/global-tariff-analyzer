@@ -607,11 +607,16 @@ models:
   - name: partner_measures_on_us
     description: >
       Per partner, WTO notice of proposed suspension of concessions against US goods and WITS product group (and
-      'All Products'): US exports to the partner (UN Comtrade, FOB), the dollars under the 6-digit codes the notice
-      lists, the covered share in percent, and where the notice gives a rate the extra duty, its points over all the
-      group's US goods (what adds to the WITS applied rate) and the trade-weighted rate on the listed goods. Kept as
-      data/history/partner_measures_on_us.csv with the date of its inputs (as_of). tests/test_partner_measures.py
-      works Germany's Minerals under G/L/1237/Suppl.1 and Suppl.2 out by hand from the stored files.
+      'All Products'): US exports to the partner (UN Comtrade, FOB), the dollars the notice's list reaches, the
+      covered share in percent, and where the notice gives a rate the extra duty, its points over all the group's US
+      goods (what adds to the WITS applied rate) and the trade-weighted rate on the listed goods. For the EU's members
+      each listed code counts only the share of its euros the printed 8-digit lines hold in the member's imports from
+      the US by CN line (Eurostat, int_eu_listed_codes; basis '8-digit lines'); anywhere else, and for a listed code
+      Eurostat has no line of, the whole code counts (the 6-digit match, an upper bound; basis '6-digit upper bound'),
+      and the 6-digit figures are kept beside the exact ones on every row (listed_usd_upper, covered_share_upper,
+      extra_points_upper). Kept as data/history/partner_measures_on_us.csv with the date of its inputs (as_of).
+      tests/test_partner_measures.py works Germany's Minerals under G/L/1237/Suppl.1 and Suppl.2 out by hand from the
+      stored files, and tests/test_eu_listed_lines.py Germany's optical fibres (9001.10), upper bound and exact.
     data_tests:
       - unique_together: {arguments: {columns: [as_of, partner, symbol, product_group]}}
     columns:
@@ -645,6 +650,27 @@ models:
         description: The trade-weighted rate on the listed goods; the notice's rate where every line has it.
         data_tests:
           - within_range: {arguments: {low: 0, high: 1000}}
+      - name: basis
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['8-digit lines', '6-digit upper bound']}}
+      - name: codes_on_lines
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: codes_listed}}
+      - name: listed_usd_upper
+        description: Every listed code's dollars whole; never below listed_usd.
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: exports_usd}}
+      - name: covered_share_upper
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 100}}
+      - name: extra_points_upper
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 1000}}
+          - not_above: {arguments: {ceiling: notice_rate}}
   - name: note52_covered_shares
     description: >
       For Canada and Mexico, each WITS product group's covered share over the latest 12 months of Census's 6-digit

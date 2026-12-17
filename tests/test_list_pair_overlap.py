@@ -84,6 +84,7 @@ def write_refresh(folder, metals=METALS, parts=PARTS, parts_apart=""):
     manifest["census_hts10"] = {"files": [], "retrieved": DAY}
     manifest["wto_notifications"] = {"files": [], "retrieved": DAY}
     manifest["us_exports"] = {"files": [], "retrieved": DAY}
+    manifest["eurostat_cn8"] = {"files": [], "retrieved": DAY}
     (folder / "manifest.json").write_text(json.dumps(manifest))
     (folder / "census").mkdir()
     (folder / "census" / "usmca_monthly").mkdir(parents=True, exist_ok=True)

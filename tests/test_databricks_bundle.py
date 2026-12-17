@@ -1,5 +1,5 @@
-"""The Databricks asset bundle, read as YAML: one job of seven tasks on one job cluster (five in order, the sixth
-and seventh beside them after the first), each running an
+"""The Databricks asset bundle, read as YAML: one job of eight tasks on one job cluster (five in order, the sixth
+and seventh beside them after the first, the eighth on its own), each running an
 entry point that exists and calls a job of tariffatlas/spark/ with the base path. It is never deployed here; the
 last test runs one entry point as a plain script in local mode instead."""
 import ast
@@ -32,19 +32,20 @@ def bundle():
     return main, jobs
 
 
-def test_one_job_of_seven_tasks_on_one_job_cluster():
+def test_one_job_of_eight_tasks_on_one_job_cluster():
     main, jobs = bundle()
     assert main["bundle"]["name"] == "tariffatlas" and list(jobs) == ["trade_by_code"]
     job, _ = jobs["trade_by_code"]
     tasks = job["tasks"]
     assert [t["task_key"] for t in tasks] == list(JOBS) == ["covered_shares", "freight_by_code", "ordinary_rates",
                                                             "unit_values", "unit_values_hts8", "list_sets",
-                                                            "covered_shares_hts10"]
+                                                            "covered_shares_hts10", "eu_listed_lines"]
     assert "depends_on" not in tasks[0]
     for before, task in zip(tasks[:5], tasks[1:5]):
         assert task["depends_on"] == [{"task_key": before["task_key"]}]
     assert tasks[5]["depends_on"] == [{"task_key": "covered_shares"}]
     assert tasks[6]["depends_on"] == [{"task_key": "covered_shares"}]
+    assert "depends_on" not in tasks[7]
     clusters = [c["job_cluster_key"] for c in job["job_clusters"]]
     assert clusters == ["spark"] and {t["job_cluster_key"] for t in tasks} == {"spark"}
     assert job["job_clusters"][0]["new_cluster"]["data_security_mode"] == "SINGLE_USER"
@@ -141,8 +142,26 @@ def test_the_seventh_task_rewrites_what_the_first_wrote_and_nothing_else_reads_i
     doc = import_module("tariffatlas.spark.covered_shares_hts10").__doc__
     assert "covered_shares.csv" in doc and "usmca_monthly_hts10" in doc
     assert not any(d["task_key"] == "covered_shares_hts10" for t in job["tasks"] for d in t.get("depends_on", []))
-    for other in JOBS[1:-1]:
+    for other in JOBS[1:6] + JOBS[7:]:
         assert "covered_shares.csv" not in import_module("tariffatlas.spark." + other).__doc__, other
+
+
+def test_the_eighth_task_reads_only_the_cn_lines_and_the_notices_so_it_waits_for_none():
+    """eu_listed_lines reads Eurostat's CN lines and the WTO notices' lines under the base path and writes two files of
+    eurostat/ that no other task reads: it waits for no task and no task waits for it."""
+    _, jobs = bundle()
+    job, folder = jobs["trade_by_code"]
+    task = job["tasks"][7]
+    assert task["task_key"] == "eu_listed_lines" and "depends_on" not in task
+    assert (folder / task["spark_python_task"]["python_file"]).resolve() == ROOT / "spark" / "jobs" / \
+        "eu_listed_lines.py"
+    assert task["spark_python_task"]["parameters"] == ["--base", "${var.base_path}", "--partners",
+                                                       "{{job.parameters.partners}}"]
+    doc = import_module("tariffatlas.spark.eu_listed_lines").__doc__
+    assert "eurostat/imports_from_us_cn8.csv" in doc and "wto/notice_lines.csv" in doc
+    assert not any(d["task_key"] == "eu_listed_lines" for t in job["tasks"] for d in t.get("depends_on", []))
+    for other in JOBS[:-1]:
+        assert "listed_codes.csv" not in import_module("tariffatlas.spark." + other).__doc__, other
 
 
 def test_every_variable_used_is_declared():

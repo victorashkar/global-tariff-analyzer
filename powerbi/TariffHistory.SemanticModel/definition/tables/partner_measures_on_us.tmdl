@@ -124,7 +124,7 @@ table partner_measures_on_us
 		summarizeBy: none
 		sourceColumn: exports_usd
 
-	/// Of exports_usd, the dollars under a 6-digit code the notice lists.
+	/// Of exports_usd, the dollars the notice's list reaches: for the EU's members each listed code's dollars times the share of its euros under the printed 8-digit lines (Eurostat); the whole code elsewhere.
 	column listed_usd
 		dataType: double
 		summarizeBy: none
@@ -145,7 +145,7 @@ table partner_measures_on_us
 		summarizeBy: none
 		sourceColumn: notice_rate
 
-	/// Listed dollars times each code's extra rate; blank where the notice names no rate.
+	/// Listed dollars times the extra rate of the printed lines; blank where the notice names no rate.
 	column extra_duty_usd
 		dataType: double
 		summarizeBy: none
@@ -161,6 +161,34 @@ table partner_measures_on_us
 		summarizeBy: none
 		sourceColumn: listed_rate
 
+	/// '8-digit lines' where the partner's imports from the US by CN line are stored (the EU's members), '6-digit upper bound' elsewhere.
+	column basis
+		dataType: string
+		summarizeBy: none
+		sourceColumn: basis
+
+	/// Of codes_listed, the codes measured by their CN lines; the others count whole.
+	column codes_on_lines
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: codes_on_lines
+
+	/// Every listed code's dollars whole: the 6-digit match, an upper bound.
+	column listed_usd_upper
+		dataType: double
+		summarizeBy: none
+		sourceColumn: listed_usd_upper
+
+	column covered_share_upper
+		dataType: double
+		summarizeBy: none
+		sourceColumn: covered_share_upper
+
+	column extra_points_upper
+		dataType: double
+		summarizeBy: none
+		sourceColumn: extra_points_upper
+
 	partition partner_measures_on_us = m
 		mode: import
 		source =
@@ -168,6 +196,6 @@ table partner_measures_on_us
 				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "history\partner_measures_on_us.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
 				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "PARTNER_MEASURES_ON_US", Kind = "Table"]}[Data], Text.Lower),
 				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
-				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"partner", type text}, {"symbol", type text}, {"member", type text}, {"circulated", type date}, {"status", type text}, {"year", Int64.Type}, {"product_group", type text}, {"exports_usd", type number}, {"listed_usd", type number}, {"covered_share", type number}, {"codes_listed", Int64.Type}, {"notice_rate", type number}, {"extra_duty_usd", type number}, {"extra_points", type number}, {"listed_rate", type number}}, "en-US")
+				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"partner", type text}, {"symbol", type text}, {"member", type text}, {"circulated", type date}, {"status", type text}, {"year", Int64.Type}, {"product_group", type text}, {"exports_usd", type number}, {"listed_usd", type number}, {"covered_share", type number}, {"codes_listed", Int64.Type}, {"notice_rate", type number}, {"extra_duty_usd", type number}, {"extra_points", type number}, {"listed_rate", type number}, {"basis", type text}, {"codes_on_lines", Int64.Type}, {"listed_usd_upper", type number}, {"covered_share_upper", type number}, {"extra_points_upper", type number}}, "en-US")
 				in
 				    Typed

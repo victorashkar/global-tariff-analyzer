@@ -403,6 +403,24 @@ models:
         data_tests:
           - not_null
           - within_range: {arguments: {low: 0, high: 1.0e13}}
+  - name: stg_eurostat_cn8
+    description: >
+      Each EU member's imports from the US by 8-digit CN line (Eurostat's Comext, euros), the split of each 6-digit
+      code between its lines that int_eu_listed_codes reads.
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, year, cn8]}}
+    columns:
+      - name: partner
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('notifying_members'), field: iso3}}
+      - name: cn8
+        description: Eight digits; Eurostat's confidential lines (ending in X) are not stored.
+        data_tests: [not_null]
+      - name: value_eur
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1.0e13}}
   - name: stg_covered_share_codes
     description: >
       The Spark step covered_shares_hts10's shares of note 52's lists by code for Canada and Mexico, each code marked

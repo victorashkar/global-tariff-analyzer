@@ -8,10 +8,10 @@ its tests and its part of HOW_IT_WORKS.md.
   images, then matched to the US notes the lists now come from).
 - Bound rates by the 16 WITS product groups and a trade-weighted bound average. The public source gives simple
   averages for three groups only; finer bindings need the WTO's tariff data by line.
-- Partner measures against the US, what is left: the EU lists 8-digit CN lines, matched today at 6 digits, so a
-  code counts as listed when one of its lines is and the share is an upper bound; the EU's own imports from the US by
-  CN line (Eurostat) would make it exact. The measures as enacted, not only as notified: the EU's implementing
-  regulations and the UK's, India's and Japan's own lists once they publish them, with the date each applies from.
+- Partner measures against the US, what is left: the measures as enacted, not only as notified: the EU's
+  implementing regulations and the UK's, India's and Japan's own lists once they publish them, with the date each
+  applies from. The EU's split of a code between its CN lines is each member's own imports at its border; US exports
+  by 8-digit Schedule B number (Census) would split it from the US side instead.
 
 ## 2. Shipments
 - The rates of the 20 orders still not read (`data/adcvd/rate_gaps.csv`): the 9 whose notices predate the Federal
@@ -51,6 +51,16 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+The EU's listed share exact with Eurostat's CN lines (16 December 2026): `scripts/refresh.py eurostat_cn8` and the
+Airflow task `eurostat_cn8` fetch each EU member's 2025 imports from the US by 8-digit CN line from Eurostat's Comext
+(112,285 lines, `data/eurostat/imports_from_us_cn8.csv`); the mart `partner_measures_on_us` counts only the share of a
+listed code's euros its printed lines hold, marks each row `8-digit lines` or `6-digit upper bound` and keeps the
+6-digit figures beside the exact ones; the PySpark job `eu_listed_lines`, the eighth task of the Databricks bundle and
+the Terraform job, sums the printed lines by code and product group, and Snowflake gains `RAW.EUROSTAT_CN8`. Germany's
+9001.10 (optical fibres) is 1.22% listed by Suppl.2, not all of it, and Germany's notified points go from 1.74 to 1.71
+(3.74% on the map, not 3.77%); Romania's fall most, from 2.05 to 1.65, and G/L/1574 reaches 35.27% of US exports to
+the EU, not 37.77%.
+
 Note 52's covered shares by 10-digit line in the 13 claim chapters (16 December 2026): the PySpark step
 `covered_shares_hts10`, the seventh task of the Databricks bundle and of the Terraform job, measures each code of
 Canada's and Mexico's trade in those chapters by the dollars of its listed lines in Census's latest 12 months instead

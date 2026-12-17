@@ -1,16 +1,24 @@
 -- Per partner, WTO notice and WITS product group: how much of the US goods the partner buys a notified measure
--- reaches, and how many points of duty it would add to them. A notice's product list is matched to US exports to
--- the partner by 6-digit HS code (the EU lists 8-digit CN codes; HS and CN agree to 6 digits):
+-- reaches, and how many points of duty it would add to them. US exports to the partner are known by 6-digit HS code
+-- (UN Comtrade); the EU's lists print 8-digit CN lines (HS and CN agree to 6 digits). A code is listed at 6 digits
+-- when one of its lines is printed; where the partner's own imports from the US by CN line are stored (Eurostat, the
+-- EU's 27 members: int_eu_listed_codes), only the printed lines' part of the code is counted:
 --
---   exports_usd       US exports to the partner in the group (UN Comtrade, FOB)
---   listed_usd        those under a 6-digit code the notice lists (one 8-digit line of the code is enough, so where
---                     the list names only some lines of a code the share is an upper bound)
---   covered_share     listed_usd / exports_usd * 100
---   extra_duty_usd    sum over the listed codes of dollars * the code's extra rate / 100; null when the notice
---                     names no rate (EU/3 lists products "from among" which it may choose, at no stated rate)
---   extra_points      extra_duty_usd / exports_usd * 100: the notice's duty spread over all the group's US goods,
---                     what adds to the group's trade-weighted applied rate (WITS)
---   listed_rate       extra_duty_usd / listed_usd * 100: the trade-weighted rate on the goods listed
+--   exports_usd         US exports to the partner in the group (UN Comtrade, FOB)
+--   listed_usd          the dollars the list reaches: each listed code's dollars times the share of the code's
+--                       euros (Eurostat) under the printed lines; the whole code where Eurostat has no line of it
+--   covered_share       listed_usd / exports_usd * 100
+--   basis               '8-digit lines' for a partner with Eurostat's lines, '6-digit upper bound' for any other
+--   codes_on_lines      listed codes measured by their lines (the rest of codes_listed are counted whole)
+--   listed_usd_upper    every listed code's dollars whole: the 6-digit match, an upper bound
+--   covered_share_upper listed_usd_upper / exports_usd * 100
+--   extra_duty_usd      sum over the listed codes of dollars * the share of the code's euros the rates fall on *
+--                       rate / 100 (the code's rate on its whole dollars where it has no line); null when the notice
+--                       names no rate (EU/3 lists products "from among" which it may choose, at no stated rate)
+--   extra_points        extra_duty_usd / exports_usd * 100: the notice's duty spread over all the group's US goods,
+--                       what adds to the group's trade-weighted applied rate (WITS)
+--   extra_points_upper  the same on listed_usd_upper
+--   listed_rate         extra_duty_usd / listed_usd * 100: the trade-weighted rate on the goods listed
 --
 -- One row per group with US exports, and one for 'All Products'. Only notices with a product list have rows; the
 -- partners whose notice lists nothing, and those with no notice, are given with the reason by the app
@@ -35,23 +43,44 @@ exports as (
     where e.value_usd > 0
 ),
 
-matched as (
+lined as (
+    select distinct partner from {{ ref('stg_eurostat_cn8') }}
+),
+
+coded as (
     select
         p.partner, p.symbol, p.member, p.circulated, p.status, x.year, x.product_group, x.hs6, x.value_usd,
         l.hs6 is not null as is_listed,
-        l.extra_rate
+        l.extra_rate,
+        c.hs6 is not null as on_lines,
+        c.listed_share,
+        c.rated_eur / c.imports_eur as rated_share
     from places as p
     join exports as x on x.partner = p.partner
     left join listed as l on l.symbol = p.symbol and l.hs6 = x.hs6
+    left join {{ ref('int_eu_listed_codes') }} as c on c.symbol = p.symbol and c.partner = p.partner and c.hs6 = x.hs6
+),
+
+matched as (
+    select
+        *,
+        case when not is_listed then 0.0 when on_lines then value_usd * listed_share else value_usd end as exact_usd,
+        case when not is_listed then 0.0 when on_lines then value_usd * rated_share
+             else value_usd * extra_rate / 100 end as exact_duty_usd
+    from coded
 ),
 
 grouped as (
     select
         partner, symbol, member, circulated, status, year, product_group,
         {{ ordered_sum('value_usd', 'hs6') }} as exports_usd,
-        {{ ordered_sum('case when is_listed then value_usd else 0.0 end', 'hs6') }} as listed_usd,
-        {{ ordered_sum('case when is_listed then value_usd * extra_rate / 100 else 0.0 end', 'hs6') }} as extra_duty_usd,
+        {{ ordered_sum('exact_usd', 'hs6') }} as listed_usd,
+        {{ ordered_sum('case when is_listed then value_usd else 0.0 end', 'hs6') }} as listed_usd_upper,
+        {{ ordered_sum('exact_duty_usd', 'hs6') }} as extra_duty_usd,
+        {{ ordered_sum('case when is_listed then value_usd * extra_rate / 100 else 0.0 end', 'hs6') }}
+            as extra_duty_usd_upper,
         count(case when is_listed then 1 end) as codes_listed,
+        count(case when is_listed and on_lines then 1 end) as codes_on_lines,
         count(case when is_listed and extra_rate is null then 1 end) as codes_unrated
     from matched
     group by partner, symbol, member, circulated, status, year, product_group
@@ -59,9 +88,13 @@ grouped as (
     select
         partner, symbol, member, circulated, status, year, 'All Products' as product_group,
         {{ ordered_sum('value_usd', 'hs6') }} as exports_usd,
-        {{ ordered_sum('case when is_listed then value_usd else 0.0 end', 'hs6') }} as listed_usd,
-        {{ ordered_sum('case when is_listed then value_usd * extra_rate / 100 else 0.0 end', 'hs6') }} as extra_duty_usd,
+        {{ ordered_sum('exact_usd', 'hs6') }} as listed_usd,
+        {{ ordered_sum('case when is_listed then value_usd else 0.0 end', 'hs6') }} as listed_usd_upper,
+        {{ ordered_sum('exact_duty_usd', 'hs6') }} as extra_duty_usd,
+        {{ ordered_sum('case when is_listed then value_usd * extra_rate / 100 else 0.0 end', 'hs6') }}
+            as extra_duty_usd_upper,
         count(case when is_listed then 1 end) as codes_listed,
+        count(case when is_listed and on_lines then 1 end) as codes_on_lines,
         count(case when is_listed and extra_rate is null then 1 end) as codes_unrated
     from matched
     group by partner, symbol, member, circulated, status, year
@@ -69,7 +102,8 @@ grouped as (
 
 as_of as (
     select cast(greatest(cast({{ json_field('wto_notifications', 'retrieved') }} as date),
-                         cast({{ json_field('us_exports', 'retrieved') }} as date)) as date) as as_of
+                         cast({{ json_field('us_exports', 'retrieved') }} as date),
+                         cast({{ json_field('eurostat_cn8', 'retrieved') }} as date)) as date) as as_of
     from {{ source('stored', 'manifest') }}
 )
 
@@ -90,9 +124,16 @@ select
     case when g.codes_unrated = 0 then round(g.extra_duty_usd, 2) end as extra_duty_usd,
     case when g.codes_unrated = 0 then round(g.extra_duty_usd / g.exports_usd * 100, 6) end as extra_points,
     case when g.codes_unrated = 0 and g.listed_usd > 0 then round(g.extra_duty_usd / g.listed_usd * 100, 6) end
-        as listed_rate
+        as listed_rate,
+    case when d.partner is not null then '8-digit lines' else '6-digit upper bound' end as basis,
+    g.codes_on_lines,
+    round(g.listed_usd_upper, 2) as listed_usd_upper,
+    round(g.listed_usd_upper / g.exports_usd * 100, 6) as covered_share_upper,
+    case when g.codes_unrated = 0 then round(g.extra_duty_usd_upper / g.exports_usd * 100, 6) end
+        as extra_points_upper
 from grouped as g
 join {{ ref('stg_wto_notices') }} as n on n.symbol = g.symbol
+left join lined as d on d.partner = g.partner
 cross join as_of as a
 where g.exports_usd > 0
 order by g.partner, g.symbol, g.product_group

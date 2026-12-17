@@ -47,6 +47,7 @@ stored copies are committed, so the tests and the app run offline.
 | 19 CFR 24.22 and 7 CFR 354.3 from the eCFR (up to date as of 2026-12-09), as text: the exemptions of each arrival fee are quoted from them and checked word for word by a test | https://www.ecfr.gov/api/versioner/v1/full/2026-12-09/title-19.xml?part=24&section=24.22, https://www.ecfr.gov/api/versioner/v1/full/2026-12-09/title-7.xml?part=354&section=354.3 | US government work | 2026-12-11 | 2 sections, 18 exemptions quoted | `data/fees/19_cfr_24.22.txt`, `data/fees/7_cfr_354.3.txt` |
 | WTO, Council for Trade in Goods: notices under Article 12.5 of the Agreement on Safeguards of proposed suspension of concessions (G/L and G/SG/N/12 documents) circulated from 1 January 2025, read from their public PDFs, with each notice's status and form quoted and its product lines (see "WTO notices against US goods" below) | https://docs.wto.org/dol2fe/Pages/FE_Search/FE_S_S006.aspx (search), https://docs.wto.org/dol2fe/Pages/SS/directdoc2.aspx (PDFs) | WTO documents, public (unrestricted) | 2026-12-14 | 23 notices, 18 against the US, 6,260 product lines | `data/wto/notices.jsonl`, `data/wto/notices.csv`, `data/wto/notice_lines.csv` |
 | UN Comtrade, public preview API (no key): US exports in 2025 by 6-digit HS code to each of the 27 EU members (the places a notice with a product list taxes), FOB | https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=842&period=2025&flowCode=X | UN Comtrade terms of use; cite UN Comtrade | 2026-12-14 | 50,236 | `data/wto/us_exports_hs6.csv` |
+| Eurostat, Comext dataset DS-045409 (EU trade since 1988 by HS2-4-6 and CN8), public SDMX 2.1 API (no key): each of the 27 EU members' imports from the United States in 2025 by 8-digit Combined Nomenclature line, in euros (see "WTO notices against US goods" below) | https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-045409/A.{reporter}.US..1.VALUE_IN_EUROS?startPeriod=2025&endPeriod=2025&format=SDMX-CSV (one call a member; Greece is GR) | Eurostat copyright notice: reuse authorised, source acknowledged | 2026-12-16 | 112,285 lines | `data/eurostat/imports_from_us_cn8.csv` |
 | FDA prior notice deadlines by mode of arrival (21 CFR 1.279(a), typed in by hand; no fee) | https://www.ecfr.gov/current/title-21/section-1.279 | US government work | 2026-12-09 | 4 deadlines | `tariffatlas/customs/fees.py` |
 
 ## Federal Register documents and their annexes
@@ -576,6 +577,22 @@ the notices under Article 12.5 of the Agreement on Safeguards (symbol G/SG/N/12/
 - `data/wto/us_exports_hs6.csv`: US exports in 2025 by 6-digit HS code to each place a listing notice taxes (the 27
   EU members; the EU has no single Comtrade partner code), from the UN Comtrade preview API (`flowCode=X`, FOB),
   asked by the same batches of codes as the imports and cached in `.cache/comtrade`.
+
+- `data/eurostat/imports_from_us_cn8.csv` (`python scripts/refresh.py eurostat_cn8`, and the Airflow task of the same
+  name): each EU member's imports from the US in 2025 by 8-digit CN line (`partner`, `year`, `cn8`, `hs6`,
+  `value_eur`), from Eurostat's Comext (dataset DS-045409, flow 1, partner US, `VALUE_IN_EUROS`), one SDMX-CSV call a
+  member: 112,285 lines with trade, from 2,033 for Croatia to 6,845 for France. The answer holds every level of the
+  nomenclature; only the 8-digit lines are kept. Lines Eurostat keeps confidential (codes ending in X, such as
+  `90XXXXXX`, given only by chapter) match no listed line and are left out; their euros per member are in the manifest
+  (`confidential_eur`; Germany EUR 200,491,849 of EUR 70.07 billion, the Netherlands EUR 369,185,594). Values are in
+  euros at the member's border (CIF), the partner being the country of origin; only the split of each 6-digit code
+  between its lines is used, so neither the currency nor the valuation matters.
+- `data/eurostat/listed_codes.csv` and `listed_groups.csv`, written by the PySpark job `eu_listed_lines` from the two
+  files above: for each notice, member and 6-digit code the notice lists (56,374 rows), the code's CN lines with
+  trade, the printed ones, their euros and the share the printed lines hold; and for each product group and all
+  products (1,377 rows) the euros of all codes, of the codes listed at 6 digits whole (`upper_eur`) and of the printed
+  lines alone (`listed_eur`). The mart `partner_measures_on_us` sets each code's share on its US export dollars, and
+  `tests/test_eu_listed_lines.py` holds the two together within a cent.
 
 The notices of the UK, India and Japan list no products, so the mart has no rows for them, and the app says why.
 The other five notices of the period are kept in `notices.jsonl` but not used: G/L/1565 (India's consultations with

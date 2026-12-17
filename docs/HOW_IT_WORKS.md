@@ -2535,11 +2535,12 @@ choose "from among those specified in Annex I"). The UK, India and Japan reserve
 nothing can be added for them, and the page says so with their notice's own words.
 
 **How a notice's rate reaches the map.** The EU lists 8-digit CN codes; the world's HS agrees with the CN to 6
-digits, so each list is matched to US exports to the partner by 6-digit code (UN Comtrade, 2025, FOB). In each WITS
-product group:
+digits, and US exports to the partner are known only by 6-digit code (UN Comtrade, 2025, FOB). So each list is first
+matched to them by 6-digit code, and then, for the EU's members, each listed code is cut down to the part of it the
+printed 8-digit lines really hold (the next part but one explains how). In each WITS product group:
 
-- covered share = US exports under a listed code / all US exports in the group
-- extra points = sum of (listed exports x the code's extra rate) / all US exports in the group
+- covered share = US exports the list reaches / all US exports in the group
+- extra points = sum of (listed exports x the extra rate) / all US exports in the group
 
 The extra points are the notice's duty spread over all the group's US goods, which is what a trade-weighted average
 rate rises by. They are added to WITS's applied rate on US goods. The EU is one customs territory, so its notices
@@ -2552,16 +2553,67 @@ G/L/1574 lists more minerals but names no rate, so it adds nothing. WITS's appli
 the two rated notices it would be about 0.07 + 7.46 + 2.57 = 10.10%. `tests/test_partner_measures.py` repeats this
 from the stored files.
 
-**Limits.** A code counts as listed when any of its 8-digit lines is, so where a list names only some lines of a code
-the share is an upper bound. WITS weights its rate by the partner's own imports of an earlier year and the notified
-points by US exports of 2025, so the sum is a guide rather than one consistent average.
+**Line by line for the EU: why the 6-digit match overstates, and by how much.** A 6-digit code is often split into
+several 8-digit CN lines, and the EU's lists sometimes print only one of them. Matched at 6 digits, the whole code
+counts as listed as soon as one line is printed, so the covered share and the points are an upper bound: they count
+goods the EU did not list. US exports cannot be split below 6 digits, but the other side of the same trade can: each
+EU member reports its imports from the US by CN line to Eurostat. `scripts/refresh.py eurostat_cn8` (and the Airflow
+task `eurostat_cn8`) asks Eurostat's public Comext database (dataset DS-045409, no key, one call a member) for each
+member's imports from the US in 2025 by 8-digit line and keeps them with the link and date in
+`data/eurostat/imports_from_us_cn8.csv`: 112,285 lines with trade for the 27 members. Within each listed code the
+program takes the share of the member's euros that fall on the printed lines and applies that share to the code's US
+export dollars:
 
-**How it is built.** The notices and lines are stored in `data/wto/`; the dbt staging models `stg_wto_notices`,
-`stg_wto_notice_lines` and `stg_us_exports_hs6` read them, and the mart `partner_measures_on_us` does the matching.
-dbt tests hold every listed code to a real 6-digit code of the HTS, the covered share between 0 and 100%, the
-listed dollars to at most the exports, and the groups to add up to all products. On Snowflake the lines land in a
-typed RAW table that Terraform creates (written, never applied), and Airflow runs the refresh as the task
-`wto_notifications`. The map's measure "rate on US goods plus the extra duty notified to the WTO" and the country page
+- listed dollars of a code = US exports under the code x (euros of its printed lines / euros of all its lines)
+
+The currency and the valuation (euros at the EU border against dollars at the US port) cancel out, because only the
+split within one code is used. Where Eurostat has no line of a listed code with trade, or keeps it confidential
+(lines such as 90XXXXXX, given only by chapter: EUR 200 million of Germany's EUR 70 billion), the whole code still
+counts, and the row says how many of its listed codes were measured by lines (`codes_on_lines`).
+
+**By hand: Germany, optical fibres (9001.10).** The code has two CN lines. Suppl.2 prints only 9001 10 10, image
+conductor cables, at 25%; it does not print 9001 10 90, the other optical fibres and cables. In 2025 Germany imported
+from the US EUR 297,170 under the first and EUR 24,095,484 under the second, EUR 24,392,654 in all, and the US
+exported $27,097,360 to Germany under the code.
+
+| | Share of the code listed | Listed US exports |
+|---|---:|---:|
+| 6-digit match (upper bound): one line printed, so the whole code | 100% | $27,097,360 |
+| 8-digit lines (exact): 297,170 / 24,392,654 | 1.2183% | $330,120.80 |
+
+So $26,767,239.20 of fibres were counted as listed that the EU did not list. That is the whole difference in
+Germany's Miscellaneous group under Suppl.2: the listed exports fall from $550,579,259 to $523,812,019.80 of
+$7,998,337,276, the covered share from 6.88% to 6.55%, and the points the notice would add from 25 x 6.88% = 1.72 to
+25 x 6.55% = 1.64. The same code is most of Romania's change. `tests/test_eu_listed_lines.py` repeats the table from
+the stored files.
+
+**The EU's new figure.** Over all products, Germany's two rated notices now add 1.71 points to WITS's 2.03% (Suppl.1
+0.12, Suppl.2 1.59), 3.74% if applied, where the 6-digit match gave 1.74 points and 3.77%. Across the 27 members the
+US exported $360.2 billion in 2025; Suppl.2 reaches $20.45 billion of it, not $20.73 billion, and the unrated
+G/L/1574 35.27%, not 37.77% (Germany 47.11%, not 49.79%). The change is largest for Romania (2.05 to 1.65 points),
+Portugal (2.30 to 2.09) and Luxembourg (7.79 to 7.60, still the most). The 6-digit figures stay beside the exact ones
+on every row (`listed_usd_upper`, `covered_share_upper`, `extra_points_upper`), and the country page shows them in
+brackets where they differ.
+
+**Limits.** The split within a code comes from the member's own imports of 2025 at its border, not from US exports, so
+where the US sells a member a different mix of a code's lines than the member records (goods routed through another
+member, say) the split is the member's. A partner without Eurostat's lines would keep the 6-digit match, marked
+`6-digit upper bound`; today every partner with a product list is an EU member. WITS weights its rate by the
+partner's own imports of an earlier year and the notified points by US exports of 2025, so the sum is a guide rather
+than one consistent average.
+
+**How it is built.** The notices and lines are stored in `data/wto/` and the CN lines in `data/eurostat/`; the dbt
+staging models `stg_wto_notices`, `stg_wto_notice_lines`, `stg_us_exports_hs6` and `stg_eurostat_cn8` read them,
+`int_eu_listed_codes` gives each listed code's share under its printed lines, and the mart `partner_measures_on_us`
+does the matching, each row marked `8-digit lines` or `6-digit upper bound`. dbt tests hold every listed code to a
+real 6-digit code of the HTS, the covered share between 0 and 100%, the listed dollars to at most the exports and
+never above the 6-digit match, and the groups to add up to all products. The PySpark job `eu_listed_lines` sums the
+printed lines' euros by code and by product group beside the 6-digit match (`data/eurostat/listed_codes.csv` and
+`listed_groups.csv`: Germany's Suppl.2 reaches EUR 3.71 billion of its imports from the US line by line, EUR 3.77
+billion by 6-digit code), and a test holds the mart to it within a cent for every member and notice. On Snowflake
+the notices' lines and the CN lines land in typed RAW tables that Terraform creates (written, never applied); the
+Spark job is the eighth task of the Databricks job (written, never deployed); and Airflow runs the refreshes as the
+tasks `wto_notifications` and `eurostat_cn8`. The map's measure "rate on US goods plus the extra duty notified to the WTO" and the country page
 show the sum with its notices; Tableau and Power BI carry the notice as a dimension, and a Python test follows the
 Power BI measure to the app's figure within 0.01 points for every partner and group.
 
