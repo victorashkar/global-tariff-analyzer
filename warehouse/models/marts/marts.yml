@@ -676,14 +676,19 @@ models:
       For Canada and Mexico, each WITS product group's covered share over the latest 12 months of Census's 6-digit
       imports: the share of its trade note 52's unconditional lists leave under the country-wide heading, each code
       measured by 10-digit line where Census gives its lines and by the even split elsewhere (int_note52_code_shares),
-      with the even split's share beside it; basis '10-digit lines' where some of the group's dollars (lines_usd)
-      were measured by line.
+      with the even split's share beside it; basis '10-digit lines' where every dollar of the group was measured
+      by line, 'partly 10-digit lines' where some were (lines_usd, lines_share), 'even split' where none was, and
+      single_line_usd the dollars on the entries of note 52 that name one 10-digit line.
     data_tests:
       - unique_together: {arguments: {columns: [partner, product_group]}}
     columns:
       - name: basis
         data_tests:
-          - accepted_values: {arguments: {values: ['10-digit lines', 'even split']}}
+          - accepted_values: {arguments: {values: ['10-digit lines', 'partly 10-digit lines', 'even split']}}
+      - name: lines_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
       - name: covered_share
         data_tests:
           - not_null

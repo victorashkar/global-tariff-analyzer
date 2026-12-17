@@ -4,10 +4,11 @@ models:
   - name: int_note52_code_shares
     description: >
       For Canada and Mexico, the share of each 6-digit code's trade the unconditional lists of US note 52 take out
-      of the partner's country-wide heading (9903.05.29, 9903.05.55), marked by its basis: '10-digit lines' in the
-      chapters of usmca_line_chapters where Census gives the code's lines (the dollars of its listed lines over all
-      its lines in the latest 12 months, int_note52_line_shares), 'even split' elsewhere (listed subheadings over
-      subheadings, the rule of tariffatlas/sql/exempt_trade.sql), with the even split beside it for every code.
+      of the partner's country-wide heading (9903.05.29, 9903.05.55), marked by its basis: '10-digit lines' in
+      every chapter where Census gives the code's lines (the dollars of its listed lines over all its lines in the
+      latest 12 months, int_note52_line_shares, the 10-digit entries of note 52 included), 'even split' elsewhere
+      (listed subheadings over subheadings, the rule of tariffatlas/sql/exempt_trade.sql), with the even split
+      beside it for every code.
     data_tests:
       - unique_together: {arguments: {columns: [partner, hs6]}}
     columns:
@@ -26,14 +27,17 @@ models:
           - within_range: {arguments: {low: 0, high: 1}}
   - name: int_note52_line_shares
     description: >
-      For Canada and Mexico, each 10-digit line of the chapters of usmca_line_chapters over the latest 12 months of
-      usmca_claims_monthly_hts10, its dollars, on or off note 52's unconditional lists (on_note52 of
-      int_usmca_hts10_lines) and its share of its code's trade (line_share; null where the code's lines add up to $0
-      or less). The test note52_line_shares_add_up_to_code_trade holds every code's lines to its 6-digit trade.
+      For Canada and Mexico, each 10-digit line of every chapter (01 to 97) over the latest 12 months of
+      stg_census_imports_hts10_all, its dollars, on or off note 52's unconditional lists (on_note52: an entry of 2,
+      4, 6 or 8 digits is a prefix of its number or an entry of 10 digits is its number; single_line when only the
+      latter) and its share of its code's trade (line_share; null where the code's lines add up to $0 or less). The
+      test note52_line_shares_add_up_to_code_trade holds every code's lines to its 6-digit trade.
     data_tests:
       - unique_together: {arguments: {columns: [partner, hts10]}}
     columns:
       - name: on_note52
+        data_tests: [not_null]
+      - name: single_line
         data_tests: [not_null]
       - name: heading
         data_tests: [not_null]
