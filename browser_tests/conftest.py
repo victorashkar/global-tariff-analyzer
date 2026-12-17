@@ -21,7 +21,8 @@ def browser():
 
 
 def _open(browser, **options):
-    context = browser.new_context(viewport={"width": 1280, "height": 900}, **options)
+    options.setdefault("viewport", {"width": 1280, "height": 900})
+    context = browser.new_context(**options)
     page = context.new_page()
     page.errors = []
     page.on("pageerror", lambda error: page.errors.append(str(error)))
@@ -35,6 +36,22 @@ def page(browser):
     yield page
     assert page.errors == []
     context.close()
+
+
+@pytest.fixture
+def open_page(browser):
+    """Pages with their own context options (colour scheme, reduced motion, viewport); each closed after the test."""
+    opened = []
+
+    def opener(**options):
+        context, page = _open(browser, **options)
+        opened.append((context, page))
+        return page
+
+    yield opener
+    for context, page in opened:
+        assert page.errors == []
+        context.close()
 
 
 @pytest.fixture
