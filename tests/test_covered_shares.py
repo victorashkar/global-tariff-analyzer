@@ -7,6 +7,7 @@ import pytest
 pytest.importorskip("pyspark", reason="pip install -r spark/requirements.txt")
 
 from tariffatlas.spark import covered_shares as job          # noqa: E402
+from tariffatlas.spark import covered_shares_hts10 as by_line  # noqa: E402
 
 
 def java_runs():
@@ -72,6 +73,7 @@ def test_shares_by_hand(spark):
     groups = spark.createDataFrame(GROUPS, "first_chapter string, last_chapter string, product_group string")
 
     rows = [r.asDict() for r in job.covered_shares(trade, headings, lists, subheadings, groups).collect()]
+    assert {(r["basis"], r["lines_usd"]) for r in rows} == {("even split", 0.0)}
     got = [(r["partner"], r["year"], r["heading"], r["product_group"], r["imports_usd"], round(r["listed_usd"], 6),
             round(r["conditional_usd"], 6), round(r["covered_share"], 9),
             round(r["covered_share_if_conditions_met"], 9)) for r in rows]
@@ -101,8 +103,11 @@ def test_the_spark_result_equals_the_sqlite_query_to_the_dollar(stored, store):
         assert len(sqlite) == 16 and spark == sqlite, iso3
 
 
-def test_the_committed_file_is_what_the_job_writes(stored, tmp_path):
-    """Within a cent: Spark may add a group's dollars in another order on a machine with another number of cores."""
+def test_the_committed_file_is_what_the_two_steps_write(stored, tmp_path):
+    """Within a cent: Spark may add a group's dollars in another order on a machine with another number of cores.
+    covered_shares writes every partner on the even split; covered_shares_hts10 then rewrites Canada's and Mexico's
+    rows (test_databricks_bundle runs the two entry points and checks those), so the other partners' rows are the
+    first step's as committed."""
     import csv
     path = tmp_path / "covered_shares.csv"
     job.write(stored, path)
@@ -112,7 +117,144 @@ def test_the_committed_file_is_what_the_job_writes(stored, tmp_path):
             return list(csv.DictReader(handle))
     fresh, committed = read(path), read(job.OUT)
     assert len(fresh) == len(committed) == 1337
+    assert {r["partner"] for r in committed if r["basis"] != "even split"} == {"CAN", "MEX"}
     for a, b in zip(fresh, committed):
         assert [a[f] for f in job.FIELDS[:4]] == [b[f] for f in job.FIELDS[:4]]
-        for field in job.FIELDS[4:]:
+        if a["partner"] in ("CAN", "MEX"):
+            assert float(a["imports_usd"]) == pytest.approx(float(b["imports_usd"]), abs=0.011)
+            continue
+        assert a["basis"] == b["basis"] == "even split" and b["lines_usd"] == "0.00"
+        for field in job.FIELDS[4:9]:
             assert float(a[field]) == pytest.approx(float(b[field]), abs=0.011)
+
+
+def test_one_code_whose_lines_are_partly_listed_by_hand(spark):
+    """One partner, AAA under heading H1, whose 10-digit lines Census gives by month; BBB has none and is left out.
+
+    The lists lifting H1: 9031.80.40 (no condition) and '' = every code (with a condition). 9031.80 has two
+    subheadings in the schedule, .40 (listed) and .80 (not), so the even split lists half of it whatever is traded.
+    Census's lines of the latest 2 months (September and October 2026; August's $5,000 lies before the window):
+
+        line            on the list   September   October     dollars   share of the code
+        9031.80.4000    yes                  40        60         100       100 / 1,000 = 0.1
+        9031.80.8060    no                  100       200         300
+        9031.80.8085    no                  250       350         600
+        9031.80                                                 1,000
+
+        even split  listed share = 1 subheading / 2       = 0.5     conditional (the rest, under '') 0.5
+        by line     listed share = $100 / $1,000          = 0.1     conditional $900 / $1,000         0.9
+
+    On Comtrade's $2,000 of 9031.80 the even split lists $1,000 and the lines $200. 8471.30 ($500) has no line in
+    the window, so it keeps the even split: its one subheading 8471.30.01 is not listed, all of it conditional.
+
+        Miscellaneous (chapters 90 to 99)  imports 2,000, listed 200, conditional 1,800: covered 1 - 200/2,000 = 0.9
+                                           (0.5 on the even split), 0 if the condition is met; lines_usd 2,000
+        Mach and Elec (84 and 85)          imports 500, listed 0, conditional 500: covered 1, 'even split'
+    """
+    trade = spark.createDataFrame([
+        ("AAA", 2023, "903180", 2000.0), ("AAA", 2023, "847130", 500.0), ("BBB", 2023, "903180", 900.0)],
+        "partner string, year int, hs6 string, value_usd double")
+    headings = spark.createDataFrame([("AAA", "H1"), ("BBB", "H1")], "partner string, heading string")
+    lists = spark.createDataFrame([("H1", "90318040", ""), ("H1", "", "goods entered free under an agreement")],
+                                  "heading string, hts_prefix string, condition_text string")
+    subheadings = spark.createDataFrame([(c,) for c in ("90318040", "90318080", "84713001")], "sub8 string")
+    groups = spark.createDataFrame(GROUPS, "first_chapter string, last_chapter string, product_group string")
+    lines = spark.createDataFrame([
+        (2026, 8, "AAA", "9031804000", 5000.0),
+        (2026, 9, "AAA", "9031804000", 40.0), (2026, 9, "AAA", "9031808060", 100.0),
+        (2026, 9, "AAA", "9031808085", 250.0),
+        (2026, 10, "AAA", "9031804000", 60.0), (2026, 10, "AAA", "9031808060", 200.0),
+        (2026, 10, "AAA", "9031808085", 350.0)],
+        "year int, month int, partner string, hts10 string, value_usd double")
+
+    codes, totals = by_line.covered_shares_hts10(trade, headings, lists, subheadings, groups, lines, months=2)
+    got = {r.hs6: r.asDict() for r in codes.collect()}
+    assert set(got) == {"847130", "903180"}
+    code = got["903180"]
+    assert (code["partner"], code["basis"], code["imports_usd"], code["subheadings"], code["listed_subheadings"],
+            code["lines"], code["line_usd"], code["line_listed_usd"]) == \
+        ("AAA", "10-digit lines", 2000.0, 2, 1, 3, 1000.0, 100.0)
+    assert code["even_listed_share"] == 0.5 and code["line_listed_share"] == pytest.approx(0.1)
+    assert code["listed_share"] == pytest.approx(0.1) and code["conditional_share"] == pytest.approx(0.9)
+    assert (code["first_month"], code["last_month"]) == ("2026-09", "2026-10")
+    other = got["847130"]
+    assert (other["basis"], other["lines"], other["line_listed_share"], other["listed_share"],
+            other["conditional_share"]) == ("even split", 0, None, 0.0, 1.0)
+
+    rows = [(r.product_group, r.imports_usd, round(r.listed_usd, 6), round(r.conditional_usd, 6),
+             round(r.covered_share, 9), round(r.covered_share_if_conditions_met, 9), r.basis, r.lines_usd)
+            for r in totals.collect()]
+    assert rows == [("Mach and Elec", 500.0, 0.0, 500.0, 1.0, 0.0, "even split", 0.0),
+                    ("Miscellaneous", 2000.0, 200.0, 1800.0, 0.9, 0.0, "10-digit lines", 2000.0)]
+
+
+def test_canadas_measuring_instruments_9031_80_by_line_on_the_stored_files(store):
+    """The worked code of HOW_IT_WORKS, from the committed files. Canada's imports of 9031.80 (other measuring and
+    checking instruments) over November 2025 to October 2026, by line (data/census/usmca_monthly_hts10/):
+
+        9031.80.4000  electron beam microscopes for semiconductor wafers   note 52(b), 9903.05.86     532,942
+        9031.80.8060  other, for testing electrical characteristics       only (d), civil aircraft  8,009,470
+        9031.80.8070  other                                                only (d), civil aircraft  6,989,502
+        9031.80.8085  other                                                only (d), civil aircraft  321,426,065
+        9031.80                                                                                       336,957,979
+
+        even split  1 of 2 subheadings (9031.80.40 listed, 9031.80.80 not)  = 0.5
+        by line     532,942 / 336,957,979                                     = 0.001581627
+
+    On Comtrade's 2023 $265,155,950 of the code, the even split takes $132,577,975 off Canada's heading and the lines
+    $419,378 (265,155,950 x 532,942 / 336,957,979 = 419,377.94), $132,158,597 less. Canada's Miscellaneous group
+    (chapters 90 to 97, $12,118,916,043) had $416,164,680 listed (covered 0.965659909); this code alone would bring it
+    to $284,006,083 (0.976565059), and with the other three partly listed codes of chapter 90 (9030.90, 9031.49 and
+    9031.90, $98,307,026 less between them) it is $185,699,057 listed, covered 0.984676925."""
+    import csv
+    from tariffatlas.paths import DATA
+    months = ["2025-%02d" % m for m in (11, 12)] + ["2026-%02d" % m for m in range(1, 11)]
+    dollars = {}
+    for month in months:
+        with (DATA / "census" / "usmca_monthly_hts10" / ("%s.csv" % month)).open(newline="") as handle:
+            for r in csv.DictReader(handle):
+                if r["partner"] == "CAN" and r["hts10"].startswith("903180"):
+                    dollars[r["hts10"]] = dollars.get(r["hts10"], 0) + int(r["value_usd"])
+    assert dollars == {"9031804000": 532942, "9031808060": 8009470, "9031808070": 6989502, "9031808085": 321426065}
+    total = sum(dollars.values())
+    assert total == 336957979 and round(532942 / total, 9) == 0.001581627
+
+    with (DATA / "comtrade" / "covered_share_codes.csv").open(newline="") as handle:
+        code = next(r for r in csv.DictReader(handle) if r["partner"] == "CAN" and r["hs6"] == "903180")
+    assert (code["basis"], code["subheadings"], code["listed_subheadings"], code["even_listed_share"], code["lines"],
+            code["line_usd"], code["line_listed_usd"], code["line_listed_share"]) == \
+        ("10-digit lines", "2", "1", "0.500000000", "4", "336957979", "532942", "0.001581627")
+    assert float(code["imports_usd"]) == 265155950
+    assert round(265155950 * 0.5, 2) == 132577975 and round(265155950 * 532942 / total) == 419378
+    assert round(265155950 * 0.5 - 265155950 * 532942 / total) == 132158597
+
+    with (DATA / "comtrade" / "covered_share_codes.csv").open(newline="") as handle:
+        chapter90 = [r for r in csv.DictReader(handle) if r["partner"] == "CAN" and "90" <= r["hs6"][:2] <= "97"]
+    even = sum(float(r["imports_usd"]) * float(r["even_listed_share"]) for r in chapter90)
+    alone = even - 132577975 + 265155950 * 532942 / total
+    assert round(even) == 416164680 and round(alone) == 284006083
+    assert round(1 - alone / 12118916043, 9) == 0.976565059
+    moved = {r["hs6"]: float(r["imports_usd"]) * (float(r["even_listed_share"]) - float(r["listed_share"]))
+             for r in chapter90 if r["listed_share"] != r["even_listed_share"]}
+    assert sorted(moved) == ["903090", "903149", "903180", "903190"]
+    assert round(sum(v for k, v in moved.items() if k != "903180")) == 98307026
+    misc = store.covered_shares("CAN", "9903.05.29")["Miscellaneous"]
+    assert misc["imports_usd"] == 12118916043 and round(misc["listed_usd"]) == 185699057
+    assert round(misc["covered_share"], 9) == 0.984676925
+
+
+def test_the_share_of_canadas_miscellaneous_group_the_duty_reaches_on_the_country_page(store):
+    """HOW_IT_WORKS: with the latest 12 months of claims (82.45% of the trade off note 52's lists claimed) and 89.51%
+    of the group off the car and wood lists, the duty reaches covered x (1 - claimed) x off the lists of the group:
+    0.984676925 x 0.175548749 x 0.895123829 = 15.47% by line, against 15.17% with the even split's 0.965659909, $93.4
+    million more of the group's $31.27 billion."""
+    from tariffatlas import analysis, impact
+    groups, _, source = analysis.inbound_groups(store, "CAN", "additive", 25.0)
+    (misc,) = [g for g in groups if g["group"] == "Miscellaneous"]
+    assert source == "WITS" and round(misc["imports"]) == 31268105770
+    assert (misc["cover_high"], misc["cover_low"]) == (0.984676925, 0.0)
+    assert round(misc["claimed_share"], 4) == 0.8245 and round(misc["off_vehicles_wood"], 4) == 0.8951
+    by_line = impact.group_coverage(misc, 0.75, 0.5)
+    even = impact.group_coverage(dict(misc, cover_high=0.965659909), 0.75, 0.5)
+    assert round(by_line, 4) == 0.1547 and round(even, 4) == 0.1517
+    assert round((by_line - even) * misc["imports"] / 1e6, 1) == 93.4

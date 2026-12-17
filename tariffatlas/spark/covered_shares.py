@@ -1,8 +1,9 @@
 """Covered share of every partner's US imports by WITS product group, as a PySpark job in local mode.
 
     python -m tariffatlas.spark.covered_shares [--base DIR]    writes DIR/comtrade/covered_shares.csv (DIR: data/)
-    python -m tariffatlas.spark                                 this job, then ordinary_rates, unit_values and
-                                                                unit_values_hts8
+    python -m tariffatlas.spark                                 this job, then the others of JOBS; the last,
+                                                                covered_shares_hts10, rewrites Canada's and
+                                                                Mexico's rows from Census's 10-digit lines
 
 Reads the per-partner Comtrade files (data/comtrade/partners/*.csv: US imports by 6-digit HS code), the
 8-digit subheadings of the schedule and the goods lists of US notes 50 and 52, and writes for each partner
@@ -22,6 +23,10 @@ The rule is the one of tariffatlas/sql/exempt_trade.sql, which the tests hold th
     covered share                    = 1 - listed / imports
     covered share if conditions met  = covered share - conditional / imports
 
+Each row is marked by its basis: 'even split' here; covered_shares_hts10.py rewrites the rows of the partners whose
+10-digit lines Census gives by month (Canada and Mexico, in the 13 claim chapters) with basis '10-digit lines'
+where some codes of the group were measured line by line, lines_usd being their dollars.
+
 Spark runs inside this process with `local[*]` (no cluster, no account). It needs Java 17 or 21.
 """
 import csv
@@ -35,7 +40,11 @@ from . import arguments, comtrade_folder, partner_files
 TRADE = DATA / "comtrade" / "partners"
 OUT = DATA / "comtrade" / "covered_shares.csv"
 FIELDS = ("partner", "year", "heading", "product_group", "imports_usd", "listed_usd", "conditional_usd",
-          "covered_share", "covered_share_if_conditions_met")
+          "covered_share", "covered_share_if_conditions_met", "basis", "lines_usd")
+# The basis of a code's shares, and of a group row: every code split evenly over its subheadings, or (for a group)
+# some of its codes measured by Census's 10-digit lines (covered_shares_hts10.py), lines_usd of its dollars.
+EVEN = "even split"
+LINES = "10-digit lines"
 
 
 def session(app="covered_shares"):
@@ -54,8 +63,72 @@ def session(app="covered_shares"):
     return spark
 
 
+def marked_entries(lists):
+    """The list entries by heading, each marked unconditional (1, 0) or conditional (0, 1)."""
+    from pyspark.sql import functions as F
+    return lists.select("heading", "hts_prefix",
+                        (F.col("condition_text") == "").cast("int").alias("unconditional"),
+                        (F.col("condition_text") != "").cast("int").alias("conditional"))
+
+
+def mark(units, lists, sub8, keys):
+    """`units` (with the columns `keys` and the 8-digit subheading in column `sub8`) with `listed` and `conditional`
+    (1 or 0) under the heading of each row: an entry lifting it is '' or the first 2, 4, 6 or 8 digits of the
+    subheading. The prefixes are written out and joined on equality (an ordinary hash join)."""
+    from pyspark.sql import functions as F
+    prefixes = units.withColumn("hts_prefix", F.explode(F.array(
+        F.lit(""), F.substring(sub8, 1, 2), F.substring(sub8, 1, 4), F.substring(sub8, 1, 6), F.col(sub8))))
+    return (prefixes.join(marked_entries(lists), ["heading", "hts_prefix"], "left")
+            .groupBy(*keys)
+            .agg(F.coalesce(F.max("unconditional"), F.lit(0)).alias("listed"),
+                 F.coalesce(F.max("conditional"), F.lit(0)).alias("conditional")))
+
+
+def even_shares(codes, lists, subheadings):
+    """heading, hs6, subheadings, listed_subheadings, listed_share, conditional_share: each code's trade split
+    evenly over its 8-digit subheadings (`codes` is heading, hs6). A code with no subheading has no row."""
+    from pyspark.sql import functions as F
+    subs = subheadings.withColumn("hs6", F.substring("sub8", 1, 6)).join(codes, "hs6")
+    marked = mark(subs, lists, "sub8", ["heading", "hs6", "sub8"])
+    return marked.groupBy("heading", "hs6").agg(
+        F.count("sub8").alias("subheadings"),
+        F.sum("listed").alias("listed_subheadings"),
+        F.avg("listed").alias("listed_share"),
+        F.avg(F.when(F.col("listed") == 1, 0).otherwise(F.col("conditional"))).alias("conditional_share"))
+
+
+def group_totals(shares, groups):
+    """FIELDS by partner and product group from `shares`: partner, year, heading, hs6, value_usd, listed_share and
+    conditional_share, one row per code."""
+    from pyspark.sql import functions as F
+    shares = shares.withColumn("chapter", F.substring("hs6", 1, 2))
+    grouped = shares.join(F.broadcast(groups),
+                          (shares.chapter >= groups.first_chapter) & (shares.chapter <= groups.last_chapter))
+    totals = grouped.groupBy("partner", "year", "heading", "product_group", "first_chapter").agg(
+        F.sum("value_usd").alias("imports_usd"),
+        F.sum(F.col("value_usd") * F.col("listed_share")).alias("listed_usd"),
+        F.sum(F.col("value_usd") * F.col("conditional_share")).alias("conditional_usd"),
+        F.sum(F.when(F.col("basis") == LINES, F.col("value_usd")).otherwise(0.0)).alias("lines_usd"))
+    covered = 1 - F.col("listed_usd") / F.col("imports_usd")
+    return (totals.where(F.col("imports_usd") > 0)
+            .withColumn("covered_share", covered)
+            .withColumn("covered_share_if_conditions_met",
+                        F.greatest(F.lit(0.0), covered - F.col("conditional_usd") / F.col("imports_usd")))
+            .withColumn("basis", F.when(F.col("lines_usd") > 0, F.lit(LINES)).otherwise(F.lit(EVEN)))
+            .orderBy("partner", "first_chapter")
+            .select(*FIELDS))
+
+
+def latest_trade(trade, headings):
+    """Each partner's trade of its latest year, with the heading it is measured against."""
+    from pyspark.sql import functions as F
+    latest = trade.groupBy("partner").agg(F.max("year").alias("year"))
+    return trade.join(latest, ["partner", "year"]).join(headings, "partner")
+
+
 def covered_shares(trade, headings, lists, subheadings, groups):
-    """DataFrame with FIELDS, one row per partner and product group with trade.
+    """DataFrame with FIELDS, one row per partner and product group with trade, every code split evenly (basis
+    'even split'; covered_shares_hts10 rewrites the rows of the partners Census has 10-digit lines for).
 
     trade        partner, year, hs6, value_usd    (only each partner's latest year is used)
     headings     partner, heading                 (the country-wide heading whose reach is measured)
@@ -64,42 +137,13 @@ def covered_shares(trade, headings, lists, subheadings, groups):
     groups       first_chapter, last_chapter, product_group
     """
     from pyspark.sql import functions as F
-
-    latest = trade.groupBy("partner").agg(F.max("year").alias("year"))
-    traded = trade.join(latest, ["partner", "year"]).join(headings, "partner")
-
-    # The subheadings of the codes traded, each with every prefix a list entry could have.
-    codes = traded.select("heading", "hs6").distinct()
-    subs = subheadings.withColumn("hs6", F.substring("sub8", 1, 6)).join(codes, "hs6")
-    prefixes = subs.withColumn("hts_prefix", F.explode(F.array(
-        F.lit(""), F.substring("sub8", 1, 2), F.substring("sub8", 1, 4), F.substring("sub8", 1, 6), F.col("sub8"))))
-    entries = lists.select("heading", "hts_prefix",
-                           (F.col("condition_text") == "").cast("int").alias("unconditional"),
-                           (F.col("condition_text") != "").cast("int").alias("conditional"))
-    marked = (prefixes.join(entries, ["heading", "hts_prefix"], "left")
-              .groupBy("heading", "hs6", "sub8")
-              .agg(F.coalesce(F.max("unconditional"), F.lit(0)).alias("listed"),
-                   F.coalesce(F.max("conditional"), F.lit(0)).alias("conditional")))
-    per_code = marked.groupBy("heading", "hs6").agg(
-        F.avg("listed").alias("listed_share"),
-        F.avg(F.when(F.col("listed") == 1, 0).otherwise(F.col("conditional"))).alias("conditional_share"))
-
-    shares = (traded.join(per_code, ["heading", "hs6"], "left")
+    traded = latest_trade(trade, headings)
+    per_code = even_shares(traded.select("heading", "hs6").distinct(), lists, subheadings)
+    shares = (traded.join(per_code.select("heading", "hs6", "listed_share", "conditional_share"),
+                          ["heading", "hs6"], "left")
               .fillna(0.0, ["listed_share", "conditional_share"])
-              .withColumn("chapter", F.substring("hs6", 1, 2)))
-    grouped = shares.join(F.broadcast(groups),
-                          (shares.chapter >= groups.first_chapter) & (shares.chapter <= groups.last_chapter))
-    totals = grouped.groupBy("partner", "year", "heading", "product_group", "first_chapter").agg(
-        F.sum("value_usd").alias("imports_usd"),
-        F.sum(F.col("value_usd") * F.col("listed_share")).alias("listed_usd"),
-        F.sum(F.col("value_usd") * F.col("conditional_share")).alias("conditional_usd"))
-    covered = 1 - F.col("listed_usd") / F.col("imports_usd")
-    return (totals.where(F.col("imports_usd") > 0)
-            .withColumn("covered_share", covered)
-            .withColumn("covered_share_if_conditions_met",
-                        F.greatest(F.lit(0.0), covered - F.col("conditional_usd") / F.col("imports_usd")))
-            .orderBy("partner", "first_chapter")
-            .select(*FIELDS))
+              .withColumn("basis", F.lit(EVEN)))
+    return group_totals(shares, groups)
 
 
 TRADE_SCHEMA = ("partner string, year int, hs6 string, value_usd double, net_wgt_kg double, qty double, "
@@ -142,7 +186,7 @@ def write(rows, path=OUT):
         for r in rows:
             out.writerow([r.partner, r.year, r.heading, r.product_group, "%.2f" % r.imports_usd,
                           "%.2f" % r.listed_usd, "%.2f" % r.conditional_usd, "%.9f" % r.covered_share,
-                          "%.9f" % r.covered_share_if_conditions_met])
+                          "%.9f" % r.covered_share_if_conditions_met, r.basis, "%.2f" % r.lines_usd])
 
 
 def run(spark, store, base, partners=None):
