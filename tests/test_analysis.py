@@ -153,7 +153,9 @@ def test_covered_shares_from_the_file_replace_the_assumption_and_a_partner_witho
         def covered_shares(self, iso3, heading):
             return {"Vegetable": row} if (iso3, heading) == ("CHN", "9903.05.31") else {}
     cover = analysis.code_coverage(Store(), "CHN", {"htsno": "9903.05.31"})
-    assert cover == {"Vegetable": {"cover_high": 0.30, "cover_low": 0.20, "code_trade": 1000.0, "code_year": 2023}}
+    # A row without a basis (a file written before the column) counts as the even split, nothing read by line.
+    assert cover == {"Vegetable": {"cover_high": 0.30, "cover_low": 0.20, "code_trade": 1000.0, "code_year": 2023,
+                                   "cover_basis": "even split", "lines_share": 0.0}}
     assert analysis.covered(cover["Vegetable"], 0.75) == (pytest.approx(0.25), "trade by code")
     assert analysis.code_coverage(Store(), "BRA", {"htsno": "9903.05.31"}) == {}
     assert analysis.covered({"group": "Vegetable"}, 0.75) == (0.75, "assumed")

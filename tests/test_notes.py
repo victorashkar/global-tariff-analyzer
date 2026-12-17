@@ -219,20 +219,22 @@ def test_the_canada_figures_in_the_readme(store):
     result = analysis.analyse(store, "CAN")
     groups = result["imports"]["groups"]
     trade = sum(g["imports"] for g in groups)
-    assert sum(g["imports"] * g["cover_high"] for g in groups) / trade == pytest.approx(0.590, abs=5e-4)
+    # 0.590 while the codes outside the 13 claim chapters were split evenly over their subheadings
+    assert sum(g["imports"] * g["cover_high"] for g in groups) / trade == pytest.approx(0.584, abs=5e-4)
     assert sum(g["imports"] * g["cover_low"] for g in groups) == pytest.approx(0.0, abs=1.0)
     # With each group's share entered free under USMCA off note 52's lists, November 2025 to October 2026
     # and off the car and wood lists, read by 10-digit line in the 13 chapters of census.CLAIM_CHAPTERS
     # (tests/test_usmca_scenario.py; $6.56 billion while chapters 44, 87 and 94 alone were read by line, $6.58 billion
-    # while the covered share of the 13 chapters still split each code evenly) ...
-    assert result["imports"]["central"]["lost_sales"] / 1e9 == pytest.approx(6.60, abs=0.005)
+    # while the covered share of the 13 chapters still split each code evenly, $6.60 billion while the other 84 chapters
+    # did, before every chapter's covered share was read by 10-digit line) ...
+    assert result["imports"]["central"]["lost_sales"] / 1e9 == pytest.approx(6.55, abs=0.005)
     # ... and, as before it, with half the trade on the USMCA condition taken to meet it.
     claims, store.usmca_windows = store.usmca_windows, {}
     try:
         midpoint = analysis.analyse(store, "CAN")
     finally:
         store.usmca_windows = claims
-    assert midpoint["imports"]["central"]["lost_sales"] / 1e9 == pytest.approx(21.26, abs=0.005)
+    assert midpoint["imports"]["central"]["lost_sales"] / 1e9 == pytest.approx(20.99, abs=0.005)   # 21.26 with the even split
 
 
 def store_rows(partner):

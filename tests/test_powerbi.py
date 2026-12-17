@@ -1538,21 +1538,22 @@ def test_each_window_measure_gives_the_marts_share_by_group_and_over_all_groups(
 
 def test_canada_and_mexico_over_all_groups_off_note_52s_lists():
     """From the claims fact, the figures of the report page (no slicer: scope note52, which leaves out note 52's
-    lists and the car and wood lines, read by 10-digit number in the 13 chapters of usmca_line_chapters), in
-    percent:
+    lists, the eight entries of it that name a single 10-digit line, and the car and wood lines, read by 10-digit
+    number in the 13 chapters of usmca_line_chapters and off each code's listed line share elsewhere), in percent:
 
                     all months   latest 12 months   weighted   April 2025   December 2025   October 2026
-        Canada         80.71          79.38           78.67       79.09         86.24           73.21
-        Mexico         78.44          76.37           76.70       79.08         78.69           76.07
+        Canada         80.63          79.29           78.56       78.93         86.17           72.90
+        Mexico         78.31          76.21           76.55       78.99         78.70           75.94
 
     Both fell, Canada most: the latest 12 months sit below the 19 pooled; Canada's weighted window lower still,
     Mexico's a little above its latest 12, its October 2026 being claimed more than the months before it. (With the
     cars in, before the 10-digit claims: Canada 72.78, 71.38, 70.05; Mexico 70.26, 68.46, 67.98. Read by line in
     chapters 44, 87 and 94 alone, before the steel, aluminum and truck chapters were: Canada 80.72, 79.39, 78.69;
-    Mexico 78.42, 76.35, 76.69.)"""
+    Mexico 78.42, 76.35, 76.69. With the 13 chapters alone by line and the single-line entries left in: Canada 80.71,
+    79.38, 78.67; Mexico 78.44, 76.37, 76.70.)"""
     rules = ClaimsRules(read_csv(EXPORTS / "tableau_usmca_claims.csv"),
                         read_csv(DATA / "history" / "usmca_claimed_share_recent.csv"))
-    expected = {"CAN": (80.71, 79.38, 78.67, 79.09, 86.24, 73.21), "MEX": (78.44, 76.37, 76.70, 79.08, 78.69, 76.07)}
+    expected = {"CAN": (80.63, 79.29, 78.56, 78.93, 86.17, 72.90), "MEX": (78.31, 76.21, 76.55, 78.99, 78.70, 75.94)}
     for iso3, figures in expected.items():
         view = [r for r in rules.claims if r["partner_iso3"] == iso3]
         months = [rules.claimed_share([r for r in view if r["month"] == datetime.date(*m, 1)])
