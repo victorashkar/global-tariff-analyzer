@@ -1815,7 +1815,10 @@ def test_a_partner_with_no_listed_notice_gets_the_wits_rate_in_both(partner_rule
 
 
 def test_the_share_listed_per_notice_is_the_marts_covered_share(partner_rules):
-    for r in partner_rules.rows:
+    """The measure reads the newest date of the mart (since 16 December 2026 the EU's share line by line); the rows
+    of earlier dates, kept with their 6-digit share, are not what it shows."""
+    newest = partner_rules.measures_date()
+    for r in [x for x in partner_rules.rows if x["as_of"] == newest]:
         view = [x for x in partner_rules.rows if (x["partner"], x["product_group"], x["symbol"])
                 == (r["partner"], r["product_group"], r["symbol"])]
         assert partner_rules.share(view) == pytest.approx(float(r["covered_share"]), abs=CLOSE)
