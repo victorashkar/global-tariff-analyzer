@@ -12,7 +12,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   63.97% to 51.86%, and Canada's central lost sales from $6.60 billion to $6.55 billion. The seven entries of note 52 that name a single 10-digit line and reach the two partners
   ($37.6 million in the 12 months, such as rapeseed for sowing) are now taken out of both the covered share and the
   trade the USMCA claims are read on. The country page states the basis of each group. Snowflake gets a RAW table for
-  the new files and the Databricks task the chapters as a parameter (both written, never run there).
+  the new files and the Databricks task the chapters as a parameter (both written, never run there). ([#166])
 - The pages have a light and a dark theme. They follow the system setting until the reader picks one with the
   new header button; the choice is kept for later visits and applied before the page is drawn, so it never flashes.
   Colours, spacing, type sizes, radius, shadow and motion are tokens of one stylesheet, and the map and the charts
