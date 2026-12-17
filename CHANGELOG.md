@@ -14,7 +14,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   to at most 0.11%. Mexico: unmatched 11.28% to 0.07% (11.21% now through the correlation), trade-weighted bound
   35.10% to 35.25%, room 29.74 points. India: unmatched 5.26% to 0.03%, bound 37.18% to 37.38%, room 31.28 points.
   Korea: unmatched 6.10% to 0.07%, bound 30.03% to 28.29%, room 16.43 to 14.69 points. The Snowflake tables and the
-  Power BI and Tableau files were written, never run in those services.
+  Power BI and Tableau files were written, never run in those services. ([#167])
 - Canada's and Mexico's covered shares are read by 10-digit line in every chapter, no longer split evenly over each
   code's subheadings outside the 13 chapters of the claims. A new refresh step and Airflow task keep the two
   partners' imports by 10-digit line in all 97 chapters for the latest 12 months, from Census's monthly files, and a
