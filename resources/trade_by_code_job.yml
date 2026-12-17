@@ -1,4 +1,4 @@
-# One job, six tasks on one job cluster. Five in order: covered shares, then each partner's and 6-digit code's own
+# One job, seven tasks on one job cluster. Five in order: covered shares, then each partner's and 6-digit code's own
 # FOB / CIF (freight_by_code: Census's import charges by 10-digit line from <base_path>/census/charges_hts10.csv, the
 # partner's ratio from comtrade/totals.csv where Census has no line), then the ordinary rates (which list the
 # subheadings at rates per unit), then their ad valorem equivalents from Comtrade's 6-digit unit values (which
@@ -13,6 +13,12 @@
 # (tariffatlas/spark/list_sets.py). It reads what the dbt build wrote to <base_path>/list_sets/ and the trade by code
 # in <base_path>/comtrade/us_imports_hs6.csv, and needs nothing the other tasks write, so it waits for covered_shares
 # alone (a trade file that cannot be read stops the job there) and runs beside the other four.
+#
+# The seventh, covered_shares_hts10, measures note 52's lists by 10-digit line where Census gives the lines (Canada and
+# Mexico, in the 13 chapters where the USMCA claims are read by line: <base_path>/census/usmca_monthly_hts10/*.csv,
+# the latest 12 months), writes <base_path>/comtrade/covered_share_codes.csv with each code's basis, and rewrites those
+# partners' rows of the covered_shares.csv the first task wrote (tariffatlas/spark/covered_shares_hts10.py). It waits
+# for covered_shares alone; no other task reads that file.
 resources:
   jobs:
     trade_by_code:
@@ -69,4 +75,11 @@ resources:
           job_cluster_key: spark
           spark_python_task:
             python_file: ../spark/jobs/list_sets.py
+            parameters: ["--base", "${var.base_path}", "--partners", "{{job.parameters.partners}}"]
+        - task_key: covered_shares_hts10
+          depends_on:
+            - task_key: covered_shares
+          job_cluster_key: spark
+          spark_python_task:
+            python_file: ../spark/jobs/covered_shares_hts10.py
             parameters: ["--base", "${var.base_path}", "--partners", "{{job.parameters.partners}}"]

@@ -346,7 +346,25 @@ The nine fetched first:
   three jobs in order) adds each partner's trade by code up to the 16 WITS product groups with the dollars on the lists of US
   notes 50 and 52 for its country-wide heading and the covered share; 1,337 rows for the 86 partners with a live
   country-wide heading (131 of the 217 with trade, such as Laos, have none), written on 2026-12-12. Columns: partner, year, heading, product_group, imports_usd, listed_usd (on a list the code alone
-  decides), conditional_usd (on a list with a condition only), covered_share, covered_share_if_conditions_met.
+  decides), conditional_usd (on a list with a condition only), covered_share, covered_share_if_conditions_met,
+  basis and lines_usd. Every partner's rows are on the even split (basis `even split`) except Canada's and Mexico's:
+  the step `covered_shares_hts10` rewrote their 32 rows on 2026-12-16 with each code in the 13 claim chapters measured
+  by its 10-digit lines (below), basis `10-digit lines` on the 14 groups with such codes, lines_usd their Comtrade
+  dollars (Canada's Miscellaneous $10,417,569,873 of $12,118,916,043).
+- `data/comtrade/covered_share_codes.csv` is computed by `tariffatlas/spark/covered_shares_hts10.py` (written on
+  2026-12-16): for Canada and Mexico, every 6-digit code of their 2023 Comtrade trade (8,559 rows) with the share of it
+  the unconditional lists of US note 52 take out of their country-wide heading. Columns: partner, year, heading, hs6,
+  basis (`10-digit lines` for the 3,099 codes whose lines in `data/census/usmca_monthly_hts10/` add up to more than $0
+  over November 2025 to October 2026, `even split` for the rest), imports_usd (Comtrade), subheadings,
+  listed_subheadings, even_listed_share (listed subheadings over subheadings, kept for every code), lines, line_usd
+  and line_listed_usd (Census's dollars of the code's lines and of its listed lines over the 12 months),
+  line_listed_share (blank on the even split), listed_share and conditional_share (the shares used), first_month and
+  last_month. A line is listed when an entry of 2, 4, 6 or 8 digits lifting the partner's heading starts its number;
+  the eight 10-digit entries of note 52 stay out, as in the claims. Only four codes come out differently from the even
+  split, all in chapter 90 (9030.90, 9031.49, 9031.80, 9031.90, for both partners); in every other claim-chapter code
+  note 52 lists all of a code's subheadings or none. The dbt model `int_note52_code_shares` gives the same line shares
+  from the same files (the dbt test `covered_share_codes_match_the_dbt_lines`); on Snowflake the file would land in
+  `RAW.COVERED_SHARE_CODES` (infra/snowflake.tf, never applied).
 - `data/comtrade/ordinary_rates.csv` and `data/comtrade/non_ad_valorem.csv` are computed by the second job, from
   the trade by code and the ordinary (column 1 general) rates of HTS chapters 1 to 97, written on 2026-12-12. One row
   per partner and product group (2,802 rows, 217 partners): imports_usd, ad_valorem_usd (on subheadings whose rate is Free or a plain

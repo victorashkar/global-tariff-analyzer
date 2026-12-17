@@ -756,7 +756,7 @@ The setup is two images. The app image runs `python -m tariffatlas` as a user th
 not root, with the pinned `requirements.txt` and a read-only copy of `data/`. The Airflow image adds
 `airflow/requirements.txt`, `warehouse/requirements.txt`, `spark/requirements.txt` and a Java 17 runtime, and runs
 `airflow standalone` with `airflow/dags` mounted, so after the fetch tasks, `merge`, `manifest` and `history`, the
-DAG's `shares` task runs the six Spark jobs (covered shares, freight by code, ordinary rates, unit values by code and by subheading, list sets) and `report` checks the
+DAG's `shares` task runs the seven Spark jobs (covered shares, freight by code, ordinary rates, unit values by code and by subheading, list sets, covered shares by 10-digit line) and `report` checks the
 totals. `data/` is mounted from the
 repository, so the results land where git sees them. Every Comtrade answer goes to a named volume
 (`comtrade-cache`); a container that stops mid-run loses nothing it got, and the next run asks only for the
@@ -894,7 +894,14 @@ each 6-digit code's trade over its 8-digit subheadings, writes out the five pref
 ('' and the first 2, 4, 6 and 8 digits) and joins them to the 10,877 entries on equality, maps chapters to the 16
 WITS groups, and writes imports, listed and conditional dollars and the two shares to
 `data/comtrade/covered_shares.csv`. The country scenarios, the ranking and the diversion pages read that file for
-every partner it has; a partner without a row keeps the coverage assumption and its pages say so. Spark runs in
+every partner it has; a partner without a row keeps the coverage assumption and its pages say so. For Canada and
+Mexico a second step, `tariffatlas/spark/covered_shares_hts10.py`, measures each code of the 13 chapters where Census
+gives their monthly imports by 10-digit line by the dollars of its listed lines over the latest 12 months instead of
+the even split, writes both shares side by side for every code to `data/comtrade/covered_share_codes.csv` and
+rewrites the two partners' rows, each marked by its basis (`10-digit lines` or `even split`). Only four codes of
+chapter 90 differ, which takes Canada's Miscellaneous covered share from 96.57% to 98.47% (HOW_IT_WORKS, section 19).
+The dbt model `int_note52_code_shares` takes the same line shares, the mart `note52_covered_shares` sets out the groups
+on Census's trade, and a dbt test holds the Spark file to the dbt lines. Spark runs in
 local mode inside Python (no cluster, no account) and needs Java 17 or 21:
 
 ```
@@ -998,12 +1005,14 @@ Brazil, China, Canada), read 34 real Census
 lines, and work barrels, liters to barrels, dozen pairs, items to gross, a rate of two amounts, the scenario
 tolerance and the density, strength and content reasons on a small schedule ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 17).
 
-**The six jobs as a Databricks job (`databricks.yml`, `resources/trade_by_code_job.yml`).** Each job takes
+**The seven jobs as a Databricks job (`databricks.yml`, `resources/trade_by_code_job.yml`).** Each job takes
 `--base`, a folder laid out like `data/`, so the same code reads and writes the same CSVs on another file system.
-The Databricks asset bundle defines one job of six tasks (covered_shares, freight_by_code, which also reads
+The Databricks asset bundle defines one job of seven tasks (covered_shares, freight_by_code, which also reads
 `census/charges_hts10.csv` and `comtrade/totals.csv` under the base path, ordinary_rates, unit_values,
-unit_values_hts8, which also reads `census/imports_hts10_units.csv` under the base path, and list_sets, which waits
-only for covered_shares and reads `list_sets/` under the base path)
+unit_values_hts8, which also reads `census/imports_hts10_units.csv` under the base path, list_sets, which waits
+only for covered_shares and reads `list_sets/` under the base path, and covered_shares_hts10, which also waits only
+for covered_shares, reads `census/usmca_monthly_hts10/` under the base path and rewrites Canada's and Mexico's rows of
+`covered_shares.csv` from their 10-digit lines)
 on one job cluster (Databricks Runtime 17.3, Spark 4), each task a file of `spark/jobs/` that takes the cluster's
 Spark session and passes `--base` pointing at a Unity Catalog volume (`/Volumes/main/tariffatlas/data` by default).
 The app has no Databricks code path; locally the jobs still run in Spark's local mode. What was run here: tests
@@ -1011,7 +1020,10 @@ parse the bundle and check the tasks, their order and that each entry point exis
 `spark/jobs/unit_values.py` and `spark/jobs/unit_values_hts8.py` as plain scripts in local mode on a copy of the
 data, which write the committed `unit_values.csv`, `unit_values_hts8.csv` and `ordinary_rates.csv` again byte for
 byte; and run `spark/jobs/list_sets.py` the same way, whose parts are held to the dbt mart's on all 11,059 keys
-within a cent. The list_sets task, its dependency on covered_shares and its Terraform twin were written for this
+within a cent; and run `spark/jobs/covered_shares.py` and then `spark/jobs/covered_shares_hts10.py` the same way on
+Canada's and Mexico's files, which write the committed `covered_share_codes.csv` again byte for byte and their rows of
+`covered_shares.csv` within a cent. The list_sets and covered_shares_hts10 tasks, their dependency on covered_shares
+and their Terraform twins were written for this
 project and checked only by these tests, `terraform validate` and `terraform test` (a plan with mock providers); they
 have never run on Databricks. The bundle was written for the Databricks CLI (`databricks bundle validate`,
 `databricks bundle deploy`) but has never been validated by that CLI, deployed or run against a Databricks
@@ -1045,11 +1057,12 @@ time. `infra/` is Terraform with two providers at exact versions (`Snowflake-Lab
 | Table and file format of the Census 10-digit lines | `RAW.CENSUS_HTS10` (partner, year, 10-digit number, dollars, typed, none null), `RAW.TARIFF_CENSUS_HTS10_CSV` (its own format; refuses a line of another layout) | the lines of chapters 44, 87 and 94 `stg_census_hts10` reads; only ever added to |
 | Table and file format of Census's import charges | `RAW.CENSUS_CHARGES` (partner, year, 10-digit number, customs value, charges and CIF in whole dollars, typed, none null), `RAW.TARIFF_CENSUS_CHARGES_CSV` (its own format; refuses a line of another layout) | the lines `stg_census_charges` reads, from which `freight_by_code` gives each code its own FOB / CIF; only ever added to |
 | Table and file format of the UK's cars under the quota by month | `RAW.CENSUS_QUOTA_MONTHLY` (quota heading, partner, year, month, 10-digit number, unit, vehicles and dollars, typed, none null), `RAW.TARIFF_CENSUS_QUOTA_MONTHLY_CSV` (its own format; refuses a line of another layout) | the months `quota_fill_monthly` fills the quota with; replaced whole on each refresh, since every month of the year is read again |
+| Table and file format of the Spark code shares | `RAW.COVERED_SHARE_CODES` (partner, year, heading, 6-digit code, basis, Comtrade dollars, subheadings, even split, lines, line dollars, line share, shares used, window; only the line share may be null), `RAW.TARIFF_COVERED_SHARE_CODES_CSV` (its own format; an empty field loads as NULL) | the shares of note 52's lists by code the Spark step `covered_shares_hts10` writes, each code by 10-digit line or even split; replaced whole on each run; a dbt test holds its line shares to `int_note52_code_shares` |
 | Table and file format of Comtrade's totals | `RAW.COMTRADE_TOTALS` (partner, Comtrade code, year, dollars at CIF and at FOB, typed, none null), `RAW.TARIFF_COMTRADE_TOTALS_CSV` (its own format) | the totals `int_valuation_basis` takes each partner's FOB / CIF from; replaced whole on each refresh, since Comtrade answers a year in one call |
-| Role `LOADER` | usage on the warehouse, database and `RAW`, create table in `RAW`, read and write on the stage, insert and select on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_HTS10` and `RAW.CENSUS_CHARGES`, insert, select and truncate on `RAW.COMTRADE_TOTALS`, `RAW.CENSUS_QUOTA_MONTHLY` and `RAW.WTO_NOTICE_LINES` (the only truncates granted), and their file formats | `load_stored_files`, `load_census_months`, `load_census_months_hts10`, `load_census_hts10`, `load_census_charges`, `load_census_quota_monthly`, `load_comtrade_totals`, `load_wto_notice_lines` |
-| Role `TRANSFORMER` | the same usage, select on the tables of `RAW` (and by name on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_HTS10`, `RAW.CENSUS_CHARGES`, `RAW.CENSUS_QUOTA_MONTHLY` and `RAW.COMTRADE_TOTALS`, so the grants do not depend on the order objects are created in), read on the stage, create table and view in `STAGING` and `MARTS` | dbt (the profile's default role); the incremental model needs nothing more, since it merges into its own table in `MARTS` |
+| Role `LOADER` | usage on the warehouse, database and `RAW`, create table in `RAW`, read and write on the stage, insert and select on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_HTS10` and `RAW.CENSUS_CHARGES`, insert, select and truncate on `RAW.COMTRADE_TOTALS`, `RAW.CENSUS_QUOTA_MONTHLY`, `RAW.COVERED_SHARE_CODES` and `RAW.WTO_NOTICE_LINES` (the only truncates granted), and their file formats | `load_stored_files`, `load_census_months`, `load_census_months_hts10`, `load_census_hts10`, `load_census_charges`, `load_census_quota_monthly`, `load_covered_share_codes`, `load_comtrade_totals`, `load_wto_notice_lines` |
+| Role `TRANSFORMER` | the same usage, select on the tables of `RAW` (and by name on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_HTS10`, `RAW.CENSUS_CHARGES`, `RAW.CENSUS_QUOTA_MONTHLY`, `RAW.COVERED_SHARE_CODES` and `RAW.COMTRADE_TOTALS`, so the grants do not depend on the order objects are created in), read on the stage, create table and view in `STAGING` and `MARTS` | dbt (the profile's default role); the incremental model needs nothing more, since it merges into its own table in `MARTS` |
 | Role `READER` | usage on the warehouse, database and `MARTS`, select on its tables and views (now and future) | Tableau and Power BI |
-| Databricks job | `tariffatlas trade by code`: the bundle's six tasks on one job cluster of `databricks_num_workers` workers (1) of `databricks_node_type_id` (`m5d.large`), Runtime 17.3, checked out from this repository | the same job as `databricks.yml`, for a team that keeps jobs in Terraform; use one or the other |
+| Databricks job | `tariffatlas trade by code`: the bundle's seven tasks on one job cluster of `databricks_num_workers` workers (1) of `databricks_node_type_id` (`m5d.large`), Runtime 17.3, checked out from this repository | the same job as `databricks.yml`, for a team that keeps jobs in Terraform; use one or the other |
 
 No credential is in the configuration: each provider reads its own environment variables (`SNOWFLAKE_*` with
 `SNOWFLAKE_ROLE=ACCOUNTADMIN`, since only that role may create a resource monitor; `DATABRICKS_HOST` and
@@ -1146,7 +1159,7 @@ flowchart LR
   W & H & F & B & I & K & U --> R["scripts/refresh.py<br>tariffatlas/sources/"]
   C --> AF["airflow/dags/refresh_trade.py<br>trade_refresh.py<br>one retrying task per partner<br>Docker, cache volume"]
   AF --> D
-  D --> SP["spark/covered_shares.py<br>spark/ordinary_rates.py<br>spark/unit_values.py<br>spark/unit_values_hts8.py<br>PySpark, local mode or a Databricks bundle<br>covered share, ordinary rate and AVE by group"]
+  D --> SP["spark/covered_shares.py<br>spark/covered_shares_hts10.py<br>spark/ordinary_rates.py<br>spark/unit_values.py<br>spark/unit_values_hts8.py<br>PySpark, local mode or a Databricks bundle<br>covered share, ordinary rate and AVE by group"]
   SP --> D
   R --> AF
   K --> AM["airflow/dags/refresh_markets.py<br>market_refresh.py<br>fetch, events, four placebo designs in parallel, check"]
@@ -1190,9 +1203,9 @@ under Results.
 | `tariff_book.py`, `sql/` | chapters 1 to 97, the exemption lists of notes 50 and 52, US imports by code, the AD/CVD orders with their scope's HTS numbers and the deposit rate of each company and notice (the newest per company by a window query), and the USMCA rules of origin with their ways to qualify, codes and de minimis exceptions, in an in-memory SQLite database; schema and every query are plain `.sql` files |
 | `impact.py` | price, quantity, duty and cost formulas; simulation; sensitivity |
 | `analysis.py` | a country's scenario and the US industries it touches |
-| `spark/covered_shares.py`, `spark/freight_by_code.py`, `spark/ordinary_rates.py`, `spark/unit_values.py`, `spark/unit_values_hts8.py`, `spark/list_sets.py` | the PySpark jobs that write each partner's covered share, each code's own FOB / CIF from Census's import charges, the simple and trade-weighted ordinary rate of its own goods by product group, and the ad valorem equivalents of its rates per unit from each 6-digit code's and each 8-digit subheading's unit value, and the exclusive parts of every set of lists by bitmask; each takes `--base` |
+| `spark/covered_shares.py`, `spark/covered_shares_hts10.py`, `spark/freight_by_code.py`, `spark/ordinary_rates.py`, `spark/unit_values.py`, `spark/unit_values_hts8.py`, `spark/list_sets.py` | the PySpark jobs that write each partner's covered share (Canada's and Mexico's by 10-digit line in the 13 claim chapters), each code's own FOB / CIF from Census's import charges, the simple and trade-weighted ordinary rate of its own goods by product group, and the ad valorem equivalents of its rates per unit from each 6-digit code's and each 8-digit subheading's unit value, and the exclusive parts of every set of lists by bitmask; each takes `--base` |
 | `unit_rates.py` | the parts of a rate per unit (amount per kg, item, dozen or liter and a percentage) and which Comtrade unit may measure each |
-| `../databricks.yml`, `../resources/`, `../spark/jobs/` | the Databricks asset bundle: the six jobs as one job of six tasks on a job cluster (never deployed) |
+| `../databricks.yml`, `../resources/`, `../spark/jobs/` | the Databricks asset bundle: the seven jobs as one job of seven tasks on a job cluster (never deployed) |
 | `../infra/` | Terraform: the Snowflake database, schemas, warehouse, resource monitor, stage and roles, and the Databricks job (validated, never applied) |
 | `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, the SharePoint library of kept versions (`sharepoint.py`), regional value content, the USMCA tariff shift with de minimis, Party-specific items and accumulation, its Excel workbook (`origin_workbook.py`), the automotive Appendix's four tests (`automotive.py`) and the origin brief (`origin_deck.py`), which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
@@ -1343,16 +1356,16 @@ explains why.
 **What the exemption lists change (Canada).** Canada's live duty is heading 9903.05.29, 10 points on all its goods
 except those in notes 52(b) to (g). Before the lists were read, the scenario assumed the duty reached 50% to 100% of
 every product group (75% in the middle). Matched to US imports from Canada by 6-digit code (UN Comtrade, 2023), the lists
-that a code settles alone (crude oil, natural gas, potash, many ores and foods) take the share down to 58.8% of the
+that a code settles alone (crude oil, natural gas, potash, many ores and foods) take the share down to 59.0% of the
 trade in the scenario. The rest depends on note 52(g), heading 9903.05.93: Canadian goods entered free under USMCA
 are excepted too, and no code shows how many are, so that share runs from none to all (half in the middle).
 
 | Canada, US imports side, 4,000 draws | Sales Canada loses: central (5% to 95%) |
 |---|---|
 | Flat coverage assumption, as before | $56.90 billion ($38.62 to $73.72 billion) |
-| Exemption lists matched to trade by code | $21.21 billion ($7.06 to $34.87 billion) |
+| Exemption lists matched to trade by code | $21.26 billion ($7.08 to $34.95 billion) |
 
-The same run gives Mexico $35.32 billion (it was $64.03 billion) and China $69.05 billion (it was $81.06 billion); for
+The same run gives Mexico $35.36 billion (it was $64.03 billion) and China $69.05 billion (it was $81.06 billion); for
 China, whose duty has no USMCA-style condition, the lists leave 57.0% to 72.3% of the trade covered. Command:
 `.venv/bin/python scripts/results.py` (section 4). The range for Canada and Mexico was then mostly the USMCA
 question, which the schedule cannot answer. (These figures, and those below, are from after passenger vehicles and wood
@@ -1369,24 +1382,26 @@ share in place of the assumption that half the conditional trade is claimed:
 
 | US imports side, 4,000 draws | Lost sales: central (5% to 95%) |
 |---|---|
-| Canada, half of the USMCA condition met, as before | $21.21 billion ($7.06 to $34.87 billion) |
+| Canada, half of the USMCA condition met, as before | $21.26 billion ($7.08 to $34.95 billion) |
 | Canada, each group's whole share entered free under USMCA, every month (the page before) | $13.08 billion ($9.49 to $15.96 billion) |
 | Canada, each group's share off note 52's lists, latest 12 months (the page until the 10-digit claims) | $8.82 billion ($6.36 to $10.81 billion) |
 | Canada, the same off the car and wood lists too, read by 10-digit line in chapters 44, 87 and 94 | $6.56 billion ($4.73 to $8.05 billion) |
-| Canada, the same read by 10-digit line in all 13 chapters of the steel, aluminum, truck, car and wood lists (the page now) | $6.58 billion ($4.74 to $8.07 billion) |
-| Mexico, half of the USMCA condition met, as before | $35.32 billion ($11.73 to $58.17 billion) |
+| Canada, the same read by 10-digit line in all 13 chapters of the steel, aluminum, truck, car and wood lists | $6.58 billion ($4.74 to $8.07 billion) |
+| Canada, the same with the covered share of those 13 chapters measured by 10-digit line too (the page now) | $6.60 billion ($4.75 to $8.09 billion) |
+| Mexico, half of the USMCA condition met, as before | $35.36 billion ($11.74 to $58.22 billion) |
 | Mexico, each group's whole share entered free under USMCA, every month (the page before) | $24.16 billion ($17.54 to $29.45 billion) |
 | Mexico, each group's share off note 52's lists, latest 12 months (the page until the 10-digit claims) | $18.65 billion ($13.46 to $22.85 billion) |
 | Mexico, the same off the car and wood lists too, read by 10-digit line in chapters 44, 87 and 94 | $16.43 billion ($11.84 to $20.14 billion) |
-| Mexico, the same read by 10-digit line in all 13 chapters (the page now) | $16.41 billion ($11.83 to $20.12 billion) |
+| Mexico, the same read by 10-digit line in all 13 chapters | $16.41 billion ($11.83 to $20.12 billion) |
+| Mexico, the same with the covered share of those 13 chapters measured by 10-digit line too (the page now) | $16.43 billion ($11.84 to $20.14 billion) |
 
-Off note 52's lists and off the car and wood lists (read by 10-digit line in the 13 chapters of `census.CLAIM_CHAPTERS`), the share and the lost sales under each window of months (central; read by line in chapters 44, 87 and 94 alone, 86.50%, 85.15% and 84.40% for Canada with $6.11, $6.56 and $6.93 billion, and 79.58%, 77.57% and 78.02% for Mexico with $14.93, $16.43 and $15.96 billion; before the 10-digit claims, 76.93%, 75.55% and 74.11% for Canada with $8.21, $8.82 and $9.29 billion, and 70.93%, 69.20% and 68.79% for Mexico with $17.66, $18.65 and $18.81 billion):
+Off note 52's lists and off the car and wood lists (read by 10-digit line in the 13 chapters of `census.CLAIM_CHAPTERS`), the share and the lost sales under each window of months (central, with the covered share of the 13 chapters measured by 10-digit line; with it split evenly, $6.12, $6.58 and $6.94 billion for Canada and $14.91, $16.41 and $15.94 billion for Mexico; read by line in chapters 44, 87 and 94 alone, 86.50%, 85.15% and 84.40% for Canada with $6.11, $6.56 and $6.93 billion, and 79.58%, 77.57% and 78.02% for Mexico with $14.93, $16.43 and $15.96 billion; before the 10-digit claims, 76.93%, 75.55% and 74.11% for Canada with $8.21, $8.82 and $9.29 billion, and 70.93%, 69.20% and 68.79% for Mexico with $17.66, $18.65 and $18.81 billion):
 
 | Months | Canada: claimed share, lost sales | Mexico: claimed share, lost sales |
 |---|---|---|
-| Every month, April 2025 to October 2026 | 86.48%, $6.12 billion | 79.60%, $14.91 billion |
-| Latest 12 months, November 2025 to October 2026 (used) | 85.13%, $6.58 billion | 77.59%, $16.41 billion |
-| Weighted, half-life 6 months | 84.38%, $6.94 billion | 78.04%, $15.94 billion |
+| Every month, April 2025 to October 2026 | 86.48%, $6.15 billion | 79.60%, $14.93 billion |
+| Latest 12 months, November 2025 to October 2026 (used) | 85.13%, $6.60 billion | 77.59%, $16.43 billion |
+| Weighted, half-life 6 months | 84.38%, $6.96 billion | 78.04%, $15.96 billion |
 
 The whole-group rows are from before cars and wood products left the country-wide duty; with April to December 2025 alone they were $11.25 and $21.14 billion. The band is about a fifth as wide as before;
 what is left is the elasticity and pass-through. Taking a free entry under a special program (rate provision 18 or
@@ -1406,16 +1421,16 @@ Canada's stone and glass it is 94.36% off the lists against 87.87% of the whole 
 | Diversion, CES, Canada's and Mexico's own heading | Half met | Claims, all 19 months | Claims, latest 12 months (used) | Claims, weighted |
 |---|---|---|---|---|
 | Canada's claimed share, groups the page reaches | | 86.48% | 85.13% | 84.38% |
-| Canada's sales to the US | -$20.69 billion | -$6.07 billion | -$6.51 billion | -$6.87 billion |
-| Other origins' sales, Canada's page | +$7.53 billion | +$2.25 billion | +$2.41 billion | +$2.55 billion |
+| Canada's sales to the US | -$20.75 billion | -$6.09 billion | -$6.53 billion | -$6.90 billion |
+| Other origins' sales, Canada's page | +$7.55 billion | +$2.26 billion | +$2.42 billion | +$2.56 billion |
 | Mexico's claimed share, groups the page reaches | | 79.60% | 77.59% | 78.04% |
-| Mexico's sales to the US | -$33.74 billion | -$14.11 billion | -$15.48 billion | -$15.06 billion |
-| Other origins' sales, Mexico's page | +$11.77 billion | +$4.79 billion | +$5.23 billion | +$5.11 billion |
-| Every origin at once: Canada | -$9.35 billion | +$4.99 billion | +$4.61 billion | +$4.20 billion |
-| Every origin at once: Mexico | -$16.71 billion | +$2.74 billion | +$1.39 billion | +$1.84 billion |
-| Every origin at once: all US imports | -$204.86 billion | -$181.09 billion | -$182.36 billion | -$182.30 billion |
+| Mexico's sales to the US | -$33.77 billion | -$14.13 billion | -$15.50 billion | -$15.08 billion |
+| Other origins' sales, Mexico's page | +$11.78 billion | +$4.80 billion | +$5.24 billion | +$5.11 billion |
+| Every origin at once: Canada | -$9.41 billion | +$4.96 billion | +$4.59 billion | +$4.17 billion |
+| Every origin at once: Mexico | -$16.74 billion | +$2.73 billion | +$1.38 billion | +$1.82 billion |
+| Every origin at once: all US imports | -$204.92 billion | -$181.12 billion | -$182.38 billion | -$182.33 billion |
 
-Read by line in chapters 44, 87 and 94 alone, before the steel, aluminum and truck chapters were added, the latest-12-months column was 85.15%, -$6.50 and +$2.41 billion for Canada's page, 77.57%, -$15.50 and +$5.24 billion for Mexico's, and +$4.63, +$1.38 and -$182.35 billion every origin at once. Before the claims were read by 10-digit line at all, it was 75.55%, -$8.62 and +$3.13 billion for Canada's page, 69.20%, -$17.53 and +$5.88 billion for Mexico's, and +$2.58, -$0.49 and -$185.29 billion every origin at once: the cars both countries claim but pay their own duty on pulled their transport equipment's share down, and that lower share was then set against the trade off the car list. The shares are those of the country page, so the three pages now agree on the same group. With most of its
+With the covered share of the 13 chapters still split evenly over each code's subheadings, the latest-12-months column was -$6.51 and +$2.41 billion for Canada's page, -$15.48 and +$5.23 billion for Mexico's, and +$4.61, +$1.39 and -$182.36 billion every origin at once. Read by line in chapters 44, 87 and 94 alone, before the steel, aluminum and truck chapters were added, the latest-12-months column was 85.15%, -$6.50 and +$2.41 billion for Canada's page, 77.57%, -$15.50 and +$5.24 billion for Mexico's, and +$4.63, +$1.38 and -$182.35 billion every origin at once. Before the claims were read by 10-digit line at all, it was 75.55%, -$8.62 and +$3.13 billion for Canada's page, 69.20%, -$17.53 and +$5.88 billion for Mexico's, and +$2.58, -$0.49 and -$185.29 billion every origin at once: the cars both countries claim but pay their own duty on pulled their transport equipment's share down, and that lower share was then set against the trade off the car list. The shares are those of the country page, so the three pages now agree on the same group. With most of its
 conditional trade claimed and its cars out of the country-wide duty, Canada's duty is lighter than most origins', so
 in the every-origin scenario it gains from buyers turning away from the others under every window of months. Both pages show all three windows with their shares and changes, and their CSV exports carry each group's
 share and change (the every-origin file each origin's) under each. `tests/test_diversion_usmca.py` works Canada's

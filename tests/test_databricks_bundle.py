@@ -1,5 +1,5 @@
-"""The Databricks asset bundle, read as YAML: one job of five tasks on one job cluster (four in order, the fifth
-beside them after the first), each running an
+"""The Databricks asset bundle, read as YAML: one job of seven tasks on one job cluster (five in order, the sixth
+and seventh beside them after the first), each running an
 entry point that exists and calls a job of tariffatlas/spark/ with the base path. It is never deployed here; the
 last test runs one entry point as a plain script in local mode instead."""
 import ast
@@ -32,17 +32,19 @@ def bundle():
     return main, jobs
 
 
-def test_one_job_of_six_tasks_on_one_job_cluster():
+def test_one_job_of_seven_tasks_on_one_job_cluster():
     main, jobs = bundle()
     assert main["bundle"]["name"] == "tariffatlas" and list(jobs) == ["trade_by_code"]
     job, _ = jobs["trade_by_code"]
     tasks = job["tasks"]
     assert [t["task_key"] for t in tasks] == list(JOBS) == ["covered_shares", "freight_by_code", "ordinary_rates",
-                                                            "unit_values", "unit_values_hts8", "list_sets"]
+                                                            "unit_values", "unit_values_hts8", "list_sets",
+                                                            "covered_shares_hts10"]
     assert "depends_on" not in tasks[0]
     for before, task in zip(tasks[:5], tasks[1:5]):
         assert task["depends_on"] == [{"task_key": before["task_key"]}]
     assert tasks[5]["depends_on"] == [{"task_key": "covered_shares"}]
+    assert tasks[6]["depends_on"] == [{"task_key": "covered_shares"}]
     clusters = [c["job_cluster_key"] for c in job["job_clusters"]]
     assert clusters == ["spark"] and {t["job_cluster_key"] for t in tasks} == {"spark"}
     assert job["job_clusters"][0]["new_cluster"]["data_security_mode"] == "SINGLE_USER"
@@ -124,6 +126,25 @@ def test_the_sixth_task_waits_for_covered_shares_alone_and_takes_the_same_parame
     assert "list_sets/" in reads and not any(name + ".csv" in reads for name in written)
 
 
+def test_the_seventh_task_rewrites_what_the_first_wrote_and_nothing_else_reads_it():
+    """covered_shares_hts10 rewrites the Canadian and Mexican rows of comtrade/covered_shares.csv after covered_shares
+    has written the file, and reads Census's 10-digit months under the base path: it waits for the first task alone,
+    and no task waits for it, since no other job reads covered_shares.csv."""
+    _, jobs = bundle()
+    job, folder = jobs["trade_by_code"]
+    task = job["tasks"][6]
+    assert task["task_key"] == "covered_shares_hts10" and task["depends_on"] == [{"task_key": "covered_shares"}]
+    assert (folder / task["spark_python_task"]["python_file"]).resolve() == ROOT / "spark" / "jobs" / \
+        "covered_shares_hts10.py"
+    assert task["spark_python_task"]["parameters"] == ["--base", "${var.base_path}", "--partners",
+                                                       "{{job.parameters.partners}}"]
+    doc = import_module("tariffatlas.spark.covered_shares_hts10").__doc__
+    assert "covered_shares.csv" in doc and "usmca_monthly_hts10" in doc
+    assert not any(d["task_key"] == "covered_shares_hts10" for t in job["tasks"] for d in t.get("depends_on", []))
+    for other in JOBS[1:-1]:
+        assert "covered_shares.csv" not in import_module("tariffatlas.spark." + other).__doc__, other
+
+
 def test_every_variable_used_is_declared():
     main, jobs = bundle()
     text = BUNDLE.read_text(encoding="utf-8") + "".join(
@@ -160,6 +181,45 @@ def test_an_entry_point_runs_as_a_plain_script_in_local_mode(tmp_path):
     assert done.returncode == 0, done.stderr[-2000:]
     assert "27370 with an AVE" in done.stdout
     assert filecmp.cmp(tmp_path / "comtrade" / "unit_values.csv", DATA / "comtrade" / "unit_values.csv", shallow=False)
+
+
+def test_the_covered_shares_entry_points_run_as_plain_scripts_in_local_mode(tmp_path):
+    """spark/jobs/covered_shares.py and then spark/jobs/covered_shares_hts10.py, started from another folder with
+    --base on a copy of Canada's and Mexico's trade and Census's 10-digit months and --partners CAN,MEX, write the
+    committed covered_share_codes.csv again byte for byte, and the two partners' rows of covered_shares.csv as
+    committed (each partner's 16 groups, the 7 with codes in the 13 chapters on '10-digit lines')."""
+    import csv
+    from test_ordinary_rates import java_runs
+    pytest.importorskip("pyspark")
+    if not java_runs():
+        if os.environ.get("CI"):
+            pytest.fail("Spark needs Java 17 or 21 and CI must have it")
+        pytest.skip("Spark needs Java 17 or 21: set JAVA_HOME")
+    (tmp_path / "comtrade" / "partners").mkdir(parents=True)
+    for iso3 in ("CAN", "MEX"):
+        shutil.copy(DATA / "comtrade" / "partners" / ("%s.csv" % iso3), tmp_path / "comtrade" / "partners")
+    shutil.copytree(DATA / "census" / "usmca_monthly_hts10", tmp_path / "census" / "usmca_monthly_hts10")
+    env = dict(os.environ, PYSPARK_PYTHON=sys.executable, SPARK_LOCAL_IP="127.0.0.1")
+    for job in ("covered_shares", "covered_shares_hts10"):
+        done = subprocess.run([sys.executable, str(ROOT / "spark" / "jobs" / ("%s.py" % job)), "--base", str(tmp_path),
+                               "--partners", "CAN,MEX"], cwd=tmp_path, env=env, capture_output=True, text=True,
+                              timeout=600)
+        assert done.returncode == 0, done.stderr[-2000:]
+    assert "3099 measured by 10-digit line (2025-11 to 2026-10)" in done.stdout
+    assert filecmp.cmp(tmp_path / "comtrade" / "covered_share_codes.csv", DATA / "comtrade" / "covered_share_codes.csv",
+                       shallow=False)
+
+    def rows(path):
+        with path.open(newline="", encoding="utf-8") as handle:
+            return [r for r in csv.DictReader(handle) if r["partner"] in ("CAN", "MEX")]
+    fresh, committed = rows(tmp_path / "comtrade" / "covered_shares.csv"), rows(DATA / "comtrade" / "covered_shares.csv")
+    assert len(fresh) == len(committed) == 32
+    assert sum(r["basis"] == "10-digit lines" for r in fresh) == 14
+    for a, b in zip(fresh, committed):
+        assert [a[f] for f in ("partner", "product_group", "basis")] == [b[f] for f in ("partner", "product_group",
+                                                                                     "basis")]
+        for field in ("imports_usd", "listed_usd", "lines_usd", "covered_share"):
+            assert float(a[field]) == pytest.approx(float(b[field]), abs=0.011), (a["partner"], a["product_group"])
 
 
 def smaller_partners():

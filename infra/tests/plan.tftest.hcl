@@ -34,8 +34,8 @@ run "defaults" {
   }
 
   assert {
-    condition     = [for t in databricks_job.trade_by_code.task : t.task_key] == ["covered_shares", "freight_by_code", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets"]
-    error_message = "Six tasks in the bundle's order."
+    condition     = [for t in databricks_job.trade_by_code.task : t.task_key] == ["covered_shares", "freight_by_code", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets", "covered_shares_hts10"]
+    error_message = "Seven tasks in the bundle's order."
   }
 
   assert {
@@ -66,6 +66,16 @@ run "defaults" {
   assert {
     condition     = databricks_job.trade_by_code.task[5].spark_python_task[0].python_file == "spark/jobs/list_sets.py" && join(" ", databricks_job.trade_by_code.task[5].spark_python_task[0].parameters) == "--base /Volumes/main/tariffatlas/data --partners {{job.parameters.partners}}"
     error_message = "list_sets runs its entry point with the base path and the partner list."
+  }
+
+  assert {
+    condition     = [for d in databricks_job.trade_by_code.task[6].depends_on : d.task_key] == ["covered_shares"]
+    error_message = "covered_shares_hts10 rewrites the rows covered_shares wrote, so it waits for that task alone."
+  }
+
+  assert {
+    condition     = databricks_job.trade_by_code.task[6].spark_python_task[0].python_file == "spark/jobs/covered_shares_hts10.py" && databricks_job.trade_by_code.task[6].spark_python_task[0].source == "GIT" && databricks_job.trade_by_code.task[6].job_cluster_key == "spark" && join(" ", databricks_job.trade_by_code.task[6].spark_python_task[0].parameters) == "--base /Volumes/main/tariffatlas/data --partners {{job.parameters.partners}}"
+    error_message = "covered_shares_hts10 runs its entry point from the checkout on the job cluster with the base path and the partner list."
   }
 
   assert {
@@ -420,6 +430,52 @@ run "census_quota_monthly" {
   assert {
     condition     = snowflake_grant_privileges_to_account_role.file_format_usage["loader_quota"].account_role_name == "LOADER" && !contains(keys(snowflake_grant_privileges_to_account_role.file_format_usage), "transformer_quota")
     error_message = "Only LOADER uses the quota months file's format."
+  }
+}
+
+# The table the Spark step covered_shares_hts10's code shares land in, its own file format and the grants on it:
+# LOADER empties and refills it, TRANSFORMER (stg_covered_share_codes) only reads it.
+run "covered_share_codes" {
+  command = plan
+
+  assert {
+    condition     = snowflake_table.covered_share_codes.name == "COVERED_SHARE_CODES" && snowflake_table.covered_share_codes.schema == "RAW"
+    error_message = "The Spark code shares land in RAW.COVERED_SHARE_CODES."
+  }
+
+  assert {
+    condition     = join(",", [for c in snowflake_table.covered_share_codes.column : c.name]) == "PARTNER,YEAR,HEADING,HS6,BASIS,IMPORTS_USD,SUBHEADINGS,LISTED_SUBHEADINGS,EVEN_LISTED_SHARE,LINES,LINE_USD,LINE_LISTED_USD,LINE_LISTED_SHARE,LISTED_SHARE,CONDITIONAL_SHARE,FIRST_MONTH,LAST_MONTH"
+    error_message = "The columns are those of data/comtrade/covered_share_codes.csv, in its order (COPY INTO loads by position)."
+  }
+
+  assert {
+    condition     = [for c in snowflake_table.covered_share_codes.column : c.name if c.nullable] == ["LINE_LISTED_SHARE"] && snowflake_table.covered_share_codes.column[3].type == "VARCHAR(6)" && snowflake_table.covered_share_codes.column[4].type == "VARCHAR(14)"
+    error_message = "Only the line share may be null (on the even split's rows), the code is text so that its leading zero stays, and the basis fits '10-digit lines'."
+  }
+
+  assert {
+    condition     = snowflake_file_format.covered_share_codes_csv.name == "TARIFF_COVERED_SHARE_CODES_CSV" && snowflake_file_format.covered_share_codes_csv.skip_header == 1 && snowflake_file_format.covered_share_codes_csv.error_on_column_count_mismatch == true && snowflake_file_format.covered_share_codes_csv.empty_field_as_null == true
+    error_message = "The file skips its header, a line of another layout stops the load, and an empty line share loads as NULL."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.loader_covered_share_codes.account_role_name == "LOADER" && toset(snowflake_grant_privileges_to_account_role.loader_covered_share_codes.privileges) == toset(["INSERT", "SELECT", "TRUNCATE"])
+    error_message = "LOADER empties and refills the code shares and nothing more: no DELETE, UPDATE or OWNERSHIP."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_covered_share_codes.account_role_name == "TRANSFORMER" && toset(snowflake_grant_privileges_to_account_role.transformer_covered_share_codes.privileges) == toset(["SELECT"])
+    error_message = "TRANSFORMER only reads the code shares."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_covered_share_codes.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"COVERED_SHARE_CODES\"" && snowflake_grant_privileges_to_account_role.loader_covered_share_codes.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"COVERED_SHARE_CODES\""
+    error_message = "Both grants name the one table."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.file_format_usage["loader_covered"].account_role_name == "LOADER" && !contains(keys(snowflake_grant_privileges_to_account_role.file_format_usage), "transformer_covered")
+    error_message = "Only LOADER uses the code shares file's format."
   }
 }
 

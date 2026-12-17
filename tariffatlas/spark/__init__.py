@@ -1,13 +1,14 @@
-"""Jobs that run on Apache Spark: covered_shares, freight_by_code, ordinary_rates, unit_values, unit_values_hts8 and
-list_sets.
+"""Jobs that run on Apache Spark: covered_shares, freight_by_code, ordinary_rates, unit_values, unit_values_hts8,
+list_sets and covered_shares_hts10.
 
 Each reads and writes the CSVs under one base folder, the same layout as data/ (comtrade/partners/*.csv in,
-comtrade/*.csv out; freight_by_code also reads census/charges_hts10.csv; unit_values_hts8 also reads census/imports_hts10_units.csv; list_sets reads the files the dbt
+comtrade/*.csv out; freight_by_code also reads census/charges_hts10.csv; unit_values_hts8 also reads census/imports_hts10_units.csv; covered_shares_hts10 also reads
+census/usmca_monthly_hts10/*.csv and rewrites the Canadian and Mexican rows of comtrade/covered_shares.csv; list_sets reads the files the dbt
 build writes to list_sets/ with comtrade/us_imports_hs6.csv and writes list_sets/parts.csv). Locally the base is data/; the
 Databricks bundle (databricks.yml) passes a Unity Catalog volume with --base. The tariff schedule itself is always
 read from the repository's data/hts.
 
-    python -m tariffatlas.spark [--base DIR] [--partners GBR,FRA]   the six jobs in one Spark session
+    python -m tariffatlas.spark [--base DIR] [--partners GBR,FRA]   the seven jobs in one Spark session
     python -m tariffatlas.spark.<job> [--base DIR] [--partners ...]  one job, as a Databricks task runs it
 
 --partners limits the jobs to those partner files (the Databricks job passes its `partners` parameter, the
@@ -19,7 +20,8 @@ from pathlib import Path
 
 from ..paths import DATA
 
-JOBS = ("covered_shares", "freight_by_code", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets")
+JOBS = ("covered_shares", "freight_by_code", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets",
+        "covered_shares_hts10")
 # Set this instead of --base to move every job's files at once.
 BASE_VARIABLE = "TARIFFATLAS_JOB_BASE"
 
@@ -52,7 +54,7 @@ def comtrade_folder(base):
 
 
 def run_all(argv=(), log=print):
-    """The six jobs in order in one Spark session, as the Airflow DAG's last task and scripts run them."""
+    """The seven jobs in order in one Spark session, as the Airflow DAG's last task and scripts run them."""
     from importlib import import_module
 
     from ..store import Store

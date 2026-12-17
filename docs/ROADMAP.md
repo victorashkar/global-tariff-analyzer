@@ -38,9 +38,10 @@ its tests and its part of HOW_IT_WORKS.md.
 - The UK's car quota on its own year: Census's 2026 months, where the 100,000 and 25,000 limits are in force, in place
   of 2025's months standing in for them, and the order of entry within a month (entries by date, which Census does
   not publish), now valued at the month's average.
-- Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025. The covered shares of note
-  52's lists by 10-digit line in the 13 chapters the claims are now read in, so that the trade the condition applies
-  to and the claims on it are measured the same way there (the covered share still splits each code evenly).
+- Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025. The eight entries of note 52
+  that name a single 10-digit line, applied to the lines on both sides (the covered share and the claims leave them
+  out alike; $10.8 million of Canada's and Mexico's trade in 19 months). The covered shares by line outside the 13
+  claim chapters, which needs Census's monthly files by 10-digit number in every chapter.
 
 ## 4. Event study
 - Placebo windows after the real actions as well as before them, once the data run far enough past August 2026 for
@@ -50,6 +51,16 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+Note 52's covered shares by 10-digit line in the 13 claim chapters (16 December 2026): the PySpark step
+`covered_shares_hts10`, the seventh task of the Databricks bundle and of the Terraform job, measures each code of
+Canada's and Mexico's trade in those chapters by the dollars of its listed lines in Census's latest 12 months instead
+of the even split over its subheadings, writes `data/comtrade/covered_share_codes.csv` (8,559 codes, 3,099 by line)
+and rewrites the two partners' rows of `covered_shares.csv`, each marked by its basis. Only four codes of chapter 90
+differ: Canada's 9031.80 is 0.16% listed by line, not 50%, and Canada's Miscellaneous covered share goes from 96.57%
+to 98.47% (Mexico's from 99.06% to 99.71%). The dbt model `int_note52_code_shares` takes the line share where it
+exists, a dbt test holds every code's lines to its 6-digit trade and another the Spark file to the dbt lines, a new
+mart `note52_covered_shares` gives the groups on Census's trade, and Snowflake gets `RAW.COVERED_SHARE_CODES` from
+Terraform (never applied).
 The UK's car quota filled by quarter from Census's monthly counts (16 December 2026): the UK's 2025 imports of the
 quota's lines month by month (`data/census/quota_monthly_hts10.csv`, 213 lines adding up to December's 111,723 cars
 and $7,211,473,115), the dbt mart `quota_fill_monthly` filling note 33(i)'s quota in order of entry, 25,000 a quarter

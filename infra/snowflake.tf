@@ -50,6 +50,11 @@ locals {
   # fills note 33(i)'s quota from it in order of entry, 25,000 a quarter and 100,000 a year.
   census_quota_monthly_table  = "CENSUS_QUOTA_MONTHLY"
   census_quota_monthly_format = "TARIFF_CENSUS_QUOTA_MONTHLY_CSV"
+  # The table the Spark step covered_shares_hts10's shares of note 52's lists by code land in (dbt run-operation
+  # load_covered_share_codes), and its file format. The dbt source covered_share_codes reads it; a dbt test holds its
+  # line shares to int_note52_code_shares. Each row is marked by its basis, '10-digit lines' or 'even split'.
+  covered_share_codes_table  = "COVERED_SHARE_CODES"
+  covered_share_codes_format = "TARIFF_COVERED_SHARE_CODES_CSV"
   # The table the product lines of the WTO notices against US goods land in (dbt run-operation load_wto_notice_lines),
   # and its file format. The dbt source wto_notice_lines reads it; the mart partner_measures_on_us matches each line's
   # 6-digit code to US exports.
@@ -498,6 +503,121 @@ resource "snowflake_table" "census_quota_monthly" {
   }
 }
 
+# The Spark step covered_shares_hts10's shares of note 52's lists by code for Canada and Mexico
+# (data/comtrade/covered_share_codes.csv, put in the stage under comtrade/): one row per partner and 6-digit code of
+# their Comtrade trade, marked by its basis: '10-digit lines' where the listed share is the dollars of the code's
+# listed 10-digit lines over all its lines in Census's latest 12 months, 'even split' where it is listed subheadings
+# over subheadings. The step writes the file whole, so LOADER empties the table before it copies the file in
+# (macros/snowflake_stage.sql, load_covered_share_codes). LINE_LISTED_SHARE is empty (NULL) on the even split's rows,
+# so this format reads an empty field as NULL; a share can pass 1 or fall below 0 only where a month Census revised
+# down makes a line negative, so the shares keep four digits before the point. Its own format, so that a line of
+# another layout stops the load.
+resource "snowflake_file_format" "covered_share_codes_csv" {
+  database                       = snowflake_database.tariff_history.name
+  schema                         = snowflake_schema.layer["RAW"].name
+  name                           = local.covered_share_codes_format
+  format_type                    = "CSV"
+  skip_header                    = 1
+  field_optionally_enclosed_by   = "\""
+  error_on_column_count_mismatch = true
+  empty_field_as_null            = true
+  null_if                        = [""]
+  encoding                       = "UTF8"
+}
+
+resource "snowflake_table" "covered_share_codes" {
+  database = snowflake_database.tariff_history.name
+  schema   = snowflake_schema.layer["RAW"].name
+  name     = local.covered_share_codes_table
+  comment  = "Share of each Canadian and Mexican code's trade on note 52's lists, by 10-digit line or even split (Spark)."
+
+  column {
+    name     = "PARTNER"
+    type     = "VARCHAR(3)"
+    nullable = false
+  }
+  column {
+    name     = "YEAR"
+    type     = "NUMBER(4,0)"
+    nullable = false
+  }
+  column {
+    name     = "HEADING"
+    type     = "VARCHAR(10)"
+    nullable = false
+  }
+  column {
+    name     = "HS6"
+    type     = "VARCHAR(6)"
+    nullable = false
+  }
+  column {
+    name     = "BASIS"
+    type     = "VARCHAR(14)"
+    nullable = false
+  }
+  column {
+    name     = "IMPORTS_USD"
+    type     = "NUMBER(18,2)"
+    nullable = false
+  }
+  column {
+    name     = "SUBHEADINGS"
+    type     = "NUMBER(4,0)"
+    nullable = false
+  }
+  column {
+    name     = "LISTED_SUBHEADINGS"
+    type     = "NUMBER(4,0)"
+    nullable = false
+  }
+  column {
+    name     = "EVEN_LISTED_SHARE"
+    type     = "NUMBER(13,9)"
+    nullable = false
+  }
+  column {
+    name     = "LINES"
+    type     = "NUMBER(4,0)"
+    nullable = false
+  }
+  column {
+    name     = "LINE_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+  column {
+    name     = "LINE_LISTED_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+  column {
+    name     = "LINE_LISTED_SHARE"
+    type     = "NUMBER(13,9)"
+    nullable = true
+  }
+  column {
+    name     = "LISTED_SHARE"
+    type     = "NUMBER(13,9)"
+    nullable = false
+  }
+  column {
+    name     = "CONDITIONAL_SHARE"
+    type     = "NUMBER(13,9)"
+    nullable = false
+  }
+  column {
+    name     = "FIRST_MONTH"
+    type     = "VARCHAR(7)"
+    nullable = false
+  }
+  column {
+    name     = "LAST_MONTH"
+    type     = "VARCHAR(7)"
+    nullable = false
+  }
+}
+
 # The product lines of the WTO notices of proposed suspension of concessions against US goods
 # (data/wto/notice_lines.csv, put in the stage under wto/): one row per 8-digit CN code a notice lists, with its
 # 6-digit HS code and extra rate. A refresh reads every notice again and writes the file whole, so LOADER empties the
@@ -706,6 +826,17 @@ resource "snowflake_grant_privileges_to_account_role" "loader_census_quota_month
   depends_on = [snowflake_table.census_quota_monthly]
 }
 
+# LOADER replaces the Spark code shares the same way: TRUNCATE, INSERT and SELECT on that one table.
+resource "snowflake_grant_privileges_to_account_role" "loader_covered_share_codes" {
+  account_role_name = snowflake_account_role.loader.name
+  privileges        = ["INSERT", "SELECT", "TRUNCATE"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.covered_share_codes_table}\""
+  }
+  depends_on = [snowflake_table.covered_share_codes]
+}
+
 # TRANSFORMER: reads RAW and the stage (restore_history copies data/history/*.csv from it into STAGING) ...
 resource "snowflake_grant_privileges_to_account_role" "transformer_raw" {
   account_role_name = snowflake_account_role.transformer.name
@@ -843,8 +974,19 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_census_quota_
   depends_on = [snowflake_table.census_quota_monthly]
 }
 
-# Both loading roles use both file formats; only LOADER loads the Census files, the Comtrade totals and the WTO
-# notices' lines to their own tables, so only it uses their formats.
+# stg_covered_share_codes reads the Spark code shares: SELECT on the table by name, and nothing that writes.
+resource "snowflake_grant_privileges_to_account_role" "transformer_covered_share_codes" {
+  account_role_name = snowflake_account_role.transformer.name
+  privileges        = ["SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.covered_share_codes_table}\""
+  }
+  depends_on = [snowflake_table.covered_share_codes]
+}
+
+# Both loading roles use both file formats; only LOADER loads the Census files, the Comtrade totals, the Spark code
+# shares and the WTO notices' lines to their own tables, so only it uses their formats.
 resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
   for_each = {
     loader_csv       = [snowflake_account_role.loader.name, local.csv_format]
@@ -856,6 +998,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     loader_totals    = [snowflake_account_role.loader.name, local.comtrade_totals_format]
     loader_wto       = [snowflake_account_role.loader.name, local.wto_notice_lines_format]
     loader_quota     = [snowflake_account_role.loader.name, local.census_quota_monthly_format]
+    loader_covered   = [snowflake_account_role.loader.name, local.covered_share_codes_format]
     transformer_csv  = [snowflake_account_role.transformer.name, local.csv_format]
     transformer_json = [snowflake_account_role.transformer.name, local.json_format]
   }
@@ -869,6 +1012,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
   depends_on = [snowflake_file_format.csv, snowflake_file_format.json, snowflake_file_format.census_csv,
     snowflake_file_format.census_hts10_csv, snowflake_file_format.census_monthly_hts10_csv,
     snowflake_file_format.census_charges_csv, snowflake_file_format.census_quota_monthly_csv,
+    snowflake_file_format.covered_share_codes_csv,
   snowflake_file_format.comtrade_totals_csv, snowflake_file_format.wto_notice_lines_csv]
 }
 

@@ -339,6 +339,29 @@ def test_the_quota_months_are_emptied_and_copied_in_again_with_the_columns_of_th
     assert not any(re.match(r"create or replace table \w+\.raw\.census_quota_monthly\b", s) for s in statements)
 
 
+def test_the_covered_share_codes_are_emptied_and_copied_in_again_with_the_columns_of_their_header(
+        capsys, tmp_path, monkeypatch):
+    """RAW.COVERED_SHARE_CODES is infra/'s typed table: never re-created, emptied and refilled from the one file the
+    Spark step covered_shares_hts10 writes whole."""
+    statements = show_load(capsys, tmp_path, monkeypatch)
+    at = next(n for n, s in enumerate(statements)
+              if s.startswith("truncate table ") and s.endswith(".raw.covered_share_codes;"))
+    copy = statements[at + 1]
+    with (DATA / "comtrade" / "covered_share_codes.csv").open() as handle:
+        header = next(csv.reader(handle))
+    assert re.search(r"covered_share_codes \(([^)]*)\)", copy).group(1).split(", ") == header
+    assert "from @raw.tariff_files/comtrade/ files = ('covered_share_codes.csv')" in copy
+    assert ".raw.tariff_covered_share_codes_csv'" in copy and "force = true" in copy
+    assert not any(re.match(r"create or replace table \w+\.raw\.covered_share_codes\b", s) for s in statements)
+
+
+def test_the_spark_code_shares_are_read_from_the_raw_table_and_checked_against_the_lines_on_snowflake(compiled):
+    staged = (compiled / "models" / "staging" / "stg_covered_share_codes.sql").read_text()
+    assert re.search(r"from dummy\.raw\.covered_share_codes\b", staged)
+    check = next(compiled.glob("tests/covered_share_codes_match_the_dbt_lines.sql")).read_text()
+    assert "stg_covered_share_codes" in check and "int_note52_code_shares" in check
+
+
 def test_the_quota_fill_reads_the_raw_months_table_on_snowflake(compiled):
     staged = (compiled / "models" / "staging" / "stg_census_quota_monthly.sql").read_text()
     assert re.search(r"from dummy\.raw\.census_quota_monthly\b", staged)
