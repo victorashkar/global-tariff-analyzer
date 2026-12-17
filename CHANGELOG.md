@@ -4,6 +4,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The pages have a light and a dark theme. They follow the system setting until the reader picks one with the
+  new header button; the choice is kept for later visits and applied before the page is drawn, so it never flashes.
+  Colours, spacing, type sizes, radius, shadow and motion are tokens of one stylesheet, and the map and the charts
+  take their colours from them: every text colour reaches 4.5:1 contrast on every background and every map colour
+  3:1 against the sea in both themes (the old palest map blue was 1.12:1 and now is 3.12:1). Tables scroll inside
+  their own box with the header row and first column kept in view, so the shipment worksheet reads on a phone; forms
+  stack to one column under 640 pixels and the links fold into a Menu button under 860. Hover, focus, opened details
+  and a change of map measure are short transitions, all off under reduced motion. The README screenshots are
+  retaken in both themes.
 - KORUS textile and apparel goods (chapters 50 to 63) are checked against their own rules of origin, from KORUS Annex
   4-A, which the origin page could not apply before. Each rule is read into the same form as the other KORUS rules
   and marked fiber, yarn or fabric forward; a good that fails only because of non-originating fibers or yarns in the

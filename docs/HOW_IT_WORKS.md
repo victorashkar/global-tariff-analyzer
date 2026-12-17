@@ -4505,7 +4505,31 @@ columns and only ever added to (`COPY INTO` skips files it has loaded before); L
 more, and TRANSFORMER, the role dbt runs as, may only read it. This was compiled for Snowflake in CI and planned in
 Terraform against mocked providers; it has never run on a Snowflake account.
 
-## 20. Questions to expect
+## 20. Light or dark: how the pages choose a theme
+
+Every page can be drawn in a light theme (dark text on white) or a dark theme (light text on near black). It picks
+one in this order:
+
+1. If you have pressed the theme button in the header, your choice wins. The browser keeps it (in its own storage for
+   this site, called `localStorage`), so the next page and the next visit open in the same theme. Clearing the
+   site's data in the browser forgets it.
+2. If you have never pressed it, the page asks the computer or phone which it prefers (the "appearance" or "dark
+   mode" setting, which a web page reads as `prefers-color-scheme`) and follows it, also when it changes while the
+   page is open, as many phones do at sunset.
+
+The choice is put on the page by a tiny script that runs before anything is drawn, so a reader who picked dark does
+not see a white page flash first.
+
+Why the colours are not simply inverted: a colour has to stand out from what is behind it. The test measures this
+with the contrast ratio of the Web Content Accessibility Guidelines, which compares how bright two colours look:
+1:1 for the same colour, 21:1 for black on white. Text must reach 4.5:1 and the map's colours 3:1. Ink #17212b on the
+light page #f7f9fb is 15.44:1. The map's palest blue #5d8fc4 on the light sea #f2f6fa is 3.12:1; the pale blue the
+map used before, #dbe9f6 on #eef4fa, was 1.12:1, which is why low-tariff countries used to blend into the sea. A
+single ramp cannot stand out from a pale and a dark sea at both of its ends, so the light theme's ramp runs from mid
+blue to navy (more tariff, darker) and the dark theme's from mid blue to near white (more tariff, brighter). Each
+theme's legend shows its own colours.
+
+## 21. Questions to expect
 
 - *Why is each partner its own Airflow task?* Because the free Comtrade address refuses calls for minutes at a time.
   As separate tasks, a refused partner waits and retries on its own, the others go on, and a partner that never

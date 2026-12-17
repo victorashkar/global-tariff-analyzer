@@ -218,6 +218,53 @@ fingers on a touch screen all move it. Every result page has a form to change in
 result was reached with the rule or source of each line, and a CSV export. Empty or unreadable input returns the page
 with a message naming the field, never a server error.
 
+### Design tokens
+
+`tariffatlas/web/static/style.css` begins with one `:root` block of CSS custom properties, the only place a colour is
+written (a test greps the rest of the file, the templates and the scripts for hex, `rgb()` and named colours). Each
+colour is `light-dark(light, dark)`; `color-scheme: light dark` lets the browser pick the half from the system
+setting, and `data-theme="light"` or `"dark"` on `<html>` narrows it to one. `theme.js`, loaded without `defer`
+before the stylesheet (the Content-Security-Policy allows no inline script), sets that attribute from
+`localStorage["theme"]` before the first paint, and the header button writes it.
+
+| Group | Tokens | Light | Dark |
+|---|---|---|---|
+| Surfaces | `--bg`, `--surface`, `--surface-sunken` | #f7f9fb, #ffffff, #eef1f5 | #0f151c, #17202a, #1d2833 |
+| Text | `--ink`, `--muted`, `--accent`, `--on-accent` | #17212b, #4f5b68, #1f5fa8, #ffffff | #e6ebf0, #a3afbc, #7cb4f0, #0f151c |
+| Rules | `--line`, `--line-strong` | #dfe4ea, #8a96a3 | #2c3947, #5f6e7e |
+| Focus | `--focus` | #b45309 | #f5b041 |
+| Boxes | `--warn-bg`/`-edge`, `--error-bg`/`-edge`, `--missing-bg`/`-edge` | pale amber, rose and grey | deep amber, rose and slate |
+| Map | `--map-sea`, `--map-sea-glow`, `--map-graticule`, `--map-border`, `--map-land`, `--map-dot-edge`, `--map-chosen`, `--map-us`, `--map-hatch-bg`, `--map-hatch-line` | pale sea, white borders | near-black sea, sea-coloured borders |
+| Map ramp | `--ramp-1` to `--ramp-6` | #5d8fc4 to #123363 (mid blue to navy) | #3f6fa8 to #d8e8f8 (mid blue to near white) |
+| Flow lines | `--flow-1` to `--flow-5`, `--flow-none` | red, orange, grey, blue, deep blue, dark grey | coral, peach, grey, sky, blue, light grey |
+| Charts | `--chart-1`, `--chart-2` | #1f5fa8, #b45309 | #7cb4f0, #f0a060 |
+| Shadow | `--shadow-colour`, `--shadow-1`, `--shadow-2` | ink at 12% | black at 50% |
+
+Theme-free tokens: spacing `--space-1` to `--space-6` (0.25, 0.5, 0.75, 1, 1.5 and 2 rem), a type scale on a
+16-pixel body with a ratio of 1.2 (`--text-xs` 0.75rem to `--text-xxl` 1.728rem), `--radius-s` 4px and `--radius-m`
+8px, and motion `--duration-fast` 120ms, `--duration` 200ms and one easing curve; `prefers-reduced-motion` sets both
+durations, and every transition and animation, to 0s.
+
+Rules the palette keeps, checked by `tests/test_design_tokens.py` in both themes: every text token (`--ink`,
+`--muted`, `--accent`) reaches 4.5:1 on every background token (WCAG 1.4.3), and `--on-accent` on `--accent`; every
+ramp step, flow colour and the chosen-country outline 3:1 against `--map-sea`, and the focus ring and chart colours
+3:1 against the page and the panels (WCAG 1.4.11). A ramp cannot run from pale to dark on either background and keep
+3:1 at both ends, so each theme runs its ramp away from its own sea: darker for more on the pale sea, lighter for more
+on the dark one. The flow-line API (`/api/flows`) still names each class's light colour for other readers; the map
+draws the class's token.
+
+The map is a canvas and cannot read CSS directly, so `map.js` resolves each token through a hidden element's computed
+colour, and reads them again on the `themechange` event `theme.js` sends when the button is pressed or the system
+setting changes (with nothing stored). The SVG charts of `tariffatlas/charts.py` keep their `fill` attributes for the
+SVG on its own and add a class per mark (`f-ink`, `s-grid`, `f-series-1`...), which the stylesheet paints from the
+tokens.
+
+Layout: every table sits in a `.table-scroll` box that scrolls by itself (sideways on a narrow screen, down past 80%
+of the window's height) with a sticky header row and first column; the wide result tables (`.wide-table`) keep at
+least 40rem. Forms stack to one column under 640px, and the navigation folds into a Menu button under 860px when
+JavaScript runs (without it the links stay in the header). Browsers without `light-dark()` (before Chrome 123,
+Firefox 120 and Safari 17.5) would draw the pages without colours; the app is not built for them.
+
 ## What sets it apart
 
 Not a tariff lookup and not a dashboard over one dataset: the point is that each live US duty is tied to the document
