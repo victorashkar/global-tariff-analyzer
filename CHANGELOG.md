@@ -14,7 +14,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   Chinese yarn that fails, and one with Chinese nylon and viscose stripes (4.00% + 2.50% = 6.50%) saved by the 7%
   rule. The origin workbook gains a De minimis sheet whose shares and test are formulas, and the origin brief a de
   minimis slide. Reading "5403.42 through heading 54.08" as one range also adds 54.04 to 54.07 to the exceptions of
-  KORUS 96.19.
+  KORUS 96.19. ([#158])
 - Bound rates for all 16 product groups, simple and trade-weighted, from the bound duty of every tariff line of eight
   WTO Schedules (the EU's 27 members, Japan, China, India, Canada, Mexico, Korea and Brazil), read from the WTO's
   public Consolidated Tariff Schedules pages. The trade-weighted average weights each line by what the country buys
