@@ -10,6 +10,34 @@ seeds:
     columns:
       - name: product_group
         data_tests: [unique, not_null]
+  - name: hs_correlations
+    description: >
+      The WCO's correlation tables between editions of the Harmonized System (Table II of 2002-2007, 2007-2012,
+      2012-2017 and 2017-2022, as the WTO's reference nomenclatures link them), one row per pair of an old 6-digit
+      code and a new code its goods went to, read from the stored pages data/hs/wco_table_ii.jsonl by
+      tariffatlas/sources/hs_correlation.py (scripts/refresh.py hs_correlation): the two editions, the two codes as
+      digits and as printed (from_printed, to_printed; "ex" when the new code takes only part of the old one,
+      partial = 1), the relation within the table (1:1, 1:n a split, n:1 a merge, n:n), the page, the stored file
+      and the PDF's address, and a note where the table misprints a code. A code the table does not name did not
+      change. The test hs_correlations_quote_the_wco_tables finds both printed codes on the row's page;
+      tests/test_hs_correlation.py holds the seed to what the reader gives.
+    config:
+      column_types: {from_edition: varchar, to_edition: varchar, from_hs6: varchar, to_hs6: varchar,
+                     partial: integer, relation: varchar, from_printed: varchar, to_printed: varchar, page: integer,
+                     source_file: varchar, source_url: varchar, note: varchar}
+    data_tests:
+      - unique_together: {arguments: {columns: [from_edition, from_hs6, to_hs6]}}
+    columns:
+      - name: from_edition
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['HS2002', 'HS2007', 'HS2012', 'HS2017']}}
+      - name: relation
+        data_tests:
+          - accepted_values: {arguments: {values: ['1:1', '1:n', 'n:1', 'n:n']}}
+      - name: partial
+        data_tests:
+          - accepted_values: {arguments: {values: [0, 1], quote: false}}
   - name: rate_provisions
     description: >
       Census's rate provision codes of imports, each with its definition quoted from

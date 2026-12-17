@@ -40,6 +40,9 @@ PART_NAMES = {"part1-section1a": "Part I Section I-A (agricultural products)",
 # A browser's user agent: the site sits behind Cloudflare, which answers 403 to scripts' default agents.
 BROWSER = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
 FIELDS = ["schedule", "part", "line", "hs6", "description", "bound_text", "kind", "bound_rate"]
+EDITION_FIELDS = ["schedule", "hs_edition", "quote", "url"]
+# The head of each CTS page names the HS edition the Schedule is printed in: "Harmonized System version HS 2007".
+_EDITION = re.compile(r"Harmonized System version\s+HS\s*(\d{4})")
 
 _ROW = re.compile(r'<tr\s+wire:key="table-(\d+)"[^>]*>(.*?)</tr>', re.S)
 _CELL = re.compile(r"<td[^>]*>(.*?)</td>", re.S)
@@ -82,6 +85,22 @@ def parse(answer_html, schedule, part):
         out.append({"schedule": schedule, "part": part, "line": line, "hs6": code[:6], "description": cells[2],
                     "bound_text": cells[3], "kind": kind, "bound_rate": rate})
     return out
+
+
+def edition(page_html):
+    """(edition, quote) of a CTS page: ("HS2007", "Harmonized System version HS 2007") for Mexico's. The edition is
+    the one the Schedule's lines are printed in; US exports by code are in HS2022 (sources/hs_correlation.py)."""
+    match = _EDITION.search(_text(page_html))
+    if not match:
+        raise fetching.FetchError("the CTS page does not say which HS version its Schedule is in")
+    return "HS" + match.group(1), match.group(0)
+
+
+def fetch_edition(member, schedule, pause=1.0, get=fetching.get):
+    """{schedule, hs_edition, quote, url} of a member's Schedule, read from the head of its Section II page."""
+    url = PAGE % (member, PARTS[1])
+    found, quote = edition(get(url, pause=pause, agent=BROWSER).decode("utf-8", "replace"))
+    return {"schedule": schedule, "hs_edition": found, "quote": quote, "url": url}
 
 
 def total_rows(answer_html):

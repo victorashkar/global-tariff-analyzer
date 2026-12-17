@@ -69,6 +69,10 @@
                                            Consolidated Tariff Schedules (slow: about 4,150 pages of 25 rows), US
                                            exports by 6-digit code (Comtrade, 2025) to the places not stored yet,
                                            and the PySpark job bound_rates, which averages them by product group
+    python scripts/refresh.py hs_correlation  the WCO's Table II correlating each HS edition to the next (2002 to
+                                           2022, four PDFs, stored as text by page), the pairs of 6-digit codes read
+                                           from them as the dbt seed hs_correlations, and each edition's codes from
+                                           UN Comtrade's classification references (five public files)
     python scripts/refresh.py events       the event study of 12 and of 49 US industries; the raw French returns go
                                            to the ignored .cache/french only
     python scripts/refresh.py placebo      the same study on random days outside every event window, any such day,
@@ -109,7 +113,7 @@ from tariffatlas.customs import rates                                   # noqa: 
 from tariffatlas.paths import CACHE, DATA, ROOT                          # noqa: E402
 from tariffatlas.tariff_book import company_key                           # noqa: E402
 from tariffatlas.sources import (adcvd, census, comtrade, cts, deposit_rates, fedreg, fta_rules, french, hts, hts_changes,  # noqa: E402
-                                 eurostat, http, imf, list_notes, notes, usmca, wits, worldbank, wto)
+                                 eurostat, hs_correlation, http, imf, list_notes, notes, usmca, wits, worldbank, wto)
 from tariffatlas.store import US                                         # noqa: E402
 
 ATLAS = ROOT / "tariffatlas" / "web" / "static" / "vendor" / "countries-50m.json"
@@ -1132,12 +1136,48 @@ def refresh_eurostat_cn8():
     print("  eurostat_cn8: %d CN lines of %d members" % (len(rows), len({r["partner"] for r in rows})))
 
 
+def refresh_hs_correlation():
+    """The WCO's four Table II (HS2002 to HS2007, 2007 to 2012, 2012 to 2017, 2017 to 2022), stored page by page as
+    data/hs/wco_table_ii.jsonl; the code lists of the five editions (data/hs/hs6_codes.csv); and the pairs of old and
+    new 6-digit codes read from the stored pages, the dbt seed warehouse/seeds/hs_correlations.csv."""
+    records = hs_correlation.fetch_tables()
+    codes = hs_correlation.fetch_codes()
+    by_edition = {}
+    for r in codes:
+        by_edition.setdefault(r["edition"], set()).add(r["hs6"])
+    stored = {}
+    for r in records:
+        stored.setdefault(r["table"], []).append(r["text"])
+    rows = hs_correlation.seed_rows(stored, by_edition)
+    if len(rows) < 3000:
+        raise SystemExit("only %d pairs read; refusing to replace the stored file" % len(rows))
+    folder = DATA / "hs"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / hs_correlation.TEXTS).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records),
+                                               encoding="utf-8")
+    write_csv(folder / hs_correlation.CODES, codes, ["edition", "hs6"])
+    write_csv(ROOT / "warehouse" / "seeds" / "hs_correlations.csv", rows, hs_correlation.SEED_FIELDS)
+    record("hs_correlation", source="World Customs Organization, Correlation Tables, Table II correlating each version "
+                                    "of the Harmonized System to the next (2002-2007, 2007-2012, 2012-2017, "
+                                    "2017-2022), as linked from the WTO's reference nomenclatures; code lists of each "
+                                    "edition from UN Comtrade's classification references H2 to H6",
+           url=hs_correlation.TABLES[-1][2], urls=[url for _, _, url in hs_correlation.TABLES]
+           + [hs_correlation.REFERENCE % name for name in hs_correlation.CODE_LISTS.values()],
+           files=["data/hs/" + hs_correlation.TEXTS, "data/hs/" + hs_correlation.CODES,
+                  "warehouse/seeds/hs_correlations.csv"],
+           records=len(rows), pages=len(records), codes={e: len(c) for e, c in sorted(by_edition.items())},
+           licence="WCO correlation tables, quoted with the source; UN Comtrade terms of use")
+    print("  hs_correlation: %d pairs from %d pages; codes %s" % (
+        len(rows), len(records), {e: len(c) for e, c in sorted(by_edition.items())}))
+
+
 def refresh_bound_lines():
     """The bound duty of every tariff line of bound_refresh.SCHEDULES (the WTO's Consolidated Tariff Schedules) and
     US exports by code to the places those Schedules bind that are not stored yet, then the PySpark job bound_rates
     (Java 17 or 21), whose file the history's test holds the mart bound_rates_by_group to."""
     import subprocess
     lines = bound_refresh.lines(DATA, cache=CACHE / "cts")
+    editions = bound_refresh.editions(DATA)
     exports = bound_refresh.exports(DATA, cache=trade_refresh.settings(os.environ, ROOT)["cache"])
     kinds = {k: sum(r["kind"] == k for r in lines) for k in ("ad valorem", "non ad valorem", "unbound")}
     record("bound_lines",
@@ -1146,8 +1186,9 @@ def refresh_bound_lines():
                   "pages of WTO Tariff & Trade Data; US exports by 6-digit HS code from UN Comtrade (public preview "
                   "API, flow X, FOB)",
            url=cts.PAGE % ("{member}", "{part}"),
-           files=["data/wto/bound_lines.csv", "data/wto/bound_places.csv", "data/wto/" + bound_refresh.EXPORTS],
-           records=len(lines), kinds=kinds, schedules={m: code for m, (code, _) in bound_refresh.SCHEDULES.items()},
+           files=["data/wto/bound_lines.csv", "data/wto/bound_places.csv", "data/wto/" + bound_refresh.EDITIONS,
+                  "data/wto/" + bound_refresh.EXPORTS],
+           records=len(lines), kinds=kinds, editions={r["schedule"]: r["hs_edition"] for r in editions}, schedules={m: code for m, (code, _) in bound_refresh.SCHEDULES.items()},
            export_rows=len(exports), year=wto_refresh.EXPORT_YEAR,
            licence="WTO data, public; UN Comtrade terms of use; cite the WTO and UN Comtrade")
     done = subprocess.run([sys.executable, "-m", "tariffatlas.spark.bound_rates"], cwd=ROOT, capture_output=True,
@@ -1162,7 +1203,7 @@ def refresh_bound_lines():
 # scenario_list_coverage and usmca_claimed_share are built from them and kept with their date.
 SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes", "census", "census_hts10",
                "census_monthly_hts10", "census_hts10_all", "census_quota", "census_quota_monthly", "wto_notifications", "eurostat_cn8",
-               "bound_lines"}
+               "bound_lines", "hs_correlation"}
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "census_units": refresh_census_units,
@@ -1174,7 +1215,7 @@ STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_
          "rates": refresh_deposit_rates, "usmca": refresh_usmca, "usmca_texts": refresh_usmca_texts,
          "usmca_appendix": refresh_usmca_appendix, "fta_origin": refresh_fta_origin, "hts_changes": refresh_hts_changes,
          "wto_notifications": refresh_wto_notifications, "eurostat_cn8": refresh_eurostat_cn8,
-         "bound_lines": refresh_bound_lines,
+         "bound_lines": refresh_bound_lines, "hs_correlation": refresh_hs_correlation,
          "fedreg": refresh_fedreg, "fedreg_texts": refresh_fedreg_texts, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "placebo": refresh_placebo, "history": refresh_history, "tableau": refresh_history}
 
