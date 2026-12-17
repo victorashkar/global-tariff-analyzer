@@ -82,9 +82,9 @@ is known by 6 digits and the lists name 8, so a 6-digit code's trade is split ev
 trade is 600 + 300 x 2/6 = $700. The etrogs entry is a condition, $100. The duty reaches at most 1 - 700/1,000 = 30%
 of the group, and 20% if every etrog condition were met. With half met: 25%.
 
-For Canada the lists that a code settles alone (crude oil, natural gas, potash, many ores and foods) leave 58.8% of its
+For Canada the lists that a code settles alone (crude oil, natural gas, potash, many ores and foods) leave 59.0% of its
 trade under the duty. Everything else could be freed by USMCA, so that range runs down to zero, and the central sales
-Canada loses fall from $56.90 billion with the old guess to $21.21 billion (`scripts/results.py`, section 4; with
+Canada loses fall from $56.90 billion with the old guess to $21.26 billion (`scripts/results.py`, section 4; with
 its cars still charged the country-wide duty they were $64.27 and $26.37 billion).
 
 Section 232 goods are a separate rule: they are kept out of the country-wide duties by headings that name other
@@ -2421,6 +2421,10 @@ How the dollars on a list are found is the rule of the covered share by hand in 
 split evenly over its 8-digit lines, and a line is listed when a list entry for the partner's heading is the start
 of its code ('' for every code, or its first 2, 4, 6 or 8 digits).
 
+For Canada and Mexico a second step, `tariffatlas/spark/covered_shares_hts10.py`, then measures the codes of the 13
+chapters where Census gives their 10-digit lines by the dollars of each line instead of the even split, and rewrites
+those two partners' rows, each marked by its basis (section 19, "The covered share line by line").
+
 **Why Spark.** The rule is a join of every partner's trade by code against 10,877 list entries by the start of the
 code. For the nine partners stored now that is 34,502 rows of trade (2,601 to 4,647 codes a partner); with all
 234 partners it will be many times that.
@@ -3898,9 +3902,10 @@ points could reach at most that share:
 On $41.72 billion of the group's trade (WITS, 2023, old rate 0%), at the central elasticity 2.53 and pass-through
 0.95, Canada loses **$2.54 billion** of sales in this group. With half the trade taken to meet the condition it was
 $4.50 billion, and the range ran from $0 (all claimed) to $8.34 billion (none claimed). For the whole of Canada's
-scenario the lost sales go from $21.21 billion ($7.06 to $34.87 billion) under the assumption to **$6.58 billion
-($4.74 to $8.07 billion)**; Mexico's from $35.32 billion ($11.73 to $58.17 billion) to **$16.41 billion ($11.83 to
-$20.12 billion)**. What is left of the range comes from the elasticity and pass-through. (Until the steel, aluminum
+scenario the lost sales go from $21.26 billion ($7.08 to $34.95 billion) under the assumption to **$6.60 billion
+($4.75 to $8.09 billion)**; Mexico's from $35.36 billion ($11.74 to $58.22 billion) to **$16.43 billion ($11.84 to
+$20.14 billion)**. What is left of the range comes from the elasticity and pass-through. (Until the covered share of
+the 13 claim chapters was measured by 10-digit line as well, below, they were $6.58 and $16.41 billion; until the steel, aluminum
 and truck chapters were read by line too, they were $6.56 and $16.43 billion; until the claims were read by 10-digit
 number off the car and wood lists, next subsection, $8.82 and $18.65 billion. Before passenger vehicles
 left the country-wide duty, the figures off the lists were $13.67 and $27.26 billion; with each group's whole share
@@ -3919,8 +3924,8 @@ shows both. Four things still keep the figure from being exact:
   condition in nearly the same words as today's heading 9903.05.93; the share fell through 2026 (above).
 - The share is of the trade off note 52's lists, and outside the 13 chapters where a section 232 list names lines
   of 8 or 10 digits that trade is measured by splitting each 6-digit code evenly over its 8-digit subheadings, as
-  the covered share is; there the claims are stored by code, not by subheading. In those 13 chapters they are
-  stored by 10-digit number (the next two subsections).
+  the covered share is; there the claims are stored by code, not by subheading. In those 13 chapters both the claims
+  and the covered share are read by 10-digit number (the subsections below).
 - The trade the scenario scales is of 2023, the claims of 2025 and 2026.
 - Census counts claims as filed; a claim Customs later denies is still counted.
 
@@ -4127,6 +4132,63 @@ but 25.21% off the lists. The listed goods (refined copper, aluminum and iron sc
 claimed almost entirely; of the $26.67 billion off the lists, $15.81 billion was claimed but dutiable all the same,
 mostly steel and aluminum products under section 232. (Metals are left out of a country-wide scenario anyway, since
 the schedule excepts them; the example shows that the two shares can differ either way.)
+
+### The covered share line by line, where the claims are
+
+The claims above are read by 10-digit line in the 13 chapters where a section 232 list names lines of 8 and 10 digits.
+Until now the trade those claims are set against, the covered share of section 15, was still measured by splitting
+each 6-digit code evenly over its 8-digit subheadings. The two sides of one sum were measured two ways. Census gives
+Canada's and Mexico's imports by 10-digit line in those chapters every month, so the covered share can be measured
+line by line there too: a code's listed share is the dollars of its listed lines over the dollars of all its lines,
+over the same latest 12 months the scenarios read the claims over.
+
+    even split  listed share = listed subheadings / all subheadings        (each subheading counts the same)
+    by line     listed share = dollars of listed lines / dollars of lines   (each line counts by its trade)
+
+They differ only where a code's listed and unlisted lines differ in size. One code, by hand: Canada's **9031.80**,
+other measuring and checking instruments (Census, November 2025 to October 2026; `tests/test_covered_shares.py`
+checks every figure):
+
+| Line | What | On note 52's unconditional lists? | Dollars |
+|---|---|---|---|
+| 9031.80.4000 | Electron beam microscopes for semiconductor wafers | Yes, 52(b) (9903.05.86) | 532,942 |
+| 9031.80.8060 | Other, for testing electrical characteristics | No (only 52(d), civil aircraft, a condition) | 8,009,470 |
+| 9031.80.8070 | Other | No | 6,989,502 |
+| 9031.80.8085 | Other | No | 321,426,065 |
+| **9031.80** | | | **336,957,979** |
+
+| | Listed share of 9031.80 | Of Comtrade's $265,155,950 (2023), off the duty |
+|---|---|---|
+| Even split: 1 of its 2 subheadings (9031.80.40 listed, 9031.80.80 not) | 1 / 2 = **50%** | $132,577,975 |
+| By line: 532,942 / 336,957,979 | **0.16%** | $419,378 |
+
+The even split treats the one subheading of electron microscopes as half the code. In dollars it is 0.16% of it: the
+rest is ordinary industrial instruments, which the country-wide duty reaches. The even split took $132,158,597 too
+much off the duty in this one code.
+
+**What it changes.** In the 13 chapters note 52 usually lists all of a code's subheadings or none, and then both
+rules give the same share. Only four codes are split between listed and unlisted lines, all in chapter 90 (9030.90,
+9031.49, 9031.80 and 9031.90), so only the Miscellaneous group moves, for both partners:
+
+| Covered share, Miscellaneous (chapters 90 to 97) | Even split | By line |
+|---|---|---|
+| Canada (Comtrade 2023, $12,118,916,043) | 96.57% ($416,164,680 listed) | **98.47%** ($185,699,057 listed) |
+| Mexico (Comtrade 2023, $38,379,538,963) | 99.06% | **99.71%** |
+
+9031.80 alone takes Canada's from 96.57% to 97.66%; the other three codes do the rest. On Canada's country page (the
+latest 12 months of claims, 82.45% of the trade off the lists claimed, 89.51% of the
+group off the car and wood lists), the share of the Miscellaneous group the duty reaches goes from 15.17% to
+**15.47%**, $93.4 million more of its $31.27 billion. Every other group's covered share is unchanged to the cent.
+
+The Spark step `covered_shares_hts10` (section 15) does this after `covered_shares` and rewrites Canada's and
+Mexico's rows of `covered_shares.csv`, each marked by its basis (`10-digit lines` for a group with any code measured
+by line, `even split` otherwise); `covered_share_codes.csv` keeps both shares side by side for every code. The dbt
+model `int_note52_code_shares` takes the same line shares from the same files where they exist and the even split
+elsewhere, each code marked by its basis, and a dbt test checks that the lines of every code add up to its trade in
+Census's 6-digit files, to the dollar. Two things stay as they were: the eight entries of note 52 that name a single
+10-digit line are left out on both sides (the claims leave them out too; Canada and Mexico sold $10.8 million of the
+two such lines inside the 13 chapters in 19 months), and outside the 13 chapters every code is still split evenly,
+since Census's monthly files are kept by 6-digit code there.
 
 ### The diversion and every-origin pages
 

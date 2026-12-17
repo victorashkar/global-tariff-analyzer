@@ -150,7 +150,11 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    Python in `market_refresh.py`, which `scripts/refresh.py events placebo` also runs without Airflow.
 6. `tariffatlas/spark/covered_shares.py`: a PySpark job in local mode that turns every partner's trade by code
    into a covered share per WITS product group (`data/comtrade/covered_shares.csv`), joining the lists of notes 50
-   and 52 by code prefix; tests hold it to the SQLite query `exempt_trade.sql` to the dollar. In the same Spark
+   and 52 by code prefix; tests hold it to the SQLite query `exempt_trade.sql` to the dollar. A later step,
+   `tariffatlas/spark/covered_shares_hts10.py`, rewrites Canada's and Mexico's rows with each code of the 13 claim
+   chapters measured by the dollars of its 10-digit lines (Census, latest 12 months) instead of the even split, each
+   row marked by its basis, so that the covered share and the USMCA claims on it are measured alike; the dbt model
+   `int_note52_code_shares` takes the same line shares, and a dbt test holds the two together. In the same Spark
    session, `tariffatlas/spark/ordinary_rates.py` writes the simple and trade-weighted ordinary US rate of each
    partner's own goods per group (`data/comtrade/ordinary_rates.csv`, rates per unit counted apart and listed in
    `non_ad_valorem.csv`); tests hold it to `ordinary_rates.sql` within 0.01 points. A third job,

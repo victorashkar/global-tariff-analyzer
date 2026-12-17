@@ -98,6 +98,7 @@ change 65.23 bn x (k^-2.53 x P - 1) and the others' 352.69 bn x (P - 1):
 
 The page gives the same within a few dollars (it reads the share rounded to nine decimals), shows all three windows
 under the totals, and its CSV export carries each group's share and change under each. Reading the latest 12 months
-instead of all 19 costs Canada $183 million more in this group; over all its groups the loss goes from $6.07 billion
-to $6.51 billion. With the whole group's share it was -$3,137,135,624 in this group and $8.62 billion over all.
+instead of all 19 costs Canada $183 million more in this group; over all its groups the loss goes from $6.09 billion
+to $6.53 billion ($6.07 and $6.51 billion while the covered share of the 13 claim chapters split each code
+evenly). With the whole group's share it was -$3,137,135,624 in this group and $8.62 billion over all.
 `tests/test_diversion_usmca.py` repeats every number here.
