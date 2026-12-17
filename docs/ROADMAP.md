@@ -29,9 +29,12 @@ its tests and its part of HOW_IT_WORKS.md.
   thread, pocket bags, fabrics that must be formed in the region), Canada's and Mexico's lines for the three items
   Section C leaves out (only the US text prints lines for them), and of the automotive Appendix the change of heading
   of its Article 2, the parts of Tables B to G, heavy trucks and the averaging periods.
-- KORUS and CAFTA-DR rules of origin, what is left: the 112 and 129 ways kept as text, KORUS's textile rules (Annex
-  4-A) and textile de minimis (Article 4.2.7), the chapter and section notes of both annexes, and accumulation and
-  cumulation with the other Parties' materials.
+- KORUS and CAFTA-DR rules of origin, what is left: the 112 and 129 ways kept as text and the 8 of KORUS Annex 4-A
+  (10-digit tariff items, "from: (a) ... or (b)"), Annex 4-A's Section XI Rules 1 to 3 with the short-supply list of
+  Appendix 4-B-1, the visible lining rules of chapters 61 and 62, sets (Article 4.2.8) and the Annex 4-A rules of
+  42.02, 70.19 and 94.04; whether a bought-in yarn is itself originating (its own fiber-forward rule), traced from its
+  supplier; the chapter and section notes of both annexes, and accumulation and cumulation with the other Parties'
+  materials.
 
 ## 3. Models
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
@@ -53,6 +56,18 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+KORUS's textile rules of origin and textile de minimis (17 December 2026): Section XI of KORUS Annex 4-A (97 rules
+of chapters 50 to 63, 109 ways, 101 read into a test) and Article 4.2.7 stored from USTR's PDFs and read by the same
+reader into the seed `fta_origin_rules`, each way marked fiber, yarn or fabric forward (84 yarn, 11 fiber, 5 fabric),
+with a dbt test that every rule's words are in the stored Section XI; "5403.42 through heading 54.08" is now read as
+one range, which also corrected KORUS 96.19's exceptions. Four rules checked by hand (61.09-61.11, 52.01-52.07,
+52.08-52.12, 50.07). The origin page applies the rule of a KORUS good of chapters 50 to 63 and Article 4.2.7: failing
+fibers and yarns up to 7% of the weight of the component that determines classification, each line's share shown,
+no non-originating elastomeric yarn, the article and the chapter rule quoted (a test finds each quote in the stored
+text). Three Korean cotton T-shirts: Indian raw cotton meets the yarn-forward rule, Chinese yarn fails (95.00%),
+Chinese nylon and viscose stripes are saved (4.00% + 2.50% = 6.50%); the same verdicts through the workbook's new De
+minimis sheet with the formula evaluator, and on the brief's de minimis slide.
+
 Bound rates by the 16 WITS product groups and a trade-weighted bound average from the bound rate of every line (16
 December 2026): `scripts/refresh.py bound_lines` and the Airflow task `bound_lines` read the final bound duty of
 every line of eight WTO Schedules (the EU's, Japan's, China's, India's, Canada's, Mexico's, Korea's and Brazil's;
