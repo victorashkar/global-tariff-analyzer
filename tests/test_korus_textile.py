@@ -184,3 +184,89 @@ def test_each_clause_the_page_quotes_is_in_the_stored_text(store, texts, browser
         assert quote in annex or quote in article, quote
     assert "<q>%s</q>" % terms["seven"] in page and "<q>%s</q>" % terms["component"] in page
     assert "4.00%" in page and "2.50%" in page and "6.50% (limit 7%, 0.014 kg)" in page
+
+
+# -- The origin workbook: the De minimis sheet's shares and test are formulas (customs/origin_workbook.py) ---------
+
+def workbook(store, example, **changes):
+    import io
+    from openpyxl import load_workbook
+    from tariffatlas.customs import origin_workbook
+    return load_workbook(io.BytesIO(origin_workbook.origin_workbook(store, shirt(store, example, **changes))))
+
+
+def test_the_workbook_formulas_give_the_page_s_shares_and_verdicts(store):
+    from formula_evaluator import Evaluator
+    from tariffatlas.web import origin_pages
+    for example in origin_pages.KOREA_SHIRT_EXAMPLES:
+        book = workbook(store, example)
+        assert book.sheetnames == ["Origin check", "Way 1", "De minimis", "Sources"]
+        calc = Evaluator(book)
+        shift, way = only_way(shirt(store, example))
+        assert calc.name("Verdict") == {"meets": "meets", "fails": "does not meet"}[shift.verdict]
+        assert calc.name("Weight_de_minimis_percent") == pytest.approx(0.07)
+        assert calc.name("Elastomeric_limit_percent") == 0
+        assert calc.name("DM_Way1_Share") == pytest.approx(sum(share for _, _, share in way.shares) / 100)
+        assert calc.name("DM_Way1_Agrees") == 1
+    # The third shirt, line by line on the sheet: raw cotton passes, so it weighs nothing that fails; 4.00% and 2.50%.
+    book = workbook(store, origin_pages.KOREA_SHIRT_DE_MINIMIS_EXAMPLE)
+    calc = Evaluator(book)
+    sheet = book["De minimis"]
+    rows = [r for r in range(1, sheet.max_row + 1) if str(sheet.cell(r, 1).value).startswith("='Origin check'!A")]
+    assert [round(calc.value("De minimis", "F%d" % r), 4) for r in rows] == [0, 0.04, 0.025]
+    assert [calc.value("De minimis", "C%d" % r) for r in rows] == [0, 1, 1]
+    assert (calc.name("DM_Way1_Failing_weight"), calc.name("DM_Way1_Saves")) == (pytest.approx(0.013), 1)
+    # A reviewer who types 0.007 kg for the viscose sees 7.50% and the verdict turn.
+    calc.set("Origin check", "J18", 0.007)
+    assert calc.name("DM_Way1_Share") == pytest.approx(0.075)
+    assert (calc.name("DM_Way1_Saves"), calc.name("Verdict")) == (0, "does not meet")
+
+
+def test_the_workbook_quotes_article_4_2_7_and_annex_4a(store, texts):
+    from tariffatlas.web.origin_pages import KOREA_SHIRT_DE_MINIMIS_EXAMPLE
+    book = workbook(store, KOREA_SHIRT_DE_MINIMIS_EXAMPLE)
+    quote = book["De minimis"]["A2"].value.strip("“”")
+    assert quote in fta_rules.flat(texts["Article 4.2.7"]["text"])
+    sources = " ".join(str(c.value) for row in book["Sources"].iter_rows() for c in row if c.value)
+    for words in ("Rule 61.09-61.11 (KORUS Annex 4-A)", "Article 4.2.7 (De Minimis)", "Chapter Rule 2 of Chapter 61",
+                  fta_rules.TEXTILE_ANNEX.url):
+        assert words in sources
+
+
+# -- The PowerPoint brief: the rule and the de minimis result (customs/origin_deck.py) -----------------------------
+
+def brief(browser, example):
+    import io
+    from urllib.parse import urlencode
+    from pptx import Presentation
+    response = browser.client.get("/export/origin.pptx?" + urlencode(example))
+    assert response.status_code == 200
+    deck = Presentation(io.BytesIO(response.data))
+    return [(slide.shapes.title.text if slide.shapes.title else "",
+             " ".join(shape.text_frame.text if shape.has_text_frame else
+                      " ".join(c.text for row in shape.table.rows for c in row.cells) if shape.has_table else ""
+                      for shape in slide.shapes),
+             slide.notes_slide.notes_text_frame.text if slide.has_notes_slide else "")
+            for slide in deck.slides]
+
+
+def test_the_brief_gives_the_rule_and_the_de_minimis_result(browser, store, texts):
+    from tariffatlas.web import origin_pages
+    saved = brief(browser, origin_pages.KOREA_SHIRT_DE_MINIMIS_EXAMPLE)
+    text = " ".join(body for _, body, _ in saved)
+    assert "The good meets the product-specific rule of KORUS Annex 4-A." in text
+    assert "Rules from KORUS Annex 4-A (Specific Rules of Origin for Textile or Apparel Goods), USTR" in text
+    assert "Way 1 (met, yarn forward)" in text
+    (weight,) = [s for s in saved if "De minimis by weight, Article 4.2.7" in s[1]]
+    _, body, notes = weight
+    assert "De minimis by weight, Article 4.2.7: saves the good" in body
+    for cells in ("nylon filament yarn from China (5402.45.90) 0.008 4.00%",
+                  "viscose yarn from China (5510.11.00) 0.005 2.50%", "Together 0.013 6.50%"):
+        assert cells in body
+    assert "6.50% of the 0.2 kg component against a limit of 7% (0.014 kg): within the limit" in body
+    terms = shirt(store, origin_pages.KOREA_SHIRT_DE_MINIMIS_EXAMPLE)["textile_terms"]
+    assert "Article 4.2.7: “%s”" % terms["seven"] in notes and terms["component"] in notes
+    failed = " ".join(body for _, body, _ in brief(browser, origin_pages.KOREA_SHIRT_FAILS_EXAMPLE))
+    assert "De minimis by weight, Article 4.2.7: does not save the good" in failed
+    assert "cotton yarn from China (5205.12.10) 0.19 95.00%" in failed
+    assert "The good does not meet the product-specific rule of KORUS Annex 4-A." in failed

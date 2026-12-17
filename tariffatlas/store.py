@@ -483,12 +483,14 @@ class Store:
         return {"source": "Final results of reviews and order notices in the Federal Register", "url": adcvd.SEARCH_PAGE,
                 "retrieved": entry["retrieved"], "cases": entry["cases"], "gaps": entry["gaps"]}
 
-    def origin_rules_citation(self, agreement="USMCA"):
+    def origin_rules_citation(self, agreement="USMCA", textile=False):
         """Where an agreement's product-specific rules were read, with the counts of rules and ways stored; None when
-        they are not stored."""
+        they are not stored. textile: the good is of chapters 50 to 63, whose KORUS rules are printed in Annex 4-A."""
         if agreement != "USMCA":
             entry = self.manifest.get("fta_origin")
             annex = fta_rules.ANNEXES.get(agreement)
+            if textile and agreement == fta_rules.TEXTILE_ANNEX.agreement:
+                annex = fta_rules.TEXTILE_ANNEX
             if not entry or annex is None:
                 return None
             return {"source": "%s %s, USTR" % (agreement, annex.name), "url": annex.url,
