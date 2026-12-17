@@ -10,7 +10,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   conductor cables, 1.22% of the code. The map's rate on US goods with the notified duty falls for every EU member:
   Germany 3.74% (was 3.77%), Luxembourg 9.88% (was 10.07%), Romania 3.44% (was 3.84%). The country page shows the
   6-digit share in brackets where it differs, every row of the mart says its basis, the Airflow refresh gains a task
-  that fetches the lines, Snowflake a RAW table from Terraform, and the Databricks job an eighth Spark task.
+  that fetches the lines, Snowflake a RAW table from Terraform, and the Databricks job an eighth Spark task. ([#156])
 - Canada's and Mexico's covered shares are measured by 10-digit line in the 13 chapters where their USMCA claims
   already are: a code's share on note 52's lists is the dollars of its listed lines over all its lines (Census, latest
   12 months) instead of an even split over its subheadings, and each row says which basis it used. Only four codes of
