@@ -193,7 +193,10 @@
                          {'as_of': 'date', 'circulated': 'date', 'year': 'integer', 'exports_usd': 'double',
                           'listed_usd': 'double', 'covered_share': 'double', 'codes_listed': 'bigint',
                           'notice_rate': 'double', 'extra_duty_usd': 'double', 'extra_points': 'double',
-                          'listed_rate': 'double'}) }}
+                          'listed_rate': 'double'},
+                         {'basis': "'6-digit upper bound'", 'codes_on_lines': '0',
+                          'listed_usd_upper': 'listed_usd', 'covered_share_upper': 'covered_share',
+                          'extra_points_upper': 'extra_points'}) }}
     {{ export_list_set_inputs() }}
 {% endmacro %}
 

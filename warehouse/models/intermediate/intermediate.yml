@@ -250,3 +250,25 @@ models:
     description: The units of a quota's list under the subheadings the quota names, for the quota's partner.
     data_tests:
       - unique_together: {arguments: {columns: [quota_heading, unit]}}
+  - name: int_eu_listed_codes
+    description: >
+      Per WTO notice, EU member and 6-digit code the notice lists, the code's CN lines with trade in the member's
+      imports from the US (stg_eurostat_cn8), those the notice prints, their euros, the euros of duty its rates put on
+      them and the share of the code's euros the printed lines hold (listed_share). The mart partner_measures_on_us
+      sets that share on the code's US exports; the Spark job eu_listed_lines writes the same rows
+      (data/eurostat/listed_codes.csv), and tests/test_eu_listed_lines.py holds the two together.
+    data_tests:
+      - unique_together: {arguments: {columns: [symbol, partner, hs6]}}
+    columns:
+      - name: listed_lines
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: lines}}
+      - name: listed_eur
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: imports_eur}}
+      - name: listed_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}

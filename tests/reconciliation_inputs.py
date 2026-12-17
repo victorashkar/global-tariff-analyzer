@@ -6,11 +6,12 @@ line with their header only: with no codes the mart freight_by_code is built emp
 notices against US goods with their headers only: with no notice the mart partner_measures_on_us is built empty.
 And the quota's monthly Census lines with their header only: with no month the mart quota_fill_monthly is built
 empty. And the Spark step covered_shares_hts10's code shares with their header only: with no code the test that holds
-them to int_note52_code_shares has nothing to compare."""
+them to int_note52_code_shares has nothing to compare. And Eurostat's CN lines with their header only: with no line,
+every listed code is counted whole (basis '6-digit upper bound')."""
 
 from tariffatlas import wto_refresh
 from tariffatlas.spark.covered_shares_hts10 import CODE_FIELDS
-from tariffatlas.sources import census, wto
+from tariffatlas.sources import census, eurostat, wto
 
 
 def write_empty(folder):
@@ -48,3 +49,7 @@ def write_empty(folder):
                          ("us_exports_hs6.csv", wto_refresh.EXPORT_FIELDS)):
         if not (notices / name).exists():
             (notices / name).write_text(",".join(fields) + "\n")
+    cn = folder.joinpath(*wto_refresh.CN_FOLDER)
+    cn.mkdir(parents=True, exist_ok=True)
+    if not (cn / wto_refresh.CN_LINES).exists():
+        (cn / wto_refresh.CN_LINES).write_text(",".join(eurostat.FIELDS) + "\n")

@@ -3,7 +3,9 @@
 Three stored files: data/wto/notices.csv (each notice of proposed suspension of concessions against the US, its status
 and the sentence that states it), data/wto/notice_lines.csv (their product lines) and the dbt mart
 partner_measures_on_us (data/history/partner_measures_on_us.csv: per partner, notice and WITS group, the share of US
-exports the list reaches and the points of duty it would add).
+exports the list reaches and the points of duty it would add). For the EU's members the mart counts only the part of a
+listed code its printed 8-digit lines hold in the member's imports from the US by CN line (Eurostat; basis '8-digit
+lines'), with the 6-digit match, an upper bound, beside it (covered_share_upper, extra_points_upper).
 
 The extra points a partner's notices add to its WITS applied rate on US goods are the sum of `extra_points` over its
 notices that give a rate (no code is on the rated lists of two notices of one member: the dbt test
@@ -17,6 +19,8 @@ from collections import defaultdict
 from .sources import wto
 
 ALL = "All Products"
+LINES = "8-digit lines"
+UPPER = "6-digit upper bound"
 
 
 def _csv(path):
@@ -36,6 +40,7 @@ class PartnerMeasures:
             if notices.exists() else []
         self.entry = manifest.get("wto_notifications", {})
         self.exports_entry = manifest.get("us_exports", {})
+        self.lines_entry = manifest.get("eurostat_cn8", {})
         self.places = {}
         for member, places in wto.MEMBERS.items():
             for iso3 in places:
@@ -50,12 +55,14 @@ class PartnerMeasures:
             return {}, None
         newest = max(r["as_of"] for r in rows)
         money = ("exports_usd", "listed_usd", "covered_share", "notice_rate", "extra_duty_usd", "extra_points",
-                 "listed_rate")
+                 "listed_rate", "listed_usd_upper", "covered_share_upper", "extra_points_upper")
         out = defaultdict(lambda: defaultdict(dict))
         for r in rows:
             if r["as_of"] == newest:
                 out[r["partner"]][r["product_group"]][r["symbol"]] = dict(
-                    r, year=int(r["year"]), codes_listed=int(r["codes_listed"]), **{f: _number(r[f]) for f in money})
+                    r, year=int(r["year"]), codes_listed=int(r["codes_listed"]),
+                    codes_on_lines=int(r.get("codes_on_lines") or 0), basis=r.get("basis") or UPPER,
+                    **{f: _number(r.get(f)) for f in money})
         return out, newest
 
     def member(self, iso3):
@@ -100,9 +107,12 @@ class PartnerMeasures:
                             notices[-1]["form_quote"]))
 
     def citation(self):
+        lines = "; EU members' imports from the US by CN line from Eurostat's Comext (%s, read %s)" % (
+            self.lines_entry.get("year", ""), self.lines_entry.get("retrieved")) if self.lines_entry else ""
         return {"source": "WTO, Council for Trade in Goods: notices under Article 12.5 of the Agreement on "
-                          "Safeguards; US exports from UN Comtrade (%s)" % self.exports_entry.get("year", ""),
-                "retrieved": self.entry.get("retrieved"), "as_of": self.as_of}
+                          "Safeguards; US exports from UN Comtrade (%s)%s" % (self.exports_entry.get("year", ""), lines),
+                "retrieved": self.entry.get("retrieved"), "as_of": self.as_of,
+                "lines_retrieved": self.lines_entry.get("retrieved")}
 
 
 def view(store, iso3):
@@ -116,7 +126,7 @@ def view(store, iso3):
     table = store.table(iso3, US)
     by_group = measures.by_group(iso3)
     listed = [n for n in notices if n["lines"]]
-    rows = []
+    rows, bases = [], set()
     for group in (ALL,) + tuple(wits.PRODUCT_GROUPS):
         found = by_group.get(group, {})
         if not found:
@@ -124,10 +134,12 @@ def view(store, iso3):
         applied = table.rows.get(group, {}).get("ahs_weighted") if table else None
         points, symbols = measures.added(iso3, group)
         any_row = next(iter(found.values()))
+        bases.update(r["basis"] for r in found.values())
         rows.append({"group": group, "exports_usd": any_row["exports_usd"], "year": any_row["year"],
                      "applied": applied, "notices": [found.get(n["symbol"]) for n in listed],
                      "added": points if symbols else None,
                      "total": applied + points if applied is not None and symbols else None})
     return {"notices": notices, "listed": listed, "rows": rows, "reason": measures.reason(iso3, store.name(iso3)),
             "member": measures.member(iso3), "wits_year": table.year if table else None,
-            "citation": measures.citation(), "as_of": measures.as_of}
+            "citation": measures.citation(), "as_of": measures.as_of,
+            "basis": LINES if bases == {LINES} else UPPER if bases else None}
