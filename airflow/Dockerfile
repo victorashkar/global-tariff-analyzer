@@ -5,8 +5,9 @@
 #
 #     docker build -f airflow/Dockerfile -t tariff-atlas-airflow .      (from the repository root)
 #
-# docker-compose.yml mounts airflow/dags, data/ (so the results land in the repository) and two named volumes,
-# for the per-call Comtrade cache and for the French returns (which are never written into data/). AIRFLOW_UID should be the uid that owns data/ on the host, so the tasks
+# docker-compose.yml mounts airflow/dags, data/ (so the results land in the repository) and three named volumes,
+# for the per-call Comtrade cache, for the French returns (which are never written into data/) and for Census's
+# monthly zips. AIRFLOW_UID should be the uid that owns data/ on the host, so the tasks
 # can write there: `AIRFLOW_UID=$(id -u) docker compose build airflow`.
 FROM python:3.12-slim-bookworm
 
@@ -35,7 +36,8 @@ ARG AIRFLOW_UID=50000
 # A user that is not root. It owns what the tasks write: Airflow's home (settings, SQLite database, logs),
 # dbt's target/ and logs/ in warehouse/, and the cache folder, whose ownership a new named volume copies.
 RUN useradd --create-home --uid "${AIRFLOW_UID}" airflow \
-    && mkdir -p /opt/airflow /opt/tariffatlas/.cache/comtrade /opt/tariffatlas/.cache/french /opt/tariffatlas/data \
+    && mkdir -p /opt/airflow /opt/tariffatlas/.cache/comtrade /opt/tariffatlas/.cache/french /opt/tariffatlas/.cache/census \
+       /opt/tariffatlas/data \
     && chown -R airflow /opt/airflow /opt/tariffatlas/.cache /opt/tariffatlas/data /opt/tariffatlas/warehouse
 USER airflow
 

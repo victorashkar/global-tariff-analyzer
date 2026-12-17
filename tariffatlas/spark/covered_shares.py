@@ -4,6 +4,7 @@
     python -m tariffatlas.spark                                 this job, then the others of JOBS; the last,
                                                                 covered_shares_hts10, rewrites Canada's and
                                                                 Mexico's rows from Census's 10-digit lines
+                                                                in every chapter
 
 Reads the per-partner Comtrade files (data/comtrade/partners/*.csv: US imports by 6-digit HS code), the
 8-digit subheadings of the schedule and the goods lists of US notes 50 and 52, and writes for each partner
@@ -24,8 +25,8 @@ The rule is the one of tariffatlas/sql/exempt_trade.sql, which the tests hold th
     covered share if conditions met  = covered share - conditional / imports
 
 Each row is marked by its basis: 'even split' here; covered_shares_hts10.py rewrites the rows of the partners whose
-10-digit lines Census gives by month (Canada and Mexico, in the 13 claim chapters) with basis '10-digit lines'
-where some codes of the group were measured line by line, lines_usd being their dollars.
+10-digit lines Census gives by month (Canada and Mexico, in every chapter) with basis '10-digit lines' where some
+codes of the group were measured line by line, lines_usd being their dollars.
 
 Spark runs inside this process with `local[*]` (no cluster, no account). It needs Java 17 or 21.
 """
@@ -71,13 +72,16 @@ def marked_entries(lists):
                         (F.col("condition_text") != "").cast("int").alias("conditional"))
 
 
-def mark(units, lists, sub8, keys):
+def mark(units, lists, sub8, keys, line=None):
     """`units` (with the columns `keys` and the 8-digit subheading in column `sub8`) with `listed` and `conditional`
     (1 or 0) under the heading of each row: an entry lifting it is '' or the first 2, 4, 6 or 8 digits of the
-    subheading. The prefixes are written out and joined on equality (an ordinary hash join)."""
+    subheading, or, given the column `line` of a 10-digit number, that number. The prefixes are written out and
+    joined on equality (an ordinary hash join)."""
     from pyspark.sql import functions as F
-    prefixes = units.withColumn("hts_prefix", F.explode(F.array(
-        F.lit(""), F.substring(sub8, 1, 2), F.substring(sub8, 1, 4), F.substring(sub8, 1, 6), F.col(sub8))))
+    candidates = [F.lit(""), F.substring(sub8, 1, 2), F.substring(sub8, 1, 4), F.substring(sub8, 1, 6), F.col(sub8)]
+    if line is not None:
+        candidates.append(F.col(line))
+    prefixes = units.withColumn("hts_prefix", F.explode(F.array(*candidates)))
     return (prefixes.join(marked_entries(lists), ["heading", "hts_prefix"], "left")
             .groupBy(*keys)
             .agg(F.coalesce(F.max("unconditional"), F.lit(0)).alias("listed"),

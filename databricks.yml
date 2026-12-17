@@ -5,7 +5,8 @@
 #
 # The tasks read the partner files from <base_path>/comtrade/partners/*.csv and write the CSVs beside them,
 # the layout of data/; freight_by_code also reads <base_path>/census/charges_hts10.csv, unit_values_hts8 <base_path>/census/imports_hts10_units.csv,
-# covered_shares_hts10 <base_path>/census/usmca_monthly_hts10/*.csv (writing comtrade/covered_share_codes.csv),
+# covered_shares_hts10 <base_path>/census/usmca_monthly_hts10_all/*.csv in the chapters of the job parameter
+# line_chapters (writing comtrade/covered_share_codes.csv),
 # eu_listed_lines only <base_path>/eurostat/imports_from_us_cn8.csv and <base_path>/wto/notice_lines.csv (writing
 # eurostat/listed_codes.csv and eurostat/listed_groups.csv), bound_rates <base_path>/wto/bound_lines.csv, bound_places.csv
 # and the US exports of wto/ (writing wto/bound_groups.csv), and list_sets
@@ -27,7 +28,7 @@ sync:
 
 variables:
   base_path:
-    description: Folder laid out like data/ (comtrade/partners/*.csv, census/*.csv, census/usmca_monthly_hts10/*.csv, eurostat/imports_from_us_cn8.csv, wto/notice_lines.csv and list_sets/*.csv in, comtrade/*.csv, eurostat/listed_*.csv and list_sets/parts.csv out); a Unity Catalog volume.
+    description: Folder laid out like data/ (comtrade/partners/*.csv, census/*.csv, census/usmca_monthly_hts10_all/*.csv, eurostat/imports_from_us_cn8.csv, wto/notice_lines.csv and list_sets/*.csv in, comtrade/*.csv, eurostat/listed_*.csv and list_sets/parts.csv out); a Unity Catalog volume.
     default: /Volumes/main/tariffatlas/data
   spark_version:
     description: Databricks Runtime of the job cluster (Spark 4, like pyspark 4.0.1 in spark/requirements.txt).
@@ -38,6 +39,9 @@ variables:
   partners:
     description: Default of the job parameter `partners`, a comma list of ISO codes (empty for every partner file). A deploy can pass the long list of a refetch, such as the 66 partners of gaps.csv (--var partners=ABW,AFG,...).
     default: ""
+  line_chapters:
+    description: Default of the job parameter `line_chapters`, the chapters covered_shares_hts10 reads by 10-digit line from census/usmca_monthly_hts10_all/*.csv (every chapter, 01 to 97, the chapters of the Terraform local census_all_chapters; tests/test_databricks_bundle.py keeps the two equal). A comma list; a range such as 01-97 is read too.
+    default: "01,02,03,04,05,06,07,08,09,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97"
   num_workers:
     description: Workers of the job cluster. Ten partners fit on one; the full 234 are about 160,000 rows.
     default: 1

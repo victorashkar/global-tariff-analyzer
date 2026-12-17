@@ -1,20 +1,20 @@
 """Covered shares of note 52's lists by 10-digit line, where Census gives the lines: a PySpark step after covered_shares.
 
-    python -m tariffatlas.spark.covered_shares_hts10 [--base DIR]   after covered_shares; writes
-                                                                    DIR/comtrade/covered_share_codes.csv and rewrites
-                                                                    the rows of DIR/comtrade/covered_shares.csv of the
-                                                                    partners it has lines for
+    python -m tariffatlas.spark.covered_shares_hts10 [--base DIR] [--chapters 01-97]
+                                        after covered_shares; writes DIR/comtrade/covered_share_codes.csv and rewrites
+                                        the rows of DIR/comtrade/covered_shares.csv of the partners it has lines for
 
 covered_shares.py splits each 6-digit code's trade evenly over its 8-digit subheadings, since Comtrade gives trade by
-code only. For Canada and Mexico, Census gives every month's imports by 10-digit number in the 13 chapters where the
-car, wood, steel and aluminum derivative and truck lists name lines of 8 and 10 digits (census.CLAIM_CHAPTERS,
-DIR/census/usmca_monthly_hts10/YYYY-MM.csv), and the USMCA claims are read there line by line. This step measures
-the lists the same way in those chapters, so that the trade the USMCA condition applies to and the claims on it are
-measured alike:
+code only. For Canada and Mexico, Census gives every month's imports by 10-digit number, and the latest 12 months are
+kept in every chapter (census.ALL_CHAPTERS, DIR/census/usmca_monthly_hts10_all/YYYY-MM.csv, written by
+scripts/refresh.py census_hts10_all). This step measures note 52's lists on those lines, so that the covered share
+of the two largest partners rests on what they sold line by line, not on an assumed even split:
 
-- Each line of the latest MONTHS months held is on a list when an entry lifting the partner's country-wide heading is
-  '' or the first 2, 4, 6 or 8 digits of its number: the rule of covered_shares.py, applied to the line's own
-  subheading (10-digit entries stay out on both sides, as in the claims' on_note52 of int_usmca_hts10_lines).
+- Each line of the latest MONTHS months held, in the chapters chosen (--chapters, the Databricks job parameter
+  `line_chapters`; all 97 by default), is on a list when an entry lifting the partner's country-wide heading is ''
+  or the first 2, 4, 6 or 8 digits of its number (the rule of covered_shares.py, applied to the line's own
+  subheading), or an entry of 10 digits is its number (the eight entries of note 52 that name a single line, which
+  trade by code cannot see; the USMCA claims read the same mark, on_note52 of the dbt model int_usmca_hts10_lines).
 - A code's listed share is the dollars of its listed lines over the dollars of all its lines (and its conditional
   share the same for the lines only a list with a condition holds), where its lines add up to more than $0.
 - That share is set on the code's Comtrade dollars in place of the even split; every other code keeps the even split.
@@ -25,7 +25,7 @@ measured alike:
     by line     share = dollars of listed lines / dollars of lines  (each line counts by its trade)
 
 The two differ where the listed and unlisted lines of a code differ in size. The dbt model int_note52_code_shares
-gives the same line shares from the same files on Census's codes (a dbt test holds the two together).
+gives the same line shares from the same files on Census's codes (a dbt test holds the two together within a cent).
 """
 import csv
 import sys
@@ -43,14 +43,14 @@ CODE_FIELDS = ("partner", "year", "heading", "hs6", "basis", "imports_usd", "sub
                "conditional_share", "first_month", "last_month")
 
 
-def latest_lines(lines, months=MONTHS):
+def latest_lines(lines, months=MONTHS, chapters=census.ALL_CHAPTERS):
     """partner, hts10, value_usd, first_month, last_month: each line's dollars over the latest `months` months held,
-    in the claim chapters."""
+    in `chapters` (two-digit text)."""
     from pyspark.sql import functions as F
     stamped = lines.withColumn("stamp", F.col("year") * 12 + F.col("month") - 1)
     last = stamped.agg(F.max("stamp").alias("last"))
     kept = (stamped.crossJoin(last).where(F.col("stamp") > F.col("last") - months)
-            .where(F.substring("hts10", 1, 2).isin(*census.CLAIM_CHAPTERS)))
+            .where(F.substring("hts10", 1, 2).isin(*chapters)))
 
     def month(stamp):
         return F.format_string("%d-%02d", (stamp / 12).cast("int"), (stamp % 12 + 1).cast("int"))
@@ -59,14 +59,17 @@ def latest_lines(lines, months=MONTHS):
         month(F.min("last") - months + 1).alias("first_month"), month(F.max("last")).alias("last_month"))
 
 
-def line_shares(lines, headings, lists, months=MONTHS):
+def line_shares(lines, headings, lists, months=MONTHS, chapters=census.ALL_CHAPTERS, single_lines=None):
     """partner, heading, hs6, lines, line_usd, line_listed_usd, line_conditional_usd, first_month, last_month: each
-    code's lines over the latest `months` months, marked on or off the lists lifting the partner's heading."""
+    code's lines over the latest `months` months in `chapters`, marked on or off the lists lifting the partner's
+    heading (`lists`, entries down to 8 digits, and `single_lines`, the entries of 10 digits, matched to the whole
+    number)."""
     from pyspark.sql import functions as F
-    held = (latest_lines(lines, months).join(headings, "partner")
+    held = (latest_lines(lines, months, chapters).join(headings, "partner")
             .withColumn("hs6", F.substring("hts10", 1, 6)).withColumn("sub8", F.substring("hts10", 1, 8)))
     keys = ["partner", "heading", "hs6", "hts10", "value_usd", "first_month", "last_month"]
-    marked = mark(held, lists, "sub8", keys)
+    entries = lists if single_lines is None else lists.unionByName(single_lines)
+    marked = mark(held, entries, "sub8", keys, line="hts10")
     return marked.groupBy("partner", "heading", "hs6", "first_month", "last_month").agg(
         F.count("hts10").alias("lines"),
         F.sum("value_usd").alias("line_usd"),
@@ -75,15 +78,19 @@ def line_shares(lines, headings, lists, months=MONTHS):
          .alias("line_conditional_usd"))
 
 
-def covered_shares_hts10(trade, headings, lists, subheadings, groups, lines, months=MONTHS):
+def covered_shares_hts10(trade, headings, lists, subheadings, groups, lines, months=MONTHS,
+                         chapters=census.ALL_CHAPTERS, single_lines=None):
     """(codes, groups): CODE_FIELDS for every traded code of the partners `lines` holds, and covered_shares.FIELDS
     for their product groups, each code taking its line share where its lines add up to more than $0.
 
     trade, headings, lists, subheadings, groups  as covered_shares.covered_shares
-    lines        Census's monthly imports by 10-digit number (LINE_SCHEMA)
+    lines         Census's monthly imports by 10-digit number (LINE_SCHEMA)
+    chapters      the chapters read by line (two-digit text); codes of other chapters keep the even split
+    single_lines  heading, hts_prefix, condition_text of the list entries of 10 digits (tariff_book.lifted_lines);
+                  None leaves them out, as the even split must
     """
     from pyspark.sql import functions as F
-    by_line = line_shares(lines, headings, lists, months)
+    by_line = line_shares(lines, headings, lists, months, chapters, single_lines)
     traded = latest_trade(trade, headings).join(by_line.select("partner").distinct(), "partner")
     even = even_shares(traded.select("heading", "hs6").distinct(), lists, subheadings).select(
         "heading", "hs6", "subheadings", "listed_subheadings", F.col("listed_share").alias("even_listed_share"),
@@ -109,8 +116,9 @@ def covered_shares_hts10(trade, headings, lists, subheadings, groups, lines, mon
 
 
 def read_lines(spark, base):
-    """Census's monthly imports by 10-digit number under base/census/usmca_monthly_hts10/, or None without a file."""
-    files = sorted((Path(base) / "census" / census.HTS10_MONTHLY_FOLDER).glob("*.csv"))
+    """Census's monthly imports by 10-digit number in every chapter under base/census/usmca_monthly_hts10_all/, or
+    None without a file."""
+    files = sorted((Path(base) / "census" / census.HTS10_ALL_FOLDER).glob("*.csv"))
     return spark.read.csv([str(p) for p in files], header=True, schema=LINE_SCHEMA) if files else None
 
 
@@ -163,10 +171,17 @@ def write_codes(rows, path):
                           share(r.conditional_share), r.first_month, r.last_month])
 
 
-def run(spark, store, base, partners=None):
-    """The step over the files under `base` (the partners of `partners` only, when given): writes
-    comtrade/covered_share_codes.csv and rewrites those partners' rows of comtrade/covered_shares.csv, which
-    covered_shares must have written first."""
+def options(argv=()):
+    """The keyword arguments of run() beyond the common ones: {"chapters": ...} from --chapters, when given."""
+    from . import chapters_argument
+    chapters = chapters_argument(argv)
+    return {"chapters": chapters} if chapters else {}
+
+
+def run(spark, store, base, partners=None, chapters=None):
+    """The step over the files under `base` (the partners of `partners` only, when given, and the chapters of
+    `chapters`, every one by default): writes comtrade/covered_share_codes.csv and rewrites those partners' rows of
+    comtrade/covered_shares.csv, which covered_shares must have written first."""
     from .covered_shares import inputs
     folder = comtrade_folder(base)
     path = folder / "covered_shares.csv"
@@ -177,16 +192,21 @@ def run(spark, store, base, partners=None):
         return "no 10-digit lines under %s: %s left as covered_shares wrote it" % (Path(base) / "census", path)
     if partners:
         lines = lines.where(lines.partner.isin(*partners))
-    codes, groups = covered_shares_hts10(*inputs(spark, store, folder / "partners", partners), lines)
+    chapters = tuple(chapters or census.ALL_CHAPTERS)
+    single_lines = spark.createDataFrame(store.book.lifted_lines() or [],
+                                         "heading string, hts_prefix string, condition_text string")
+    codes, groups = covered_shares_hts10(*inputs(spark, store, folder / "partners", partners), lines,
+                                         chapters=chapters, single_lines=single_lines)
     code_rows, group_rows = codes.collect(), groups.collect()
     write_codes(code_rows, folder / "covered_share_codes.csv")
     rewrite_groups(group_rows, path)
     measured = sum(1 for r in code_rows if r.basis == LINES)
     window = sorted({(r.first_month, r.last_month) for r in code_rows})
-    return "%d codes of %s, %d measured by 10-digit line (%s), written to %s; their %d product groups rewritten " \
-           "in %s" % (len(code_rows), ", ".join(sorted({r.partner for r in code_rows})) or "no partner", measured,
-                      ", ".join("%s to %s" % w for w in window), folder / "covered_share_codes.csv",
-                      len(group_rows), path)
+    return "%d codes of %s, %d measured by 10-digit line in %d chapters (%s), written to %s; their %d product " \
+           "groups rewritten in %s" % (len(code_rows), ", ".join(sorted({r.partner for r in code_rows})) or
+                                       "no partner", measured, len(chapters),
+                                       ", ".join("%s to %s" % w for w in window), folder / "covered_share_codes.csv",
+                                       len(group_rows), path)
 
 
 def main(argv=()):
@@ -194,7 +214,7 @@ def main(argv=()):
     from .covered_shares import session
     (base, partners), store, spark = arguments(argv), Store(), session("covered_shares_hts10")
     try:
-        print(run(spark, store, base, partners))
+        print(run(spark, store, base, partners, **options(argv)))
     finally:
         spark.stop()
 

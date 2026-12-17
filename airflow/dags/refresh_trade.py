@@ -6,6 +6,7 @@
     census_totals ----------------------------------------------------------------------> reconcile
     census_hts10 ----------------------------------------------------------------------> history
     census_claims ---------------------------------------------------------------------> history
+    census_hts10_all ------------------------------------------------------------------> history
     census_charges --------------------------------------------------------------------> history
     census_quota_monthly --------------------------------------------------------------> history
     wto_notifications -----------------------------------------------------------------> history
@@ -68,6 +69,15 @@ two USMCA claims marts with everything upstream of them and their tests in a scr
 (+usmca_claimed_share +usmca_claimed_share_recent, which takes in the incremental models usmca_claims_monthly and
 usmca_claims_monthly_hts10), so a month whose 10-digit lines do not add up to its 6-digit file to the dollar fails
 here, before `history` records it. It steps aside for a TRADE_DATA_DIR copy like census_hts10.
+
+`census_hts10_all` reads the same monthly zips by 10-digit number in every chapter (01 to 97) for Canada and Mexico,
+the latest 12 months only (scripts/refresh.py census_hts10_all; a month that leaves the window is deleted), and builds
+note52_covered_shares with everything upstream of it and its tests in a scratch database, so a month whose lines do
+not add up to its 6-digit file to the dollar (hts10_all_lines_add_up_to_census_hs6) fails here, before `history`
+records it. `shares` then runs the Spark step covered_shares_hts10 on the same files, which measures note 52's
+covered shares line by line in every chapter. The zips sit in .cache/census, a named volume of its own in docker
+compose (census-cache), so a rerun or a restarted container reads them from there instead of downloading 300 MB a
+month again. It steps aside for a TRADE_DATA_DIR copy like census_hts10.
 
 `wto_notifications` reads the notices partners have filed with the WTO since 2025 proposing to suspend concessions
 against US goods (Article 12.5 of the Agreement on Safeguards), each from its PDF on docs.wto.org, and asks Comtrade
@@ -236,6 +246,18 @@ def census_claims():
             "built": warehouse.build_models("+usmca_claimed_share +usmca_claimed_share_recent")}
 
 
+def census_hts10_all():
+    """The latest 12 months by 10-digit number in every chapter, then a dbt build of note52_covered_shares and every
+    model and test upstream of it, with the test that holds the lines to the 6-digit files."""
+    if DATA.resolve() != (ROOT / "data").resolve():
+        raise AirflowSkipException("the Census files are written to %s, not TRADE_DATA_DIR" % (ROOT / "data"))
+    import refresh
+    import warehouse
+    files = refresh.refresh_census_hts10_all()
+    return {"months": len(files), "built": warehouse.build_models(
+        "+note52_covered_shares hts10_all_lines_add_up_to_census_hs6")}
+
+
 def wto_notifications():
     """The WTO notices against US goods and US exports by code to the places they tax, then a dbt build of the mart
     partner_measures_on_us and every model and test upstream of it."""
@@ -351,6 +373,9 @@ with DAG(
     # The monthly zips come from census.gov too: outside the comtrade pool and last in line, like census_hts10.
     census_claims_task = PythonOperator(task_id="census_claims", python_callable=census_claims, priority_weight=0,
                                         weight_rule="absolute")
+    # The same monthly zips, every chapter: outside the comtrade pool and last in line, like census_hts10.
+    census_all_lines = PythonOperator(task_id="census_hts10_all", python_callable=census_hts10_all, priority_weight=0,
+                                      weight_rule="absolute")
     # The December files come from census.gov too: outside the comtrade pool and last in line, like census_hts10.
     census_freight = PythonOperator(task_id="census_charges", python_callable=census_charges, priority_weight=0,
                                     weight_rule="absolute")
@@ -419,6 +444,7 @@ with DAG(
     census_whole >> bridged
     census_lines >> dated
     census_claims_task >> dated
+    census_all_lines >> dated
     census_freight >> dated
     census_quota >> dated
     notified >> dated

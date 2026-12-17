@@ -15,8 +15,8 @@
 # alone (a trade file that cannot be read stops the job there) and runs beside the other four.
 #
 # The seventh, covered_shares_hts10, measures note 52's lists by 10-digit line where Census gives the lines (Canada and
-# Mexico, in the 13 chapters where the USMCA claims are read by line: <base_path>/census/usmca_monthly_hts10/*.csv,
-# the latest 12 months), writes <base_path>/comtrade/covered_share_codes.csv with each code's basis, and rewrites those
+# Mexico, in the chapters of the job parameter `line_chapters`, every chapter by default:
+# <base_path>/census/usmca_monthly_hts10_all/*.csv, the latest 12 months), writes <base_path>/comtrade/covered_share_codes.csv with each code's basis, and rewrites those
 # partners' rows of the covered_shares.csv the first task wrote (tariffatlas/spark/covered_shares_hts10.py). It waits
 # for covered_shares alone; no other task reads that file.
 #
@@ -39,6 +39,8 @@ resources:
       parameters:
         - name: partners
           default: ${var.partners}
+        - name: line_chapters
+          default: ${var.line_chapters}
       job_clusters:
         - job_cluster_key: spark
           new_cluster:
@@ -94,7 +96,8 @@ resources:
           job_cluster_key: spark
           spark_python_task:
             python_file: ../spark/jobs/covered_shares_hts10.py
-            parameters: ["--base", "${var.base_path}", "--partners", "{{job.parameters.partners}}"]
+            parameters: ["--base", "${var.base_path}", "--partners", "{{job.parameters.partners}}",
+                         "--chapters", "{{job.parameters.line_chapters}}"]
         - task_key: eu_listed_lines
           job_cluster_key: spark
           spark_python_task:

@@ -59,7 +59,8 @@ def test_each_entry_point_exists_and_runs_its_job_with_the_base_path():
         python = task["spark_python_task"]
         path = (folder / python["python_file"]).resolve()
         assert path.is_file() and path.parent == ROOT / "spark" / "jobs", path
-        assert python["parameters"] == ["--base", "${var.base_path}", "--partners", "{{job.parameters.partners}}"]
+        extra = ["--chapters", "{{job.parameters.line_chapters}}"] if task["task_key"] == "covered_shares_hts10" else []
+        assert python["parameters"] == ["--base", "${var.base_path}", "--partners", "{{job.parameters.partners}}"] + extra
         calls = [n for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))) if isinstance(n, ast.Call)
                  and getattr(n.func, "id", None) == "run_task"]
         assert [c.args[0].value for c in calls] == [task["task_key"]], path
@@ -75,7 +76,8 @@ def test_the_job_takes_the_partner_list_as_a_parameter_and_the_jobs_read_only_th
     job, _ = jobs["trade_by_code"]
     main, _ = bundle()
     # The default is the bundle variable `partners`, itself empty: every file unless a deploy passes a list.
-    assert job["parameters"] == [{"name": "partners", "default": "${var.partners}"}]
+    assert job["parameters"] == [{"name": "partners", "default": "${var.partners}"},
+                                 {"name": "line_chapters", "default": "${var.line_chapters}"}]
     assert main["variables"]["partners"]["default"] == ""
     # Databricks puts the parameter's value in place of {{job.parameters.partners}}: empty, or a list.
     assert arguments(["--base", str(tmp_path), "--partners", ""]) == (tmp_path, None)
@@ -139,9 +141,10 @@ def test_the_seventh_task_rewrites_what_the_first_wrote_and_nothing_else_reads_i
     assert (folder / task["spark_python_task"]["python_file"]).resolve() == ROOT / "spark" / "jobs" / \
         "covered_shares_hts10.py"
     assert task["spark_python_task"]["parameters"] == ["--base", "${var.base_path}", "--partners",
-                                                       "{{job.parameters.partners}}"]
+                                                       "{{job.parameters.partners}}", "--chapters",
+                                                       "{{job.parameters.line_chapters}}"]
     doc = import_module("tariffatlas.spark.covered_shares_hts10").__doc__
-    assert "covered_shares.csv" in doc and "usmca_monthly_hts10" in doc
+    assert "covered_shares.csv" in doc and "usmca_monthly_hts10_all" in doc
     assert not any(d["task_key"] == "covered_shares_hts10" for t in job["tasks"] for d in t.get("depends_on", []))
     for other in JOBS[1:6] + JOBS[7:]:
         assert "covered_shares.csv" not in import_module("tariffatlas.spark." + other).__doc__, other
@@ -224,7 +227,8 @@ def test_the_covered_shares_entry_points_run_as_plain_scripts_in_local_mode(tmp_
     """spark/jobs/covered_shares.py and then spark/jobs/covered_shares_hts10.py, started from another folder with
     --base on a copy of Canada's and Mexico's trade and Census's 10-digit months and --partners CAN,MEX, write the
     committed covered_share_codes.csv again byte for byte, and the two partners' rows of covered_shares.csv as
-    committed (each partner's 16 groups, the 7 with codes in the 13 chapters on '10-digit lines')."""
+    committed (each partner's 16 groups, every one now on '10-digit lines', since Census gives lines in every
+    chapter)."""
     import csv
     from test_ordinary_rates import java_runs
     pytest.importorskip("pyspark")
@@ -235,14 +239,14 @@ def test_the_covered_shares_entry_points_run_as_plain_scripts_in_local_mode(tmp_
     (tmp_path / "comtrade" / "partners").mkdir(parents=True)
     for iso3 in ("CAN", "MEX"):
         shutil.copy(DATA / "comtrade" / "partners" / ("%s.csv" % iso3), tmp_path / "comtrade" / "partners")
-    shutil.copytree(DATA / "census" / "usmca_monthly_hts10", tmp_path / "census" / "usmca_monthly_hts10")
+    shutil.copytree(DATA / "census" / "usmca_monthly_hts10_all", tmp_path / "census" / "usmca_monthly_hts10_all")
     env = dict(os.environ, PYSPARK_PYTHON=sys.executable, SPARK_LOCAL_IP="127.0.0.1")
     for job in ("covered_shares", "covered_shares_hts10"):
         done = subprocess.run([sys.executable, str(ROOT / "spark" / "jobs" / ("%s.py" % job)), "--base", str(tmp_path),
                                "--partners", "CAN,MEX"], cwd=tmp_path, env=env, capture_output=True, text=True,
                               timeout=600)
         assert done.returncode == 0, done.stderr[-2000:]
-    assert "3099 measured by 10-digit line (2025-11 to 2026-10)" in done.stdout
+    assert "7893 measured by 10-digit line in 97 chapters (2025-11 to 2026-10)" in done.stdout
     assert filecmp.cmp(tmp_path / "comtrade" / "covered_share_codes.csv", DATA / "comtrade" / "covered_share_codes.csv",
                        shallow=False)
 
@@ -251,7 +255,7 @@ def test_the_covered_shares_entry_points_run_as_plain_scripts_in_local_mode(tmp_
             return [r for r in csv.DictReader(handle) if r["partner"] in ("CAN", "MEX")]
     fresh, committed = rows(tmp_path / "comtrade" / "covered_shares.csv"), rows(DATA / "comtrade" / "covered_shares.csv")
     assert len(fresh) == len(committed) == 32
-    assert sum(r["basis"] == "10-digit lines" for r in fresh) == 14
+    assert sum(r["basis"] == "10-digit lines" for r in fresh) == 32
     for a, b in zip(fresh, committed):
         assert [a[f] for f in ("partner", "product_group", "basis")] == [b[f] for f in ("partner", "product_group",
                                                                                      "basis")]
@@ -282,7 +286,7 @@ def test_the_job_parameter_takes_the_list_of_the_194_smaller_partners_unchanged(
     job, _ = jobs["trade_by_code"]
     for task in job["tasks"]:
         argv = [a.replace("{{job.parameters.partners}}", value) for a in task["spark_python_task"]["parameters"]]
-        assert argv[-1] == value
+        assert argv[argv.index("--partners") + 1] == value
         base, chosen = arguments([a.replace("${var.base_path}", str(tmp_path)) for a in argv])
         assert base == tmp_path and chosen == sorted(smaller)
     stored = partner_files(DATA / "comtrade" / "partners", sorted(smaller))
@@ -320,3 +324,43 @@ def test_the_terraform_twin_takes_the_same_list():
     test = (ROOT / "infra" / "tests" / "plan.tftest.hcl").read_text(encoding="utf-8")
     assert 'databricks_partners = "%s"' % REFETCHED in test
     assert re.fullmatch(r"([A-Z]{3}(,[A-Z]{3})*)?", REFETCHED)
+
+
+def terraform_chapters():
+    """The chapters of the Terraform local census_all_chapters (infra/snowflake.tf), read from its expression
+    `[for n in range(A, B) : format("%02d", n)]`: A to B - 1, as Terraform's range gives them."""
+    tf = (ROOT / "infra" / "snowflake.tf").read_text(encoding="utf-8")
+    found = re.search(r'census_all_chapters\s*=\s*\[for n in range\((\d+), (\d+)\) : format\("%02d", n\)\]', tf)
+    assert found, "census_all_chapters is no longer the range expression this test reads"
+    return tuple("%02d" % n for n in range(int(found.group(1)), int(found.group(2))))
+
+
+def test_the_bundle_and_terraform_name_the_same_chapters_for_the_line_step():
+    """The bundle's variable line_chapters (the default of the job parameter covered_shares_hts10 reads), the
+    Terraform local census_all_chapters (the Databricks twin's parameter and the Snowflake table's comment), the
+    chapters the Census refresh reads and the Spark step's default are the same 97: 01 to 97."""
+    from tariffatlas.sources import census
+    main, _ = bundle()
+    from_bundle = census.chapter_list(main["variables"]["line_chapters"]["default"])
+    assert from_bundle == terraform_chapters() == census.ALL_CHAPTERS
+    assert len(from_bundle) == 97 and (from_bundle[0], from_bundle[-1]) == ("01", "97")
+    tf = (ROOT / "infra" / "databricks.tf").read_text(encoding="utf-8")
+    assert re.search(r'name\s*=\s*"line_chapters"\s*\n\s*default\s*=\s*join\(",", local\.census_all_chapters\)', tf)
+    assert '"--chapters", "{{job.parameters.line_chapters}}"' in tf
+
+
+def test_the_chapter_parameter_reaches_the_line_step_and_no_other():
+    """Databricks puts line_chapters in place of {{job.parameters.line_chapters}}; spark/jobs/task.py passes it to
+    covered_shares_hts10's run() through its options(), a range or a list alike. The other jobs take no chapters."""
+    from tariffatlas.spark import arguments, chapters_argument
+    module = import_module("tariffatlas.spark.covered_shares_hts10")
+    argv = ["--base", "/tmp/x", "--partners", "", "--chapters", "07,12,44-46"]
+    assert module.options(argv) == {"chapters": ("07", "12", "44", "45", "46")}
+    assert module.options(["--base", "/tmp/x", "--partners", "", "--chapters", ""]) == {}
+    assert arguments(argv) == (Path("/tmp/x"), None) and chapters_argument(["--chapters", "01-97"]) == \
+        tuple("%02d" % n for n in range(1, 98))
+    with pytest.raises(ValueError):
+        chapters_argument(["--chapters", "98"])
+    for other in JOBS:
+        if other != "covered_shares_hts10":
+            assert not hasattr(import_module("tariffatlas.spark." + other), "options"), other

@@ -35,6 +35,17 @@ locals {
   # (census.CLAIM_CHAPTERS and the dbt var usmca_line_chapters; tests/test_infra.py keeps the three equal). Each
   # month's file holds every line of these chapters, about 15,000 rows, so a COPY INTO of a new month reads one file.
   census_line_chapters = ["40", "44", "70", "72", "73", "74", "76", "83", "84", "85", "87", "90", "94"]
+  # The table the monthly Census files by 10-digit number in every chapter land in, the latest 12 months (dbt
+  # run-operation load_census_months_hts10_all), and its file format. The dbt source census_monthly_hts10_all reads it;
+  # int_note52_line_shares measures note 52's lists on its lines, so the covered shares of Canada and Mexico are read
+  # by line in every chapter instead of splitting a code evenly over its subheadings.
+  census_hts10_all_table  = "CENSUS_MONTHLY_HTS10_ALL"
+  census_hts10_all_format = "TARIFF_CENSUS_MONTHLY_HTS10_ALL_CSV"
+  # The chapters those files hold and the Databricks task covered_shares_hts10 reads by line: 01 to 97, every chapter
+  # of the schedule (77 is reserved and has no line). census.ALL_CHAPTERS in Python; the job parameter line_chapters
+  # of databricks.tf defaults to this list and the bundle's variable line_chapters names the same chapters
+  # (tests/test_infra.py and tests/test_databricks_bundle.py keep them equal). About 29,000 rows a month.
+  census_all_chapters = [for n in range(1, 98) : format("%02d", n)]
   # The table Census's import charges by country and 10-digit line land in (dbt run-operation load_census_charges),
   # and its file format. The dbt source census_charges reads it; freight_by_code gives each partner and 6-digit code
   # its own FOB / CIF from it.
@@ -238,6 +249,81 @@ resource "snowflake_table" "census_monthly_hts10" {
   schema   = snowflake_schema.layer["RAW"].name
   name     = local.census_monthly_hts10_table
   comment  = "US imports from Canada and Mexico by month, 10-digit number (chapters ${join(", ", local.census_line_chapters)}), program indicator and rate provision (Census)."
+
+  column {
+    name     = "YEAR"
+    type     = "NUMBER(4,0)"
+    nullable = false
+  }
+  column {
+    name     = "MONTH"
+    type     = "NUMBER(2,0)"
+    nullable = false
+  }
+  column {
+    name     = "PARTNER"
+    type     = "VARCHAR(3)"
+    nullable = false
+  }
+  column {
+    name     = "HTS10"
+    type     = "VARCHAR(10)"
+    nullable = false
+  }
+  column {
+    name     = "PROGRAM"
+    type     = "VARCHAR(2)"
+    nullable = false
+  }
+  column {
+    name     = "RATE_PROVISION"
+    type     = "VARCHAR(2)"
+    nullable = false
+  }
+  column {
+    name     = "KIND"
+    type     = "VARCHAR(10)"
+    nullable = false
+  }
+  column {
+    name     = "VALUE_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+  column {
+    name     = "DUTIABLE_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+  column {
+    name     = "DUTY_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+}
+
+# The monthly Census files by 10-digit number in every chapter of local.census_all_chapters, the latest 12 months
+# (data/census/usmca_monthly_hts10_all/YYYY-MM.csv, put in the stage under census/usmca_monthly_hts10_all/). It grows as
+# CENSUS_MONTHLY_HTS10 does: each COPY INTO adds the files it has not loaded before; the dbt model int_note52_line_shares
+# reads the latest 12 months held. A format of its own, so a line with another number of fields stops this load alone.
+resource "snowflake_file_format" "census_monthly_hts10_all_csv" {
+  database                       = snowflake_database.tariff_history.name
+  schema                         = snowflake_schema.layer["RAW"].name
+  name                           = local.census_hts10_all_format
+  format_type                    = "CSV"
+  skip_header                    = 1
+  field_optionally_enclosed_by   = "\""
+  error_on_column_count_mismatch = true
+  empty_field_as_null            = false
+  null_if                        = []
+  encoding                       = "UTF8"
+}
+
+resource "snowflake_table" "census_monthly_hts10_all" {
+  database = snowflake_database.tariff_history.name
+  schema   = snowflake_schema.layer["RAW"].name
+  name     = local.census_hts10_all_table
+  comment  = "US imports from Canada and Mexico by month, 10-digit number (chapters ${local.census_all_chapters[0]} to ${local.census_all_chapters[length(local.census_all_chapters) - 1]}, ${length(local.census_all_chapters)} chapters), program indicator and rate provision, the latest 12 months (Census)."
 
   column {
     name     = "YEAR"
@@ -859,6 +945,17 @@ resource "snowflake_grant_privileges_to_account_role" "loader_census_monthly_hts
   depends_on = [snowflake_table.census_monthly_hts10]
 }
 
+# LOADER appends the monthly 10-digit files of every chapter the same way: INSERT and SELECT on that one table.
+resource "snowflake_grant_privileges_to_account_role" "loader_census_monthly_hts10_all" {
+  account_role_name = snowflake_account_role.loader.name
+  privileges        = ["INSERT", "SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.census_hts10_all_table}\""
+  }
+  depends_on = [snowflake_table.census_monthly_hts10_all]
+}
+
 # LOADER replaces the totals: TRUNCATE to empty the one table, INSERT (what COPY INTO needs) and SELECT; no DELETE or
 # UPDATE, and no grant on any other table.
 resource "snowflake_grant_privileges_to_account_role" "loader_comtrade_totals" {
@@ -986,6 +1083,18 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_census_monthl
   depends_on = [snowflake_table.census_monthly_hts10]
 }
 
+# stg_census_imports_hts10_all reads the monthly 10-digit table of every chapter: SELECT on it by name, nothing that
+# writes.
+resource "snowflake_grant_privileges_to_account_role" "transformer_census_monthly_hts10_all" {
+  account_role_name = snowflake_account_role.transformer.name
+  privileges        = ["SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.census_hts10_all_table}\""
+  }
+  depends_on = [snowflake_table.census_monthly_hts10_all]
+}
+
 # LOADER replaces the WTO notices' lines as it does the totals: TRUNCATE, INSERT and SELECT on that one table.
 resource "snowflake_grant_privileges_to_account_role" "loader_wto_notice_lines" {
   account_role_name = snowflake_account_role.loader.name
@@ -1072,6 +1181,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     loader_census    = [snowflake_account_role.loader.name, local.census_format]
     loader_hts10     = [snowflake_account_role.loader.name, local.census_hts10_format]
     loader_hts10_mon = [snowflake_account_role.loader.name, local.census_monthly_hts10_format]
+    loader_hts10_all = [snowflake_account_role.loader.name, local.census_hts10_all_format]
     loader_charges   = [snowflake_account_role.loader.name, local.census_charges_format]
     loader_totals    = [snowflake_account_role.loader.name, local.comtrade_totals_format]
     loader_wto       = [snowflake_account_role.loader.name, local.wto_notice_lines_format]
@@ -1090,6 +1200,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
   }
   depends_on = [snowflake_file_format.csv, snowflake_file_format.json, snowflake_file_format.census_csv,
     snowflake_file_format.census_hts10_csv, snowflake_file_format.census_monthly_hts10_csv,
+    snowflake_file_format.census_monthly_hts10_all_csv,
     snowflake_file_format.census_charges_csv, snowflake_file_format.census_quota_monthly_csv,
     snowflake_file_format.covered_share_codes_csv, snowflake_file_format.eurostat_cn8_csv,
   snowflake_file_format.comtrade_totals_csv, snowflake_file_format.wto_notice_lines_csv]

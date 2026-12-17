@@ -1,5 +1,6 @@
 """What each Databricks task of resources/trade_by_code_job.yml runs: one job's run() of tariffatlas/spark/ on the
-cluster's Spark session, with --base and --partners from the task's parameters.
+cluster's Spark session, with --base and --partners from the task's parameters (and --chapters for
+covered_shares_hts10, through its options()).
 
 The cluster already has a Spark session, so this takes it (getOrCreate) and leaves it running; the local entry
 points (python -m tariffatlas.spark) start and stop their own in local mode instead. Nothing in the tariffatlas
@@ -28,4 +29,5 @@ def run_task(job, argv):
     from tariffatlas.store import Store
     module = import_module("tariffatlas.spark." + job)
     base, partners = arguments(argv)
-    print(module.run(SparkSession.builder.getOrCreate(), Store(), base, partners))
+    options = module.options(argv) if hasattr(module, "options") else {}
+    print(module.run(SparkSession.builder.getOrCreate(), Store(), base, partners, **options))
