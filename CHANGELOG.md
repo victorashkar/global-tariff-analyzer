@@ -12,7 +12,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   their own box with the header row and first column kept in view, so the shipment worksheet reads on a phone; forms
   stack to one column under 640 pixels and the links fold into a Menu button under 860. Hover, focus, opened details
   and a change of map measure are short transitions, all off under reduced motion. The README screenshots are
-  retaken in both themes.
+  retaken in both themes. ([#165])
 - KORUS textile and apparel goods (chapters 50 to 63) are checked against their own rules of origin, from KORUS Annex
   4-A, which the origin page could not apply before. Each rule is read into the same form as the other KORUS rules
   and marked fiber, yarn or fabric forward; a good that fails only because of non-originating fibers or yarns in the
