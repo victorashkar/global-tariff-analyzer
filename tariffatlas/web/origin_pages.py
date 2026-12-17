@@ -71,7 +71,21 @@ KOREA_EXAMPLE = {"agreement": "KORUS", "hts": "8516.60.40", "value": "10000", "o
 GUATEMALA_EXAMPLE = {"agreement": "CAFTA-DR", "hts": "6109.10.00", "value": "6", "originating": "1.2", "weight": "0.2",
                      "materials": "6006.22.90, 2.10, cotton jersey knit fabric, 0.19 kg\n5807.10.20, 0.05, woven label, "
                                   "0.002 kg"}
-FTA_EXAMPLES = (KOREA_EXAMPLE, GUATEMALA_EXAMPLE)
+# Three invented cotton T-shirts of 6109.10.00 from a Korean mill that spins, knits and sews, worked by hand in
+# docs/HOW_IT_WORKS.md. The body, the component that determines the classification, weighs 0.2 kg. KORUS Annex 4-A's
+# rule of 61.09 is yarn forward: raw cotton from India changes chapter and is not excepted, so the first shirt meets
+# it; the second is knit from cotton yarn bought in China (5205.12, excepted), 0.19 kg of 0.2 kg, 95%, far over the 7%
+# of Article 4.2.7; the third has stripes of Chinese nylon filament yarn (5402.45, 0.008 kg, 4.00%) and viscose yarn
+# (5510.11, 0.005 kg, 2.50%), both excepted, together 6.50% of the body, within 7%, so de minimis saves it.
+KOREA_SHIRT_EXAMPLE = {"agreement": "KORUS", "hts": "6109.10.00", "value": "8", "originating": "1.2", "weight": "0.2",
+                       "assembled": "1", "materials": "5201.00.18, 0.70, raw cotton from India"}
+KOREA_SHIRT_FAILS_EXAMPLE = dict(KOREA_SHIRT_EXAMPLE,
+                                 materials="5205.12.10, 1.90, cotton yarn from China, 0.19 kg")
+KOREA_SHIRT_DE_MINIMIS_EXAMPLE = dict(KOREA_SHIRT_EXAMPLE, materials=(
+    "5201.00.18, 0.70, raw cotton from India\n5402.45.90, 0.12, nylon filament yarn from China, 0.008 kg\n"
+    "5510.11.00, 0.06, viscose yarn from China, 0.005 kg"))
+KOREA_SHIRT_EXAMPLES = (KOREA_SHIRT_EXAMPLE, KOREA_SHIRT_FAILS_EXAMPLE, KOREA_SHIRT_DE_MINIMIS_EXAMPLE)
+FTA_EXAMPLES = (KOREA_EXAMPLE, GUATEMALA_EXAMPLE) + KOREA_SHIRT_EXAMPLES
 MAX_WEIGHT = 1e6                # kg
 VERDICTS = {"meets": "meets", "fails": "does not meet", "unchecked": "meets, if the conditions below hold,",
             "unread": "cannot be decided here for", "depends": "may or may not meet, depending on which goods of the code it is,"}
@@ -125,6 +139,12 @@ def accumulating(args):
     return args.get("accumulate", "") in ("1", "on", "yes")
 
 
+def assembled(args):
+    """The box `assembled`: the user states the good was cut (or knit to shape) and sewn or otherwise assembled in the
+    territory of the Parties, the condition of most textile rules no code can settle."""
+    return args.get("assembled", "") in ("1", "on", "yes")
+
+
 def assess(args, store=None):
     """Everything the page and the export show, or {"problem": message}."""
     try:
@@ -133,7 +153,7 @@ def assess(args, store=None):
         if args.get("hts", "").strip():
             if store is not None:
                 shift = tariff_shift.assess(store.book, args["hts"], materials, costs, unlisted, accumulated,
-                                            read_weight(args), agreement=code)
+                                            read_weight(args), agreement=code, assembled=assembled(args))
         elif materials:
             shift_note = "Enter the good's HTS code to test the materials against the rule of origin of that code."
         vehicle, vehicle_note = None, ""
@@ -149,7 +169,9 @@ def assess(args, store=None):
             "skipped": skipped, "passing": [t.score.method for t in tests if t.passes], "shift": shift,
             "shift_note": shift_note, "materials": materials, "unlisted": unlisted, "accumulated": accumulated,
             "accumulate": accumulating(args), "marked": [m for m in materials if m.party], "vehicle": vehicle,
-            "vehicle_note": vehicle_note}
+            "vehicle_note": vehicle_note,
+            "textile_terms": tariff_shift.korus_textile_terms(store.book, shift.good)
+            if shift is not None and code == "KORUS" else {}}
 
 
 def shift_rows(result):
@@ -190,8 +212,12 @@ def origin_pages(store=None):
             [(t.score.method, t.score.content, t.threshold) for t in result["tests"]], ("content", "threshold"))
         given = request.args.to_dict()
         given.pop("accumulate", None)
-        invented = example or given in (SHIFT_EXAMPLE, ITEM_EXAMPLE, RENUMBERED_EXAMPLE, TEXTILE_EXAMPLE) + AUTO_EXAMPLES \
-            + FTA_EXAMPLES
+        compare = [dict(e) for e in (SHIFT_EXAMPLE, ITEM_EXAMPLE, RENUMBERED_EXAMPLE, TEXTILE_EXAMPLE) + AUTO_EXAMPLES
+                   + FTA_EXAMPLES]
+        for e in compare:
+            e.pop("assembled", None)
+        given.pop("assembled", None)
+        invented = example or given in compare
         return render_template("origin.html", result=result, args=args, example=invented, agreements=AGREEMENTS,
                                methods=METHODS, figures=FIGURES, field_name=field_name, chart=chart,
                                shift_example=SHIFT_EXAMPLE, item_example=ITEM_EXAMPLE,
@@ -199,6 +225,7 @@ def origin_pages(store=None):
                                auto_example=AUTO_EXAMPLE, auto_steel_example=AUTO_STEEL_EXAMPLE,
                                auto_lvc_example=AUTO_LVC_EXAMPLE, truck_example=TRUCK_EXAMPLE,
                                korea_example=KOREA_EXAMPLE, guatemala_example=GUATEMALA_EXAMPLE,
+                               shirt_examples=KOREA_SHIRT_EXAMPLES,
                                vehicles=automotive.VEHICLES, vehicle_rows=automotive.rows,
                                core_parts=store.book.core_parts() if store else [],
                                appendix_source=store.appendix_citation() if store else None,

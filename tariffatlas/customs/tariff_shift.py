@@ -29,7 +29,12 @@ regional value content asks it whatever the non-originating materials are worth,
 apparel good (chapters 50 to 63) is counted by weight under Article 3.25.7, to which Article 4.6.2 sends it: the
 failing fibers and yarns of the component that determines its classification may weigh no more than 10 percent of
 that component, and Article 3.25.8 lets no non-originating elastomeric yarn into it. KORUS prints its textile rules in
-Annex 4-A, which is not stored, so a KORUS good of chapters 50 to 63 finds no rule here. Neither agreement has
+Annex 4-A (Section XI, stored and read into the same seed), and Article 6.6.2 sends a textile or apparel good to Article
+4.2.7: the failing fibers and yarns of the component that determines its classification may weigh no more than 7
+percent of that component, and elastomeric yarns in it must be wholly formed and finished in a Party, so no
+non-originating elastomeric yarn is forgiven. Chapters 61 to 63 of Annex 4-A say the rule applies to that component
+only (Chapter Rule 2, 3 and 1). Each failing material's weight is shown as its own share of the component, and the
+shares are added. Neither agreement has
 Party-specific tariff items with stored national lines: an item a rule names is matched on its whole subheading.
 
 The good originates when any alternative is met. An alternative whose words the reader could not turn
@@ -57,9 +62,9 @@ non-originating materials. The page moves its value from VNM to VOM before scori
 materials those were, so the result can list them.
 """
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
-from ..sources import usmca
+from ..sources import fta_rules, usmca
 from ..tariff_book import digits
 from .regional_value import qualify
 
@@ -73,6 +78,20 @@ WEIGHT_DE_MINIMIS = 10.0        # percent of the weight of the good or component
 ELASTOMERIC_LIMIT = 7.0         # percent of the same weight, for the elastomeric content of those materials
 ELASTOMERIC_CODES = ("540244", "540411")    # the schedule's own "Elastomeric" yarn and monofilament
 UNLISTED = "materials without a code"
+# The condition of the textile rules no code can settle, when it is the only one: "provided that the good is both cut
+# (or knit to shape) and sewn or otherwise assembled in the territory of one or both of the Parties" (KORUS Annex
+# 4-A), "... cut or knit to shape, or both, and sewn ... of one or more of the Parties" (CAFTA-DR Annex 4.1).
+CUT_AND_SEWN = re.compile(r"^provided that the good is (?:both )?cut(?: \(or knit to shape\))?(?: or knit to shape)?"
+                          r"(?:, or both,)? and sewn or otherwise assembled in the territory of one or (?:both|more) of "
+                          r"the Parties$")
+FORWARD_WORDS = {
+    "fiber": "Fiber forward: this way refuses some non-originating fibers, so even the fibers of the component must be "
+             "formed in the territory of the Parties.",
+    "yarn": "Yarn forward: fibers may come from anywhere, but this way excepts the yarns (and the fabrics made of "
+            "them), so the yarns of the component must be spun or extruded in the territory of the Parties.",
+    "fabric": "Fabric forward: yarns may come from anywhere, but the fabric must be formed in the territory of the "
+              "Parties.",
+}
 WEIGHT = re.compile(r"^(\d+(?:\.\d+)?)\s*(kg|g)$", re.IGNORECASE)
 
 
@@ -87,12 +106,15 @@ class Terms:
     waiver: str                 # the article that waives value content when all VNM is within de minimis, or ''
     weight_article: str         # de minimis by weight of a textile or apparel good, or '' when not stored
     textile_headings: tuple     # headings outside chapters 50 to 63 counted as textile goods
+    weight_percent: float = WEIGHT_DE_MINIMIS   # the share of the weight de minimis forgives
+    textile_annex: str = ""     # where the rules of chapters 50 to 63 are printed, when not in `annex`
 
 
 TERMS = {
     "USMCA": Terms("Annex 4-B", "Article 4.12.1", "Annex 4-A", "transaction value", True, "Article 4.12.3", "Article 6.1",
                    ("9619",)),
-    "KORUS": Terms("Annex 6-A", "Article 6.6.1", "Annex 6-B", "adjusted value", False, "", "", ()),
+    "KORUS": Terms("Annex 6-A", "Article 6.6.1", "Annex 6-B", "adjusted value", False, "", "Article 4.2.7", (), 7.0,
+                   "Annex 4-A"),
     "CAFTA-DR": Terms("Annex 4.1", "Article 4.6.1", "Annex 4.6", "adjusted value", False, "", "Article 3.25.7", ()),
 }
 
@@ -140,6 +162,10 @@ class AlternativeResult:
     de_minimis_limit: float = 0.0
     tests: list = field(default_factory=list)       # regional_value.Test of the rule's thresholds
     caveats: list = field(default_factory=list)
+    forward: str = ""           # textile rules: fiber, yarn or fabric, the stage the way makes the good start from
+    shares: list = field(default_factory=list)      # [(Material, kg, percent of the component)] of de minimis by weight
+    weight_limit: float = 0.0   # kg de minimis by weight forgives, when applied
+    stated: list = field(default_factory=list)      # conditions the user stated hold, quoted
 
 
 @dataclass
@@ -175,10 +201,15 @@ class Assessment:
     named: list = field(default_factory=list)          # [PartyItem] the applied rules' words name, with their lines
     weight: float = None        # kg of the good or of the component that determines classification (textile goods)
     agreement: str = "USMCA"
+    assembled: bool = False     # the user states the good was cut (or knit to shape) and sewn in the Parties
 
     @property
     def terms(self):
-        return TERMS[self.agreement]
+        """The agreement's terms; for a KORUS textile good with the annex its rules are printed in (Annex 4-A)."""
+        terms = TERMS[self.agreement]
+        if terms.textile_annex and self.textile:
+            return replace(terms, annex=terms.textile_annex)
+        return terms
 
     @property
     def textile(self):
@@ -366,9 +397,11 @@ def _codes_only(words):
 
 
 def assess_alternative(book, rule, alternative, good, materials, unlisted, costs, item_lines=None, good_item=None,
-                       weight=None, agreement="USMCA"):
+                       weight=None, agreement="USMCA", assembled=False):
     """AlternativeResult of one way to meet the rule. costs: regional_value.Costs of the good; weight: kg of the good
-    or of the component that determines its classification, for de minimis by weight (textile goods)."""
+    or of the component that determines its classification, for de minimis by weight (textile goods); assembled: the
+    user states the good was cut (or knit to shape) and sewn or otherwise assembled in the territory of the Parties,
+    which settles a textile rule's condition that says only that (CUT_AND_SEWN)."""
     terms = TERMS[agreement]
     if not alternative.parsed:
         return AlternativeResult(alternative, "unread", [], [
@@ -386,13 +419,19 @@ def assess_alternative(book, rule, alternative, good, materials, unlisted, costs
                      % figure(unlisted))
     bases = [costs.value] + ([costs.total_cost] if costs.total_cost and terms.total_cost else [])
     limit = max(bases) * DE_MINIMIS / 100
-    result = AlternativeResult(alternative, "fails", checks, lines, failing_value, limit, caveats=caveats)
+    result = AlternativeResult(alternative, "fails", checks, lines, failing_value, limit, caveats=caveats,
+                               forward=fta_rules.forward(rule.first, rule.last, rule.chapter, alternative.shift,
+                                                         alternative.within, alternative.except_from,
+                                                         alternative.also_from))
+    if result.forward:
+        lines.insert(0, FORWARD_WORDS[result.forward])
     if any(c.passes is None for c in checks):
         result.status = "unread"
         return result
     shift_met = not failing_value
     if not shift_met:
-        shift_met = _de_minimis(book, good, failing, unlisted, failing_value, limit, costs, lines, weight, agreement)
+        shift_met = _de_minimis(book, good, failing, unlisted, failing_value, limit, costs, lines, weight, agreement,
+                                result)
         if shift_met:
             for c in failing:
                 c.saved = True
@@ -412,7 +451,11 @@ def assess_alternative(book, rule, alternative, good, materials, unlisted, costs
             lines += ["Regional value content by %s: not scored (%s)" % (method, reason.rstrip(".")) for method, reason in skipped]
             if not any(t.passes for t in result.tests):
                 return result
-    if alternative.condition:
+    if alternative.condition and assembled and CUT_AND_SEWN.match(alternative.condition):
+        result.stated.append(alternative.condition)
+        lines.append("Stated by the user: the good was cut (or knit to shape) and sewn or otherwise assembled in the "
+                     "territory of the Parties, as the rule asks: “%s”." % alternative.condition)
+    elif alternative.condition:
         caveats.append("The rule also says: “%s”. That is not checked here." % alternative.condition)
     if alternative.applies_to and _codes_only(alternative.applies_to):
         if not any(low <= good[:len(low)] <= high for low, high in usmca.code_ranges(alternative.applies_to)):
@@ -426,15 +469,12 @@ def assess_alternative(book, rule, alternative, good, materials, unlisted, costs
     return result
 
 
-def _de_minimis(book, good, failing, unlisted, failing_value, limit, costs, lines, weight=None, agreement="USMCA"):
+def _de_minimis(book, good, failing, unlisted, failing_value, limit, costs, lines, weight=None, agreement="USMCA",
+                result=None):
     """Can de minimis ignore the materials that fail? Adds the reasoning to lines."""
     terms = TERMS[agreement]
     if is_textile(good, agreement):
-        if not terms.weight_article:
-            lines.append("De minimis is not applied: a textile or apparel good takes its own de minimis (KORUS Article "
-                         "6.6.2 sends it to Article 4.2.7), which is not stored.")
-            return False
-        return _weight_de_minimis(book, good, failing, unlisted, lines, weight, agreement)
+        return _weight_de_minimis(book, good, failing, unlisted, lines, weight, agreement, result)
     for c in failing:
         c.excluded = book.de_minimis_exceptions(c.material.code, good, agreement)
     excluded = [c for c in failing if c.excluded]
@@ -491,10 +531,43 @@ def article_3_25_words(book):
     return ten.group(0) if ten else "", elastic.group(0) if elastic else ""
 
 
+def article_4_2_7_words(book):
+    """(the 7 percent words of KORUS Article 4.2.7, its words on elastomeric yarns), quoted from the stored passage the
+    store gives the book (book.fta_texts); ('', '') when none is stored."""
+    text = (getattr(book, "fta_texts", {}) or {}).get(("KORUS", "Article 4.2.7"), "")
+    words = re.sub(r"\s+", " ", text)
+    seven = re.search(r"shall nonetheless be considered to be an originating good if the total weight of all such "
+                      r"fibers or yarns in that component is not more than seven percent of the total weight of that "
+                      r"component", words)
+    elastic = re.search(r"a good containing elastomeric yarns in the component of the good that determines the tariff "
+                        r"classification of the good shall be considered to be an originating good only if such yarns "
+                        r"are wholly formed and finished in the territory of a Party", words)
+    return seven.group(0) if seven else "", elastic.group(0) if elastic else ""
+
+
+def korus_textile_terms(book, good):
+    """What the page, workbook and brief quote for a KORUS textile or apparel good, from the stored passages: Article
+    4.2.7's 7 percent words and its words on elastomeric yarns, and for chapters 61 to 63 the chapter rule of Annex 4-A
+    that applies the rule to the component that determines the good's classification only. {} for another good."""
+    if not is_textile(good, "KORUS"):
+        return {}
+    seven, elastic = article_4_2_7_words(book)
+    excerpt = (getattr(book, "fta_texts", {}) or {}).get(("KORUS", fta_rules.TEXTILE_PASSAGE), "")
+    number, words = fta_rules.component_rule(excerpt, good[:2]) if excerpt else (0, "")
+    return {"article": "Article 4.2.7", "seven": seven, "elastomeric": elastic, "percent": TERMS["KORUS"].weight_percent,
+            "chapter_rule": "Chapter Rule %d of Chapter %d" % (number, int(good[:2])) if number else "",
+            "component": fta_rules.COMPONENT_RULE.search(words).group(0) if number else ""}
+
+
 def weight_terms(book, good, agreement="USMCA"):
     """(article, lead words, the 10 percent words, the elastomeric words, what is weighed, elastomeric limit percent) of
     de minimis by weight: USMCA Articles 6.1.2 and 6.1.3 (7 percent elastomeric content), CAFTA-DR Article 3.25.7 and
-    3.25.8 (no non-originating elastomeric yarn at all)."""
+    3.25.8 (no non-originating elastomeric yarn at all), KORUS Article 4.2.7 (7 percent of the component's weight, no
+    non-originating elastomeric yarn: the share is TERMS' weight_percent)."""
+    if agreement == "KORUS":
+        seven, elastic = article_4_2_7_words(book)
+        return ("Article 4.2.7", "De minimis by weight (Article 6.6.2 sends a textile or apparel good to Article 4.2.7)",
+                seven, elastic, "the component that determines its classification", 0.0)
     if agreement == "CAFTA-DR":
         ten, elastic = article_3_25_words(book)
         return ("Article 3.25.7", "De minimis by weight (Article 4.6.2 sends a textile or apparel good to Article 3.25.7)",
@@ -506,12 +579,13 @@ def weight_terms(book, good, agreement="USMCA"):
             whole, ELASTOMERIC_LIMIT)
 
 
-def _weight_de_minimis(book, good, failing, unlisted, lines, weight, agreement="USMCA"):
+def _weight_de_minimis(book, good, failing, unlisted, lines, weight, agreement="USMCA", result=None):
     """De minimis by weight for a textile or apparel good (USMCA Article 4.12.4, Articles 6.1.2 and 6.1.3; CAFTA-DR
     Article 4.6.2, Article 3.25.7 and 3.25.8): the materials that fail may weigh no more than 10 percent of the good or
     of the component, and their elastomeric content no more than 7 percent (USMCA) or nothing (CAFTA-DR). Adds the
     reasoning, quoting the article, to lines."""
     article, lead, ten, seven, whole, elastomeric_limit = weight_terms(book, good, agreement)
+    limit_percent = TERMS[agreement].weight_percent
     if not weight:
         lines.append("%s: give the weight of %s and of each material that does not make the change; without them "
                      "de minimis cannot be applied. %s: “%s”." % (lead, whole, article, ten))
@@ -529,9 +603,18 @@ def _weight_de_minimis(book, good, failing, unlisted, lines, weight, agreement="
     elastic = [c for c in failing if c.material.elastomeric]
     elastic_weight = sum(c.material.weight for c in elastic)
     share, elastic_share = 100 * total / weight, 100 * elastic_weight / weight
+    if result is not None:
+        result.shares = [(c.material, c.material.weight, 100 * c.material.weight / weight) for c in failing]
+        result.weight_limit = weight * limit_percent / 100
+    if len(failing) > 1:
+        lines.append("%s, line by line: %s; together %s kg, %.2f%%." % (
+            lead, "; ".join("%s %s kg / %s kg = %.2f%%" % (c.material.label, kilos(c.material.weight), kilos(weight),
+                                                          100 * c.material.weight / weight) for c in failing),
+            kilos(total), share))
     if elastic and not elastomeric_limit:
-        lines.append("%s cannot save %s: it is elastomeric yarn, and Article 3.25.8 says “%s”." % (
-            lead, ", ".join(c.material.label for c in elastic), seven))
+        lines.append("%s cannot save %s: it is elastomeric yarn, and %s says “%s”." % (
+            lead, ", ".join(c.material.label for c in elastic),
+            "Article 3.25.8" if agreement == "CAFTA-DR" else article, seven))
         return False
     if elastic and round(elastic_share, 9) > elastomeric_limit:
         lines.append("%s cannot save %s: the elastomeric content weighs %s kg, %.2f%% of the %s kg of %s, and %s says "
@@ -539,16 +622,16 @@ def _weight_de_minimis(book, good, failing, unlisted, lines, weight, agreement="
                                                elastic_share, kilos(weight), whole, article, seven, ELASTOMERIC_LIMIT,
                                                kilos(weight * ELASTOMERIC_LIMIT / 100)))
         return False
-    if round(share, 9) <= WEIGHT_DE_MINIMIS:
+    if round(share, 9) <= limit_percent:
         elastic_words = (" (elastomeric content %s kg, %.2f%%, within %g%%)" % (kilos(elastic_weight), elastic_share,
                                                                             elastomeric_limit)) if elastic else ""
         lines.append("%s: the materials that do not make the change weigh %s kg, %.2f%% of the %s kg of %s%s, no more "
                      "than %g%%, so they are ignored. %s: “%s”." % (lead, kilos(total), share, kilos(weight), whole,
-                                                               elastic_words, WEIGHT_DE_MINIMIS, article, ten))
+                                                               elastic_words, limit_percent, article, ten))
         return True
     lines.append("%s: the materials that do not make the change weigh %s kg, %.2f%% of the %s kg of %s, more than %g%% "
                  "(%s kg), so they cannot be ignored. %s: “%s”." % (lead, kilos(total), share, kilos(weight), whole,
-                                                                   WEIGHT_DE_MINIMIS, kilos(weight * WEIGHT_DE_MINIMIS / 100),
+                                                                   limit_percent, kilos(weight * limit_percent / 100),
                                                                    article, ten))
     return False
 
@@ -612,7 +695,8 @@ def no_items():
     return lines
 
 
-def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weight=None, agreement="USMCA"):
+def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weight=None, agreement="USMCA",
+           assembled=False):
     """Assessment of a good under the rule of its code of one agreement (USMCA, KORUS or CAFTA-DR; only USMCA has
     Party-specific tariff items with national lines, renumbering and accumulation, below). materials: [Material], non-originating;
     unlisted: dollars of non-originating materials given no code; accumulated: [Material] the caller counted
@@ -630,9 +714,10 @@ def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weig
     if agreement != "USMCA":
         rules = book.origin_rules(good, agreement)
         results = [RuleResult(rule, [assess_alternative(book, rule, a, good, materials, unlisted, costs, no_items(), None,
-                                                        weight, agreement)
+                                                        weight, agreement, assembled)
                                      for a in rule.alternatives]) for rule in rules]
-        return Assessment(good, results, [], materials, unlisted, weight=weight, agreement=agreement)
+        return Assessment(good, results, [], materials, unlisted, weight=weight, agreement=agreement,
+                          assembled=assembled)
     item_rows = book.origin_item_rules(good)
     applying = [(rule, partial) for rule, applies, partial in item_rows if applies]
     item, partial, items = None, False, []
@@ -646,13 +731,13 @@ def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weig
     by_item = {i.item: i for i in items}
     lines = item_lookup(book)
     results = [RuleResult(rule, [assess_alternative(book, rule, a, good, materials, unlisted, costs, lines,
-                                                    by_item.get(rule.first, item), weight)
+                                                    by_item.get(rule.first, item), weight, assembled=assembled)
                                  for a in rule.alternatives]) for rule in rules]
     quoted = [rule for rule, applies, _ in item_rows if not applies]
     return Assessment(good, results, quoted, materials, unlisted, item=item, items=book.origin_items(code=good),
                       accumulated=list(accumulated), partial=partial, applying=items, paths=book.renumbered_to(good),
                       displaced=book.origin_rules(good) if applying else [], named=named_items(rules, lines),
-                      weight=weight)
+                      weight=weight, assembled=assembled)
 
 
 def figure(amount):
