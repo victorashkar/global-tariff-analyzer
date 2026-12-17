@@ -134,7 +134,9 @@ def digits(code):
 
 def code_ranges(text):
     """[(low, high)] digit ranges named in a list such as "heading 51.06 through 51.13, 52.04 through 52.12
-    or Chapter 54 through 55". A bare number counts as a chapter only after the word Chapter."""
+    or Chapter 54 through 55". A bare number counts as a chapter only after the word Chapter. A range whose two ends
+    are printed at different levels ("5403.42 through heading 54.08") is one range of the longer length:
+    ('540342', '540899')."""
     tokens = re.findall(r"[Cc]hapters?|tariff items?|subheadings?|headings?|through|%s|\b\d{1,2}\b" % CODE, text)
     out, chapter, pending_through = [], False, False
     for token in tokens:
@@ -153,6 +155,11 @@ def code_ranges(text):
                 continue
             if pending_through and len(out[-1][0]) == len(code):
                 out[-1] = (out[-1][0], code)
+            elif pending_through and out[-1][0] == out[-1][1] and out[-1][0].isdigit() and code.isdigit():
+                # "subheading 5403.42 through heading 54.08", "heading 55.01 through subheading 5503.20": one range at
+                # the longer length, the shorter end widened to the first or last code it holds.
+                low, size = out[-1][0], max(len(out[-1][0]), len(code))
+                out[-1] = (low.ljust(size, "0"), code.ljust(size, "9"))
             else:
                 out.append((code, code))
             pending_through = False

@@ -1111,8 +1111,9 @@ Two differences from USMCA matter:
 CAFTA-DR Article 3.25.7 forgives fibers or yarns that fail the change if they weigh no more than 10% of the
 component that decides the good's tariff classification (for a T-shirt, the shirt's body fabric), and Article
 3.25.8 refuses any non-originating elastomeric yarn (spandex) in that component. The page asks for that weight and a
-weight per material. KORUS Article 6.6.2 sends textiles to Article 4.2.7 and Annex 6-A sends chapters 50 to 63 to
-Annex 4-A, neither of which is stored, so for a Korean textile the page says so and applies no rule.
+weight per material. KORUS is stricter: Article 6.6.2 sends textiles to Article 4.2.7, which forgives no more than
+7% of the component's weight, and Annex 6-A sends chapters 50 to 63 to Annex 4-A, whose rules are worked through
+with three Korean T-shirts below.
 
 **Worked by hand: a Korean electric range, 8516.60.40.** The figures are invented; this is the page's example "an
 electric range from Korea saved by de minimis". The range's adjusted value is $10,000; $2,500 of its materials are originating. The non-originating
@@ -1156,6 +1157,90 @@ build-up 1.20 / 6.00 = 20.00%): the rule of 61.09 asks for no value test, only t
 to shape ... and sewn" is quoted, not checked. Article 3.25.7 speaks of fibers and yarns; the page weighs whatever
 material fails, so a light non-originating fabric could be forgiven where the article would not forgive it.
 
+### KORUS textiles: the yarn-forward rule and 7% de minimis (Annex 4-A, Article 4.2.7)
+
+**Why clothes have their own rules.** Apparel and fabrics are where origin is most often refused, because a garment
+is several goods stacked on each other: fiber is spun into yarn, yarn is knit or woven into fabric, fabric is cut and
+sewn into a garment. Each step changes the tariff chapter (cotton fiber 52.01, cotton yarn 52.05, knit fabric 60.06,
+a knitted T-shirt 61.09). If the rule only asked for a change of chapter, a shirt sewn in Korea from fabric bought in
+China would qualify. KORUS does not allow that, so it prints its own textile rules in Annex 4-A, not in Annex 6-A,
+and its own de minimis in Article 4.2.7 of the textile chapter, not Article 6.6 (Article 6.6.2: "With respect to a
+textile or apparel good, Article 4.2.7 ... applies in place of paragraph 1").
+
+**Yarn forward, in plain words.** The rule of a T-shirt (61.09 through 61.11) asks for a change from any other
+chapter, "except from heading 51.06 through 51.13, 52.04 through 52.12, ... 54.01 through 54.02, subheading 5403.33
+through 5403.39, 5403.42 through heading 54.08, or heading 55.08 through 55.16, or 60.01 through 60.06". Those
+headings are the yarns and the fabrics of wool, cotton, flax, man-made filament and man-made staple fibres, and the
+knitted fabrics. The fibers themselves (cotton 52.01 to 52.03, man-made staple fibres 55.01 to 55.07) are not on the
+list. So a non-originating fiber may be used, but a non-originating yarn or fabric may not: the yarn must be spun (or
+the filament extruded) in Korea or the US, and everything after it done there too. That is what "yarn forward" means.
+The program reads it from the exceptions: for each way of a rule of chapters 50 to 63 it asks at which stage
+(fiber, yarn, fabric) a non-originating material would first fail, and stores the answer in the seed's `forward`
+column. Of the 101 KORUS ways read, 84 are yarn forward, 11 fiber forward (cotton yarn itself: "A change to heading
+52.01 through 52.07 from any other chapter", so Indian cotton fiber cannot become Korean-originating cotton yarn) and
+5 fabric forward (silk fabric of 50.07 may be woven from any yarn); the last, 6104.33 to 6104.39 (women's and girls' knitted jackets and blazers of synthetic and other fibres), excepts nothing and asks only that the good be cut and sewn in the territory. One reading fix came with it: "5403.42 through
+heading 54.08" is one range, from subheading 5403.42 to the end of heading 54.08, not two codes; read as two, the
+nylon and polyester filament yarns of 54.04 to 54.07 would have slipped through every apparel rule.
+
+**The 7% rule.** Article 4.2.7: a good that fails "because certain fibers or yarns used in the production of the
+component of the good that determines the tariff classification of the good do not undergo an applicable change ...
+shall nonetheless be considered to be an originating good if the total weight of all such fibers or yarns in that
+component is not more than seven percent of the total weight of that component." Three things to notice: it is
+counted by weight, not value; only the component that decides the classification counts (a T-shirt's body, not its
+label or sewing thread: Chapter Rule 2 of chapter 61 says the rule "shall only apply to the component that
+determines the tariff classification of the good"); and the limit is 7%, against CAFTA-DR's 10%. The same article
+adds that elastomeric yarn (spandex) in that component must be "wholly formed and finished in the territory of a
+Party", so a non-originating spandex yarn is never forgiven, however light. The page asks for the component's
+weight and a weight per material, shows each failing material's weight as its own share of the component, adds the
+shares and compares the total with 7%.
+
+**Three T-shirts, by hand.** All three are invented and linked from the page. A Korean mill spins, knits and sews
+cotton T-shirts of 6109.10.00 (adjusted value $8.00, originating materials $1.20). The body, the component that
+determines the classification, weighs 0.2 kg; 7% of it is 0.07 x 0.2 = 0.014 kg. The user ticks the box that the
+shirt was cut and sewn in Korea, which is the rule's only condition ("provided that the good is both cut (or knit to
+shape) and sewn or otherwise assembled in the territory of one or both of the Parties"); without it the page says
+"meets, if the conditions below hold".
+
+*Shirt 1, meets the yarn-forward rule.* The only non-originating material is raw cotton from India (5201.00.18,
+$0.70). The mill spins it itself.
+
+| Material | Working | Result |
+|---|---|---|
+| raw cotton, 5201.00.18 | chapter 52 is not 61, and 52.01 is not among the excepted headings (52.04 to 52.12 are) | makes the change |
+
+No material fails, so de minimis is not needed: the shirt originates under KORUS.
+
+*Shirt 2, fails.* The mill buys cotton yarn from China (5205.12.10, $1.90, 0.19 kg in the body).
+
+| Material | Working | Result |
+|---|---|---|
+| cotton yarn, 5205.12.10 | 52.05 is inside 52.04 to 52.12, which the rule excepts | fails |
+| de minimis by weight | 0.19 kg / 0.2 kg = 95.00%, more than 7% (0.014 kg) | not forgiven |
+
+The shirt does not originate, whatever its value content (build-down (8.00 - 1.90) / 8.00 = 76.25%): the rule of
+61.09 asks for the change, not a value.
+
+*Shirt 3, saved by de minimis.* The mill spins Indian raw cotton as in shirt 1, but knits in thin stripes of two
+Chinese yarns: nylon filament yarn (5402.45.90, $0.12, 0.008 kg) and viscose yarn (5510.11.00, $0.06, 0.005 kg).
+
+| Material | Working | Weight that fails | Share of the 0.2 kg body |
+|---|---|---|---|
+| raw cotton, 5201.00.18 | makes the change, as in shirt 1 | 0 | 0.00% |
+| nylon filament yarn, 5402.45.90 | inside 54.01 to 54.02, excepted | 0.008 kg | 0.008 / 0.2 = 4.00% |
+| viscose yarn, 5510.11.00 | inside 55.08 to 55.16, excepted | 0.005 kg | 0.005 / 0.2 = 2.50% |
+| together | | 0.013 kg | 6.50%, no more than 7% |
+
+Article 4.2.7 forgives both yarns and the shirt originates. With 0.007 kg of viscose instead the shares are 4.00% +
+3.50% = 7.50%, over 7%, and it does not; replace the viscose by 0.004 kg of Chinese spandex (5402.44, 2.00%) and it
+fails too, because no non-originating elastomeric yarn is allowed.
+
+What the page does not settle: whether a yarn the mill buys from another Korean spinner is itself originating (it is
+a material with a rule of its own, 52.01 to 52.07, which is fiber forward: Korean yarn of Indian cotton is not
+originating, so a shirt knit from it bought in fails like shirt 2), Section XI's Rules 1 to 3 (fibers, yarns and
+fabrics on the short-supply list of Appendix 4-B-1 count as originating), the visible linings of suits and coats
+(Chapter Rule 1 of chapters 61 and 62, quoted as a condition) and sets (Article 4.2.8). Like CAFTA-DR's, the page
+weighs whatever material fails; Article 4.2.7 speaks of fibers and yarns.
+
 **In the workbook and the brief.** The Excel workbook of a KORUS or CAFTA-DR check has the same sheets as USMCA's
 without the item and concordance sheets: Origin check (the named inputs `Adjusted_value`, `De_minimis_percent`, the
 materials, and `RVC_build_up` and `RVC_build_down` as formulas), one sheet per way (each material's change as a
@@ -1163,8 +1248,14 @@ formula on its code, the value that fails, `De_minimis_limit` = 10% x `Adjusted_
 for build-up and build-down), and Sources quoting the rule, Article 6.6 or 4.6 and, for a CAFTA-DR textile, Article
 3.25.7 and 3.25.8. Worked by the tests' formula evaluator, the range's workbook gives a $1,000 limit, $450 failing,
 de minimis saving way 1, build-down met and build-up not met in way 2, and "meets"; the shirt's gives 0.19 kg failing
-and "does not meet". The PowerPoint brief adds a slide per rule: a table of each material against each way, the
-de minimis and value content lines, and notes quoting the rule.
+and "does not meet". A textile good also gets a De minimis sheet: one row per material with formulas for whether it
+fails the way, its weight that fails and its share of `Component_weight`, then the shares added, the test against
+`Weight_de_minimis_percent` (7% under KORUS, 10% under CAFTA-DR) and a cell that checks it agrees with the way sheet.
+For shirt 3 the evaluator gives 0, 4.00% and 2.50%, 6.50% in all, and "meets"; type 0.007 kg for the viscose and it
+gives 7.50% and "does not meet". The PowerPoint brief adds a slide per rule (a table of each material against each
+way, the de minimis and value content lines, notes quoting the rule; for a textile, "met, yarn forward") and, for a
+textile good with a failing material, a de minimis slide: each fiber or yarn with its weight and share, the total
+against the limit and the verdict, with Article 4.2.7 and the chapter rule quoted in the notes.
 
 ### Cars and light trucks: the automotive Appendix (USMCA)
 

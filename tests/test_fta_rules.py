@@ -45,8 +45,13 @@ def rule(seed, agreement, first, scope=""):
 def test_the_seed_is_what_the_parser_reads_from_the_stored_annexes(texts, seed):
     for agreement, passage in PART_II.items():
         rows = fta_rules.seed_rows(agreement, fta_rules.parse(texts[passage]["text"]))
-        stored = [r for r in seed if r["agreement"] == agreement]
+        stored = [r for r in seed if r["agreement"] == agreement and r["passage"] == passage]
         assert [{k: str(v) for k, v in r.items()} for r in rows] == stored
+    # KORUS Annex 4-A's Section XI, numbered after Annex 6-A's 665 rules.
+    rows = fta_rules.seed_rows("KORUS", fta_rules.parse_textile(texts[fta_rules.TEXTILE_PASSAGE]["text"]),
+                               fta_rules.TEXTILE_PASSAGE, 666)
+    stored = [r for r in seed if r["passage"] == fta_rules.TEXTILE_PASSAGE]
+    assert [{k: str(v) for k, v in r.items()} for r in rows] == stored
 
 
 def test_one_rule_per_code_or_range_printed_in_each_annex(texts, seed):
@@ -55,7 +60,7 @@ def test_one_rule_per_code_or_range_printed_in_each_annex(texts, seed):
     for agreement, extra, count in (("KORUS", 0, 665), ("CAFTA-DR", 1, 1017)):
         lines = texts[PART_II[agreement]]["text"].splitlines()
         printed = [l for l in lines if re.fullmatch(r"%s(?:\s*[-–]\s*%s)?" % (CODE, CODE), l.strip())]
-        rules = {r["rule"] for r in seed if r["agreement"] == agreement}
+        rules = {r["rule"] for r in seed if r["agreement"] == agreement and r["passage"] == PART_II[agreement]}
         assert len(rules) == len(printed) + extra == count
     assert [r["scope"] for r in seed if r["agreement"] == "CAFTA-DR" and r["first"] == "2207"] == [
         "Within quota", "Outside quota"]
@@ -63,7 +68,7 @@ def test_one_rule_per_code_or_range_printed_in_each_annex(texts, seed):
 
 def test_every_rule_and_way_is_quoted_from_the_stored_text(texts, seed):
     for row in seed:
-        words = fta_rules.flat(texts[PART_II[row["agreement"]]]["text"])
+        words = fta_rules.flat(texts[row["passage"]]["text"])
         assert row["rule_text"] in words and row["way_text"] in words
 
 

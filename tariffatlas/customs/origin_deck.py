@@ -14,6 +14,12 @@ Drawn from the same result as the origin page (web.origin_pages.assess), so its 
                         CAFTA-DR Annex 4.1), a table of each material against each way (the change it makes or
                         misses, de minimis, the value content the way asks for) and the verdict; the notes quote
                         the rule's words and the de minimis article the check applied
+    de minimis by weight
+                        KORUS and CAFTA-DR textile or apparel goods: the rule (KORUS Annex 4-A's yarn-forward rule, say),
+                        a table of each fiber or yarn that does not make the change with its weight and its share of
+                        the component that determines classification, the shares added against the limit (7% under
+                        KORUS Article 4.2.7, 10% under CAFTA-DR Article 3.25.7) and the result; the notes quote the
+                        article and, for KORUS chapters 61 to 63, the chapter rule that weighs that component only
     value content       the regional value content by each method at the agreement's usual thresholds, and the
                         product-specific rule's verdict when the code has one
 
@@ -154,8 +160,12 @@ def _rule_slides(deck, store, result):
         notes = ["The rule as printed in %s %s (%s): “%s”" % (result["code"], terms.annex, rule.printed, rule.text)]
         notes += ["Way %d, %s: %s" % (r.alternative.position, WAY_STATUS[r.status], " ".join(r.lines + r.caveats))
                   for r in rule_result.results]
-        notes.append("De minimis is %s%s; materials and their codes are the producer's, as typed." % (
-            terms.article, ", with the exclusions of %s" % terms.exceptions))
+        if shift.textile:
+            notes.append("De minimis is by weight, %s; materials, codes and weights are the producer's, as typed." %
+                         terms.weight_article)
+        else:
+            notes.append("De minimis is %s%s; materials and their codes are the producer's, as typed." % (
+                terms.article, ", with the exclusions of %s" % terms.exceptions))
         slide = _blank(deck, "Rule of %s (%s %s): %s" % (rule.printed, result["code"], terms.annex,
                                                           WAY_STATUS[rule_result.verdict] if rule_result.verdict in
                                                           WAY_STATUS else rule_result.verdict), "\n".join(notes))
@@ -175,14 +185,57 @@ def _rule_slides(deck, store, result):
                    (3.3, 1.2) + (width / ways,) * ways, 10, numeric=(1,))
         lines = []
         for r in rule_result.results:
-            last = [l for l in r.lines if l.startswith(("De minimis", "Regional value content"))]
-            lines.append("Way %d (%s): “%s”%s" % (r.alternative.position, WAY_STATUS[r.status],
+            last = [l for l in r.lines if l.startswith(("De minimis", "Regional value content", "Stated by the user"))]
+            lines.append("Way %d (%s%s): “%s”%s" % (r.alternative.position, WAY_STATUS[r.status],
+                                                     ", %s" % FORWARD_TITLES[r.forward] if r.forward else "",
                                                    r.alternative.text[:160] + ("…" if len(r.alternative.text) > 160 else ""),
                                                    (" " + " ".join(last)) if last else ""))
         lines.append("The good %s the rule of %s." % (VERDICTS.get(rule_result.verdict, rule_result.verdict),
                                                       tariff_shift.dotted(shift.good)))
         _text_box(slide, Inches(0.5), Inches(1.6) + Inches(0.32) * (len(rows) + 1), WIDE - Inches(1), Inches(3.2),
                   lines, size=11)
+
+
+FORWARD_TITLES = {"fiber": "fiber forward", "yarn": "yarn forward", "fabric": "fabric forward"}
+
+
+def _weight_slides(deck, store, result):
+    """De minimis by weight of a KORUS or CAFTA-DR textile good: one slide per way that weighed failing materials."""
+    shift = result["shift"]
+    article, lead, words, elastic_words, whole, _ = tariff_shift.weight_terms(store.book, shift.good, result["code"])
+    korus = result.get("textile_terms") or {}
+    for rule_result in shift.rules:
+        rule = rule_result.rule
+        for r in rule_result.results:
+            if not r.shares:
+                continue
+            percent = shift.terms.weight_percent
+            total_kg = sum(kg for _, kg, _ in r.shares)
+            total = sum(share for _, _, share in r.shares)
+            saved = any(c.saved for c in r.checks)
+            notes = ["%s: “%s”" % (article, words)]
+            if elastic_words:
+                notes.append("%s on elastomeric yarns: “%s”" % (article, elastic_words))
+            if korus.get("component"):
+                notes.append("%s of KORUS Annex 4-A: “%s”" % (korus["chapter_rule"], korus["component"]))
+            notes.append("Weights are the producer's, as typed; each share is the material's weight over the %s kg of "
+                         "%s." % (tariff_shift.kilos(shift.weight), whole))
+            stage = " (%s)" % FORWARD_TITLES[r.forward] if r.forward else ""
+            slide = _blank(deck, "De minimis by weight, %s: %s" % (article, "saves the good" if saved else
+                                                                   "does not save the good"), "\n".join(notes))
+            rows = [(m.label, tariff_shift.kilos(kg), "%.2f%%" % share) for m, kg, share in r.shares]
+            rows.append(("Together", tariff_shift.kilos(total_kg), "%.2f%%" % total))
+            _table(slide, Inches(0.5), Inches(1.3), Inches(8.0), ("Fiber or yarn that does not make the change",
+                                                                  "Weight, kg", "Share of the component"),
+                   rows, (5.0, 1.4, 1.6), 12, numeric=(1, 2))
+            _text_box(slide, Inches(0.5), Inches(1.7) + Inches(0.36) * (len(rows) + 1), WIDE - Inches(1), Inches(3), [
+                "Rule of %s (%s %s)%s: “%s”" % (rule.printed, result["code"], shift.terms.annex, stage,
+                                                 r.alternative.text[:200] + ("…" if len(r.alternative.text) > 200 else "")),
+                "%.2f%% of the %s kg component against a limit of %g%% (%s kg): %s." % (
+                    total, tariff_shift.kilos(shift.weight), percent, tariff_shift.kilos(r.weight_limit),
+                    "within the limit, so de minimis saves the good" if saved else "de minimis does not save the good"),
+                "The good %s the rule of %s." % (VERDICTS.get(rule_result.verdict, rule_result.verdict),
+                                                 tariff_shift.dotted(shift.good))], size=13)
 
 
 def _value_slide(deck, result):
@@ -226,7 +279,8 @@ def origin_deck(store, result):
         lines.append("A %s under the Appendix to Annex 4-B: %s." % (vehicle.vehicle, {
             "meets": "meets all four tests", "fails": "does not meet the Appendix",
             "incomplete": "not shown to meet the Appendix"}[vehicle.verdict]))
-    citation = store.appendix_citation() if vehicle is not None else store.origin_rules_citation(result["code"])
+    citation = store.appendix_citation() if vehicle is not None else store.origin_rules_citation(
+        result["code"], textile=bool(shift is not None and shift.textile))
     if citation:
         lines.append("Rules from %s, retrieved %s." % (citation["source"], citation["retrieved"]))
     _title_slide(deck, what, lines, NOT_A_RULING)
@@ -236,5 +290,7 @@ def origin_deck(store, result):
         _lvc_slide(deck, vehicle)
     if shift is not None and shift.rules and result["code"] != "USMCA":
         _rule_slides(deck, store, result)
+        if shift.textile:
+            _weight_slides(deck, store, result)
     _value_slide(deck, result)
     return _save(deck)
