@@ -153,6 +153,44 @@ HTS10_MONTHLY_FOLDER = "usmca_monthly_hts10"
 HTS10_MONTHLY_FIELDNAMES = ["year", "month", "partner", "hts10", "program", "rate_provision", "kind", "value_usd",
                             "dutiable_usd", "duty_usd"]
 
+# The same monthly files by 10-digit number in every chapter of the schedule (ALL_CHAPTERS, 01 to 97; 77 is reserved
+# and holds no line), for the latest ALL_MONTHS months only: data/census/usmca_monthly_hts10_all/YYYY-MM.csv, same
+# columns as HTS10_MONTHLY_FIELDNAMES. Note 52's unconditional lists name 8-digit subheadings in almost every chapter
+# and eight single 10-digit lines (seven of subdivision (b), in chapters 7, 12, 44 and 85, and one of (j)(1)); by
+# 6-digit code their share could only be split evenly over the code's subheadings. With every line, the covered
+# share of Canada and Mexico is read off the dollars of the listed lines in every chapter (int_note52_line_shares,
+# tariffatlas/spark/covered_shares_hts10.py) over the same 12 months as the USMCA claims the scenarios read.
+ALL_CHAPTERS = tuple("%02d" % n for n in range(1, 98))
+ALL_MONTHS = 12
+HTS10_ALL_FOLDER = "usmca_monthly_hts10_all"
+
+
+def chapter_list(text):
+    """The chapters of a comma list such as "01-97" or "07,12,44-46" (each item a chapter or a range of two), as
+    sorted two-digit text; ValueError for a chapter outside 01 to 97 or an empty list."""
+    out = set()
+    for item in (p.strip() for p in str(text).split(",")):
+        if not item:
+            continue
+        first, _, last = item.partition("-")
+        low, high = int(first), int(last or first)
+        if not 1 <= low <= high <= 97:
+            raise ValueError("chapter %r is not within 01 to 97" % item)
+        out.update("%02d" % n for n in range(low, high + 1))
+    if not out:
+        raise ValueError("no chapter in %r" % text)
+    return tuple(sorted(out))
+
+
+def latest_months(last, months=ALL_MONTHS):
+    """[(year, month)] of the `months` months up to `last`, both included, oldest first."""
+    year, month = last
+    out = []
+    for _ in range(months):
+        out.append((year, month))
+        year, month = (year, month - 1) if month > 1 else (year - 1, 12)
+    return out[::-1]
+
 
 class CensusError(http.FetchError):
     """A monthly file could not be read as the layout says."""
@@ -171,23 +209,26 @@ def fetch(year, month, cache):
     return path
 
 
-def detail_lines(archive, chapters=None):
+def detail_lines(archive, chapters=None, countries=None):
     """The lines of IMP_DETL.TXT in a monthly zip (a path or a file object), one at a time, as text. chapters (HTS
-    chapters as two-digit text) keeps only the lines of those chapters, picked out before decoding."""
-    if chapters is None:
+    chapters as two-digit text) keeps only the lines of those chapters, and countries (Census country codes, such as
+    PARTNERS' values) only the lines of those countries, both picked out before decoding."""
+    if chapters is None and countries is None:
         return zipped_lines(archive, DETAIL)
-    return chapter_detail_lines(archive, chapters)
+    return chapter_detail_lines(archive, chapters, countries)
 
 
-def chapter_detail_lines(archive, chapters):
-    wanted = {c.encode() for c in chapters}
+def chapter_detail_lines(archive, chapters, countries=None):
+    wanted = None if chapters is None else {c.encode() for c in chapters}
+    first, last = FIELDS["cty_code"]
+    places = None if countries is None else {c.encode() for c in countries}
     with zipfile.ZipFile(archive) as zipped:
         name = next((n for n in zipped.namelist() if n.upper() == DETAIL), None)
         if name is None:
             raise CensusError("the monthly file has no %s" % DETAIL)
         with zipped.open(name) as handle:
             for raw in handle:
-                if raw[:2] in wanted:
+                if (wanted is None or raw[:2] in wanted) and (places is None or raw[first - 1:last] in places):
                     yield raw.decode("latin-1").rstrip("\r\n")
 
 
