@@ -8,8 +8,9 @@
 # covered_shares_hts10 <base_path>/census/usmca_monthly_hts10_all/*.csv in the chapters of the job parameter
 # line_chapters (writing comtrade/covered_share_codes.csv),
 # eu_listed_lines only <base_path>/eurostat/imports_from_us_cn8.csv and <base_path>/wto/notice_lines.csv (writing
-# eurostat/listed_codes.csv and eurostat/listed_groups.csv), bound_rates <base_path>/wto/bound_lines.csv, bound_places.csv
-# and the US exports of wto/ (writing wto/bound_groups.csv), and list_sets
+# eurostat/listed_codes.csv and eurostat/listed_groups.csv), bound_rates <base_path>/wto/bound_lines.csv, bound_places.csv,
+# bound_editions.csv, the US exports of wto/, <base_path>/hs/hs6_codes.csv and the bundle's seed
+# warehouse/seeds/hs_correlations.csv (writing wto/bound_groups.csv), and list_sets
 # reads <base_path>/list_sets/*.csv, which the dbt build writes, and writes <base_path>/list_sets/parts.csv. On Databricks base_path is a Unity Catalog volume, which the driver also sees as an
 # ordinary folder under /Volumes, so the jobs' plain file writes work there unchanged.
 bundle:

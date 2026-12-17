@@ -29,7 +29,9 @@
 # The ninth, bound_rates, averages the bound duty of every tariff line of the WTO Schedules read
 # (<base_path>/wto/bound_lines.csv and wto/bound_places.csv, the WTO's Consolidated Tariff Schedules) by the 16 WITS
 # product groups, simple and weighted by US exports to each place (wto/us_exports_hs6.csv and
-# wto/us_exports_bound_hs6.csv), and writes wto/bound_groups.csv (tariffatlas/spark/bound_rates.py). Like the eighth it
+# wto/us_exports_bound_hs6.csv), after walking each Schedule's HS edition (wto/bound_editions.csv) to HS2022 through
+# the WCO's correlation tables (hs/hs6_codes.csv and the seed warehouse/seeds/hs_correlations.csv), and writes
+# wto/bound_groups.csv (tariffatlas/spark/bound_rates.py). Like the eighth it
 # reads no file another task writes and no task reads what it writes, so it waits for none.
 resources:
   jobs:
