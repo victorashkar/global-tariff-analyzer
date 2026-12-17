@@ -147,7 +147,8 @@ class Store:
         shares = data / "comtrade" / "covered_shares.csv"
         for row in _csv(shares) if shares.exists() else []:
             self.covered[row["partner"], row["heading"]][row["product_group"]] = {
-                "year": int(row["year"]), **{f: float(row[f]) for f in COVERED_FIELDS}}
+                "year": int(row["year"]), **{f: float(row[f]) for f in COVERED_FIELDS},
+                "basis": row.get("basis") or "even split", "lines_usd": float(row.get("lines_usd") or 0)}
         self.list_coverage, self.list_coverage_date = self._load_list_coverage(data)
         self.list_overlaps = self._load_list_overlaps(data)
         self.list_triples = self._load_list_triples(data)
@@ -583,8 +584,10 @@ class Store:
 
     def covered_shares(self, iso3, heading):
         """{product group: {year, imports_usd, listed_usd, conditional_usd, covered_share,
-        covered_share_if_conditions_met}} of US imports from this partner under this heading, as the Spark job
-        tariffatlas/spark/covered_shares.py wrote them to data/comtrade/covered_shares.csv; {} when it has no row."""
+        covered_share_if_conditions_met, basis, lines_usd}} of US imports from this partner under this heading, as the
+        Spark jobs tariffatlas/spark/covered_shares.py and covered_shares_hts10.py wrote them to
+        data/comtrade/covered_shares.csv (basis '10-digit lines' where lines_usd of the group's dollars were measured
+        by Census's 10-digit lines, 'even split' otherwise); {} when it has no row."""
         return self.covered.get((iso3, heading), {})
 
     def covered_partners(self):

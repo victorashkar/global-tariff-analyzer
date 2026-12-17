@@ -127,6 +127,7 @@ def test_the_schemas_are_the_dbt_layers():
     assert {resolve(f["name"]) for f in formats.values()} == {"TARIFF_CSV", "TARIFF_JSON", "TARIFF_CENSUS_CSV",
                                                                   "TARIFF_CENSUS_HTS10_CSV",
                                                                   "TARIFF_CENSUS_MONTHLY_HTS10_CSV",
+                                                                  "TARIFF_CENSUS_MONTHLY_HTS10_ALL_CSV",
                                                                   "TARIFF_CENSUS_CHARGES_CSV",
                                                                   "TARIFF_CENSUS_QUOTA_MONTHLY_CSV",
                                                                   "TARIFF_COVERED_SHARE_CODES_CSV",
@@ -259,11 +260,17 @@ def test_the_job_has_the_bundles_tasks_in_its_order():
         # The same file: the bundle's path is relative to resources/, the git checkout's to the repository.
         assert ROOT / python["python_file"] == (folder / theirs["spark_python_task"]["python_file"]).resolve()
         assert (ROOT / python["python_file"]).is_file()
+        extra = ["--chapters", "{{job.parameters.line_chapters}}"] if key == "covered_shares_hts10" else []
         assert python["parameters"] == ["--base", "${var.databricks_base_path}", "--partners",
-                                        "{{job.parameters.partners}}"]
+                                        "{{job.parameters.partners}}"] + extra
+        assert python["parameters"] == [a.replace("${var.base_path}", "${var.databricks_base_path}")
+                                        for a in theirs["spark_python_task"]["parameters"]], key
+    # partners from the variable twin; line_chapters from the local census_all_chapters, which the bundle's variable
+    # line_chapters spells out (tests/test_databricks_bundle.py checks the two name the same chapters).
     assert [(p["name"], p["default"]) for p in job["parameter"]] == [
-        (p["name"], p["default"].replace("var.partners", "var.databricks_partners")) for p in bundled["parameters"]] \
-        == [("partners", "${var.databricks_partners}")]
+        (p["name"], p["default"].replace("var.partners", "var.databricks_partners")
+         .replace("${var.line_chapters}", '${join(",", local.census_all_chapters)}')) for p in bundled["parameters"]] \
+        == [("partners", "${var.databricks_partners}"), ("line_chapters", '${join(",", local.census_all_chapters)}')]
     main, _, _ = bundle_job()
     assert TF["variable"]["databricks_partners"]["default"] == main["variables"]["partners"]["default"] == ""
     assert job["name"] == bundled["name"] and job["max_concurrent_runs"] == bundled["max_concurrent_runs"]
@@ -327,7 +334,8 @@ def test_the_seventh_task_rewrites_the_covered_shares_after_the_first_with_the_b
     (python,) = ours["spark_python_task"]
     assert python["python_file"] == "spark/jobs/covered_shares_hts10.py" and (ROOT / python["python_file"]).is_file()
     assert python["source"] == "GIT" and ours["job_cluster_key"] == "spark"
-    assert python["parameters"] == ["--base", "${var.databricks_base_path}", "--partners", "{{job.parameters.partners}}"]
+    assert python["parameters"] == ["--base", "${var.databricks_base_path}", "--partners", "{{job.parameters.partners}}",
+                                    "--chapters", "{{job.parameters.line_chapters}}"]
     assert not any(d["task_key"] == "covered_shares_hts10" for t in job["task"] for d in t.get("depends_on", []))
 
 
@@ -369,8 +377,9 @@ def test_the_terraform_job_takes_the_list_of_the_194_smaller_partners_unchanged(
     from tariffatlas.spark import arguments
     from tests.test_databricks_bundle import smaller_partners
     job = resources("databricks_job")["trade_by_code"]
-    (parameter,) = job["parameter"]
+    parameter, chapters = job["parameter"]
     assert set(parameter) == {"name", "default"} and parameter["default"] == "${var.databricks_partners}"
+    assert chapters == {"name": "line_chapters", "default": '${join(",", local.census_all_chapters)}'}
     assert TF["output"]["bundle_vars"]["value"]["partners"] == "${var.databricks_partners}"
     value = ",".join(smaller_partners())
     for task in job["task"]:
@@ -491,6 +500,43 @@ def test_loader_only_adds_to_the_monthly_hts10_table_and_transformer_only_reads_
     usage = granted["file_format_usage"]["for_each"]
     assert usage["loader_hts10_mon"] == ["${snowflake_account_role.loader.name}",
                                          "${local.census_monthly_hts10_format}"]
+
+
+def test_the_table_of_every_chapter_has_the_columns_of_its_files_and_the_chapters_of_the_local():
+    """RAW.CENSUS_MONTHLY_HTS10_ALL takes data/census/usmca_monthly_hts10_all/*.csv by position (the same columns as
+    the 13-chapter files), with a format of its own the dbt macro names; its comment names the chapters of
+    local.census_all_chapters, range(1, 98), the 97 chapters of census.ALL_CHAPTERS."""
+    import csv
+    from tariffatlas.sources import census
+    assert LOCALS["census_all_chapters"] == '${[for n in range(1, 98) : format("%02d", n)]}'
+    assert tuple("%02d" % n for n in range(1, 98)) == census.ALL_CHAPTERS
+    table = resources("snowflake_table")["census_monthly_hts10_all"]
+    assert resolve(table["name"]) == "CENSUS_MONTHLY_HTS10_ALL"
+    assert table["schema"] == '${snowflake_schema.layer["RAW"].name}'
+    columns = [c["name"].lower() for c in table["column"]]
+    files = sorted((ROOT / "data" / "census" / "usmca_monthly_hts10_all").glob("*.csv"))
+    assert len(files) == 12
+    for path in files:
+        with path.open() as handle:
+            assert next(csv.reader(handle)) == columns == census.HTS10_MONTHLY_FIELDNAMES, path.name
+    assert all(c["nullable"] is False for c in table["column"])
+    assert "local.census_all_chapters[0]" in table["comment"] and "length(local.census_all_chapters)" in table["comment"]
+    found = resources("snowflake_file_format")["census_monthly_hts10_all_csv"]
+    assert resolve(found["name"]) == "TARIFF_CENSUS_MONTHLY_HTS10_ALL_CSV" and found["skip_header"] == 1
+    assert found["error_on_column_count_mismatch"] is True
+    assert "snowflake_file_format('census_monthly_hts10_all_csv')" in (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+
+
+def test_loader_only_adds_to_the_table_of_every_chapter_and_transformer_only_reads_it():
+    granted = resources("snowflake_grant_privileges_to_account_role")
+    transformer, loader = granted["transformer_census_monthly_hts10_all"], granted["loader_census_monthly_hts10_all"]
+    assert role_of(transformer["account_role_name"]) == "TRANSFORMER" and transformer["privileges"] == ["SELECT"]
+    assert role_of(loader["account_role_name"]) == "LOADER" and set(loader["privileges"]) == {"INSERT", "SELECT"}
+    for grant in (transformer, loader):
+        assert resolve(grant["on_schema_object"][0]["object_name"]) == '"TARIFF_HISTORY"."RAW"."CENSUS_MONTHLY_HTS10_ALL"'
+    usage = granted["file_format_usage"]["for_each"]
+    assert usage["loader_hts10_all"] == ["${snowflake_account_role.loader.name}", "${local.census_hts10_all_format}"]
+    assert not any(k.startswith("transformer") and "hts10_all" in k for k in usage)
 
 
 def test_loader_only_adds_to_the_census_hts10_table_and_transformer_only_reads_it():

@@ -53,7 +53,8 @@ lists of US note 52 (scope note52) that met it. The pages used to pool all 19 mo
    cars left the country-wide duty, on 13 December 2026, -$7,433,971,719.)
 
 2. Stone and Glass, the group the earlier version of this file worked by hand, keeps its all-months figures under
-   window='all months' (0.943630921 off note 52's lists; the latest 12 months give 0.945910889).
+   window='all months' (0.949215940 off note 52's lists; the latest 12 months give 0.960963494; 0.943630921 and
+   0.945910889 while the claims outside the 13 claim chapters were taken off by an even split of each code).
 """
 import csv
 
@@ -66,7 +67,7 @@ OFF_VEHICLES = 0.401720224
 M, R, RATE_RATIO = 65234383980.0, 352694217080.0, 0.0082 * 417928601060.0 / 352694217080.0
 STONE_M, STONE_R = 13220402130.0, 98266605830.0
 STONE_RATIO = 0.0141 * 111487007960.0 / 98266605830.0
-STONE_COVER, STONE_ALL_MONTHS, STONE_12 = 0.345378645, 0.943630921, 0.945910889
+STONE_COVER, STONE_ALL_MONTHS, STONE_12 = 0.190370672, 0.94921594, 0.960963494
 
 
 def ces_by_hand(extra, m=M, r=R, ratio=RATE_RATIO):
@@ -182,7 +183,7 @@ def test_stone_and_glass_keeps_its_all_months_figures_under_that_window(store):
     assert group(before, "Stone and Glass")["extra"] == pytest.approx(0.1 * STONE_COVER * 0.5, abs=1e-12)
     assert group(pooled, "Stone and Glass")["claimed_share"] == STONE_ALL_MONTHS
     assert group(now, "Stone and Glass")["claimed_share"] == STONE_12
-    for result, country, others in ((before, -535367929, 194670028), (pooled, -61906570, 22322269)):
+    for result, country, others in ((before, -298884407, 108222584), (pooled, -30792079, 11096965)):
         by_hand = ces_by_hand(group(result, "Stone and Glass")["extra"], STONE_M, STONE_R, STONE_RATIO)
         assert (round(by_hand[0]), round(by_hand[1])) == (country, others)
         assert group(result, "Stone and Glass")["ces"]["target"] == pytest.approx(by_hand[0], rel=1e-9)
@@ -212,16 +213,17 @@ def test_every_group_with_trade_off_the_lists_uses_its_own_claimed_share_of_the_
 
 
 def test_the_whole_diversion_totals_under_each_window(store):
-    """From scripts/results.py, section 8, CES change for the country in billions: with no claims, Canada -20.75 and
-    Mexico -33.77; with the claims of all 19 months -6.09 and -14.13; of the latest 12 months -6.53 and -15.50;
-    weighted -6.90 and -15.08, with the covered share of the 13 claim chapters measured by 10-digit line (with it split
+    """From scripts/results.py, section 8, CES change for the country in billions: with no claims, Canada -20.48 and
+    Mexico -33.65; with the claims of all 19 months -6.05 and -14.11; of the latest 12 months -6.49 and -15.48;
+    weighted -6.86 and -15.07, with the covered share of all 97 chapters measured by 10-digit line (with the 13 claim
+    chapters alone by line: -20.75, -6.09, -6.53, -6.90 and -33.77, -14.13, -15.50, -15.08; with them split
     evenly over each code's subheadings: -20.69, -6.07, -6.51, -6.87 and -33.74, -14.11, -15.48, -15.06; read by line
     in chapters 44, 87 and 94 alone: -6.05, -6.50, -6.86 and -14.13, -15.50,
     -15.08). Canada's claims fell, so more trade pays the duty; Mexico's weighted window sits above
     its latest 12 months (October 2026 was claimed more than the months before it). Before the claims were read by
     10-digit line, off the car and wood lists: -8.04, -8.62, -9.09 and -16.61, -17.53, -17.68. (Before cars and wood
     products left the country-wide duty: -25.68, -12.62, -13.31, -14.04 and -40.88, -23.96, -25.42, -25.62.)"""
-    expected = {"CAN": (-20.75, -6.09, -6.53, -6.90, 85.1), "MEX": (-33.77, -14.13, -15.50, -15.08, 77.6)}
+    expected = {"CAN": (-20.48, -6.05, -6.49, -6.86, 85.1), "MEX": (-33.65, -14.11, -15.48, -15.07, 77.4)}
     for iso3, (none, pooled, latest, weighted, share) in expected.items():
         result = trade_shift.run(store, iso3)
         windows = {w["window"]: w for w in result["usmca_windows"]}
@@ -249,24 +251,24 @@ def test_the_every_origin_page_reads_the_latest_12_months_and_shows_the_other_wi
     assert {u["months"] for u in result["usmca"].values()} == {"2025-11 to 2026-10"}
     change = {r["iso3"]: r["change"] for r in result["rows"]}
     was = {r["iso3"]: r["change"] for r in before["rows"]}
-    assert (round(was["CAN"] / 1e9, 2), round(change["CAN"] / 1e9, 2)) == (-9.41, 4.59)
-    assert (round(was["MEX"] / 1e9, 2), round(change["MEX"] / 1e9, 2)) == (-16.74, 1.38)
-    assert (round(before["change"] / 1e9, 2), round(result["change"] / 1e9, 2)) == (-204.92, -182.38)
+    assert (round(was["CAN"] / 1e9, 2), round(change["CAN"] / 1e9, 2)) == (-9.13, 4.63)
+    assert (round(was["MEX"] / 1e9, 2), round(change["MEX"] / 1e9, 2)) == (-16.63, 1.40)
+    assert (round(before["change"] / 1e9, 2), round(result["change"] / 1e9, 2)) == (-204.65, -182.34)
     # From scripts/results.py, section 8. Canada and Mexico gain under every window now that their cars pay no
     # country-wide duty and the claims are read off the car list (before the 10-digit claims: Canada +2.58 and
     # Mexico -0.49 over the latest 12 months, all imports -185.29).
     windows = {w["window"]: w for w in result["usmca_windows"]}
     assert [(w, round(windows[w]["origins"]["CAN"]["change"] / 1e9, 2), round(windows[w]["origins"]["MEX"]["change"] / 1e9, 2),
              round(windows[w]["change"] / 1e9, 2)) for w in ("all months", "latest 12 months", "weighted")] == [
-        ("all months", 4.96, 2.73, -181.12), ("latest 12 months", 4.59, 1.38, -182.38),
-        ("weighted", 4.17, 1.82, -182.33)]
+        ("all months", 5.00, 2.74, -181.08), ("latest 12 months", 4.63, 1.40, -182.34),
+        ("weighted", 4.21, 1.83, -182.29)]
     assert windows["latest 12 months"]["used"] and windows["latest 12 months"]["origins"]["CAN"]["change"] == change["CAN"]
     assert round(windows["latest 12 months"]["origins"]["CAN"]["share"] * 100, 1) == 85.1
 
 
 def test_the_pages_and_exports_name_the_windows_shares_and_changes(browser):
     page = browser.text("/diversion/CAN")
-    assert "Meets USMCA, latest 12 months" in page and "2025-11 to 2026-10" in page and "94.6%" in page
+    assert "Meets USMCA, latest 12 months" in page and "2025-11 to 2026-10" in page and "96.1%" in page
     assert "note 52&#39;s unconditional lists" in page or "note 52's unconditional lists" in page
     assert "Fuels had no such trade in those months" in page
     assert 'id="usmca-windows"' in page and "latest 12 months (2025-11 to 2026-10), used above" in page
@@ -299,9 +301,9 @@ def test_the_pages_and_exports_name_the_windows_shares_and_changes(browser):
     assert rows["CAN"]["usmca_claims_window"] == "latest 12 months"
     assert rows["CHN"]["usmca_claims_months"] == rows["CHN"]["change_usd_all_months"] == ""
     assert [round(int(rows["CAN"]["change_usd_%s" % w]) / 1e9, 2) for w in ("latest_12_months", "all_months",
-                                                                            "weighted")] == [4.59, 4.96, 4.17]
+                                                                            "weighted")] == [4.63, 5.00, 4.21]
     assert rows["CAN"]["change_usd"] == rows["CAN"]["change_usd_latest_12_months"]
-    assert rows["MEX"]["usmca_claimed_share_latest_12_months"] == "0.775876086"
+    assert rows["MEX"]["usmca_claimed_share_latest_12_months"] == "0.774380317"
 
 
 def test_another_window_is_the_same_scenario_with_only_the_claims_changed(store):
@@ -332,6 +334,6 @@ def test_the_worked_example_doc_gives_the_pages_figures(store, transport_months)
         g = windows[window]["groups"]["Transportation"]
         assert abs(g["ces"]["target"] - by_hand[0]) < 10 and abs(g["ces"]["rest"] - by_hand[1]) < 10
     assert "| Latest 12, November 2025 to October 2026 (used) | $17,802,067,575 | $25,042,157,076 | 71.09% |" in section
-    assert "from $6.09 billion\nto $6.53 billion" in section
+    assert "from $6.05 billion\nto $6.49 billion" in section
     assert [round(-windows[w]["totals"]["ces"]["target"] / 1e9, 2) for w in ("all months", "latest 12 months")] == \
-        [6.09, 6.53]
+        [6.05, 6.49]

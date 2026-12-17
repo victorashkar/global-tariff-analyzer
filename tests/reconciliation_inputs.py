@@ -43,6 +43,11 @@ def write_empty(folder):
     if not any(hts10.glob("*.csv")):
         (hts10 / "2025-04.csv").write_text(
             "year,month,partner,hts10,program,rate_provision,kind,value_usd,dutiable_usd,duty_usd\n")
+    # The monthly 10-digit files of every chapter (int_note52_line_shares): none, so every code keeps the even split.
+    every_chapter = folder / "census" / census.HTS10_ALL_FOLDER
+    every_chapter.mkdir(parents=True, exist_ok=True)
+    if not any(every_chapter.glob("*.csv")):
+        (every_chapter / "2025-04.csv").write_text(",".join(census.HTS10_MONTHLY_FIELDNAMES) + "\n")
     notices = folder / "wto"
     notices.mkdir(parents=True, exist_ok=True)
     for name, fields in (("notices.csv", wto.NOTICE_FIELDS), ("notice_lines.csv", wto_refresh.LINE_FIELDS),

@@ -6,8 +6,11 @@
 --
 --   covered_share       = 1 - sum(imports x listed share) / imports
 --   even_covered_share  = 1 - sum(imports x even listed share) / imports
---   lines_usd           the group's dollars in codes measured by line; basis '10-digit lines' where it is above $0,
---                       'even split' where no code of the group was
+--   lines_usd           the group's dollars in codes measured by line (every chapter, wherever Census gives the
+--                       code's lines over the window), lines_share the same over imports_usd
+--   single_line_usd     the group's dollars on the eight entries of note 52 that name one 10-digit line
+--   basis               '10-digit lines' where every dollar of the group was measured by line, 'partly 10-digit
+--                       lines' where some were, 'even split' where none was
 --
 -- It is the Census twin of the rows the Spark step covered_shares_hts10 writes for the two partners into
 -- data/comtrade/covered_shares.csv (on Comtrade's trade of the latest year, which the pages read): same codes' shares,
@@ -26,7 +29,8 @@ codes as (
 
 shared as (
     select c.partner, c.hs6, n.heading, g.product_group, g.first_chapter, c.imports_usd, n.basis,
-           coalesce(n.listed_share, 0) as listed_share, coalesce(n.even_listed_share, 0) as even_listed_share
+           coalesce(n.listed_share, 0) as listed_share, coalesce(n.even_listed_share, 0) as even_listed_share,
+           coalesce(n.single_line_usd, 0) as single_line_usd
     from codes as c
     join {{ ref('int_note52_code_shares') }} as n on n.partner = c.partner and n.hs6 = c.hs6
     join {{ ref('wits_groups') }} as g on substr(c.hs6, 1, 2) between g.first_chapter and g.last_chapter
@@ -39,15 +43,18 @@ groups as (
         {{ ordered_sum('imports_usd * listed_share', 'hs6') }} as listed_usd,
         {{ ordered_sum('imports_usd * even_listed_share', 'hs6') }} as even_listed_usd,
         {{ ordered_sum("case when basis = '10-digit lines' then imports_usd else 0 end", 'hs6') }}
-            as lines_usd
+            as lines_usd,
+        {{ ordered_sum('single_line_usd', 'hs6') }} as single_line_usd
     from shared
     group by partner, heading, product_group, first_chapter
 )
 
 select
     g.partner, g.heading, g.product_group, w.first_month, w.last_month, g.imports_usd, g.listed_usd,
-    g.even_listed_usd, g.lines_usd,
-    case when g.lines_usd > 0 then '10-digit lines' else 'even split' end as basis,
+    g.even_listed_usd, g.lines_usd, g.lines_usd / g.imports_usd as lines_share, g.single_line_usd,
+    case when g.lines_usd >= g.imports_usd then '10-digit lines'
+         when g.lines_usd > 0 then 'partly 10-digit lines'
+         else 'even split' end as basis,
     1 - g.listed_usd / g.imports_usd as covered_share,
     1 - g.even_listed_usd / g.imports_usd as even_covered_share
 from groups as g

@@ -16,6 +16,7 @@
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months --target snowflake  new months only
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_hts10 --target snowflake   a new year's 10-digit file
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months_hts10 --target snowflake  new months by 10-digit number
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months_hts10_all --target snowflake  the same, every chapter
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_charges --target snowflake  a new year's charges by line
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_quota_monthly --target snowflake  the quota's months, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_covered_share_codes --target snowflake  the Spark code shares, replaced
@@ -162,6 +163,31 @@
     {%- endif -%}
     {%- set result = run_query(snowflake_census_hts10_monthly_load()) -%}
     {{ log('loaded ' ~ (result.rows | length) ~ ' new monthly Census 10-digit files into raw.census_monthly_hts10', info=true) }}
+{% endmacro %}
+
+
+{#- The monthly Census files by 10-digit number in every chapter (data/census/usmca_monthly_hts10_all/YYYY-MM.csv,
+    the latest 12 months) land in the table raw.census_monthly_hts10_all, which infra/snowflake.tf creates with typed
+    columns and its own file format (its comment names the chapters of the Terraform local census_all_chapters). It
+    grows as raw.census_monthly_hts10 does: one COPY INTO reads the folder census/usmca_monthly_hts10_all/ of the
+    stage, and Snowflake skips the files the table has loaded. A month that has left the window stays in the table;
+    int_note52_line_shares reads only the latest 12 months held. Same columns as the 13-chapter files. -#}
+{% macro snowflake_census_hts10_all_load() %}
+    {{ return('copy into ' ~ target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.census_monthly_hts10_all ('
+              ~ snowflake_census_hts10_monthly_columns() | join(', ') ~ ') from '
+              ~ snowflake_stage_path('census/usmca_monthly_hts10_all/')
+              ~ " file_format = (format_name = '" ~ snowflake_file_format('census_monthly_hts10_all_csv') ~ "')"
+              ~ " pattern = '.*[0-9]{4}-[0-9]{2}[.]csv' on_error = abort_statement") }}
+{% endmacro %}
+
+
+{#- Run by LOADER after `put file://data/census/usmca_monthly_hts10_all/*.csv @raw.tariff_files/census/usmca_monthly_hts10_all/`. -#}
+{% macro load_census_months_hts10_all() %}
+    {%- if target.type != 'snowflake' -%}
+        {{ exceptions.raise_compiler_error('load_census_months_hts10_all is for the snowflake target; DuckDB reads data/ in place') }}
+    {%- endif -%}
+    {%- set result = run_query(snowflake_census_hts10_all_load()) -%}
+    {{ log('loaded ' ~ (result.rows | length) ~ ' new monthly Census 10-digit files of every chapter into raw.census_monthly_hts10_all', info=true) }}
 {% endmacro %}
 
 
@@ -468,6 +494,7 @@
     {{ print(snowflake_census_load() ~ ';') }}
     {{ print(snowflake_census_hts10_load() ~ ';') }}
     {{ print(snowflake_census_hts10_monthly_load() ~ ';') }}
+    {{ print(snowflake_census_hts10_all_load() ~ ';') }}
     {{ print(snowflake_census_charges_load() ~ ';') }}
     {%- for sql in snowflake_census_quota_monthly_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_covered_share_codes_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}

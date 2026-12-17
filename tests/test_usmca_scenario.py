@@ -8,14 +8,14 @@ lists, when the scenario has product lists) and over the latest 12 months held, 
 
 Worked by hand for Canada, Mach and Elec (heading 9903.05.29, +10 points):
 
-    covered share by code, conditions not met   cover_high = 0.950575553   (covered_shares.csv)
+    covered share by code, conditions not met   cover_high = 0.950565846   (covered_shares.csv)
     covered share if every condition is met     cover_low  = 0
     entered free under USMCA off note 52's lists, Nov 2025 to Oct 2026
-        30,350,851,470 / 41,752,204,560          claimed_share = 0.726928118 (usmca_claimed_share_recent.csv)
-    share the duty reaches = 0.950575553 - 0.726928118 x (0.950575553 - 0)
-                          = 0.950575553 x 0.273071882 = 0.259575 (to six places)
+        30,350,829,337 / 41,751,935,382          claimed_share = 0.726932274 (usmca_claimed_share_recent.csv)
+    share the duty reaches = 0.950565846 - 0.726932274 x (0.950565846 - 0)
+                          = 0.950565846 x 0.273067726 = 0.259569 (to six places)
 
-Over every month held (April 2025 to October 2026) the same share was 0.753447566; the months since have less
+Over every month held (April 2025 to October 2026) the same share was 0.753451832; the months since have less
 claimed, so more of the group pays.
 """
 import pytest
@@ -34,16 +34,16 @@ def canada(store):
 
 def test_canada_mach_and_elec_by_hand(store, canada):
     g = group(canada, "Mach and Elec")
-    assert (g["cover_high"], g["cover_low"], g["claimed_share"]) == (0.950575553, 0.0, 0.726928118)
+    assert (g["cover_high"], g["cover_low"], g["claimed_share"]) == (0.950565846, 0.0, 0.726932274)
     assert (g["claimed_scope"], g["claimed_months"]) == ("note52", "2025-11 to 2026-10")
-    reach = 0.950575553 - 0.726928118 * (0.950575553 - 0.0)
-    assert reach == pytest.approx(0.259575, abs=1e-6)
+    reach = 0.950565846 - 0.726932274 * (0.950565846 - 0.0)
+    assert reach == pytest.approx(0.259569, abs=1e-6)
     assert impact.group_coverage(g, 0.75, 0.5) == pytest.approx(reach, abs=1e-12)
     # The figure is the mart's: claimed dollars over the group's imports off the lists, in the latest 12 months.
     row = store.usmca_recent("CAN", "note52", "latest 12 months")["Mach and Elec"]
-    assert (row["imports_usd"], row["claimed_usd"]) == (41752204560.0, 30350851470.0)
-    assert 30350851470 / 41752204560 == pytest.approx(0.726928118, abs=5e-10)
-    assert store.usmca_recent("CAN", "note52", "all months")["Mach and Elec"]["claimed_share"] == 0.753447566
+    assert (row["imports_usd"], row["claimed_usd"]) == (41751935382.0, 30350829337.0)
+    assert 30350829337 / 41751935382 == pytest.approx(0.726932274, abs=5e-10)
+    assert store.usmca_recent("CAN", "note52", "all months")["Mach and Elec"]["claimed_share"] == 0.753451832
 
 
 @pytest.mark.parametrize("iso3", ["CAN", "MEX"])
@@ -116,9 +116,9 @@ def test_canadas_lost_sales_under_each_window_of_months(store, canada):
     assert [w["used"] for w in canada["usmca_windows"]] == [False, True, False]
     assert windows["latest 12 months"]["lost_sales"] == canada["imports"]["central"]["lost_sales"]
     assert (round(windows["all months"]["share"], 4), round(windows["latest 12 months"]["share"], 4),
-            round(windows["weighted"]["share"], 4)) == (0.8648, 0.8513, 0.8438)
+            round(windows["weighted"]["share"], 4)) == (0.8644, 0.8509, 0.8431)
     assert (round(windows["all months"]["lost_sales"] / 1e9, 2), round(windows["latest 12 months"]["lost_sales"] / 1e9, 2),
-            round(windows["weighted"]["lost_sales"] / 1e9, 2)) == (6.15, 6.60, 6.96)
+            round(windows["weighted"]["lost_sales"] / 1e9, 2)) == (6.11, 6.55, 6.93)
     assert windows["latest 12 months"]["months"] == "2025-11 to 2026-10"
     assert windows["weighted"]["weighting"].endswith("half-life 6 months")
     # Less claimed in recent months leaves more trade under the duty, so more sales lost.
@@ -129,7 +129,7 @@ def test_the_page_shows_one_figure_per_group_with_its_source(browser):
     for iso3, heading in (("CAN", "9903.05.93"), ("MEX", "9903.05.94")):
         page = browser.text("/country/%s" % iso3)
         assert 'id="usmca"' in page and heading in page
-        assert "by code and USMCA claims" in page and " to 100.0%, by code" not in page
+        assert "by 10-digit line and USMCA claims" in page and " to 100.0%, by code" not in page
         assert "https://www.census.gov/foreign-trade/reference/rpcodes.html" in page
         assert "data/history/usmca_claimed_share_recent.csv" in page and "2025-11 to 2026-10" in page
         assert "the trade off the unconditional lists of US note 52" in page
@@ -137,7 +137,7 @@ def test_the_page_shows_one_figure_per_group_with_its_source(browser):
         assert "all months (2025-04 to 2026-10)" in page and "half-life 6 months" in page
         assert "condition met" not in page
     page = browser.text("/country/CAN")
-    assert "$6.1 billion" in page and "$6.6 billion" in page and "$7.0 billion" in page
+    assert "$6.1 billion" in page and "$6.6 billion" in page and "$6.9 billion" in page
     assert "read line by line from Census's monthly files by 10-digit number" in page
     assert 'id="usmca"' not in browser.text("/country/CHN")
 
@@ -145,7 +145,7 @@ def test_the_page_shows_one_figure_per_group_with_its_source(browser):
 def test_the_analysis_export_carries_the_claimed_share(browser, store):
     rows = browser.rows("/export/analysis/CAN.csv")
     imports = {r["product_group"]: r for r in rows if r["side"] == "imports"}
-    assert float(imports["Mach and Elec"]["usmca_claimed_share"]) == 0.726928118
+    assert float(imports["Mach and Elec"]["usmca_claimed_share"]) == 0.726932274
     assert (imports["Mach and Elec"]["usmca_claims_scope"], imports["Mach and Elec"]["usmca_claims_months"]) == (
         "note52", "2025-11 to 2026-10")
     assert all(r["usmca_claimed_share"] == "" for r in rows if r["side"] == "exports")
@@ -168,9 +168,9 @@ def test_the_worked_group_of_how_it_works(store, canada):
     assert (reach[0.0] / 1e9, reach[0.5] / 1e9, reach[1.0]) == (pytest.approx(8.342, abs=5e-4),
                                                                  pytest.approx(4.495, abs=5e-4), 0.0)
     band = analysis.analyse(store, "CAN")["imports"]["band"]["lost_sales"]
-    assert canada["imports"]["central"]["lost_sales"] / 1e9 == pytest.approx(6.60, abs=0.005)
-    assert (round(band["p5"] / 1e9, 2), round(band["p95"] / 1e9, 2)) == (4.75, 8.09)
+    assert canada["imports"]["central"]["lost_sales"] / 1e9 == pytest.approx(6.55, abs=0.005)
+    assert (round(band["p5"] / 1e9, 2), round(band["p95"] / 1e9, 2)) == (4.72, 8.04)
     mexico = analysis.analyse(store, "MEX")["imports"]
-    assert mexico["central"]["lost_sales"] / 1e9 == pytest.approx(16.43, abs=0.005)
+    assert mexico["central"]["lost_sales"] / 1e9 == pytest.approx(16.41, abs=0.005)
     assert (round(mexico["band"]["lost_sales"]["p5"] / 1e9, 2), round(mexico["band"]["lost_sales"]["p95"] / 1e9, 2)) == \
-        (11.84, 20.14)
+        (11.83, 20.11)

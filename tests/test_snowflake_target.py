@@ -273,6 +273,21 @@ def test_the_monthly_10_digit_files_are_appended_by_one_copy_into_with_the_colum
     assert not any(re.match(r"create or replace table \w+\.raw\.census_monthly_hts10\b", s) for s in statements)
 
 
+def test_the_monthly_files_of_every_chapter_are_appended_by_one_copy_into_with_the_columns_of_their_header(
+        capsys, tmp_path, monkeypatch):
+    statements = show_load(capsys, tmp_path, monkeypatch)
+    copy = next(s for s in statements if s.startswith("copy into ") and ".raw.census_monthly_hts10_all (" in s)
+    months = sorted((DATA / "census" / "usmca_monthly_hts10_all").glob("*.csv"))
+    assert len(months) == 12
+    for path in months:
+        with path.open() as handle:
+            header = next(csv.reader(handle))
+        assert re.search(r"census_monthly_hts10_all \(([^)]*)\)", copy).group(1).split(", ") == header, path.name
+    assert "from @raw.tariff_files/census/usmca_monthly_hts10_all/ " in copy
+    assert ".raw.tariff_census_monthly_hts10_all_csv'" in copy and "pattern = '.*[0-9]{4}-[0-9]{2}[.]csv'" in copy
+    assert not any(re.match(r"create or replace table \w+\.raw\.census_monthly_hts10_all\b", s) for s in statements)
+
+
 def test_the_census_10_digit_file_is_appended_by_one_copy_into_with_the_columns_of_its_header(
         capsys, tmp_path, monkeypatch):
     statements = show_load(capsys, tmp_path, monkeypatch)

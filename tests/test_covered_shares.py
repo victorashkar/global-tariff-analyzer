@@ -205,7 +205,10 @@ def test_canadas_measuring_instruments_9031_80_by_line_on_the_stored_files(store
     $419,378 (265,155,950 x 532,942 / 336,957,979 = 419,377.94), $132,158,597 less. Canada's Miscellaneous group
     (chapters 90 to 97, $12,118,916,043) had $416,164,680 listed (covered 0.965659909); this code alone would bring it
     to $284,006,083 (0.976565059), and with the other three partly listed codes of chapter 90 (9030.90, 9031.49 and
-    9031.90, $98,307,026 less between them) it is $185,699,057 listed, covered 0.984676925."""
+    9031.90, $98,307,026 less between them) it was $185,699,057 listed, covered 0.984676925, when only the 13 claim
+    chapters were read by line. Read by line in every chapter, one more code of the group moves, 9601.90 (worked
+    ivory, bone and the like: 1 of its 4 subheadings listed, but none of Canada's $4,394,780 of lines), $793,529.75
+    less, so the group has $184,905,527.30 listed, covered 0.984742404."""
     import csv
     from tariffatlas.paths import DATA
     months = ["2025-%02d" % m for m in (11, 12)] + ["2026-%02d" % m for m in range(1, 11)]
@@ -236,25 +239,26 @@ def test_canadas_measuring_instruments_9031_80_by_line_on_the_stored_files(store
     assert round(1 - alone / 12118916043, 9) == 0.976565059
     moved = {r["hs6"]: float(r["imports_usd"]) * (float(r["even_listed_share"]) - float(r["listed_share"]))
              for r in chapter90 if r["listed_share"] != r["even_listed_share"]}
-    assert sorted(moved) == ["903090", "903149", "903180", "903190"]
-    assert round(sum(v for k, v in moved.items() if k != "903180")) == 98307026
+    assert sorted(moved) == ["903090", "903149", "903180", "903190", "960190"]
+    assert round(sum(v for k, v in moved.items() if k not in ("903180", "960190"))) == 98307026
+    assert round(moved["960190"], 2) == 793529.75
     misc = store.covered_shares("CAN", "9903.05.29")["Miscellaneous"]
-    assert misc["imports_usd"] == 12118916043 and round(misc["listed_usd"]) == 185699057
-    assert round(misc["covered_share"], 9) == 0.984676925
+    assert misc["imports_usd"] == 12118916043 and round(misc["listed_usd"], 2) == 184905527.30
+    assert round(misc["covered_share"], 9) == 0.984742404
 
 
 def test_the_share_of_canadas_miscellaneous_group_the_duty_reaches_on_the_country_page(store):
     """HOW_IT_WORKS: with the latest 12 months of claims (82.45% of the trade off note 52's lists claimed) and 89.51%
     of the group off the car and wood lists, the duty reaches covered x (1 - claimed) x off the lists of the group:
-    0.984676925 x 0.175548749 x 0.895123829 = 15.47% by line, against 15.17% with the even split's 0.965659909, $93.4
-    million more of the group's $31.27 billion."""
+    0.984742404 x 0.175530425 x 0.895123829 = 15.47% by line in every chapter, against 15.17% with the even split's
+    0.965659909, $93.8 million more of the group's $31.27 billion."""
     from tariffatlas import analysis, impact
     groups, _, source = analysis.inbound_groups(store, "CAN", "additive", 25.0)
     (misc,) = [g for g in groups if g["group"] == "Miscellaneous"]
     assert source == "WITS" and round(misc["imports"]) == 31268105770
-    assert (misc["cover_high"], misc["cover_low"]) == (0.984676925, 0.0)
+    assert (misc["cover_high"], misc["cover_low"]) == (0.984742404, 0.0)
     assert round(misc["claimed_share"], 4) == 0.8245 and round(misc["off_vehicles_wood"], 4) == 0.8951
     by_line = impact.group_coverage(misc, 0.75, 0.5)
     even = impact.group_coverage(dict(misc, cover_high=0.965659909), 0.75, 0.5)
     assert round(by_line, 4) == 0.1547 and round(even, 4) == 0.1517
-    assert round((by_line - even) * misc["imports"] / 1e6, 1) == 93.4
+    assert round((by_line - even) * misc["imports"] / 1e6, 1) == 93.8

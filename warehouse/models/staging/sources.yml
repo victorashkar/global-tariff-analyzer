@@ -116,6 +116,17 @@ sources:
           external_location: >-
             read_csv('{{ var('data_dir') }}/census/usmca_monthly_hts10/*.csv', header = true, all_varchar = true,
                      union_by_name = true)
+      - name: census_monthly_hts10_all
+        description: >
+          data/census/usmca_monthly_hts10_all/YYYY-MM.csv, one file for each of the latest 12 months: the files of
+          census_monthly by 10-digit HTS number in every chapter, 01 to 97 (scripts/refresh.py census_hts10_all), so
+          that note 52's lists are measured line by line wherever they name part of a 6-digit code. On Snowflake the
+          files land in the table raw.census_monthly_hts10_all that infra/snowflake.tf creates, one COPY INTO per new
+          file (macros/snowflake_stage.sql, load_census_months_hts10_all).
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/census/usmca_monthly_hts10_all/*.csv', header = true, all_varchar = true,
+                     union_by_name = true)
       - name: census_hts10
         description: >
           data/census/imports_hts10_ch44_87_94.csv: US imports for consumption in 2025 from every country by

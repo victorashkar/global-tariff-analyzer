@@ -5,8 +5,8 @@ One product list, heading 9903.82.02 (no country named, so it reaches both partn
 the two subheadings of 7306.30 (7306.30.10 and 7306.30.50): code 730630 is half on the list, on the split of
 int_list_units. The unconditional list of US note 52(b), which lifts 9903.05.29 (Canada) and 9903.05.55 (Mexico),
 names 7306.30.50 (the other half of 730630), 7207.12.00 (all of 720712) and 2711.21.00 (all of 271121); it also
-names the 10-digit line 8704.60.00.10, which is left out (trade is known by 6-digit code, as in the covered
-shares), and subdivision (d)'s civil-aircraft entry for 8704.60.00 has a condition, so it is no part of the
+names the 10-digit line 8704.60.00.10, which is left out here (this refresh holds no 10-digit file of every chapter,
+so trade is known by 6-digit code; tests/test_note52_lines_all_chapters.py adds those files and takes it out), and subdivision (d)'s civil-aircraft entry for 8704.60.00 has a condition, so it is no part of the
 unconditional lists either. Census imports in two months (program, rate provision, kind, dollars):
 
                                   April 2025   May 2025

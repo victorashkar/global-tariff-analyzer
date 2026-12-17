@@ -125,7 +125,9 @@ def code_coverage(store, iso3, heading):
     the lists of notes 50 and 52. For each group: cover_high, the share left once the lists that the code
     alone decides are taken out, and cover_low, the share left if every conditional list (civil aircraft,
     pharmaceutical use, USMCA) were met as well. {} when the file has no row for this partner and heading:
-    then the flat coverage assumption applies.
+    then the flat coverage assumption applies. cover_basis says how the group's codes were measured: '10-digit
+    lines' (Canada and Mexico: the dollars of the listed lines in Census's monthly files of every chapter, lines_share
+    of the group's trade) or 'even split' (each code's trade split evenly over its 8-digit subheadings).
 
     Where the heading leaves section 232 goods out (every country-wide heading stored does, by 9903.05.07 or
     9903.05.90), the groups holding chapters 44, 87 and 94 also carry the share on the passenger-vehicle and wood
@@ -136,7 +138,9 @@ def code_coverage(store, iso3, heading):
         return {}
     off = vehicles_wood_fields(store, iso3, heading)
     return {group: {"cover_high": row["covered_share"], "cover_low": row["covered_share_if_conditions_met"],
-                    "code_trade": row["imports_usd"], "code_year": row["year"], **off.get(group, {})}
+                    "code_trade": row["imports_usd"], "code_year": row["year"], "cover_basis": row.get("basis", "even split"),
+                    "lines_share": row.get("lines_usd", 0.0) / row["imports_usd"] if row["imports_usd"] else 0.0,
+                    **off.get(group, {})}
             for group, row in store.covered_shares(iso3, heading["htsno"]).items()}
 
 

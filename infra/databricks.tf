@@ -15,6 +15,13 @@ resource "databricks_job" "trade_by_code" {
     default = var.databricks_partners
   }
 
+  # The chapters the task covered_shares_hts10 reads by 10-digit line, a comma list: local.census_all_chapters, the
+  # chapters the Snowflake table CENSUS_MONTHLY_HTS10_ALL holds, the twin of the bundle's variable `line_chapters`.
+  parameter {
+    name    = "line_chapters"
+    default = join(",", local.census_all_chapters)
+  }
+
   git_source {
     url      = var.git_url
     provider = "gitHub"
@@ -115,8 +122,9 @@ resource "databricks_job" "trade_by_code" {
     }
   }
 
-  # Note 52's covered shares by 10-digit line for the partners Census gives lines for (Canada and Mexico, in the 13
-  # claim chapters): it reads census/usmca_monthly_hts10/*.csv under the base path and the trade by code, writes
+  # Note 52's covered shares by 10-digit line for the partners Census gives lines for (Canada and Mexico, in the
+  # chapters of the job parameter line_chapters): it reads census/usmca_monthly_hts10_all/*.csv under the base path
+  # and the trade by code, writes
   # comtrade/covered_share_codes.csv and rewrites those partners' rows of the covered_shares.csv the first task wrote,
   # so it waits for covered_shares alone; no other task reads that file.
   task {
@@ -128,7 +136,8 @@ resource "databricks_job" "trade_by_code" {
     spark_python_task {
       source      = "GIT"
       python_file = "spark/jobs/covered_shares_hts10.py"
-      parameters  = ["--base", var.databricks_base_path, "--partners", "{{job.parameters.partners}}"]
+      parameters = ["--base", var.databricks_base_path, "--partners", "{{job.parameters.partners}}",
+      "--chapters", "{{job.parameters.line_chapters}}"]
     }
   }
 

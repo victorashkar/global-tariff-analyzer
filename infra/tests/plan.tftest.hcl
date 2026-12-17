@@ -74,8 +74,13 @@ run "defaults" {
   }
 
   assert {
-    condition     = databricks_job.trade_by_code.task[6].spark_python_task[0].python_file == "spark/jobs/covered_shares_hts10.py" && databricks_job.trade_by_code.task[6].spark_python_task[0].source == "GIT" && databricks_job.trade_by_code.task[6].job_cluster_key == "spark" && join(" ", databricks_job.trade_by_code.task[6].spark_python_task[0].parameters) == "--base /Volumes/main/tariffatlas/data --partners {{job.parameters.partners}}"
-    error_message = "covered_shares_hts10 runs its entry point from the checkout on the job cluster with the base path and the partner list."
+    condition     = databricks_job.trade_by_code.task[6].spark_python_task[0].python_file == "spark/jobs/covered_shares_hts10.py" && databricks_job.trade_by_code.task[6].spark_python_task[0].source == "GIT" && databricks_job.trade_by_code.task[6].job_cluster_key == "spark" && join(" ", databricks_job.trade_by_code.task[6].spark_python_task[0].parameters) == "--base /Volumes/main/tariffatlas/data --partners {{job.parameters.partners}} --chapters {{job.parameters.line_chapters}}"
+    error_message = "covered_shares_hts10 runs its entry point from the checkout on the job cluster with the base path, the partner list and the chapters it reads by line."
+  }
+
+  assert {
+    condition     = [for p in databricks_job.trade_by_code.parameter : p.name] == ["partners", "line_chapters"] && length(split(",", databricks_job.trade_by_code.parameter[1].default)) == 97 && startswith(databricks_job.trade_by_code.parameter[1].default, "01,02,03,") && endswith(databricks_job.trade_by_code.parameter[1].default, ",96,97")
+    error_message = "The job parameter line_chapters names every chapter, 01 to 97, from the local census_all_chapters."
   }
 
   assert {
@@ -266,6 +271,57 @@ run "census_monthly_hts10" {
   assert {
     condition     = snowflake_grant_privileges_to_account_role.file_format_usage["loader_hts10_mon"].account_role_name == "LOADER" && !contains(keys(snowflake_grant_privileges_to_account_role.file_format_usage), "transformer_hts10_mon")
     error_message = "Only LOADER uses the monthly 10-digit files' format."
+  }
+}
+
+# The table the monthly Census files of every chapter by 10-digit number land in, its own file format and the grants
+# on it: LOADER may only add rows, TRANSFORMER (stg_census_imports_hts10_all) may only read them.
+run "census_monthly_hts10_all" {
+  command = plan
+
+  assert {
+    condition     = snowflake_table.census_monthly_hts10_all.name == "CENSUS_MONTHLY_HTS10_ALL" && snowflake_table.census_monthly_hts10_all.schema == "RAW"
+    error_message = "The monthly 10-digit files of every chapter land in RAW.CENSUS_MONTHLY_HTS10_ALL."
+  }
+
+  assert {
+    condition     = join(",", [for c in snowflake_table.census_monthly_hts10_all.column : c.name]) == "YEAR,MONTH,PARTNER,HTS10,PROGRAM,RATE_PROVISION,KIND,VALUE_USD,DUTIABLE_USD,DUTY_USD"
+    error_message = "The columns are those of data/census/usmca_monthly_hts10_all/*.csv, in its order (COPY INTO loads by position)."
+  }
+
+  assert {
+    condition     = strcontains(snowflake_table.census_monthly_hts10_all.comment, "(chapters 01 to 97, 97 chapters)")
+    error_message = "The table names the chapters of the local census_all_chapters: every chapter, 01 to 97."
+  }
+
+  assert {
+    condition     = alltrue([for c in snowflake_table.census_monthly_hts10_all.column : !c.nullable]) && snowflake_table.census_monthly_hts10_all.column[3].type == "VARCHAR(10)"
+    error_message = "No column may be null, and the 10-digit number is text so that its leading zero stays."
+  }
+
+  assert {
+    condition     = snowflake_file_format.census_monthly_hts10_all_csv.name == "TARIFF_CENSUS_MONTHLY_HTS10_ALL_CSV" && snowflake_file_format.census_monthly_hts10_all_csv.skip_header == 1 && snowflake_file_format.census_monthly_hts10_all_csv.error_on_column_count_mismatch == true
+    error_message = "The file skips its header and a line of another layout stops the load."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.loader_census_monthly_hts10_all.account_role_name == "LOADER" && toset(snowflake_grant_privileges_to_account_role.loader_census_monthly_hts10_all.privileges) == toset(["INSERT", "SELECT"])
+    error_message = "LOADER adds rows to the table of every chapter and nothing more."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_census_monthly_hts10_all.account_role_name == "TRANSFORMER" && toset(snowflake_grant_privileges_to_account_role.transformer_census_monthly_hts10_all.privileges) == toset(["SELECT"])
+    error_message = "TRANSFORMER only reads the table of every chapter."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_census_monthly_hts10_all.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"CENSUS_MONTHLY_HTS10_ALL\"" && snowflake_grant_privileges_to_account_role.loader_census_monthly_hts10_all.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"CENSUS_MONTHLY_HTS10_ALL\""
+    error_message = "Both grants name the one table."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.file_format_usage["loader_hts10_all"].account_role_name == "LOADER" && !contains(keys(snowflake_grant_privileges_to_account_role.file_format_usage), "transformer_hts10_all")
+    error_message = "Only LOADER uses the format of the files of every chapter."
   }
 }
 

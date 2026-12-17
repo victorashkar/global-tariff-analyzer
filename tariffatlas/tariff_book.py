@@ -686,6 +686,11 @@ class TariffBook:
         """[(lifted heading, hts_prefix, condition_text)] of every list entry down to 8 digits; see lifted_lists.sql."""
         return self._rows("lifted_lists.sql")
 
+    def lifted_lines(self):
+        """[(lifted heading, hts_prefix, condition_text)] of the list entries of 10 digits, each one statistical
+        line; see lifted_lines.sql."""
+        return self._rows("lifted_lines.sql")
+
     def ordinary_rates(self, partner, year):
         """[(product group, imports, ad valorem, other, unmatched dollars, ad valorem lines, other lines, simple
         average, weighted average, fob_to_cif)] of the ordinary US rate on one partner's imports; see

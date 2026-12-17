@@ -11,10 +11,10 @@
 --   on_truck_parts   parts of medium- and heavy-duty vehicles (9903.74.08, note 38(i))
 --   lists            every list heading that names the line, sorted, separated by spaces
 --                    (int_usmca_hts10_list_marks), '' for none
---   on_note52        note 52's unconditional lists, by the rule of int_note52_code_shares (an entry of 2, 4, 6 or 8
---                    digits lifting the partner's country-wide heading is a prefix of the line's subheading; an
---                    entry of 10 digits is left out, as it is in the covered shares the scenarios set the claimed
---                    share against)
+--   on_note52        note 52's unconditional lists, by the rule of int_note52_line_shares (an entry of 2, 4, 6 or 8
+--                    digits lifting the partner's country-wide heading is a prefix of the line's number, or an entry
+--                    of 10 digits is the number itself, such as 4407.99.0295 and 8505.11.0070 of subdivision (b)), the
+--                    same mark the covered shares the scenarios set the claimed share against are measured by
 --
 -- int_usmca_scopes reads the marks to give each line its own part in each scope, so a 6-digit code that holds goods
 -- on a list and goods off it keeps the claims of each as filed. A table, not a view: it is read for every scope.
@@ -49,7 +49,7 @@ on_note52 as (
     from lines as t
     join partner_headings as ph on ph.partner = t.partner
     join {{ ref('stg_note52_lists') }} as l
-      on l.digits <= 8 and substr(t.hts10, 1, l.digits) = l.hts_prefix and {{ has_word('l.lifts', 'ph.heading') }}
+      on l.digits <= 10 and substr(t.hts10, 1, l.digits) = l.hts_prefix and {{ has_word('l.lifts', 'ph.heading') }}
 )
 
 select

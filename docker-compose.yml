@@ -14,7 +14,8 @@
 #          check of shared days. Both write into ./data.
 # comtrade-cache keeps every Comtrade answer, so a container that stops mid-run asks again only for what is
 #          missing; french-cache keeps the French returns (never written into ./data) and the placebo parts
-#          between tasks; airflow-home keeps Airflow's database (which tasks are done) and its generated password.
+#          between tasks; census-cache keeps Census's monthly zips (about 300 MB each), so the Census tasks read a
+#          month once; airflow-home keeps Airflow's database (which tasks are done) and its generated password.
 name: tariff-atlas
 
 services:
@@ -86,6 +87,7 @@ services:
       - ./data:/opt/tariffatlas/data
       - comtrade-cache:/opt/tariffatlas/.cache/comtrade
       - french-cache:/opt/tariffatlas/.cache/french
+      - census-cache:/opt/tariffatlas/.cache/census
       - airflow-home:/opt/airflow
     restart: unless-stopped
 
@@ -96,4 +98,5 @@ networks:
 volumes:
   comtrade-cache:
   french-cache:
+  census-cache:
   airflow-home:

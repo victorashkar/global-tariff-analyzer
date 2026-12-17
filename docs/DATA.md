@@ -27,6 +27,7 @@ stored copies are committed, so the tests and the app run offline.
 | World Bank World Development Indicators: GDP and goods exports | https://api.worldbank.org/v2/ | CC BY 4.0 | 2026-12-01 | 235 | `data/worldbank/economy.csv` |
 | US Census Bureau, U.S. Imports of Merchandise (monthly IMDB files, no key): imports for consumption from Canada and Mexico by 6-digit HTS code, special program indicator and rate provision, one file per month from April 2025 to October 2026 (each month its file's year to date less the file before it; January alone) | https://www.census.gov/foreign-trade/data/IMDB.html (files https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2503.ZIP to IMDB2512.ZIP and https://www.census.gov/trade/downloads/2026/Merch/im_m/IMDB2601.ZIP to IMDB2610.ZIP) | US government work | 2026-12-11 | 293,731 rows in 19 files | `data/census/usmca_monthly/2025-04.csv`, `data/census/usmca_monthly/2025-05.csv`, `data/census/usmca_monthly/2025-06.csv`, `data/census/usmca_monthly/2025-07.csv`, `data/census/usmca_monthly/2025-08.csv`, `data/census/usmca_monthly/2025-09.csv`, `data/census/usmca_monthly/2025-10.csv`, `data/census/usmca_monthly/2025-11.csv`, `data/census/usmca_monthly/2025-12.csv`, `data/census/usmca_monthly/2026-01.csv`, `data/census/usmca_monthly/2026-02.csv`, `data/census/usmca_monthly/2026-03.csv`, `data/census/usmca_monthly/2026-04.csv`, `data/census/usmca_monthly/2026-05.csv`, `data/census/usmca_monthly/2026-06.csv`, `data/census/usmca_monthly/2026-07.csv`, `data/census/usmca_monthly/2026-08.csv`, `data/census/usmca_monthly/2026-09.csv`, `data/census/usmca_monthly/2026-10.csv` |
 | US Census Bureau, U.S. Imports of Merchandise (monthly IMDB files, no key): imports for consumption from Canada and Mexico by 10-digit HTS number, special program indicator and rate provision, in the 13 chapters where the passenger-vehicle, wood, steel and aluminum derivative and truck lists name lines of 8 and 10 digits (40, 44, 70, 72, 73, 74, 76, 83, 84, 85, 87, 90, 94), one file per month from April 2025 to October 2026, from the same zips as the 6-digit files | https://www.census.gov/foreign-trade/data/IMDB.html (the same files, IMDB2503.ZIP to IMDB2610.ZIP) | US government work | 2026-12-16 (zips downloaded 2026-12-11) | 289,099 rows in 19 files | `data/census/usmca_monthly_hts10/2025-04.csv`, `data/census/usmca_monthly_hts10/2025-05.csv`, `data/census/usmca_monthly_hts10/2025-06.csv`, `data/census/usmca_monthly_hts10/2025-07.csv`, `data/census/usmca_monthly_hts10/2025-08.csv`, `data/census/usmca_monthly_hts10/2025-09.csv`, `data/census/usmca_monthly_hts10/2025-10.csv`, `data/census/usmca_monthly_hts10/2025-11.csv`, `data/census/usmca_monthly_hts10/2025-12.csv`, `data/census/usmca_monthly_hts10/2026-01.csv`, `data/census/usmca_monthly_hts10/2026-02.csv`, `data/census/usmca_monthly_hts10/2026-03.csv`, `data/census/usmca_monthly_hts10/2026-04.csv`, `data/census/usmca_monthly_hts10/2026-05.csv`, `data/census/usmca_monthly_hts10/2026-06.csv`, `data/census/usmca_monthly_hts10/2026-07.csv`, `data/census/usmca_monthly_hts10/2026-08.csv`, `data/census/usmca_monthly_hts10/2026-09.csv`, `data/census/usmca_monthly_hts10/2026-10.csv` |
+| US Census Bureau, U.S. Imports of Merchandise (monthly IMDB files, no key): the same imports by 10-digit HTS number in every chapter, 01 to 97, for the latest 12 months only, from the same zips | https://www.census.gov/foreign-trade/data/IMDB.html (IMDB2510.ZIP to IMDB2610.ZIP) | US government work | 2026-12-17 (zips downloaded 2026-12-11) | 348,920 rows in 12 files | `data/census/usmca_monthly_hts10_all/2025-11.csv`, `data/census/usmca_monthly_hts10_all/2025-12.csv`, `data/census/usmca_monthly_hts10_all/2026-01.csv`, `data/census/usmca_monthly_hts10_all/2026-02.csv`, `data/census/usmca_monthly_hts10_all/2026-03.csv`, `data/census/usmca_monthly_hts10_all/2026-04.csv`, `data/census/usmca_monthly_hts10_all/2026-05.csv`, `data/census/usmca_monthly_hts10_all/2026-06.csv`, `data/census/usmca_monthly_hts10_all/2026-07.csv`, `data/census/usmca_monthly_hts10_all/2026-08.csv`, `data/census/usmca_monthly_hts10_all/2026-09.csv`, `data/census/usmca_monthly_hts10_all/2026-10.csv` |
 | US Census Bureau, U.S. Imports of Merchandise, December 2025 file (year to date, so all of 2025): imports for consumption by country and 10-digit HTS number with quantity 1 and 2 and their units (`CONCORD.TXT`), summed over districts, programs and rate provisions, for the 10-digit lines under the 1,236 subheadings whose ordinary rate is not a percentage; country codes matched to ISO by name (`census.CENSUS_NAMES` for those written differently) | https://www.census.gov/foreign-trade/data/IMDB.html (file https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2512.ZIP) | US government work | 2026-12-11 | 21,431 rows, 179 partners | `data/census/imports_hts10_units.csv` |
 | US Census Bureau, U.S. Imports of Merchandise, December 2025 file (year to date, so all of 2025): imports for consumption by country and 10-digit HTS number in chapters 44, 87 and 94 (where the passenger-vehicle and wood-product lists name their codes), summed over districts, programs and rate provisions, and the same lines summed by 6-digit code as they are read; country codes matched to ISO as above | https://www.census.gov/foreign-trade/data/IMDB.html (file https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2512.ZIP) | US government work | 2026-12-13 | 22,538 lines and 8,972 six-digit totals, 187 partners | `data/census/imports_hts10_ch44_87_94.csv`, `data/census/imports_hs6_ch44_87_94.csv` |
 | US Census Bureau, U.S. Imports of Merchandise, December 2025 file (year to date, so all of 2025): imports for consumption from the United Kingdom of every 10-digit line under the 12 subheadings of the car quota of note 33(i) (`data/hts/quotas.csv`), with both quantities and their units, summed over districts, programs and rate provisions; the vehicles counted against the quota's 100,000 a year (the dbt model `int_list_quotas`) | https://www.census.gov/foreign-trade/data/IMDB.html (file https://www.census.gov/trade/downloads/2025/Merch/im_m/IMDB2512.ZIP) | US government work | 2026-12-14 | 32 lines, 111,723 vehicles (all in number, unit NO), $7,211,473,115 | `data/census/quota_lines_hts10.csv` |
@@ -368,22 +369,23 @@ The nine fetched first:
   country-wide heading (131 of the 217 with trade, such as Laos, have none), written on 2026-12-12. Columns: partner, year, heading, product_group, imports_usd, listed_usd (on a list the code alone
   decides), conditional_usd (on a list with a condition only), covered_share, covered_share_if_conditions_met,
   basis and lines_usd. Every partner's rows are on the even split (basis `even split`) except Canada's and Mexico's:
-  the step `covered_shares_hts10` rewrote their 32 rows on 2026-12-16 with each code in the 13 claim chapters measured
-  by its 10-digit lines (below), basis `10-digit lines` on the 14 groups with such codes, lines_usd their Comtrade
-  dollars (Canada's Miscellaneous $10,417,569,873 of $12,118,916,043).
+  the step `covered_shares_hts10` rewrote their 32 rows on 2026-12-17 with each code measured by its 10-digit lines
+  in every chapter (below), basis `10-digit lines` on all 32 groups, lines_usd their Comtrade dollars (Canada's
+  Chemicals 97.4% of its dollars, the codes with no line in the 12 months keeping the even split).
 - `data/comtrade/covered_share_codes.csv` is computed by `tariffatlas/spark/covered_shares_hts10.py` (written on
-  2026-12-16): for Canada and Mexico, every 6-digit code of their 2023 Comtrade trade (8,559 rows) with the share of it
+  2026-12-17): for Canada and Mexico, every 6-digit code of their 2023 Comtrade trade (8,559 rows) with the share of it
   the unconditional lists of US note 52 take out of their country-wide heading. Columns: partner, year, heading, hs6,
-  basis (`10-digit lines` for the 3,099 codes whose lines in `data/census/usmca_monthly_hts10/` add up to more than $0
-  over November 2025 to October 2026, `even split` for the rest), imports_usd (Comtrade), subheadings,
-  listed_subheadings, even_listed_share (listed subheadings over subheadings, kept for every code), lines, line_usd
-  and line_listed_usd (Census's dollars of the code's lines and of its listed lines over the 12 months),
-  line_listed_share (blank on the even split), listed_share and conditional_share (the shares used), first_month and
-  last_month. A line is listed when an entry of 2, 4, 6 or 8 digits lifting the partner's heading starts its number;
-  the eight 10-digit entries of note 52 stay out, as in the claims. Only four codes come out differently from the even
-  split, all in chapter 90 (9030.90, 9031.49, 9031.80, 9031.90, for both partners); in every other claim-chapter code
-  note 52 lists all of a code's subheadings or none. The dbt model `int_note52_code_shares` gives the same line shares
-  from the same files (the dbt test `covered_share_codes_match_the_dbt_lines`); on Snowflake the file would land in
+  basis (`10-digit lines` for the 7,893 codes whose lines in `data/census/usmca_monthly_hts10_all/` add up to more
+  than $0 over November 2025 to October 2026, `even split` for the 666 with no line in those months), imports_usd
+  (Comtrade), subheadings, listed_subheadings, even_listed_share (listed subheadings over subheadings, kept for every
+  code), lines, line_usd and line_listed_usd (Census's dollars of the code's lines and of its listed lines over the 12
+  months), line_listed_share (blank on the even split), listed_share and conditional_share (the shares used),
+  first_month and last_month. A line is listed when an entry of 2, 4, 6 or 8 digits lifting the partner's heading
+  starts its number or an entry of 10 digits is its number (the seven 10-digit entries of note 52(b) that lift Canada's
+  and Mexico's headings; the claims mark the same lines). Mexico's 7106.91 (unwrought silver) is 100% listed by line,
+  50% by the even split; Canada's 1205.10 (rapeseed) 18.66% by line (the single line 1205.10.0010), 0% by the even
+  split. The dbt model `int_note52_code_shares` gives the same line shares from the same files (the dbt test
+  `covered_share_codes_match_the_dbt_lines`, within a cent); on Snowflake the file would land in
   `RAW.COVERED_SHARE_CODES` (infra/snowflake.tf, never applied).
 - `data/comtrade/ordinary_rates.csv` and `data/comtrade/non_ad_valorem.csv` are computed by the second job, from
   the trade by code and the ordinary (column 1 general) rates of HTS chapters 1 to 97, written on 2026-12-12. One row
@@ -453,6 +455,16 @@ and aluminum derivatives (note 16(c)) and the truck lists (note 38(b), (c) and (
 in another chapter. Until 2026-12-16 the files held chapters 44, 87 and 94 alone (47,021 rows). Each month's lines add up to the 6-digit file of the same month, partner by partner, code by code, program by
 program and rate provision by rate provision, to the dollar (the dbt test `usmca_claims_hts10_add_up_to_hs6`, and
 `tests/test_usmca_claims_hts10.py` in plain Python on two months).
+
+`python scripts/refresh.py census_hts10_all` reads the same zips for every chapter, 01 to 97 (`census.ALL_CHAPTERS`),
+for the latest 12 months only, the lines of Canada (Census code 1220) and Mexico (2010) picked out by chapter and
+country before decoding: `data/census/usmca_monthly_hts10_all/YYYY-MM.csv`, same columns, 348,920 rows in 12 files
+(November 2025 to October 2026, 16 MB), read in 50 seconds from the cached zips on 2026-12-17. A month that leaves
+the window is deleted at the next refresh. Every month's lines add up to its 6-digit file in every chapter, partner,
+code, program and rate provision, to the dollar (the dbt test `hts10_all_lines_add_up_to_census_hs6`, and
+`tests/test_note52_lines_all_chapters.py` in plain Python over the 12 months); in the 13 claim chapters they are
+the rows of `usmca_monthly_hts10/` exactly. 96 chapters have a line (77 is reserved). On Snowflake the files would
+land in `RAW.CENSUS_MONTHLY_HTS10_ALL` (infra/snowflake.tf, never applied).
 
 Why April: in January and February 2025 no Canadian or Mexican line had rate provision 19; in March, when Executive
 Orders 14231 and 14232 freed goods entered free under USMCA from the duty of heading 9903.01.10 (from March 7),

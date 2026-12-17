@@ -1,5 +1,5 @@
--- The 10-digit lines int_note52_line_shares measures note 52's lists on add up, code by code, to the code's trade in
--- Census's 6-digit files over the same 12 months (usmca_claims_monthly), to the dollar, and their line shares to 1
+-- The 10-digit lines int_note52_line_shares measures note 52's lists on add up, code by code in every chapter (01 to
+-- 97), to the code's trade in Census's 6-digit files over the same 12 months (usmca_claims_monthly), to the dollar, and their line shares to 1
 -- (within 1e-9) wherever the code's lines add up to more than $0: no line is lost or counted twice, so the listed share
 -- of a code (the shares of its listed lines) and its unlisted share are parts of the whole of its trade. Rows returned
 -- fail.
@@ -18,7 +18,7 @@ by_code as (
     from {{ ref('usmca_claims_monthly') }} as c
     cross join window_months as w
     where c.year * 100 + c.month between w.first_month and w.last_month
-      and substr(c.hs6, 1, 2) in {{ line_chapters() }}
+      and substr(c.hs6, 1, 2) between '01' and '97'
     group by c.partner, c.hs6
 )
 

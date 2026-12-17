@@ -77,7 +77,8 @@ def test_the_stored_data_gives_the_readme_figures(store):
     # -0.269, 29 hits and -5.85% before the USMCA claims were read off the car and wood lists by 10-digit line
     assert round(check["spearman"], 3) == -0.264
     assert round(check["p"], 2) == 0.04
-    assert round(check["model_pct"], 2) == -5.76 and round(check["record_pct"], 2) == 4.54
+    # -5.76% while the covered shares outside the 13 claim chapters were split evenly over each code's subheadings
+    assert round(check["model_pct"], 2) == -5.75 and round(check["record_pct"], 2) == 4.54
 
 
 def test_the_results_script_prints_them():

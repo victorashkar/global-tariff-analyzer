@@ -3,19 +3,21 @@
 -- diversion pages read (tariffatlas/sql/exempt_trade.sql and the Spark jobs covered_shares.py and
 -- covered_shares_hts10.py), each row marked by its basis:
 --
---   '10-digit lines'  in the chapters of the var usmca_line_chapters, where Census gives the code's lines by month
---                     (int_note52_line_shares, the latest 12 months): the dollars of its listed lines over the
---                     dollars of all its lines, wherever those add up to more than $0;
---   'even split'      elsewhere: the code's trade split evenly over its 8-digit subheadings in chapters 1 to 97;
+--   '10-digit lines'  in every chapter where Census gives the code's lines over the latest 12 months
+--                     (int_note52_line_shares, from the monthly files by 10-digit number of chapters 01 to 97): the
+--                     dollars of its listed lines over the dollars of all its lines, wherever those add up to more
+--                     than $0; a line is listed when an entry of 2, 4, 6 or 8 digits is a prefix of its number or an
+--                     entry of 10 digits is its number (single_line_usd: the dollars listed by such an entry alone);
+--   'even split'      elsewhere: the code's trade split evenly over its 8-digit subheadings in chapters 1 to 97.
 --
--- even_listed_share keeps the even split beside the line share for every code. In both,
+-- even_listed_share keeps the even split beside the line share for every code. In it,
 --   a subheading is listed when an entry of 2, 4, 6 or 8 digits lifting the partner's heading is one of its prefixes;
---   an entry of 10 digits is left out (by code it frees only part of a subheading; by line it stays out too, as in
---   the claims' on_note52 of int_usmca_hts10_lines, so that both sides read the same lists);
+--   an entry of 10 digits is left out (by code it frees an unknown part of a subheading);
 --   a code with no subheading in the schedule counts as unlisted.
 --
 -- Using the same rule as the covered share matters: the pages take the share meeting the USMCA condition off the
--- trade the covered share leaves, and the two must be measured on the same lists.
+-- trade the covered share leaves, and the two must be measured on the same lists. int_usmca_scopes takes a code's
+-- 'note52' part off by this listed_share, and a line of the 13 chapters read by line by int_usmca_hts10_lines' mark.
 --
 -- The partner's heading is the country-wide heading of note 52(a) (9903.05.20 to 9903.05.84) naming it:
 -- 9903.05.29 for Canada and 9903.05.55 for Mexico.
@@ -70,7 +72,8 @@ by_line as (
         partner, hs6,
         count(*) as lines,
         sum(value_usd) as line_usd,
-        sum(case when on_note52 then value_usd else 0 end) as line_listed_usd
+        sum(case when on_note52 then value_usd else 0 end) as line_listed_usd,
+        sum(case when single_line then value_usd else 0 end) as single_line_usd
     from {{ ref('int_note52_line_shares') }}
     group by partner, hs6
 ),
@@ -86,6 +89,7 @@ shares as (
         coalesce(b.lines, 0) as lines,
         coalesce(b.line_usd, 0) as line_usd,
         coalesce(b.line_listed_usd, 0) as line_listed_usd,
+        coalesce(b.single_line_usd, 0) as single_line_usd,
         case when b.line_usd > 0 then b.line_listed_usd / b.line_usd end as line_listed_share
     from per_code as c
     join partner_headings as ph on ph.partner = c.partner

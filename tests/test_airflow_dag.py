@@ -63,7 +63,7 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     # The Census 10-digit lines of chapters 44, 87 and 94 come in on their own branch, before the history.
     assert dag.get_task("census_hts10").upstream_task_ids == set()
     assert dag.get_task("history").upstream_task_ids == {"manifest", "census_hts10", "census_claims",
-                                                         "census_charges", "census_quota_monthly",
+                                                         "census_hts10_all", "census_charges", "census_quota_monthly",
                                                          "wto_notifications", "eurostat_cn8", "bound_lines"}
     # Census's import charges by 10-digit line too, outside the Comtrade pool: the history, then the Spark jobs
     # (freight_by_code among them) and the report all come after it.
@@ -77,6 +77,10 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     # So do the monthly USMCA claims, by 6-digit code and by 10-digit number, outside the Comtrade pool.
     assert dag.get_task("census_claims").upstream_task_ids == set()
     assert dag.get_task("census_claims").pool != "comtrade" and dag.get_task("census_claims").priority_weight == 0
+    # And the latest 12 months by 10-digit number in every chapter, for note 52's covered shares by line.
+    assert dag.get_task("census_hts10_all").upstream_task_ids == set()
+    assert dag.get_task("census_hts10_all").downstream_task_ids == {"history"}
+    assert dag.get_task("census_hts10_all").pool != "comtrade" and dag.get_task("census_hts10_all").priority_weight == 0
     # The WTO notices and US exports by code, on their own branch in the Comtrade pool (the exports call it).
     assert dag.get_task("wto_notifications").upstream_task_ids == set()
     assert dag.get_task("wto_notifications").pool == "comtrade" and dag.get_task("wto_notifications").retries >= 1
@@ -131,6 +135,22 @@ def test_the_census_claims_task_fetches_both_monthly_files_then_builds_the_claim
     chapters = ["40", "44", "70", "72", "73", "74", "76", "83", "84", "85", "87", "90", "94"]
     assert dag.get_task("census_claims").python_callable() == {"months": 2, "chapters": chapters, "built": 7}
     assert done == ["census", "census_monthly_hts10", "+usmca_claimed_share +usmca_claimed_share_recent"]
+
+
+def test_the_census_hts10_all_task_reads_every_chapter_then_builds_the_covered_shares_mart(monkeypatch):
+    """census_hts10_all runs the step of every chapter, then a dbt build of note52_covered_shares with everything
+    upstream and the test that holds every chapter's lines to the 6-digit files (both replaced by recorders here; the
+    dbt build is run in full by scripts/warehouse.py and tests/test_note52_lines_all_chapters.py)."""
+    import refresh
+    import warehouse
+    monkeypatch.delenv("TRADE_DATA_DIR", raising=False)
+    dag = load()
+    done = []
+    monkeypatch.setattr(refresh, "refresh_census_hts10_all",
+                        lambda: done.append("census_hts10_all") or ["m%d.csv" % n for n in range(12)])
+    monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 9)
+    assert dag.get_task("census_hts10_all").python_callable() == {"months": 12, "built": 9}
+    assert done == ["census_hts10_all", "+note52_covered_shares hts10_all_lines_add_up_to_census_hs6"]
 
 
 def test_the_census_claims_task_stops_before_reading_when_a_list_reaches_another_chapter(monkeypatch, tmp_path):
@@ -366,6 +386,7 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
                      "shares": ("skipped", 1), "chapter_99": ("success", 2), "report": ("success", 1),
                      # So does the Census task, and the history runs all the same.
                      "census_hts10": ("skipped", 1), "census_claims": ("skipped", 1),
+                     "census_hts10_all": ("skipped", 1),
                      "census_charges": ("skipped", 1), "census_quota_monthly": ("skipped", 1),
                      "wto_notifications": ("skipped", 1), "eurostat_cn8": ("skipped", 1), "bound_lines": ("skipped", 1),
                      "totals": ("success", 1), "census_totals": ("skipped", 1),
@@ -393,3 +414,11 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
     assert rows(data / "comtrade" / "coverage_report.csv") == [
         {**dict.fromkeys(trade_refresh.REPORT_FIELDS, ""), "partner": "CAN", "year": "2023", "codes": "2",
          "comtrade_usd": "12100096", "chapter99_usd": "6702042016", "note": "the IMF has no figure for 2023"}]
+
+
+def test_compose_keeps_census_zips_in_a_volume_the_image_owns():
+    """The Census tasks read monthly zips of about 300 MB into .cache/census: docker compose keeps them in the named
+    volume census-cache, and the image creates that folder for its user, whose ownership a new volume copies."""
+    compose = (ROOT / "docker-compose.yml").read_text()
+    assert "census-cache:/opt/tariffatlas/.cache/census" in compose and "\n  census-cache:\n" in compose
+    assert "/opt/tariffatlas/.cache/census" in (ROOT / "airflow" / "Dockerfile").read_text()
