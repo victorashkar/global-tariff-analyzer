@@ -49,22 +49,33 @@ with line_counts as (
     group by grouping sets ((place, schedule, product_group), (place, schedule))
 ),
 
+-- Each line's dollars as a fixed-point number before they are added up: a sum of doubles depends on the order DuckDB
+-- adds the rows in, which changes from run to run with its threads, and a total exactly on a half cent (Malta's Food
+-- Products: $1,033,033.125 on ad valorem lines, a code's dollars shared among 8 lines) then rounds to either cent.
+-- Summed as decimals the total is exact and rounds the same way every time.
+line_dollars as (
+    select
+        place, product_group, matched, kind, differ,
+        cast(line_usd as decimal(38, 9)) as usd,
+        cast(line_usd * bound_rate as decimal(38, 9)) as rated
+    from {{ ref('int_bound_trade_lines') }}
+),
+
 dollars as (
     select
         place, coalesce(product_group, 'All Products') as product_group,
-        sum(case when matched <> 'none' then line_usd else 0 end) as matched_usd,
-        sum(case when matched = 'direct' then line_usd else 0 end) as direct_usd,
-        sum(case when matched = 'correlation' then line_usd else 0 end) as correlated_usd,
-        sum(case when matched = 'none' then line_usd else 0 end) as unmatched_usd,
-        sum(case when differ = 1 then line_usd else 0 end) as merged_usd,
-        sum(case when kind = 'ad valorem' then line_usd else 0 end) as weighted_usd,
-        sum(case when kind = 'unbound' then line_usd else 0 end) as unbound_usd,
-        sum(case when kind = 'non ad valorem' then line_usd else 0 end) as non_ad_valorem_usd,
-        sum(case when kind = 'ad valorem' then line_usd * bound_rate else 0 end) as rated_usd,
-        sum(case when kind = 'ad valorem' and matched = 'direct' then line_usd else 0 end) as weighted_direct_usd,
-        sum(case when kind = 'ad valorem' and matched = 'direct' then line_usd * bound_rate else 0 end)
-            as rated_direct_usd
-    from {{ ref('int_bound_trade_lines') }}
+        sum(case when matched <> 'none' then usd else 0 end) as matched_usd,
+        sum(case when matched = 'direct' then usd else 0 end) as direct_usd,
+        sum(case when matched = 'correlation' then usd else 0 end) as correlated_usd,
+        sum(case when matched = 'none' then usd else 0 end) as unmatched_usd,
+        sum(case when differ = 1 then usd else 0 end) as merged_usd,
+        sum(case when kind = 'ad valorem' then usd else 0 end) as weighted_usd,
+        sum(case when kind = 'unbound' then usd else 0 end) as unbound_usd,
+        sum(case when kind = 'non ad valorem' then usd else 0 end) as non_ad_valorem_usd,
+        sum(case when kind = 'ad valorem' then rated else 0 end) as rated_usd,
+        sum(case when kind = 'ad valorem' and matched = 'direct' then usd else 0 end) as weighted_direct_usd,
+        sum(case when kind = 'ad valorem' and matched = 'direct' then rated else 0 end) as rated_direct_usd
+    from line_dollars
     group by grouping sets ((place, product_group), (place))
 ),
 
@@ -72,17 +83,17 @@ line_groups as (
     select
         c.place, c.schedule, c.product_group, c.lines, c.ad_valorem_lines, c.non_ad_valorem_lines,
         c.unbound_lines, c.bound_simple,
-        coalesce(d.matched_usd, 0) as matched_usd,
-        coalesce(d.direct_usd, 0) as direct_usd,
-        coalesce(d.correlated_usd, 0) as correlated_usd,
-        coalesce(d.unmatched_usd, 0) as unmatched_usd,
-        coalesce(d.merged_usd, 0) as merged_usd,
-        coalesce(d.weighted_usd, 0) as weighted_usd,
-        coalesce(d.unbound_usd, 0) as unbound_usd,
-        coalesce(d.non_ad_valorem_usd, 0) as non_ad_valorem_usd,
-        coalesce(d.rated_usd, 0) as rated_usd,
-        coalesce(d.weighted_direct_usd, 0) as weighted_direct_usd,
-        coalesce(d.rated_direct_usd, 0) as rated_direct_usd
+        cast(coalesce(d.matched_usd, 0) as double) as matched_usd,
+        cast(coalesce(d.direct_usd, 0) as double) as direct_usd,
+        cast(coalesce(d.correlated_usd, 0) as double) as correlated_usd,
+        cast(coalesce(d.unmatched_usd, 0) as double) as unmatched_usd,
+        cast(coalesce(d.merged_usd, 0) as double) as merged_usd,
+        cast(coalesce(d.weighted_usd, 0) as double) as weighted_usd,
+        cast(coalesce(d.unbound_usd, 0) as double) as unbound_usd,
+        cast(coalesce(d.non_ad_valorem_usd, 0) as double) as non_ad_valorem_usd,
+        cast(coalesce(d.rated_usd, 0) as double) as rated_usd,
+        cast(coalesce(d.weighted_direct_usd, 0) as double) as weighted_direct_usd,
+        cast(coalesce(d.rated_direct_usd, 0) as double) as rated_direct_usd
     from line_counts as c
     left join dollars as d on d.place = c.place and d.product_group = c.product_group
 ),
