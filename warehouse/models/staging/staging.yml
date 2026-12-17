@@ -496,6 +496,19 @@ models:
         data_tests:
           - not_null
           - within_range: {arguments: {low: 0, high: 1.0e13}}
+  - name: stg_hs_chains
+    description: >
+      Every 6-digit code of HS2002, HS2007, HS2012 and HS2017 walked through the WCO's correlation tables (the seed
+      hs_correlations; a code a table does not name keeps its number if the next edition has it) to the HS2022 codes
+      it ends on, with the editions walked, one path, how many ends the code has and how many codes of its edition
+      end on the same one (the relation 1:1, 1:n, n:1 or n:n of the whole walk). The test
+      hs_chains_end_on_live_codes holds every end to a code of HS2022.
+    data_tests:
+      - unique_together: {arguments: {columns: [edition, hs6, hs2022]}}
+    columns:
+      - name: relation
+        data_tests:
+          - accepted_values: {arguments: {values: ['1:1', '1:n', 'n:1', 'n:n']}}
   - name: stg_bound_groups
     description: >
       The PySpark job bound_rates' groups (data/wto/bound_groups.csv), which the test bound_rates_match_the_spark_job

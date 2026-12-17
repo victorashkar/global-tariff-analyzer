@@ -100,6 +100,8 @@ def country_pages(store):
                                bindings=store.bindings(iso3), bound_citation=store.bound_citation(),
                                by_line=store.bound_by_line(iso3), line_citation=store.line_bindings.citation(),
                                line_schedule=store.line_bindings.schedule_name(iso3),
+                               line_edition=store.line_bindings.edition(iso3),
+                               converted=store.line_bindings.converted(iso3),
                                line_missing=store.line_bindings.missing(iso3, place["name"]),
                                own_rates=own, partner_fob=store.partner_fob.get(iso3), tolerance=unit_rates.SCENARIO_TOLERANCE, other_lines=store.non_ad_valorem_lines(iso3),
                                world_table=store.table(US, WORLD), list_citation=store.list_citation(),

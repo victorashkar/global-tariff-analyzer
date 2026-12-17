@@ -48,9 +48,11 @@ def _overhang_us(store, iso3):
         return {"value": None, "why": row["why_weighted"]}
     return {"value": round(row["overhang_weighted"], 2), "period": "WTO Schedule of %s, US exports %s" % (
                 store.line_bindings.schedule_name(iso3), row["year"]),
-            "note": "bound %.2f%% trade-weighted, MFN %.2f%% on US goods (WITS %s); simple %.2f%% and %.2f%%" % (
+            "note": "bound %.2f%% trade-weighted, MFN %.2f%% on US goods (WITS %s); simple %.2f%% and %.2f%%; US goods "
+                    "matched %.1f%% directly, %.1f%% through the HS correlation, %.1f%% unmatched" % (
                 row["bound_weighted"], row["mfn_weighted_us"], row["mfn_year"], row["bound_simple"],
-                row["mfn_simple"])}
+                row["mfn_simple"], row["direct_share"] or 0.0, row["correlated_share"] or 0.0,
+                row["unmatched_share"] or 0.0)}
 
 
 def _notified(store, iso3):

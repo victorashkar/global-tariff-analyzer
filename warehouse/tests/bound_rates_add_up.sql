@@ -1,6 +1,7 @@
 -- In bound_rates_by_group the 16 groups add up to 'All Products' (lines of each kind, and dollars within a cent per
 -- group), and on every row the dollars on ad valorem, unbound and non ad valorem lines add up to the matched dollars,
--- which never exceed what the place buys from the US. Any row is a failure.
+-- which never exceed what the place buys from the US; the dollars matched directly, through the correlation and not
+-- at all add up to what it buys, the first two to the matched dollars. Any row is a failure.
 with groups as (
     select as_of, place,
         sum(lines) as lines, sum(ad_valorem_lines) as ad_valorem_lines, sum(unbound_lines) as unbound_lines,
@@ -28,3 +29,6 @@ from {{ ref('bound_rates_by_group') }}
 where abs(weighted_usd + unbound_usd + non_ad_valorem_usd - matched_usd) > 0.03
    or matched_usd > exports_usd + 0.01
    or lines <> ad_valorem_lines + non_ad_valorem_lines + unbound_lines
+   or abs(direct_usd + correlated_usd + unmatched_usd - exports_usd) > 0.03
+   or abs(direct_usd + correlated_usd - matched_usd) > 0.03
+   or merged_usd > correlated_usd + 0.01

@@ -702,7 +702,11 @@ models:
       Per place whose WTO Schedule was read line by line (the Consolidated Tariff Schedules) and WITS product group
       (and 'All Products'): the lines by how they are bound, the simple bound average over the ad valorem lines, the
       trade-weighted bound average over what the place buys from the US (each code's dollars shared evenly among its
-      lines; unbound and non ad valorem lines counted and kept out of both averages), WITS's MFN simple average and its
+      lines; unbound and non ad valorem lines counted and kept out of both averages; a code the Schedule does not
+      print put on its lines through the WCO's correlation of the Schedule's HS edition to HS2022,
+      int_bound_trade_lines), the dollars and shares matched directly, through the correlation and not at all, the
+      dollars on merged codes whose bounds differ (merged_usd, at the highest), the trade-weighted bound on the
+      directly matched dollars alone (bound_weighted_direct), WITS's MFN simple average and its
       MFN average on US goods, the gap of each and the overhang where the gap is room (not negative, and not a group
       bound mostly per unit). Kept as data/history/bound_rates_by_group.csv with the date
       of its inputs (as_of). tests/test_bound_rates.py works a group of four lines (one unbound) by hand and holds
@@ -729,6 +733,16 @@ models:
       - name: matched_usd
         data_tests:
           - not_null
+      - name: correlated_usd
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: exports_usd}}
+      - name: unmatched_share
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 100}}
+      - name: bound_weighted_direct
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 3000}}
       - name: binding
         data_tests:
           - not_null

@@ -5,7 +5,8 @@ Each reads and writes the CSVs under one base folder, the same layout as data/ (
 comtrade/*.csv out; freight_by_code also reads census/charges_hts10.csv; unit_values_hts8 also reads census/imports_hts10_units.csv; covered_shares_hts10 also reads
 census/usmca_monthly_hts10_all/*.csv and rewrites the Canadian and Mexican rows of comtrade/covered_shares.csv; eu_listed_lines reads
 eurostat/imports_from_us_cn8.csv and wto/notice_lines.csv and writes eurostat/listed_codes.csv and listed_groups.csv; bound_rates reads
-wto/bound_lines.csv, wto/bound_places.csv and the US exports of wto/ and writes wto/bound_groups.csv; list_sets reads the files the dbt
+wto/bound_lines.csv, wto/bound_places.csv, wto/bound_editions.csv, the US exports of wto/, hs/hs6_codes.csv and the seed
+warehouse/seeds/hs_correlations.csv and writes wto/bound_groups.csv; list_sets reads the files the dbt
 build writes to list_sets/ with comtrade/us_imports_hs6.csv and writes list_sets/parts.csv). Locally the base is data/; the
 Databricks bundle (databricks.yml) passes a Unity Catalog volume with --base. The tariff schedule itself is always
 read from the repository's data/hts.

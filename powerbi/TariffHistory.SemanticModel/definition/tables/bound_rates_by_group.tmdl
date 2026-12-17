@@ -1,4 +1,4 @@
-/// Per place whose WTO Schedule was read line by line (the Consolidated Tariff Schedules) and WITS product group (and All Products): the lines by how they are bound, the simple and trade-weighted bound averages, WITS's MFN averages and both overhangs, kept by the date of the inputs (as_of) in data/history/ (dbt mart bound_rates_by_group).
+/// Per place whose WTO Schedule was read line by line (the Consolidated Tariff Schedules) and WITS product group (and All Products): the lines by how they are bound, the simple and trade-weighted bound averages, WITS's MFN averages and both overhangs, the US goods matched directly, through the correlation of HS editions and still unmatched, kept by the date of the inputs (as_of) in data/history/ (dbt mart bound_rates_by_group).
 table bound_rates_by_group
 
 	/// The as_of date the bound-rate measures read: the latest in the table, whatever else is filtered.
@@ -53,7 +53,8 @@ table bound_rates_by_group
 	/// their bindings: the trade-weighted bound rate minus the MFN rate on US goods. For one place and group it is
 	/// the mart's overhang_weighted. Blank where either side is, where the difference is negative (bindings forbid
 	/// that line by line, so the averages are not taken alike) or where more than 1 dollar in 10 of the dollars under
-	/// printed codes is on lines bound per unit (no rate to average, while WITS counts them).
+	/// matched codes is on lines bound per unit (no rate to average, while WITS counts them). The bound side counts
+	/// the codes matched through the HS correlation as well as those matched directly, as the app and the mart do.
 	measure 'Overhang, trade-weighted (points)' =
 			VAR Bound = [Bound, trade-weighted (%)]
 			VAR Applied = [MFN on US goods, weighted (%)]
@@ -71,6 +72,63 @@ table bound_rates_by_group
 				IF (
 					NOT ISBLANK ( Bound ) && NOT ISBLANK ( Applied ) && Bound >= Applied && PerUnit <= 0.1 * Matched,
 					Bound - Applied
+				)
+		formatString: 0.00
+		displayFolder: Bound rates
+
+	/// Of what the places in view buy from the US, the share under codes their Schedule prints, in percent: a sum
+	/// over a sum of the rows in view (the 16 groups without All Products when several are in view).
+	measure 'US goods matched directly (%)' =
+			VAR AsOf = [Bound rates date]
+			VAR Rows =
+				FILTER (
+					bound_rates_by_group,
+					bound_rates_by_group[as_of] = AsOf
+						&& ( HASONEVALUE ( bound_rates_by_group[product_group] )
+							|| bound_rates_by_group[product_group] <> "All Products" )
+				)
+			RETURN
+				DIVIDE (
+					100 * SUMX ( Rows, bound_rates_by_group[direct_usd] ),
+					SUMX ( Rows, bound_rates_by_group[exports_usd] )
+				)
+		formatString: 0.00
+		displayFolder: Bound rates
+
+	/// Of what the places in view buy from the US, the share under codes their Schedule does not print that the WCO's
+	/// correlation tables lead back to codes it does (its HS edition walked to HS2022), in percent.
+	measure 'US goods matched through the HS correlation (%)' =
+			VAR AsOf = [Bound rates date]
+			VAR Rows =
+				FILTER (
+					bound_rates_by_group,
+					bound_rates_by_group[as_of] = AsOf
+						&& ( HASONEVALUE ( bound_rates_by_group[product_group] )
+							|| bound_rates_by_group[product_group] <> "All Products" )
+				)
+			RETURN
+				DIVIDE (
+					100 * SUMX ( Rows, bound_rates_by_group[correlated_usd] ),
+					SUMX ( Rows, bound_rates_by_group[exports_usd] )
+				)
+		formatString: 0.00
+		displayFolder: Bound rates
+
+	/// Of what the places in view buy from the US, the share on no line of their Schedule even through the correlation,
+	/// in percent. The three shares add up to 100.
+	measure 'US goods still unmatched (%)' =
+			VAR AsOf = [Bound rates date]
+			VAR Rows =
+				FILTER (
+					bound_rates_by_group,
+					bound_rates_by_group[as_of] = AsOf
+						&& ( HASONEVALUE ( bound_rates_by_group[product_group] )
+							|| bound_rates_by_group[product_group] <> "All Products" )
+				)
+			RETURN
+				DIVIDE (
+					100 * SUMX ( Rows, bound_rates_by_group[unmatched_usd] ),
+					SUMX ( Rows, bound_rates_by_group[exports_usd] )
 				)
 		formatString: 0.00
 		displayFolder: Bound rates
@@ -175,7 +233,7 @@ table bound_rates_by_group
 		summarizeBy: none
 		sourceColumn: exports_usd
 
-	/// Of exports_usd, the dollars under codes the Schedule prints, each code's shared evenly among its lines.
+	/// Of exports_usd, the dollars put on a line of the Schedule, directly or through the HS correlation.
 	column matched_usd
 		dataType: double
 		summarizeBy: none
@@ -202,6 +260,54 @@ table bound_rates_by_group
 		dataType: double
 		summarizeBy: none
 		sourceColumn: bound_weighted
+
+	/// Of exports_usd, the dollars under codes the Schedule prints, each code's shared evenly among its lines.
+	column direct_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: direct_usd
+
+	/// Of exports_usd, the dollars under codes the Schedule does not print that its HS edition walked to HS2022 puts on its lines.
+	column correlated_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: correlated_usd
+
+	/// Of exports_usd, the dollars on no line of the Schedule.
+	column unmatched_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: unmatched_usd
+
+	/// Of correlated_usd, the dollars on codes merged from printed codes with different bounds, taken at the highest.
+	column merged_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: merged_usd
+
+	/// direct_usd in percent of exports_usd.
+	column direct_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: direct_share
+
+	/// correlated_usd in percent of exports_usd.
+	column correlated_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: correlated_share
+
+	/// unmatched_usd in percent of exports_usd.
+	column unmatched_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: unmatched_share
+
+	/// The trade-weighted bound over the directly matched dollars alone: the figure before the HS correlation.
+	column bound_weighted_direct
+		dataType: double
+		summarizeBy: none
+		sourceColumn: bound_weighted_direct
 
 	/// The year of WITS's MFN averages.
 	column mfn_year
@@ -264,6 +370,6 @@ table bound_rates_by_group
 				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "history\bound_rates_by_group.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
 				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "BOUND_RATES_BY_GROUP", Kind = "Table"]}[Data], Text.Lower),
 				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
-				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"place", type text}, {"schedule", type text}, {"year", Int64.Type}, {"product_group", type text}, {"lines", Int64.Type}, {"ad_valorem_lines", Int64.Type}, {"non_ad_valorem_lines", Int64.Type}, {"unbound_lines", Int64.Type}, {"bound_simple", type number}, {"exports_usd", type number}, {"matched_usd", type number}, {"weighted_usd", type number}, {"unbound_usd", type number}, {"non_ad_valorem_usd", type number}, {"bound_weighted", type number}, {"mfn_year", Int64.Type}, {"mfn_simple", type number}, {"mfn_weighted_us", type number}, {"us_imports_kusd", type number}, {"binding", type text}, {"gap_simple", type number}, {"gap_weighted", type number}, {"overhang_simple", type number}, {"overhang_weighted", type number}}, "en-US")
+				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"place", type text}, {"schedule", type text}, {"year", Int64.Type}, {"product_group", type text}, {"lines", Int64.Type}, {"ad_valorem_lines", Int64.Type}, {"non_ad_valorem_lines", Int64.Type}, {"unbound_lines", Int64.Type}, {"bound_simple", type number}, {"exports_usd", type number}, {"matched_usd", type number}, {"weighted_usd", type number}, {"unbound_usd", type number}, {"non_ad_valorem_usd", type number}, {"bound_weighted", type number}, {"direct_usd", type number}, {"correlated_usd", type number}, {"unmatched_usd", type number}, {"merged_usd", type number}, {"direct_share", type number}, {"correlated_share", type number}, {"unmatched_share", type number}, {"bound_weighted_direct", type number}, {"mfn_year", Int64.Type}, {"mfn_simple", type number}, {"mfn_weighted_us", type number}, {"us_imports_kusd", type number}, {"binding", type text}, {"gap_simple", type number}, {"gap_weighted", type number}, {"overhang_simple", type number}, {"overhang_weighted", type number}}, "en-US")
 				in
 				    Typed

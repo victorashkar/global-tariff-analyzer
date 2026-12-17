@@ -8,6 +8,7 @@ from functools import cached_property, lru_cache
 from . import binding, history, programs
 from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
+from .bound_conversion import BoundConversion
 from .line_bindings import LineBindings
 from .measures import PartnerMeasures
 from .paths import (AUTOMOTIVE_CORE_PARTS, AUTOMOTIVE_THRESHOLDS, DATA, FTA_ORIGIN_RULES, SECTION_C_CONCORDANCE,
@@ -157,7 +158,7 @@ class Store:
         self.usmca_windows = self._load_usmca_windows(data)
         self.vehicles_wood_shares, self.vehicles_wood_date = self._load_vehicles_wood(data)
         self.partner_measures = PartnerMeasures(data, self.manifest)
-        self.line_bindings = LineBindings(data, self.manifest)
+        self.line_bindings = LineBindings(data, self.manifest, BoundConversion(data, self.book.wits_groups()))
         self.ordinary = defaultdict(dict)
         rates = data / "comtrade" / "ordinary_rates.csv"
         for row in _csv(rates) if rates.exists() else []:

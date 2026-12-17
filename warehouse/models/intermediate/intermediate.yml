@@ -276,3 +276,18 @@ models:
         data_tests:
           - not_null
           - within_range: {arguments: {low: 0, high: 1}}
+  - name: int_bound_trade_lines
+    description: >
+      What each place whose Schedule was read buys from the US by HS2022 code, put on the bound lines it falls under:
+      directly (the Schedule prints the code; its dollars shared evenly among the code's lines), through the
+      correlation (codes it prints end on it in stg_hs_chains: from one, that code's lines as they are; from
+      several, one row at the highest bound with the lowest kept, unbound or per unit if any of them is, differ = 1
+      when the bounds differ) or not at all (one row with no line). The mart bound_rates_by_group adds it up;
+      tariffatlas/sql/bound_chain_walk.sql and the PySpark job bound_rates give the same rows.
+    columns:
+      - name: matched
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['direct', 'correlation', 'none']}}
+      - name: line_usd
+        data_tests: [not_null]
