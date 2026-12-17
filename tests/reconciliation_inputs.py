@@ -5,9 +5,11 @@ them): with no line, every month is read by 6-digit code (int_usmca_claims_parts
 line with their header only: with no codes the mart freight_by_code is built empty. And the three files of the WTO
 notices against US goods with their headers only: with no notice the mart partner_measures_on_us is built empty.
 And the quota's monthly Census lines with their header only: with no month the mart quota_fill_monthly is built
-empty."""
+empty. And the Spark step covered_shares_hts10's code shares with their header only: with no code the test that holds
+them to int_note52_code_shares has nothing to compare."""
 
 from tariffatlas import wto_refresh
+from tariffatlas.spark.covered_shares_hts10 import CODE_FIELDS
 from tariffatlas.sources import census, wto
 
 
@@ -33,6 +35,8 @@ def write_empty(folder):
             "heading,partner,year,hts10,unit1,quantity1,unit2,quantity2,value_usd\n")
     if not (folder / "census" / census.QUOTA_MONTHLY_FILE).exists():
         (folder / "census" / census.QUOTA_MONTHLY_FILE).write_text(",".join(census.QUOTA_MONTHLY_FIELDNAMES) + "\n")
+    if not (folder / "comtrade" / "covered_share_codes.csv").exists():
+        (folder / "comtrade" / "covered_share_codes.csv").write_text(",".join(CODE_FIELDS) + "\n")
     hts10 = folder / "census" / "usmca_monthly_hts10"
     hts10.mkdir(parents=True, exist_ok=True)
     if not any(hts10.glob("*.csv")):

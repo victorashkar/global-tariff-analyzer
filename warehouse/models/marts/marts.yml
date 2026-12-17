@@ -645,3 +645,24 @@ models:
         description: The trade-weighted rate on the listed goods; the notice's rate where every line has it.
         data_tests:
           - within_range: {arguments: {low: 0, high: 1000}}
+  - name: note52_covered_shares
+    description: >
+      For Canada and Mexico, each WITS product group's covered share over the latest 12 months of Census's 6-digit
+      imports: the share of its trade note 52's unconditional lists leave under the country-wide heading, each code
+      measured by 10-digit line where Census gives its lines and by the even split elsewhere (int_note52_code_shares),
+      with the even split's share beside it; basis '10-digit lines' where some of the group's dollars (lines_usd)
+      were measured by line.
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, product_group]}}
+    columns:
+      - name: basis
+        data_tests:
+          - accepted_values: {arguments: {values: ['10-digit lines', 'even split']}}
+      - name: covered_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
+      - name: even_covered_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
