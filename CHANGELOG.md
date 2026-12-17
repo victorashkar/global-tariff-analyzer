@@ -13,7 +13,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   0.62, Germany 0.26, and none for Japan, whose bound rates on what it buys from the US average below its applied
   ones. A PySpark job is the ninth task of the Databricks bundle and the Terraform job, the Airflow refresh gains the
   task `bound_lines`, Tableau a ninth fact and sheet, and Power BI a table, a report page and the measure "Overhang,
-  trade-weighted (points)".
+  trade-weighted (points)". ([#157])
 - The EU's notified lists are matched to US exports line by line instead of by 6-digit code: each member's 2025
   imports from the US by 8-digit CN line (Eurostat's Comext) show how much of a listed code the printed lines hold,
   and only that part counts. Germany's optical fibres (9001.10) were counted whole although Suppl.2 lists only image
