@@ -10,6 +10,7 @@
     census_quota_monthly --------------------------------------------------------------> history
     wto_notifications -----------------------------------------------------------------> history
     eurostat_cn8 ----------------------------------------------------------------------> history
+    bound_lines -----------------------------------------------------------------------> history
 
 Why one task per partner: the Comtrade preview has no key and throttles hard (HTTP 429, then 403 for some
 minutes). As one loop, the first long refusal would stop every partner after it. As separate tasks, a refused
@@ -83,6 +84,14 @@ retried twice), and builds partner_measures_on_us with everything upstream and i
 listed dollars above the 6-digit match, fail here, before `history` records the EU's line-by-line share. A member that
 cannot be read stops the task before the stored file is written over. It steps aside for a TRADE_DATA_DIR copy like
 census_hts10.
+
+`bound_lines` reads the final bound duty of every tariff line of eight WTO Schedules from the WTO's Consolidated
+Tariff Schedules (scripts/refresh.py bound_lines; ttd.wto.org's pages, 25 rows a call, kept in .cache/cts so a retry
+asks only for the pages missing), asks Comtrade for US exports by code to the places not stored yet (so it is in the
+comtrade pool, with the fetch tasks' retries), runs the PySpark job bound_rates on them, and builds the mart
+bound_rates_by_group with everything upstream and its tests in a scratch database (+bound_rates_by_group), so a mart
+that disagrees with the Spark job, or groups that do not add up, fail here, before `history` records them. It steps
+aside for a TRADE_DATA_DIR copy like census_hts10.
 
 `chapter_99` asks Comtrade for each partner that came in for its chapter 99 total, one call a partner, largest
 first, in the same pool and answer cache as the fetch tasks and with their retries: a refusal fails the try (the
@@ -249,6 +258,18 @@ def eurostat_cn8():
     return {"built": warehouse.build_models("+partner_measures_on_us")}
 
 
+def bound_lines():
+    """The bound duty of every tariff line of the WTO Schedules read, US exports by code to the places they bind, and
+    the PySpark job bound_rates, then a dbt build of the mart bound_rates_by_group and every model and test upstream
+    of it."""
+    if DATA.resolve() != (ROOT / "data").resolve():
+        raise AirflowSkipException("the bound lines are written to %s, not TRADE_DATA_DIR" % (ROOT / "data"))
+    import refresh
+    import warehouse
+    refresh.refresh_bound_lines()
+    return {"built": warehouse.build_models("+bound_rates_by_group")}
+
+
 def chapter_99(ti, pause=trade_refresh.PAUSE):
     """Each partner that came in, largest first: its chapter 99 total. Refused fails the try, and Airflow retries."""
     got = ti.xcom_pull(task_ids="merge")["got"]
@@ -351,6 +372,18 @@ with DAG(
     # One call a member to ec.europa.eu, not Comtrade: outside the comtrade pool, last in line, two retries.
     cn_lines = PythonOperator(task_id="eurostat_cn8", python_callable=eurostat_cn8, retries=2,
                               retry_delay=datetime.timedelta(minutes=5), priority_weight=0, weight_rule="absolute")
+    # The CTS pages come from ttd.wto.org, the exports from the Comtrade preview: in the pool, with the same retries.
+    bound = PythonOperator(
+        task_id="bound_lines",
+        python_callable=bound_lines,
+        retries=SETTINGS["retries"],
+        retry_delay=datetime.timedelta(seconds=SETTINGS["retry_delay"]),
+        retry_exponential_backoff=True,
+        max_retry_delay=datetime.timedelta(seconds=SETTINGS["max_retry_delay"]),
+        pool=POOL,
+        priority_weight=0,
+        weight_rule="absolute",
+    )
     spark = PythonOperator(task_id="shares", python_callable=shares)
     # One call a partner to the same address, so in the same pool, with the fetch tasks' retries and waits.
     unspecified = PythonOperator(
@@ -390,3 +423,4 @@ with DAG(
     census_quota >> dated
     notified >> dated
     cn_lines >> dated
+    bound >> dated

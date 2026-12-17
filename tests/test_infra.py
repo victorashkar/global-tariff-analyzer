@@ -248,7 +248,7 @@ def test_the_job_has_the_bundles_tasks_in_its_order():
     job = resources("databricks_job")["trade_by_code"]
     assert [t["task_key"] for t in job["task"]] == [t["task_key"] for t in bundled["tasks"]] == [
         "covered_shares", "freight_by_code", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets",
-        "covered_shares_hts10", "eu_listed_lines"]
+        "covered_shares_hts10", "eu_listed_lines", "bound_rates"]
     for ours, theirs in zip(job["task"], bundled["tasks"]):
         key = ours["task_key"]
         assert [d["task_key"] for d in ours.get("depends_on", [])] == [

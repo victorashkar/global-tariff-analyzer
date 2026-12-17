@@ -64,7 +64,7 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     assert dag.get_task("census_hts10").upstream_task_ids == set()
     assert dag.get_task("history").upstream_task_ids == {"manifest", "census_hts10", "census_claims",
                                                          "census_charges", "census_quota_monthly",
-                                                         "wto_notifications", "eurostat_cn8"}
+                                                         "wto_notifications", "eurostat_cn8", "bound_lines"}
     # Census's import charges by 10-digit line too, outside the Comtrade pool: the history, then the Spark jobs
     # (freight_by_code among them) and the report all come after it.
     assert dag.get_task("census_charges").upstream_task_ids == set()
@@ -85,6 +85,10 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     assert dag.get_task("eurostat_cn8").downstream_task_ids == {"history"}
     assert dag.get_task("eurostat_cn8").pool != "comtrade" and dag.get_task("eurostat_cn8").priority_weight == 0
     assert dag.get_task("eurostat_cn8").retries == 2
+    # The bound lines come from ttd.wto.org and their weights from Comtrade: in the pool, before the history.
+    assert dag.get_task("bound_lines").upstream_task_ids == set()
+    assert dag.get_task("bound_lines").downstream_task_ids == {"history"}
+    assert dag.get_task("bound_lines").pool == "comtrade" and dag.get_task("bound_lines").retries >= 1
     assert dag.get_task("history").downstream_task_ids == {"shares"}
     assert dag.get_task("shares").downstream_task_ids == {"report"}
     # Chapter 99 asks only for the partners the merge found, so it comes after every fetch task, through the merge.
@@ -195,6 +199,21 @@ def test_the_wto_notifications_task_reads_the_notices_then_builds_the_measures_m
     monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 9)
     assert dag.get_task("wto_notifications").python_callable() == {"built": 9}
     assert done == ["wto_notifications", "+partner_measures_on_us"]
+
+
+def test_the_bound_lines_task_reads_the_schedules_then_builds_the_bound_rates_mart(monkeypatch):
+    """bound_lines runs the refresh step (the CTS lines, the US exports and the Spark job bound_rates), then a dbt
+    build of bound_rates_by_group with everything upstream; both are replaced by recorders here, as the parser is
+    tested in test_bound_rates.py on a stored page and the build there too."""
+    import refresh
+    import warehouse
+    monkeypatch.delenv("TRADE_DATA_DIR", raising=False)
+    dag = load()
+    done = []
+    monkeypatch.setattr(refresh, "refresh_bound_lines", lambda: done.append("bound_lines"))
+    monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 7)
+    assert dag.get_task("bound_lines").python_callable() == {"built": 7}
+    assert done == ["bound_lines", "+bound_rates_by_group"]
 
 
 def test_the_eurostat_task_reads_the_cn_lines_then_builds_the_measures_mart(monkeypatch):
@@ -348,7 +367,7 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
                      # So does the Census task, and the history runs all the same.
                      "census_hts10": ("skipped", 1), "census_claims": ("skipped", 1),
                      "census_charges": ("skipped", 1), "census_quota_monthly": ("skipped", 1),
-                     "wto_notifications": ("skipped", 1), "eurostat_cn8": ("skipped", 1),
+                     "wto_notifications": ("skipped", 1), "eurostat_cn8": ("skipped", 1), "bound_lines": ("skipped", 1),
                      "totals": ("success", 1), "census_totals": ("skipped", 1),
                      "reconcile": ("skipped", 1)}
     assert len(calls) == 12 and histories == ["ran"]

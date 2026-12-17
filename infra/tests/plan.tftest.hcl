@@ -34,7 +34,7 @@ run "defaults" {
   }
 
   assert {
-    condition     = [for t in databricks_job.trade_by_code.task : t.task_key] == ["covered_shares", "freight_by_code", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets", "covered_shares_hts10", "eu_listed_lines"]
+    condition     = [for t in databricks_job.trade_by_code.task : t.task_key] == ["covered_shares", "freight_by_code", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets", "covered_shares_hts10", "eu_listed_lines", "bound_rates"]
     error_message = "Eight tasks in the bundle's order."
   }
 
@@ -86,6 +86,16 @@ run "defaults" {
   assert {
     condition     = databricks_job.trade_by_code.task[7].spark_python_task[0].python_file == "spark/jobs/eu_listed_lines.py" && databricks_job.trade_by_code.task[7].spark_python_task[0].source == "GIT" && databricks_job.trade_by_code.task[7].job_cluster_key == "spark" && join(" ", databricks_job.trade_by_code.task[7].spark_python_task[0].parameters) == "--base /Volumes/main/tariffatlas/data --partners {{job.parameters.partners}}"
     error_message = "eu_listed_lines runs its entry point from the checkout on the job cluster with the base path and the partner list."
+  }
+
+  assert {
+    condition     = length(databricks_job.trade_by_code.task[8].depends_on) == 0
+    error_message = "bound_rates reads no file another task writes, so it waits for none."
+  }
+
+  assert {
+    condition     = databricks_job.trade_by_code.task[8].spark_python_task[0].python_file == "spark/jobs/bound_rates.py" && databricks_job.trade_by_code.task[8].spark_python_task[0].source == "GIT" && databricks_job.trade_by_code.task[8].job_cluster_key == "spark" && join(" ", databricks_job.trade_by_code.task[8].spark_python_task[0].parameters) == "--base /Volumes/main/tariffatlas/data --partners {{job.parameters.partners}}"
+    error_message = "bound_rates runs its entry point from the checkout on the job cluster with the base path and the partner list."
   }
 
   assert {
