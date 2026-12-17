@@ -12,14 +12,23 @@ value content test. Two things differ:
 * the PDF's layout: page numbers "6-26" and "Annex 4.1-46", footnote marks glued to a word ("method2"), and a
   section's number and title on lines of their own.
 
-KORUS prints no rule for chapters 50 to 63 in Annex 6-A: "See Annex 4-A (Specific Rules of Origin for Textile or
-Apparel Goods)", which is not stored. CAFTA-DR prints them in Annex 4.1 itself, after the notes for chapters 50 to
-63.
+KORUS prints no rule for chapters 50 to 63 in Annex 6-A: they are in Annex 4-A (Specific Rules of Origin for Textile
+or Apparel Goods), whose Section XI is stored and read by the same parser once its layout is made Annex 6-A's
+(`textile_layout`: the code is printed on the rule's first line without its dot, "5208-5212 A change to heading 52.08
+through 52.12 ...", and a chapter's title follows a dash). CAFTA-DR prints them in Annex 4.1 itself, after the notes
+for chapters 50 to 63.
+
+Each way of a textile rule also gets the stage of production it makes the good start from (`forward`): the first of
+fiber, yarn and fabric at which some non-originating material of chapters 50 to 55 and 58 to 60 would fail the way.
+"yarn" is the yarn-forward rule of apparel: fibers may come from anywhere, but the yarns (and so the fabrics made of
+them) must be formed in the territory of the Parties, because the way excepts them.
 
 What is stored, in data/fta_origin/texts.jsonl, one record per passage: Part II of each annex (the rules, cleaned
 of page furniture, `excerpt`), the de minimis article of each agreement (KORUS Article 6.6, CAFTA-DR Article 4.6),
 the exceptions to it (KORUS Annex 6-B, CAFTA-DR Annex 4.6), and CAFTA-DR Article 3.25.7 and 3.25.8, the de minimis
-by weight of a textile or apparel good that Article 4.6.2 sends it to. The rules read from the excerpts are the dbt
+by weight of a textile or apparel good that Article 4.6.2 sends it to; and for KORUS Section XI of Annex 4-A (the rules
+of chapters 50 to 63 and the chapter rules) and Article 4.2.7, the de minimis by weight Article 6.6.2 sends a textile
+or apparel good to. The rules read from the excerpts are the dbt
 seed warehouse/seeds/fta_origin_rules.csv, one row per way to qualify (`seed_rows`); a dbt test finds every row's
 words in the stored text, and a Python test holds the seed to what `parse` reads.
 """
@@ -69,12 +78,20 @@ ANNEXES = {
                       "Part II – Specific Rules of Origin", "Appendix 4.1-A", r"^Annex 4\.1-\d+$"),
 }
 
+# KORUS Annex 4-A: the rules of chapters 50 to 63 are its Section XI, which ends where Chapter 70's rule starts.
+TEXTILE_ANNEX = Annex("KORUS", "Annex 4-A (Specific Rules of Origin for Textile or Apparel Goods)",
+                      "https://ustr.gov/sites/default/files/Annex_4-A_SPECIFIC_RULES_OF_ORIGIN_FOR_TEXTILES_AND_APPAREL_GOODS.pdf",
+                      "Section XI", "Chapter 70", r"^4-\d+$")
+TEXTILE_PASSAGE = "Annex 4-A, Section XI"
+ANNEX_PASSAGES = {"KORUS": "Annex 6-A, Part II", "CAFTA-DR": "Annex 4.1, Part II"}
+
 # The articles: (agreement, passage, URL of the chapter's PDF, the line the passage starts on, the line after it).
 CHAPTER_URLS = {
     "KORUS": "https://ustr.gov/sites/default/files/KORUS%20-CHAPTER%20SIX-%20RULES%20OF%20ORIGIN%20AND%20ORIGIN%20PROCEDURES.pdf",
     "KORUS Annex 6-B": "https://ustr.gov/sites/default/files/Annex_6-B_EXCEPTIONS_TO_ARTICLE%206.6.pdf",
     "CAFTA-DR": "https://ustr.gov/sites/default/files/uploads/agreements/cafta/asset_upload_file240_3921.pdf",
     "CAFTA-DR Chapter 3": "https://ustr.gov/sites/default/files/uploads/agreements/cafta/asset_upload_file721_3920.pdf",
+    "KORUS Chapter 4": "https://ustr.gov/sites/default/files/KORUS-CH4-TEXTILES_AND-APPAREL%20-%20seperate.pdf",
 }
 PASSAGES = (
     ("KORUS", "Article 6.6", "KORUS", "ARTICLE 6.6: DE MINIMIS", "ARTICLE 6.7"),
@@ -82,6 +99,7 @@ PASSAGES = (
     ("CAFTA-DR", "Article 4.6", "CAFTA-DR", "Article 4.6: De Minimis", "Article 4.7"),
     ("CAFTA-DR", "Annex 4.6", "CAFTA-DR", "Article 4.6 shall not apply to:", "Annex 4.7"),
     ("CAFTA-DR", "Article 3.25.7 and 3.25.8", "CAFTA-DR Chapter 3", "De Minimis", "Treatment of Sets"),
+    ("KORUS", "Article 4.2.7", "KORUS Chapter 4", "De Minimis", "Treatment of Sets"),
 )
 
 
@@ -138,6 +156,113 @@ def passage(text, start, end):
     return _lines(text, start, end, r"^\d-\d+$")
 
 
+def textile_excerpt(text):
+    """Section XI of KORUS Annex 4-A: Rules 1 to 3 of the section, and for each of chapters 50 to 63 its chapter rules
+    and its rules by code, one line as printed per line, without page numbers ("4-13")."""
+    return _lines(text, TEXTILE_ANNEX.start, TEXTILE_ANNEX.end, TEXTILE_ANNEX.page)
+
+
+TEXTILE_CODE = re.compile(r"^(\d{2})(\d{2})(?:-(\d{2})(\d{2}))?(?=\s)")
+TEXTILE_TITLE = re.compile(r"^(Chapter \d{1,2}) [-–] ")
+
+
+def textile_layout(excerpt):
+    """Annex 4-A's lines in Annex 6-A's layout, for `parse`: a heading printed without its dot at the start of a line
+    gets it ("5208-5212 A change" -> "52.08-52.12 A change"; "5111 through 5112," in a chapter rule's list too, which
+    is no rule and stays outside any), and "Chapter 52 - Cotton" loses its dash. The rule's own words are untouched,
+    so they are still found in the stored text."""
+    out = []
+    for line in excerpt.splitlines():
+        line = TEXTILE_CODE.sub(lambda m: "%s.%s" % m.group(1, 2) + ("-%s.%s" % m.group(3, 4) if m.group(3) else ""),
+                                line)
+        out.append(TEXTILE_TITLE.sub(r"\1 ", line))
+    return "\n".join(out) + "\n"
+
+
+def parse_textile(excerpt):
+    """[rule] of Section XI of KORUS Annex 4-A, as `parse` reads Annex 6-A. Section XI's Rules 1 to 3 and each chapter's
+    chapter rules come before any code, so they head no rule; `chapter_rule` quotes them."""
+    return parse(textile_layout(excerpt))
+
+
+def chapter_rule(excerpt, chapter, number):
+    """The words of "Chapter Rule <number>:" of a chapter of Annex 4-A's Section XI, on one line; '' when not printed."""
+    words = flat(excerpt)
+    start = re.search(r"Chapter %d - (?:(?!Chapter \d{2} - ).)*?Chapter Rule %d: " % (int(chapter), number), words)
+    if not start:
+        return ""
+    rest = words[start.end():]
+    end = re.search(r" (?:Chapter Rule \d+:|\d{4}(?:\.\d{2})?(?:-\d{4}(?:\.\d{2})?)? A change|Chapter \d{2} - )", rest)
+    return rest[:end.start() if end else len(rest)].strip()
+
+
+COMPONENT_RULE = re.compile(r"the rule applicable to that good shall only apply to the component that determines the "
+                            r"tariff classification of the good and such component must satisfy the tariff change "
+                            r"requirements set out in the rule for that good")
+
+
+def component_rule(excerpt, chapter):
+    """(Chapter Rule number, its words) of chapters 61 to 63 that apply the rule to the component that determines the
+    good's classification only (61: Rule 2, 62: Rule 3, 63: Rule 1); (0, '') for another chapter."""
+    for number in (1, 2, 3):
+        words = chapter_rule(excerpt, chapter, number)
+        if COMPONENT_RULE.search(words):
+            return number, words
+    return 0, ""
+
+
+# The stages of textile production, by HS heading (chapters 50 to 55: fibers, yarns, woven fabrics; 58.01 and 58.02,
+# woven pile and terry fabrics; chapter 60, knitted fabrics). A way is "yarn forward" when no fiber but some yarn would
+# fail it as a non-originating material.
+STAGES = (
+    ("fiber", ("5001-5003", "5101-5105", "5201-5203", "5301-5305", "5501-5507")),
+    ("yarn", ("5004-5006", "5106-5110", "5204-5207", "5306-5308", "5401-5406", "5508-5511")),
+    ("fabric", ("5007-5007", "5111-5113", "5208-5212", "5309-5311", "5407-5408", "5512-5516", "5801-5802",
+                "6001-6006")),
+)
+
+
+def _headings(spans):
+    for span in spans:
+        low, high = span.split("-")
+        for heading in range(int(low), int(high) + 1):
+            yield "%04d" % heading
+
+
+def _inside(code, low, high):
+    return low <= code[:len(low)] <= high
+
+
+def _fails(heading, first, last, shift, within, except_from, also_from):
+    """Would a non-originating material of this heading (its whole heading, as 6 digits ending 00) fail the way?"""
+    code = heading + "00"
+    if any(_inside(code, low, high) for low, high in except_from if low.isdigit()):
+        return True
+    if any(_inside(code, low, high) for low, high in also_from if low.isdigit()):
+        return False
+    good = first
+    if within and {"heading": heading == good[:4], "subheading": False, "group": _inside(code, first, last)}[within]:
+        return False
+    if shift == "group":
+        return _inside(code, first, last)
+    if shift in ("chapter", "heading"):
+        size = {"chapter": 2, "heading": 4}[shift]
+        return code[:size] == good[:size]
+    return False
+
+
+def forward(first, last, chapter, shift, within, except_from, also_from, parsed=True):
+    """'fiber', 'yarn' or 'fabric': the first stage of production at which a non-originating material would fail this
+    way of a rule of chapters 50 to 63 (see STAGES); '' for a way of another chapter, a way not read, or one no
+    material of those stages fails."""
+    if not parsed or not "50" <= chapter <= "63":
+        return ""
+    for stage, spans in STAGES:
+        if any(_fails(h, first, last, shift, within, except_from, also_from) for h in _headings(spans)):
+            return stage
+    return ""
+
+
 def parse(text):
     """[rule] of an excerpt, as usmca.parse_rules reads them (see its docstring); the rules of a code are those
     of the narrowest printed code or range that holds it. A code whose only words send it elsewhere ("See Annex 4-A
@@ -154,7 +279,7 @@ def flat(text):
 
 SEED_FIELDS = ("agreement", "rule", "first", "last", "level", "chapter", "chapter_title", "scope", "note", "rvc_role",
                "rule_text", "way", "ways", "way_text", "shift", "within", "except_from", "also_from", "rvc_build_up",
-               "rvc_build_down", "rvc_net_cost", "condition_text", "applies_to", "parsed")
+               "rvc_build_down", "rvc_net_cost", "condition_text", "applies_to", "parsed", "passage", "forward")
 
 
 def _ranges(ranges):
@@ -166,10 +291,14 @@ def read_ranges(text):
     return [tuple(part.split("-")) if "-" in part else (part, part) for part in (text or "").split()]
 
 
-def seed_rows(agreement, rules):
-    """Rows of the seed fta_origin_rules for one agreement's rules: one per way to qualify."""
+def seed_rows(agreement, rules, passage=None, start=1):
+    """Rows of the seed fta_origin_rules for one agreement's rules: one per way to qualify, each with the passage the
+    rule is printed in (Part II of the agreement's annex, or KORUS Annex 4-A's Section XI) and, for chapters 50 to 63,
+    the stage its way makes the good start from (`forward`). start: the number of the first rule (Annex 4-A's rules
+    follow Annex 6-A's)."""
     rows = []
-    for number, rule in enumerate(rules, 1):
+    passage = passage or ANNEX_PASSAGES[agreement]
+    for number, rule in enumerate(rules, start):
         for position, a in enumerate(rule["alternatives"], 1):
             rows.append({"agreement": agreement, "rule": number, "first": rule["first"], "last": rule["last"],
                          "level": rule["level"], "chapter": rule["chapter"], "chapter_title": rule["chapter_title"],
@@ -180,7 +309,9 @@ def seed_rows(agreement, rules):
                          "also_from": _ranges(a["also_from"]),
                          "rvc_build_up": _number(a["rvc_build_up"]), "rvc_build_down": _number(a["rvc_build_down"]),
                          "rvc_net_cost": _number(a["rvc_net_cost"]), "condition_text": a["condition"],
-                         "applies_to": a["applies_to"], "parsed": int(a["parsed"])})
+                         "applies_to": a["applies_to"], "parsed": int(a["parsed"]), "passage": passage,
+                         "forward": forward(rule["first"], rule["last"], rule["chapter"], a["shift"], a["within"],
+                                            a["except_from"], a["also_from"], a["parsed"])})
     return rows
 
 

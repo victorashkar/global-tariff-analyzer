@@ -395,9 +395,10 @@ def refresh_usmca_appendix():
 
 
 def refresh_fta_origin():
-    """KORUS Annex 6-A and CAFTA-DR Annex 4.1 (Part II, the product-specific rules), the de minimis article of each
-    (KORUS 6.6, CAFTA-DR 4.6) with its exceptions (Annex 6-B, Annex 4.6), and CAFTA-DR Article 3.25.7 and 3.25.8 (de
-    minimis by weight of a textile or apparel good), stored in data/fta_origin/texts.jsonl; then the rules read from
+    """KORUS Annex 6-A and CAFTA-DR Annex 4.1 (Part II, the product-specific rules), KORUS Annex 4-A (Section XI, the
+    rules of chapters 50 to 63), the de minimis article of each (KORUS 6.6, CAFTA-DR 4.6) with its exceptions (Annex
+    6-B, Annex 4.6), and the de minimis by weight of a textile or apparel good (CAFTA-DR Article 3.25.7 and 3.25.8,
+    KORUS Article 4.2.7), stored in data/fta_origin/texts.jsonl; then the rules read from
     the stored text, one row per way to qualify, as the dbt seed warehouse/seeds/fta_origin_rules.csv."""
     texts = {key: fta_rules.pdf_text(fta_rules.fetch(url)) for key, url in fta_rules.CHAPTER_URLS.items()}
     records, rows = [], []
@@ -409,6 +410,15 @@ def refresh_fta_origin():
         records.append({"agreement": agreement, "passage": annex.name.split(" (")[0] + ", Part II", "url": annex.url,
                         "text": text})
         rows += fta_rules.seed_rows(agreement, rules)
+    # KORUS's textile rules: Section XI of Annex 4-A, numbered after Annex 6-A's rules.
+    textile = fta_rules.textile_excerpt(fta_rules.pdf_text(fta_rules.fetch(fta_rules.TEXTILE_ANNEX.url)))
+    rules = fta_rules.parse_textile(textile)
+    if len(rules) < 80:
+        raise SystemExit("only %d KORUS Annex 4-A rules read; refusing to replace the stored file" % len(rules))
+    records.append({"agreement": "KORUS", "passage": fta_rules.TEXTILE_PASSAGE, "url": fta_rules.TEXTILE_ANNEX.url,
+                    "text": textile})
+    start = 1 + max(r["rule"] for r in rows if r["agreement"] == "KORUS")
+    rows += fta_rules.seed_rows("KORUS", rules, fta_rules.TEXTILE_PASSAGE, start)
     for agreement, label, source, start, end in fta_rules.PASSAGES:
         records.append({"agreement": agreement, "passage": label, "url": fta_rules.CHAPTER_URLS[source],
                         "text": fta_rules.passage(texts[source], start, end)})
@@ -417,11 +427,12 @@ def refresh_fta_origin():
     (folder / "texts.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records),
                                         encoding="utf-8")
     write_csv(ROOT / "warehouse" / "seeds" / "fta_origin_rules.csv", rows, fta_rules.SEED_FIELDS)
-    record("fta_origin", source="KORUS Annex 6-A (Specific Rules of Origin) Part II, Article 6.6 and Annex 6-B; "
+    record("fta_origin", source="KORUS Annex 6-A (Specific Rules of Origin) Part II, Annex 4-A (Specific Rules of "
+                                "Origin for Textile or Apparel Goods) Section XI, Article 4.2.7, Article 6.6 and Annex 6-B; "
                                 "CAFTA-DR Annex 4.1 (Specific Rules of Origin) Part II, Article 4.6, Annex 4.6 and "
                                 "Article 3.25.7 and 3.25.8, USTR",
            url=fta_rules.ANNEXES["KORUS"].url, urls=[annex.url for annex in fta_rules.ANNEXES.values()]
-           + sorted(fta_rules.CHAPTER_URLS.values()), files=["data/fta_origin/texts.jsonl",
+           + [fta_rules.TEXTILE_ANNEX.url] + sorted(fta_rules.CHAPTER_URLS.values()), files=["data/fta_origin/texts.jsonl",
                                                              "warehouse/seeds/fta_origin_rules.csv"],
            records=len({(r["agreement"], r["rule"]) for r in rows}), gaps=sum(not r["parsed"] for r in rows),
            licence="US government work")

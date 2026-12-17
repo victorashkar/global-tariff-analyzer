@@ -288,9 +288,10 @@ models:
         data_tests: [not_null]
   - name: stg_fta_origin_texts
     description: >
-      The stored passages of KORUS (Annex 6-A Part II, Article 6.6, Annex 6-B) and CAFTA-DR (Annex 4.1 Part II,
-      Article 4.6, Annex 4.6, Article 3.25.7 and 3.25.8), each with its words on one line (flat_text). The test
-      fta_origin_rules_quote_the_annex holds the seed fta_origin_rules to the two annexes' text.
+      The stored passages of KORUS (Annex 6-A Part II, Annex 4-A Section XI, Article 4.2.7, Article 6.6, Annex 6-B)
+      and CAFTA-DR (Annex 4.1 Part II, Article 4.6, Annex 4.6, Article 3.25.7 and 3.25.8), each with its words on one
+      line (flat_text). The test fta_origin_rules_quote_the_annex holds the seed fta_origin_rules to the text of the
+      passage each rule is printed in.
     data_tests:
       - unique_together: {arguments: {columns: [agreement, passage]}}
     columns:

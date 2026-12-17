@@ -114,8 +114,8 @@ seeds:
         data_tests: [not_null]
   - name: fta_origin_rules
     description: >
-      The product-specific rules of origin of KORUS (Annex 6-A) and CAFTA-DR (Annex 4.1), read from Part II of each
-      annex as stored in data/fta_origin/texts.jsonl (scripts/refresh.py fta_origin, tariffatlas/sources/fta_rules.py):
+      The product-specific rules of origin of KORUS (Annex 6-A, and Annex 4-A's Section XI for chapters 50 to 63) and
+      CAFTA-DR (Annex 4.1), read from Part II of each annex and Section XI of KORUS Annex 4-A as stored in data/fta_origin/texts.jsonl (scripts/refresh.py fta_origin, tariffatlas/sources/fta_rules.py):
       one row per way to qualify of each rule, the rule numbered in the order printed. A rule is a chapter's heading
       or subheading or a range of them (first, last as digits: 0401 to 0410 is heading 04.01 through 04.10), with
       its chapter and the rule's words (rule_text); a way gives its words (way_text), the change of tariff
@@ -123,8 +123,10 @@ seeds:
       group for "outside that group"; empty when none), the codes it excepts or lets a material come from anyway
       (except_from, also_from: digit ranges low-high, space-separated), the regional value content it asks for by the
       build-up, build-down or net cost method (percent), any condition no code settles (condition_text), and
-      parsed = 0 when its words did not fit the grammar the program reads (quoted on the page, not applied). The
-      test fta_origin_rules_quote_the_annex finds every rule's and way's words in the stored annex;
+      parsed = 0 when its words did not fit the grammar the program reads (quoted on the page, not applied), the
+      stored passage the rule is printed in (passage), and for chapters 50 to 63 the first stage of production at
+      which a non-originating material would fail the way (forward: fiber, yarn or fabric; yarn is the yarn-forward
+      rule). The test fta_origin_rules_quote_the_annex finds every rule's and way's words in its stored passage;
       tests/test_fta_rules.py holds the file to what the parser reads from the stored text and checks rules by hand.
       tariff_book.py loads it into SQLite for the origin page.
     config:
@@ -133,7 +135,7 @@ seeds:
                      rule_text: varchar, way: integer, ways: integer, way_text: varchar, shift: varchar,
                      within: varchar, except_from: varchar, also_from: varchar, rvc_build_up: double,
                      rvc_build_down: double, rvc_net_cost: double, condition_text: varchar, applies_to: varchar,
-                     parsed: integer}
+                     parsed: integer, passage: varchar, forward: varchar}
     data_tests:
       - unique_together: {arguments: {columns: [agreement, rule, way]}}
     columns:
@@ -155,6 +157,17 @@ seeds:
                 values: ['none', 'alternative', 'addition']
       - name: way_text
         data_tests: [not_null]
+      - name: passage
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Annex 6-A, Part II', 'Annex 4-A, Section XI', 'Annex 4.1, Part II']
+      - name: forward
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['fiber', 'yarn', 'fabric']
       - name: parsed
         data_tests:
           - accepted_values:
