@@ -43,10 +43,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - The UK's car quota on its own year: Census's 2026 months, where the 100,000 and 25,000 limits are in force, in place
   of 2025's months standing in for them, and the order of entry within a month (entries by date, which Census does
   not publish), now valued at the month's average.
-- Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025. The eight entries of note 52
-  that name a single 10-digit line, applied to the lines on both sides (the covered share and the claims leave them
-  out alike; $10.8 million of Canada's and Mexico's trade in 19 months). The covered shares by line outside the 13
-  claim chapters, which needs Census's monthly files by 10-digit number in every chapter.
+- Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025. The USMCA claims read by
+  line outside the 13 claim chapters too (the files of every chapter now hold the programs), so that the scope
+  `note52` takes a partly listed code's claims line by line there instead of spreading them over its dollars.
 
 ## 4. Event study
 - Placebo windows after the real actions as well as before them, once the data run far enough past August 2026 for
@@ -56,6 +55,16 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+Note 52's covered shares by 10-digit line in every chapter (17 December 2026): `scripts/refresh.py census_hts10_all`
+and the Airflow task `census_hts10_all` keep Canada's and Mexico's imports by 10-digit line in all 97 chapters for
+the latest 12 months (348,920 rows, November 2025 to October 2026, the zips in a `census-cache` compose volume), held
+to the 6-digit files to the dollar by a dbt test. The Spark step `covered_shares_hts10` and `int_note52_code_shares`
+read the listed share off the lines everywhere (7,893 of 8,559 codes), with the chapters as a parameter of the
+Databricks task and its Terraform twin (local `census_all_chapters`), and Snowflake gets `RAW.CENSUS_MONTHLY_HTS10_ALL`
+with its format and grants (never applied). The seven single-line entries of note 52(b) that reach the two partners
+($37,629,158 in the 12 months) are now applied to the covered share and the claims alike. Mexico's unwrought silver is
+100% listed by line, not 50%; Canada's Stone and Glass covered share goes from 34.54% to 19.04%, Mexico's from 63.97%
+to 51.86%.
 KORUS's textile rules of origin and textile de minimis (17 December 2026): Section XI of KORUS Annex 4-A (97 rules
 of chapters 50 to 63, 109 ways, 101 read into a test) and Article 4.2.7 stored from USTR's PDFs and read by the same
 reader into the seed `fta_origin_rules`, each way marked fiber, yarn or fabric forward (84 yarn, 11 fiber, 5 fabric),

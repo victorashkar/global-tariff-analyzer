@@ -159,9 +159,10 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
 6. `tariffatlas/spark/covered_shares.py`: a PySpark job in local mode that turns every partner's trade by code
    into a covered share per WITS product group (`data/comtrade/covered_shares.csv`), joining the lists of notes 50
    and 52 by code prefix; tests hold it to the SQLite query `exempt_trade.sql` to the dollar. A later step,
-   `tariffatlas/spark/covered_shares_hts10.py`, rewrites Canada's and Mexico's rows with each code of the 13 claim
-   chapters measured by the dollars of its 10-digit lines (Census, latest 12 months) instead of the even split, each
-   row marked by its basis, so that the covered share and the USMCA claims on it are measured alike; the dbt model
+   `tariffatlas/spark/covered_shares_hts10.py`, rewrites Canada's and Mexico's rows with each code of every chapter
+   measured by the dollars of its 10-digit lines (Census's monthly files of all 97 chapters, latest 12 months, the
+   chapters a parameter `--chapters`; note 52's single-line entries included) instead of the even split, each row
+   marked by its basis, so that the covered share and the USMCA claims on it are measured alike; the dbt model
    `int_note52_code_shares` takes the same line shares, and a dbt test holds the two together. In the same Spark
    session, `tariffatlas/spark/ordinary_rates.py` writes the simple and trade-weighted ordinary US rate of each
    partner's own goods per group (`data/comtrade/ordinary_rates.csv`, rates per unit counted apart and listed in

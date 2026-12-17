@@ -83,9 +83,9 @@ is known by 6 digits and the lists name 8, so a 6-digit code's trade is split ev
 trade is 600 + 300 x 2/6 = $700. The etrogs entry is a condition, $100. The duty reaches at most 1 - 700/1,000 = 30%
 of the group, and 20% if every etrog condition were met. With half met: 25%.
 
-For Canada the lists that a code settles alone (crude oil, natural gas, potash, many ores and foods) leave 59.0% of its
-trade under the duty. Everything else could be freed by USMCA, so that range runs down to zero, and the central sales
-Canada loses fall from $56.90 billion with the old guess to $21.26 billion (`scripts/results.py`, section 4; with
+For Canada the lists that a code settles alone (crude oil, natural gas, potash, many ores and foods) leave 58.4% of its
+trade under the duty (59.0% while the codes outside 13 chapters were split evenly over their subheadings). Everything else could be freed by USMCA, so that range runs down to zero, and the central sales
+Canada loses fall from $56.90 billion with the old guess to $20.99 billion (`scripts/results.py`, section 4; with
 its cars still charged the country-wide duty they were $64.27 and $26.37 billion).
 
 Section 232 goods are a separate rule: they are kept out of the country-wide duties by headings that name other
@@ -1857,7 +1857,8 @@ routes.
 The answer points the wrong way: a rank correlation of -0.264 (p = 0.04), and 28 of 58 directions right, fewer than
 the plain guess that every origin lost share (36). (Before the USMCA claims were read off the car and wood lists by
 10-digit line, section 19, it was -0.269 and 29 of 58: Canada and Mexico now lose less, all imports fall a little
-less, -5.76% against -5.85%, and South Africa, at -5.79%, now falls below that line though it gained share.) Until cars and listed wood products were taken out of the
+less, -5.76% against -5.85%, and South Africa, at -5.79%, now falls below that line though it gained share. With every chapter's covered share read by 10-digit line,
+section 15, all imports fall by -5.75%.) Until cars and listed wood products were taken out of the
 country-wide duty (section 18) it was -0.148 (p = 0.27, within what chance gives) and 30 of 58: Slovakia and Sweden,
 whose cars no longer pay the country-wide duty, now look to the model as if they gained, but both lost share in 2025.
 Today's duties say little about 2025's, which is the point of this comparison. These use the covered shares of
@@ -4127,7 +4128,7 @@ matter"); every page says which months it counted.
 
 The table is the whole group over every month. The country page reads the share on the trade off note 52's
 unconditional lists (next section but one) and over the latest 12 months held, November 2025 to October 2026:
-$30,350,851,470 claimed of $41,752,204,560, **72.69%** (over all 19 months the same trade was 75.34% claimed, the
+$30,350,829,337 claimed of $41,751,935,382, **72.69%** (over all 19 months the same trade was 75.35% claimed, the
 whole group's figure being 75.34% too). The scenario then works as before (section 4), with 0.7269 in place of the
 assumed 0.5. Of the group's US imports by code (2023), 95.06% are on no unconditional list of note 52, so the 10
 points could reach at most that share:
@@ -4138,10 +4139,11 @@ points could reach at most that share:
 On $41.72 billion of the group's trade (WITS, 2023, old rate 0%), at the central elasticity 2.53 and pass-through
 0.95, Canada loses **$2.54 billion** of sales in this group. With half the trade taken to meet the condition it was
 $4.50 billion, and the range ran from $0 (all claimed) to $8.34 billion (none claimed). For the whole of Canada's
-scenario the lost sales go from $21.26 billion ($7.08 to $34.95 billion) under the assumption to **$6.60 billion
-($4.75 to $8.09 billion)**; Mexico's from $35.36 billion ($11.74 to $58.22 billion) to **$16.43 billion ($11.84 to
-$20.14 billion)**. What is left of the range comes from the elasticity and pass-through. (Until the covered share of
-the 13 claim chapters was measured by 10-digit line as well, below, they were $6.58 and $16.41 billion; until the steel, aluminum
+scenario the lost sales go from $20.99 billion ($6.99 to $34.50 billion) under the assumption to **$6.55 billion
+($4.72 to $8.04 billion)**; Mexico's from $35.23 billion ($11.70 to $58.03 billion) to **$16.41 billion ($11.83 to
+$20.11 billion)**. What is left of the range comes from the elasticity and pass-through. (Until the covered share of
+every chapter was measured by 10-digit line, below, they were $6.60 and $16.43 billion, against $21.26 and $35.36
+billion half met; until that of the 13 claim chapters was, $6.58 and $16.41 billion; until the steel, aluminum
 and truck chapters were read by line too, they were $6.56 and $16.43 billion; until the claims were read by 10-digit
 number off the car and wood lists, next subsection, $8.82 and $18.65 billion. Before passenger vehicles
 left the country-wide duty, the figures off the lists were $13.67 and $27.26 billion; with each group's whole share
@@ -4355,17 +4357,18 @@ Canada's stone and glass, by hand (Census, April 2025 to October 2026; `tests/te
 | Stone and Glass, Canada | Imports | Claimed | Share claimed |
 |---|---|---|---|
 | The whole group | $15,544,401,566 | $13,659,479,081 | 87.87% |
-| Off note 52's unconditional lists | $6,369,576,528.50 | $6,010,529,366.50 | **94.36%** |
+| Off note 52's unconditional lists | $4,778,223,321.64 | $4,535,565,739.88 | **94.92%** |
 
-More than half the group is on 52(b): unwrought gold above all ($4.27 billion, 70.0% of it claimed), then
+More than two thirds of the group is on 52(b): unwrought gold above all ($4.27 billion, 70.0% of it claimed), then
 semi-manufactured gold and silver. About a sixth of the listed trade was not claimed, and it did not need to be.
 Taking the whole group's 87.87% would count that unclaimed gold as trade that failed the condition and pays the duty,
-which it does not. Off the lists, 94.36% was claimed, so only 5.64% of the rest pays. The dbt model
-`int_note52_code_shares` gives each 6-digit code the share of its 8-digit subheadings 52(b) names (the same rule as
-the covered share, so that both are measured on the same lists), and the mart keeps each code's dollars times one
-minus that share as the scope `note52`. Canada's metals show the opposite case: 51.26% of the whole group was claimed
-but 25.21% off the lists. The listed goods (refined copper, aluminum and iron scrap, unwrought nickel and zinc) were
-claimed almost entirely; of the $26.67 billion off the lists, $15.81 billion was claimed but dutiable all the same,
+which it does not. Off the lists, 94.92% was claimed, so only 5.08% of the rest pays. The dbt model
+`int_note52_code_shares` gives each 6-digit code the share of its dollars on 52(b)'s lines, read by 10-digit line in
+every chapter (the same rule as the covered share, so that both are measured on the same lists; until 17 December
+2026 an even split over 8-digit subheadings outside 13 chapters, which gave $6,369,576,528.50 off the lists and
+94.36%), and the mart keeps each code's dollars times one minus that share as the scope `note52`. Canada's metals show
+the opposite case: 51.26% of the whole group was claimed but 25.03% off the lists. The listed goods (refined copper,
+aluminum and iron scrap, unwrought nickel and zinc) were claimed almost entirely; of the $26.59 billion off the lists, $15.81 billion was claimed but dutiable all the same,
 mostly steel and aluminum products under section 232. (Metals are left out of a country-wide scenario anyway, since
 the schedule excepts them; the example shows that the two shares can differ either way.)
 
@@ -4421,10 +4424,80 @@ Mexico's rows of `covered_shares.csv`, each marked by its basis (`10-digit lines
 by line, `even split` otherwise); `covered_share_codes.csv` keeps both shares side by side for every code. The dbt
 model `int_note52_code_shares` takes the same line shares from the same files where they exist and the even split
 elsewhere, each code marked by its basis, and a dbt test checks that the lines of every code add up to its trade in
-Census's 6-digit files, to the dollar. Two things stay as they were: the eight entries of note 52 that name a single
-10-digit line are left out on both sides (the claims leave them out too; Canada and Mexico sold $10.8 million of the
-two such lines inside the 13 chapters in 19 months), and outside the 13 chapters every code is still split evenly,
-since Census's monthly files are kept by 6-digit code there.
+Census's 6-digit files, to the dollar.
+
+### Every chapter by line, and the entries that name one line
+
+The 13 chapters were only where the claims needed lines. Note 52's unconditional lists name 8-digit subheadings in
+almost every chapter, so the even split was still an assumption in the other 84. `scripts/refresh.py
+census_hts10_all` now keeps Canada's and Mexico's imports by 10-digit line in every chapter, 01 to 97, for the latest
+12 months (`data/census/usmca_monthly_hts10_all/`, 348,920 rows from November 2025 to October 2026; a month that
+leaves the window is deleted), and the Spark step and the dbt model read the listed share off those lines everywhere.
+
+**Why the line beats the even split, with one code.** Mexico's unwrought silver, 7106.91, has two subheadings:
+7106.91.10 "Bullion and dore", which note 52(b) lists, and 7106.91.50 "Other", which it does not.
+
+| Line | What | Listed? | Dollars, Nov 2025 to Oct 2026 |
+|---|---|---|---|
+| 7106.91.1010 | Bullion | Yes, 52(b) | 3,946,224,220 |
+| 7106.91.1020 | Dore | Yes, 52(b) | 1,576,089,106 |
+| 7106.91.5000 | Other | No | none |
+
+| | Listed share | Of Comtrade's $2,397,533,665 (2023), off the duty |
+|---|---|---|
+| Even split: 1 of 2 subheadings | 50% | $1,198,766,832.50 |
+| By line: 5,522,313,326 / 5,522,313,326 | **100%** | $2,397,533,665 |
+
+The even split counts a subheading as half of the code whatever it sells. Mexico sells the US silver as bullion and
+dore and nothing else under this code, so all of it is listed: the even split left $1.2 billion of exempt silver
+under the country-wide duty. The rule is the same as before, only now applied in every chapter: count each line by
+its dollars, not each subheading as one.
+
+**The single-line entries.** Eight entries of note 52 name one 10-digit line, not a subheading: seven in subdivision
+(b), which lifts every country-wide heading (0712.90.8550, 1204.00.0010, 1205.10.0010, 1205.90.0010, 1206.00.0031,
+4407.99.0295 and 8505.11.0070), and 8419.20.0010 in (j)(1), which lifts only the United Kingdom's 9903.05.81. By code
+they cannot be seen, and both sides left them out. By line they are just another listed line. Canada's rapeseed,
+1205.10, has one subheading (not listed) and three lines:
+
+| Line | What | Listed? | Dollars |
+|---|---|---|---|
+| 1205.10.0010 | For sowing | Yes, by its own 10-digit entry | 30,356,455 |
+| 1205.10.0020 | For use as oil stock | No | 122,973,316 |
+| 1205.10.0090 | Other | No | 9,315,020 |
+| **1205.10** | | | **162,644,791** |
+
+so 30,356,455 / 162,644,791 = **18.66%** of the code is off the duty, where the even split gave 0. The seven entries
+held $37,629,158 of the two partners' imports in the 12 months ($33,808,143 Canada's, $3,821,015 Mexico's). The claims
+leave out the same goods: a line of the 13 chapters on a 10-digit entry (4407.99.0295, 8505.11.0070) is off the
+scope `note52` line by line, and in the other chapters the scope takes a code's trade off by its listed share by
+line, its claims spread over the code's dollars (claims outside the 13 chapters are still read by code).
+`tests/test_note52_lines_all_chapters.py` works the silver, the rapeseed and a hand-made refresh of both sides.
+
+**What it changes** on the covered shares the pages read (Comtrade 2023 trade, every group now on `10-digit lines`):
+
+| Covered share | Before (13 chapters by line) | Every chapter by line |
+|---|---|---|
+| Canada, Stone and Glass | 34.54% | **19.04%** |
+| Canada, Minerals | 84.10% | **77.02%** |
+| Canada, Chemicals | 51.29% | **50.49%** |
+| Canada, Food Products | 98.33% | **98.85%** |
+| Mexico, Stone and Glass | 63.97% | **51.86%** |
+| Mexico, Food Products | 95.01% | **96.54%** |
+| Mexico, Vegetable | 62.97% | **62.11%** |
+
+Stone and Glass moves most because chapter 71 holds precious metals, which note 52 lists by the subheading of
+bullion: Canada's 7115.90 (other articles of precious metal) is 99.94% listed by line, not 50%, and its 7106.91 99.75%.
+Canada's Miscellaneous stays at 98.47% (9601.90, worked bone and ivory, adds $793,530 to the trade the duty reaches:
+1 of its 4 subheadings is listed, but Canada sold none of it), and on the country page the duty now reaches $93.8
+million more of the group than the even split did, not $93.4 million. The shares can move either way, since a listed
+subheading can sell more or less than its even part.
+
+Downstream, with the claims of the latest 12 months: the share of Canada's trade in the scenario that the duty could
+reach falls from 59.0% to 58.4%, its central lost sales from $6.60 billion to $6.55 billion and Mexico's from $16.43
+billion to $16.41 billion; on the diversion pages Canada's loss goes from $6.53 to $6.49 billion and Mexico's from
+$15.50 to $15.48 billion; every origin at once, all US imports fall by $182.34 billion instead of $182.38 billion
+(`scripts/results.py`, sections 4 and 8). The claimed shares over the groups move a little too (Canada 85.13% to
+85.09%, Mexico 77.59% to 77.44%), because the trade off the lists is now measured by line in every chapter.
 
 ### The diversion and every-origin pages
 
@@ -4476,8 +4549,9 @@ the one group left on the assumption: all of Canada's and Mexico's fuels are on 
 and the assumption applies to a covered share of zero.
 
 The earlier by-hand case, Canada's stone and glass over all 19 months, still holds under that window: the duty
-reaches 0.3454 x (1 - 0.9436) = 0.0195 of the group, and Canada's loss in it is $61,906,570 (against $535,367,929 with
-half met); over the latest 12 months the share is 94.59%.
+reaches 0.1904 x (1 - 0.9492) = 0.0097 of the group, and Canada's loss in it is $30,792,079 (against $298,884,407 with
+half met); over the latest 12 months the share is 96.10%. (With its codes split evenly over their subheadings the
+covered share was 0.3454, the share off the lists 94.36%, and the losses $61,906,570 and $535,367,929.)
 
 **In Power BI.** The model now has the monthly claims (`tableau_usmca_claims`, related to the country, product group
 and date tables) and the mart `usmca_claimed_share_recent` (related to country and group). The measures
