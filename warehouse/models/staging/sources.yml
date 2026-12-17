@@ -233,6 +233,38 @@ sources:
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/wto/us_exports_hs6.csv', header = true, all_varchar = true)
+      - name: bound_lines
+        description: >
+          data/wto/bound_lines.csv, every tariff line of the WTO Schedules read (scripts/refresh.py bound_lines, from
+          the WTO's Consolidated Tariff Schedules on ttd.wto.org): the Schedule's code (EUN for the EU's), the part
+          (Section I-A agricultural, Section II other products), the line, its 6-digit code and description, the final
+          bound duty as printed, its kind ('ad valorem', 'non ad valorem' or 'unbound') and the rate of an ad valorem
+          one.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/wto/bound_lines.csv', header = true, all_varchar = true)
+      - name: bound_places
+        description: >
+          data/wto/bound_places.csv, the places on the map each Schedule read applies to (the EU's to its 27 members).
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/wto/bound_places.csv', header = true, all_varchar = true)
+      - name: us_exports_bound
+        description: >
+          data/wto/us_exports_bound_hs6.csv, US exports (FOB, UN Comtrade, flow X) by 6-digit HS code to the places of
+          those Schedules that data/wto/us_exports_hs6.csv does not hold: the weights of their trade-weighted bound
+          averages, with us_exports for the EU's members.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/wto/us_exports_bound_hs6.csv', header = true, all_varchar = true)
+      - name: bound_groups
+        description: >
+          data/wto/bound_groups.csv, what the PySpark job tariffatlas/spark/bound_rates.py writes: per place and WITS
+          product group the lines by how they are bound, the simple and trade-weighted bound averages and the dollars
+          they rest on. The test bound_rates_match_the_spark_job holds the mart bound_rates_by_group to it.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/wto/bound_groups.csv', header = true, all_varchar = true)
       - name: eurostat_cn8
         description: >
           data/eurostat/imports_from_us_cn8.csv, each EU member's imports from the US by 8-digit line of the Combined

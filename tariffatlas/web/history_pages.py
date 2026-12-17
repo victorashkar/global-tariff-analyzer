@@ -20,7 +20,8 @@ POWERBI_ZIP = "tariff_history_powerbi.zip"
 POWERBI_DATA = [DATA / "powerbi", DATA / "history" / "scenario_list_coverage.csv",
                 DATA / "history" / "list_pair_overlap.csv", DATA / "history" / "list_triple_overlap.csv",
                 DATA / "history" / "list_set_overlap.csv", DATA / "history" / "list_set_rates.csv",
-                DATA / "history" / "usmca_claimed_share_recent.csv", DATA / "history" / "partner_measures_on_us.csv"]
+                DATA / "history" / "usmca_claimed_share_recent.csv", DATA / "history" / "partner_measures_on_us.csv",
+                DATA / "history" / "bound_rates_by_group.csv"]
 PART_NAMES = {"chapter 99": "Chapter 99 headings", "ordinary": "Ordinary rates, chapters 1 to 97"}
 
 

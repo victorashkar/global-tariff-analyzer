@@ -12,6 +12,8 @@ with used as (
     select product_group from {{ ref('tableau_usmca_claims') }}
     union
     select product_group from {{ ref('tableau_partner_measures') }}
+    union
+    select product_group from {{ ref('tableau_bound_groups') }}
 )
 
 select

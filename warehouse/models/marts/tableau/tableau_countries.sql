@@ -13,6 +13,8 @@ with used as (
     select partner_iso3 from {{ ref('tableau_reconciliation') }}
     union
     select partner_iso3 from {{ ref('tableau_partner_measures') }}
+    union
+    select place_iso3 from {{ ref('tableau_bound_groups') }}
 )
 
 select

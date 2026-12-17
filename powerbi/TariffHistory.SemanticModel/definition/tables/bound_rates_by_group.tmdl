@@ -1,0 +1,269 @@
+/// Per place whose WTO Schedule was read line by line (the Consolidated Tariff Schedules) and WITS product group (and All Products): the lines by how they are bound, the simple and trade-weighted bound averages, WITS's MFN averages and both overhangs, kept by the date of the inputs (as_of) in data/history/ (dbt mart bound_rates_by_group).
+table bound_rates_by_group
+
+	/// The as_of date the bound-rate measures read: the latest in the table, whatever else is filtered.
+	measure 'Bound rates date' = CALCULATE ( MAX ( bound_rates_by_group[as_of] ), REMOVEFILTERS ( bound_rates_by_group ) )
+		formatString: yyyy-mm-dd
+		displayFolder: Bound rates
+
+	/// The bound rate of every ad valorem line in view, each weighted by what its place buys from the US under it:
+	/// the sum of each row's trade-weighted average times the dollars it rests on, over those dollars. With one
+	/// group in view its rows; with several, the 16 groups without their All Products row, so no dollar counts twice.
+	measure 'Bound, trade-weighted (%)' =
+			VAR AsOf = [Bound rates date]
+			VAR Rows =
+				IF (
+					HASONEVALUE ( bound_rates_by_group[product_group] ),
+					FILTER ( bound_rates_by_group, bound_rates_by_group[as_of] = AsOf ),
+					FILTER (
+						bound_rates_by_group,
+						bound_rates_by_group[as_of] = AsOf && bound_rates_by_group[product_group] <> "All Products"
+					)
+				)
+			RETURN
+				DIVIDE (
+					SUMX ( Rows, bound_rates_by_group[bound_weighted] * bound_rates_by_group[weighted_usd] ),
+					SUMX ( Rows, bound_rates_by_group[weighted_usd] )
+				)
+		formatString: 0.00
+		displayFolder: Bound rates
+
+	/// WITS's MFN rate on US goods over the same rows, weighted as WITS weights it, by each row's imports from the
+	/// US; rows without a trade-weighted bound rate are left out, as they are of the bound side.
+	measure 'MFN on US goods, weighted (%)' =
+			VAR AsOf = [Bound rates date]
+			VAR Rows =
+				FILTER (
+					bound_rates_by_group,
+					bound_rates_by_group[as_of] = AsOf
+						&& NOT ISBLANK ( bound_rates_by_group[bound_weighted] )
+						&& NOT ISBLANK ( bound_rates_by_group[mfn_weighted_us] )
+						&& ( HASONEVALUE ( bound_rates_by_group[product_group] )
+							|| bound_rates_by_group[product_group] <> "All Products" )
+				)
+			RETURN
+				DIVIDE (
+					SUMX ( Rows, bound_rates_by_group[mfn_weighted_us] * bound_rates_by_group[us_imports_kusd] ),
+					SUMX ( Rows, bound_rates_by_group[us_imports_kusd] )
+				)
+		formatString: 0.00
+		displayFolder: Bound rates
+
+	/// How many points the places in view could add, on average over what they buy from the US, before reaching
+	/// their bindings: the trade-weighted bound rate minus the MFN rate on US goods. For one place and group it is
+	/// the mart's overhang_weighted. Blank where either side is, where the difference is negative (bindings forbid
+	/// that line by line, so the averages are not taken alike) or where more than 1 dollar in 10 of the dollars under
+	/// printed codes is on lines bound per unit (no rate to average, while WITS counts them).
+	measure 'Overhang, trade-weighted (points)' =
+			VAR Bound = [Bound, trade-weighted (%)]
+			VAR Applied = [MFN on US goods, weighted (%)]
+			VAR AsOf = [Bound rates date]
+			VAR Rows =
+				FILTER (
+					bound_rates_by_group,
+					bound_rates_by_group[as_of] = AsOf
+						&& ( HASONEVALUE ( bound_rates_by_group[product_group] )
+							|| bound_rates_by_group[product_group] <> "All Products" )
+				)
+			VAR PerUnit = SUMX ( Rows, bound_rates_by_group[non_ad_valorem_usd] )
+			VAR Matched = SUMX ( Rows, bound_rates_by_group[matched_usd] )
+			RETURN
+				IF (
+					NOT ISBLANK ( Bound ) && NOT ISBLANK ( Applied ) && Bound >= Applied && PerUnit <= 0.1 * Matched,
+					Bound - Applied
+				)
+		formatString: 0.00
+		displayFolder: Bound rates
+
+	/// The simple bound average of the ad valorem lines in view: each row's simple average times its ad valorem
+	/// lines, over those lines, so every line counts once (the 16 groups without All Products when several are in view).
+	measure 'Bound, simple (%)' =
+			VAR AsOf = [Bound rates date]
+			VAR Rows =
+				FILTER (
+					bound_rates_by_group,
+					bound_rates_by_group[as_of] = AsOf
+						&& ( HASONEVALUE ( bound_rates_by_group[product_group] )
+							|| bound_rates_by_group[product_group] <> "All Products" )
+				)
+			RETURN
+				DIVIDE (
+					SUMX ( Rows, bound_rates_by_group[bound_simple] * bound_rates_by_group[ad_valorem_lines] ),
+					SUMX ( Rows, bound_rates_by_group[ad_valorem_lines] )
+				)
+		formatString: 0.00
+		displayFolder: Bound rates
+
+	/// Lines with no ceiling in view (the 16 groups without All Products when several are in view).
+	measure 'Unbound lines' =
+			VAR AsOf = [Bound rates date]
+			RETURN
+				SUMX (
+					FILTER (
+						bound_rates_by_group,
+						bound_rates_by_group[as_of] = AsOf
+							&& ( HASONEVALUE ( bound_rates_by_group[product_group] )
+								|| bound_rates_by_group[product_group] <> "All Products" )
+					),
+					bound_rates_by_group[unbound_lines]
+				)
+		formatString: 0
+		displayFolder: Bound rates
+
+	column as_of
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: as_of
+
+	/// The place on the map the Schedule binds (the EU's Schedule binds its 27 members).
+	column place
+		dataType: string
+		summarizeBy: none
+		sourceColumn: place
+
+	/// The WTO Schedule read: EUN for the EU's, else the member's code.
+	column schedule
+		dataType: string
+		summarizeBy: none
+		sourceColumn: schedule
+
+	/// The year of the US exports that weight the lines.
+	column year
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: year
+
+	column product_group
+		dataType: string
+		summarizeBy: none
+		sourceColumn: product_group
+
+	/// The Schedule's tariff lines in the group.
+	column lines
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: lines
+
+	/// Lines bound at a rate: the only ones averaged.
+	column ad_valorem_lines
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: ad_valorem_lines
+
+	/// Lines bound at a duty per unit, compound or mixed: counted, not averaged.
+	column non_ad_valorem_lines
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: non_ad_valorem_lines
+
+	/// Lines with no ceiling: counted, not averaged.
+	column unbound_lines
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: unbound_lines
+
+	/// Mean bound rate of the ad valorem lines, each line once.
+	column bound_simple
+		dataType: double
+		summarizeBy: none
+		sourceColumn: bound_simple
+
+	/// What the place buys from the US in the group (US exports, UN Comtrade, FOB).
+	column exports_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: exports_usd
+
+	/// Of exports_usd, the dollars under codes the Schedule prints, each code's shared evenly among its lines.
+	column matched_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: matched_usd
+
+	/// Of matched_usd, the dollars on ad valorem lines: the weights of bound_weighted.
+	column weighted_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: weighted_usd
+
+	column unbound_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: unbound_usd
+
+	column non_ad_valorem_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: non_ad_valorem_usd
+
+	/// Sum of line dollars times bound rate over weighted_usd.
+	column bound_weighted
+		dataType: double
+		summarizeBy: none
+		sourceColumn: bound_weighted
+
+	/// The year of WITS's MFN averages.
+	column mfn_year
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: mfn_year
+
+	/// WITS's MFN simple average of the group, partner the world.
+	column mfn_simple
+		dataType: double
+		summarizeBy: none
+		sourceColumn: mfn_simple
+
+	/// WITS's MFN average on goods from the US, weighted by the place's imports from the US.
+	column mfn_weighted_us
+		dataType: double
+		summarizeBy: none
+		sourceColumn: mfn_weighted_us
+
+	/// The place's imports from the US in the group as WITS gives them, thousands of dollars: the weights of mfn_weighted_us.
+	column us_imports_kusd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: us_imports_kusd
+
+	/// fully bound, partly bound (more than 1 line in 100 unbound), unbound (no line bound at a rate) or no applied rate.
+	column binding
+		dataType: string
+		summarizeBy: none
+		sourceColumn: binding
+
+	/// bound_simple minus mfn_simple, whatever its sign.
+	column gap_simple
+		dataType: double
+		summarizeBy: none
+		sourceColumn: gap_simple
+
+	/// bound_weighted minus mfn_weighted_us, whatever its sign.
+	column gap_weighted
+		dataType: double
+		summarizeBy: none
+		sourceColumn: gap_weighted
+
+	/// gap_simple where it is room: a fully or partly bound group, not negative, at most 1 line in 10 bound per unit.
+	column overhang_simple
+		dataType: double
+		summarizeBy: none
+		sourceColumn: overhang_simple
+
+	/// gap_weighted under the same rule, with the dollars on lines bound per unit in place of the lines.
+	column overhang_weighted
+		dataType: double
+		summarizeBy: none
+		sourceColumn: overhang_weighted
+
+	partition bound_rates_by_group = m
+		mode: import
+		source =
+				let
+				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "history\bound_rates_by_group.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
+				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "BOUND_RATES_BY_GROUP", Kind = "Table"]}[Data], Text.Lower),
+				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
+				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"place", type text}, {"schedule", type text}, {"year", Int64.Type}, {"product_group", type text}, {"lines", Int64.Type}, {"ad_valorem_lines", Int64.Type}, {"non_ad_valorem_lines", Int64.Type}, {"unbound_lines", Int64.Type}, {"bound_simple", type number}, {"exports_usd", type number}, {"matched_usd", type number}, {"weighted_usd", type number}, {"unbound_usd", type number}, {"non_ad_valorem_usd", type number}, {"bound_weighted", type number}, {"mfn_year", Int64.Type}, {"mfn_simple", type number}, {"mfn_weighted_us", type number}, {"us_imports_kusd", type number}, {"binding", type text}, {"gap_simple", type number}, {"gap_weighted", type number}, {"overhang_simple", type number}, {"overhang_weighted", type number}}, "en-US")
+				in
+				    Typed

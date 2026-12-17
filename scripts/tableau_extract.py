@@ -39,10 +39,14 @@ reading of the CSV files:
     quota_fill       the eighth fact: a tariff-rate quota filled month by month in order of entry (note 33(i): the
                      UK's cars under 9903.94.31, 25,000 a quarter plus what is carried into it, 100,000 a year), with
                      each month's cars and dollars within the quota and beyond it (the model tableau_quota_fill)
+    bound_groups     the ninth fact: per place whose WTO Schedule was read line by line and product group, the
+                     lines by how they are bound, the simple and trade-weighted bound averages, WITS's MFN averages
+                     and both overhangs (the mart bound_rates_by_group of this build), with the products that make the
+                     trade-weighted figures add over any set of rows
     wto_notices      one row per such notice, keyed on its symbol: the member, the date, the status with the
                      notice's sentence that states it, the rate and the form sentence (the measure as a dimension)
 
-All thirteen sit in the schema "Extract" of data/tableau/tariff_history.hyper. The workbook
+All fourteen sit in the schema "Extract" of data/tableau/tariff_history.hyper. The workbook
 data/tableau/tariff_history.twb reads them from the file beside it.
 
 The Hyper API is a free library (Apache 2.0) that runs Tableau's Hyper engine locally; it needs no Tableau
@@ -74,6 +78,7 @@ TABLES = {
     "partner_measures": ("tableau_partner_measures", ["partner_iso3", "symbol", "product_group"]),
     "wto_notices": ("tableau_wto_notices", ["symbol"]),
     "quota_fill": ("tableau_quota_fill", ["quota_heading", "month"]),
+    "bound_groups": ("tableau_bound_groups", ["place_iso3", "product_group"]),
 }
 
 # How each fact joins its dimensions: (fact table, fact column, dimension table, dimension column).
@@ -93,7 +98,9 @@ JOINS = [("rates", "reporter_iso3", "countries", "country_iso3"), ("rates", "par
          ("partner_measures", "partner_iso3", "countries", "country_iso3"),
          ("partner_measures", "product_group", "product_groups", "product_group"),
          ("partner_measures", "symbol", "wto_notices", "symbol"),
-         ("quota_fill", "partner_iso3", "countries", "country_iso3")]
+         ("quota_fill", "partner_iso3", "countries", "country_iso3"),
+         ("bound_groups", "place_iso3", "countries", "country_iso3"),
+         ("bound_groups", "product_group", "product_groups", "product_group")]
 
 
 class ExtractError(RuntimeError):

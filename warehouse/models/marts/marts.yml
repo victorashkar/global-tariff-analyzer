@@ -692,3 +692,45 @@ models:
         data_tests:
           - not_null
           - within_range: {arguments: {low: 0, high: 1}}
+  - name: bound_rates_by_group
+    description: >
+      Per place whose WTO Schedule was read line by line (the Consolidated Tariff Schedules) and WITS product group
+      (and 'All Products'): the lines by how they are bound, the simple bound average over the ad valorem lines, the
+      trade-weighted bound average over what the place buys from the US (each code's dollars shared evenly among its
+      lines; unbound and non ad valorem lines counted and kept out of both averages), WITS's MFN simple average and its
+      MFN average on US goods, the gap of each and the overhang where the gap is room (not negative, and not a group
+      bound mostly per unit). Kept as data/history/bound_rates_by_group.csv with the date
+      of its inputs (as_of). tests/test_bound_rates.py works a group of four lines (one unbound) by hand and holds
+      the mart to the Spark job and the stored lines.
+    data_tests:
+      - unique_together: {arguments: {columns: [as_of, place, product_group]}}
+    columns:
+      - name: as_of
+        data_tests: [not_null]
+      - name: place
+        data_tests: [not_null]
+      - name: product_group
+        data_tests: [not_null]
+      - name: bound_simple
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 3000}}
+      - name: bound_weighted
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 3000}}
+      - name: weighted_usd
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: matched_usd}}
+      - name: matched_usd
+        data_tests:
+          - not_null
+      - name: binding
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['fully bound', 'partly bound', 'unbound', 'no applied rate']}}
+      - name: overhang_simple
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 3000}}
+      - name: overhang_weighted
+        data_tests:
+          - within_range: {arguments: {low: 0, high: 3000}}
