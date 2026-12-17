@@ -4,6 +4,16 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- Bound rates for all 16 product groups, simple and trade-weighted, from the bound duty of every tariff line of eight
+  WTO Schedules (the EU's 27 members, Japan, China, India, Canada, Mexico, Korea and Brazil), read from the WTO's
+  public Consolidated Tariff Schedules pages. The trade-weighted average weights each line by what the country buys
+  from the US; unbound lines and lines bound per unit are counted beside the averages and left out of them. The
+  country page has a new table "By product group, from the bound rate of every tariff line", and the map a new
+  measure, the room under the bindings on US goods: Mexico 29.59 points, India 31.08, Korea 16.43, China 1.79, Canada
+  0.62, Germany 0.26, and none for Japan, whose bound rates on what it buys from the US average below its applied
+  ones. A PySpark job is the ninth task of the Databricks bundle and the Terraform job, the Airflow refresh gains the
+  task `bound_lines`, Tableau a ninth fact and sheet, and Power BI a table, a report page and the measure "Overhang,
+  trade-weighted (points)". ([#157])
 - The EU's notified lists are matched to US exports line by line instead of by 6-digit code: each member's 2025
   imports from the US by 8-digit CN line (Eurostat's Comext) show how much of a listed code the printed lines hold,
   and only that part counts. Germany's optical fibres (9001.10) were counted whole although Suppl.2 lists only image

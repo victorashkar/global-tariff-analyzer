@@ -11,7 +11,7 @@ every listed code is counted whole (basis '6-digit upper bound')."""
 
 from tariffatlas import wto_refresh
 from tariffatlas.spark.covered_shares_hts10 import CODE_FIELDS
-from tariffatlas.sources import census, eurostat, wto
+from tariffatlas.sources import census, cts, eurostat, wto
 
 
 def write_empty(folder):
@@ -53,3 +53,10 @@ def write_empty(folder):
     cn.mkdir(parents=True, exist_ok=True)
     if not (cn / wto_refresh.CN_LINES).exists():
         (cn / wto_refresh.CN_LINES).write_text(",".join(eurostat.FIELDS) + "\n")
+    # The bound rates by tariff line: no Schedule read, so bound_rates_by_group builds with no rows.
+    from tariffatlas.spark import bound_rates
+    for name, fields in (("bound_lines.csv", cts.FIELDS), ("bound_places.csv", ["schedule", "place"]),
+                         ("us_exports_bound_hs6.csv", ["partner", "year", "hs6", "value_usd"]),
+                         ("bound_groups.csv", bound_rates.FIELDS)):
+        if not (notices / name).exists():
+            (notices / name).write_text(",".join(fields) + "\n")

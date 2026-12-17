@@ -1,15 +1,16 @@
 """Jobs that run on Apache Spark: covered_shares, freight_by_code, ordinary_rates, unit_values, unit_values_hts8,
-list_sets, covered_shares_hts10 and eu_listed_lines.
+list_sets, covered_shares_hts10, eu_listed_lines and bound_rates.
 
 Each reads and writes the CSVs under one base folder, the same layout as data/ (comtrade/partners/*.csv in,
 comtrade/*.csv out; freight_by_code also reads census/charges_hts10.csv; unit_values_hts8 also reads census/imports_hts10_units.csv; covered_shares_hts10 also reads
 census/usmca_monthly_hts10/*.csv and rewrites the Canadian and Mexican rows of comtrade/covered_shares.csv; eu_listed_lines reads
-eurostat/imports_from_us_cn8.csv and wto/notice_lines.csv and writes eurostat/listed_codes.csv and listed_groups.csv; list_sets reads the files the dbt
+eurostat/imports_from_us_cn8.csv and wto/notice_lines.csv and writes eurostat/listed_codes.csv and listed_groups.csv; bound_rates reads
+wto/bound_lines.csv, wto/bound_places.csv and the US exports of wto/ and writes wto/bound_groups.csv; list_sets reads the files the dbt
 build writes to list_sets/ with comtrade/us_imports_hs6.csv and writes list_sets/parts.csv). Locally the base is data/; the
 Databricks bundle (databricks.yml) passes a Unity Catalog volume with --base. The tariff schedule itself is always
 read from the repository's data/hts.
 
-    python -m tariffatlas.spark [--base DIR] [--partners GBR,FRA]   the eight jobs in one Spark session
+    python -m tariffatlas.spark [--base DIR] [--partners GBR,FRA]   the nine jobs in one Spark session
     python -m tariffatlas.spark.<job> [--base DIR] [--partners ...]  one job, as a Databricks task runs it
 
 --partners limits the jobs to those partner files (the Databricks job passes its `partners` parameter, the
@@ -22,7 +23,7 @@ from pathlib import Path
 from ..paths import DATA
 
 JOBS = ("covered_shares", "freight_by_code", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets",
-        "covered_shares_hts10", "eu_listed_lines")
+        "covered_shares_hts10", "eu_listed_lines", "bound_rates")
 # Set this instead of --base to move every job's files at once.
 BASE_VARIABLE = "TARIFFATLAS_JOB_BASE"
 
@@ -55,7 +56,7 @@ def comtrade_folder(base):
 
 
 def run_all(argv=(), log=print):
-    """The eight jobs in order in one Spark session, as the Airflow DAG's last task and scripts run them."""
+    """The nine jobs in order in one Spark session, as the Airflow DAG's last task and scripts run them."""
     from importlib import import_module
 
     from ..store import Store

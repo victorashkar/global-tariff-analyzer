@@ -61,6 +61,11 @@
     python scripts/refresh.py eurostat_cn8 each EU member's imports from the US in 2025 by 8-digit CN line
                                            (Eurostat's Comext, one call a member, no key), so that the EU's lists
                                            are matched line by line instead of by 6-digit code
+    python scripts/refresh.py bound_lines  the final bound duty of every tariff line of eight WTO Schedules (the EU,
+                                           Japan, China, India, Canada, Mexico, Korea, Brazil) from the WTO's
+                                           Consolidated Tariff Schedules (slow: about 4,150 pages of 25 rows), US
+                                           exports by 6-digit code (Comtrade, 2025) to the places not stored yet,
+                                           and the PySpark job bound_rates, which averages them by product group
     python scripts/refresh.py events       the event study of 12 and of 49 US industries; the raw French returns go
                                            to the ignored .cache/french only
     python scripts/refresh.py placebo      the same study on random days outside every event window, any such day,
@@ -96,11 +101,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tariffatlas import countries, market_refresh, trade_refresh, wto_refresh  # noqa: E402
+from tariffatlas import bound_refresh, countries, market_refresh, trade_refresh, wto_refresh  # noqa: E402
 from tariffatlas.customs import rates                                   # noqa: E402
 from tariffatlas.paths import CACHE, DATA, ROOT                          # noqa: E402
 from tariffatlas.tariff_book import company_key                           # noqa: E402
-from tariffatlas.sources import (adcvd, census, comtrade, deposit_rates, fedreg, fta_rules, french, hts, hts_changes,  # noqa: E402
+from tariffatlas.sources import (adcvd, census, comtrade, cts, deposit_rates, fedreg, fta_rules, french, hts, hts_changes,  # noqa: E402
                                  eurostat, http, imf, list_notes, notes, usmca, wits, worldbank, wto)
 from tariffatlas.store import US                                         # noqa: E402
 
@@ -1059,10 +1064,37 @@ def refresh_eurostat_cn8():
     print("  eurostat_cn8: %d CN lines of %d members" % (len(rows), len({r["partner"] for r in rows})))
 
 
+def refresh_bound_lines():
+    """The bound duty of every tariff line of bound_refresh.SCHEDULES (the WTO's Consolidated Tariff Schedules) and
+    US exports by code to the places those Schedules bind that are not stored yet, then the PySpark job bound_rates
+    (Java 17 or 21), whose file the history's test holds the mart bound_rates_by_group to."""
+    import subprocess
+    lines = bound_refresh.lines(DATA, cache=CACHE / "cts")
+    exports = bound_refresh.exports(DATA, cache=trade_refresh.settings(os.environ, ROOT)["cache"])
+    kinds = {k: sum(r["kind"] == k for r in lines) for k in ("ad valorem", "non ad valorem", "unbound")}
+    record("bound_lines",
+           source="WTO, Consolidated Tariff Schedules (CTS): the final bound duty of every tariff line of Part I "
+                  "(Section I-A, agricultural products, and Section II, other products), read from the public "
+                  "pages of WTO Tariff & Trade Data; US exports by 6-digit HS code from UN Comtrade (public preview "
+                  "API, flow X, FOB)",
+           url=cts.PAGE % ("{member}", "{part}"),
+           files=["data/wto/bound_lines.csv", "data/wto/bound_places.csv", "data/wto/" + bound_refresh.EXPORTS],
+           records=len(lines), kinds=kinds, schedules={m: code for m, (code, _) in bound_refresh.SCHEDULES.items()},
+           export_rows=len(exports), year=wto_refresh.EXPORT_YEAR,
+           licence="WTO data, public; UN Comtrade terms of use; cite the WTO and UN Comtrade")
+    done = subprocess.run([sys.executable, "-m", "tariffatlas.spark.bound_rates"], cwd=ROOT, capture_output=True,
+                          text=True)
+    if done.returncode:
+        raise SystemExit("the Spark job bound_rates failed: %s" % done.stderr[-2000:])
+    print("  bound_lines: %d lines (%s), %d export rows; %s" % (len(lines), kinds, len(exports),
+                                                               done.stdout.strip()))
+
+
 # Datasets whose refresh records the history afterwards. comtrade, notes and census have no snapshot, but the marts
 # scenario_list_coverage and usmca_claimed_share are built from them and kept with their date.
 SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes", "census", "census_hts10",
-               "census_monthly_hts10", "census_quota", "census_quota_monthly", "wto_notifications", "eurostat_cn8"}
+               "census_monthly_hts10", "census_quota", "census_quota_monthly", "wto_notifications", "eurostat_cn8",
+               "bound_lines"}
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "census_units": refresh_census_units,
@@ -1074,6 +1106,7 @@ STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_
          "rates": refresh_deposit_rates, "usmca": refresh_usmca, "usmca_texts": refresh_usmca_texts,
          "usmca_appendix": refresh_usmca_appendix, "fta_origin": refresh_fta_origin, "hts_changes": refresh_hts_changes,
          "wto_notifications": refresh_wto_notifications, "eurostat_cn8": refresh_eurostat_cn8,
+         "bound_lines": refresh_bound_lines,
          "fedreg": refresh_fedreg, "fedreg_texts": refresh_fedreg_texts, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "placebo": refresh_placebo, "history": refresh_history, "tableau": refresh_history}
 

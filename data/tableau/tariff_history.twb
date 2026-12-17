@@ -20,7 +20,12 @@
      dimension "wto_notices"; its sheet, one notice a page, divides summed dollars as the others do. The eighth
      data source joins the eighth fact, "quota_fill" (the UK's car quota filled month by month in order of entry,
      25,000 a quarter and 100,000 a year), to the countries; its sheet draws the cars within each month, coloured by
-     quarter, with the share of the dollars within as a sum over a sum. -->
+     quarter, with the share of the dollars within as a sum over a sum. The ninth data source joins the ninth fact,
+     "bound_groups" (per place whose WTO Schedule was read line by line and product group, the simple and
+     trade-weighted bound averages and WITS's MFN averages), to the countries and product groups; its sheet shows the
+     trade-weighted overhang on US goods of the 16 groups as SUM(bound rate x dollars) / SUM(dollars) minus
+     SUM(MFN rate x imports) / SUM(imports), so a group or a set of countries is weighted, never averaged; blank
+     where that is negative or more than 1 dollar in 10 is on lines bound per unit, as in the mart. -->
 <workbook original-version='18.1' source-build='2023.3.0' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
   <preferences>
     <preference name='ui.encoding.shelf.height' value='24' />
@@ -567,6 +572,85 @@
         <calculation class='tableau' formula='SUM([within_usd]) / SUM([census_usd]) * 100' />
       </column>
     </datasource>
+    <datasource caption='Bound rates by product group' inline='true' name='federated.bound_groups' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='tariff_history.hyper' name='hyper.tariff_history'>
+            <connection authentication='auth-none' author-locale='en_US' class='hyper' dbname='tariff_history.hyper' default-settings='hyper' schema='Extract' sslmode='' username='tableau_internal_user' />
+          </named-connection>
+        </named-connections>
+        <relation join='inner' type='join'>
+          <clause type='join'>
+            <expression op='='>
+              <expression op='[bound_groups].[product_group]' />
+              <expression op='[product_groups].[product_group]' />
+            </expression>
+          </clause>
+          <relation join='inner' type='join'>
+            <clause type='join'>
+              <expression op='='>
+                <expression op='[bound_groups].[place_iso3]' />
+                <expression op='[countries].[country_iso3]' />
+              </expression>
+            </clause>
+            <relation connection='hyper.tariff_history' name='bound_groups' table='[Extract].[bound_groups]' type='table' />
+            <relation connection='hyper.tariff_history' name='countries' table='[Extract].[countries]' type='table' />
+          </relation>
+          <relation connection='hyper.tariff_history' name='product_groups' table='[Extract].[product_groups]' type='table' />
+        </relation>
+        <cols>
+          <map key='[place_iso3]' value='[bound_groups].[place_iso3]' />
+          <map key='[schedule]' value='[bound_groups].[schedule]' />
+          <map key='[product_group]' value='[bound_groups].[product_group]' />
+          <map key='[year]' value='[bound_groups].[year]' />
+          <map key='[lines]' value='[bound_groups].[lines]' />
+          <map key='[unbound_lines]' value='[bound_groups].[unbound_lines]' />
+          <map key='[non_ad_valorem_lines]' value='[bound_groups].[non_ad_valorem_lines]' />
+          <map key='[bound_simple]' value='[bound_groups].[bound_simple]' />
+          <map key='[exports_usd]' value='[bound_groups].[exports_usd]' />
+          <map key='[matched_usd]' value='[bound_groups].[matched_usd]' />
+          <map key='[weighted_usd]' value='[bound_groups].[weighted_usd]' />
+          <map key='[non_ad_valorem_usd]' value='[bound_groups].[non_ad_valorem_usd]' />
+          <map key='[bound_rated_usd]' value='[bound_groups].[bound_rated_usd]' />
+          <map key='[mfn_simple]' value='[bound_groups].[mfn_simple]' />
+          <map key='[us_imports_kusd]' value='[bound_groups].[us_imports_kusd]' />
+          <map key='[mfn_rated_kusd]' value='[bound_groups].[mfn_rated_kusd]' />
+          <map key='[mfn_weight_kusd]' value='[bound_groups].[mfn_weight_kusd]' />
+          <map key='[binding]' value='[bound_groups].[binding]' />
+          <map key='[overhang_simple]' value='[bound_groups].[overhang_simple]' />
+          <map key='[country_name]' value='[countries].[country_name]' />
+          <map key='[group_kind]' value='[product_groups].[group_kind]' />
+        </cols>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='Place' datatype='string' name='[place_iso3]' role='dimension' type='nominal' />
+      <column caption='Schedule' datatype='string' name='[schedule]' role='dimension' type='nominal' />
+      <column caption='Product group' datatype='string' name='[product_group]' role='dimension' type='nominal' />
+      <column caption='Year of the US exports' datatype='integer' name='[year]' role='dimension' type='ordinal' />
+      <column caption='Tariff lines' datatype='integer' name='[lines]' role='measure' type='quantitative' />
+      <column caption='Unbound lines' datatype='integer' name='[unbound_lines]' role='measure' type='quantitative' />
+      <column caption='Lines bound per unit' datatype='integer' name='[non_ad_valorem_lines]' role='measure' type='quantitative' />
+      <column caption='Bound, simple average (%)' datatype='real' name='[bound_simple]' role='measure' type='quantitative' />
+      <column caption='US goods bought (USD)' datatype='real' name='[exports_usd]' role='measure' type='quantitative' />
+      <column caption='Under codes the Schedule prints (USD)' datatype='real' name='[matched_usd]' role='measure' type='quantitative' />
+      <column caption='On lines bound at a rate (USD)' datatype='real' name='[weighted_usd]' role='measure' type='quantitative' />
+      <column caption='On lines bound per unit (USD)' datatype='real' name='[non_ad_valorem_usd]' role='measure' type='quantitative' />
+      <column caption='Bound rate x dollars (USD)' datatype='real' name='[bound_rated_usd]' role='measure' type='quantitative' />
+      <column caption='MFN, simple average (%)' datatype='real' name='[mfn_simple]' role='measure' type='quantitative' />
+      <column caption='Imports from the US, WITS (thousand USD)' datatype='real' name='[us_imports_kusd]' role='measure' type='quantitative' />
+      <column caption='MFN rate on US goods x imports (thousand USD)' datatype='real' name='[mfn_rated_kusd]' role='measure' type='quantitative' />
+      <column caption='Imports from the US the MFN rate rests on (thousand USD)' datatype='real' name='[mfn_weight_kusd]' role='measure' type='quantitative' />
+      <column caption='Binding' datatype='string' name='[binding]' role='dimension' type='nominal' />
+      <column caption='Overhang, simple (points)' datatype='real' name='[overhang_simple]' role='measure' type='quantitative' />
+      <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
+      <column caption='Kind of group' datatype='string' name='[group_kind]' role='dimension' type='nominal' />
+      <column caption='Bound, trade-weighted (%)' datatype='real' name='[Calculation_bound_weighted]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([bound_rated_usd]) / SUM([weighted_usd])' />
+      </column>
+      <column caption='Overhang, trade-weighted (points)' datatype='real' name='[Calculation_overhang_weighted]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='IF SUM([bound_rated_usd]) / SUM([weighted_usd]) &gt;= SUM([mfn_rated_kusd]) / SUM([mfn_weight_kusd]) AND SUM([non_ad_valorem_usd]) &lt;= 0.1 * SUM([matched_usd]) THEN SUM([bound_rated_usd]) / SUM([weighted_usd]) - SUM([mfn_rated_kusd]) / SUM([mfn_weight_kusd]) END' />
+      </column>
+    </datasource>
   </datasources>
   <worksheets>
     <worksheet name='Overhang by country and group'>
@@ -1063,6 +1147,57 @@
         <cols>[federated.quota_fill].[none:month:qk]</cols>
       </table>
     </worksheet>
+    <worksheet name='Room under the bindings, trade-weighted on US goods'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run>Bound rates by product group from every tariff line: trade-weighted bound rate on what each country buys from the US minus WITS&apos;s MFN rate on US goods (points), as a sum over a sum</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Bound rates by product group' name='federated.bound_groups' />
+          </datasources>
+          <datasource-dependencies datasource='federated.bound_groups'>
+            <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
+            <column caption='Product group' datatype='string' name='[product_group]' role='dimension' type='nominal' />
+            <column caption='Kind of group' datatype='string' name='[group_kind]' role='dimension' type='nominal' />
+            <column caption='Bound, trade-weighted (%)' datatype='real' name='[Calculation_bound_weighted]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='SUM([bound_rated_usd]) / SUM([weighted_usd])' />
+            </column>
+            <column caption='Overhang, trade-weighted (points)' datatype='real' name='[Calculation_overhang_weighted]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='IF SUM([bound_rated_usd]) / SUM([weighted_usd]) &gt;= SUM([mfn_rated_kusd]) / SUM([mfn_weight_kusd]) AND SUM([non_ad_valorem_usd]) &lt;= 0.1 * SUM([matched_usd]) THEN SUM([bound_rated_usd]) / SUM([weighted_usd]) - SUM([mfn_rated_kusd]) / SUM([mfn_weight_kusd]) END' />
+            </column>
+            <column-instance column='[country_name]' derivation='None' name='[none:country_name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[product_group]' derivation='None' name='[none:product_group:nk]' pivot='key' type='nominal' />
+            <column-instance column='[group_kind]' derivation='None' name='[none:group_kind:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_bound_weighted]' derivation='User' name='[usr:Calculation_bound_weighted:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_overhang_weighted]' derivation='User' name='[usr:Calculation_overhang_weighted:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.bound_groups].[none:group_kind:nk]'>
+            <groupfilter function='member' level='[none:group_kind:nk]' member='&quot;HS chapters&quot;' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Square' />
+            <encodings>
+              <color column='[federated.bound_groups].[usr:Calculation_overhang_weighted:qk]' />
+              <text column='[federated.bound_groups].[usr:Calculation_bound_weighted:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.bound_groups].[none:country_name:nk]</rows>
+        <cols>[federated.bound_groups].[none:product_group:nk]</cols>
+      </table>
+    </worksheet>
   </worksheets>
   <windows source-height='30'>
     <window class='worksheet' maximized='true' name='Overhang by country and group'>
@@ -1275,6 +1410,28 @@
       </cards>
     </window>
     <window class='worksheet' name='UK cars within and beyond the quota by month'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+    </window>
+    <window class='worksheet' name='Room under the bindings, trade-weighted on US goods'>
       <cards>
         <edge name='left'>
           <strip size='160'>

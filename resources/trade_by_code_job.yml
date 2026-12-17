@@ -1,4 +1,4 @@
-# One job, eight tasks on one job cluster. Five in order: covered shares, then each partner's and 6-digit code's own
+# One job, nine tasks on one job cluster. Five in order: covered shares, then each partner's and 6-digit code's own
 # FOB / CIF (freight_by_code: Census's import charges by 10-digit line from <base_path>/census/charges_hts10.csv, the
 # partner's ratio from comtrade/totals.csv where Census has no line), then the ordinary rates (which list the
 # subheadings at rates per unit), then their ad valorem equivalents from Comtrade's 6-digit unit values (which
@@ -25,6 +25,12 @@
 # listed lines' euros by 6-digit code and by product group beside the 6-digit match (eurostat/listed_codes.csv and
 # eurostat/listed_groups.csv; tariffatlas/spark/eu_listed_lines.py). It reads no file another task writes and no task
 # reads what it writes, so it waits for none and none waits for it.
+#
+# The ninth, bound_rates, averages the bound duty of every tariff line of the WTO Schedules read
+# (<base_path>/wto/bound_lines.csv and wto/bound_places.csv, the WTO's Consolidated Tariff Schedules) by the 16 WITS
+# product groups, simple and weighted by US exports to each place (wto/us_exports_hs6.csv and
+# wto/us_exports_bound_hs6.csv), and writes wto/bound_groups.csv (tariffatlas/spark/bound_rates.py). Like the eighth it
+# reads no file another task writes and no task reads what it writes, so it waits for none.
 resources:
   jobs:
     trade_by_code:
@@ -93,4 +99,9 @@ resources:
           job_cluster_key: spark
           spark_python_task:
             python_file: ../spark/jobs/eu_listed_lines.py
+            parameters: ["--base", "${var.base_path}", "--partners", "{{job.parameters.partners}}"]
+        - task_key: bound_rates
+          job_cluster_key: spark
+          spark_python_task:
+            python_file: ../spark/jobs/bound_rates.py
             parameters: ["--base", "${var.base_path}", "--partners", "{{job.parameters.partners}}"]

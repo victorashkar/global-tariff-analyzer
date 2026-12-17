@@ -152,7 +152,7 @@ def test_every_fact_row_joins_to_its_dimensions(built):
         ("list_triples", "product_group"): 0, ("list_sets", "partner_iso3"): 0, ("list_sets", "product_group"): 0,
         ("reconciliation", "partner_iso3"): 0, ("partner_measures", "partner_iso3"): 0,
         ("partner_measures", "product_group"): 0, ("partner_measures", "symbol"): 0,
-        ("quota_fill", "partner_iso3"): 0}
+        ("quota_fill", "partner_iso3"): 0, ("bound_groups", "place_iso3"): 0, ("bound_groups", "product_group"): 0}
 
 
 def test_the_list_dimension_reads_back_from_the_extract_with_each_new_list(built):
@@ -295,7 +295,8 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
     assert [d.get("name") for d in sources] == ["federated.tariff_history", "federated.list_coverage",
                                                 "federated.usmca_claims", "federated.list_triples",
                                                 "federated.list_sets", "federated.reconciliation",
-                                                "federated.partner_measures", "federated.quota_fill"]
+                                                "federated.partner_measures", "federated.quota_fill",
+                                                "federated.bound_groups"]
     fields, used_tables = {}, set()
     for datasource in sources:
         connection = datasource.find("connection/named-connections/named-connection/connection")
@@ -319,7 +320,7 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
             if column.find("calculation") is not None:
                 assert set(bracketed(column.find("calculation").get("formula"))) <= mapped, name
         fields[datasource.get("name")] = mapped | calculated
-    # Between them the eight data sources read every table of the extract.
+    # Between them the nine data sources read every table of the extract.
     assert sorted(used_tables) == sorted(columns)
     # The sheets: every field on a shelf, in a filter, an encoding or a column instance is one of those.
     sheets = root.findall("worksheets/worksheet")
@@ -330,7 +331,8 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
                                                "Trade in each exclusive part of a set of lists",
                                                "From the IMF figure to the Comtrade codes",
                                                "Share of US goods on a WTO notice's list",
-                                               "UK cars within and beyond the quota by month"]
+                                               "UK cars within and beyond the quota by month",
+                                               "Room under the bindings, trade-weighted on US goods"]
     for sheet in sheets:
         used = [i.get("column") for i in sheet.iter("column-instance")]
         used += [c.get("name") for c in sheet.iter("column") if c.get("name")]
@@ -600,3 +602,70 @@ def test_the_quota_sheet_draws_the_cars_within_by_month_and_divides_summed_dolla
     assert sheet.find("table/rows").text == "[federated.quota_fill].[sum:within_vehicles:qk]"
     formula = sheet.find(".//column[@name='[Calculation_share_within]']/calculation").get("formula")
     assert formula == "SUM([within_usd]) / SUM([census_usd]) * 100"
+
+
+# The ninth fact: bound rates by product group from the bound rate of every tariff line.
+
+OVERHANG_FORMULA = (
+    "IF SUM([bound_rated_usd]) / SUM([weighted_usd]) >= SUM([mfn_rated_kusd]) / SUM([mfn_weight_kusd]) "
+    "AND SUM([non_ad_valorem_usd]) <= 0.1 * SUM([matched_usd]) "
+    "THEN SUM([bound_rated_usd]) / SUM([weighted_usd]) - SUM([mfn_rated_kusd]) / SUM([mfn_weight_kusd]) END")
+
+
+def tableau_overhang(rows):
+    """OVERHANG_FORMULA over `rows` of the fact, in Python: Tableau's SUM skips nulls, and a division by a zero
+    sum, or an IF whose test fails, is null."""
+    def total(field):
+        return sum(r[field] for r in rows if r[field] is not None)
+    if not total("weighted_usd") or not total("mfn_weight_kusd"):
+        return None
+    bound = total("bound_rated_usd") / total("weighted_usd")
+    applied = total("mfn_rated_kusd") / total("mfn_weight_kusd")
+    if bound >= applied and total("non_ad_valorem_usd") <= 0.1 * total("matched_usd"):
+        return bound - applied
+    return None
+
+
+def test_the_bound_fact_reads_back_as_the_mart_of_the_build(built):
+    """The fact holds the newest date of data/history/bound_rates_by_group.csv row for row: 578 rows, the 16
+    groups and All Products of the 34 places whose Schedule was read."""
+    facts = built["tables"]["bound_groups"]
+    history = read_csv(built["history"] / "bound_rates_by_group.csv")
+    newest = [r for r in history if r["as_of"] == max(h["as_of"] for h in history)]
+    assert len(facts) == len(newest) == 578 and len({f["place_iso3"] for f in facts}) == 34
+    mart = {(r["place"], r["product_group"]): r for r in newest}
+    for fact in facts:
+        row = mart[fact["place_iso3"], fact["product_group"]]
+        assert (fact["lines"], fact["unbound_lines"], fact["binding"]) == \
+            (int(row["lines"]), int(row["unbound_lines"]), row["binding"])
+        for field in ("bound_simple", "bound_weighted", "weighted_usd", "overhang_simple", "overhang_weighted"):
+            assert fact[field] == (pytest.approx(float(row[field]), abs=1e-6) if row[field] else None), field
+
+
+def test_the_bound_sheet_gives_the_marts_overhang_for_one_row_and_sums_over_the_eu(built):
+    """The workbook's trade-weighted overhang, worked in Python from the fact: for every single place and group it
+    is the mart's overhang_weighted (blank where the mart's is); over the EU's 27 members and one group it is the
+    same as for one of them, since they share the EU's Schedule, and over all of them it divides summed dollars."""
+    root = ElementTree.parse(str(WORKBOOK)).getroot()
+    source = next(d for d in root.findall("datasources/datasource") if d.get("name") == "federated.bound_groups")
+    formula = source.find("column[@name='[Calculation_overhang_weighted]']/calculation").get("formula")
+    assert formula == OVERHANG_FORMULA
+    sheet = next(s for s in root.findall("worksheets/worksheet")
+                 if s.get("name") == "Room under the bindings, trade-weighted on US goods")
+    assert sheet.find("table/rows").text == "[federated.bound_groups].[none:country_name:nk]"
+    assert sheet.find("table/cols").text == "[federated.bound_groups].[none:product_group:nk]"
+    facts = built["tables"]["bound_groups"]
+    for fact in facts:
+        got = tableau_overhang([fact])
+        want = fact["overhang_weighted"]
+        assert (got is None and want is None) or got == pytest.approx(want, abs=1e-4), \
+            (fact["place_iso3"], fact["product_group"], got, want)
+    eu = [f for f in facts if f["schedule"] == "EUN" and f["product_group"] == "Chemicals"]
+    assert len(eu) == 27
+    # 27 members' dollars on one Schedule: a sum over a sum, not the mean of 27 overhangs.
+    bound = sum(f["bound_rated_usd"] for f in eu) / sum(f["weighted_usd"] for f in eu)
+    applied = sum(f["mfn_rated_kusd"] for f in eu) / sum(f["mfn_weight_kusd"] for f in eu)
+    assert tableau_overhang(eu) == (pytest.approx(bound - applied) if bound >= applied else None)
+    germany = next(f for f in eu if f["place_iso3"] == "DEU")
+    assert germany["mfn_weighted_us"] == 1.53 and round(germany["bound_weighted"], 2) == 1.08
+    assert tableau_overhang([germany]) is None and germany["overhang_weighted"] is None

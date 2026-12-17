@@ -107,3 +107,13 @@ relationship measures_notice
 relationship quota_fill_partner
 	fromColumn: tableau_quota_fill.partner_iso3
 	toColumn: tableau_countries.country_iso3
+
+/// The bound rates by product group from every tariff line: the place is a country of the dimension, the group a
+/// product group, so the country and group slicers pick the rows the bound-rate measures read.
+relationship bound_place
+	fromColumn: bound_rates_by_group.place
+	toColumn: tableau_countries.country_iso3
+
+relationship bound_group
+	fromColumn: bound_rates_by_group.product_group
+	toColumn: tableau_product_groups.product_group

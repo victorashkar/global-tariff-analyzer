@@ -50,6 +50,7 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     manifest["wto_notifications"] = {"files": [], "retrieved": dates["comtrade"]}
     manifest["us_exports"] = {"files": [], "retrieved": dates["comtrade"]}
     manifest["eurostat_cn8"] = {"files": [], "retrieved": dates["comtrade"]}
+    manifest["bound_lines"] = {"files": [], "retrieved": dates["comtrade"]}
     (folder / "manifest.json").write_text(json.dumps(manifest))
     (folder / "programs.json").write_text(json.dumps(PROGRAMS))
     # The seed stacking_rules quotes stored Federal Register documents; the build reads them from here.

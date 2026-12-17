@@ -197,6 +197,14 @@
                          {'basis': "'6-digit upper bound'", 'codes_on_lines': '0',
                           'listed_usd_upper': 'listed_usd', 'covered_share_upper': 'covered_share',
                           'extra_points_upper': 'extra_points'}) }}
+    {{ export_dated_mart('bound_rates_by_group', 'place, product_group',
+                         {'as_of': 'date', 'year': 'integer', 'lines': 'bigint', 'ad_valorem_lines': 'bigint',
+                          'non_ad_valorem_lines': 'bigint', 'unbound_lines': 'bigint', 'bound_simple': 'double',
+                          'exports_usd': 'double', 'matched_usd': 'double', 'weighted_usd': 'double',
+                          'unbound_usd': 'double', 'non_ad_valorem_usd': 'double', 'bound_weighted': 'double',
+                          'mfn_year': 'integer', 'mfn_simple': 'double', 'mfn_weighted_us': 'double',
+                          'us_imports_kusd': 'double', 'gap_simple': 'double', 'gap_weighted': 'double',
+                          'overhang_simple': 'double', 'overhang_weighted': 'double'}) }}
     {{ export_list_set_inputs() }}
 {% endmacro %}
 
@@ -225,7 +233,7 @@
 {% endmacro %}
 
 
-{#- The marts scenario_list_coverage, list_pair_overlap, list_triple_overlap, usmca_claimed_share, usmca_claimed_share_recent, vehicles_wood_off_lists and partner_measures_on_us are kept in data/history/ with the date of their inputs
+{#- The marts scenario_list_coverage, list_pair_overlap, list_triple_overlap, usmca_claimed_share, usmca_claimed_share_recent, vehicles_wood_off_lists, partner_measures_on_us and bound_rates_by_group are kept in data/history/ with the date of their inputs
     (as_of): the rows of earlier dates stay, the rows of the same date are replaced. types: the columns that are
     not text, as the CSV file is read back. fill: {column: expression} for a column added to the model since an
     earlier date was kept, so that the earlier rows say what that date's mart did (until December 2026 every

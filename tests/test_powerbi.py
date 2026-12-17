@@ -96,7 +96,7 @@ def test_the_model_lists_every_table_and_parameter_it_defines(model):
     assert set(model.tables) == {"tableau_rates", "tableau_countries", "tableau_product_groups", "tableau_refreshes",
                                  "tableau_lists", "powerbi_dates", "scenario_list_coverage", "list_pair_overlap", "list_triple_overlap", "list_set_overlap", "list_set_rates", "Scenario duty",
                                  "Compare from", "Column 1 rate", "Condition share", "Claimed heading", "tableau_usmca_claims", "usmca_claimed_share_recent",
-                                 "partner_measures_on_us", "tableau_wto_notices", "tableau_quota_fill"}
+                                 "partner_measures_on_us", "tableau_wto_notices", "tableau_quota_fill", "bound_rates_by_group"}
     assert model.properties["model"].get("discourageImplicitMeasures") is True
 
 
@@ -125,7 +125,7 @@ def test_a_measure_name_is_not_also_a_column_name(model):
 
 def test_each_imported_table_reads_a_csv_whose_header_is_its_columns_in_order(model):
     imported = [t for t in model.tables.values() if next(iter(t.partitions.values()))["kind"] == "m"]
-    assert len(imported) == 16
+    assert len(imported) == 17
     for table in imported:
         path = csv_file(table)
         assert path is not None and path.exists(), table.name
@@ -166,7 +166,7 @@ def test_every_relationship_is_many_to_one_on_a_key_dbt_tests_unique(model):
     models = dbt_models()
     files = {name: read_csv(csv_file(table)) for name, table in model.tables.items() if csv_file(table)}
     active = {}
-    assert len(model.relationships) == 23
+    assert len(model.relationships) == 25
     for name, relationship in model.relationships.items():
         many_table, many_column = relationship["fromColumn"].split(".")
         one_table, one_column = relationship["toColumn"].split(".")
@@ -266,11 +266,12 @@ def report_fields():
     return out
 
 
-def test_the_report_has_four_pages_over_the_model(model):
+def test_the_report_has_five_pages_over_the_model(model):
     pages = json.loads((REPORT / "pages" / "pages.json").read_text())
-    assert pages["pageOrder"] == ["overhang_map", "coverage", "what_changed", "usmca_claims"]
+    assert pages["pageOrder"] == ["overhang_map", "coverage", "what_changed", "usmca_claims", "bound_rates"]
     names = [json.loads((REPORT / "pages" / p / "page.json").read_text())["displayName"] for p in pages["pageOrder"]]
-    assert names == ["Map of overhang", "Coverage by group and list", "What changed", "USMCA claims by month"]
+    assert names == ["Map of overhang", "Coverage by group and list", "What changed", "USMCA claims by month",
+                     "Bound rates by group"]
     report = json.loads((POWERBI / "TariffHistory.Report" / "definition.pbir").read_text())
     assert report["datasetReference"]["byPath"]["path"] == "../TariffHistory.SemanticModel"
     fields = report_fields()
@@ -905,6 +906,61 @@ class QuotaRules:
         return sum(r["within_usd"] * r["quota_points"] / 100 + r["beyond_usd"] * r["list_points"] / 100 for r in view)
 
 
+class BoundRules:
+    """The bound-rate measures as Python, on data/history/bound_rates_by_group.csv. A view is the mart's rows left by
+    the filters in view (places, product groups). With several groups in view the All Products rows are left out,
+    as the measures leave them out, so that no dollar or line counts twice."""
+
+    def __init__(self, rows):
+        self.rows = [dict(r, as_of=day(r["as_of"]), **{f: number(r[f]) for f in (
+            "bound_simple", "bound_weighted", "weighted_usd", "matched_usd", "non_ad_valorem_usd", "mfn_weighted_us",
+            "us_imports_kusd", "overhang_weighted")}, ad_valorem_lines=int(r["ad_valorem_lines"]),
+            unbound_lines=int(r["unbound_lines"])) for r in rows]
+
+    def date(self, view=None):
+        """'Bound rates date': the latest as_of over every row (REMOVEFILTERS)."""
+        return max(r["as_of"] for r in self.rows)
+
+    def kept(self, view):
+        one = Rules.one(view, "product_group")
+        return [r for r in view if r["as_of"] == self.date() and (one or r["product_group"] != "All Products")]
+
+    def bound_weighted(self, view):
+        """'Bound, trade-weighted (%)': SUMX of rate x dollars over SUMX of dollars; BLANK over no dollars."""
+        rows = self.kept(view)
+        dollars = sum(r["weighted_usd"] or 0.0 for r in rows)
+        return sum((r["bound_weighted"] or 0.0) * r["weighted_usd"] for r in rows) / dollars if dollars else None
+
+    def mfn_us(self, view):
+        """'MFN on US goods, weighted (%)': over the rows with both a trade-weighted bound rate and an MFN rate on US
+        goods, WITS's rate times the imports it rests on, over those imports."""
+        rows = [r for r in self.kept(view) if r["bound_weighted"] is not None and r["mfn_weighted_us"] is not None]
+        imports = sum(r["us_imports_kusd"] or 0.0 for r in rows)
+        return sum(r["mfn_weighted_us"] * (r["us_imports_kusd"] or 0.0) for r in rows) / imports if imports else None
+
+    def overhang_weighted(self, view):
+        """'Overhang, trade-weighted (points)': the difference, where it is not negative and at most 1 dollar in 10 of
+        the matched dollars is on lines bound per unit."""
+        bound, applied = self.bound_weighted(view), self.mfn_us(view)
+        rows = self.kept(view)
+        per_unit = sum(r["non_ad_valorem_usd"] for r in rows)
+        matched = sum(r["matched_usd"] for r in rows)
+        if bound is None or applied is None or bound < applied or per_unit > 0.1 * matched:
+            return None
+        return bound - applied
+
+    def bound_simple(self, view):
+        """'Bound, simple (%)': each row's simple average times its ad valorem lines, over those lines."""
+        rows = [r for r in self.kept(view) if r["bound_simple"] is not None]
+        lines = sum(r["ad_valorem_lines"] for r in rows)
+        return sum(r["bound_simple"] * r["ad_valorem_lines"] for r in rows) / lines if lines else None
+
+    def unbound(self, view):
+        """'Unbound lines'."""
+        rows = self.kept(view)
+        return sum(r["unbound_lines"] for r in rows) if rows else None
+
+
 MEASURES = {
     "Claims scope": ClaimsRules.claims_scope, "Latest claims month": ClaimsRules.latest_claims_month,
     "Claimed share (%)": ClaimsRules.claimed_share, "Claimed share, all months (%)": ClaimsRules.all_months,
@@ -931,6 +987,9 @@ MEASURES = {
     "Rate on US goods with the notified duty (%)": PartnerRules.with_notified,
     "Quota cars within": QuotaRules.within, "Quota cars beyond": QuotaRules.beyond,
     "Quota share within (%)": QuotaRules.share, "Quota duty (USD)": QuotaRules.duty,
+    "Bound rates date": BoundRules.date, "Bound, trade-weighted (%)": BoundRules.bound_weighted,
+    "MFN on US goods, weighted (%)": BoundRules.mfn_us, "Overhang, trade-weighted (points)": BoundRules.overhang_weighted,
+    "Bound, simple (%)": BoundRules.bound_simple, "Unbound lines": BoundRules.unbound,
 }
 
 
@@ -1856,3 +1915,60 @@ def test_the_quota_measures_by_quarter_and_year_follow_the_mart_and_the_country_
     # The country page's list part takes the same share: within over listed dollars on the quota's codes.
     row = analysis.list_part(store, "GBR", "9903.94.01")["groups"]["Transportation"]
     assert row["within_quota_usd"] / row["quota_usd"] == pytest.approx(quota.share(year) / 100, abs=1e-8)
+
+
+# The bound rates by group from the bound rate of every tariff line.
+
+@pytest.fixture(scope="module")
+def bound_rules():
+    return BoundRules(read_csv(DATA / "history" / "bound_rates_by_group.csv"))
+
+
+def test_the_trade_weighted_overhang_divides_sums_in_dax(model):
+    measures = model.tables["bound_rates_by_group"].measures
+    bound = measures["Bound, trade-weighted (%)"]["expression"]
+    assert "SUMX ( Rows, bound_rates_by_group[bound_weighted] * bound_rates_by_group[weighted_usd] )" in bound
+    assert "SUMX ( Rows, bound_rates_by_group[weighted_usd] )" in bound
+    assert 'bound_rates_by_group[product_group] <> "All Products"' in bound
+    applied = measures["MFN on US goods, weighted (%)"]["expression"]
+    assert "bound_rates_by_group[mfn_weighted_us] * bound_rates_by_group[us_imports_kusd]" in applied
+    overhang = measures["Overhang, trade-weighted (points)"]["expression"]
+    assert "Bound >= Applied && PerUnit <= 0.1 * Matched" in overhang and "Bound - Applied" in overhang
+    for name in ("bound_place", "bound_group"):
+        assert model.relationships[name]["fromColumn"].startswith("bound_rates_by_group.")
+
+
+def test_the_bound_measures_give_the_marts_figures_for_every_place_and_group(bound_rules, store):
+    """For each of the 578 rows of the newest date, one place and one group in view: the measures are the mart's
+    columns, and the app's country table (store.bound_by_line) shows the same within 0.01."""
+    newest = [r for r in bound_rules.rows if r["as_of"] == bound_rules.date()]
+    assert len(newest) == 578
+    for row in newest:
+        view = [row]
+        for got, want in ((bound_rules.bound_weighted(view), row["bound_weighted"]),
+                          (bound_rules.bound_simple(view), row["bound_simple"]),
+                          (bound_rules.overhang_weighted(view), row["overhang_weighted"])):
+            assert (got is None and want is None) or got == pytest.approx(want, abs=1e-6), (row["place"], row)
+        app = {r["product_group"]: r for r in store.bound_by_line(row["place"])}[row["product_group"]]
+        assert (app["overhang_weighted"] is None) == (row["overhang_weighted"] is None)
+        if app["overhang_weighted"] is not None:
+            assert app["overhang_weighted"] == pytest.approx(bound_rules.overhang_weighted([row]), abs=0.01)
+
+
+def test_the_eu_with_all_groups_in_view_weighs_its_27_members_dollars(bound_rules):
+    """The 27 members share the EU's Schedule; with all of them and the 16 groups in view, the trade-weighted bound
+    rate is every line's rate weighted by all 27 members' dollars, and the All Products rows are left out (they
+    would count each dollar twice): the same figure as the 27 All Products rows alone."""
+    eu = [r for r in bound_rules.rows if r["schedule"] == "EUN" and r["as_of"] == bound_rules.date()]
+    assert len({r["place"] for r in eu}) == 27
+    groups = [r for r in eu if r["product_group"] != "All Products"]
+    totals = [r for r in eu if r["product_group"] == "All Products"]
+    assert bound_rules.kept(eu) == groups
+    assert bound_rules.bound_weighted(eu) == pytest.approx(bound_rules.bound_weighted(totals), abs=1e-6)
+    want = sum(r["bound_weighted"] * r["weighted_usd"] for r in groups if r["bound_weighted"] is not None) / \
+        sum(r["weighted_usd"] for r in groups)
+    assert bound_rules.bound_weighted(eu) == pytest.approx(want)
+    # Germany alone, all products: bound 2.29% on what it buys from the US against WITS's 2.03%.
+    germany = [r for r in totals if r["place"] == "DEU"]
+    assert round(bound_rules.bound_weighted(germany), 2) == 2.29 and bound_rules.mfn_us(germany) == pytest.approx(2.03)
+    assert round(bound_rules.overhang_weighted(germany), 2) == 0.26

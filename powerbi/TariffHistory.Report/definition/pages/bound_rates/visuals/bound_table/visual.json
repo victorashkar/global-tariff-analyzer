@@ -1,0 +1,137 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "bound_table",
+  "position": {
+    "x": 16,
+    "y": 112,
+    "z": 0,
+    "width": 1248,
+    "height": 592,
+    "tabOrder": 1
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "tableau_countries"
+                    }
+                  },
+                  "Property": "country_name"
+                }
+              },
+              "queryRef": "tableau_countries.country_name"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "tableau_product_groups"
+                    }
+                  },
+                  "Property": "product_group"
+                }
+              },
+              "queryRef": "tableau_product_groups.product_group"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "bound_rates_by_group"
+                    }
+                  },
+                  "Property": "Bound, simple (%)"
+                }
+              },
+              "queryRef": "bound_rates_by_group.Bound, simple (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "bound_rates_by_group"
+                    }
+                  },
+                  "Property": "Bound, trade-weighted (%)"
+                }
+              },
+              "queryRef": "bound_rates_by_group.Bound, trade-weighted (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "bound_rates_by_group"
+                    }
+                  },
+                  "Property": "MFN on US goods, weighted (%)"
+                }
+              },
+              "queryRef": "bound_rates_by_group.MFN on US goods, weighted (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "bound_rates_by_group"
+                    }
+                  },
+                  "Property": "Overhang, trade-weighted (points)"
+                }
+              },
+              "queryRef": "bound_rates_by_group.Overhang, trade-weighted (points)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "bound_rates_by_group"
+                    }
+                  },
+                  "Property": "Unbound lines"
+                }
+              },
+              "queryRef": "bound_rates_by_group.Unbound lines"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Bound rates by group from every tariff line: simple, trade-weighted on US goods, and the room under them (points)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

@@ -1,8 +1,8 @@
 version: 2
 
-# The star schema that scripts/tableau_extract.py writes into data/tableau/tariff_history.hyper: eight facts
+# The star schema that scripts/tableau_extract.py writes into data/tableau/tariff_history.hyper: nine facts
 # (tableau_rates, tableau_list_coverage, tableau_usmca_claims, tableau_list_triples, tableau_list_sets,
-# tableau_reconciliation, tableau_partner_measures and tableau_quota_fill) and five dimensions (tableau_countries,
+# tableau_reconciliation, tableau_partner_measures, tableau_quota_fill and tableau_bound_groups) and five dimensions (tableau_countries,
 # tableau_product_groups, tableau_refreshes, and tableau_lists and tableau_wto_notices, which the Power BI model also
 # reads).
 models:
@@ -236,3 +236,20 @@ models:
         data_tests: [unique, not_null]
       - name: status
         data_tests: [not_null]
+  - name: tableau_bound_groups
+    description: >
+      Per place whose WTO Schedule was read line by line and product group: the lines by how they are bound, the
+      simple and trade-weighted bound averages, WITS's MFN averages and both overhangs (bound_rates_by_group, the
+      newest date of this build), with bound_rated_usd and mfn_rated_kusd, whose sums over sums give the
+      trade-weighted figures of any set of rows.
+    data_tests:
+      - unique_together: {arguments: {columns: [place_iso3, product_group]}}
+    columns:
+      - name: place_iso3
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_countries'), field: country_iso3}}
+      - name: product_group
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('tableau_product_groups'), field: product_group}}
