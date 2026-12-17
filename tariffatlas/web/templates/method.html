@@ -11,8 +11,8 @@ sale value    M1    = M * Q1/Q0 * (seller's price ratio)
 extra duty          = (t0 + d) * M1 - t0 * M
 buyer cost          = (P1/P0 - 1) * (1 + t0) * M * Q1/Q0</pre>
 <p>M: imports before. t0: old rate. d: extra rate that applies. r: share of the duty in the price paid. s: elasticity.</p>
-{% for title, list in [('US imports', us), ('US exports', foreign)] %}<h3>{{ title }}</h3><table><thead><tr><th>Assumption</th><th>Low</th><th>Centre</th><th>High</th><th>Why</th></tr></thead><tbody>
-{% for a in list %}<tr><td>{{ a.name|replace('_', ' ') }}</td><td>{{ a.low }}</td><td>{{ a.mid }}</td><td>{{ a.high }}</td><td>{{ a.why }}{% if a.url %} <a href="{{ a.url }}">Paper</a>{% endif %}</td></tr>{% endfor %}</tbody></table>{% endfor %}
+{% for title, list in [('US imports', us), ('US exports', foreign)] %}<h3>{{ title }}</h3><div class="table-scroll" tabindex="0"><table><thead><tr><th>Assumption</th><th>Low</th><th>Centre</th><th>High</th><th>Why</th></tr></thead><tbody>
+{% for a in list %}<tr><td>{{ a.name|replace('_', ' ') }}</td><td>{{ a.low }}</td><td>{{ a.mid }}</td><td>{{ a.high }}</td><td>{{ a.why }}{% if a.url %} <a href="{{ a.url }}">Paper</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endfor %}
 <h2>One shipment</h2>
 <pre>customs value  = price + additions - freight and insurance inside the price   (FOB basis, whole dollars)
 ordinary duty  = rate x value + amount per unit x quantity

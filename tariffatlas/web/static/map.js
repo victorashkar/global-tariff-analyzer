@@ -1,17 +1,32 @@
 "use strict";
 (function () {
-  const RAMP = ["#dbe9f6", "#b3d0ec", "#83b0dc", "#5490c8", "#2a6fbb", "#134a86"];
   const canvas = document.getElementById("map"), ctx = canvas.getContext("2d");
   const tip = document.getElementById("tip"), legend = document.getElementById("legend");
   const panel = document.getElementById("panel"), metricBox = document.getElementById("metric");
   const picker = document.getElementById("pick"), flowButton = document.getElementById("flows");
   const flowYear = document.getElementById("flow-year"), flowBase = document.getElementById("flow-base");
   const US_POINT = [-98.58, 39.83];               // the geographic centre of the 48 contiguous states
-  const NEUTRAL = "#dfe5ec";                       // countries under the flows, which carry the colour instead
   const state = { globe: false, data: null, chosen: null, zoom: 1, rotate: [-10, -20], shift: [0, 0], cuts: [],
                   flows: false, flowData: null };
   let features = [], tiny = [], anchors = {}, lines = [], projection, path, hatch, width = 0, height = 0;
   let queued = false;
+
+  // Every colour comes from the stylesheet's tokens (--ramp-1 to --ramp-6, --flow-1 to --flow-5, --map-*), so the
+  // map follows the theme. A hidden probe resolves a token to rgb(): the token is light-dark(light, dark) and only
+  // a computed colour says which half the page is using.
+  const probe = document.createElement("span");
+  probe.hidden = true; canvas.after(probe);
+  function token(name) { probe.style.color = "var(" + name + ")"; return getComputedStyle(probe).color; }
+  let palette = null;
+  function readPalette() {
+    palette = { ramp: [1, 2, 3, 4, 5, 6].map(function (i) { return token("--ramp-" + i); }),
+                flows: [1, 2, 3, 4, 5].map(function (i) { return token("--flow-" + i); }), flowNone: token("--flow-none") };
+    ["sea", "sea-glow", "graticule", "border", "land", "dot-edge", "chosen", "us", "hatch-bg", "hatch-line"]
+      .forEach(function (key) { palette[key] = token("--map-" + key); });
+    canvas.dataset.theme = document.documentElement.dataset.theme ||
+      (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  }
+  readPalette();
 
   function el(tag, text, attrs) {
     const node = document.createElement(tag);
@@ -24,8 +39,8 @@
     const tile = document.createElement("canvas");
     tile.width = tile.height = 6;
     const c = tile.getContext("2d");
-    c.fillStyle = "#e9ecf0"; c.fillRect(0, 0, 6, 6);
-    c.strokeStyle = "#c2c9d1"; c.beginPath(); c.moveTo(0, 6); c.lineTo(6, 0); c.stroke();
+    c.fillStyle = palette["hatch-bg"]; c.fillRect(0, 0, 6, 6);
+    c.strokeStyle = palette["hatch-line"]; c.beginPath(); c.moveTo(0, 6); c.lineTo(6, 0); c.stroke();
     return ctx.createPattern(tile, "repeat");
   }
 
@@ -56,11 +71,11 @@
   function colour(feature) {
     if (state.flows) {
       const f = flowRecord(feature);
-      return f && f.imports !== null ? NEUTRAL : hatch;
+      return f && f.imports !== null ? palette.land : hatch;
     }
     const r = record(feature);
     if (!r || r.value === null) return hatch;
-    return RAMP[d3.bisectRight(state.cuts, r.value)];
+    return palette.ramp[d3.bisectRight(state.cuts, r.value)];
   }
 
   function queueDraw() {
@@ -76,23 +91,23 @@
     ctx.beginPath(); path({ type: "Sphere" });
     if (state.globe) {
       const r = projection.scale(), g = ctx.createRadialGradient(width / 2 - r / 3, height / 2 - r / 3, r / 8, width / 2, height / 2, r);
-      g.addColorStop(0, "#fafdff"); g.addColorStop(1, "#c4d6e6");
+      g.addColorStop(0, palette["sea-glow"]); g.addColorStop(1, palette.sea);
       ctx.fillStyle = g;
-    } else { ctx.fillStyle = "#eef4fa"; }
+    } else { ctx.fillStyle = palette.sea; }
     ctx.fill();
-    ctx.beginPath(); path(d3.geoGraticule10()); ctx.strokeStyle = "rgba(90,110,130,.15)"; ctx.lineWidth = 0.5; ctx.stroke();
+    ctx.beginPath(); path(d3.geoGraticule10()); ctx.strokeStyle = palette.graticule; ctx.lineWidth = 0.5; ctx.stroke();
     for (const f of features) {
       ctx.beginPath(); path(f); ctx.fillStyle = colour(f); ctx.fill();
-      ctx.strokeStyle = "#fff"; ctx.lineWidth = 0.6; ctx.stroke();
+      ctx.strokeStyle = palette.border; ctx.lineWidth = 0.6; ctx.stroke();
     }
     for (const t of tiny) {                        // countries too small to click get a dot
       if (!visible(t.centre)) continue;
       const p = projection(t.centre);
       ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, 7); ctx.fillStyle = colour(t.feature); ctx.fill();
-      ctx.strokeStyle = "#8795a3"; ctx.lineWidth = 0.7; ctx.stroke();
+      ctx.strokeStyle = palette["dot-edge"]; ctx.lineWidth = 0.7; ctx.stroke();
     }
     const chosen = features.find(function (f) { const r = record(f); return r && r.iso3 === state.chosen; });
-    if (chosen) { ctx.beginPath(); path(chosen); ctx.strokeStyle = "#c2571a"; ctx.lineWidth = 2.5; ctx.stroke(); }
+    if (chosen) { ctx.beginPath(); path(chosen); ctx.strokeStyle = palette.chosen; ctx.lineWidth = 2.5; ctx.stroke(); }
     drawFlows();
     canvas.dataset.zoom = state.zoom.toFixed(3);
     canvas.dataset.view = state.globe ? "globe" : "flat";
@@ -114,8 +129,10 @@
     return d3.geoCentroid(best);
   }
 
+  // The API names each class's colour for the light theme (CSV exports and other readers); the map draws the
+  // class's token instead, in the same order: fell most, fell, about the same, rose, rose most.
   function flowColour(f) {
-    return f.change_class === null ? state.flowData.no_change.colour : state.flowData.classes[f.change_class].colour;
+    return f.change_class === null ? palette.flowNone : palette.flows[f.change_class];
   }
 
   // Widest first, so that a thin line over a wide one stays visible; each is a great circle to the US.
@@ -137,7 +154,7 @@
     ctx.restore();
     if (visible(US_POINT)) {
       const p = projection(US_POINT);
-      ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, 7); ctx.fillStyle = "#1d2733"; ctx.fill();
+      ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, 7); ctx.fillStyle = palette.us; ctx.fill();
     }
   }
 
@@ -197,8 +214,8 @@
       swatch.style.height = Math.max(d.max_width * share, 1) + "px";
       item.append(swatch, money(d.largest.imports * share)); legend.append(item);
     });
-    d.classes.forEach(function (c) {
-      const item = el("span"), swatch = el("i"); swatch.style.background = c.colour;
+    d.classes.forEach(function (c, i) {
+      const item = el("span"), swatch = el("i"); swatch.style.background = palette.flows[i];
       item.append(swatch, c.label); legend.append(item);
     });
     const none = el("span"); none.append(el("i", null, { class: "none" }), "no IMF figure, no line"); legend.append(none);
@@ -213,7 +230,7 @@
     legend.append(el("strong", state.data.label));
     edges.forEach(function (low, i) {
       const item = el("span"), swatch = el("i");
-      swatch.style.background = RAMP[i];
+      swatch.style.background = palette.ramp[i];
       const text = i < state.cuts.length ? low.toFixed(1) + " to " + state.cuts[i].toFixed(1) : low.toFixed(1);
       item.append(swatch, text + unit + (i === state.cuts.length ? " and above" : ""));
       legend.append(item);
@@ -232,13 +249,17 @@
     return response.json();
   }
 
+  // The map fades while a new measure loads and comes back when it is drawn (no fade under reduced motion: the
+  // stylesheet sets every transition to 0s there).
   async function loadMetric() {
     const metric = metricBox.value;
+    if (state.data) canvas.classList.add("is-switching");
     document.getElementById("export-map").href = "/export/map.csv?metric=" + metric;
     try {
       state.data = await getJSON("/api/map?metric=" + metric);
     } catch (error) {
       legend.replaceChildren(el("span", "The map figures could not be loaded (" + error.message + ").", { class: "error" }));
+      canvas.classList.remove("is-switching");
       return;
     }
     const values = Object.values(state.data.countries).map(function (c) { return c.value; })
@@ -246,6 +267,7 @@
     const raw = [1, 2, 3, 4, 5].map(function (i) { return d3.quantileSorted(values, i / 6); });
     state.cuts = raw.filter(function (v, i) { return v > 0 && raw.indexOf(v) === i; });
     showLegend(); draw();
+    requestAnimationFrame(function () { canvas.classList.remove("is-switching"); });
   }
 
   async function loadFlows() {
@@ -481,6 +503,13 @@
     choose(picker.value);
   });
   window.addEventListener("resize", resize);
+  // A new theme, chosen with the header button or by the system (theme.js sends themechange for both): read the tokens again and redraw.
+  function retheme() {
+    readPalette(); hatch = makeHatch();
+    if (state.data) showLegend();
+    draw();
+  }
+  window.addEventListener("themechange", retheme);
 
   // Where a country's line starts and where its middle is, in pixels from the canvas's top left (null when hidden).
   // The browser tests point the mouse with these; nothing on the page depends on them.
