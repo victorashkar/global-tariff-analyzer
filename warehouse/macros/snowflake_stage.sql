@@ -18,6 +18,7 @@
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months_hts10 --target snowflake  new months by 10-digit number
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_charges --target snowflake  a new year's charges by line
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_quota_monthly --target snowflake  the quota's months, replaced
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_covered_share_codes --target snowflake  the Spark code shares, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_comtrade_totals --target snowflake  Comtrade's totals, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_wto_notice_lines --target snowflake  the WTO notices' lines, replaced
         dbt run-operation restore_history --target snowflake     the snapshot tables from history/*.csv
@@ -246,6 +247,44 @@
 {% endmacro %}
 
 
+{#- The Spark step covered_shares_hts10's shares of note 52's lists by code for Canada and Mexico
+    (data/comtrade/covered_share_codes.csv), each code marked by its basis ('10-digit lines' or 'even split'), land in
+    the table raw.covered_share_codes, which infra/snowflake.tf creates with typed columns and its own file format. The
+    step writes the file whole on every run, so LOADER empties the table (TRUNCATE, granted on this table) and copies
+    the file in again, with force. stg_covered_share_codes reads it, and a dbt test holds its line shares to
+    int_note52_code_shares. Its columns, in the order of the file's header (tests/test_snowflake_target.py checks them
+    against the file and infra/snowflake.tf). -#}
+{% macro snowflake_covered_share_codes_columns() %}
+    {{ return(['partner', 'year', 'heading', 'hs6', 'basis', 'imports_usd', 'subheadings', 'listed_subheadings',
+               'even_listed_share', 'lines', 'line_usd', 'line_listed_usd', 'line_listed_share', 'listed_share',
+               'conditional_share', 'first_month', 'last_month']) }}
+{% endmacro %}
+
+
+{% macro snowflake_covered_share_codes_load() %}
+    {%- set table = target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.covered_share_codes' -%}
+    {{ return([
+        'truncate table ' ~ table,
+        'copy into ' ~ table ~ ' (' ~ snowflake_covered_share_codes_columns() | join(', ') ~ ') from '
+            ~ snowflake_stage_path('comtrade/') ~ " files = ('covered_share_codes.csv')"
+            ~ " file_format = (format_name = '" ~ snowflake_file_format('covered_share_codes_csv') ~ "')"
+            ~ ' force = true on_error = abort_statement'
+    ]) }}
+{% endmacro %}
+
+
+{#- Run by LOADER after `put file://data/comtrade/covered_share_codes.csv @raw.tariff_files/comtrade/ overwrite = true`. -#}
+{% macro load_covered_share_codes() %}
+    {%- if target.type != 'snowflake' -%}
+        {{ exceptions.raise_compiler_error('load_covered_share_codes is for the snowflake target; DuckDB reads data/ in place') }}
+    {%- endif -%}
+    {%- for sql in snowflake_covered_share_codes_load() -%}
+        {% do run_query(sql) %}
+    {%- endfor -%}
+    {{ log('replaced raw.covered_share_codes from ' ~ snowflake_stage_path('comtrade/covered_share_codes.csv'), info=true) }}
+{% endmacro %}
+
+
 {#- Comtrade's totals over all goods at CIF and at FOB (data/comtrade/totals.csv) land in the table
     raw.comtrade_totals, which infra/snowflake.tf creates with typed columns and its own file format. Comtrade answers
     a whole year in one call, so a refresh replaces the file: LOADER empties the table (TRUNCATE, granted on this table
@@ -385,6 +424,7 @@
     {{ print(snowflake_census_hts10_monthly_load() ~ ';') }}
     {{ print(snowflake_census_charges_load() ~ ';') }}
     {%- for sql in snowflake_census_quota_monthly_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
+    {%- for sql in snowflake_covered_share_codes_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_comtrade_totals_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_wto_notice_lines_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for table, spec in history_tables().items() -%}

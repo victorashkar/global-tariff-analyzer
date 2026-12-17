@@ -1,5 +1,5 @@
 # The Databricks job of resources/trade_by_code_job.yml, for a team that keeps its jobs in Terraform rather than
-# deploying the asset bundle: the same six tasks with the same dependencies on one job cluster, each a file of
+# deploying the asset bundle: the same seven tasks with the same dependencies on one job cluster, each a file of
 # spark/jobs/ with --base on a Unity Catalog volume. Use one of the two, not both, or the workspace has two jobs.
 #
 # The bundle uploads the repository; here the job checks out git_url at git_branch instead, so the tasks import
@@ -111,6 +111,23 @@ resource "databricks_job" "trade_by_code" {
     spark_python_task {
       source      = "GIT"
       python_file = "spark/jobs/list_sets.py"
+      parameters  = ["--base", var.databricks_base_path, "--partners", "{{job.parameters.partners}}"]
+    }
+  }
+
+  # Note 52's covered shares by 10-digit line for the partners Census gives lines for (Canada and Mexico, in the 13
+  # claim chapters): it reads census/usmca_monthly_hts10/*.csv under the base path and the trade by code, writes
+  # comtrade/covered_share_codes.csv and rewrites those partners' rows of the covered_shares.csv the first task wrote,
+  # so it waits for covered_shares alone; no other task reads that file.
+  task {
+    task_key        = "covered_shares_hts10"
+    job_cluster_key = "spark"
+    depends_on {
+      task_key = "covered_shares"
+    }
+    spark_python_task {
+      source      = "GIT"
+      python_file = "spark/jobs/covered_shares_hts10.py"
       parameters  = ["--base", var.databricks_base_path, "--partners", "{{job.parameters.partners}}"]
     }
   }
