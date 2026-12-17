@@ -130,6 +130,7 @@ def test_the_schemas_are_the_dbt_layers():
                                                                   "TARIFF_CENSUS_CHARGES_CSV",
                                                                   "TARIFF_CENSUS_QUOTA_MONTHLY_CSV",
                                                                   "TARIFF_COVERED_SHARE_CODES_CSV",
+                                                                  "TARIFF_EUROSTAT_CN8_CSV",
                                                                   "TARIFF_COMTRADE_TOTALS_CSV",
                                                                   "TARIFF_WTO_NOTICE_LINES_CSV"}
 
@@ -247,7 +248,7 @@ def test_the_job_has_the_bundles_tasks_in_its_order():
     job = resources("databricks_job")["trade_by_code"]
     assert [t["task_key"] for t in job["task"]] == [t["task_key"] for t in bundled["tasks"]] == [
         "covered_shares", "freight_by_code", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets",
-        "covered_shares_hts10"]
+        "covered_shares_hts10", "eu_listed_lines"]
     for ours, theirs in zip(job["task"], bundled["tasks"]):
         key = ours["task_key"]
         assert [d["task_key"] for d in ours.get("depends_on", [])] == [
@@ -330,6 +331,21 @@ def test_the_seventh_task_rewrites_the_covered_shares_after_the_first_with_the_b
     assert not any(d["task_key"] == "covered_shares_hts10" for t in job["task"] for d in t.get("depends_on", []))
 
 
+def test_the_eighth_task_matches_the_eu_lists_to_the_cn_lines_on_its_own_with_the_base_path_and_the_partners():
+    """eu_listed_lines reads Eurostat's CN lines and the notices' lines under the base path and nothing another task
+    writes, so it waits for none and none waits for it; in Terraform as in the bundle."""
+    _, bundled, folder = bundle_job()
+    job = resources("databricks_job")["trade_by_code"]
+    ours, theirs = job["task"][7], bundled["tasks"][7]
+    assert ours["task_key"] == theirs["task_key"] == "eu_listed_lines"
+    assert "depends_on" not in ours and "depends_on" not in theirs
+    (python,) = ours["spark_python_task"]
+    assert python["python_file"] == "spark/jobs/eu_listed_lines.py" and (ROOT / python["python_file"]).is_file()
+    assert python["source"] == "GIT" and ours["job_cluster_key"] == "spark"
+    assert python["parameters"] == ["--base", "${var.databricks_base_path}", "--partners", "{{job.parameters.partners}}"]
+    assert not any(d["task_key"] == "eu_listed_lines" for t in job["task"] for d in t.get("depends_on", []))
+
+
 def test_the_job_cluster_is_sized_by_variables_with_the_bundles_defaults():
     main, bundled, _ = bundle_job()
     job = resources("databricks_job")["trade_by_code"]
@@ -401,7 +417,7 @@ def test_transformer_gets_only_select_on_the_census_table_and_loader_only_adds_t
     # test_loader_only_replaces_the_quota_months...).
     for name, body in granted.items():
         replaced = {"loader_comtrade_totals", "loader_wto_notice_lines", "loader_census_quota_monthly",
-                    "loader_covered_share_codes"}
+                    "loader_covered_share_codes", "loader_eurostat_cn8"}
         refused = {"DELETE", "UPDATE", "OWNERSHIP"} | ({"TRUNCATE"} if name not in replaced else set())
         assert not set(body.get("privileges", [])) & refused, name
 
@@ -563,7 +579,7 @@ def test_loader_only_replaces_the_comtrade_totals_and_transformer_only_reads_the
         assert resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."COMTRADE_TOTALS"'
     assert [name for name, body in granted.items() if "TRUNCATE" in body.get("privileges", [])] == [
         "loader_comtrade_totals", "loader_census_quota_monthly", "loader_covered_share_codes",
-        "loader_wto_notice_lines"]
+        "loader_wto_notice_lines", "loader_eurostat_cn8"]
     usage = granted["file_format_usage"]["for_each"]
     assert usage["loader_totals"] == ["${snowflake_account_role.loader.name}", "${local.comtrade_totals_format}"]
     assert not any("totals" in key for key in usage if key.startswith("transformer"))
@@ -643,6 +659,45 @@ def test_loader_only_replaces_the_covered_share_codes_and_transformer_only_reads
     usage = granted["file_format_usage"]["for_each"]
     assert usage["loader_covered"] == ["${snowflake_account_role.loader.name}", "${local.covered_share_codes_format}"]
     assert not any("covered" in key for key in usage if key.startswith("transformer"))
+
+
+def test_the_eurostat_cn8_table_has_the_columns_of_the_file_in_their_order():
+    """RAW.EUROSTAT_CN8 takes data/eurostat/imports_from_us_cn8.csv (Eurostat's Comext) by position, as the macro names
+    its columns; no field may be null, and none is empty in the file; the code columns are text so that a leading
+    zero stays."""
+    import csv
+    table = resources("snowflake_table")["eurostat_cn8"]
+    assert resolve(table["name"]) == "EUROSTAT_CN8"
+    assert table["schema"] == '${snowflake_schema.layer["RAW"].name}'
+    columns = [c["name"].lower() for c in table["column"]]
+    with (ROOT / "data" / "eurostat" / "imports_from_us_cn8.csv").open() as handle:
+        rows = csv.reader(handle)
+        assert next(rows) == columns
+        assert all(all(field != "" for field in row) for row in rows)
+    macro = (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+    listed = re.search(r"macro snowflake_eurostat_cn8_columns\(\) %}\s*{{ return\(\[(.*?)\]\) }}", macro,
+                       re.S).group(1)
+    assert re.findall(r"'(\w+)'", listed) == columns
+    assert not any(c["nullable"] for c in table["column"])
+    assert {c["name"]: c["type"] for c in table["column"]}["CN8"] == "VARCHAR(8)"
+    fmt = resources("snowflake_file_format")["eurostat_cn8_csv"]
+    assert fmt["error_on_column_count_mismatch"] is True and resolve(fmt["name"]) == "TARIFF_EUROSTAT_CN8_CSV"
+    assert "snowflake_file_format('eurostat_cn8_csv')" in macro
+
+
+def test_loader_only_replaces_the_eurostat_lines_and_transformer_only_reads_them():
+    granted = resources("snowflake_grant_privileges_to_account_role")
+    transformer, loader = granted["transformer_eurostat_cn8"], granted["loader_eurostat_cn8"]
+    assert role_of(transformer["account_role_name"]) == "TRANSFORMER" and transformer["privileges"] == ["SELECT"]
+    assert role_of(loader["account_role_name"]) == "LOADER"
+    assert set(loader["privileges"]) == {"INSERT", "SELECT", "TRUNCATE"}
+    for grant in (transformer, loader):
+        target = grant["on_schema_object"][0]
+        assert target["object_type"] == "TABLE"
+        assert resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."EUROSTAT_CN8"'
+    usage = granted["file_format_usage"]["for_each"]
+    assert usage["loader_eurostat"] == ["${snowflake_account_role.loader.name}", "${local.eurostat_cn8_format}"]
+    assert not any("eurostat" in key for key in usage if key.startswith("transformer"))
 
 
 def test_the_wto_notice_lines_table_has_the_columns_of_the_file_in_their_order():

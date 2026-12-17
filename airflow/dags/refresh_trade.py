@@ -9,6 +9,7 @@
     census_charges --------------------------------------------------------------------> history
     census_quota_monthly --------------------------------------------------------------> history
     wto_notifications -----------------------------------------------------------------> history
+    eurostat_cn8 ----------------------------------------------------------------------> history
 
 Why one task per partner: the Comtrade preview has no key and throttles hard (HTTP 429, then 403 for some
 minutes). As one loop, the first long refusal would stop every partner after it. As separate tasks, a refused
@@ -74,6 +75,14 @@ wto_notifications; in the `comtrade` pool, with the fetch tasks' retries, since 
 builds the mart partner_measures_on_us with everything upstream and its tests in a scratch database
 (+partner_measures_on_us), so a listed code that is not a real HS code, or a covered share outside 0 to 100%, fails
 here, before `history` records it. It steps aside for a TRADE_DATA_DIR copy like census_hts10.
+
+`eurostat_cn8` asks Eurostat's Comext for each EU member's imports from the US by 8-digit CN line in the year the
+measures are scored on (scripts/refresh.py eurostat_cn8; one call a member to ec.europa.eu, outside the comtrade pool,
+retried twice), and builds partner_measures_on_us with everything upstream and its tests in a scratch database
+(+partner_measures_on_us), so a member's lines that hold more euros for a listed code than the code has, or exact
+listed dollars above the 6-digit match, fail here, before `history` records the EU's line-by-line share. A member that
+cannot be read stops the task before the stored file is written over. It steps aside for a TRADE_DATA_DIR copy like
+census_hts10.
 
 `chapter_99` asks Comtrade for each partner that came in for its chapter 99 total, one call a partner, largest
 first, in the same pool and answer cache as the fetch tasks and with their retries: a refusal fails the try (the
@@ -229,6 +238,17 @@ def wto_notifications():
     return {"built": warehouse.build_models("+partner_measures_on_us")}
 
 
+def eurostat_cn8():
+    """Each EU member's imports from the US by 8-digit CN line (Eurostat's Comext), then a dbt build of the mart
+    partner_measures_on_us and every model and test upstream of it."""
+    if DATA.resolve() != (ROOT / "data").resolve():
+        raise AirflowSkipException("the CN lines are written to %s, not TRADE_DATA_DIR" % (ROOT / "data"))
+    import refresh
+    import warehouse
+    refresh.refresh_eurostat_cn8()
+    return {"built": warehouse.build_models("+partner_measures_on_us")}
+
+
 def chapter_99(ti, pause=trade_refresh.PAUSE):
     """Each partner that came in, largest first: its chapter 99 total. Refused fails the try, and Airflow retries."""
     got = ti.xcom_pull(task_ids="merge")["got"]
@@ -328,6 +348,9 @@ with DAG(
         priority_weight=0,
         weight_rule="absolute",
     )
+    # One call a member to ec.europa.eu, not Comtrade: outside the comtrade pool, last in line, two retries.
+    cn_lines = PythonOperator(task_id="eurostat_cn8", python_callable=eurostat_cn8, retries=2,
+                              retry_delay=datetime.timedelta(minutes=5), priority_weight=0, weight_rule="absolute")
     spark = PythonOperator(task_id="shares", python_callable=shares)
     # One call a partner to the same address, so in the same pool, with the fetch tasks' retries and waits.
     unspecified = PythonOperator(
@@ -366,3 +389,4 @@ with DAG(
     census_freight >> dated
     census_quota >> dated
     notified >> dated
+    cn_lines >> dated

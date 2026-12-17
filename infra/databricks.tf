@@ -1,5 +1,5 @@
 # The Databricks job of resources/trade_by_code_job.yml, for a team that keeps its jobs in Terraform rather than
-# deploying the asset bundle: the same seven tasks with the same dependencies on one job cluster, each a file of
+# deploying the asset bundle: the same eight tasks with the same dependencies on one job cluster, each a file of
 # spark/jobs/ with --base on a Unity Catalog volume. Use one of the two, not both, or the workspace has two jobs.
 #
 # The bundle uploads the repository; here the job checks out git_url at git_branch instead, so the tasks import
@@ -128,6 +128,19 @@ resource "databricks_job" "trade_by_code" {
     spark_python_task {
       source      = "GIT"
       python_file = "spark/jobs/covered_shares_hts10.py"
+      parameters  = ["--base", var.databricks_base_path, "--partners", "{{job.parameters.partners}}"]
+    }
+  }
+
+  # The EU's notified lists matched to each member's imports from the US by 8-digit CN line: it reads
+  # eurostat/imports_from_us_cn8.csv and wto/notice_lines.csv under the base path and writes eurostat/listed_codes.csv
+  # and eurostat/listed_groups.csv, which no other task reads, so it waits for none and none waits for it.
+  task {
+    task_key        = "eu_listed_lines"
+    job_cluster_key = "spark"
+    spark_python_task {
+      source      = "GIT"
+      python_file = "spark/jobs/eu_listed_lines.py"
       parameters  = ["--base", var.databricks_base_path, "--partners", "{{job.parameters.partners}}"]
     }
   }

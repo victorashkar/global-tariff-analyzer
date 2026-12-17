@@ -355,6 +355,29 @@ def test_the_covered_share_codes_are_emptied_and_copied_in_again_with_the_column
     assert not any(re.match(r"create or replace table \w+\.raw\.covered_share_codes\b", s) for s in statements)
 
 
+def test_the_eurostat_lines_are_emptied_and_copied_in_again_with_the_columns_of_their_header(
+        capsys, tmp_path, monkeypatch):
+    """RAW.EUROSTAT_CN8 is infra/'s typed table: never re-created, emptied and refilled from the one file the refresh
+    step eurostat_cn8 writes whole."""
+    statements = show_load(capsys, tmp_path, monkeypatch)
+    at = next(n for n, s in enumerate(statements)
+              if s.startswith("truncate table ") and s.endswith(".raw.eurostat_cn8;"))
+    copy = statements[at + 1]
+    with (DATA / "eurostat" / "imports_from_us_cn8.csv").open() as handle:
+        header = next(csv.reader(handle))
+    assert re.search(r"eurostat_cn8 \(([^)]*)\)", copy).group(1).split(", ") == header
+    assert "from @raw.tariff_files/eurostat/ files = ('imports_from_us_cn8.csv')" in copy
+    assert ".raw.tariff_eurostat_cn8_csv'" in copy and "force = true" in copy
+    assert not any(re.match(r"create or replace table \w+\.raw\.eurostat_cn8\b", s) for s in statements)
+
+
+def test_the_eu_lines_are_read_from_the_raw_table_and_dated_by_the_manifest_on_snowflake(compiled):
+    staged = (compiled / "models" / "staging" / "stg_eurostat_cn8.sql").read_text()
+    assert re.search(r"from dummy\.raw\.eurostat_cn8\b", staged)
+    mart = (compiled / "models" / "marts" / "partner_measures_on_us.sql").read_text()
+    assert 'eurostat_cn8:"retrieved"' in mart and "int_eu_listed_codes" in mart
+
+
 def test_the_spark_code_shares_are_read_from_the_raw_table_and_checked_against_the_lines_on_snowflake(compiled):
     staged = (compiled / "models" / "staging" / "stg_covered_share_codes.sql").read_text()
     assert re.search(r"from dummy\.raw\.covered_share_codes\b", staged)

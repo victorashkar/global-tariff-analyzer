@@ -34,8 +34,8 @@ run "defaults" {
   }
 
   assert {
-    condition     = [for t in databricks_job.trade_by_code.task : t.task_key] == ["covered_shares", "freight_by_code", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets", "covered_shares_hts10"]
-    error_message = "Seven tasks in the bundle's order."
+    condition     = [for t in databricks_job.trade_by_code.task : t.task_key] == ["covered_shares", "freight_by_code", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets", "covered_shares_hts10", "eu_listed_lines"]
+    error_message = "Eight tasks in the bundle's order."
   }
 
   assert {
@@ -76,6 +76,16 @@ run "defaults" {
   assert {
     condition     = databricks_job.trade_by_code.task[6].spark_python_task[0].python_file == "spark/jobs/covered_shares_hts10.py" && databricks_job.trade_by_code.task[6].spark_python_task[0].source == "GIT" && databricks_job.trade_by_code.task[6].job_cluster_key == "spark" && join(" ", databricks_job.trade_by_code.task[6].spark_python_task[0].parameters) == "--base /Volumes/main/tariffatlas/data --partners {{job.parameters.partners}}"
     error_message = "covered_shares_hts10 runs its entry point from the checkout on the job cluster with the base path and the partner list."
+  }
+
+  assert {
+    condition     = length(databricks_job.trade_by_code.task[7].depends_on) == 0
+    error_message = "eu_listed_lines reads no file another task writes, so it waits for none."
+  }
+
+  assert {
+    condition     = databricks_job.trade_by_code.task[7].spark_python_task[0].python_file == "spark/jobs/eu_listed_lines.py" && databricks_job.trade_by_code.task[7].spark_python_task[0].source == "GIT" && databricks_job.trade_by_code.task[7].job_cluster_key == "spark" && join(" ", databricks_job.trade_by_code.task[7].spark_python_task[0].parameters) == "--base /Volumes/main/tariffatlas/data --partners {{job.parameters.partners}}"
+    error_message = "eu_listed_lines runs its entry point from the checkout on the job cluster with the base path and the partner list."
   }
 
   assert {
@@ -476,6 +486,52 @@ run "covered_share_codes" {
   assert {
     condition     = snowflake_grant_privileges_to_account_role.file_format_usage["loader_covered"].account_role_name == "LOADER" && !contains(keys(snowflake_grant_privileges_to_account_role.file_format_usage), "transformer_covered")
     error_message = "Only LOADER uses the code shares file's format."
+  }
+}
+
+# The table Eurostat's CN lines land in, its own file format and the grants on it: LOADER empties and refills it,
+# TRANSFORMER (stg_eurostat_cn8) only reads it.
+run "eurostat_cn8" {
+  command = plan
+
+  assert {
+    condition     = snowflake_table.eurostat_cn8.name == "EUROSTAT_CN8" && snowflake_table.eurostat_cn8.schema == "RAW"
+    error_message = "Eurostat's CN lines land in RAW.EUROSTAT_CN8."
+  }
+
+  assert {
+    condition     = join(",", [for c in snowflake_table.eurostat_cn8.column : c.name]) == "PARTNER,YEAR,CN8,HS6,VALUE_EUR"
+    error_message = "The columns are those of data/eurostat/imports_from_us_cn8.csv, in its order (COPY INTO loads by position)."
+  }
+
+  assert {
+    condition     = alltrue([for c in snowflake_table.eurostat_cn8.column : !c.nullable]) && snowflake_table.eurostat_cn8.column[2].type == "VARCHAR(8)" && snowflake_table.eurostat_cn8.column[3].type == "VARCHAR(6)"
+    error_message = "No column may be null, and the codes are text so that their leading zero stays."
+  }
+
+  assert {
+    condition     = snowflake_file_format.eurostat_cn8_csv.name == "TARIFF_EUROSTAT_CN8_CSV" && snowflake_file_format.eurostat_cn8_csv.skip_header == 1 && snowflake_file_format.eurostat_cn8_csv.error_on_column_count_mismatch == true
+    error_message = "The file skips its header and a line of another layout stops the load."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.loader_eurostat_cn8.account_role_name == "LOADER" && toset(snowflake_grant_privileges_to_account_role.loader_eurostat_cn8.privileges) == toset(["INSERT", "SELECT", "TRUNCATE"])
+    error_message = "LOADER empties and refills the CN lines and nothing more: no DELETE, UPDATE or OWNERSHIP."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_eurostat_cn8.account_role_name == "TRANSFORMER" && toset(snowflake_grant_privileges_to_account_role.transformer_eurostat_cn8.privileges) == toset(["SELECT"])
+    error_message = "TRANSFORMER only reads the CN lines."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_eurostat_cn8.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"EUROSTAT_CN8\"" && snowflake_grant_privileges_to_account_role.loader_eurostat_cn8.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"EUROSTAT_CN8\""
+    error_message = "Both grants name the one table."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.file_format_usage["loader_eurostat"].account_role_name == "LOADER" && !contains(keys(snowflake_grant_privileges_to_account_role.file_format_usage), "transformer_eurostat")
+    error_message = "Only LOADER uses the CN lines file's format."
   }
 }
 

@@ -21,6 +21,7 @@
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_covered_share_codes --target snowflake  the Spark code shares, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_comtrade_totals --target snowflake  Comtrade's totals, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_wto_notice_lines --target snowflake  the WTO notices' lines, replaced
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_eurostat_cn8 --target snowflake  Eurostat's CN lines, replaced
         dbt run-operation restore_history --target snowflake     the snapshot tables from history/*.csv
         dbt build --target snowflake                             (both as TRANSFORMER, the profile's default)
 
@@ -35,7 +36,8 @@
         {'table': 'manifest', 'path': 'manifest.json', 'format': 'json',
          'columns': {'hts': 'variant', 'fedreg': 'variant', 'chapters': 'variant', 'wits': 'variant',
                      'wits_bound': 'variant', 'lists': 'variant', 'comtrade': 'variant', 'census': 'variant',
-                     'census_hts10': 'variant', 'wto_notifications': 'variant', 'us_exports': 'variant'}},
+                     'census_hts10': 'variant', 'wto_notifications': 'variant', 'us_exports': 'variant',
+                     'eurostat_cn8': 'variant'}},
         {'table': 'chapter99', 'path': 'hts/chapter99.json', 'format': 'json',
          'columns': {'release': 'variant', 'headings': 'variant'}},
         {'table': 'programs', 'path': 'programs.json', 'format': 'json',
@@ -356,6 +358,40 @@
 {% endmacro %}
 
 
+{#- Each EU member's imports from the US by 8-digit CN line (data/eurostat/imports_from_us_cn8.csv, Eurostat's
+    Comext) land in the table raw.eurostat_cn8, which infra/snowflake.tf creates with typed columns and its own file
+    format. A refresh asks every member again and writes the file whole, so LOADER empties the table (TRUNCATE, granted
+    on this table) and copies the file in again, with force. stg_eurostat_cn8 reads it. Its columns, in the order of
+    the file's header (tests/test_snowflake_target.py checks them against the file and infra/snowflake.tf). -#}
+{% macro snowflake_eurostat_cn8_columns() %}
+    {{ return(['partner', 'year', 'cn8', 'hs6', 'value_eur']) }}
+{% endmacro %}
+
+
+{% macro snowflake_eurostat_cn8_load() %}
+    {%- set table = target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.eurostat_cn8' -%}
+    {{ return([
+        'truncate table ' ~ table,
+        'copy into ' ~ table ~ ' (' ~ snowflake_eurostat_cn8_columns() | join(', ') ~ ') from '
+            ~ snowflake_stage_path('eurostat/') ~ " files = ('imports_from_us_cn8.csv')"
+            ~ " file_format = (format_name = '" ~ snowflake_file_format('eurostat_cn8_csv') ~ "')"
+            ~ ' force = true on_error = abort_statement'
+    ]) }}
+{% endmacro %}
+
+
+{#- Run by LOADER after `put file://data/eurostat/imports_from_us_cn8.csv @raw.tariff_files/eurostat/ overwrite = true`. -#}
+{% macro load_eurostat_cn8() %}
+    {%- if target.type != 'snowflake' -%}
+        {{ exceptions.raise_compiler_error('load_eurostat_cn8 is for the snowflake target; DuckDB reads data/ in place') }}
+    {%- endif -%}
+    {%- for sql in snowflake_eurostat_cn8_load() -%}
+        {% do run_query(sql) %}
+    {%- endfor -%}
+    {{ log('replaced raw.eurostat_cn8 from ' ~ snowflake_stage_path('eurostat/imports_from_us_cn8.csv'), info=true) }}
+{% endmacro %}
+
+
 {% macro snowflake_stage_path(path) -%}@{{ var('snowflake_stage') }}/{{ path }}{%- endmacro %}
 
 
@@ -427,6 +463,7 @@
     {%- for sql in snowflake_covered_share_codes_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_comtrade_totals_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_wto_notice_lines_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
+    {%- for sql in snowflake_eurostat_cn8_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for table, spec in history_tables().items() -%}
         {%- for sql in snowflake_copy_into(target.schema ~ '.' ~ table ~ '_csv', 'history/' ~ spec.file, 'csv',
                                            spec.columns) -%}

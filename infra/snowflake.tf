@@ -60,6 +60,11 @@ locals {
   # 6-digit code to US exports.
   wto_notice_lines_table  = "WTO_NOTICE_LINES"
   wto_notice_lines_format = "TARIFF_WTO_NOTICE_LINES_CSV"
+  # The table each EU member's imports from the US by 8-digit CN line land in (Eurostat's Comext; dbt run-operation
+  # load_eurostat_cn8), and its file format. The dbt source eurostat_cn8 reads it; the mart partner_measures_on_us
+  # counts only the share of a listed code's euros its printed lines hold.
+  eurostat_cn8_table  = "EUROSTAT_CN8"
+  eurostat_cn8_format = "TARIFF_EUROSTAT_CN8_CSV"
 
   loader_role      = "LOADER"
   transformer_role = "TRANSFORMER"
@@ -679,6 +684,57 @@ resource "snowflake_table" "wto_notice_lines" {
   }
 }
 
+# Each EU member's imports from the US by 8-digit line of the Combined Nomenclature (data/eurostat/
+# imports_from_us_cn8.csv, Eurostat's Comext, put in the stage under eurostat/): one row per member, year and CN line
+# with its 6-digit code and its euros. A refresh asks every member again and writes the file whole, so LOADER empties
+# the table before it copies the file in (macros/snowflake_stage.sql, load_eurostat_cn8). Every field is filled, so
+# its format refuses an empty one; its own format, so that a line of another layout stops the load.
+resource "snowflake_file_format" "eurostat_cn8_csv" {
+  database                       = snowflake_database.tariff_history.name
+  schema                         = snowflake_schema.layer["RAW"].name
+  name                           = local.eurostat_cn8_format
+  format_type                    = "CSV"
+  skip_header                    = 1
+  field_optionally_enclosed_by   = "\""
+  error_on_column_count_mismatch = true
+  empty_field_as_null            = true
+  null_if                        = [""]
+  encoding                       = "UTF8"
+}
+
+resource "snowflake_table" "eurostat_cn8" {
+  database = snowflake_database.tariff_history.name
+  schema   = snowflake_schema.layer["RAW"].name
+  name     = local.eurostat_cn8_table
+  comment  = "Each EU member's imports from the US by 8-digit CN line, in euros (Eurostat Comext DS-045409)."
+
+  column {
+    name     = "PARTNER"
+    type     = "VARCHAR(3)"
+    nullable = false
+  }
+  column {
+    name     = "YEAR"
+    type     = "NUMBER(4,0)"
+    nullable = false
+  }
+  column {
+    name     = "CN8"
+    type     = "VARCHAR(8)"
+    nullable = false
+  }
+  column {
+    name     = "HS6"
+    type     = "VARCHAR(6)"
+    nullable = false
+  }
+  column {
+    name     = "VALUE_EUR"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+}
+
 # Roles. Each is granted to SYSADMIN, so that administrators see what the roles create; users are granted the
 # roles by hand (GRANT ROLE READER TO USER ...), outside this configuration.
 resource "snowflake_account_role" "loader" {
@@ -952,6 +1008,28 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_wto_notice_li
   depends_on = [snowflake_table.wto_notice_lines]
 }
 
+# LOADER replaces Eurostat's CN lines the same way: TRUNCATE, INSERT and SELECT on that one table.
+resource "snowflake_grant_privileges_to_account_role" "loader_eurostat_cn8" {
+  account_role_name = snowflake_account_role.loader.name
+  privileges        = ["INSERT", "SELECT", "TRUNCATE"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.eurostat_cn8_table}\""
+  }
+  depends_on = [snowflake_table.eurostat_cn8]
+}
+
+# stg_eurostat_cn8 reads Eurostat's CN lines: SELECT on the table by name, and nothing that writes.
+resource "snowflake_grant_privileges_to_account_role" "transformer_eurostat_cn8" {
+  account_role_name = snowflake_account_role.transformer.name
+  privileges        = ["SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.eurostat_cn8_table}\""
+  }
+  depends_on = [snowflake_table.eurostat_cn8]
+}
+
 # int_valuation_basis reads the totals table: SELECT on it by name, and nothing that writes.
 resource "snowflake_grant_privileges_to_account_role" "transformer_comtrade_totals" {
   account_role_name = snowflake_account_role.transformer.name
@@ -986,7 +1064,7 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_covered_share
 }
 
 # Both loading roles use both file formats; only LOADER loads the Census files, the Comtrade totals, the Spark code
-# shares and the WTO notices' lines to their own tables, so only it uses their formats.
+# shares, the WTO notices' lines and Eurostat's CN lines to their own tables, so only it uses their formats.
 resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
   for_each = {
     loader_csv       = [snowflake_account_role.loader.name, local.csv_format]
@@ -999,6 +1077,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     loader_wto       = [snowflake_account_role.loader.name, local.wto_notice_lines_format]
     loader_quota     = [snowflake_account_role.loader.name, local.census_quota_monthly_format]
     loader_covered   = [snowflake_account_role.loader.name, local.covered_share_codes_format]
+    loader_eurostat  = [snowflake_account_role.loader.name, local.eurostat_cn8_format]
     transformer_csv  = [snowflake_account_role.transformer.name, local.csv_format]
     transformer_json = [snowflake_account_role.transformer.name, local.json_format]
   }
@@ -1012,7 +1091,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
   depends_on = [snowflake_file_format.csv, snowflake_file_format.json, snowflake_file_format.census_csv,
     snowflake_file_format.census_hts10_csv, snowflake_file_format.census_monthly_hts10_csv,
     snowflake_file_format.census_charges_csv, snowflake_file_format.census_quota_monthly_csv,
-    snowflake_file_format.covered_share_codes_csv,
+    snowflake_file_format.covered_share_codes_csv, snowflake_file_format.eurostat_cn8_csv,
   snowflake_file_format.comtrade_totals_csv, snowflake_file_format.wto_notice_lines_csv]
 }
 
