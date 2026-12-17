@@ -98,6 +98,9 @@ def country_pages(store):
                                exports=store.economy_figure(iso3, "exports_usd"), manifest=store.manifest,
                                recorded=store.recorded_imports(iso3),
                                bindings=store.bindings(iso3), bound_citation=store.bound_citation(),
+                               by_line=store.bound_by_line(iso3), line_citation=store.line_bindings.citation(),
+                               line_schedule=store.line_bindings.schedule_name(iso3),
+                               line_missing=store.line_bindings.missing(iso3, place["name"]),
                                own_rates=own, partner_fob=store.partner_fob.get(iso3), tolerance=unit_rates.SCENARIO_TOLERANCE, other_lines=store.non_ad_valorem_lines(iso3),
                                world_table=store.table(US, WORLD), list_citation=store.list_citation(),
                                vehicles_wood=store.vehicles_wood_citation(),
@@ -129,7 +132,7 @@ def country_pages(store):
                         "notices": [{k: n[k] for k in ("symbol", "circulated", "status", "status_quote", "url")}
                                     for n in store.partner_measures.notices_for(iso3)]}
         return jsonify(iso3=iso3, name=place["name"], notes=store.notes(iso3), tables=tables, notified=notified,
-                       bindings=store.bindings(iso3),
+                       bindings=store.bindings(iso3), bindings_by_line=store.bound_by_line(iso3),
                        country_wide=[{"htsno": h["htsno"], "kind": h["kind"], "points": h["points"],
                                       "program": h["program"]["name"], "citation": store.heading_citation(h)}
                                      for h in store.country_wide(iso3)])

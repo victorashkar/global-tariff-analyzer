@@ -40,9 +40,10 @@ chapter 99 duty, deposits, fees, drawback, regional value content) and the trade
 it was reached, line by line, and exports it as CSV; the shipment pages also export an Excel workbook whose
 lines are live formulas and a PowerPoint brief for the importer. The pages:
 
-- **Map:** seven measures: MFN rate, applied rate, rate on US goods, rate on US goods plus the extra duty the partner
-  has notified to the WTO against them, ordinary US rate, extra US country-wide duty, and the room a country has
-  under its WTO bindings (bound minus applied MFN average). Countries without a figure are
+- **Map:** eight measures: MFN rate, applied rate, rate on US goods, rate on US goods plus the extra duty the partner
+  has notified to the WTO against them, ordinary US rate, extra US country-wide duty, the room a country has
+  under its WTO bindings (bound minus applied MFN average), and the same room on what it buys from the US
+  (trade-weighted, from the bound rate of every tariff line; 34 places so far). Countries without a figure are
   hatched, with the reason on hover. A "Trade flows to the US" button (or the F key) draws a line from each partner
   to the US from the IMF's recorded imports, the same figures as the US imports page: a line's width is the partner's
   imports in the chosen year (Mexico, the largest in 2025, 14 pixels; a partner with half its imports, 7), and its
@@ -51,7 +52,9 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   31 countries with no IMF figure (the US itself, Puerto Rico, Western Sahara and others) have no line and are
   hatched, and the hover says why. On a touch screen two fingers zoom and move the map or turn the globe.
 - **Country page:** rates and the share of duty-free tariff lines for 16 product groups, the bound rates with the
-  binding overhang (or the reason there is none, such as unbound lines), the chapter 99 headings that name the country with the document that
+  binding overhang (or the reason there is none, such as unbound lines) and, where the country's WTO Schedule has been
+  read line by line, bound rates for all 16 groups, simple and weighted by what it buys from the US, with the
+  unbound and per-unit lines counted beside them, the chapter 99 headings that name the country with the document that
   supports each status, a scenario form, uncertainty ranges and CSV exports. For the 86 partners with a covered share
   (the 40 the US imported most from in 2025, Mexico to Ecuador, 94.4% of US imports, and 46 smaller ones) the share of each group the duty reaches is its covered share:
   the exemption lists of US notes 50 and 52 matched to their trade by code by a PySpark job, and the page also shows the
@@ -220,7 +223,10 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 | Event-study and placebo-date results | computed from the Kenneth R. French data library | `data/markets` |
 | Code lists of 31 product-list headings (US notes 16, 20, 31, 33, 37 to 40 and 43 to chapter 99, 11,366 codes), each note's narrowing sentence, the headings its goods are not subject to, and for five of them the condition a user must state | USITC chapter 99 PDF | `data/hts/lists.csv`, `list_codes.csv` |
 | Stacking rules a proclamation sets beyond the schedule's text, each with its quoted Federal Register sentence (8 pairs, one of them a cap applied before an addition) | Federal Register documents stored in `data/federal_register/documents.jsonl` | `warehouse/seeds/stacking_rules.csv` |
+| The bound duty of every tariff line of eight WTO Schedules (the EU's, Japan's, China's, India's, Canada's, Mexico's, Korea's and Brazil's; 69,373 lines), the 34 places they bind, and US exports of 2025 by 6-digit code to the seven places not already stored | WTO Consolidated Tariff Schedules (public pages of ttd.wto.org; no account) and UN Comtrade | `data/wto/bound_lines.csv`, `bound_places.csv`, `us_exports_bound_hs6.csv` |
+| Bound rates by place and WITS group, simple and trade-weighted, with the lines and dollars of each kind | computed by the PySpark job `bound_rates.py` | `data/wto/bound_groups.csv` |
 | Dated history of the headings, ordinary rates, WITS averages, duty-free shares and bound rates | written from the files above by dbt | `data/history` |
+| The same bound rates with WITS's MFN averages, the gaps and the overhangs, dated | the dbt mart `bound_rates_by_group` | `data/history/bound_rates_by_group.csv` |
 | Share of each partner's US imports by group on each product list, dated | the dbt mart `scenario_list_coverage` | `data/history/scenario_list_coverage.csv` |
 | Dollars on list A only, on list B only and on both, per pair of live lists, partner and group, dated | the dbt mart `list_pair_overlap` | `data/history/list_pair_overlap.csv` |
 | Dollars on each of the seven parts of three lists (each only, each pair only, all three), per set of three live lists that name a good in common, partner and group, dated | the dbt mart `list_triple_overlap` | `data/history/list_triple_overlap.csv` |
@@ -239,6 +245,7 @@ Download everything again (the WITS part takes a while because requests are spac
 .venv/bin/python scripts/refresh.py hts fedreg     # only some
 .venv/bin/python scripts/refresh.py fedreg_texts   # read again whole any Federal Register text stored cut short, and split each into body and annexes
 .venv/bin/python scripts/refresh.py bound          # bound rates and binding coverage (9 World Bank series)
+.venv/bin/python scripts/refresh.py bound_lines    # the bound duty of every line of eight WTO Schedules (about 4,150 pages, an hour or more) and US exports to those places, then the Spark job
 .venv/bin/python scripts/refresh.py chapters       # HTS chapters 1 to 97, about 5 MB
 .venv/bin/python scripts/refresh.py notes          # US notes 50 and 52, from a 14 MB PDF (needs pypdf)
 .venv/bin/python scripts/refresh.py partners       # Comtrade's code for each partner
@@ -568,6 +575,33 @@ compiled, never run against Snowflake), the job is the eighth task of the Databr
 history. Two limits: within a code the split is the member's own imports at its border, not US exports; and WITS
 weights by the partner's own imports of 2023, the notified points by US exports of 2025, so the sum is a guide.
 
+**Bound rates by the 16 groups, from the bound duty of every tariff line.** The World Bank's bound averages cover
+three groups and are simple. `scripts/refresh.py bound_lines` reads the final bound duty of every line of eight WTO
+Schedules (the EU's, which binds its 27 members, Japan's, China's, India's, Canada's, Mexico's, Korea's and
+Brazil's: 69,373 lines, 34 places on the map) from the WTO's Consolidated Tariff Schedules pages on ttd.wto.org,
+which need no account (`tariffatlas/sources/cts.py`; the WTO's bulk download asks for an e-mail address and a
+captcha, so it is not used). The pages send their table 25 lines at a time through Livewire, so the reader asks for
+each page in turn and caches the answers. Each line is read as ad valorem (a rate), per unit or compound (a ceiling
+with no rate) or unbound; a test reads a stored page of Japan's Schedule (16 lines). The step also fetches US exports
+of 2025 by 6-digit code to the seven places not stored yet. The PySpark job `bound_rates` averages the ad valorem
+lines by place and WITS group, simple and weighted by US exports (each code's dollars shared evenly among its lines),
+and counts the other two kinds and their dollars; the dbt mart `bound_rates_by_group` computes the same in SQL, adds
+WITS's MFN simple average and MFN average on US goods, the gaps and the overhangs, and a dbt test holds it to the
+Spark file within 0.01 on all 578 rows. An overhang is given for a group with lines bound at a rate where the gap is
+not negative and at most 1 line (or, for the trade-weighted one, 1 dollar) in 10 is bound per unit. The country page
+shows the table for all 16 groups, the map gains the trade-weighted overhang over all products, the Tableau extract
+a ninth fact `bound_groups` with a sheet of the trade-weighted room by country and group, and the Power BI model the
+table `bound_rates_by_group` with the measure `Overhang, trade-weighted (points)` (summed rate x dollars over summed
+dollars, minus WITS's rate on US goods weighted by imports, blank where the rule says no room) on a fifth report
+page. `tests/test_bound_rates.py` works a group of four lines (one unbound) to 20% simple, 25% trade-weighted and
+overhangs of 8 and 7 points through the Spark job and a scratch dbt build, and India's fuels by hand from the stored
+lines (31.25% and 37.50%); `tests/test_tableau.py` and `tests/test_powerbi.py` work the workbook's formula and the
+DAX measures in Python on every row and on the EU's 27 members together. Neither Tableau Desktop nor Power BI was
+used: both files were written by hand and never opened in those programs. The job is the ninth task of the
+Databricks bundle and the Terraform job (never deployed); on Snowflake the four files load into schema `raw` with
+the others (written and compiled, never run against Snowflake); the Airflow task `bound_lines` of `refresh_trade`
+fetches the Schedules and builds the mart with its tests before the history.
+
 **The same dbt project on Snowflake (written and compiled, never run against Snowflake).** `warehouse/profiles.yml`
 has a second output, `snowflake`, whose account, user, password, role, warehouse and database are read from the
 environment variables `SNOWFLAKE_ACCOUNT` and so on. The SQL that DuckDB and Snowflake write differently (reading
@@ -635,7 +669,7 @@ never been opened in Tableau, and the extract has been read only through the Hyp
 
 **The history in Power BI (`powerbi/`).** The same star schema serves Power BI, so the two programs show one set of
 figures. `powerbi/TariffHistory.pbip` is a Power BI Project saved as text: the semantic model in TMDL
-(`TariffHistory.SemanticModel/definition/`, one file per table) and a report of four pages in the PBIR JSON format
+(`TariffHistory.SemanticModel/definition/`, one file per table) and a report of five pages in the PBIR JSON format
 (`TariffHistory.Report/`). The model has the four Tableau tables, the list dimension `tableau_lists`, the monthly USMCA claims of the Tableau star
 (`tableau_usmca_claims`: the code-level rows of `usmca_claims_monthly`, and in the 13 chapters of `census.CLAIM_CHAPTERS`
 the lines of `usmca_claims_monthly_hts10`, added up by month, partner, scope (`all`, `note52`, off the steel list,
@@ -768,7 +802,7 @@ The setup is two images. The app image runs `python -m tariffatlas` as a user th
 not root, with the pinned `requirements.txt` and a read-only copy of `data/`. The Airflow image adds
 `airflow/requirements.txt`, `warehouse/requirements.txt`, `spark/requirements.txt` and a Java 17 runtime, and runs
 `airflow standalone` with `airflow/dags` mounted, so after the fetch tasks, `merge`, `manifest` and `history`, the
-DAG's `shares` task runs the eight Spark jobs (covered shares, freight by code, ordinary rates, unit values by code and by subheading, list sets, covered shares by 10-digit line, the EU's listed CN lines) and `report` checks the
+DAG's `shares` task runs the nine Spark jobs (covered shares, freight by code, ordinary rates, unit values by code and by subheading, list sets, covered shares by 10-digit line, the EU's listed CN lines, bound rates by group) and `report` checks the
 totals. `data/` is mounted from the
 repository, so the results land where git sees them. Every Comtrade answer goes to a named volume
 (`comtrade-cache`); a container that stops mid-run loses nothing it got, and the next run asks only for the
@@ -1017,15 +1051,16 @@ Brazil, China, Canada), read 34 real Census
 lines, and work barrels, liters to barrels, dozen pairs, items to gross, a rate of two amounts, the scenario
 tolerance and the density, strength and content reasons on a small schedule ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 17).
 
-**The eight jobs as a Databricks job (`databricks.yml`, `resources/trade_by_code_job.yml`).** Each job takes
+**The nine jobs as a Databricks job (`databricks.yml`, `resources/trade_by_code_job.yml`).** Each job takes
 `--base`, a folder laid out like `data/`, so the same code reads and writes the same CSVs on another file system.
-The Databricks asset bundle defines one job of eight tasks (covered_shares, freight_by_code, which also reads
+The Databricks asset bundle defines one job of nine tasks (covered_shares, freight_by_code, which also reads
 `census/charges_hts10.csv` and `comtrade/totals.csv` under the base path, ordinary_rates, unit_values,
 unit_values_hts8, which also reads `census/imports_hts10_units.csv` under the base path, list_sets, which waits
 only for covered_shares and reads `list_sets/` under the base path, and covered_shares_hts10, which also waits only
 for covered_shares, reads `census/usmca_monthly_hts10/` under the base path and rewrites Canada's and Mexico's rows of
 `covered_shares.csv` from their 10-digit lines, and eu_listed_lines, which waits for no task and reads only
-`eurostat/imports_from_us_cn8.csv` and `wto/notice_lines.csv` under the base path)
+`eurostat/imports_from_us_cn8.csv` and `wto/notice_lines.csv` under the base path, and bound_rates, which waits for
+no task and reads `wto/bound_lines.csv`, `wto/bound_places.csv` and the US exports of `wto/` under the base path)
 on one job cluster (Databricks Runtime 17.3, Spark 4), each task a file of `spark/jobs/` that takes the cluster's
 Spark session and passes `--base` pointing at a Unity Catalog volume (`/Volumes/main/tariffatlas/data` by default).
 The app has no Databricks code path; locally the jobs still run in Spark's local mode. What was run here: tests
@@ -1037,7 +1072,7 @@ within a cent; and run `spark/jobs/covered_shares.py` and then `spark/jobs/cover
 Canada's and Mexico's files, which write the committed `covered_share_codes.csv` again byte for byte and their rows of
 `covered_shares.csv` within a cent; and run `spark/jobs/eu_listed_lines.py` the same way on Germany's CN lines, which
 writes Germany's rows of the committed `listed_codes.csv` and `listed_groups.csv` again line for line. The list_sets,
-covered_shares_hts10 and eu_listed_lines tasks, their dependencies
+covered_shares_hts10, eu_listed_lines and bound_rates tasks, their dependencies
 and their Terraform twins were written for this
 project and checked only by these tests, `terraform validate` and `terraform test` (a plan with mock providers); they
 have never run on Databricks. The bundle was written for the Databricks CLI (`databricks bundle validate`,
@@ -1078,7 +1113,7 @@ time. `infra/` is Terraform with two providers at exact versions (`Snowflake-Lab
 | Role `LOADER` | usage on the warehouse, database and `RAW`, create table in `RAW`, read and write on the stage, insert and select on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_HTS10` and `RAW.CENSUS_CHARGES`, insert, select and truncate on `RAW.COMTRADE_TOTALS`, `RAW.CENSUS_QUOTA_MONTHLY`, `RAW.COVERED_SHARE_CODES`, `RAW.WTO_NOTICE_LINES` and `RAW.EUROSTAT_CN8` (the only truncates granted), and their file formats | `load_stored_files`, `load_census_months`, `load_census_months_hts10`, `load_census_hts10`, `load_census_charges`, `load_census_quota_monthly`, `load_covered_share_codes`, `load_comtrade_totals`, `load_wto_notice_lines`, `load_eurostat_cn8` |
 | Role `TRANSFORMER` | the same usage, select on the tables of `RAW` (and by name on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_HTS10`, `RAW.CENSUS_CHARGES`, `RAW.CENSUS_QUOTA_MONTHLY`, `RAW.COVERED_SHARE_CODES`, `RAW.WTO_NOTICE_LINES`, `RAW.EUROSTAT_CN8` and `RAW.COMTRADE_TOTALS`, so the grants do not depend on the order objects are created in), read on the stage, create table and view in `STAGING` and `MARTS` | dbt (the profile's default role); the incremental model needs nothing more, since it merges into its own table in `MARTS` |
 | Role `READER` | usage on the warehouse, database and `MARTS`, select on its tables and views (now and future) | Tableau and Power BI |
-| Databricks job | `tariffatlas trade by code`: the bundle's eight tasks on one job cluster of `databricks_num_workers` workers (1) of `databricks_node_type_id` (`m5d.large`), Runtime 17.3, checked out from this repository | the same job as `databricks.yml`, for a team that keeps jobs in Terraform; use one or the other |
+| Databricks job | `tariffatlas trade by code`: the bundle's nine tasks on one job cluster of `databricks_num_workers` workers (1) of `databricks_node_type_id` (`m5d.large`), Runtime 17.3, checked out from this repository | the same job as `databricks.yml`, for a team that keeps jobs in Terraform; use one or the other |
 
 No credential is in the configuration: each provider reads its own environment variables (`SNOWFLAKE_*` with
 `SNOWFLAKE_ROLE=ACCOUNTADMIN`, since only that role may create a resource monitor; `DATABRICKS_HOST` and
@@ -1219,9 +1254,9 @@ under Results.
 | `tariff_book.py`, `sql/` | chapters 1 to 97, the exemption lists of notes 50 and 52, US imports by code, the AD/CVD orders with their scope's HTS numbers and the deposit rate of each company and notice (the newest per company by a window query), and the USMCA rules of origin with their ways to qualify, codes and de minimis exceptions, in an in-memory SQLite database; schema and every query are plain `.sql` files |
 | `impact.py` | price, quantity, duty and cost formulas; simulation; sensitivity |
 | `analysis.py` | a country's scenario and the US industries it touches |
-| `spark/covered_shares.py`, `spark/covered_shares_hts10.py`, `spark/freight_by_code.py`, `spark/ordinary_rates.py`, `spark/unit_values.py`, `spark/unit_values_hts8.py`, `spark/list_sets.py`, `spark/eu_listed_lines.py` | the PySpark jobs that write each partner's covered share (Canada's and Mexico's by 10-digit line in the 13 claim chapters), each code's own FOB / CIF from Census's import charges, the simple and trade-weighted ordinary rate of its own goods by product group, and the ad valorem equivalents of its rates per unit from each 6-digit code's and each 8-digit subheading's unit value, and the exclusive parts of every set of lists by bitmask, and the EU's notified CN lines in each member's imports from the US by code and group; each takes `--base` |
+| `spark/covered_shares.py`, `spark/covered_shares_hts10.py`, `spark/freight_by_code.py`, `spark/ordinary_rates.py`, `spark/unit_values.py`, `spark/unit_values_hts8.py`, `spark/list_sets.py`, `spark/eu_listed_lines.py`, `spark/bound_rates.py` | the PySpark jobs that write each partner's covered share (Canada's and Mexico's by 10-digit line in the 13 claim chapters), each code's own FOB / CIF from Census's import charges, the simple and trade-weighted ordinary rate of its own goods by product group, and the ad valorem equivalents of its rates per unit from each 6-digit code's and each 8-digit subheading's unit value, and the exclusive parts of every set of lists by bitmask, and the EU's notified CN lines in each member's imports from the US by code and group, and the bound rates of every line by place and group, simple and trade-weighted; each takes `--base` |
 | `unit_rates.py` | the parts of a rate per unit (amount per kg, item, dozen or liter and a percentage) and which Comtrade unit may measure each |
-| `../databricks.yml`, `../resources/`, `../spark/jobs/` | the Databricks asset bundle: the eight jobs as one job of eight tasks on a job cluster (never deployed) |
+| `../databricks.yml`, `../resources/`, `../spark/jobs/` | the Databricks asset bundle: the nine jobs as one job of nine tasks on a job cluster (never deployed) |
 | `../infra/` | Terraform: the Snowflake database, schemas, warehouse, resource monitor, stage and roles, and the Databricks job (validated, never applied) |
 | `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, the SharePoint library of kept versions (`sharepoint.py`), regional value content, the USMCA tariff shift with de minimis, Party-specific items and accumulation, its Excel workbook (`origin_workbook.py`), the automotive Appendix's four tests (`automotive.py`) and the origin brief (`origin_deck.py`), which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
@@ -1232,7 +1267,7 @@ under Results.
 | `history.py` | the dated history in `data/history/`: the state on a date and the changes between two dates, in plain Python |
 | `../warehouse/` | the dbt project that writes that history: staging models, two seeds, three snapshots, the `changes_between`, `binding_overhang`, `scenario_list_coverage`, `list_pair_overlap`, `list_triple_overlap`, `usmca_claimed_share`, `usmca_claimed_share_recent` and `vehicles_wood_off_lists` models, the incremental `usmca_claims_monthly` and `usmca_claims_monthly_hts10`, the Tableau models, macros with a DuckDB and a Snowflake version, tests |
 | `../scripts/tableau_extract.py` | writes the Tableau models into `data/tableau/tariff_history.hyper` with the Hyper API |
-| `../powerbi/` | the Power BI project: the model in TMDL with its DAX measures and M queries (CSV or Snowflake), and a report of four pages (never opened in Power BI) |
+| `../powerbi/` | the Power BI project: the model in TMDL with its DAX measures and M queries (CSV or Snowflake), and a report of five pages (never opened in Power BI) |
 | `binding.py` | the binding overhang and its flags, the same rules as the dbt mart |
 | `events.py`, `sql/shared_event_days.sql` | event study over two windows (signing day and next; 10 days before signing or a dated announcement), with the t test, a calendar-time portfolio and a t test adjusted for shared days; numpy and the SQL query must count shared days the same |
 | `placebo.py` | the same study on random days outside every event window, any such day, days matched to the decile of the market move, and per industry days matched to the decile of its own volatility over the 60 days ending 11 before the window (numpy, checked against `sql/pre_event_volatility.sql` in SQLite to 1e-9), and for the pre-event window the real windows moved together by one random offset (shared days of every offset counted by numpy and `sql/shared_event_days.sql`): percentiles and empirical p-values |
@@ -1497,6 +1532,16 @@ bound rate in the source. Over all 160 reporters with bound rates: 64 fully boun
 31 not comparable. Command: `.venv/bin/python scripts/results.py` (section 5); `tests/test_warehouse.py` and
 `tests/test_binding.py` check Mexico, Brazil and China by hand.
 
+**The same room from every tariff line, weighted by what each country buys from the US.** From the bound duty of
+every line of eight WTO Schedules, all products: Mexico's bindings average 34.51% simple and 35.10% on what it buys
+from the US, against WITS's MFN rate on US goods of 5.51%, so 29.59 points of room; Brazil 23.04 points, India
+31.08 (but 1,383 of its 5,368 lines are unbound), Korea 16.43, China 1.79, Canada 0.62 and Germany 0.26. Korea's
+trade-weighted bound (30.03%) is almost twice its simple one (16.30%) because $1.86 billion of US maize meets
+bindings of 328% and 630%. Japan's bound rates on what it buys from the US (2.50%) are below WITS's 4.53%, so no
+room is given. India's fuels are worked by hand in
+[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) (section 16): 31.25% simple, 37.50% trade-weighted, on 4 bound lines
+out of 44. Tests: `tests/test_bound_rates.py`.
+
 **US industry stocks.** The event study on real returns (French data through 2026-10-30) found no reliable pattern.
 It now has two windows: the signing day and the next, and the 10 trading days before signing or, for five actions,
 before the first dated announcement a stored document gives. Of 48 averages (12 industries, two directions, two
@@ -1614,8 +1659,13 @@ images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
 
 - WITS averages are from 2023 for most countries and older for some. They leave out chapter 99 duties and later retaliation.
 - Averages hide peaks inside a product group.
-- Bound rates are simple averages for three groups only (all, manufactured, primary products): no public source
-  without an account gives a trade-weighted bound average or bound rates by the 16 WITS groups. The overhang is given
+- The World Bank's bound rates are simple averages for three groups only (all, manufactured, primary products). The
+  16 groups and the trade-weighted averages come from the bound duty of every line of eight WTO Schedules (34
+  places); the others are not read yet. They are read from the WTO's public tariff pages, 25 lines a call, because
+  the WTO's bulk download asks for an e-mail address and a captcha. Lines bound per unit have no rate and are left
+  out of those averages; each 6-digit code's US dollars are shared evenly among its lines; the Schedules use older
+  HS editions than the 2025 trade, so 5% (India) to 34% (China) of a place's US goods fall under codes they do not
+  print; and the MFN side is WITS's, weighted by the country's own imports, not by US exports. The overhang is given
   only where at least 99 lines in 100 are bound and the bound average is not below the applied one; it is an
   average, so single lines can have much more or no room. It is about the MFN ceiling; whether retaliation aimed at
   one country is allowed is a separate WTO question it does not judge.

@@ -26,6 +26,7 @@ Written so that a business student can explain every part.
 | Rates by product group | World Bank WITS | One or more years old; no chapter 99 duties |
 | Share of duty-free lines by product group | World Bank WITS, same tables | Counts lines, not trade |
 | Bound rates and the share of lines bound | World Bank indicators computed with WITS from the WTO's databases | Three groups only; simple averages only |
+| Bound rates by the 16 product groups, simple and trade-weighted | The bound rate of every tariff line of eight WTO Schedules (WTO Consolidated Tariff Schedules), weighted by US exports by code (section 16) | 34 places so far; lines bound per unit are counted, not averaged |
 | Ordinary US rate of a good | USITC HTS, chapters 1 to 97 | 229 of 11,414 rates are written as sentences the program does not compute |
 | Extra US duties | USITC HTS, headings 9903 | Ended duties stay printed |
 | Goods kept out of the country-wide duties | USITC HTS, chapter 99 PDF, US notes 50 and 52 | Some lists hold only under a condition no code shows |
@@ -2494,9 +2495,9 @@ Kuwait's 93.37 is the largest, the United States' 0.03 the smallest), 65 are par
 (IDB and CTS), and the World Bank publishes them, with the binding coverage and the MFN average of the same lines and
 year, as development indicators for three groups: all products, manufactured products and primary products. The
 program takes, for each country and group, the latest year with a bound average and the coverage and MFN average
-*of that same year*, so the two are never compared across years. The averages are simple (every line counts once);
-no public source without an account gives a trade-weighted bound average or bound rates by the 16 WITS product
-groups, so the program has neither. The ceiling is on the MFN rate: retaliation aimed at the US alone is also
+*of that same year*, so the two are never compared across years. These averages are simple (every line counts once)
+and cover three groups only; the next part works out all 16 groups, simple and trade-weighted, from the bound rate
+of every tariff line. The ceiling is on the MFN rate: retaliation aimed at the US alone is also
 limited by WTO rules on treating members alike, which this figure does not judge.
 
 **How it is built.** `scripts/refresh.py bound` stores the indicators in `data/wits/bound.csv`. In the dbt project
@@ -2505,7 +2506,99 @@ check that shares lie between 0 and 100, that every overhang is 0 or more, and (
 that no group with unbound lines or incomparable averages has an overhang. The bound columns and the duty-free
 shares also join the WITS snapshot (section 14), so a change in a binding or a share is dated like any other. The
 app applies the same rules in `tariffatlas/binding.py`, and a test checks that it agrees with the dbt mart on every
-stored row. The map's last measure colours countries by the all-products overhang.
+stored row. One of the map's measures colours countries by the all-products overhang.
+
+### Every group, from the bound rate of every line: simple and trade-weighted
+
+The three groups above are averages someone else computed. For eight WTO Schedules (the EU's, which binds its 27
+members, and those of Japan, China, India, Canada, Mexico, Korea and Brazil: 34 places on the map) the program reads
+the bound rate of **every tariff line** and averages them itself, by the 16 WITS product groups, in two ways.
+
+- The **simple average** counts every line once. A line nobody trades counts as much as the busiest.
+- The **trade-weighted average** counts each line by what the country really buys from the US under it (US exports
+  by 6-digit code, UN Comtrade, 2025). It answers the question a negotiator asks: on the goods this country buys
+  from us, how high could its duties go?
+
+Lines come in three kinds. A line bound **ad valorem** has a rate ("12.5%", "Free" is 0). A line bound **per unit**
+("3,033 yen/kl", or a compound duty) has a ceiling but no rate to average. An **unbound** line has no ceiling. Only
+the first kind enters the averages; the other two are counted, and the dollars on them are shown beside the averages.
+Where a 6-digit code has several lines, its dollars are shared evenly among them, because the trade is not known
+line by line.
+
+**Four lines by hand** (the test `test_a_group_of_four_lines_one_unbound_worked_by_hand`). A group has four lines:
+A at 10%, B at 20%, C at 30% and D unbound. The country buys $100 under A, $300 under B, $600 under C and $1,000
+under D from the US.
+
+| Line | Bound | US goods | Rate x dollars |
+|---|---|---|---|
+| A | 10% | $100 | 1,000 |
+| B | 20% | $300 | 6,000 |
+| C | 30% | $600 | 18,000 |
+| D | unbound | $1,000 | (no rate) |
+
+- Simple: (10 + 20 + 30) / 3 = **20%**. D is left out: it has no rate.
+- Trade-weighted: (1,000 + 6,000 + 18,000) / (100 + 300 + 600) = 25,000 / 1,000 = **25%**. C, the line the country
+  buys most of, pulls the average up. D's $1,000 is left out of both the top and the bottom and shown as "on
+  unbound lines".
+- If WITS gives the group an MFN simple average of 12% and an MFN average on US goods of 18%, the overhangs are
+  20 - 12 = **8 points** simple and 25 - 18 = **7 points** trade-weighted. One line in four is unbound, more than 1 in
+  100, so the group is "partly bound": the 8 and 7 points are the room on its bound lines, and the page says that
+  $1,000 of US goods have no ceiling at all.
+
+The test runs the same four lines through the PySpark job and a scratch build of the dbt mart and gets 20, 25, 8 and
+7 from both.
+
+**One real group: India, Fuels** (HS chapter 27; `test_indias_fuels_worked_by_hand_from_the_stored_lines_and_exports`).
+India's Schedule has 44 lines in the chapter. 40 are unbound, crude oil, natural gas and propane among them; 4 are
+bound at a rate.
+
+| Line | What | Bound | US goods, 2025 |
+|---|---|---|---|
+| 2701.12.00.01 | Coking coal, ash below 12% | 20% | $1,260,650,784.50 (half of 2701.12's $2,521,301,569) |
+| 2701.12.00.02 | Other bituminous coal | 55% | $1,260,650,784.50 (the other half) |
+| 2701.19.00.01 | Other coal: coking coal, ash below 12% | 25% | $0 |
+| 2704.00.00 | Coke and semi-coke | 25% | $19,129 |
+
+- Simple: (20 + 55 + 25 + 25) / 4 = **31.25%**.
+- Trade-weighted: (1,260,650,784.50 x 20 + 1,260,650,784.50 x 55 + 19,129 x 25) / 2,521,320,698 = **37.50%**. The 25%
+  coal line nobody bought from the US weighs nothing; the 55% line weighs as much as the 20% one, because the two
+  share one 6-digit code evenly.
+- WITS's MFN averages for India's fuels (2023): 4.57% simple, 1.56% on US goods. Overhangs: 31.25 - 4.57 = **26.68
+  points** simple and 37.50 - 1.56 = **35.94 points** trade-weighted.
+- But the group is partly bound, and the page says how much: of the $14.14 billion India bought from the US in the
+  group, $11.51 billion was on unbound lines and $0.11 billion under 2710.12, a code the Schedule does not print.
+  The 35.94 points are room on $2.52 billion of coal and coke; on the oil and gas India could charge anything.
+
+**Why the two averages can differ a lot.** Over all products, India's bound rates average 48.89% simple and 37.18%
+trade-weighted: the US sells India goods whose bindings are lower than the typical line. Korea goes the other way:
+16.30% simple, **30.03%** trade-weighted, because $1.86 billion of US maize (1005.90) meets bindings of 328% and 630%,
+and beef (0201.30, 0202.20) is bound at 40%. Those bindings are the out-of-quota rates; quantities inside Korea's
+tariff quotas pay less, which no average of bound rates shows.
+
+**When an overhang is left out.** The gap between the two averages is always shown. It counts as room only when:
+
+- the group has lines bound at a rate and WITS has an MFN average for it;
+- the gap is not negative. Bindings forbid an applied rate above the bound one line by line, so a negative gap means
+  the two averages were not taken alike: WITS counts duties per unit at ad valorem equivalents, over its own lines,
+  and weights the rate on US goods by the country's own imports by national line;
+- at most 1 line in 10 (for the simple average) or 1 dollar in 10 (for the trade-weighted one) is bound per unit,
+  because those lines are in WITS's average and not in the bound one.
+
+Germany over all products shows why the two are judged apart. 1,063 of the EU's 10,324 lines (10.3%) are bound per
+unit, mostly farm goods, so the simple gap (4.48 - 5.27 = -0.79) is no room. But only 0.5% of the dollars Germany
+spends on US goods is on those lines, so the trade-weighted gap stands: 2.29 - 2.03 = **0.26 points**. Japan has
+neither: its bound rates on what it buys from the US average 2.50%, below WITS's 4.53%, so the page says the
+averages are not taken alike.
+
+**How it is built.** `scripts/refresh.py bound_lines` reads the Schedules from the WTO's public Consolidated Tariff
+Schedules pages (ttd.wto.org; no account), 25 lines a page, keeping every page in `.cache/cts`, and fetches the US
+exports to the places not stored yet from UN Comtrade's public preview. The PySpark job
+`tariffatlas/spark/bound_rates.py` (the ninth task of the Databricks bundle) writes `data/wto/bound_groups.csv`. The
+dbt mart `bound_rates_by_group` computes the same columns in SQL, adds WITS's MFN averages, the gaps and the
+overhangs, and a dbt test holds it to the Spark file within 0.01 on all 578 rows. The country page has a table "By
+product group, from the bound rate of every tariff line"; the map's last measure is the trade-weighted overhang over
+all products; the Tableau workbook and the Power BI model divide summed rate x dollars by summed dollars, so the EU's
+27 members together are weighted by their dollars, never averaged.
 
 ### Answers already notified: rebalancing notices against US goods
 

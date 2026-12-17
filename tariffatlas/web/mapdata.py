@@ -12,6 +12,9 @@ METRICS = {
     "us_extra": {"label": "US country-wide chapter 99 duty on it (headline points)", "unit": " pts"},
     "overhang": {"label": "Room to raise tariffs under its WTO bindings: bound minus MFN simple average, all "
                           "products (points)", "unit": " pts"},
+    "overhang_us": {"label": "Room to raise tariffs on US goods under its WTO bindings: bound minus MFN, "
+                             "trade-weighted on what it buys from the US, from its bound rates by tariff line "
+                             "(points)", "unit": " pts"},
 }
 
 
@@ -35,6 +38,21 @@ def _overhang(store, iso3):
             "note": "bound %.2f%%, MFN %.2f%%" % (row["bound_simple"], row["mfn_simple"])}
 
 
+def _overhang_us(store, iso3):
+    """The trade-weighted overhang over all products of the mart bound_rates_by_group: the bound rates of every line
+    weighted by what the place buys from the US, minus WITS's MFN average on US goods."""
+    row = store.line_bindings.total(iso3)
+    if row is None:
+        return {"value": None, "why": store.line_bindings.missing(iso3, store.name(iso3))}
+    if row["overhang_weighted"] is None:
+        return {"value": None, "why": row["why_weighted"]}
+    return {"value": round(row["overhang_weighted"], 2), "period": "WTO Schedule of %s, US exports %s" % (
+                store.line_bindings.schedule_name(iso3), row["year"]),
+            "note": "bound %.2f%% trade-weighted, MFN %.2f%% on US goods (WITS %s); simple %.2f%% and %.2f%%" % (
+                row["bound_weighted"], row["mfn_weighted_us"], row["mfn_year"], row["bound_simple"],
+                row["mfn_simple"])}
+
+
 def _notified(store, iso3):
     """WITS's applied rate on US goods plus the points of the extra duty the partner's WTO notices list (the dbt mart
     partner_measures_on_us, all products), with the notices and their status in the note; the WITS rate alone, with
@@ -56,6 +74,10 @@ def _notified(store, iso3):
 def value(store, metric, iso3):
     if metric == "overhang":
         return _overhang(store, iso3)
+    if metric == "overhang_us":
+        if iso3 == US:
+            return {"value": None, "why": "this measure is about other countries"}
+        return _overhang_us(store, iso3)
     if metric == "mfn":
         return _table_value(store, iso3, WORLD, "mfn_weighted")
     if metric == "applied":
