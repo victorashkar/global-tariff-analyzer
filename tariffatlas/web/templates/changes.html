@@ -7,17 +7,17 @@
 <label>First date <input type="date" name="start" value="{{ start or '' }}"></label>
 <label>Second date <input type="date" name="end" value="{{ end or '' }}"></label><button>Compare</button></form>
 {% if error %}<p class="error" role="alert">{{ error }}{% if start %} The first and the last recorded dates are shown.{% endif %}</p>{% endif %}
-<table><thead><tr><th>Data</th><th>Recorded on</th><th>Compared here</th><th class="num">Changes</th></tr></thead><tbody>
-{% for p in parts %}<tr><td>{{ p.name }}</td><td>{{ p.dates|join(', ') or 'not yet' }}</td><td>{% if p.compared %}yes{% elif p.first %}no: the record starts on {{ p.first }}, after the first date, so there is nothing earlier to compare{% else %}no record{% endif %}</td><td class="num">{{ p.count }}</td></tr>{% endfor %}</tbody></table>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Data</th><th>Recorded on</th><th>Compared here</th><th class="num">Changes</th></tr></thead><tbody>
+{% for p in parts %}<tr><td>{{ p.name }}</td><td>{{ p.dates|join(', ') or 'not yet' }}</td><td>{% if p.compared %}yes{% elif p.first %}no: the record starts on {{ p.first }}, after the first date, so there is nothing earlier to compare{% else %}no record{% endif %}</td><td class="num">{{ p.count }}</td></tr>{% endfor %}</tbody></table></div>
 <p class="explain">The date of a change (its effective date here) is the refresh on which it was first seen: the date the schedule, the Federal Register documents or the WITS tables behind it were retrieved, as data/manifest.json records it. The legal date a duty starts is usually earlier or later, and is printed in the heading's own text and in the notice.</p>
 {% if start %}
 {% if total %}<p>{{ total }} change{{ 's' if total != 1 }}: {% for kind, n in kinds.items() %}{{ n }} {{ kind }}{{ ', ' if not loop.last }}{% endfor %}.{% if total > shown %} The first {{ shown }} are shown; the export has all of them.{% endif %}</p>
-<table><thead><tr><th>Part</th><th>Code</th><th>Change</th><th>Before</th><th>After</th><th>Seen on</th><th>Status and its source</th></tr></thead><tbody>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Part</th><th>Code</th><th>Change</th><th>Before</th><th>After</th><th>Seen on</th><th>Status and its source</th></tr></thead><tbody>
 {% for c in changes %}<tr><td>{{ c.part }}</td><td>{{ c.htsno }}</td><td>{{ c.change }}{% if c.change == 'rate text changed' %} ({{ c.field }}){% endif %}</td>
 <td>{{ c.before_value or '-' }}{% if c.before_points is not none and c.field == 'rate' %} ({{ c.before_points|fixed }} points){% endif %}</td>
 <td>{{ c.after_value or '-' }}{% if c.after_points is not none and c.field == 'rate' %} ({{ c.after_points|fixed }} points){% endif %}</td>
 <td>{{ c.effective_on }}</td>
-<td>{% if c.part == 'chapter 99' %}{{ c.status }}: {% if c.status_basis == 'tariff action' %}{% for number, title, url in links[c.documents] %}<a href="{{ url }}" rel="noopener">{{ number }}</a>{% if title %} {{ title }}{% endif %}{{ '; ' if not loop.last }}{% else %}no document{% endfor %}{% elif c.status_basis == 'heading text' %}the heading's own text{% else %}not matched to a document{% endif %}{% endif %}</td></tr>{% endfor %}</tbody></table>
+<td>{% if c.part == 'chapter 99' %}{{ c.status }}: {% if c.status_basis == 'tariff action' %}{% for number, title, url in links[c.documents] %}<a href="{{ url }}" rel="noopener">{{ number }}</a>{% if title %} {{ title }}{% endif %}{{ '; ' if not loop.last }}{% else %}no document{% endfor %}{% elif c.status_basis == 'heading text' %}the heading's own text{% else %}not matched to a document{% endif %}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 {% else %}<p>No recorded change between {{ start }} and {{ end }}.</p>{% endif %}
 <p><a href="/export/changes.csv?start={{ start }}&amp;end={{ end }}">Export (CSV)</a></p>
 {% endif %}

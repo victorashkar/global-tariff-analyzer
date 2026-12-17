@@ -3,12 +3,15 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Global Tariff Analyzer{% endblock %}</title>
+<meta name="color-scheme" content="light dark">
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header><a class="brand" href="/">Global Tariff Analyzer</a>
-<nav aria-label="Pages">
+<div class="header-tools"><button id="menu-button" class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><button id="theme-toggle" class="theme-toggle" type="button" hidden>Theme</button></div>
+<nav id="site-nav" aria-label="Pages">
 {% for href, label in [('/', 'Map'), ('/shipment', 'One shipment'), ('/shipments', 'Many shipments'), ('/origin', 'Origin content'), ('/ranking', 'Ranking'), ('/compare', 'Two countries'), ('/terms-of-trade', 'Optimal tariff'), ('/markets', 'US stocks'), ('/us-imports', 'US imports'), ('/changes', 'What changed'), ('/ask', 'Ask'), ('/news', 'News'), ('/sources', 'Sources and gaps'), ('/method', 'Method')] %}
 <a href="{{ href }}"{% if request.path == href %} aria-current="page"{% endif %}>{{ label }}</a>
 {% endfor %}

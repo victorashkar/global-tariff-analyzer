@@ -26,8 +26,9 @@ jobs:
         run: |
           node --check tariffatlas/web/static/map.js
           node --check tariffatlas/web/static/news.js
+          node --check tariffatlas/web/static/theme.js
       - name: The browser tests compile (they run in the browser-tests job)
-        run: python -m py_compile browser_tests/conftest.py browser_tests/test_map.py
+        run: python -m py_compile browser_tests/conftest.py browser_tests/test_map.py browser_tests/test_theme.py
       - name: Start the app and request its pages
         run: python scripts/smoke_test.py
       - name: dbt build and tests rebuild the committed history, the Power BI CSV files and the reconciliation exactly

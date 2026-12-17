@@ -3,7 +3,8 @@
     python scripts/screenshots.py
     python scripts/screenshots.py --chrome /path/to/chrome
 
-Each page in SHOTS is saved as docs/screenshots/<name>.png. Chrome is found in the usual places or given with
+Each page in SHOTS is saved in both themes, as docs/screenshots/<name>.png (light) and <name>_dark.png (dark): the
+system colour scheme is emulated, which the pages follow when no theme has been picked with the header button. Chrome is found in the usual places or given with
 --chrome. It is driven through its DevTools protocol over a pipe, so only the standard library is needed, and a shot
 can start at an element (the shipment's worksheet) instead of the top of the page. Nothing is fetched from the
 internet: the pages and the map's D3 are served by the local app.
@@ -24,12 +25,16 @@ from smoke_test import SHIPMENT, free_port, wait_until_up  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "screenshots"
 
+THEMES = ("light", "dark")
 # name, path, element the shot starts at (None: top of the page), width, height
-SHOTS = [
+PAGES = [
     ("map", "/", None, 1400, 1000),
     ("shipment", "/shipment?" + SHIPMENT, "#worksheet", 1400, 760),
     ("us_imports", "/us-imports?base=2024&latest=2025", None, 1400, 900),
 ]
+# every page once per theme: (file name, path, element, width, height, theme)
+SHOTS = [(name + ("" if theme == "light" else "_" + theme), path, selector, width, height, theme)
+         for name, path, selector, width, height in PAGES for theme in THEMES]
 MARGIN = 16      # pixels kept above the element a shot starts at
 SETTLE_MS = 1500  # time for the map's script to draw after the page has loaded
 
@@ -110,9 +115,10 @@ class Browser:
         return self.call("Runtime.evaluate", expression=expression, awaitPromise=True,
                          returnByValue=True)["result"].get("value")
 
-    def shoot(self, url, selector, width, height):
+    def shoot(self, url, selector, width, height, theme="light"):
         self.call("Emulation.setDeviceMetricsOverride", width=width, height=height, deviceScaleFactor=1,
                   mobile=False)
+        self.call("Emulation.setEmulatedMedia", features=[{"name": "prefers-color-scheme", "value": theme}])
         self.call("Page.navigate", url=url)
         self.wait_for("Page.loadEventFired")
         self.evaluate("new Promise(done => setTimeout(done, %d))" % SETTLE_MS)
@@ -150,9 +156,9 @@ def main():
             browser = Browser(chrome, profile)
             try:
                 browser.open_tab()
-                for name, path, selector, width, height in SHOTS:
+                for name, path, selector, width, height, theme in SHOTS:
                     target = OUT / ("%s.png" % name)
-                    target.write_bytes(browser.shoot(base + path, selector, width, height))
+                    target.write_bytes(browser.shoot(base + path, selector, width, height, theme))
                     print("saved", target.relative_to(ROOT))
             finally:
                 browser.close()

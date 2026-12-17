@@ -10,7 +10,11 @@ could not be fetched, the app says so and gives the reason.
 This is a personal learning project. It is analysis with stated assumptions, not a forecast, not legal advice and not
 investment advice. It contains no employer's work or data.
 
-![The map coloured by MFN rate](docs/screenshots/map.png)
+![The map coloured by MFN rate, light theme](docs/screenshots/map.png)
+![The same map in the dark theme](docs/screenshots/map_dark.png)
+
+The pages come in a light and a dark theme. They follow the computer's setting until the reader picks one with the
+button in the header, and the choice is kept for the next visit.
 
 ## Problem
 
@@ -194,6 +198,31 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
 Stubs, named as such in the app: newswires, company statements on tariffs, and the WTO API that needs a key. None is connected.
 
 ![A shipment's duty worksheet: value, each duty with its rule, fees and landed cost](docs/screenshots/shipment.png)
+![The same worksheet in the dark theme](docs/screenshots/shipment_dark.png)
+
+### The pages on any screen, light or dark
+
+The stylesheet (`tariffatlas/web/static/style.css`) is a small design system: colour, spacing, type sizes, corner
+radius, shadow and motion are CSS custom properties ("tokens"), each colour written once with its light and its dark
+value. Nothing else in the stylesheet or the templates writes a colour, and the map (`map.js`) and the SVG charts
+take theirs from the same tokens, so a figure reads the same way on both backgrounds. The list is in
+[docs/DESIGN.md](docs/DESIGN.md#design-tokens).
+
+- **Theme.** With no choice stored the page follows the system setting (`prefers-color-scheme`). The header button
+  stores "light" or "dark" in the browser (`localStorage`); `theme.js` is loaded before the stylesheet and puts the
+  stored choice on the page before it is first drawn, so the other theme never flashes.
+- **Contrast.** `tests/test_design_tokens.py` works out the WCAG contrast of every text colour on every background
+  in both themes (all at least 4.5:1; the lowest is 5.49:1, the link colour on the error box in the light theme) and
+  of every map colour against the map's sea (at least 3:1; the palest light step is 3.12:1). The old palest step was
+  1.12:1, so a country in the lowest band barely stood out from the sea.
+- **Narrow screens.** Every table scrolls inside its own box, with the header row and the first column kept in view,
+  so a 40-row duty stack can be read on a phone without the page sliding sideways. The wide result tables (the
+  shipment worksheet, the other origins, the orders and deposit rates, the list overlaps, the batch results) keep at
+  least 40rem and scroll rather than squeeze their text. Forms stack to one column under 640 pixels, and under 860
+  the links fold into a Menu button.
+- **Motion.** Hover and focus colours change over 120 ms, opened details and the menu fade in over 200 ms, and the
+  map fades while a new measure loads. Under `prefers-reduced-motion` every duration is 0s. The focus ring is a
+  3-pixel outline in an amber that keeps 3:1 against both backgrounds.
 
 ### Data
 
@@ -1361,6 +1390,7 @@ $3,415.7 billion. Imports from China fell 29.7%, from $438.9 billion to $308.4 b
 Canada fell 7.2%.
 
 ![The US imports page: each partner's share of US imports in 2024 and 2025](docs/screenshots/us_imports.png)
+![The US imports page in the dark theme](docs/screenshots/us_imports_dark.png)
 
 **Does the every-origin model point the same way?** The model puts each origin under its own country-wide US duty in
 force today and predicts the change in its sales to the US. Lined up against the recorded change for the 58 origins
@@ -1655,7 +1685,12 @@ test image from `browser_tests/Dockerfile` (Microsoft's Playwright image, pinned
 and waits until it is healthy, then clicks a country and follows its link to the country page, presses the map's
 keys (+, -, 0, M for the next measure, G for the globe, F for the flows), checks the widest line against
 `/api/flows` (Mexico) by hovering it and China's in the panel, hovers Western Sahara for the reason it has no line,
-and pinches with two fingers (twice the zoom, the point between the fingers staying under them). The test container
+and pinches with two fingers (twice the zoom, the point between the fingers staying under them). `browser_tests/test_theme.py`
+clicks the theme button and checks that the choice survives a reload and is on the page before its first paint,
+that with nothing stored the background follows the emulated system setting (and changes with it), that each page
+renders in both themes, that at 390 pixels wide the shipment table scrolls inside its box while the page does not
+(the first column staying put), that forms stack and the menu opens and closes, and that reduced motion sets every
+transition to 0s. The test container
 is only on the compose network `tests`, which is internal: it reaches the app as `http://atlas:5000` and nothing
 else, and one test checks that it cannot open a connection to the internet. (Not `http://app:5000`: Chromium sends
 any host named `app` to HTTPS, since `.app` is a top-level domain on the HSTS preload list.) CI builds both images
@@ -1664,7 +1699,7 @@ playwright install chromium`), `APP_URL=http://127.0.0.1:5000 python -m pytest b
 running app.
 
 Screenshots: `.venv/bin/python scripts/screenshots.py` starts the app, opens the pages in headless Chrome and saves the
-images in `docs/screenshots` (pass `--chrome PATH` if Chrome is not found).
+images in `docs/screenshots`, each in the light and the dark theme (pass `--chrome PATH` if Chrome is not found).
 
 ## Limitations
 

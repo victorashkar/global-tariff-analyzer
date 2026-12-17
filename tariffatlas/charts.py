@@ -5,7 +5,15 @@ with the same numbers next to it on the page.
 """
 from html import escape
 
-BLUE, ORANGE, INK, MUTED, GRID = "#2a6fbb", "#c2571a", "#1d2733", "#5b6673", "#dfe4ea"
+BLUE, ORANGE, INK, MUTED, GRID, WHITE = "#2a6fbb", "#c2571a", "#1d2733", "#5b6673", "#dfe4ea", "#fff"
+# On the web pages the stylesheet paints each mark from its theme's token by these class names (f- fill, s- stroke),
+# so the charts follow the light and the dark theme; the fill and stroke attributes stay for the SVG on its own.
+TOKEN = {BLUE: "series-1", ORANGE: "series-2", INK: "ink", MUTED: "muted", GRID: "grid", WHITE: "surface"}
+
+
+def paint(kind, color):
+    """The class attribute that ties a fill ("f") or stroke ("s") colour to its token."""
+    return ' class="%s-%s"' % (kind, TOKEN[color])
 LABEL = 225      # wide enough for the longest industry name
 WIDTH = 720
 RIGHT = 70
@@ -42,8 +50,8 @@ def ticks(low, high):
 
 
 def _text(x, y, text, anchor="start", size=12, fill=INK, weight="normal"):
-    return ('<text x="%.1f" y="%.1f" text-anchor="%s" font-size="%d" fill="%s" font-weight="%s">%s</text>'
-            % (x, y, anchor, size, fill, weight, escape(str(text))))
+    return ('<text x="%.1f" y="%.1f" text-anchor="%s" font-size="%d" fill="%s"%s font-weight="%s">%s</text>'
+            % (x, y, anchor, size, fill, paint("f", fill), weight, escape(str(text))))
 
 
 def _frame(title, height, body):
@@ -60,7 +68,8 @@ def _scale(low, high):
 def _grid(x, low, high, top, bottom, unit):
     out = []
     for t in ticks(low, high):
-        out.append('<line x1="%.1f" x2="%.1f" y1="%d" y2="%d" stroke="%s"/>' % (x(t), x(t), top, bottom, GRID))
+        out.append('<line x1="%.1f" x2="%.1f" y1="%d" y2="%d" stroke="%s"%s/>'
+                   % (x(t), x(t), top, bottom, GRID, paint("s", GRID)))
         out.append(_text(x(t), bottom + 15, "%g%s" % (t, unit), "middle", 11, MUTED))
     return out
 
@@ -68,7 +77,7 @@ def _grid(x, low, high, top, bottom, unit):
 def legend(entries, y=14):
     out, x = [], LABEL
     for color, label in entries:
-        out.append('<rect x="%d" y="%d" width="11" height="11" rx="2" fill="%s"/>' % (x, y - 10, color))
+        out.append('<rect x="%d" y="%d" width="11" height="11" rx="2" fill="%s"%s/>' % (x, y - 10, color, paint("f", color)))
         out.append(_text(x + 16, y, label, size=12))
         x += 26 + 7 * len(label)
     return out
@@ -84,8 +93,9 @@ def bars(title, rows, label):
     for i, (name, value) in enumerate(rows):
         y = top + i * row_height
         body.append(_text(LABEL - 8, y + 16, name, "end"))
-        body.append('<rect x="%d" y="%d" width="%.1f" height="16" rx="3" fill="%s"><title>%s: %s</title></rect>'
-                    % (LABEL, y + 3, max(x(value) - LABEL, 1), BLUE, escape(name), escape(label(value))))
+        body.append('<rect x="%d" y="%d" width="%.1f" height="16" rx="3" fill="%s"%s><title>%s: %s</title></rect>'
+                    % (LABEL, y + 3, max(x(value) - LABEL, 1), BLUE, paint("f", BLUE), escape(name),
+                       escape(label(value))))
         body.append(_text(x(value) + 4, y + 16, label(value), size=11, fill=MUTED))
     return _frame(title, top + row_height * len(rows) + 6, body)
 
@@ -107,8 +117,8 @@ def paired_bars(title, rows, names, unit="%"):
             if value is None:
                 body.append(_text(LABEL + 4, bar_y + 10, "no data", size=10, fill=MUTED))
                 continue
-            body.append('<rect x="%d" y="%d" width="%.1f" height="12" rx="3" fill="%s"><title>%s, %s: %.2f%s</title>'
-                        '</rect>' % (LABEL, bar_y, max(x(value) - LABEL, 1), color, escape(label),
+            body.append('<rect x="%d" y="%d" width="%.1f" height="12" rx="3" fill="%s"%s><title>%s, %s: %.2f%s</title>'
+                        '</rect>' % (LABEL, bar_y, max(x(value) - LABEL, 1), color, paint("f", color), escape(label),
                                      escape(names[j]), value, unit))
             body.append(_text(x(value) + 4, bar_y + 10, "%.1f" % value, size=10, fill=MUTED))
     return _frame(title, bottom + 22, body)
@@ -126,14 +136,15 @@ def intervals(title, rows, unit=""):
     x, top, row_height = _scale(low, high), 8, 28
     bottom = top + row_height * len(rows)
     body = _grid(x, low, high, top, bottom, unit)
-    body.append('<line x1="%.1f" x2="%.1f" y1="%d" y2="%d" stroke="%s" stroke-width="1.5"/>'
-                % (x(0), x(0), top, bottom, MUTED))
+    body.append('<line x1="%.1f" x2="%.1f" y1="%d" y2="%d" stroke="%s"%s stroke-width="1.5"/>'
+                % (x(0), x(0), top, bottom, MUTED, paint("s", MUTED)))
     for i, (label, a, middle, b) in enumerate(rows):
         y = top + i * row_height + row_height / 2
         tip = "%s: %.2f (%.2f to %.2f)%s" % (label, round(middle, 2) + 0.0, a, b, unit)
         body.append(_text(LABEL - 8, y + 4, label, "end"))
-        body.append('<g><title>%s</title><line x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f" stroke="%s" '
-                    'stroke-width="2"/><circle cx="%.1f" cy="%.1f" r="5" fill="%s" stroke="#fff" stroke-width="2"/></g>'
-                    % (escape(tip), x(a), x(b), y, y, BLUE, x(middle), y, BLUE))
+        body.append('<g><title>%s</title><line x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f" stroke="%s"%s '
+                    'stroke-width="2"/><circle cx="%.1f" cy="%.1f" r="5" fill="%s" stroke="%s" class="f-series-1 '
+                    's-surface" stroke-width="2"/></g>'
+                    % (escape(tip), x(a), x(b), y, y, BLUE, paint("s", BLUE), x(middle), y, BLUE, WHITE))
         body.append(_text(WIDTH - RIGHT + 8, y + 4, "%.2f" % (round(middle, 2) + 0.0), size=11, fill=MUTED))
     return _frame(title, bottom + 22, body)
