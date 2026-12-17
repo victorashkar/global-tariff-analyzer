@@ -6,16 +6,20 @@
 2. `exports`: US exports by 6-digit HS code in EXPORT_YEAR to every place a notice with a product list taxes
    (UN Comtrade, flow X, FOB), data/wto/us_exports_hs6.csv: the weights the dbt mart partner_measures_on_us shares
    and averages by.
+3. `cn_lines` (`scripts/refresh.py eurostat_cn8` and the Airflow task of the same name): each EU member's imports
+   from the US in EXPORT_YEAR by 8-digit CN line (Eurostat's Comext, sources/eurostat.py),
+   data/eurostat/imports_from_us_cn8.csv: how each 6-digit code's trade divides between the lines the EU lists and
+   the lines it does not, so that the mart counts only the listed lines' part of a code instead of all of it.
 
-A notice that cannot be read keeps its stored record; a run that reads none, or a partner whose exports cannot be
-fetched, stops before anything is written over.
+A notice that cannot be read keeps its stored record; a run that reads none, or a partner whose exports or CN lines
+cannot be fetched, stops before anything is written over.
 """
 import csv
 import json
 from pathlib import Path
 
 from . import trade_refresh
-from .sources import comtrade, http, wto
+from .sources import comtrade, eurostat, http, wto
 
 FOLDER = ("wto",)
 NOTICES = "notices.jsonl"
@@ -24,6 +28,8 @@ LINES = "notice_lines.csv"
 EXPORTS = "us_exports_hs6.csv"
 LINE_FIELDS = ["symbol", "member", "annex", "code", "line", "hs6", "extra_rate"]
 EXPORT_FIELDS = ["partner", "year", "hs6", "value_usd"]
+CN_FOLDER = ("eurostat",)
+CN_LINES = "imports_from_us_cn8.csv"
 # US exports of the latest full year Comtrade holds when the notices were read (2025): the trade a list reaches now.
 EXPORT_YEAR = 2025
 
@@ -114,3 +120,20 @@ def exports(data, records, year=EXPORT_YEAR, cache=None, pause=trade_refresh.PAU
                                                        year))
     _write_csv(folder(data) / EXPORTS, rows, EXPORT_FIELDS)
     return rows
+
+
+def cn_lines(data, year=EXPORT_YEAR, members=wto.EU, fetch=eurostat.fetch, log=print):
+    """Each member's imports from the US in `year` by 8-digit CN line, written to data/eurostat/imports_from_us_cn8.csv
+    once every member has been read (a member that cannot be read stops the step and the stored file is kept);
+    (rows, {member: confidential euros})."""
+    rows, confidential = [], {}
+    for iso3 in members:
+        lines, hidden = fetch(iso3, year)
+        rows += lines
+        confidential[iso3] = round(hidden)
+        log("  %s: %d CN lines, EUR %.0f, EUR %.0f confidential" % (iso3, len(lines),
+                                                                     sum(r["value_eur"] for r in lines), hidden))
+    out = Path(data).joinpath(*CN_FOLDER)
+    out.mkdir(parents=True, exist_ok=True)
+    _write_csv(out / CN_LINES, rows, eurostat.FIELDS)
+    return rows, confidential
