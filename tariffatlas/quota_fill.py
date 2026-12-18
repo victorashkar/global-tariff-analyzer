@@ -15,7 +15,14 @@ year's cars, applied to every car alike) cannot see.
 `fill` works it out on months, as Census counts them. Within a month the order of the cars is not known, so the
 month's cars within the quota are valued at the month's own value per car. The dbt mart quota_fill_monthly does the
 same in SQL; tests/test_quota_fill.py holds the two together and works an example by hand.
+
+The limits run from January 1, 2026, so the year filled is 2026. `year_months` takes each month Census has published
+from 2026's own counts (marked actual) and each month not yet published from the same month of 2025 (marked
+stand-in), as the mart does; `quarters` sums the fill by quarter with the month the quarter's limit was reached.
 """
+import calendar
+import datetime
+
 
 QUARTER_LIMIT = 25000
 ANNUAL_LIMIT = 100000
@@ -68,3 +75,47 @@ def yearly_share(vehicles, annual_limit=ANNUAL_LIMIT):
     """The share within the quota if the year's limit were spread over the year's cars alike (the method the fill
     replaces): annual_limit / vehicles, at most 1."""
     return min(1.0, annual_limit / vehicles) if vehicles else 0.0
+
+
+ACTUAL, STAND_IN = "actual", "stand-in"
+
+
+def year_months(actual, published, stand_in):
+    """[(month, vehicles, value_usd, basis)] of the quota's year: `actual` [(month, vehicles, value_usd)] of the year
+    itself, `published` the months Census has published of it (a published month with no cars is 0 cars, still
+    actual), `stand_in` [(month, vehicles, value_usd)] of the year before, taken only for a month not published."""
+    own = {m: (v, usd) for m, v, usd in actual}
+    out = [(m,) + own.get(m, (0, 0)) + (ACTUAL,) for m in sorted(published)]
+    out += [(m, v, usd, STAND_IN) for m, v, usd in stand_in if m not in published]
+    return sorted(out)
+
+
+def fill_marked(months, quarter_limit=QUARTER_LIMIT, annual_limit=ANNUAL_LIMIT):
+    """`fill` of year_months' rows, each row with its basis."""
+    basis = {m: b for m, _, _, b in months}
+    return [dict(r, basis=basis[r["month"]]) for r in fill([(m, v, usd) for m, v, usd, _ in months],
+                                                           quarter_limit, annual_limit)]
+
+
+def actual_through(year, published):
+    """The last day of the latest month published: the date the actual figures run to."""
+    last = max(published)
+    return datetime.date(year, last, calendar.monthrange(year, last)[1])
+
+
+def quarters(rows):
+    """[{quarter, basis, vehicles, room, within, beyond, used, reached}] of rows of `fill` (with basis, from
+    fill_marked): basis 'actual' when every month of the quarter is, 'stand-in' when none is, else 'part actual';
+    used the cars within over the room, in percent; reached the first month with cars beyond, else None."""
+    out = []
+    for q in sorted({r["quarter"] for r in rows}):
+        months = [r for r in rows if r["quarter"] == q]
+        kinds = {r.get("basis", ACTUAL) for r in months}
+        room = months[0]["room"]
+        within = months[0]["quarter_within"]
+        out.append({"quarter": q, "basis": kinds.pop() if len(kinds) == 1 else "part actual",
+                    "vehicles": sum(r["vehicles"] for r in months), "room": room, "within": within,
+                    "beyond": sum(r["beyond"] for r in months), "used": within / room * 100 if room else None,
+                    "reached": next((r["month"] for r in sorted(months, key=lambda r: r["month"]) if r["beyond"] > 0),
+                                    None)})
+    return out

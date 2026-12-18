@@ -897,7 +897,9 @@ class QuotaRules:
         self.rows = [dict(r, quarter=int(r["quarter"]), within_vehicles=int(r["within_vehicles"]),
                           beyond_vehicles=int(r["beyond_vehicles"]), census_usd=float(r["census_usd"]),
                           within_usd=float(r["within_usd"]), beyond_usd=float(r["beyond_usd"]),
-                          quota_points=float(r["quota_points"]), list_points=float(r["list_points"]))
+                          quota_points=float(r["quota_points"]), list_points=float(r["list_points"]),
+                          vehicles=int(r["vehicles"]), room=int(r["room"]), annual_limit=int(r["annual_limit"]),
+                          actual_through=day(r["actual_through"]))
                      for r in months]
 
     @staticmethod
@@ -919,6 +921,28 @@ class QuotaRules:
     def duty(view):
         """'Quota duty (USD)': each month's dollars within at the quota's points and beyond at the list's."""
         return sum(r["within_usd"] * r["quota_points"] / 100 + r["beyond_usd"] * r["list_points"] / 100 for r in view)
+
+    @staticmethod
+    def figures_to(view):
+        """'Quota figures run to': MAX of actual_through."""
+        return max(r["actual_through"] for r in view) if view else None
+
+    @staticmethod
+    def year_used(view):
+        """'Quota year used (%)': SUM of cars within over MAX of the year's limit, times 100."""
+        return sum(r["within_vehicles"] for r in view) / max(r["annual_limit"] for r in view) * 100 if view else None
+
+    @staticmethod
+    def room_used(view):
+        """'Quota room used (%)': with one quarter in view, its cars within over its room, times 100; BLANK else."""
+        if len({r["quarter"] for r in view}) != 1:
+            return None
+        return sum(r["within_vehicles"] for r in view) / max(r["room"] for r in view) * 100
+
+    @staticmethod
+    def actual_cars(view):
+        """'Quota cars, actual months': SUM of vehicles where basis is actual."""
+        return sum(r["vehicles"] for r in view if r["basis"] == "actual")
 
 
 class BoundRules:
@@ -1022,6 +1046,8 @@ MEASURES = {
     "Rate on US goods with the notified duty (%)": PartnerRules.with_notified,
     "Quota cars within": QuotaRules.within, "Quota cars beyond": QuotaRules.beyond,
     "Quota share within (%)": QuotaRules.share, "Quota duty (USD)": QuotaRules.duty,
+    "Quota figures run to": QuotaRules.figures_to, "Quota year used (%)": QuotaRules.year_used,
+    "Quota room used (%)": QuotaRules.room_used, "Quota cars, actual months": QuotaRules.actual_cars,
     "Bound rates date": BoundRules.date, "Bound, trade-weighted (%)": BoundRules.bound_weighted,
     "MFN on US goods, weighted (%)": BoundRules.mfn_us, "Overhang, trade-weighted (points)": BoundRules.overhang_weighted,
     "Bound, simple (%)": BoundRules.bound_simple, "Unbound lines": BoundRules.unbound,
@@ -1806,16 +1832,16 @@ def test_the_uk_drones_split_into_certified_and_uncertified_points_by_hand(rules
 def test_the_uk_cars_within_and_beyond_the_quota_follow_the_app(rules, store):
     """The UK's passenger vehicles and light trucks, 9903.94.01 (+ 25), with the quota of 9903.94.31 (+ 7.5 within
     100,000 vehicles a year and 25,000 a quarter, note 33(i), filled month by month): of $6,574,280,137.00 listed,
-    $5,373,865,009.86 within the quota. 'Listed duty, certified (points)' over the $11,314,039,162.00 the UK sold in
-    transport equipment:
+    $6,573,183,504.00 within the quota (2026's fill: every car within). 'Listed duty, certified (points)' over the
+    $11,314,039,162.00 the UK sold in transport equipment:
 
-        (5,373,865,009.86 x 7.5 + (6,574,280,137.00 - 5,373,865,009.86) x 25) / 11,314,039,162.00 = 6.21 points
+        (6,573,183,504.00 x 7.5 + (6,574,280,137.00 - 6,573,183,504.00) x 25) / 11,314,039,162.00 = 4.36 points
 
-    which is the app's list duty on the group to 0.01 points; the yearly share gave 5.43, and 25 on all of it would
+    which is the app's list duty on the group to 0.01 points; 2025's months alone gave 6.21, and 25 on all of it would
     be 14.53."""
     view = rules.view(rules.coverage, partner={"GBR"}, product_group={"Transportation"}, heading={"9903.94.01"})
-    want = (5373865009.86 * 7.5 + (6574280137.00 - 5373865009.86) * 25) / 11314039162.00
-    assert rules.listed_duty(view) == pytest.approx(want, abs=1e-9) and round(want, 2) == 6.21
+    want = (6573183504.00 * 7.5 + (6574280137.00 - 6573183504.00) * 25) / 11314039162.00
+    assert rules.listed_duty(view) == pytest.approx(want, abs=1e-9) and round(want, 2) == 4.36
     assert round(6574280137.00 * 25 / 11314039162.00, 2) == 14.53
     assert rules.listed_uncertified(view) == 0.0
     part = analysis.list_part(store, "GBR", "9903.94.01")
@@ -1968,20 +1994,46 @@ def test_the_quota_measures_sum_the_months_and_divide_the_sums_in_dax(model):
     assert model.relationships["quota_fill_partner"]["toColumn"] == "tableau_countries.country_iso3"
 
 
+def test_the_new_quota_measures_mark_the_months_and_the_date_in_dax(model):
+    measures = model.tables["tableau_quota_fill"].measures
+    assert measures["Quota figures run to"]["expression"] == "MAX ( tableau_quota_fill[actual_through] )"
+    used = measures["Quota year used (%)"]["expression"]
+    assert "DIVIDE ( SUM ( tableau_quota_fill[within_vehicles] ), MAX ( tableau_quota_fill[annual_limit] ) ) * 100" in used
+    room = measures["Quota room used (%)"]["expression"]
+    assert "HASONEVALUE ( tableau_quota_fill[quarter] )" in room
+    assert "DIVIDE ( SUM ( tableau_quota_fill[within_vehicles] ), MAX ( tableau_quota_fill[room] ) ) * 100" in room
+    assert 'tableau_quota_fill[basis] = "actual"' in measures["Quota cars, actual months"]["expression"]
+    columns = model.tables["tableau_quota_fill"].columns
+    assert {"basis", "source_year", "actual_through", "annual_limit"} <= set(columns)
+
+
 def test_the_quota_measures_by_quarter_and_year_follow_the_mart_and_the_country_page(store):
-    """Over the year the measures give the share the country page charges at 7.5 points: 89,976 cars within and
-    21,747 beyond, $5,895,694,684.12 of $7,211,473,115 within, 81.75%. By quarter: the first 25,000 within of
-    46,747 cars, (766,176,251 + 756,022,624.12) / (766,176,251 + 912,551,097 + 1,159,249,958) = 53.64% of its dollars
-    (25,000 / 46,747 = 53.48% of its cars: March's cars, all beyond, were the dearer); the other three all within.
-    The duty: 5,895,694,684.12 x 7.5% + 1,315,778,430.88 x 25% = 442,177,101.31 + 328,944,607.72 = $771,121,709.03."""
+    """2026, the quota's own year: January to October Census's own counts (79,181 cars), November and December 2025's
+    standing in (4,880 and 10,061). Every quarter stays within its room, so over the year the measures give 94,122
+    cars within, none beyond and 100.00% of the dollars within, the share the country page charges at 7.5 points; the
+    duty is $6,895,152,709 x 7.5% = $517,136,453.175. 'Quota year used (%)' 94,122 / 100,000 = 94.12 (79.18 on the
+    actual months alone); 'Quota room used (%)' by quarter 22,115 / 25,000 = 88.46, 23,411 / 25,000 = 93.64,
+    23,962 / 27,885 = 85.93 and 24,634 / 26,589 = 92.65; the figures run to 2026-10-31. Each is the country page's
+    figure (store.quota_year) within 0.01 points."""
     quota = QuotaRules(read_csv(EXPORTS / "tableau_quota_fill.csv"))
     year = quota.rows
-    assert (quota.within(year), quota.beyond(year)) == (89976, 21747)
-    assert round(quota.share(year), 2) == 81.75
-    assert round(quota.duty(year), 2) == round(5895694684.12 * 0.075 + 1315778430.88 * 0.25, 2) == 771121709.03
+    assert (quota.within(year), quota.beyond(year), quota.actual_cars(year)) == (94122, 0, 79181)
+    assert round(quota.share(year), 2) == 100.0
+    assert quota.duty(year) == pytest.approx(6895152709 * 0.075, abs=0.01) == 517136453.175
+    assert quota.figures_to(year) == datetime.date(2026, 10, 31)
+    assert quota.room_used(year) is None
+    actual = [r for r in year if r["basis"] == "actual"]
+    assert round(quota.year_used(year), 2) == 94.12 and round(quota.year_used(actual), 2) == 79.18
     by_quarter = {q: [r for r in year if r["quarter"] == q] for q in (1, 2, 3, 4)}
-    assert [quota.within(v) for v in by_quarter.values()] == [25000, 24515, 22570, 17891]
-    assert round(quota.share(by_quarter[1]), 2) == 53.64 and round(25000 / 46747 * 100, 2) == 53.48 and quota.share(by_quarter[2]) == 100.0
+    assert [round(quota.room_used(v), 2) for v in by_quarter.values()] == [88.46, 93.64, 85.93, 92.65]
+    # The country page's figures: the same within 0.01 points, quarter by quarter and over the year.
+    page = store.quota_year("GBR", "9903.94.31")
+    assert page["actual_through"] == quota.figures_to(year) and page["actual_vehicles"] == quota.actual_cars(year)
+    assert abs(page["year_used"] - quota.year_used(year)) < 0.01
+    assert abs(page["within_share"] - quota.share(year)) < 0.01
+    for q in page["quarters"]:
+        assert abs(q["used"] - quota.room_used(by_quarter[q["quarter"]])) < 0.01, q["quarter"]
+    assert [q["basis"] for q in page["quarters"]] == ["actual", "actual", "actual", "part actual"]
     # The country page's list part takes the same share: within over listed dollars on the quota's codes.
     row = analysis.list_part(store, "GBR", "9903.94.01")["groups"]["Transportation"]
     assert row["within_quota_usd"] / row["quota_usd"] == pytest.approx(quota.share(year) / 100, abs=1e-8)

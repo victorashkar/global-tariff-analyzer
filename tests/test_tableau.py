@@ -597,16 +597,43 @@ def test_the_partner_measures_fact_is_the_mart_with_the_notice_as_a_dimension(bu
 
 # The eighth fact: the UK's car quota filled month by month.
 
-def test_the_quota_fact_reads_back_as_the_mart_with_the_first_quarter_full(built):
-    """The fact holds the 12 months of 2025 as data/powerbi/tableau_quota_fill.csv does: 89,976 cars within the quota
-    and 21,747 beyond, all of the beyond in the first quarter (February's last 2,846 and March's 18,901)."""
+def test_the_quota_fact_reads_back_as_the_mart_with_each_month_marked(built):
+    """The fact holds the 12 months of 2026 as data/powerbi/tableau_quota_fill.csv does: January to October marked
+    actual (Census's 2026 counts), November and December stand-in (2025's), the figures running to 2026-10-31; 94,122
+    cars within the quota and none beyond, and quarter 4's room 25,000 plus quarter 2's 1,589 unused."""
     facts = built["tables"]["quota_fill"]
     exported = read_csv(DATA / "powerbi" / "tableau_quota_fill.csv")
     assert len(facts) == len(exported) == 12
     assert [f["within_vehicles"] for f in facts] == [int(r["within_vehicles"]) for r in exported]
-    assert sum(f["within_vehicles"] for f in facts) == 89976 and sum(f["beyond_vehicles"] for f in facts) == 21747
-    assert [f["beyond_vehicles"] for f in facts if f["beyond_vehicles"]] == [2846, 18901]
-    assert facts[0]["month"] == datetime.date(2025, 1, 1) and facts[9]["room"] == 25485
+    assert [f["basis"] for f in facts] == ["actual"] * 10 + ["stand-in"] * 2
+    assert [f["source_year"] for f in facts][9:] == [2026, 2025, 2025]
+    assert {f["actual_through"] for f in facts} == {datetime.date(2026, 10, 31)}
+    assert sum(f["within_vehicles"] for f in facts) == 94122 and sum(f["beyond_vehicles"] for f in facts) == 0
+    assert facts[0]["month"] == datetime.date(2026, 1, 1) and facts[9]["room"] == 26589
+
+
+def tableau_quota(sheet_rows):
+    """The workbook's quota formulas over rows of the fact, in Python: the share of dollars within
+    (SUM([within_usd]) / SUM([census_usd]) * 100), the share of the year's limit used
+    (SUM([within_vehicles]) / MAX([annual_limit]) * 100) and the date the figures run to (MAX([actual_through]))."""
+    return (sum(r["within_usd"] for r in sheet_rows) / sum(r["census_usd"] for r in sheet_rows) * 100,
+            sum(r["within_vehicles"] for r in sheet_rows) / max(r["annual_limit"] for r in sheet_rows) * 100,
+            max(r["actual_through"] for r in sheet_rows))
+
+
+def test_the_quota_formulas_follow_the_country_page_within_a_hundredth_of_a_point(built):
+    """Over the year the workbook's formulas on the extract give 100.00% of the dollars within and 94.12% of the
+    year's limit used, the figures running to 2026-10-31; over the ten actual months 79.18% of the limit. Each is the
+    country page's figure (store.quota_year) within 0.01 points."""
+    from tariffatlas.store import default_store
+    facts = built["tables"]["quota_fill"]
+    share, used, through = tableau_quota(facts)
+    page = default_store().quota_year("GBR", "9903.94.31")
+    assert abs(share - page["within_share"]) < 0.01 and round(share, 2) == 100.0
+    assert abs(used - page["year_used"]) < 0.01 and round(used, 2) == 94.12
+    assert through == page["actual_through"] == datetime.date(2026, 10, 31)
+    actual = [f for f in facts if f["basis"] == "actual"]
+    assert round(tableau_quota(actual)[1], 2) == round(page["actual_vehicles"] / page["annual_limit"] * 100, 2) == 79.18
 
 
 def test_the_quota_sheet_draws_the_cars_within_by_month_and_divides_summed_dollars():
@@ -614,8 +641,15 @@ def test_the_quota_sheet_draws_the_cars_within_by_month_and_divides_summed_dolla
                  if s.get("name") == "UK cars within and beyond the quota by month")
     assert sheet.find("table/cols").text == "[federated.quota_fill].[none:month:qk]"
     assert sheet.find("table/rows").text == "[federated.quota_fill].[sum:within_vehicles:qk]"
+    assert sheet.find(".//encodings/color").get("column") == "[federated.quota_fill].[none:basis:nk]"
     formula = sheet.find(".//column[@name='[Calculation_share_within]']/calculation").get("formula")
     assert formula == "SUM([within_usd]) / SUM([census_usd]) * 100"
+    source = next(d for d in ElementTree.parse(str(WORKBOOK)).getroot().findall("datasources/datasource")
+                  if d.get("name") == "federated.quota_fill")
+    formulas = {c.get("name"): c.find("calculation").get("formula") for c in source.findall("column")
+                if c.find("calculation") is not None}
+    assert formulas["[Calculation_year_used]"] == "SUM([within_vehicles]) / MAX([annual_limit]) * 100"
+    assert formulas["[Calculation_figures_to]"] == "MAX([actual_through])"
 
 
 # The ninth fact: bound rates by product group from the bound rate of every tariff line.

@@ -534,12 +534,14 @@ models:
     description: >
       A tariff-rate quota filled month by month in order of entry (note 33(i): the UK's cars under 9903.94.31, at most
       25,000 a quarter, the first quarter's unused quantity carried to the third and the second's to the fourth, and
-      100,000 a year), from Census's monthly imports of the quota's lines (stg_census_quota_monthly): per month the
-      cars and dollars, the quarter's room and its cars within, the cars of the quarter's earlier months, and this
-      month's cars and dollars within and beyond, at the quota's points and the list's. int_list_quotas takes the
-      year's share of dollars within from it, which the country page charges at 7.5 points. The test
-      quota_fill_within_the_limits holds every quarter to 25,000 plus what is carried into it and every year to
-      100,000.
+      100,000 a year), filled for 2026, the quota's own year: each month Census has published from 2026's own
+      imports of the quota's lines (stg_census_quota_year, basis 'actual'), each month not yet published from the
+      same month of 2025 (stg_census_quota_monthly, basis 'stand-in', source_year 2025), with actual_through the last
+      day of the latest month published. Per month the cars and dollars, the quarter's room and its cars within, the
+      cars of the quarter's earlier months, and this month's cars and dollars within and beyond, at the quota's points
+      and the list's. int_list_quotas takes the year's share of dollars within from it, which the country page charges
+      at 7.5 points. The test quota_fill_within_the_limits holds every quarter to 25,000 plus what is carried into it
+      and every year to 100,000.
     data_tests:
       - unique_together: {arguments: {columns: [quota_heading, partner, year, month]}}
     columns:
@@ -560,6 +562,12 @@ models:
       - name: lines_not_counted
         data_tests:
           - within_range: {arguments: {low: 0, high: 0}}
+      - name: basis
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['actual', 'stand-in']}}
+      - name: actual_through
+        data_tests: [not_null]
   - name: freight_by_code
     description: >
       Each partner's FOB / CIF for every 6-digit code in its trade by code (stg_code_trade, latest year): the code's

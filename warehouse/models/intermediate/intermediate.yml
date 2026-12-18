@@ -236,9 +236,10 @@ models:
   - name: int_list_quotas
     description: >
       Each tariff-rate quota of a list with the share of the partner's goods of it that fits within it: the dollars
-      within the quota over the year's dollars when Census's 2025 months fill it in order of entry, 25,000 a quarter
-      and 100,000 a year (the mart quota_fill_monthly), with the share the yearly limit alone would give
-      (yearly_share, 100,000 of the UK's 111,723 cars) beside it.
+      within the quota over the year's dollars when 2026's months fill it in order of entry, 25,000 a quarter and
+      100,000 a year, each month Census has not published yet standing in with 2025's (the mart quota_fill_monthly),
+      with the share the yearly limit alone would give (yearly_share) beside it, the months actual and the date the
+      actual figures run to (actual_through).
     columns:
       - name: quota_heading
         data_tests: [unique, not_null]
