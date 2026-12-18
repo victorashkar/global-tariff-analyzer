@@ -11,8 +11,7 @@ its tests and its part of HOW_IT_WORKS.md.
   per Schedule; each new Schedule also needs its HS edition, which the CTS page gives.
 - Partner measures against the US, what is left: the measures as enacted, not only as notified: the EU's
   implementing regulations and the UK's, India's and Japan's own lists once they publish them, with the date each
-  applies from. The EU's split of a code between its CN lines is each member's own imports at its border; US exports
-  by 8-digit Schedule B number (Census) would split it from the US side instead.
+  applies from.
 
 ## 2. Shipments
 - The rates of the 20 orders still not read (`data/adcvd/rate_gaps.csv`): the 9 whose notices predate the Federal
@@ -103,6 +102,16 @@ the Terraform job, sums the printed lines by code and product group, and Snowfla
 9001.10 (optical fibres) is 1.22% listed by Suppl.2, not all of it, and Germany's notified points go from 1.74 to 1.71
 (3.74% on the map, not 3.77%); Romania's fall most, from 2.05 to 1.65, and G/L/1574 reaches 35.27% of US exports to
 the EU, not 37.77%.
+
+The EU's listed share from the US side too (17 December 2026): `scripts/refresh.py census_exports_sb8` and the
+Airflow task of the same name read US exports of 2025 to each EU member by 8-digit Schedule B line from Census's
+December export file (60,974 lines, `data/census/exports_sb8.csv`, with 50,346 6-digit totals a dbt test holds them to
+the dollar); the seed `schedule_b_cn_lines` ties the Schedule B lines of the 89 partly listed codes to CN lines (557
+rows, with a reason wherever the digits differ); the mart `partner_measures_on_us` gains `covered_share_us` (basis
+`Schedule B lines, US side`) and `share_gap`, and the country page shows both. Over the 27 members the US side lists
+37.73% for G/L/1574 against 35.27% on the partner side and 37.77% at 6 digits, because $19.40 billion of the partly
+listed codes sits on US lines that span printed and unprinted CN lines; Germany's 9001.10 is 1.22% on the CN side and
+100% on the US side. Snowflake gains `RAW.CENSUS_EXPORTS_SB8` and `RAW.CENSUS_EXPORTS_HS6`.
 
 Note 52's covered shares by 10-digit line in the 13 claim chapters (16 December 2026): the PySpark step
 `covered_shares_hts10`, the seventh task of the Databricks bundle and of the Terraform job, measures each code of
