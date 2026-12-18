@@ -927,23 +927,28 @@
  "fta_origin": {
   "files": [
    "data/fta_origin/texts.jsonl",
-   "warehouse/seeds/fta_origin_rules.csv"
+   "warehouse/seeds/fta_origin_rules.csv",
+   "warehouse/seeds/korus_short_supply.csv",
+   "warehouse/seeds/korus_textile_provisions.csv"
   ],
   "gaps": 249,
   "licence": "US government work",
   "records": 1779,
   "retrieved": "2026-12-17",
-  "source": "KORUS Annex 6-A (Specific Rules of Origin) Part II, Annex 4-A (Specific Rules of Origin for Textile or Apparel Goods) Section XI, Article 4.2.7, Article 6.6 and Annex 6-B; CAFTA-DR Annex 4.1 (Specific Rules of Origin) Part II, Article 4.6, Annex 4.6 and Article 3.25.7 and 3.25.8, USTR",
+  "source": "KORUS Annex 6-A (Specific Rules of Origin) Part II, Annex 4-A (Specific Rules of Origin for Textile or Apparel Goods) Section XI, Article 4.2.7, Article 4.2.8, Annex 4-B, Appendix 4-B-1, Article 6.6 and Annex 6-B; CAFTA-DR Annex 4.1 (Specific Rules of Origin) Part II, Article 4.6, Annex 4.6 and Article 3.25.7 and 3.25.8, USTR",
   "url": "https://ustr.gov/sites/default/files/Annex_6-A_SPECIFIC_RULES_OF_ORIGIN.pdf",
   "urls": [
    "https://ustr.gov/sites/default/files/Annex_6-A_SPECIFIC_RULES_OF_ORIGIN.pdf",
    "https://ustr.gov/sites/default/files/uploads/agreements/cafta/asset_upload_file23_3943.pdf",
    "https://ustr.gov/sites/default/files/Annex_4-A_SPECIFIC_RULES_OF_ORIGIN_FOR_TEXTILES_AND_APPAREL_GOODS.pdf",
+   "https://ustr.gov/sites/default/files/Annex_4-B-1_Fibers_Yarns_and_Fabrics_Not_Available_in_Commercial_Quantities.pdf",
+   "https://ustr.gov/sites/default/files/Annex_4-B_Fibers_Yarns_and_Fabrics_Not_Available_in_Commercial_Quantities.pdf",
    "https://ustr.gov/sites/default/files/Annex_6-B_EXCEPTIONS_TO_ARTICLE%206.6.pdf",
    "https://ustr.gov/sites/default/files/KORUS%20-CHAPTER%20SIX-%20RULES%20OF%20ORIGIN%20AND%20ORIGIN%20PROCEDURES.pdf",
    "https://ustr.gov/sites/default/files/KORUS-CH4-TEXTILES_AND-APPAREL%20-%20seperate.pdf",
    "https://ustr.gov/sites/default/files/uploads/agreements/cafta/asset_upload_file240_3921.pdf",
-   "https://ustr.gov/sites/default/files/uploads/agreements/cafta/asset_upload_file721_3920.pdf"
+   "https://ustr.gov/sites/default/files/uploads/agreements/cafta/asset_upload_file721_3920.pdf",
+   "https://www.trade.gov/fta-commercial-availability-korea"
   ]
  },
  "hs_correlation": {

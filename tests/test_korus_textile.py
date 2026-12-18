@@ -200,7 +200,7 @@ def test_the_workbook_formulas_give_the_page_s_shares_and_verdicts(store):
     from tariffatlas.web import origin_pages
     for example in origin_pages.KOREA_SHIRT_EXAMPLES:
         book = workbook(store, example)
-        assert book.sheetnames == ["Origin check", "Way 1", "De minimis", "Sources"]
+        assert book.sheetnames == ["Origin check", "Way 1", "De minimis", "Short supply", "Sources"]
         calc = Evaluator(book)
         shift, way = only_way(shirt(store, example))
         assert calc.name("Verdict") == {"meets": "meets", "fails": "does not meet"}[shift.verdict]

@@ -88,7 +88,7 @@ from openpyxl.styles import Alignment
 from openpyxl.workbook.defined_name import DefinedName
 
 from ..sources import usmca
-from . import automotive, tariff_shift
+from . import automotive, korus_textiles, tariff_shift
 from .workbook import BOLD, INPUT_LEGEND, MONEY, PERCENT, PLAIN, TITLE, _input, _name, _save, _text
 
 KG = "0.000##"
@@ -177,6 +177,8 @@ def origin_workbook(store, result):
     USMCA, KORUS or CAFTA-DR."""
     shift = result["shift"]
     agreement = result["code"]
+    if shift is None and result.get("set") is not None:
+        return _set_workbook(store, result)
     if agreement != "USMCA":
         return _fta_workbook(store, result)
     book = Workbook()
@@ -727,7 +729,9 @@ def _fta_workbook(store, result):
 
     header = ("Material", "Code (digits)", "Value, US dollars", "Originates in (USMCA only)", "Counted as originating",
               "Non-originating value", "Originating value", "%s excludes (1 or 0)" % terms.exceptions,
-              "%s's words" % terms.exceptions, "Weight, kg (textile goods)", "Elastomeric (1 or 0)")
+              "%s's words" % terms.exceptions, "Weight, kg (textile goods)", "Elastomeric (1 or 0)",
+              "Marked short supply (1 or 0)")
+    short_supply = agreement == "KORUS" and shift.textile
     row = FIRST_MATERIAL_ROW - 1
     for col, text in enumerate(header, 1):
         check.cell(row, col, text).font = BOLD
@@ -738,9 +742,14 @@ def _fta_workbook(store, result):
         _input(check.cell(r, 2), m.code)
         _input(check.cell(r, 3), m.value, MONEY)
         _input(check.cell(r, 4), "")
-        _formula(check.cell(r, 5), '=IF(AND(Accumulation=1,D%d<>""),1,0)' % r)
+        if short_supply:            # also counted as originating when the Short supply sheet's row counts it
+            _formula(check.cell(r, 5), '=IF(OR(AND(Accumulation=1,D%d<>""),\'%s\'!I%d=1),1,0)'
+                     % (r, SHORT_SUPPLY, SHORT_SUPPLY_FIRST_ROW + index))
+        else:
+            _formula(check.cell(r, 5), '=IF(AND(Accumulation=1,D%d<>""),1,0)' % r)
         _formula(check.cell(r, 6), "=C%d*(1-E%d)" % (r, r), MONEY)
         _formula(check.cell(r, 7), "=C%d*E%d" % (r, r), MONEY)
+        _input(check.cell(r, 12), 1 if m.short_supply else 0)
         excluded = store.book.de_minimis_exceptions(m.code, shift.good, agreement)
         _input(check.cell(r, 8), 1 if excluded else 0)
         _text(check.cell(r, 9), " ".join("%s %s: %s" % (terms.exceptions, letter, quote) for letter, quote in excluded)
@@ -804,8 +813,174 @@ def _fta_workbook(store, result):
         _row(check, row, "Verdict", "No rule of %s was found for this code; only the value content is shown." % annex)
     if shift.textile and ways:
         _de_minimis_sheet(book, book.create_sheet(DE_MINIMIS), store, shift, materials, first, ways, agreement)
-    _fta_sources_sheet(book.create_sheet(SOURCES), store, shift, materials, agreement)
+    if short_supply:
+        _short_supply_sheet(book, book.create_sheet(SHORT_SUPPLY), store, shift, materials, first, result)
+    if result.get("set") is not None:
+        _sets_sheet(book, book.create_sheet(SETS), result["set"])
+    _fta_sources_sheet(book.create_sheet(SOURCES), store, shift, materials, agreement, result)
     return _save(book)
+
+
+SHORT_SUPPLY = "Short supply"
+SHORT_SUPPLY_FIRST_ROW = 14
+SETS = "Sets"
+SETS_FIRST_ROW = 5
+
+
+def _set_workbook(store, result):
+    """A set put up for retail sale with no single good's rule applied (KORUS Article 4.2.8): the Sets sheet and the
+    Sources sheet."""
+    book = Workbook()
+    sheet = book.active
+    sheet.title = SETS
+    _sets_sheet(book, sheet, result["set"])
+    sources = book.create_sheet(SOURCES)
+    sources.column_dimensions["A"].width = 34
+    sources.column_dimensions["B"].width = 110
+    sources["A1"] = "Sources"
+    sources["A1"].font = TITLE
+    record = getattr(store, "fta_texts", {}).get(("KORUS", "Article 4.2.8"))
+    rows = [("Article 4.2.8 (Treatment of Sets)", result["set"].quote or "(not stored)")]
+    if record:
+        rows.append(("  Article 4.2.8 from", record["url"]))
+    rows.append(("As stored", "data/fta_origin/texts.jsonl; the quote is the seed warehouse/seeds/"
+                              "korus_textile_provisions.csv (article_4_2_8), found in that text by a dbt test"))
+    rows.append(("Each good's origin", "as given on the page: Article 4.2.8 turns on whether each good of the set is "
+                                       "originating, which its own rule decides"))
+    for index, (label, words) in enumerate(rows, 3):
+        sources.cell(index, 1, label).font = BOLD if not label.startswith("  ") else PLAIN
+        cell = _text(sources.cell(index, 2), words)
+        cell.font, cell.alignment = PLAIN, Alignment(wrap_text=True, vertical="top")
+    return _save(book)
+
+
+def _short_supply_sheet(book, sheet, store, shift, materials, first, result):
+    """KORUS short supply (Section XI's Rules 1 to 3 of Annex 4-A, Annex 4-B, Appendix 4-B-1), each test a formula over
+    named inputs, one row per material (the Origin check's rows, in order):
+
+        SS_Rule_chapter = 1 for chapters 51, 52, 54, 55, 58, 60 (Rule 1), 2 for 61 and 62 (Rules 2 and 3), else 0
+        Stage named     = the material's stage (fiber, yarn, fabric) is one the Rule names
+        Before the end  = SS_Entry_date < SS_Annex_end (dates as yyyymmdd numbers)
+        Counts          = IF(AND(marked, stage named, matches an entry, SS_Ticked, before the end, SS_US_entries > 0), 1, 0)
+
+    and the Origin check counts a material as originating when its row here counts (column E there). The number of
+    entries on the list of the United States, whether a material's code matches one and its stage are filled in by the
+    app from the stored list and the code; the quotes are those of the seed korus_textile_provisions."""
+    terms = korus_textiles.provisions(store.book)
+    entries, words = korus_textiles.short_supply_list(store.book)
+    found = {id(f.material): f for f in shift.short_supply}
+    sheet.column_dimensions["A"].width = 40
+    for column in "BCDEFGHI":
+        sheet.column_dimensions[column].width = 15
+    sheet.column_dimensions["J"].width = 70
+    sheet["A1"] = "Short supply: KORUS Annex 4-A, Section XI, Rules 1 to 3 and Appendix 4-B-1"
+    sheet["A1"].font = TITLE
+    rule = "rule_2" if shift.good[:2] in korus_textiles.RULE_2_CHAPTERS else "rule_1"
+    quotes = [terms.get(rule, {}).get("quote", ""), words, terms.get("annex_4b_13", {}).get("quote", ""),
+              terms.get("ita_ceased", {}).get("quote", "")]
+    for row, quote in enumerate(quotes, 2):
+        cell = _text(sheet.cell(row, 1), "“%s”" % quote if quote else "(not stored)")
+        cell.font, cell.alignment = PLAIN, Alignment(wrap_text=False)
+    entered = (result.get("entered") or __import__("datetime").date.today())
+    inputs = [
+        ("SS_Ticked", "Ticked: the marked materials match an entry by description and HS code (1 or 0)",
+         1 if result.get("ticked") else 0, "the user's statement on the page"),
+        ("SS_Entry_date", "Date of entry (yyyymmdd)", int(entered.strftime("%Y%m%d")), "for Annex 4-B's end"),
+        ("SS_Annex_end", "Annex 4-B ceased to apply on (yyyymmdd)", int(korus_textiles.CEASED.strftime("%Y%m%d")),
+         "Annex 4-B paragraph 13; ITA dates it January 1, 2017 (row 5)"),
+        ("SS_US_entries", "Entries on the list of the United States", len(entries),
+         "Appendix 4-B-1 as stored: “%s”" % words if words else "Appendix 4-B-1 as stored"),
+    ]
+    row = 7
+    for name, label, value, note in inputs:
+        sheet.cell(row, 1, label).font = PLAIN
+        cell = _input(sheet.cell(row, 2), value)
+        _text(sheet.cell(row, 3), note).font = PLAIN
+        _name(book, name, sheet, cell.coordinate)
+        row += 1
+    sheet.cell(row, 1, "Rule of Section XI for the good's chapter (1, 2 or 0)").font = PLAIN
+    rule_cell = _formula(sheet.cell(row, 2), '=IF(OR(%s),1,IF(OR(%s),2,0))' % (
+        ",".join('LEFT(Good_code,2)="%s"' % c for c in korus_textiles.RULE_1_CHAPTERS),
+        ",".join('LEFT(Good_code,2)="%s"' % c for c in korus_textiles.RULE_2_CHAPTERS)))
+    _text(sheet.cell(row, 3), "Rule 1: chapters 51, 52, 54, 55, 58, 60 (fibers and yarns); Rule 2: 61 and 62 (fabrics "
+                              "and yarns; Rule 3 a visible lining fabric)").font = PLAIN
+    _name(book, "SS_Rule_chapter", sheet, rule_cell.coordinate)
+    header = ("Material", "Code", "Marked (1 or 0)", "Stage", "Stage the Rule names (1 or 0)",
+              "Matches an entry (1 or 0)", "Ticked (1 or 0)", "Entered before the end (1 or 0)", "Counts (1 or 0)",
+              "The app's reading")
+    top = SHORT_SUPPLY_FIRST_ROW
+    for col, text in enumerate(header, 1):
+        sheet.cell(top - 1, col, text).font = BOLD
+    for index, m in enumerate(materials):
+        r, source = top + index, first + index
+        f = found.get(id(m))
+        _formula(sheet.cell(r, 1), "='%s'!A%d" % (CHECK, source))
+        _formula(sheet.cell(r, 2), "='%s'!B%d" % (CHECK, source))
+        _formula(sheet.cell(r, 3), "='%s'!L%d" % (CHECK, source))
+        _input(sheet.cell(r, 4), korus_textiles.stage(m.code))
+        _formula(sheet.cell(r, 5), '=IF(SS_Rule_chapter=1,IF(OR(D%d="fiber",D%d="yarn"),1,0),'
+                                   'IF(SS_Rule_chapter=2,IF(OR(D%d="fabric",D%d="yarn"),1,0),0))' % (r, r, r, r))
+        _input(sheet.cell(r, 6), 1 if f is not None and f.entry is not None else 0)
+        _formula(sheet.cell(r, 7), "=SS_Ticked")
+        _formula(sheet.cell(r, 8), "=IF(SS_Entry_date<SS_Annex_end,1,0)")
+        _formula(sheet.cell(r, 9), "=IF(AND(C%d=1,E%d=1,F%d=1,G%d=1,H%d=1,SS_US_entries>0),1,0)" % (r, r, r, r, r))
+        reading = ("counts as originating" if f.counts else "; ".join(f.reasons)) if f is not None else "not marked"
+        _text(sheet.cell(r, 10), reading).font = PLAIN
+    bottom = top + max(len(materials), 1) - 1
+    sheet.cell(bottom + 2, 1, "Materials counted as originating by short supply").font = BOLD
+    total = _formula(sheet.cell(bottom + 2, 2), "=SUM(I%d:I%d)" % (top, bottom))
+    _name(book, "SS_Counted", sheet, total.coordinate)
+
+
+def _sets_sheet(book, sheet, kit):
+    """Goods put up in a set for retail sale (KORUS Article 4.2.8), each test a formula over named inputs:
+
+        Set_non_originating = SUM of the values of the goods marked 0 (non-originating)
+        Set_share           = Set_non_originating / Set_customs_value
+        Set_verdict         = IF(OR(every good originating, ROUND(Set_share, 9) <= Set_limit_percent),
+                                 "originates", "does not originate")"""
+    sheet.column_dimensions["A"].width = 44
+    for column in "BCDE":
+        sheet.column_dimensions[column].width = 18
+    sheet["A1"] = "Goods put up in a set for retail sale: KORUS Article 4.2.8"
+    sheet["A1"].font = TITLE
+    cell = _text(sheet["A2"], "“%s”" % kit.quote if kit.quote else "(not stored)")
+    cell.font, cell.alignment = PLAIN, Alignment(wrap_text=False)
+    header = ("Good of the set", "Code", "Value, US dollars", "Originating (1 or 0)", "Non-originating value")
+    top = SETS_FIRST_ROW
+    for col, text in enumerate(header, 1):
+        sheet.cell(top - 1, col, text).font = BOLD
+    for index, g in enumerate(kit.goods):
+        r = top + index
+        _input(sheet.cell(r, 1), g.name or tariff_shift.dotted(g.code))
+        _input(sheet.cell(r, 2), g.code)
+        _input(sheet.cell(r, 3), g.value, MONEY)
+        _input(sheet.cell(r, 4), 1 if g.originating else 0)
+        _formula(sheet.cell(r, 5), "=C%d*(1-D%d)" % (r, r), MONEY)
+    bottom = top + len(kit.goods) - 1
+    row = bottom + 2
+    rows = [
+        ("Set_goods_value", "The goods' values added", "=SUM(C%d:C%d)" % (top, bottom), MONEY, False, ""),
+        ("Set_customs_value", "Customs value of the set", kit.customs_value if kit.given_value else "=Set_goods_value",
+         MONEY, kit.given_value, "as given on the page" if kit.given_value else "not given: the goods' values added"),
+        ("Set_limit_percent", "Non-originating goods at most", kit.limit / 100, PERCENT, True,
+         "Article 4.2.8: “ten percent of the customs value of the set”"),
+        ("Set_non_originating", "Non-originating goods", "=SUM(E%d:E%d)" % (top, bottom), MONEY, False, ""),
+        ("Set_share", "Their share of the customs value", "=IF(Set_customs_value>0,Set_non_originating/Set_customs_value,0)",
+         PERCENT, False, "non-originating goods / customs value of the set"),
+        ("Set_all_originating", "Every good originating (1 or 0)", "=IF(COUNTIF(D%d:D%d,0)=0,1,0)" % (top, bottom),
+         None, False, ""),
+        ("Set_verdict", "Verdict", '=IF(OR(Set_all_originating=1,ROUND(Set_share,9)<=ROUND(Set_limit_percent,9)),'
+                                   '"originates","does not originate")', None, False,
+         "each good originating, or the non-originating goods no more than the limit"),
+    ]
+    for name, label, value, number_format, as_input, note in rows:
+        sheet.cell(row, 1, label).font = BOLD if name == "Set_verdict" else PLAIN
+        cell = (_input if as_input else _formula)(sheet.cell(row, 2), value, number_format)
+        if note:
+            _text(sheet.cell(row, 3), note).font = PLAIN
+        _name(book, name, sheet, cell.coordinate)
+        row += 1
 
 
 def _de_minimis_sheet(book, sheet, store, shift, materials, first, ways, agreement):
@@ -869,7 +1044,7 @@ def _de_minimis_sheet(book, sheet, store, shift, materials, first, ways, agreeme
         row += 1
 
 
-def _fta_sources_sheet(sheet, store, shift, materials, agreement):
+def _fta_sources_sheet(sheet, store, shift, materials, agreement, result=None):
     """The rule, the de minimis article, the exclusions found and (CAFTA-DR textile goods) Article 3.25.7 and 3.25.8,
     quoted from data/fta_origin/texts.jsonl."""
     terms = tariff_shift.TERMS[agreement]
@@ -895,6 +1070,15 @@ def _fta_sources_sheet(sheet, store, shift, materials, agreement):
     korus_textile = tariff_shift.korus_textile_terms(store.book, shift.good) if agreement == "KORUS" else {}
     if korus_textile.get("component"):
         rows.append(("%s, Annex 4-A" % korus_textile["chapter_rule"], korus_textile["component"]))
+    provisions = korus_textiles.provisions(store.book) if agreement == "KORUS" else {}
+    wanted = (["rule_1", "rule_2", "rule_3", "annex_4b_5", "annex_4b_13", "appendix_note", "ita_ceased"]
+              if korus_textile else []) + (["article_4_2_8"] if (result or {}).get("set") is not None else [])
+    for key in wanted:
+        if key in provisions:
+            rows.append((provisions[key]["provision"], provisions[key]["quote"]))
+    if korus_textile:
+        rows.append(("Appendix 4-B-1, as stored", " ".join(korus_textiles.short_supply_list(store.book)[1:]) or
+                     "(not stored)"))
     for m in materials:
         for letter, quote in store.book.de_minimis_exceptions(m.code, shift.good, agreement):
             rows.append(("%s %s, for %s" % (exceptions, letter, m.label), quote))
@@ -902,7 +1086,8 @@ def _fta_sources_sheet(sheet, store, shift, materials, agreement):
     rows.append(("Source", "%s, %s, retrieved %s" % (citation.get("source", agreement), citation.get("url", ""),
                                                      citation.get("retrieved", ""))))
     for passage in (article, exceptions) + ((weight_passage,) if shift.textile else ()) + (
-            ("Annex 4-A, Section XI",) if korus_textile else ()):
+            ("Annex 4-A, Section XI", "Annex 4-B", "Appendix 4-B-1", "ITA, Korea Commercial Availability")
+            if korus_textile else ()) + (("Article 4.2.8",) if "article_4_2_8" in wanted else ()):
         record = texts.get((agreement, passage))
         if record:
             rows.append(("  %s from" % passage, record["url"]))

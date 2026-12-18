@@ -2,10 +2,13 @@
 method, the product-specific rule of its code under USMCA, KORUS or CAFTA-DR (change of tariff classification, de
 minimis, and value content where the rule asks for it), and for a passenger vehicle or light truck the four tests of
 the USMCA Appendix to Annex 4-B (customs/automotive.py)."""
+from dataclasses import replace
+from datetime import date
+
 from flask import Blueprint, Response, render_template, request
 
 from .. import charts
-from ..customs import automotive, origin_deck, origin_workbook, tariff_shift
+from ..customs import automotive, korus_textiles, origin_deck, origin_workbook, tariff_shift
 from ..customs.workbook import MIMETYPE
 from ..customs.regional_value import AGREEMENTS, METHODS, ContentError, Costs, qualify
 from .csvfile import csv_response
@@ -85,7 +88,24 @@ KOREA_SHIRT_DE_MINIMIS_EXAMPLE = dict(KOREA_SHIRT_EXAMPLE, materials=(
     "5201.00.18, 0.70, raw cotton from India\n5402.45.90, 0.12, nylon filament yarn from China, 0.008 kg\n"
     "5510.11.00, 0.06, viscose yarn from China, 0.005 kg"))
 KOREA_SHIRT_EXAMPLES = (KOREA_SHIRT_EXAMPLE, KOREA_SHIRT_FAILS_EXAMPLE, KOREA_SHIRT_DE_MINIMIS_EXAMPLE)
-FTA_EXAMPLES = (KOREA_EXAMPLE, GUATEMALA_EXAMPLE) + KOREA_SHIRT_EXAMPLES
+# The second shirt again, its Chinese cotton yarn marked short supply (KORUS Section XI, Rule 2(b): a fabric formed in
+# the Parties from a yarn on the list in Appendix 4-B-1), entered on 1 December 2026: once with the box ticked that the
+# yarn matches an entry, once without. Both fail, worked by hand in docs/HOW_IT_WORKS.md: the list of the United States
+# prints "No items.", and Annex 4-B ceased to apply on January 1, 2017; without the tick the claim is not even made.
+KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE = dict(KOREA_SHIRT_EXAMPLE, short_supply="1", entry_date="2026-12-01",
+                                        materials="5205.12.10, 1.90, cotton yarn from China, 0.19 kg, short supply")
+KOREA_SHIRT_UNTICKED_EXAMPLE = dict(KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, short_supply="")
+# An invented gift box from Korea put up for retail sale, classified by its scarf under General Rule of Interpretation 3
+# (6117.10.60): a knitted cotton scarf that originates and knitted cotton gloves of 6116.92.64 that do not. With the
+# gloves at $1.80 of a customs value of $20, 9.00%, Article 4.2.8 lets the set originate; at $2.20, 11.00%, it does not.
+KOREA_SET_EXAMPLE = {"agreement": "KORUS", "hts": "6117.10.60", "value": "20",
+                     "set_value": "20", "set_goods": "6117.10.60, 18.20, knitted cotton scarf, originating\n"
+                                                    "6116.92.64, 1.80, knitted cotton gloves, non-originating"}
+KOREA_SET_OVER_EXAMPLE = dict(KOREA_SET_EXAMPLE, set_goods=(
+    "6117.10.60, 17.80, knitted cotton scarf, originating\n6116.92.64, 2.20, knitted cotton gloves, non-originating"))
+KOREA_SET_EXAMPLES = (KOREA_SET_EXAMPLE, KOREA_SET_OVER_EXAMPLE)
+FTA_EXAMPLES = (KOREA_EXAMPLE, GUATEMALA_EXAMPLE) + KOREA_SHIRT_EXAMPLES + (
+    KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, KOREA_SHIRT_UNTICKED_EXAMPLE) + KOREA_SET_EXAMPLES
 MAX_WEIGHT = 1e6                # kg
 VERDICTS = {"meets": "meets", "fails": "does not meet", "unchecked": "meets, if the conditions below hold,",
             "unread": "cannot be decided here for", "depends": "may or may not meet, depending on which goods of the code it is,"}
@@ -107,7 +127,8 @@ def read(args):
     if code not in AGREEMENTS:
         raise ValueError("Choose one of the agreements: %s." % ", ".join(AGREEMENTS))
     materials = tariff_shift.read_materials(args.get("materials", ""))
-    if not args.get("value", "").strip() or not (args.get("non_originating", "").strip() or materials):
+    set_only = bool((args.get("set_goods") or "").strip()) and not materials
+    if not args.get("value", "").strip() or not (args.get("non_originating", "").strip() or materials or set_only):
         raise ValueError("Enter the value of the good and its non-originating materials.")
     amounts = {name: read_number(args.get(name), name.replace("_", " "), 0, MAX_AMOUNT) for name in FIGURES}
     listed = sum(m.value for m in materials)
@@ -135,6 +156,40 @@ def read_weight(args):
     return weight or None
 
 
+def ticked(args):
+    """The box `short_supply`: the user confirms that the materials marked short supply match an entry of KORUS
+    Appendix 4-B-1 by their description and HS code."""
+    return args.get("short_supply", "") in ("1", "on", "yes")
+
+
+def read_entry_date(args):
+    """The date of entry (YYYY-MM-DD) for Annex 4-B's end; None when blank (today). ValueError for the page."""
+    text = (args.get("entry_date") or "").strip()
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        raise ValueError("Enter the date of entry as YYYY-MM-DD, such as 2026-12-01 (got %r)." % text)
+
+
+def read_set(args, code, store):
+    """(SetResult or None, note) of the goods put up in a set for retail sale (KORUS Article 4.2.8)."""
+    if not (args.get("set_goods") or "").strip():
+        return None, ""
+    if code != "KORUS":
+        return None, ("Only KORUS's article on sets (Article 4.2.8) is stored; choose KORUS to test the set, or test "
+                      "each good of it on its own.")
+    goods = korus_textiles.read_set(args["set_goods"])
+    value = read_number(args.get("set_value"), "customs value of the set", 0, MAX_AMOUNT)
+    note = ""
+    others = [g.label for g in goods if not tariff_shift.is_textile(g.code, "KORUS")]
+    if others:
+        note = ("Article 4.2.8 is for textile or apparel goods; %s %s not of chapters 50 to 63, so check that the set is "
+                "one." % (", ".join(others), "is" if len(others) == 1 else "are"))
+    return (korus_textiles.assess_set(store.book, goods, value) if store is not None else None), note
+
+
 def accumulating(args):
     return args.get("accumulate", "") in ("1", "on", "yes")
 
@@ -150,10 +205,22 @@ def assess(args, store=None):
     try:
         code, costs, thresholds, materials, unlisted, accumulated = read(args)
         shift, shift_note = None, ""
-        if args.get("hts", "").strip():
+        entered = read_entry_date(args)
+        set_result, set_note = read_set(args, code, store)
+        if set_result is not None and not materials:
+            # Article 4.2.8 decides a set's origin "notwithstanding" Annex 4-A, so no rule of one good is applied; the
+            # set's non-originating goods are its non-originating content when no VNM is typed.
+            if not (args.get("non_originating") or "").strip():
+                costs = replace(costs, non_originating=set_result.non_originating)
+            unlisted = 0.0
+            shift_note = ("Article 4.2.8 decides the set's origin, notwithstanding the specific rules of origin of Annex "
+                          "4-A. To test one good of the set by the rule of its code, enter that good's code and its "
+                          "materials without the set.")
+        elif args.get("hts", "").strip():
             if store is not None:
                 shift = tariff_shift.assess(store.book, args["hts"], materials, costs, unlisted, accumulated,
-                                            read_weight(args), agreement=code, assembled=assembled(args))
+                                            read_weight(args), agreement=code, assembled=assembled(args),
+                                            ticked=ticked(args), entered=entered)
         elif materials:
             shift_note = "Enter the good's HTS code to test the materials against the rule of origin of that code."
         vehicle, vehicle_note = None, ""
@@ -169,7 +236,9 @@ def assess(args, store=None):
             "skipped": skipped, "passing": [t.score.method for t in tests if t.passes], "shift": shift,
             "shift_note": shift_note, "materials": materials, "unlisted": unlisted, "accumulated": accumulated,
             "accumulate": accumulating(args), "marked": [m for m in materials if m.party], "vehicle": vehicle,
-            "vehicle_note": vehicle_note,
+            "vehicle_note": vehicle_note, "set": set_result, "set_note": set_note, "ticked": ticked(args),
+            "entered": entered,
+            "short_supply_terms": korus_textiles.provisions(store.book) if store is not None and code == "KORUS" else {},
             "textile_terms": tariff_shift.korus_textile_terms(store.book, shift.good)
             if shift is not None and code == "KORUS" else {}}
 
@@ -215,8 +284,10 @@ def origin_pages(store=None):
         compare = [dict(e) for e in (SHIFT_EXAMPLE, ITEM_EXAMPLE, RENUMBERED_EXAMPLE, TEXTILE_EXAMPLE) + AUTO_EXAMPLES
                    + FTA_EXAMPLES]
         for e in compare:
-            e.pop("assembled", None)
-        given.pop("assembled", None)
+            for box in ("assembled", "short_supply"):
+                e.pop(box, None)
+        for box in ("assembled", "short_supply"):
+            given.pop(box, None)
         invented = example or given in compare
         return render_template("origin.html", result=result, args=args, example=invented, agreements=AGREEMENTS,
                                methods=METHODS, figures=FIGURES, field_name=field_name, chart=chart,
@@ -226,6 +297,8 @@ def origin_pages(store=None):
                                auto_lvc_example=AUTO_LVC_EXAMPLE, truck_example=TRUCK_EXAMPLE,
                                korea_example=KOREA_EXAMPLE, guatemala_example=GUATEMALA_EXAMPLE,
                                shirt_examples=KOREA_SHIRT_EXAMPLES,
+                               short_supply_examples=(KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, KOREA_SHIRT_UNTICKED_EXAMPLE),
+                               set_examples=KOREA_SET_EXAMPLES,
                                vehicles=automotive.VEHICLES, vehicle_rows=automotive.rows,
                                core_parts=store.book.core_parts() if store else [],
                                appendix_source=store.appendix_citation() if store else None,
@@ -255,10 +328,11 @@ def origin_pages(store=None):
         result = assess(request.args, store)
         if result["problem"]:
             return Response(result["problem"], status=400, mimetype="text/plain")
-        if not result["shift"]:
+        if not result["shift"] and not result["set"]:
             return Response("The origin workbook is for a good with its HTS code: enter the good's code.", status=400,
                             mimetype="text/plain")
-        name = "%s_origin_%s.xlsx" % (result["code"].lower().replace("-", "_"), result["shift"].good)
+        name = "%s_origin_%s.xlsx" % (result["code"].lower().replace("-", "_"),
+                                      result["shift"].good if result["shift"] else "set")
         return Response(origin_workbook.origin_workbook(store, result), mimetype=MIMETYPE,
                         headers={"Content-Disposition": 'attachment; filename="%s"' % name})
 
@@ -267,7 +341,8 @@ def origin_pages(store=None):
         result = assess(request.args, store)
         if result["problem"]:
             return Response(result["problem"], status=400, mimetype="text/plain")
-        name = "origin_brief_%s.pptx" % (result["shift"].good if result["shift"] else result["code"].lower())
+        name = "origin_brief_%s.pptx" % (result["shift"].good if result["shift"] else
+                                         "set" if result["set"] else result["code"].lower())
         return Response(origin_deck.origin_deck(store, result), mimetype=origin_deck.MIMETYPE,
                         headers={"Content-Disposition": 'attachment; filename="%s"' % name})
 

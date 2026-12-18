@@ -11,7 +11,8 @@ from .countries import EU_MEMBERS, NOTES
 from .bound_conversion import BoundConversion
 from .line_bindings import LineBindings
 from .measures import PartnerMeasures
-from .paths import (AUTOMOTIVE_CORE_PARTS, AUTOMOTIVE_THRESHOLDS, DATA, FTA_ORIGIN_RULES, SECTION_C_CONCORDANCE,
+from .paths import (AUTOMOTIVE_CORE_PARTS, AUTOMOTIVE_THRESHOLDS, DATA, FTA_ORIGIN_RULES, KORUS_SHORT_SUPPLY,
+                    KORUS_TEXTILE_PROVISIONS, SECTION_C_CONCORDANCE,
                     SECTION_C_SUPPLEMENT, STACKING_RULES)
 from .sources import adcvd, census, comtrade, deposit_rates, fedreg, fta_rules, notes, usmca, wits
 
@@ -123,6 +124,10 @@ class Store:
                 for agreement in fta_rules.AGREEMENTS:
                     self.book.add_origin_rules(fta_rules.rules_from_seed(seed, agreement), agreement)
         self.book.fta_texts = {key: record["text"] for key, record in self.fta_texts.items()}
+        # KORUS short supply (Appendix 4-B-1's lists) and the provisions quoted for it and for sets (Article 4.2.8).
+        self.book.korus_short_supply = _csv(KORUS_SHORT_SUPPLY) if KORUS_SHORT_SUPPLY.exists() else []
+        self.book.korus_provisions = ({r["key"]: r for r in _csv(KORUS_TEXTILE_PROVISIONS)}
+                                      if KORUS_TEXTILE_PROVISIONS.exists() else {})
         articles = data / "usmca" / "articles_4_11_4_12.txt"
         self.usmca_articles = articles.read_text(encoding="utf-8") if articles.exists() else ""
         chapter6 = data / "usmca" / "chapter6_article_6_1.txt"

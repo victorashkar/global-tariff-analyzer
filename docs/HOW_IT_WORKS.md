@@ -1236,10 +1236,9 @@ fails too, because no non-originating elastomeric yarn is allowed.
 
 What the page does not settle: whether a yarn the mill buys from another Korean spinner is itself originating (it is
 a material with a rule of its own, 52.01 to 52.07, which is fiber forward: Korean yarn of Indian cotton is not
-originating, so a shirt knit from it bought in fails like shirt 2), Section XI's Rules 1 to 3 (fibers, yarns and
-fabrics on the short-supply list of Appendix 4-B-1 count as originating), the visible linings of suits and coats
-(Chapter Rule 1 of chapters 61 and 62, quoted as a condition) and sets (Article 4.2.8). Like CAFTA-DR's, the page
-weighs whatever material fails; Article 4.2.7 speaks of fibers and yarns.
+originating, so a shirt knit from it bought in fails like shirt 2) and the visible linings of suits and coats
+(Chapter Rule 1 of chapters 61 and 62, quoted as a condition). Short supply and sets have their own section below.
+Like CAFTA-DR's, the page weighs whatever material fails; Article 4.2.7 speaks of fibers and yarns.
 
 **In the workbook and the brief.** The Excel workbook of a KORUS or CAFTA-DR check has the same sheets as USMCA's
 without the item and concordance sheets: Origin check (the named inputs `Adjusted_value`, `De_minimis_percent`, the
@@ -1256,6 +1255,104 @@ gives 7.50% and "does not meet". The PowerPoint brief adds a slide per rule (a t
 way, the de minimis and value content lines, notes quoting the rule; for a textile, "met, yarn forward") and, for a
 textile good with a failing material, a de minimis slide: each fiber or yarn with its weight and share, the total
 against the limit and the verdict, with Article 4.2.7 and the chapter rule quoted in the notes.
+
+### KORUS short supply and sets (Section XI's Rules 1 to 3, Appendix 4-B-1, Article 4.2.8)
+
+**What short supply is meant to do.** A yarn-forward rule assumes the yarn can be bought inside the agreement. When
+a yarn or fabric is simply not made in Korea or the US in the quantity a mill needs, the rule would push the mill to
+give up the preference. Trade agreements answer this with a short-supply list: fibers, yarns and fabrics that count
+as originating even when imported. KORUS does it in Section XI of Annex 4-A. Rule 1 treats a yarn or fabric of
+chapters 51, 52, 54, 55, 58 or 60 as originating when it is made in the Parties "from: (a) one or more fibers and
+yarns on its list in Appendix 4-B-1"; Rule 2 treats clothing of chapters 61 and 62 as originating when "the fabric of
+the outer shell, exclusive of collars and cuffs" is wholly of fabrics on the list, or of fabrics formed in the
+Parties "from one or more of the yarns on its list in Appendix 4-B-1"; Rule 3 does the same for a visible lining.
+So the Rules work on the outer shell of a garment, which for a T-shirt is the body: the same component Article 4.2.7
+weighs. "Its list" is the importing Party's: for a shirt entering the United States, the list of the United States.
+
+**What the list says.** USTR's PDF of Appendix 4-B-1, stored word for word, reads:
+
+    List of Korea:
+    No items.
+
+    List of the United States:
+    No items.
+
+A Note lets a Party publish a replacement list, and Annex 4-B (stored too) says how an item gets added: within 30
+business days of a request, if the fiber, yarn or fabric "is not available in commercial quantities in a timely
+manner in its territory". But the same Annex ends itself: "Unless the Parties otherwise agree, this Annex shall cease
+to apply beginning on January 1 of the sixth calendar year in which this Agreement is in force." ITA's Office of
+Textiles and Apparel, which handles these requests for the US, states the date on its Korea page (stored): "Annex
+4-B, the commercial availability provision of the U.S.-Korea FTA, ceased to apply beginning on January 1, 2017."
+So no fiber, yarn or fabric counts as originating by short supply today, and none ever did off the printed lists. A
+broker who claims KORUS for a garment because "the yarn is in short supply" makes a false claim. What remains is the
+consultation of Article 4.2.3, under which the two governments can change a rule itself; ITA's page lists two such
+requests (cuprammonium rayon yarn, in force from August 1, 2024, and triacetate filament yarn, still pending), which
+change the rule's exceptions, not the list, and which the stored annex does not show yet.
+
+**How the page applies it anyway.** The Rules are applied as written, against the list as stored, so that a list
+printed later would work without new code. A material line ending in `short supply` is a claim; a box on the form
+confirms that the material matches an entry of the list by its description and HS code, and a date of entry
+(blank: today) is asked for. A marked material counts as originating only when all five hold: the good is of a
+chapter the Rules cover (51, 52, 54, 55, 58, 60 under Rule 1; 61 and 62 under Rules 2 and 3), the material is at a
+stage the Rule names (a fiber or yarn under Rule 1, a fabric or yarn under Rule 2), the box is ticked, an entry of
+the stored list of the United States carries its code, and the good entered before January 1, 2017. A table shows
+each test for each marked material and quotes the Rule, the list, Annex 4-B paragraph 13 and ITA.
+
+*Shirt 2 again, ticked.* The cotton yarn from China (5205.12.10, 0.19 kg of the 0.2 kg body) is marked short supply
+and the box is ticked; the shirt entered on 1 December 2026.
+
+| Test | Working | Result |
+|---|---|---|
+| Rule for chapter 61 | Rule 2 (a fabric formed in the Parties from a listed yarn) | applies |
+| stage | 52.05 is a yarn heading, and Rule 2 names yarns | yes |
+| ticked | the user confirms the match | yes |
+| entry of the US list | the list prints "No items." | none |
+| entered before the end | 2026-12-01 is after 2017-01-01 | no |
+| counts as originating | two tests fail | no |
+
+So the yarn is checked as usual: 52.05 is excepted by the rule of 61.09, and 0.19 / 0.2 = 95.00% is far over 7%.
+The shirt does not originate.
+
+*The same shirt without the tick.* The claim is not confirmed, which is a third reason; the list and the date fail
+as before. The shirt does not originate, for the same reason as shirt 2.
+
+A test gives the program a made-up entry for 5205.12 (no such entry exists) and a 2016 entry date, to show the
+Rules are really applied: then the yarn takes no change, nothing is left to weigh, and the shirt "meets, if the
+conditions below hold". The conditions are Annex 4-B's yearly cap of 100 million square meter equivalents, which no
+single entry can show, and Rule 2(b)'s fabric knit in the Parties from that yarn.
+
+**Sets.** A gift box, a pajama set sold as one pack or a bed linen set is classified as one good under General Rule
+of Interpretation 3, usually by the item that gives it its character. Article 4.2.8 then decides its origin,
+"Notwithstanding the specific rules of origin set out in Annex 4-A": the set is not originating "unless each of the
+goods in the set is an originating good or the total value of the non-originating goods in the set does not exceed
+ten percent of the customs value of the set." So each good is first judged by its own rule (one at a time, on the
+page), and then the set is judged by value, not weight. The page takes each good's code, value and origin and the
+set's customs value (blank: the goods' values added), and applies no single good's rule to the set.
+
+*A scarf and gloves, by hand.* An invented gift box from Korea holds a knitted cotton scarf (6117.10.60), which
+originates, and knitted cotton gloves (6116.92.64), which do not; the scarf gives the set its character, so it is
+classified in 6117.10.60. The customs value of the set is $20.00.
+
+| | Scarf | Gloves (non-originating) | Share of $20.00 | Article 4.2.8 |
+|---|---|---|---|---|
+| set at 9% | $18.20 | $1.80 | 1.80 / 20 = 9.00% | no more than 10%: the set originates |
+| set at 11% | $17.80 | $2.20 | 2.20 / 20 = 11.00% | more than 10%: the set does not originate |
+
+Exactly 10% ($2.00) still originates, because the article says "does not exceed". If the gloves were originating
+too, the set would originate whatever their value. The page quotes the article and shows each good's share.
+
+**In the workbook and the brief.** A KORUS textile check gains a Short supply sheet: the named inputs `SS_Ticked`,
+`SS_Entry_date` and `SS_Annex_end` (dates as yyyymmdd numbers, 20170101), `SS_US_entries` (0, from the stored list)
+and `SS_Rule_chapter` (a formula on `Good_code`: 2 for a T-shirt), then one row per material with its stage, whether
+the Rule names it, whether it matches an entry, and `Counts` = all of those, the tick and the date. The Origin check
+counts a material as originating when its row counts, so every way sheet and the De minimis sheet follow. For the
+ticked shirt the evaluator gives 0 entries, `Counts` 0, 95.00% and "does not meet"; a reviewer who types one entry,
+a match and 20160601 sees `Counts` 1, 0.00% and "meets". A set gives a Sets sheet: each good's value and origin
+(1 or 0), `Set_non_originating` = the values of the goods marked 0, `Set_share` = that over `Set_customs_value`, and
+`Set_verdict` = "originates" when every good originates or the share is no more than `Set_limit_percent` (10%): the
+evaluator gives 9.00% "originates" and 11.00% "does not originate". The brief gains a short-supply slide (a table of
+each marked material against the five tests, the list's words, the verdict, and the Rule, Annex 4-B and ITA quoted
+in the notes) and a sets slide (each good's value, origin and share, the total against 10%, the article in the notes).
 
 ### Cars and light trucks: the automotive Appendix (USMCA)
 

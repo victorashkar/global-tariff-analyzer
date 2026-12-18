@@ -92,6 +92,10 @@ CHAPTER_URLS = {
     "CAFTA-DR": "https://ustr.gov/sites/default/files/uploads/agreements/cafta/asset_upload_file240_3921.pdf",
     "CAFTA-DR Chapter 3": "https://ustr.gov/sites/default/files/uploads/agreements/cafta/asset_upload_file721_3920.pdf",
     "KORUS Chapter 4": "https://ustr.gov/sites/default/files/KORUS-CH4-TEXTILES_AND-APPAREL%20-%20seperate.pdf",
+    "KORUS Annex 4-B": "https://ustr.gov/sites/default/files/"
+                       "Annex_4-B_Fibers_Yarns_and_Fabrics_Not_Available_in_Commercial_Quantities.pdf",
+    "KORUS Appendix 4-B-1": "https://ustr.gov/sites/default/files/"
+                            "Annex_4-B-1_Fibers_Yarns_and_Fabrics_Not_Available_in_Commercial_Quantities.pdf",
 }
 PASSAGES = (
     ("KORUS", "Article 6.6", "KORUS", "ARTICLE 6.6: DE MINIMIS", "ARTICLE 6.7"),
@@ -100,7 +104,14 @@ PASSAGES = (
     ("CAFTA-DR", "Annex 4.6", "CAFTA-DR", "Article 4.6 shall not apply to:", "Annex 4.7"),
     ("CAFTA-DR", "Article 3.25.7 and 3.25.8", "CAFTA-DR Chapter 3", "De Minimis", "Treatment of Sets"),
     ("KORUS", "Article 4.2.7", "KORUS Chapter 4", "De Minimis", "Treatment of Sets"),
+    ("KORUS", "Article 4.2.8", "KORUS Chapter 4", "Treatment of Sets", "ARTICLE 4.3"),
+    ("KORUS", "Annex 4-B", "KORUS Annex 4-B", "Annex 4-B", ""),
+    ("KORUS", "Appendix 4-B-1", "KORUS Appendix 4-B-1", "Appendix 4-B-1", "1 For greater certainty"),
 )
+
+# The Office of Textiles and Apparel (ITA) on what became of Annex 4-B: its page for Korea says when it ceased to apply.
+ITA_KOREA = ("KORUS", "ITA, Korea Commercial Availability", "https://www.trade.gov/fta-commercial-availability-korea")
+ITA_START, ITA_END = "Annex 4-B, the commercial availability provision", "in the territories of the Parties."
 
 
 def pdf_text(data):
@@ -154,6 +165,109 @@ def passage(text, start, end):
     """A passage of a chapter's or annex's text, from its first line to the line before `end`, without page
     numbers ("6-5", "4-19", "3-21") and footnotes."""
     return _lines(text, start, end, r"^\d-\d+$")
+
+
+def ita_paragraph(html):
+    """The paragraph of ITA's Korea Commercial Availability page that says Annex 4-B ceased to apply, as plain text on
+    one line (the page's tags and entities removed)."""
+    import html as entities
+    text = re.sub(r"<script.*?</script>|<style.*?</style>", " ", html, flags=re.S)
+    text = re.sub(r"\s+", " ", entities.unescape(re.sub(r"<[^>]+>", " ", text)))
+    start = text.index(ITA_START)
+    return text[start:text.index(ITA_END, start) + len(ITA_END)].strip() + "\n"
+
+
+# Appendix 4-B-1 prints one list per Party, each headed "List of <Party>:", then the Note.
+SHORT_SUPPLY_PARTIES = (("Korea", "List of Korea:"), ("United States", "List of the United States:"))
+
+
+def short_supply_lists(text):
+    """{party: [entry]} of Appendix 4-B-1 as stored: the lines under each Party's heading, up to the next heading or
+    the Note. A list printed as "No items." has no entry. Any other line is an entry the program has no reader for
+    (a replacement list would print descriptions and codes in a layout not yet seen), so it raises ValueError rather
+    than guess at one."""
+    lines = [l.strip() for l in text.splitlines()]
+    out = {}
+    heads = [h for _, h in SHORT_SUPPLY_PARTIES]
+    for party, heading in SHORT_SUPPLY_PARTIES:
+        start = lines.index(heading) + 1
+        end = next(i for i in range(start, len(lines)) if lines[i] in heads or lines[i].startswith("Note:"))
+        printed = [l for l in lines[start:end] if l]
+        if printed == ["No items."]:
+            out[party] = []
+        else:
+            raise ValueError("Appendix 4-B-1, %s prints %r: read the entries by hand" % (heading, printed))
+    return out
+
+
+SHORT_SUPPLY_FIELDS = ("party", "list_heading", "entry", "description", "hs_codes", "quote", "passage")
+
+
+def short_supply_rows(text):
+    """Rows of the seed korus_short_supply: one per entry of each Party's list in Appendix 4-B-1 (entry 1, 2, ...)
+    with its description and codes; a list with no entry has one row, entry 0, quoting the words it prints instead."""
+    rows = []
+    for party, heading in SHORT_SUPPLY_PARTIES:
+        entries = short_supply_lists(text)[party]
+        if not entries:
+            rows.append({"party": party, "list_heading": heading, "entry": 0, "description": "", "hs_codes": "",
+                         "quote": "%s No items." % heading, "passage": "Appendix 4-B-1"})
+    return rows
+
+
+# What the origin page, the workbook and the brief quote of Section XI's Rules 1 to 3, Annex 4-B (the lists' terms and
+# end) and Article 4.2.8 (sets), as printed (typed from USTR's PDFs; the test korus_textile_provisions_quote_the_text
+# finds each in the stored passage). value: the figure the provision sets, where it sets one.
+TEXTILE_PROVISIONS = (
+    ("rule_1", "Annex 4-A, Section XI", "Section XI, Rule 1",
+     "Rule 1: An importing Party shall consider a textile good of Chapter 51, 52, 54, 55, 58, or 60 to be originating "
+     "if it is wholly formed and finished in the territory of one or both of the Parties from: (a) one or more fibers "
+     "and yarns on its list in Appendix 4-B-1; or (b) a combination of the fibers and yarns referred to in "
+     "subparagraph (a) and one or more fibers and yarns originating under this Annex.", ""),
+    ("rule_2", "Annex 4-A, Section XI", "Section XI, Rule 2",
+     "Rule 2: An importing Party shall consider an apparel good of Chapter 61 or 62 to be originating if it is cut or "
+     "knit to shape, or both, and sewn or otherwise assembled in the territory of one or both of the Parties, and if "
+     "the fabric of the outer shell, exclusive of collars and cuffs, where applicable, is wholly of: (a) one or more "
+     "fabrics on its list in Appendix 4-B-1; or (b) one or more fabrics or knit to shape components formed in the "
+     "territory of one or both of the Parties from one or more of the yarns on its list in Appendix 4-B-1; or (c) any "
+     "combination of the fabrics referred to in subparagraph (a), the fabrics or knit to shape components referred to "
+     "in subparagraph (b), or one or more fabrics or knit to shape components originating under this Annex.", ""),
+    ("rule_3", "Annex 4-A, Section XI", "Section XI, Rule 3",
+     "Rule 3: An importing Party shall consider an apparel good of Chapter 61 or 62 to be originating regardless of "
+     "the origin of any visible lining fabric described in Chapter Rule 1 for Chapter 61 or Chapter 62, as the case "
+     "may be, if such material is included in its list in Appendix 4-B-1 and the good meets all other applicable "
+     "requirements for preferential tariff treatment under this Agreement.", ""),
+    ("annex_4b_1", "Annex 4-B", "Annex 4-B, paragraph 1",
+     "an importing Party shall add a fiber, yarn, or fabric to its list in Appendix 4-B-1, if it determines, based on "
+     "information supplied by interested entities, that the fiber, yarn, or fabric is not available in commercial "
+     "quantities in a timely manner in its territory", ""),
+    ("annex_4b_5", "Annex 4-B", "Annex 4-B, paragraph 5(b)",
+     "An importing Party shall apply the treatment provided for in subparagraph (a) to goods imported into its "
+     "territory up to a quantity of 100 million square meter equivalents in each of the first five calendar years in "
+     "which this Agreement is in force.", "100000000"),
+    ("annex_4b_13", "Annex 4-B", "Annex 4-B, paragraph 13",
+     "Unless the Parties otherwise agree, this Annex shall cease to apply beginning on January 1 of the sixth calendar "
+     "year in which this Agreement is in force.", ""),
+    ("appendix_note", "Appendix 4-B-1", "Appendix 4-B-1, Note",
+     "A Party’s list in this Appendix shall remain in effect until the Party publishes a replacement list that, in "
+     "accordance with Annex 4-B, makes changes in its list.", ""),
+    ("ita_ceased", "ITA, Korea Commercial Availability", "ITA, Office of Textiles and Apparel",
+     "Annex 4-B, the commercial availability provision of the U.S.-Korea FTA, ceased to apply beginning on January 1, "
+     "2017. As a result, after that date articles that had been included in Appendix 4-B-1 are no longer treated as "
+     "originating goods for purposes of the specific rules of origin in Annex-4-A of the Agreement.", "20170101"),
+    ("article_4_2_8", "Article 4.2.8", "Article 4.2.8",
+     "Notwithstanding the specific rules of origin set out in Annex 4-A, textile or apparel goods classifiable under "
+     "General Rule of Interpretation 3 of the Harmonized System as goods put up in sets for retail sale shall not be "
+     "regarded as originating goods unless each of the goods in the set is an originating good or the total value of "
+     "the non-originating goods in the set does not exceed ten percent of the customs value of the set.", "10"),
+)
+TEXTILE_PROVISION_FIELDS = ("key", "agreement", "passage", "provision", "quote", "value")
+
+
+def textile_provision_rows():
+    """Rows of the seed korus_textile_provisions."""
+    return [{"key": key, "agreement": "KORUS", "passage": passage, "provision": provision, "quote": quote,
+             "value": value} for key, passage, provision, quote, value in TEXTILE_PROVISIONS]
 
 
 def textile_excerpt(text):

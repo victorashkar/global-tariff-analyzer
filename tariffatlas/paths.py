@@ -19,6 +19,8 @@ AUTOMOTIVE_THRESHOLDS = ROOT / "warehouse" / "seeds" / "automotive_thresholds.cs
 # The dbt seed of the product-specific rules of KORUS (Annex 6-A) and CAFTA-DR (Annex 4.1), one row per way to qualify,
 # read from data/fta_origin/texts.jsonl (sources/fta_rules.py); the origin page loads it.
 FTA_ORIGIN_RULES = ROOT / "warehouse" / "seeds" / "fta_origin_rules.csv"
+KORUS_SHORT_SUPPLY = ROOT / "warehouse" / "seeds" / "korus_short_supply.csv"
+KORUS_TEXTILE_PROVISIONS = ROOT / "warehouse" / "seeds" / "korus_textile_provisions.csv"
 # The dbt seed of the WCO's correlation tables between HS editions (2002 to 2022), one row per pair of old and new
 # 6-digit codes read from data/hs/wco_table_ii.jsonl (sources/hs_correlation.py); the bound rates walk a Schedule's
 # codes through it to the trade's edition (bound_conversion.py, spark/bound_rates.py).

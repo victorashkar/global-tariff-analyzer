@@ -4,6 +4,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The origin page applies KORUS's short-supply rules (Section XI, Rules 1 to 3 of Annex 4-A) and its rule for goods
+  put up in sets for retail sale (Article 4.2.8). A fiber, yarn or fabric can be marked as on the short-supply list
+  of Appendix 4-B-1 and the claim confirmed with a tick; the page then checks the Rule for the good's chapter, the
+  material's stage, the list and the date of entry, and shows each test. USTR's Appendix prints "No items." on both
+  lists, and Annex 4-B ceased to apply on January 1, 2017 (ITA), so every such claim is refused with those words
+  quoted: the Korean T-shirt knit from Chinese cotton yarn fails with the tick and without it. A set originates if
+  every good in it does or its non-originating goods are worth no more than 10% of its customs value: a scarf and
+  gloves set is linked at 9.00% (originates) and 11.00% (does not). The origin workbook gains a Short supply sheet and
+  a Sets sheet of live formulas, and the brief a slide for each. ([#169])
 - The EU's listed share of US goods is now also read from the US side. US exports of 2025 to each EU member by 8-digit
   Schedule B line come from Census's December export file (60,974 lines, held to Census's 6-digit totals to the
   dollar by a dbt test), and a seed of 557 rows ties the Schedule B lines of the 89 partly listed codes to the EU's

@@ -317,3 +317,42 @@ seeds:
     columns:
       - name: iso3
         data_tests: [unique, not_null]
+  - name: korus_short_supply
+    description: >
+      KORUS Appendix 4-B-1, the lists of fibers, yarns and fabrics not available in commercial quantities that Section
+      XI's Rules 1 to 3 of Annex 4-A treat as originating, read from USTR's PDF as stored in data/fta_origin/texts.jsonl
+      (scripts/refresh.py fta_origin, tariffatlas/sources/fta_rules.py, short_supply_rows): one row per entry of each
+      Party's list (entry 1, 2, ... with its description and codes), and for a list that prints no entry one row,
+      entry 0, quoting the words it prints instead. Both lists print "No items.", so the seed has two rows and no entry.
+      The test korus_textile_provisions_quote_the_text finds every quote in the stored Appendix; tests/test_korus_short_supply.py
+      counts the entries against the stored text.
+    config:
+      column_types: {party: varchar, list_heading: varchar, entry: integer, description: varchar, hs_codes: varchar,
+                     quote: varchar, passage: varchar}
+    data_tests:
+      - unique_together: {arguments: {columns: [party, entry]}}
+    columns:
+      - name: party
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Korea', 'United States']
+      - name: quote
+        data_tests: [not_null]
+  - name: korus_textile_provisions
+    description: >
+      The provisions of KORUS the origin page, workbook and brief quote for short supply and sets, each typed from
+      USTR's PDFs (tariffatlas/sources/fta_rules.py, TEXTILE_PROVISIONS): Section XI's Rules 1 to 3 of Annex 4-A,
+      paragraphs 1, 5(b) and 13 of Annex 4-B, the Note of Appendix 4-B-1, Article 4.2.8 on sets (value 10, the percent
+      of the set's customs value its non-originating goods may reach) and the sentence of ITA's Office of Textiles and
+      Apparel that Annex 4-B ceased to apply on January 1, 2017 (value 20170101). The test
+      korus_textile_provisions_quote_the_text finds each quote in its stored passage.
+    config:
+      column_types: {key: varchar, agreement: varchar, passage: varchar, provision: varchar, quote: varchar,
+                     value: varchar}
+    columns:
+      - name: key
+        data_tests: [unique, not_null]
+      - name: quote
+        data_tests: [not_null]
