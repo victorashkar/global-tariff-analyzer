@@ -2,6 +2,7 @@
 
     python scripts/sharepoint_library.py publish "<shipment page link>" --entry-date 2026-12-14
     python scripts/sharepoint_library.py changed [--no-write]
+    python scripts/sharepoint_library.py publish-origin "<origin page link>" --entry-date 2026-12-14
 
 publish takes the link of the shipment page (or just its query). When the link holds a kept version (its `kept` and
 `kept_on`), that version is published; otherwise the inputs on the page, on the date in `kept_on` or else the
@@ -15,7 +16,11 @@ order now gives the chosen company a rate of its own that differs. Unless --no-w
 kept' and 'What changed' columns of their files, and the 'Deposit rate' column of the flagged ones, each only where
 the file does not already say so.
 
-Both need four environment variables, and do nothing without them:
+publish-origin takes the link of the origin page (or its query) and publishes its origin workbook and brief, on the
+date in `kept_on` or else the latest stored data date; for goods put up in a set, the 'Set origin' and 'Set goods'
+columns record whether each good's origin was traced through its own rule or typed. changed leaves these files alone.
+
+All three need four environment variables, and do nothing without them:
 
     SHAREPOINT_TENANT_ID         the Entra ID tenant (directory) id
     SHAREPOINT_CLIENT_ID         the app registration's application (client) id
@@ -50,6 +55,10 @@ def main(argv=None, environ=None, send=sharepoint.urllib_send, store=None, out=s
     publish.add_argument("link", help="the shipment page's link, or its query")
     publish.add_argument("--entry-date", required=True, type=datetime.date.fromisoformat,
                          help="the date the goods are, or are to be, entered (YYYY-MM-DD)")
+    origin = commands.add_parser("publish-origin", help="publish one origin check (a good, or goods put up in a set)")
+    origin.add_argument("link", help="the origin page's link, or its query")
+    origin.add_argument("--entry-date", required=True, type=datetime.date.fromisoformat,
+                        help="the date the goods are, or are to be, entered (YYYY-MM-DD)")
     changed = commands.add_parser("changed", help="list the kept versions today's stored schedule changes")
     changed.add_argument("--no-write", action="store_true", help="only print; leave the library's columns alone")
     args = parser.parse_args(argv)
@@ -74,6 +83,23 @@ def main(argv=None, environ=None, send=sharepoint.urllib_send, store=None, out=s
             print(exc, file=out)
             return 1
         print("Kept version %s, worked out on the schedule of %s:" % (version.id, version.kept_on), file=out)
+        for name, item in published:
+            print("  %s  %s" % (name, item.get("webUrl", "")), file=out)
+        return 0
+    if args.command == "publish-origin":
+        from urllib.parse import parse_qsl, urlencode, urlsplit
+        query = urlsplit(args.link).query if "?" in args.link else args.link
+        pairs = parse_qsl(query, keep_blank_values=True)
+        kept_on = dict(pairs).get("kept_on")
+        dates = store.history.dates()
+        day = datetime.date.fromisoformat(kept_on) if kept_on else (dates[-1] if dates else datetime.date.today())
+        version = sharepoint.OriginVersion(urlencode([(k, v) for k, v in pairs if k != "kept_on"]), day)
+        try:
+            published = library.publish_origin(store, version, args.entry_date)
+        except ValueError as exc:
+            print(exc, file=out)
+            return 1
+        print("Origin check %s, worked out on the data of %s:" % (version.id, version.kept_on), file=out)
         for name, item in published:
             print("  %s  %s" % (name, item.get("webUrl", "")), file=out)
         return 0
