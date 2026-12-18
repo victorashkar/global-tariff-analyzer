@@ -184,7 +184,16 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   non-originating by its rule and passes at 9.00% and fails at 11.00%; under CAFTA-DR the gloves typed "originating"
   by mistake are found non-originating and the set fails at 14.00%. The Sets sheet gets one row per good whose traced
   origin is a formula over a Set materials sheet, the set slide a *Found by* column naming the goods traced and
-  typed, and a kept origin check its *Set origin* and *Set goods* columns in SharePoint.
+  typed, and a kept origin check its *Set origin* and *Set goods* columns in SharePoint. A bought-in yarn can be
+  traced to its supplier's fiber: a supplier block gives the yarn's code, where it was spun, and each of its fibers
+  with where it was formed; the page applies the yarn's own rule (read from the stored rules by SQL: cotton yarn's
+  "52.01 through 52.07 from any other chapter" is fiber forward) to the fibers formed outside the Parties, with de
+  minimis by weight of the yarn, and counts the yarn in the good's rule as it finds it, in place of an `originating`
+  mark on the material's line, which is kept only where no supplier is given and then marked as taken on the user's
+  word. A cotton yarn spun in Korea from US cotton is originating and the T-shirt knit from it meets the rule of
+  61.09; from Indian cotton it is not, and the shirt fails (95.00% of the body); stripes of such yarn at 8.00% of the
+  body fail KORUS's 7% and pass CAFTA-DR's 10%. The workbook gains a Suppliers sheet of formulas the Origin check
+  counts each yarn from, and the brief a *Bought-in yarns* slide.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
   its own US duty at once (Taiwan included, from its imports by code), each reaching the covered share of its goods
   where its trade by code is stored. Taiwan starts from the ordinary rate of its own goods (below).
@@ -518,7 +527,11 @@ Availability page that dates Annex 4-B's end, and writes two more seeds: `korus_
 row per entry, or the list's own words when it prints none: two rows, no entry) and `korus_textile_provisions` (ten
 provisions quoted: Rules 1 to 3, Annex 4-B paragraphs 1, 5(b) and 13, the Appendix's Note, ITA's sentence, Article
 4.2.8, and CAFTA-DR's Article 3.25.9 under its own agreement). The dbt test `korus_textile_provisions_quote_the_text` finds every quote of both in its stored passage, and a
-Python test counts the Appendix's entries against the stored text. On Snowflake the file loads through the same `snowflake_stage` macro (a JSON
+Python test counts the Appendix's entries against the stored text. The yarn rules the origin page's worked supplier
+traces use are the seed `yarn_supplier_traces` (six rows, written by `scripts/yarn_traces.py` from the app's own
+finding: rule 672 of KORUS and rule 401 of CAFTA-DR); the dbt test `yarn_supplier_traces_hold_to_stored_rules` finds
+each in `fta_origin_rules` with the same number, way, range and words, and checks that it holds the yarn's code, that
+no narrower stored rule does and that it is a yarn rule (chapters 50 to 55) read into a test. On Snowflake the file loads through the same `snowflake_stage` macro (a JSON
 file format); that SQL was only compiled, never run against Snowflake. The app reads the seed CSV, not the warehouse.
 
 `tests/test_census.py` reads the real lines of three codes, stored in
@@ -1896,9 +1909,11 @@ images in `docs/screenshots`, each in the light and the dark theme (pass `--chro
   6108.31 among them); its visible lining rules and its rules for 42.02, 70.19 and 94.04 are not applied. Section
   XI's Rules 1 to 3 are applied against Appendix 4-B-1 as USTR prints it (no items); a replacement list a Party
   posted elsewhere, the rule changes made by consultation under Article 4.2.3 (cuprammonium rayon yarn, from August 1,
-  2024) and Annex 4-B's yearly cap of 100 million square meter equivalents are not read. A set's goods are judged by
-  the origin the user gives each one, not traced, and a yarn bought from
-  another Korean spinner is taken as non-originating only if listed so. De minimis by weight counts every failing
+  2024) and Annex 4-B's yearly cap of 100 million square meter equivalents are not read. A set's good given without
+  its materials keeps the origin typed for it. A bought-in yarn is traced one step only: a fiber formed in a Party
+  is taken as originating, without its own rule; the supplier block is for yarns (not fabrics), is not read for the
+  goods of a set, and is not applied under USMCA; KORUS's rule for the yarns of 55.08 to 55.11 is kept as text, so
+  there the user's mark decides. De minimis by weight counts every failing
   material, where Article 4.2.7 speaks of fibers and yarns. The chapter and section notes of both annexes are quoted with a rule, not
   applied, and the exclusions of Annex 6-B and Annex 4.6 are matched by code. Of USMCA's 1,417 ways to qualify, 178 use words the
   reader does not turn into a test (materials described in words, "more than one of the following", processes);

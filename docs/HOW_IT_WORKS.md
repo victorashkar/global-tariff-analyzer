@@ -1454,6 +1454,97 @@ workbook and brief are uploaded as *Origin workbook* and *Origin brief*, and two
 it was found, then the verdict), so a team can find the sets whose origin rests on a typed word. The weekly review of
 kept shipments leaves these files alone.
 
+### Is a bought-in yarn originating? Tracing it to its supplier's fiber (KORUS Annex 4-A, CAFTA-DR Annex 4.1)
+
+The T-shirt rules above are *yarn forward*: the rule of 61.09 excepts the cotton yarns of 52.04 through 52.12, so a
+shirt knit from non-originating yarn fails. That raises the question every apparel maker has to answer: is the yarn I
+bought originating? A yarn is not originating just because a spinner in Korea or Honduras sold it. It is originating
+only if it meets **its own rule**, and the rule of cotton yarn is printed further up the same annex:
+
+> A change to heading 52.01 through 52.07 from any other chapter, except from heading 54.01 through 54.02, ...
+> (KORUS Annex 4-A; CAFTA-DR Annex 4.1 prints the same change with its own exceptions)
+
+Raw cotton is heading 52.01, in the same chapter 52 as the yarn, so raw cotton never makes "a change from any other
+chapter". The rule is therefore *fiber forward*: the cotton itself must be grown in the Parties (Korea and the United
+States under KORUS; the United States, Costa Rica, the Dominican Republic, El Salvador, Guatemala, Honduras and
+Nicaragua under CAFTA-DR). Until now the page took the user's word for which yarns were originating: whatever was not
+listed among the non-originating materials was. Now a supplier can be traced.
+
+**What you type.** List the yarn among the materials, as before (code, value, name, weight). Then in the new field
+*Bought-in yarns and their suppliers*, give a block for it: the yarn's code, the country where it was spun, a name and
+its weight; under it, one line per fiber starting with `-`: the fiber's code, the country where it was formed (grown,
+or extruded for a man-made fiber) and its weight.
+
+    5205.22.00, Korea, combed cotton yarn for the stripes, 0.016 kg
+    - 5201.00.18, India, raw cotton, 0.016 kg
+
+A material line may also end with `originating`: that is your word that a bought-in material is originating. It is
+used only where no supplier block is given, and the page then says the material was counted *on your word*. Where a
+supplier block is given, the yarn's own rule decides, whatever the mark says.
+
+**What the page does with each yarn.**
+
+1. Spun outside the Parties: the yarn is non-originating. It was not produced in a Party, so no rule can help it.
+2. Spun in a Party: every fiber formed outside the Parties is a non-originating material of the yarn. The page reads
+   the rule of the yarn's own code from the stored rules (the same SQL that finds a good's rule) and applies it to
+   those fibers, with de minimis by weight of the yarn (7% under KORUS Article 4.2.7, 10% under CAFTA-DR Article
+   3.25.7) when the weights are given. A fiber formed in a Party is taken as originating; its own rule is not traced
+   in turn.
+3. Meets its rule: the yarn is originating. It leaves the materials the good's rule tests, and its value moves from
+   non-originating materials (VNM) to originating materials (VOM). Does not meet: it stays a non-originating material
+   of the good and is tested against the good's rule like any other.
+4. A rule the program cannot read (KORUS's rule for the staple-fiber yarns of 55.08 to 55.11 is kept as text) leaves
+   the decision to your mark, and the page says so.
+
+*The yarn, by hand.* A Korean mill buys 0.19 kg of cotton yarn of 5205.12.10 for each T-shirt from a spinner in Korea.
+
+| Cotton from | Is the cotton originating? | Does it make the change of 52.01-52.07? | De minimis by weight (7%) | The yarn |
+|---|---|---|---|---|
+| the United States | yes, the US is a Party | nothing to test: no non-originating fiber | not needed | originating |
+| India | no | no: 52.01 is in the yarn's own chapter 52 | 0.19 / 0.19 = 100.00%, more than 7% | non-originating |
+
+*The T-shirt, by hand.* The shirt (6109.10.00, $8, body 0.2 kg, knit and sewn in Korea) is knit from that yarn.
+
+| Yarn spun from | The yarn in the shirt's rule | De minimis by weight of the body (7%) | The shirt |
+|---|---|---|---|
+| US cotton | originating: not tested, $1.90 moves from VNM to VOM | not needed | meets the rule of 61.09 |
+| Indian cotton | non-originating, and 52.04-52.12 is excepted | 0.19 / 0.2 = 95.00%, more than 7% | does not meet it |
+
+*When de minimis saves the shirt, and when it does not.* Now the body is knit from the US-cotton yarn (0.184 kg) with
+stripes of a combed cotton yarn of 5205.22.00 that the Korean spinner made from Indian cotton (0.016 kg). The body
+yarn is originating; the stripe yarn is not, and the rule of 61.09 excepts it. De minimis is the only way out:
+
+| Agreement | Stripe yarn spun in | Stripe weight / body weight | Limit | The shirt |
+|---|---|---|---|---|
+| KORUS | Korea | 0.016 / 0.2 = 8.00% | 7% (Article 4.2.7) | does not meet the rule |
+| KORUS, lighter stripes | Korea | 0.012 / 0.2 = 6.00% | 7% | meets it |
+| CAFTA-DR, sewn in Honduras | Guatemala | 0.016 / 0.2 = 8.00% | 10% (Article 3.25.7) | meets it |
+
+Under CAFTA-DR the body yarn is spun in Honduras from US cotton and the stripe yarn in Guatemala from Indian cotton.
+Guatemala is a Party, but that does not make the stripe yarn originating: its cotton is Indian, and its own rule is
+fiber forward. The same 8% that fails under KORUS passes under CAFTA-DR only because CAFTA-DR's de minimis is 10%.
+
+**In the workbook.** A *Suppliers* sheet has one row per bought-in yarn (or per material marked originating) and
+below it one row per fiber. Each fiber's *Formed in a Party* is `COUNTIF(Supplier_parties, country) > 0` over the list
+of the Parties on the same sheet; *Fails* is 1 for a fiber formed outside the Parties that does not make the change of
+the yarn's rule (that one reading of the rule is filled in by the app); its weight that fails is added up for its
+yarn with SUMIF. The yarn's traced origin is 0 when it was spun outside the Parties, 1 when no fiber fails, and
+otherwise 1 only if the failing fibers weigh no more than `Yarn_weight_percent` (7% or 10%) of the yarn. *Found by* is
+"typed" when no supplier was given (or the rule could not be read), and then the mark typed on the page counts. The
+Origin check counts a yarn as originating when its Suppliers row does, so a reviewer who types "United States" in
+place of "India" for the cotton sees the yarn, and then the T-shirt, meet their rules. The Sources sheet quotes each
+yarn's rule.
+
+**In the brief.** A slide *Bought-in yarns* lists each yarn, where it was spun, its fibers formed outside the Parties,
+its rule, how its origin was found (its supplier or the mark) and what was counted, then whether the good meets its
+rule with those yarns; the speaker notes quote each yarn's rule.
+
+**Held to the stored rules by dbt.** The yarns of these worked cases and the rule each was traced under are written
+by `scripts/yarn_traces.py` to the seed `yarn_supplier_traces` (six rows: rule 672 of KORUS and rule 401 of CAFTA-DR,
+both "52.01-52.07"). The dbt test `yarn_supplier_traces_hold_to_stored_rules` finds each row's rule in
+`fta_origin_rules` with the same number, way, range and words, checks that it holds the yarn's code, that no narrower
+stored rule does, and that it is a rule of chapters 50 to 55 read into a test.
+
 ### Cars and light trucks: the automotive Appendix (USMCA)
 
 Cars and their parts are the largest trade under USMCA, and the case a broker is asked about most. For headings
