@@ -133,6 +133,8 @@ class Material:
     weight: float = None        # kg, for de minimis by weight (textile goods); None when not given
     marked_elastomeric: bool = False
     short_supply: bool = False  # marked by the user as on KORUS Appendix 4-B-1 (korus_textiles.short_supply)
+    ticked_originating: bool = False    # a bought-in material the user marks originating (yarn_suppliers.apply: its
+                                        # supplier's block, when given, decides instead)
 
     @property
     def elastomeric(self):
@@ -305,7 +307,8 @@ def read_materials(text):
     CA, MX or US (or Canada, Mexico, United States) marks a material originating in that Party. For a textile good,
     a field "0.016 kg" (or "16 g") gives the material's weight, a field "elastomeric" marks it as elastomeric
     content and a field "short supply" marks it as a fiber, yarn or fabric the user says is on KORUS Appendix 4-B-1;
-    those fields may come in any order after the name. ShiftError names the first bad line."""
+    a field "originating" marks a bought-in material the user says is originating (yarn_suppliers.apply); those
+    fields may come in any order after the name. ShiftError names the first bad line."""
     out = []
     for number, line in enumerate((text or "").splitlines(), 1):
         if not line.strip():
@@ -321,7 +324,7 @@ def read_materials(text):
         if not 0 <= value < 1e12:
             raise ShiftError("Material line %d: the value must be zero or more." % number)
         fields = [f.strip() for f in parts[2].split(",")] if len(parts) > 2 else []
-        party, weight, elastomeric, short = "", None, False, False
+        party, weight, elastomeric, short, ticked = "", None, False, False, False
         while fields:
             last = fields[-1]
             measured = WEIGHT.match(last)
@@ -331,12 +334,14 @@ def read_materials(text):
                 elastomeric = True
             elif last.lower() == "short supply":
                 short = True
+            elif last.lower() == "originating":
+                ticked = True
             elif measured and weight is None:
                 weight = float(measured.group(1)) / (1000 if measured.group(2).lower() == "g" else 1)
             else:
                 break
             fields.pop()
-        out.append(Material(code, value, ", ".join(fields), party, weight, elastomeric, short))
+        out.append(Material(code, value, ", ".join(fields), party, weight, elastomeric, short, ticked))
     return out
 
 

@@ -8,7 +8,7 @@ from datetime import date
 from flask import Blueprint, Response, render_template, request
 
 from .. import charts
-from ..customs import automotive, korus_textiles, origin_deck, origin_workbook, tariff_shift
+from ..customs import automotive, korus_textiles, origin_deck, origin_workbook, tariff_shift, yarn_suppliers
 from ..customs.workbook import MIMETYPE
 from ..customs.regional_value import AGREEMENTS, METHODS, ContentError, Costs, qualify
 from .csvfile import csv_response
@@ -126,8 +126,33 @@ HONDURAS_SET_EXAMPLE = {"agreement": "CAFTA-DR", "hts": "6117.10.60", "value": "
                                      "6116.92.64, 1.40, knitted cotton gloves, 0.05 kg, originating\n"
                                      "- 5205.12.10, 0.45, cotton yarn from China, 0.045 kg"}
 TRACED_SET_EXAMPLES = (KOREA_TRACED_SET_EXAMPLE, KOREA_TRACED_SET_OVER_EXAMPLE, HONDURAS_SET_EXAMPLE)
+# Invented T-shirts of 6109.10.00 knit and sewn from cotton yarn bought from a spinner, each yarn traced to its
+# supplier's cotton, worked by hand in docs/HOW_IT_WORKS.md. KORUS Annex 4-A's rule of 52.01 through 52.07 asks a change
+# from any other chapter: raw cotton of 52.01 is in the yarn's own chapter, so a yarn spun in Korea from Indian cotton
+# is not originating (0.19 kg of 0.19 kg, 100%, over the 7% of Article 4.2.7), while one spun there from US cotton is.
+# The shirt of the first passes the rule of 61.09; the shirt of the second fails it (0.19 kg of the 0.2 kg body, 95%).
+KOREA_YARN_EXAMPLE = {"agreement": "KORUS", "hts": "6109.10.00", "value": "8", "originating": "1.2", "weight": "0.2",
+                      "assembled": "1", "materials": "5205.12.10, 1.90, cotton yarn from a Korean spinner, 0.19 kg",
+                      "suppliers": "5205.12.10, Korea, cotton yarn from a Korean spinner, 0.19 kg\n"
+                                   "- 5201.00.18, United States, raw cotton, 0.19 kg"}
+KOREA_YARN_INDIA_EXAMPLE = dict(KOREA_YARN_EXAMPLE, suppliers=KOREA_YARN_EXAMPLE["suppliers"].replace(
+    "United States", "India"))
+# The body knit from that originating yarn (0.184 kg) with stripes of a combed cotton yarn of 5205.22 spun in Korea from
+# Indian cotton (0.016 kg): the stripe yarn is not originating, and 0.016 / 0.2 = 8.00% of the body is over KORUS's 7%,
+# so the shirt fails. The same shirt sewn in Honduras under CAFTA-DR, the body yarn spun in Honduras from US cotton and
+# the stripe yarn in Guatemala from Indian cotton: 8.00% is within the 10% of Article 3.25.7, so it meets the rule.
+KOREA_STRIPES_EXAMPLE = dict(KOREA_YARN_EXAMPLE, materials=(
+    "5205.12.10, 1.75, cotton yarn for the body, 0.184 kg\n5205.22.00, 0.15, combed cotton yarn for the stripes, "
+    "0.016 kg"), suppliers=(
+    "5205.12.10, Korea, cotton yarn for the body, 0.184 kg\n- 5201.00.18, United States, raw cotton, 0.184 kg\n"
+    "5205.22.00, Korea, combed cotton yarn for the stripes, 0.016 kg\n- 5201.00.18, India, raw cotton, 0.016 kg"))
+HONDURAS_STRIPES_EXAMPLE = dict(KOREA_STRIPES_EXAMPLE, agreement="CAFTA-DR", suppliers=(
+    "5205.12.10, Honduras, cotton yarn for the body, 0.184 kg\n- 5201.00.18, United States, raw cotton, 0.184 kg\n"
+    "5205.22.00, Guatemala, combed cotton yarn for the stripes, 0.016 kg\n- 5201.00.18, India, raw cotton, 0.016 kg"))
+YARN_EXAMPLES = (KOREA_YARN_EXAMPLE, KOREA_YARN_INDIA_EXAMPLE, KOREA_STRIPES_EXAMPLE, HONDURAS_STRIPES_EXAMPLE)
 FTA_EXAMPLES = (KOREA_EXAMPLE, GUATEMALA_EXAMPLE) + KOREA_SHIRT_EXAMPLES + (
-    KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, KOREA_SHIRT_UNTICKED_EXAMPLE) + KOREA_SET_EXAMPLES + TRACED_SET_EXAMPLES
+    KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, KOREA_SHIRT_UNTICKED_EXAMPLE) + KOREA_SET_EXAMPLES + TRACED_SET_EXAMPLES + \
+    YARN_EXAMPLES
 MAX_WEIGHT = 1e6                # kg
 VERDICTS = {"meets": "meets", "fails": "does not meet", "unchecked": "meets, if the conditions below hold,",
             "unread": "cannot be decided here for", "depends": "may or may not meet, depending on which goods of the code it is,"}
@@ -217,6 +242,30 @@ def read_set(args, code, store):
                                      read_entry_date(args)), note
 
 
+def read_bought_in(args, code, materials, costs, store):
+    """(materials the good's rule tests, Costs, yarn_suppliers.BoughtIn or None, note) once each bought-in material
+    with a supplier block (the field `suppliers`) or marked "originating" is counted as its supplier, or the mark, says.
+    A material counted as originating leaves the materials tested, and its value moves from VNM to VOM, as accumulation
+    does under USMCA. ValueError carries a message for the page."""
+    suppliers = yarn_suppliers.read_suppliers(args.get("suppliers", ""))
+    note = ""
+    if suppliers and code not in yarn_suppliers.PARTIES:
+        note = ("A bought-in yarn is traced to its supplier's fibers under KORUS and CAFTA-DR; under %s the supplier "
+                "block is not applied (mark a material CA, MX or US and tick accumulation instead)." % code)
+        suppliers = []
+    if not suppliers and not any(m.ticked_originating for m in materials):
+        return materials, costs, None, note
+    bought = yarn_suppliers.apply(store.book if store is not None else None, materials, suppliers, code)
+    if bought.unmatched:
+        note = ("No material of the good has the code of %s, so %s not used: give the yarn's code on its material "
+                "line too." % ("; ".join(s.label for s in bought.unmatched),
+                               "it is" if len(bought.unmatched) == 1 else "they are"))
+    moved = bought.moved
+    costs = replace(costs, non_originating=round(max(costs.non_originating - moved, 0.0), 6),
+                    originating=round(costs.originating + moved, 6))
+    return bought.tested, costs, bought, note
+
+
 def accumulating(args):
     return args.get("accumulate", "") in ("1", "on", "yes")
 
@@ -231,6 +280,7 @@ def assess(args, store=None):
     """Everything the page and the export show, or {"problem": message}."""
     try:
         code, costs, thresholds, materials, unlisted, accumulated = read(args)
+        materials, costs, bought, supplier_note = read_bought_in(args, code, materials, costs, store)
         shift, shift_note = None, ""
         entered = read_entry_date(args)
         set_result, set_note = read_set(args, code, store)
@@ -264,6 +314,7 @@ def assess(args, store=None):
             "skipped": skipped, "passing": [t.score.method for t in tests if t.passes], "shift": shift,
             "shift_note": shift_note, "materials": materials, "unlisted": unlisted, "accumulated": accumulated,
             "accumulate": accumulating(args), "marked": [m for m in materials if m.party], "vehicle": vehicle,
+            "bought_in": bought, "supplier_note": supplier_note,
             "vehicle_note": vehicle_note, "set": set_result, "set_note": set_note, "ticked": ticked(args),
             "entered": entered,
             "short_supply_terms": korus_textiles.provisions(store.book) if store is not None and code == "KORUS" else {},
@@ -327,6 +378,7 @@ def origin_pages(store=None):
                                shirt_examples=KOREA_SHIRT_EXAMPLES,
                                short_supply_examples=(KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, KOREA_SHIRT_UNTICKED_EXAMPLE),
                                set_examples=KOREA_SET_EXAMPLES, traced_set_examples=TRACED_SET_EXAMPLES,
+                               yarn_examples=YARN_EXAMPLES, bought_parties=yarn_suppliers.PARTIES,
                                vehicles=automotive.VEHICLES, vehicle_rows=automotive.rows,
                                core_parts=store.book.core_parts() if store else [],
                                appendix_source=store.appendix_citation() if store else None,

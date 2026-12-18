@@ -31,9 +31,9 @@ its tests and its part of HOW_IT_WORKS.md.
   (10-digit tariff items, "from: (a) ... or (b)"), the visible lining rules of chapters 61 and 62 and the Annex 4-A
   rules of 42.02, 70.19 and 94.04; the KORUS rule changes agreed under Article 4.2.3 that USTR's annex does not print
   yet (cuprammonium rayon yarn in woven fabrics of 54.08, effective August 1, 2024, by Proclamation 10053), read from
-  the proclamation; whether a bought-in yarn is itself originating (its own fiber-forward rule), traced from its
-  supplier; the chapter and section notes of both annexes, and accumulation and cumulation with the other Parties'
-  materials.
+  the proclamation; a bought-in fabric traced to its yarns (the supplier block takes yarns only), a fiber traced to
+  its own rule in turn, and supplier blocks for the goods of a set; the chapter and section notes of both annexes,
+  and accumulation and cumulation with the other Parties' materials.
 
 ## 3. Models
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
@@ -54,6 +54,15 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+A bought-in yarn traced to its supplier's fiber (18 December 2026): a supplier block on the origin page gives each
+bought-in yarn's code, where it was spun and its fibers with where each was formed; the yarn's own rule, read from
+the stored rules by SQL (cotton yarn: KORUS rule 672, CAFTA-DR rule 401, 52.01-52.07, fiber forward), is applied to
+the fibers formed outside the Parties with de minimis by weight, and the finding replaces the user's `originating`
+mark, which stands only where no supplier is given. Yarn spun in Korea from US cotton is originating and from Indian
+cotton is not; the T-shirt of 61.09 knit from each meets and fails its rule (95.00% of the body), and stripes of
+Indian-cotton yarn at 8.00% of the body fail KORUS's 7% and pass CAFTA-DR's 10%. The workbook's Suppliers sheet
+decides each yarn by formula and feeds the Origin check, the brief has a *Bought-in yarns* slide, and the seed
+`yarn_supplier_traces` with its dbt test holds the six yarn rules used to stored rule rows.
 KORUS and CAFTA-DR sets traced good by good (18 December 2026): CAFTA-DR Article 3.25.9 (Treatment of Sets) stored
 from USTR's Chapter Three and quoted in `korus_textile_provisions` (agreement CAFTA-DR, found in its passage by the
 dbt test); each good of a set given with its materials is run through the rule of its own code (Annex 4-A or 6-A,

@@ -386,8 +386,11 @@ def trace(book, good, agreement="KORUS", assembled=False, ticked=False, entered=
     if listed > good.value + 0.005:
         raise SetError("Set line %d: the materials of %s add up to $%s, more than its value of $%s." % (
             good.line, good.label, figure(listed), figure(good.value)))
-    costs = Costs(good.value, listed, 0.0, None, 0.0)
-    found = assess(book, good.code, list(good.materials), costs, 0.0, (), good.weight, agreement=agreement,
+    # A material marked "originating" is taken as marked (no supplier block is read for the goods of a set).
+    tested = [m for m in good.materials if not m.ticked_originating]
+    marked = listed - sum(m.value for m in tested)
+    costs = Costs(good.value, listed - marked, marked, None, 0.0)
+    found = assess(book, good.code, tested, costs, 0.0, (), good.weight, agreement=agreement,
                    assembled=assembled, ticked=ticked, entered=entered)
     good.trace = found
     verdict = found.verdict

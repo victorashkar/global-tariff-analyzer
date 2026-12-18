@@ -259,6 +259,13 @@ in and, for chapters 50 to 63, the stage of production it makes the good start f
   (Part II, or Section XI of Annex 4-A); `korus_textile_provisions_quote_the_text` finds every quote of the two KORUS
   seeds in its passage, and `tests/test_korus_short_supply.py` counts the Appendix's entries against the stored text;
   `tests/test_fta_rules.py` checks the seed is what the reader gives on the stored text.
+- `warehouse/seeds/yarn_supplier_traces.csv` is not read from a source: `scripts/yarn_traces.py` writes it from what
+  the origin page finds for its four worked supplier cases (the KORUS T-shirt of yarn spun in Korea from US and from
+  Indian cotton, the striped shirt under KORUS, and the same shirt under CAFTA-DR): six yarns, each with where it was
+  spun, its fibers formed outside the Parties, the rule of its own code (KORUS rule 672 or CAFTA-DR rule 401, both
+  52.01-52.07, way 1, fiber forward) and whether it was found originating (three yes, three no). The dbt test
+  `yarn_supplier_traces_hold_to_stored_rules` holds each row to its row of `fta_origin_rules`;
+  `tests/test_yarn_suppliers.py` checks the file is what the app finds on the stored rules.
 
 ## Change records of the schedule (USITC)
 

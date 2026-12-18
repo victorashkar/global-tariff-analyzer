@@ -61,6 +61,15 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    typed, so the result always says which goods' origins rest on a word typed by the user. The workbook keeps the one
    reading no formula can make (does a material make the change of its good's way) as an input on the Set materials
    sheet, and does the rest (de minimis by weight or value, the good's origin, the set's share) in formulas.
+   A bought-in yarn is traced the same way (`customs/yarn_suppliers.py`): its fibers formed outside the Parties are
+   run through `tariff_shift.assess` on the yarn's own code, so the yarn's rule comes from the same SQL over
+   `origin_rule` as any good's, and the finding replaces the user's `originating` mark on the material line before
+   the good's rule runs; the mark is kept only where no supplier block is given, and the result marks it typed. A
+   yarn found originating leaves the tested materials and its value moves from VNM to VOM, as accumulation does under
+   USMCA, so the value content and the tariff shift agree. The workbook keeps those yarns as Origin check rows whose
+   "counted as originating" is a formula over the Suppliers sheet, so a reviewer can undo the trace by changing a
+   fiber's country. The seed `yarn_supplier_traces` records the yarn rules the worked cases used, written from the
+   app's own finding, and a dbt test holds each to its row of `fta_origin_rules`.
 3. Domain modules, each one idea: `customs/` (value, rates, stacking, deposits, fees, drawback, origin content),
    `impact.py` (first-round price and quantity), `binding.py` (room under WTO bindings), `diversion.py` and `trade_shift.py` (where trade moves),
    `terms_of_trade.py`, `structure.py`, `ranking.py`, `events.py` (two windows, the t test, a calendar-time portfolio and a t test adjusted for
