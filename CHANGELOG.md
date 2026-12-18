@@ -11,7 +11,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   dbt seeds `fta_rule_amendments` and `fta_rule_amendment_quotes` are tested against them. A dyed cupro fabric woven
   in Korea from Japanese cupro yarn entered on 31 July 2024 fails the printed rule and entered on 1 August 2024 meets
   the amended one; the page says which rule applied and quotes each document with its page, and the origin workbook
-  and brief name the rule's source and date.
+  and brief name the rule's source and date. ([#179])
 - The origin page can trace a bought-in yarn to its supplier's fiber under KORUS and CAFTA-DR. A supplier block gives
   the yarn's code, where it was spun, and each of its fibers with where it was formed; the yarn's own rule (cotton
   yarn's "from any other chapter", which raw cotton of the same chapter cannot meet) decides whether it is
