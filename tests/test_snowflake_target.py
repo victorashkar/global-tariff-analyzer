@@ -393,6 +393,32 @@ def test_the_eu_lines_are_read_from_the_raw_table_and_dated_by_the_manifest_on_s
     assert 'eurostat_cn8:"retrieved"' in mart and "int_eu_listed_codes" in mart
 
 
+def test_the_census_export_tables_are_emptied_and_copied_in_again_with_the_columns_of_their_header(
+        capsys, tmp_path, monkeypatch):
+    """RAW.CENSUS_EXPORTS_SB8 and RAW.CENSUS_EXPORTS_HS6 are infra/'s typed tables: never re-created, each emptied and
+    refilled from the file the refresh step census_exports_sb8 writes whole."""
+    statements = show_load(capsys, tmp_path, monkeypatch)
+    for table, path in (("census_exports_sb8", "exports_sb8.csv"), ("census_exports_hs6", "exports_hs6.csv")):
+        at = next(n for n, s in enumerate(statements)
+                  if s.startswith("truncate table ") and s.endswith(".raw.%s;" % table))
+        copy = statements[at + 1]
+        with (DATA / "census" / path).open() as handle:
+            header = next(csv.reader(handle))
+        assert re.search(r"%s \(([^)]*)\)" % table, copy).group(1).split(", ") == header
+        assert "from @raw.tariff_files/census/ files = ('%s')" % path in copy
+        assert ".raw.tariff_census_exports_csv'" in copy and "force = true" in copy
+        assert not any(re.match(r"create or replace table \w+\.raw\.%s\b" % table, s) for s in statements)
+
+
+def test_the_us_side_is_read_from_the_raw_tables_and_dated_by_the_manifest_on_snowflake(compiled):
+    for model, table in (("stg_census_exports_sb8", "census_exports_sb8"),
+                         ("stg_census_exports_hs6", "census_exports_hs6")):
+        staged = (compiled / "models" / "staging" / (model + ".sql")).read_text()
+        assert re.search(r"from dummy\.raw\.%s\b" % table, staged)
+    mart = (compiled / "models" / "marts" / "partner_measures_on_us.sql").read_text()
+    assert 'census_exports_sb8:"retrieved"' in mart and "int_eu_listed_codes_us_side" in mart
+
+
 def test_the_spark_code_shares_are_read_from_the_raw_table_and_checked_against_the_lines_on_snowflake(compiled):
     staged = (compiled / "models" / "staging" / "stg_covered_share_codes.sql").read_text()
     assert re.search(r"from dummy\.raw\.covered_share_codes\b", staged)

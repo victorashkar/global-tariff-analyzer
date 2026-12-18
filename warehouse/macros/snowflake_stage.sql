@@ -23,6 +23,7 @@
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_comtrade_totals --target snowflake  Comtrade's totals, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_wto_notice_lines --target snowflake  the WTO notices' lines, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_eurostat_cn8 --target snowflake  Eurostat's CN lines, replaced
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_exports --target snowflake  Census's export lines and totals, replaced
         dbt run-operation restore_history --target snowflake     the snapshot tables from history/*.csv
         dbt build --target snowflake                             (both as TRANSFORMER, the profile's default)
 
@@ -38,7 +39,7 @@
          'columns': {'hts': 'variant', 'fedreg': 'variant', 'chapters': 'variant', 'wits': 'variant',
                      'wits_bound': 'variant', 'lists': 'variant', 'comtrade': 'variant', 'census': 'variant',
                      'census_hts10': 'variant', 'wto_notifications': 'variant', 'us_exports': 'variant',
-                     'eurostat_cn8': 'variant', 'bound_lines': 'variant', 'hs_correlation': 'variant'}},
+                     'eurostat_cn8': 'variant', 'census_exports_sb8': 'variant', 'bound_lines': 'variant', 'hs_correlation': 'variant'}},
         {'table': 'chapter99', 'path': 'hts/chapter99.json', 'format': 'json',
          'columns': {'release': 'variant', 'headings': 'variant'}},
         {'table': 'programs', 'path': 'programs.json', 'format': 'json',
@@ -436,6 +437,45 @@
 {% endmacro %}
 
 
+{#- US exports to each EU member by 8-digit Schedule B line and by 6-digit code (data/census/exports_sb8.csv and
+    exports_hs6.csv, Census's December export file) land in raw.census_exports_sb8 and raw.census_exports_hs6, which
+    infra/snowflake.tf creates with typed columns and one file format. A refresh reads the year again and writes both
+    files whole, so LOADER empties each table (TRUNCATE, granted on these two) and copies its file in again, with
+    force. stg_census_exports_sb8 and stg_census_exports_hs6 read them. Their columns, in the order of each file's
+    header (tests/test_snowflake_target.py checks them against the files and infra/snowflake.tf). -#}
+{% macro snowflake_census_exports_columns() %}
+    {{ return({'census_exports_sb8': ['partner', 'year', 'sb8', 'hs6', 'value_usd'],
+               'census_exports_hs6': ['partner', 'year', 'hs6', 'value_usd']}) }}
+{% endmacro %}
+
+
+{% macro snowflake_census_exports_load() %}
+    {%- set files = {'census_exports_sb8': 'exports_sb8.csv', 'census_exports_hs6': 'exports_hs6.csv'} -%}
+    {%- set statements = [] -%}
+    {%- for name, columns in snowflake_census_exports_columns().items() -%}
+        {%- set table = target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.' ~ name -%}
+        {%- do statements.append('truncate table ' ~ table) -%}
+        {%- do statements.append('copy into ' ~ table ~ ' (' ~ columns | join(', ') ~ ') from '
+            ~ snowflake_stage_path('census/') ~ " files = ('" ~ files[name] ~ "')"
+            ~ " file_format = (format_name = '" ~ snowflake_file_format('census_exports_csv') ~ "')"
+            ~ ' force = true on_error = abort_statement') -%}
+    {%- endfor -%}
+    {{ return(statements) }}
+{% endmacro %}
+
+
+{#- Run by LOADER after `put file://data/census/exports_*.csv @raw.tariff_files/census/ overwrite = true`. -#}
+{% macro load_census_exports() %}
+    {%- if target.type != 'snowflake' -%}
+        {{ exceptions.raise_compiler_error('load_census_exports is for the snowflake target; DuckDB reads data/ in place') }}
+    {%- endif -%}
+    {%- for sql in snowflake_census_exports_load() -%}
+        {% do run_query(sql) %}
+    {%- endfor -%}
+    {{ log('replaced raw.census_exports_sb8 and raw.census_exports_hs6 from ' ~ snowflake_stage_path('census/'), info=true) }}
+{% endmacro %}
+
+
 {% macro snowflake_stage_path(path) -%}@{{ var('snowflake_stage') }}/{{ path }}{%- endmacro %}
 
 
@@ -509,6 +549,7 @@
     {%- for sql in snowflake_comtrade_totals_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_wto_notice_lines_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_eurostat_cn8_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
+    {%- for sql in snowflake_census_exports_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for table, spec in history_tables().items() -%}
         {%- for sql in snowflake_copy_into(target.schema ~ '.' ~ table ~ '_csv', 'history/' ~ spec.file, 'csv',
                                            spec.columns) -%}

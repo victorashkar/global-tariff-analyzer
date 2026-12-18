@@ -64,7 +64,8 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     assert dag.get_task("census_hts10").upstream_task_ids == set()
     assert dag.get_task("history").upstream_task_ids == {"manifest", "census_hts10", "census_claims",
                                                          "census_hts10_all", "census_charges", "census_quota_monthly",
-                                                         "wto_notifications", "eurostat_cn8", "bound_lines"}
+                                                         "wto_notifications", "eurostat_cn8", "census_exports_sb8",
+                                                         "bound_lines"}
     # Census's import charges by 10-digit line too, outside the Comtrade pool: the history, then the Spark jobs
     # (freight_by_code among them) and the report all come after it.
     assert dag.get_task("census_charges").upstream_task_ids == set()
@@ -86,9 +87,15 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     assert dag.get_task("wto_notifications").pool == "comtrade" and dag.get_task("wto_notifications").retries >= 1
     # Eurostat's CN lines come from ec.europa.eu, not Comtrade: their own branch outside the pool, before the history.
     assert dag.get_task("eurostat_cn8").upstream_task_ids == set()
-    assert dag.get_task("eurostat_cn8").downstream_task_ids == {"history"}
+    assert dag.get_task("eurostat_cn8").downstream_task_ids == {"history", "census_exports_sb8"}
     assert dag.get_task("eurostat_cn8").pool != "comtrade" and dag.get_task("eurostat_cn8").priority_weight == 0
     assert dag.get_task("eurostat_cn8").retries == 2
+    # Census's export file comes from census.gov: outside the pool, after the notice lines and CN lines its seed is
+    # built from, whether those fetches succeeded or not, and before the history.
+    sb_lines = dag.get_task("census_exports_sb8")
+    assert sb_lines.upstream_task_ids == {"wto_notifications", "eurostat_cn8"}
+    assert sb_lines.downstream_task_ids == {"history"} and sb_lines.trigger_rule == "all_done"
+    assert sb_lines.pool != "comtrade" and sb_lines.priority_weight == 0 and sb_lines.retries == 2
     # The bound lines come from ttd.wto.org and their weights from Comtrade: in the pool, before the history.
     assert dag.get_task("bound_lines").upstream_task_ids == set()
     assert dag.get_task("bound_lines").downstream_task_ids == {"history"}
@@ -251,6 +258,22 @@ def test_the_eurostat_task_reads_the_cn_lines_then_builds_the_measures_mart(monk
     assert done == ["eurostat_cn8", "+partner_measures_on_us"]
 
 
+def test_the_census_exports_task_reads_the_schedule_b_lines_then_builds_the_mart_and_the_six_digit_totals(monkeypatch):
+    """census_exports_sb8 runs the refresh step (US exports by Schedule B line and the seed schedule_b_cn_lines), then
+    a dbt build of partner_measures_on_us with everything upstream and stg_census_exports_hs6, so the test that holds
+    the lines to the 6-digit totals runs too; both replaced by recorders here (tested in test_census_exports.py and
+    test_schedule_b.py)."""
+    import refresh
+    import warehouse
+    monkeypatch.delenv("TRADE_DATA_DIR", raising=False)
+    dag = load()
+    done = []
+    monkeypatch.setattr(refresh, "refresh_census_exports_sb8", lambda: done.append("census_exports_sb8"))
+    monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 11)
+    assert dag.get_task("census_exports_sb8").python_callable() == {"built": 11}
+    assert done == ["census_exports_sb8", "+partner_measures_on_us stg_census_exports_hs6"]
+
+
 def test_the_chapter_99_task_asks_comtrade_through_the_pool_with_the_fetch_tasks_retries(monkeypatch):
     """Same pool (one caller of the address), same pause, retries and waits as a fetch task: here the values of
     docker-compose.yml, 8 s between calls and 10 retries from 300 s doubling to 3,600 s."""
@@ -389,6 +412,7 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
                      "census_hts10_all": ("skipped", 1),
                      "census_charges": ("skipped", 1), "census_quota_monthly": ("skipped", 1),
                      "wto_notifications": ("skipped", 1), "eurostat_cn8": ("skipped", 1), "bound_lines": ("skipped", 1),
+                     "census_exports_sb8": ("skipped", 1),
                      "totals": ("success", 1), "census_totals": ("skipped", 1),
                      "reconcile": ("skipped", 1)}
     assert len(calls) == 12 and histories == ["ran"]

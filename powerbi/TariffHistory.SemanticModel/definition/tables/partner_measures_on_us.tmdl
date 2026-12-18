@@ -36,6 +36,31 @@ table partner_measures_on_us
 		formatString: 0.00
 		displayFolder: Partner measures
 
+	/// The same dollars read on the US side: each listed code's dollars times the share of its Census exports
+	/// under the Schedule B lines whose goods fall only in printed CN lines, a Schedule B line that spans printed
+	/// and unprinted lines counted whole (the seed schedule_b_cn_lines). One notice only.
+	measure 'US exports listed, US side (USD)' =
+			VAR AsOf = [Measures date]
+			RETURN
+				IF (
+					HASONEVALUE ( partner_measures_on_us[symbol] ),
+					CALCULATE ( SUM ( partner_measures_on_us[listed_usd_us] ), partner_measures_on_us[as_of] = AsOf )
+				)
+		formatString: #,0
+		displayFolder: Partner measures
+
+	/// The share listed on the US side (Schedule B lines, Census), summed dollars over summed dollars, in
+	/// percent, as the country page's column "US side" gives it.
+	measure 'Share of US goods listed, US side (%)' = DIVIDE ( [US exports listed, US side (USD)], [US exports (USD)] ) * 100
+		formatString: 0.00
+		displayFolder: Partner measures
+
+	/// US side less partner side, in points: how far the share read off Schedule B is from the share read off
+	/// the partner's CN lines (the country page's "gap").
+	measure 'Gap between the sides (points)' = [Share of US goods listed, US side (%)] - [Share of US goods listed (%)]
+		formatString: 0.00
+		displayFolder: Partner measures
+
 	/// The points the notices in view add to the rate on US goods: for each notice, its extra duty over the
 	/// US exports in view, summed over the notices. A notice that names no rate (G/L/1574) has no extra duty
 	/// and adds nothing; the app adds the same sum over a partner's rated notices (tariffatlas/measures.py).
@@ -161,7 +186,7 @@ table partner_measures_on_us
 		summarizeBy: none
 		sourceColumn: listed_rate
 
-	/// '8-digit lines' where the partner's imports from the US by CN line are stored (the EU's members), '6-digit upper bound' elsewhere.
+	/// 'CN lines, partner side' where the partner's imports from the US by CN line are stored (the EU's members; '8-digit lines' on rows kept from before 17 December 2026), '6-digit upper bound' elsewhere.
 	column basis
 		dataType: string
 		summarizeBy: none
@@ -189,6 +214,40 @@ table partner_measures_on_us
 		summarizeBy: none
 		sourceColumn: extra_points_upper
 
+	/// Of exports_usd, the dollars the list reaches read on the US side, from US exports by 8-digit Schedule B line (Census); blank on rows kept from before 17 December 2026.
+	column listed_usd_us
+		dataType: double
+		summarizeBy: none
+		sourceColumn: listed_usd_us
+
+	column covered_share_us
+		dataType: double
+		summarizeBy: none
+		sourceColumn: covered_share_us
+
+	/// 'Schedule B lines, US side' where Census's lines are stored (the EU's members), '6-digit upper bound' elsewhere.
+	column basis_us
+		dataType: string
+		summarizeBy: none
+		sourceColumn: basis_us
+
+	column codes_on_sb_lines
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: codes_on_sb_lines
+
+	/// Of listed_usd_us, the dollars of Schedule B lines whose goods can fall in printed and unprinted CN lines, counted whole.
+	column undecided_usd_us
+		dataType: double
+		summarizeBy: none
+		sourceColumn: undecided_usd_us
+
+	/// covered_share_us - covered_share, in points.
+	column share_gap
+		dataType: double
+		summarizeBy: none
+		sourceColumn: share_gap
+
 	partition partner_measures_on_us = m
 		mode: import
 		source =
@@ -196,6 +255,6 @@ table partner_measures_on_us
 				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "history\partner_measures_on_us.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
 				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "PARTNER_MEASURES_ON_US", Kind = "Table"]}[Data], Text.Lower),
 				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
-				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"partner", type text}, {"symbol", type text}, {"member", type text}, {"circulated", type date}, {"status", type text}, {"year", Int64.Type}, {"product_group", type text}, {"exports_usd", type number}, {"listed_usd", type number}, {"covered_share", type number}, {"codes_listed", Int64.Type}, {"notice_rate", type number}, {"extra_duty_usd", type number}, {"extra_points", type number}, {"listed_rate", type number}, {"basis", type text}, {"codes_on_lines", Int64.Type}, {"listed_usd_upper", type number}, {"covered_share_upper", type number}, {"extra_points_upper", type number}}, "en-US")
+				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"partner", type text}, {"symbol", type text}, {"member", type text}, {"circulated", type date}, {"status", type text}, {"year", Int64.Type}, {"product_group", type text}, {"exports_usd", type number}, {"listed_usd", type number}, {"covered_share", type number}, {"codes_listed", Int64.Type}, {"notice_rate", type number}, {"extra_duty_usd", type number}, {"extra_points", type number}, {"listed_rate", type number}, {"basis", type text}, {"codes_on_lines", Int64.Type}, {"listed_usd_upper", type number}, {"covered_share_upper", type number}, {"extra_points_upper", type number}, {"listed_usd_us", type number}, {"covered_share_us", type number}, {"basis_us", type text}, {"codes_on_sb_lines", Int64.Type}, {"undecided_usd_us", type number}, {"share_gap", type number}}, "en-US")
 				in
 				    Typed

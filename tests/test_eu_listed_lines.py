@@ -82,7 +82,7 @@ def test_the_spark_codes_file_gives_the_code_as_by_hand():
 
 def test_the_mart_takes_the_exact_share_of_germanys_miscellaneous_and_keeps_the_upper_bound_beside_it(mart):
     row = mart_row(mart, "DEU", SUPPL2, "Miscellaneous")
-    assert row["basis"] == "8-digit lines" and int(row["codes_listed"]) == int(row["codes_on_lines"]) == 28
+    assert row["basis"] == "CN lines, partner side" and int(row["codes_listed"]) == int(row["codes_on_lines"]) == 28
     assert float(row["exports_usd"]) == 7998337276
     assert float(row["listed_usd_upper"]) == 550579259
     assert float(row["listed_usd"]) == pytest.approx(550579259 - 26767239.20, abs=0.01)
@@ -108,7 +108,7 @@ def test_germanys_rate_on_us_goods_carries_the_exact_points(store, mart):
 
 def test_every_eu_row_is_exact_and_never_above_the_six_digit_match(mart):
     assert {r["partner"] for r in mart} == set(wto.EU)
-    assert {r["basis"] for r in mart} == {"8-digit lines"}
+    assert {r["basis"] for r in mart} == {"CN lines, partner side"}
     for r in mart:
         assert float(r["listed_usd"]) <= float(r["listed_usd_upper"]) + 0.01
         assert int(r["codes_on_lines"]) <= int(r["codes_listed"])
@@ -189,8 +189,9 @@ def test_the_spark_job_runs_as_a_plain_script_and_writes_germanys_rows_again(tmp
 
 def test_the_mart_marks_a_partner_without_cn_lines_as_the_upper_bound(tmp_path):
     """A scratch build of partner_measures_on_us and its tests on Germany's and France's US exports with Eurostat's
-    lines for Germany alone: Germany's rows are exact and the same as the committed mart's, France's are marked
-    '6-digit upper bound' with the exact figures equal to the 6-digit ones."""
+    lines and Census's Schedule B lines for Germany alone: Germany's rows are exact on both sides and the same as the
+    committed mart's, France's are marked '6-digit upper bound' on both sides with every figure equal to the 6-digit
+    one."""
     import duckdb
 
     import warehouse
@@ -198,7 +199,8 @@ def test_the_mart_marks_a_partner_without_cn_lines_as_the_upper_bound(tmp_path):
     for name in ("manifest.json", "wto/notices.csv", "wto/notice_lines.csv"):
         (data / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(DATA / name, data / name)
-    for name, keep in (("wto/us_exports_hs6.csv", ("DEU,", "FRA,")), ("eurostat/imports_from_us_cn8.csv", ("DEU,",))):
+    for name, keep in (("wto/us_exports_hs6.csv", ("DEU,", "FRA,")), ("eurostat/imports_from_us_cn8.csv", ("DEU,",)),
+                       ("census/exports_sb8.csv", ("DEU,",)), ("census/exports_hs6.csv", ("DEU,",))):
         (data / name).parent.mkdir(parents=True, exist_ok=True)
         lines = (DATA / name).read_text().splitlines()
         (data / name).write_text("\n".join([lines[0]] + [x for x in lines[1:] if x.startswith(keep)]) + "\n")
@@ -212,18 +214,22 @@ def test_the_mart_marks_a_partner_without_cn_lines_as_the_upper_bound(tmp_path):
     assert {r["partner"] for r in built} == {"DEU", "FRA"}
     france = [r for r in built if r["partner"] == "FRA"]
     assert {r["basis"] for r in france} == {"6-digit upper bound"} and {r["codes_on_lines"] for r in france} == {0}
+    assert {r["basis_us"] for r in france} == {"6-digit upper bound"} and {r["codes_on_sb_lines"] for r in france} == {0}
     for r in france:
         assert r["listed_usd"] == r["listed_usd_upper"] and r["covered_share"] == r["covered_share_upper"]
+        assert r["listed_usd_us"] == r["listed_usd_upper"] and r["share_gap"] == 0
         assert r["extra_points"] == r["extra_points_upper"]
     committed = read(DATA / "history" / "partner_measures_on_us.csv")
     newest = max(r["as_of"] for r in committed)
     stored = {(r["symbol"], r["product_group"]): r for r in committed if r["as_of"] == newest and r["partner"] == "DEU"}
     germany = [r for r in built if r["partner"] == "DEU"]
-    assert {r["basis"] for r in germany} == {"8-digit lines"} and len(germany) == len(stored)
+    assert {r["basis"] for r in germany} == {"CN lines, partner side"} and len(germany) == len(stored)
     for r in germany:
         kept = stored[(r["symbol"], r["product_group"])]
         assert r["listed_usd"] == pytest.approx(float(kept["listed_usd"]), abs=0.01)
         assert r["listed_usd_upper"] == pytest.approx(float(kept["listed_usd_upper"]), abs=0.01)
+        assert r["listed_usd_us"] == pytest.approx(float(kept["listed_usd_us"]), abs=0.01)
+        assert r["basis_us"] == kept["basis_us"] == "Schedule B lines, US side"
     (fibres,) = [r for r in germany if (r["symbol"], r["product_group"]) == (SUPPL2, "Miscellaneous")]
     assert fibres["listed_usd_upper"] - fibres["listed_usd"] == pytest.approx(26767239.20, abs=0.01)
 

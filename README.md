@@ -297,6 +297,7 @@ Download everything again (the WITS part takes a while because requests are spac
 .venv/bin/python scripts/refresh.py census         # US imports from Canada and Mexico by code, program and rate provision, one file per month (only months not stored yet)
 .venv/bin/python scripts/refresh.py census_monthly_hts10  # the same months by 10-digit number in the 13 chapters of the car, wood, steel, aluminum and truck lists (same zips)
 .venv/bin/python scripts/refresh.py census_hts10_all  # the latest 12 months by 10-digit number in every chapter, for note 52's covered shares by line (same zips)
+.venv/bin/python scripts/refresh.py census_exports_sb8  # US exports of 2025 to each EU member by 8-digit Schedule B line and 6-digit code, and the seed of CN lines (the December export file)
 .venv/bin/python scripts/refresh.py census_units   # every country's 2025 imports by 10-digit number with quantities and units (the December file)
 .venv/bin/python scripts/refresh.py census_hts10   # every country's 2025 imports by 10-digit number in chapters 44, 87 and 94, and their 6-digit totals (same file)
 .venv/bin/python scripts/refresh.py adcvd          # AD/CVD orders: one Federal Register search per open case (about 2 hours)
@@ -599,7 +600,7 @@ section with the notices, their status quotes and the points by group. The EU li
 are known by 6-digit code, so `scripts/refresh.py eurostat_cn8` also fetches each member's 2025 imports from the US by
 CN line from Eurostat's public Comext database (dataset DS-045409, no key; 112,285 lines in
 `data/eurostat/imports_from_us_cn8.csv`), and the mart counts only the share of a listed code's euros its printed
-lines hold, each row marked `8-digit lines`, with the 6-digit upper bound beside it. Germany: WITS's 2.03% plus 1.71
+lines hold, each row marked `CN lines, partner side`, with the 6-digit upper bound beside it. Germany: WITS's 2.03% plus 1.71
 points (Suppl.1 0.12, Suppl.2 1.59), 3.74% if applied, where the 6-digit match gave 1.74 points; G/L/1574 lists
 47.11% of US goods to Germany (49.79% at 6 digits) but adds nothing without a rate. Most of Germany's change is one
 code: Suppl.2 prints only 9001 10 10 (image conductor cables, EUR 297,170 of Germany's imports from the US) of 9001.10
@@ -619,8 +620,32 @@ lines' euros by code and by product group beside the 6-digit match (`data/eurost
 hand. Eurostat's lines land in `RAW.EUROSTAT_CN8` on Snowflake (`dbt run-operation load_eurostat_cn8`; written and
 compiled, never run against Snowflake), the job is the eighth task of the Databricks bundle and the Terraform job
 (never deployed), and the Airflow task `eurostat_cn8` fetches the lines and builds the mart with its tests before the
-history. Two limits: within a code the split is the member's own imports at its border, not US exports; and WITS
-weights by the partner's own imports of 2023, the notified points by US exports of 2025, so the sum is a guide.
+history. WITS weights by the partner's own imports of 2023, the notified points by US exports of 2025, so the sum is
+a guide.
+
+The same split is also read from the US side. `scripts/refresh.py census_exports_sb8` reads Census's December 2025
+export file (EXDB2512.ZIP, free, no key): US exports in 2025 to each EU member, domestic and foreign, by 8-digit
+Schedule B number (`data/census/exports_sb8.csv`, 60,974 lines) and by 6-digit code (`exports_hs6.csv`, 50,346
+codes). The seed `schedule_b_cn_lines` (557 rows, `tariffatlas/schedule_b.py`) ties each Schedule B line of the 89
+codes a notice lists only in part to the CN lines it holds: where the national digits agree, where the same goods
+carry other digits, where one US line spans several CN lines, and where Schedule B does not split the code, each with
+its reason. A US line is listed when every CN line it holds is printed, not listed when none is, and undecided, counted
+whole, when only some are. The mart gains `covered_share_us` (basis `Schedule B lines, US side`), the undecided dollars
+and `share_gap`, the points between the two sides; the country page shows both shares and the gap per notice. Germany's
+9001.10: the CN side lists 1.22% (EUR 297,170 of EUR 24,392,654), but Schedule B has a single line for optical fibres
+and cables, so the US side counts all of its $27,097,360 as undecided: 100%, a gap of 98.78 points. Over the 27
+members ($360.18 billion of US exports) the US side lists 0.31% for Suppl.1, 5.76% for Suppl.2 and 37.73% for
+G/L/1574, against 0.30%, 5.68% and 35.27% on the partner side and 0.32%, 5.76% and 37.77% at 6 digits; of G/L/1574's
+partly listed codes $19.40 billion is undecided, $1.11 billion listed and $0.16 billion not listed. The gap runs from
+-0.26 to 85.73 points (Austria's fuels under G/L/1574). A dbt test holds the Schedule B lines to Census's 6-digit
+totals to the dollar, `tests/test_mirror_shares.py` works 9001.10 and 7307.22 by hand on both sides, and the Power BI
+measure "Share of US goods listed, US side (%)" follows the app within 0.01 points for all 1,374 rows. The two sides
+differ for three reasons, set out in `docs/HOW_IT_WORKS.md`: the EU values at its border (CIF) and the US at its port
+(FOB), goods cross at different times, and each side splits a code by its own national digits. The lines land in
+`RAW.CENSUS_EXPORTS_SB8` and `RAW.CENSUS_EXPORTS_HS6` on Snowflake (`dbt run-operation load_census_exports`; written
+and compiled, never run against Snowflake), and the Airflow task `census_exports_sb8` fetches the file and builds the
+mart after `eurostat_cn8`. The Tableau fact and the Power BI table carry the new columns (never opened in Tableau or
+Power BI).
 
 **Bound rates by the 16 groups, from the bound duty of every tariff line.** The World Bank's bound averages cover
 three groups and are simple. `scripts/refresh.py bound_lines` reads the final bound duty of every line of eight WTO
@@ -1177,9 +1202,10 @@ time. `infra/` is Terraform with two providers at exact versions (`Snowflake-Lab
 | Table and file format of the UK's cars under the quota by month | `RAW.CENSUS_QUOTA_MONTHLY` (quota heading, partner, year, month, 10-digit number, unit, vehicles and dollars, typed, none null), `RAW.TARIFF_CENSUS_QUOTA_MONTHLY_CSV` (its own format; refuses a line of another layout) | the months `quota_fill_monthly` fills the quota with; replaced whole on each refresh, since every month of the year is read again |
 | Table and file format of the Spark code shares | `RAW.COVERED_SHARE_CODES` (partner, year, heading, 6-digit code, basis, Comtrade dollars, subheadings, even split, lines, line dollars, line share, shares used, window; only the line share may be null), `RAW.TARIFF_COVERED_SHARE_CODES_CSV` (its own format; an empty field loads as NULL) | the shares of note 52's lists by code the Spark step `covered_shares_hts10` writes, each code by 10-digit line or even split; replaced whole on each run; a dbt test holds its line shares to `int_note52_code_shares` |
 | Table and file format of Eurostat's CN lines | `RAW.EUROSTAT_CN8` (member, year, 8-digit CN line, 6-digit code, euros, typed, none null), `RAW.TARIFF_EUROSTAT_CN8_CSV` (its own format) | each EU member's imports from the US by CN line, which `int_eu_listed_codes` splits each listed code by; replaced whole on each refresh |
+| Tables and file format of Census's exports to the EU | `RAW.CENSUS_EXPORTS_SB8` (partner, year, 8-digit Schedule B line, 6-digit code, dollars, typed, none null), `RAW.CENSUS_EXPORTS_HS6` (partner, year, 6-digit code, dollars), `RAW.TARIFF_CENSUS_EXPORTS_CSV` (their format) | US exports to each EU member by Schedule B line and by code, which `int_eu_listed_codes_us_side` splits each listed code by from the US side; replaced whole on each refresh |
 | Table and file format of Comtrade's totals | `RAW.COMTRADE_TOTALS` (partner, Comtrade code, year, dollars at CIF and at FOB, typed, none null), `RAW.TARIFF_COMTRADE_TOTALS_CSV` (its own format) | the totals `int_valuation_basis` takes each partner's FOB / CIF from; replaced whole on each refresh, since Comtrade answers a year in one call |
-| Role `LOADER` | usage on the warehouse, database and `RAW`, create table in `RAW`, read and write on the stage, insert and select on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_MONTHLY_HTS10_ALL`, `RAW.CENSUS_HTS10` and `RAW.CENSUS_CHARGES`, insert, select and truncate on `RAW.COMTRADE_TOTALS`, `RAW.CENSUS_QUOTA_MONTHLY`, `RAW.COVERED_SHARE_CODES`, `RAW.WTO_NOTICE_LINES` and `RAW.EUROSTAT_CN8` (the only truncates granted), and their file formats | `load_stored_files`, `load_census_months`, `load_census_months_hts10`, `load_census_months_hts10_all`, `load_census_hts10`, `load_census_charges`, `load_census_quota_monthly`, `load_covered_share_codes`, `load_comtrade_totals`, `load_wto_notice_lines`, `load_eurostat_cn8` |
-| Role `TRANSFORMER` | the same usage, select on the tables of `RAW` (and by name on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_MONTHLY_HTS10_ALL`, `RAW.CENSUS_HTS10`, `RAW.CENSUS_CHARGES`, `RAW.CENSUS_QUOTA_MONTHLY`, `RAW.COVERED_SHARE_CODES`, `RAW.WTO_NOTICE_LINES`, `RAW.EUROSTAT_CN8` and `RAW.COMTRADE_TOTALS`, so the grants do not depend on the order objects are created in), read on the stage, create table and view in `STAGING` and `MARTS` | dbt (the profile's default role); the incremental model needs nothing more, since it merges into its own table in `MARTS` |
+| Role `LOADER` | usage on the warehouse, database and `RAW`, create table in `RAW`, read and write on the stage, insert and select on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_MONTHLY_HTS10_ALL`, `RAW.CENSUS_HTS10` and `RAW.CENSUS_CHARGES`, insert, select and truncate on `RAW.COMTRADE_TOTALS`, `RAW.CENSUS_QUOTA_MONTHLY`, `RAW.COVERED_SHARE_CODES`, `RAW.WTO_NOTICE_LINES`, `RAW.EUROSTAT_CN8`, `RAW.CENSUS_EXPORTS_SB8` and `RAW.CENSUS_EXPORTS_HS6` (the only truncates granted), and their file formats | `load_stored_files`, `load_census_months`, `load_census_months_hts10`, `load_census_months_hts10_all`, `load_census_hts10`, `load_census_charges`, `load_census_quota_monthly`, `load_covered_share_codes`, `load_comtrade_totals`, `load_wto_notice_lines`, `load_eurostat_cn8`, `load_census_exports` |
+| Role `TRANSFORMER` | the same usage, select on the tables of `RAW` (and by name on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_MONTHLY_HTS10_ALL`, `RAW.CENSUS_HTS10`, `RAW.CENSUS_CHARGES`, `RAW.CENSUS_QUOTA_MONTHLY`, `RAW.COVERED_SHARE_CODES`, `RAW.WTO_NOTICE_LINES`, `RAW.EUROSTAT_CN8`, `RAW.CENSUS_EXPORTS_SB8`, `RAW.CENSUS_EXPORTS_HS6` and `RAW.COMTRADE_TOTALS`, so the grants do not depend on the order objects are created in), read on the stage, create table and view in `STAGING` and `MARTS` | dbt (the profile's default role); the incremental model needs nothing more, since it merges into its own table in `MARTS` |
 | Role `READER` | usage on the warehouse, database and `MARTS`, select on its tables and views (now and future) | Tableau and Power BI |
 | Databricks job | `tariffatlas trade by code`: the bundle's nine tasks on one job cluster of `databricks_num_workers` workers (1) of `databricks_node_type_id` (`m5d.large`), Runtime 17.3, checked out from this repository | the same job as `databricks.yml`, for a team that keeps jobs in Terraform; use one or the other |
 

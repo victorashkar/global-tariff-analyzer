@@ -76,6 +76,13 @@ locals {
   # counts only the share of a listed code's euros its printed lines hold.
   eurostat_cn8_table  = "EUROSTAT_CN8"
   eurostat_cn8_format = "TARIFF_EUROSTAT_CN8_CSV"
+  # The tables US exports to each EU member land in, by 8-digit Schedule B line and by 6-digit code (Census's export
+  # file; dbt run-operation load_census_exports), and their one file format. The dbt sources census_exports_sb8 and
+  # census_exports_hs6 read them; the mart partner_measures_on_us reads the listed share on the US side off the lines,
+  # and a dbt test holds the lines to the 6-digit totals to the dollar.
+  census_exports_sb8_table = "CENSUS_EXPORTS_SB8"
+  census_exports_hs6_table = "CENSUS_EXPORTS_HS6"
+  census_exports_format    = "TARIFF_CENSUS_EXPORTS_CSV"
 
   loader_role      = "LOADER"
   transformer_role = "TRANSFORMER"
@@ -821,6 +828,85 @@ resource "snowflake_table" "eurostat_cn8" {
   }
 }
 
+# US exports to each EU member by 8-digit Schedule B line and by 6-digit code (data/census/exports_sb8.csv and
+# exports_hs6.csv, Census's December export file, put in the stage under census/). A refresh reads the year again and
+# writes both files whole, so LOADER empties each table before it copies its file in (macros/snowflake_stage.sql,
+# load_census_exports). Every field is filled, so the format refuses an empty one; a line of another layout stops the
+# load.
+resource "snowflake_file_format" "census_exports_csv" {
+  database                       = snowflake_database.tariff_history.name
+  schema                         = snowflake_schema.layer["RAW"].name
+  name                           = local.census_exports_format
+  format_type                    = "CSV"
+  skip_header                    = 1
+  field_optionally_enclosed_by   = "\""
+  error_on_column_count_mismatch = true
+  empty_field_as_null            = true
+  null_if                        = [""]
+  encoding                       = "UTF8"
+}
+
+resource "snowflake_table" "census_exports_sb8" {
+  database = snowflake_database.tariff_history.name
+  schema   = snowflake_schema.layer["RAW"].name
+  name     = local.census_exports_sb8_table
+  comment  = "US exports to each EU member by 8-digit Schedule B line, in dollars (Census EXDB, December year to date)."
+
+  column {
+    name     = "PARTNER"
+    type     = "VARCHAR(3)"
+    nullable = false
+  }
+  column {
+    name     = "YEAR"
+    type     = "NUMBER(4,0)"
+    nullable = false
+  }
+  column {
+    name     = "SB8"
+    type     = "VARCHAR(8)"
+    nullable = false
+  }
+  column {
+    name     = "HS6"
+    type     = "VARCHAR(6)"
+    nullable = false
+  }
+  column {
+    name     = "VALUE_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+}
+
+resource "snowflake_table" "census_exports_hs6" {
+  database = snowflake_database.tariff_history.name
+  schema   = snowflake_schema.layer["RAW"].name
+  name     = local.census_exports_hs6_table
+  comment  = "US exports to each EU member by 6-digit code, Census's totals summed from the 10-digit Schedule B numbers."
+
+  column {
+    name     = "PARTNER"
+    type     = "VARCHAR(3)"
+    nullable = false
+  }
+  column {
+    name     = "YEAR"
+    type     = "NUMBER(4,0)"
+    nullable = false
+  }
+  column {
+    name     = "HS6"
+    type     = "VARCHAR(6)"
+    nullable = false
+  }
+  column {
+    name     = "VALUE_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+}
+
 # Roles. Each is granted to SYSADMIN, so that administrators see what the roles create; users are granted the
 # roles by hand (GRANT ROLE READER TO USER ...), outside this configuration.
 resource "snowflake_account_role" "loader" {
@@ -1139,6 +1225,38 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_eurostat_cn8"
   depends_on = [snowflake_table.eurostat_cn8]
 }
 
+# LOADER replaces Census's export lines and totals the same way: TRUNCATE, INSERT and SELECT on those two tables.
+resource "snowflake_grant_privileges_to_account_role" "loader_census_exports" {
+  for_each = {
+    sb8 = local.census_exports_sb8_table
+    hs6 = local.census_exports_hs6_table
+  }
+
+  account_role_name = snowflake_account_role.loader.name
+  privileges        = ["INSERT", "SELECT", "TRUNCATE"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${each.value}\""
+  }
+  depends_on = [snowflake_table.census_exports_sb8, snowflake_table.census_exports_hs6]
+}
+
+# stg_census_exports_sb8 and stg_census_exports_hs6 read them: SELECT on each table by name, and nothing that writes.
+resource "snowflake_grant_privileges_to_account_role" "transformer_census_exports" {
+  for_each = {
+    sb8 = local.census_exports_sb8_table
+    hs6 = local.census_exports_hs6_table
+  }
+
+  account_role_name = snowflake_account_role.transformer.name
+  privileges        = ["SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${each.value}\""
+  }
+  depends_on = [snowflake_table.census_exports_sb8, snowflake_table.census_exports_hs6]
+}
+
 # int_valuation_basis reads the totals table: SELECT on it by name, and nothing that writes.
 resource "snowflake_grant_privileges_to_account_role" "transformer_comtrade_totals" {
   account_role_name = snowflake_account_role.transformer.name
@@ -1173,7 +1291,8 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_covered_share
 }
 
 # Both loading roles use both file formats; only LOADER loads the Census files, the Comtrade totals, the Spark code
-# shares, the WTO notices' lines and Eurostat's CN lines to their own tables, so only it uses their formats.
+# shares, the WTO notices' lines, Eurostat's CN lines and Census's export lines and totals to their own tables, so
+# only it uses their formats.
 resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
   for_each = {
     loader_csv       = [snowflake_account_role.loader.name, local.csv_format]
@@ -1188,6 +1307,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     loader_quota     = [snowflake_account_role.loader.name, local.census_quota_monthly_format]
     loader_covered   = [snowflake_account_role.loader.name, local.covered_share_codes_format]
     loader_eurostat  = [snowflake_account_role.loader.name, local.eurostat_cn8_format]
+    loader_exports   = [snowflake_account_role.loader.name, local.census_exports_format]
     transformer_csv  = [snowflake_account_role.transformer.name, local.csv_format]
     transformer_json = [snowflake_account_role.transformer.name, local.json_format]
   }
@@ -1203,6 +1323,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     snowflake_file_format.census_monthly_hts10_all_csv,
     snowflake_file_format.census_charges_csv, snowflake_file_format.census_quota_monthly_csv,
     snowflake_file_format.covered_share_codes_csv, snowflake_file_format.eurostat_cn8_csv,
+    snowflake_file_format.census_exports_csv,
   snowflake_file_format.comtrade_totals_csv, snowflake_file_format.wto_notice_lines_csv]
 }
 

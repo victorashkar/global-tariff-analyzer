@@ -132,6 +132,7 @@ def test_the_schemas_are_the_dbt_layers():
                                                                   "TARIFF_CENSUS_QUOTA_MONTHLY_CSV",
                                                                   "TARIFF_COVERED_SHARE_CODES_CSV",
                                                                   "TARIFF_EUROSTAT_CN8_CSV",
+                                                                  "TARIFF_CENSUS_EXPORTS_CSV",
                                                                   "TARIFF_COMTRADE_TOTALS_CSV",
                                                                   "TARIFF_WTO_NOTICE_LINES_CSV"}
 
@@ -426,7 +427,7 @@ def test_transformer_gets_only_select_on_the_census_table_and_loader_only_adds_t
     # test_loader_only_replaces_the_quota_months...).
     for name, body in granted.items():
         replaced = {"loader_comtrade_totals", "loader_wto_notice_lines", "loader_census_quota_monthly",
-                    "loader_covered_share_codes", "loader_eurostat_cn8"}
+                    "loader_covered_share_codes", "loader_eurostat_cn8", "loader_census_exports"}
         refused = {"DELETE", "UPDATE", "OWNERSHIP"} | ({"TRUNCATE"} if name not in replaced else set())
         assert not set(body.get("privileges", [])) & refused, name
 
@@ -625,7 +626,7 @@ def test_loader_only_replaces_the_comtrade_totals_and_transformer_only_reads_the
         assert resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."COMTRADE_TOTALS"'
     assert [name for name, body in granted.items() if "TRUNCATE" in body.get("privileges", [])] == [
         "loader_comtrade_totals", "loader_census_quota_monthly", "loader_covered_share_codes",
-        "loader_wto_notice_lines", "loader_eurostat_cn8"]
+        "loader_wto_notice_lines", "loader_eurostat_cn8", "loader_census_exports"]
     usage = granted["file_format_usage"]["for_each"]
     assert usage["loader_totals"] == ["${snowflake_account_role.loader.name}", "${local.comtrade_totals_format}"]
     assert not any("totals" in key for key in usage if key.startswith("transformer"))
@@ -744,6 +745,50 @@ def test_loader_only_replaces_the_eurostat_lines_and_transformer_only_reads_them
     usage = granted["file_format_usage"]["for_each"]
     assert usage["loader_eurostat"] == ["${snowflake_account_role.loader.name}", "${local.eurostat_cn8_format}"]
     assert not any("eurostat" in key for key in usage if key.startswith("transformer"))
+
+
+def test_the_census_export_tables_have_the_columns_of_their_files_in_their_order():
+    """RAW.CENSUS_EXPORTS_SB8 and RAW.CENSUS_EXPORTS_HS6 take data/census/exports_sb8.csv and exports_hs6.csv by
+    position, as the macro names their columns; no field may be null, and none is empty in the files; the codes are
+    text so that a leading zero stays."""
+    import csv
+    tables = resources("snowflake_table")
+    macro = (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+    listed = re.search(r"macro snowflake_census_exports_columns\(\) %}\s*{{ return\(\{(.*?)\}\) }}", macro,
+                       re.S).group(1)
+    for key, name, path in (("census_exports_sb8", "CENSUS_EXPORTS_SB8", "exports_sb8.csv"),
+                            ("census_exports_hs6", "CENSUS_EXPORTS_HS6", "exports_hs6.csv")):
+        table = tables[key]
+        assert resolve(table["name"]) == name and table["schema"] == '${snowflake_schema.layer["RAW"].name}'
+        columns = [c["name"].lower() for c in table["column"]]
+        with (ROOT / "data" / "census" / path).open() as handle:
+            rows = csv.reader(handle)
+            assert next(rows) == columns
+            assert all(all(field != "" for field in row) for row in rows)
+        named = re.search(r"'%s': \[(.*?)\]" % key, listed).group(1)
+        assert re.findall(r"'(\w+)'", named) == columns
+        assert not any(c["nullable"] for c in table["column"])
+        assert {c["name"]: c["type"] for c in table["column"]}["HS6"] == "VARCHAR(6)"
+    fmt = resources("snowflake_file_format")["census_exports_csv"]
+    assert fmt["error_on_column_count_mismatch"] is True and resolve(fmt["name"]) == "TARIFF_CENSUS_EXPORTS_CSV"
+    assert "snowflake_file_format('census_exports_csv')" in macro
+
+
+def test_loader_only_replaces_the_census_export_tables_and_transformer_only_reads_them():
+    granted = resources("snowflake_grant_privileges_to_account_role")
+    transformer, loader = granted["transformer_census_exports"], granted["loader_census_exports"]
+    assert role_of(transformer["account_role_name"]) == "TRANSFORMER" and transformer["privileges"] == ["SELECT"]
+    assert role_of(loader["account_role_name"]) == "LOADER"
+    assert set(loader["privileges"]) == {"INSERT", "SELECT", "TRUNCATE"}
+    for grant in (transformer, loader):
+        assert {k: resolve(v) for k, v in grant["for_each"].items()} == {"sb8": "CENSUS_EXPORTS_SB8",
+                                                                          "hs6": "CENSUS_EXPORTS_HS6"}
+        target = grant["on_schema_object"][0]
+        assert target["object_type"] == "TABLE"
+        assert resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."${each.value}"'
+    usage = granted["file_format_usage"]["for_each"]
+    assert usage["loader_exports"] == ["${snowflake_account_role.loader.name}", "${local.census_exports_format}"]
+    assert not any("exports" in key for key in usage if key.startswith("transformer"))
 
 
 def test_the_wto_notice_lines_table_has_the_columns_of_the_file_in_their_order():

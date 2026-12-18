@@ -2846,10 +2846,77 @@ member, say) the split is the member's. A partner without Eurostat's lines would
 partner's own imports of an earlier year and the notified points by US exports of 2025, so the sum is a guide rather
 than one consistent average.
 
+**Mirror statistics: the same split read from the US side.** Every shipment from the US to Germany is counted twice:
+once by the US Census Bureau as an export, when it leaves, and once by Germany as an import, when it arrives. Trade
+statisticians call the two records *mirror statistics*. They should match and rarely do: the export is valued at the
+US port (FOB) and the import at the German border with freight and insurance (CIF); a ship that leaves in December
+lands in January; goods can be declared for one EU country and end up in another; and, above all here, each side
+classifies the goods in its own nomenclature. HS codes are the same everywhere to six digits. The next two digits are
+national: the EU sets the CN's, the Census Bureau sets Schedule B's, each for its own purposes.
+
+So the share of a code the EU's list reaches can also be read off US exports by 8-digit Schedule B line.
+`scripts/refresh.py census_exports_sb8` (and the Airflow task of the same name) reads Census's December 2025 export
+file, whose year to date is the whole year, free from census.gov with no key: US exports to each of the 27 members by
+10-digit Schedule B number, goods made in the US and re-exports together, summed to 8-digit lines (60,974 lines, data/
+census/exports_sb8.csv) and to 6-digit codes (50,346, exports_hs6.csv); a dbt test holds the lines to the code totals
+to the dollar. Schedule B is also the number a US exporter files with every shipment, so this is the figure an
+exporter can check against their own declarations.
+
+To use it, each Schedule B line has to be put on the CN lines its goods can fall in. Equal digits do not mean equal
+goods: CN 8518 30 10 is headphones for telephones, Schedule B 8518.30.10 telephone handsets; CN 3824 99 75 is undoped
+lithium niobate wafers, Schedule B 3824.99.75 naphthenic acids. So the dbt seed `schedule_b_cn_lines` matches them by
+what the two descriptions say, read by hand, and gives the reason on every row. Only codes some notice lists in part
+matter (where a notice prints every CN line of a code, every Schedule B line of it is listed): 89 codes, 557 pairs.
+Each Schedule B line gets one of four rules: the national digits agree (same digits, same goods: Schedule B
+7307.22.10 and CN 7307 22 10 are both stainless sleeves), same goods with other digits (Schedule B 0713.33.30, navy
+beans not for sowing, is CN 0713 33 90), the line spans several CN lines (Schedule B's "whiskies except bourbon" take
+in the CN's other whisky), or Schedule B does not split the code at all (9001.10.00 is all of 9001.10). A CN line only
+a place can make, Scotch whisky, Calvados, wine produced in the EU, is left out of the US lines it would otherwise
+fall in, since a good made in the US cannot be one; the seed says so and states the line's re-exports, which could
+be (of Schedule B 2208.30.90 to the EU, $50,979,550 of $409,057,385).
+
+Then, for each notice, a Schedule B line is listed when every CN line its goods can fall in is printed, not listed
+when none is, and undecided when it spans printed and unprinted lines. An undecided line counts whole, as the 6-digit
+match counts a code, and the mart says how many dollars that is (`undecided_usd_us`). The US side's share of a code is
+(listed + undecided dollars) / all its Census dollars, and, like the partner side's, it is applied to Comtrade's
+dollars for the code, so the two shares are weighted alike.
+
+**By hand: two of Germany's codes on both sides.** Optical fibres (9001.10), Suppl.2:
+
+| | Lines | Share of the code listed |
+|---|---|---:|
+| Partner side (Eurostat, euros) | 9001 10 10 image conductor cables EUR 297,170 printed; 9001 10 90 other EUR 24,095,484 not | 1.22% |
+| US side (Census, dollars) | one line, 9001.10.00, $27,091,385: it spans both CN lines | 100% (counted whole) |
+| Gap | | 98.78 points |
+
+Schedule B simply does not split optical fibres, so the US side cannot see what the EU listed and falls back to the
+whole code. Threaded stainless steel fittings (7307.22), Suppl.1, where both sides split the same way:
+
+| | Sleeves (listed) | Elbows and bends (not listed) | Share of the code listed |
+|---|---:|---:|---:|
+| Partner side: Germany's imports, CN 7307 22 10 / 90 | EUR 1,959,622 | EUR 9,437,724 | 17.19% |
+| US side: US exports, Schedule B 7307.22.10 / 50 | $15,434,509 | $3,657,267 | 80.84% |
+| Gap | | | 63.65 points |
+
+The same trade, recorded at the two borders, is mostly elbows in Germany's books and mostly sleeves in the US's. On
+Germany's $19,091,776 of these fittings that is $3,282,576.86 listed on one side and $15,434,509 on the other. Neither
+record is the true one, and nothing in the data says which; the page shows both and the gap, so an analyst sees the
+disagreement instead of trusting one figure. `tests/test_mirror_shares.py` repeats both tables from the stored files.
+
+**What the US side shows over all.** Schedule B rarely splits a code the way the CN does. Of the US exports to the
+27 in codes G/L/1574 lists only in part, $19.40 billion sit in Schedule B lines that span listed and unlisted CN
+lines, $1.11 billion in lines decided as listed and $0.16 billion in lines decided as not listed. So the US side lands
+close to the 6-digit upper bound: across the 27, G/L/1574 reaches 35.27% of US exports on the partner side, 37.73% on
+the US side and 37.77% at 6 digits; Suppl.2 5.68%, 5.76% and 5.76%; Suppl.1 0.30%, 0.31% and 0.32%. For Germany the US
+side is 0.50% (Suppl.1), 6.46% (Suppl.2) and 49.74% (G/L/1574) against 0.48%, 6.37% and 47.11%. The points the map
+adds stay those of the partner side, which can split every listed code; the US side is the check beside them.
+
 **How it is built.** The notices and lines are stored in `data/wto/` and the CN lines in `data/eurostat/`; the dbt
 staging models `stg_wto_notices`, `stg_wto_notice_lines`, `stg_us_exports_hs6` and `stg_eurostat_cn8` read them,
-`int_eu_listed_codes` gives each listed code's share under its printed lines, and the mart `partner_measures_on_us`
-does the matching, each row marked `8-digit lines` or `6-digit upper bound`. dbt tests hold every listed code to a
+`int_eu_listed_codes` gives each listed code's share under its printed lines, `int_eu_listed_codes_us_side` the same
+on the US side (from `stg_census_exports_sb8` through the seed `schedule_b_cn_lines`), and the mart
+`partner_measures_on_us` does the matching, each row marked `CN lines, partner side` (rows kept from before 17
+December 2026 say `8-digit lines`) or `6-digit upper bound`, with `basis_us` `Schedule B lines, US side`. dbt tests hold every listed code to a
 real 6-digit code of the HTS, the covered share between 0 and 100%, the listed dollars to at most the exports and
 never above the 6-digit match, and the groups to add up to all products. The PySpark job `eu_listed_lines` sums the
 printed lines' euros by code and by product group beside the 6-digit match (`data/eurostat/listed_codes.csv` and
@@ -2857,7 +2924,8 @@ printed lines' euros by code and by product group beside the 6-digit match (`dat
 billion by 6-digit code), and a test holds the mart to it within a cent for every member and notice. On Snowflake
 the notices' lines and the CN lines land in typed RAW tables that Terraform creates (written, never applied); the
 Spark job is the eighth task of the Databricks job (written, never deployed); and Airflow runs the refreshes as the
-tasks `wto_notifications` and `eurostat_cn8`. The map's measure "rate on US goods plus the extra duty notified to the WTO" and the country page
+tasks `wto_notifications`, `eurostat_cn8` and `census_exports_sb8`; Census's lines land in `RAW.CENSUS_EXPORTS_SB8`
+and `RAW.CENSUS_EXPORTS_HS6` (written, never applied). The map's measure "rate on US goods plus the extra duty notified to the WTO" and the country page
 show the sum with its notices; Tableau and Power BI carry the notice as a dimension, and a Python test follows the
 Power BI measure to the app's figure within 0.01 points for every partner and group.
 

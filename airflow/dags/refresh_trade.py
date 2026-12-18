@@ -11,6 +11,7 @@
     census_quota_monthly --------------------------------------------------------------> history
     wto_notifications -----------------------------------------------------------------> history
     eurostat_cn8 ----------------------------------------------------------------------> history
+    wto_notifications, eurostat_cn8 --> census_exports_sb8 ---------------------------------> history
     bound_lines -----------------------------------------------------------------------> history
 
 Why one task per partner: the Comtrade preview has no key and throttles hard (HTTP 429, then 403 for some
@@ -93,6 +94,16 @@ retried twice), and builds partner_measures_on_us with everything upstream and i
 (+partner_measures_on_us), so a member's lines that hold more euros for a listed code than the code has, or exact
 listed dollars above the 6-digit match, fail here, before `history` records the EU's line-by-line share. A member that
 cannot be read stops the task before the stored file is written over. It steps aside for a TRADE_DATA_DIR copy like
+census_hts10.
+
+`census_exports_sb8` reads US exports to each EU member by 8-digit Schedule B line from Census's December export file
+(scripts/refresh.py census_exports_sb8; one zip of about 150 MB from census.gov, kept in .cache/census, outside the
+comtrade pool, retried twice) and writes the dbt seed schedule_b_cn_lines from the stored notice lines and CN lines,
+so it runs after wto_notifications and eurostat_cn8 have written theirs, whether they succeeded or not (all_done: a
+failed fetch leaves the stored file as it was). It then builds partner_measures_on_us with everything upstream and
+stg_census_exports_hs6 (+partner_measures_on_us stg_census_exports_hs6), so that Schedule B lines that do not add up
+to Census's 6-digit totals to the dollar, a Schedule B line of a seeded code missing from the seed, or a US-side share
+above the 6-digit match fail here, before `history` records them. It steps aside for a TRADE_DATA_DIR copy like
 census_hts10.
 
 `bound_lines` reads the final bound duty of every tariff line of eight WTO Schedules from the WTO's Consolidated
@@ -280,6 +291,17 @@ def eurostat_cn8():
     return {"built": warehouse.build_models("+partner_measures_on_us")}
 
 
+def census_exports_sb8():
+    """US exports to each EU member by 8-digit Schedule B line and the seed schedule_b_cn_lines (Census's December
+    export file), then a dbt build of partner_measures_on_us with everything upstream and the 6-digit totals."""
+    if DATA.resolve() != (ROOT / "data").resolve():
+        raise AirflowSkipException("the Schedule B lines are written to %s, not TRADE_DATA_DIR" % (ROOT / "data"))
+    import refresh
+    import warehouse
+    refresh.refresh_census_exports_sb8()
+    return {"built": warehouse.build_models("+partner_measures_on_us stg_census_exports_hs6")}
+
+
 def bound_lines():
     """The bound duty of every tariff line of the WTO Schedules read, US exports by code to the places they bind, and
     the PySpark job bound_rates, then a dbt build of the mart bound_rates_by_group and every model and test upstream
@@ -397,6 +419,11 @@ with DAG(
     # One call a member to ec.europa.eu, not Comtrade: outside the comtrade pool, last in line, two retries.
     cn_lines = PythonOperator(task_id="eurostat_cn8", python_callable=eurostat_cn8, retries=2,
                               retry_delay=datetime.timedelta(minutes=5), priority_weight=0, weight_rule="absolute")
+    # One zip from census.gov, not Comtrade: outside the pool, after the notices and the CN lines it builds the seed
+    # from, whatever became of them.
+    sb_lines = PythonOperator(task_id="census_exports_sb8", python_callable=census_exports_sb8, retries=2,
+                              retry_delay=datetime.timedelta(minutes=5), priority_weight=0, weight_rule="absolute",
+                              trigger_rule="all_done")
     # The CTS pages come from ttd.wto.org, the exports from the Comtrade preview: in the pool, with the same retries.
     bound = PythonOperator(
         task_id="bound_lines",
@@ -449,4 +476,5 @@ with DAG(
     census_quota >> dated
     notified >> dated
     cn_lines >> dated
+    [notified, cn_lines] >> sb_lines >> dated
     bound >> dated

@@ -277,7 +277,8 @@ def test_the_figures_the_changelog_states_for_mexico_india_and_korea(place, unma
         (weighted, direct_only)
     assert round(float(old["bound_weighted"]), 2) == direct_only
     assert round(float(new["overhang_weighted"]), 2) == overhang
-    changelog = (ROOT / "CHANGELOG.md").read_text().split("\n- ")[1]
+    changelog = next(bullet for bullet in (ROOT / "CHANGELOG.md").read_text().split("\n- ")
+                     if bullet.startswith("Bound rates by line now match"))
     stated = changelog[changelog.index({"MEX": "Mexico:", "IND": "India:", "KOR": "Korea:"}[place]):]
     stated = " ".join(stated.split())
     assert "unmatched %.2f%% to %.2f%%" % unmatched in stated and "%.2f points" % overhang in stated

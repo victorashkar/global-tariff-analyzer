@@ -71,3 +71,31 @@ def fetch(iso3, year, get=http.get_text):
     if not lines:
         raise ValueError("no 8-digit CN line of %s's imports from the US in %d" % (iso3, year))
     return lines, confidential
+
+
+# The labels of the CN lines: the codelist CXT_NC of the dataset's structure (every CN code since 1988, each with its
+# English, French and German label; a code whose label changed joins its labels with the years each was in force,
+# such as "Aerial filters and separators(2017-2500);Aerial filters and separators(2007-2016)"). One public call.
+CODELIST = API[:-len("data/")] + "dataflow/ESTAT/" + DATASET + "/latest?references=descendants&detail=referencepartial"
+NC_CODELIST = "CXT_NC"
+_SDMX = {"s": "http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure",
+         "c": "http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common"}
+_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
+
+
+def labels(xml_bytes, digits=8):
+    """{CN code of `digits` digits: its English label as the codelist prints it} from the dataflow's structure
+    message; ValueError when the message holds no CN codelist."""
+    from defusedxml import ElementTree
+    root = ElementTree.fromstring(xml_bytes)
+    for codelist in root.iter("{%s}Codelist" % _SDMX["s"]):
+        if codelist.get("id") != NC_CODELIST:
+            continue
+        out = {}
+        for code in codelist.findall("s:Code", _SDMX):
+            key = code.get("id")
+            if len(key) == digits and key.isdigit():
+                english = [n.text for n in code.findall("c:Name", _SDMX) if n.get(_LANG) == "en"]
+                out[key] = english[0] if english else ""
+        return out
+    raise ValueError("no codelist %s in the structure message" % NC_CODELIST)

@@ -448,6 +448,32 @@ models:
         data_tests:
           - not_null
           - within_range: {arguments: {low: 0, high: 1.0e13}}
+  - name: stg_census_exports_sb8
+    description: >
+      US exports to each EU member by 8-digit Schedule B line (Census, FOB at the US port of export), the split of each
+      6-digit code between its Schedule B lines that int_eu_listed_codes_us_side reads.
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, year, sb8]}}
+    columns:
+      - name: partner
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('notifying_members'), field: iso3}}
+      - name: sb8
+        data_tests: [not_null]
+      - name: value_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 1, high: 1.0e13}}
+  - name: stg_census_exports_hs6
+    description: US exports to each EU member by 6-digit code, Census's totals summed from the 10-digit numbers.
+    data_tests:
+      - unique_together: {arguments: {columns: [partner, year, hs6]}}
+    columns:
+      - name: value_usd
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 1, high: 1.0e13}}
   - name: stg_covered_share_codes
     description: >
       The Spark step covered_shares_hts10's shares of note 52's lists by code for Canada and Mexico, each code marked

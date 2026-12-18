@@ -15,7 +15,7 @@ import shutil
 from tariffatlas import wto_refresh
 from tariffatlas.paths import DATA
 from tariffatlas.spark.covered_shares_hts10 import CODE_FIELDS
-from tariffatlas.sources import census, cts, eurostat, hs_correlation, wto
+from tariffatlas.sources import census, census_exports, cts, eurostat, hs_correlation, wto
 
 
 def write_empty(folder):
@@ -68,6 +68,12 @@ def write_empty(folder):
     cn.mkdir(parents=True, exist_ok=True)
     if not (cn / wto_refresh.CN_LINES).exists():
         (cn / wto_refresh.CN_LINES).write_text(",".join(eurostat.FIELDS) + "\n")
+    # US exports by Schedule B line and by 6-digit code: none, so the US side of partner_measures_on_us has no lines.
+    for name, fields in ((census_exports.EXPORTS_SB8, census_exports.LINE_FIELDS),
+                         (census_exports.EXPORTS_HS6, census_exports.CODE_FIELDS)):
+        (folder / "census").mkdir(parents=True, exist_ok=True)
+        if not (folder / "census" / name).exists():
+            (folder / "census" / name).write_text(",".join(fields) + "\n")
     # The bound rates by tariff line: no Schedule read, so bound_rates_by_group builds with no rows.
     from tariffatlas.spark import bound_rates
     for name, fields in (("bound_lines.csv", cts.FIELDS), ("bound_places.csv", ["schedule", "place"]),
