@@ -184,6 +184,9 @@ class Alternative:
     except_from: tuple = ()
     rvc_build_up: float = None  # KORUS and CAFTA-DR
     rvc_build_down: float = None
+    described_from: tuple = ()  # ((low, high, word), ...): codes a material may come from only when its name has the
+                                # word, set by an amendment (customs/rule_amendments.py: "cuprammonium rayon yarn of
+                                # subheading 5403.39")
 
     @property
     def thresholds(self):

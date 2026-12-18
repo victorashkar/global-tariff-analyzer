@@ -21,6 +21,11 @@ AUTOMOTIVE_THRESHOLDS = ROOT / "warehouse" / "seeds" / "automotive_thresholds.cs
 FTA_ORIGIN_RULES = ROOT / "warehouse" / "seeds" / "fta_origin_rules.csv"
 KORUS_SHORT_SUPPLY = ROOT / "warehouse" / "seeds" / "korus_short_supply.csv"
 KORUS_TEXTILE_PROVISIONS = ROOT / "warehouse" / "seeds" / "korus_textile_provisions.csv"
+# The dbt seeds of the KORUS rule changes USTR's annex does not print yet (one row per amended way, and the quotes
+# behind each, found by a dbt test in data/fta_origin/amendments.jsonl); the origin page applies an amended way from
+# its date (customs/rule_amendments.py).
+FTA_RULE_AMENDMENTS = ROOT / "warehouse" / "seeds" / "fta_rule_amendments.csv"
+FTA_RULE_AMENDMENT_QUOTES = ROOT / "warehouse" / "seeds" / "fta_rule_amendment_quotes.csv"
 # The dbt seed of the WCO's correlation tables between HS editions (2002 to 2022), one row per pair of old and new
 # 6-digit codes read from data/hs/wco_table_ii.jsonl (sources/hs_correlation.py); the bound rates walk a Schedule's
 # codes through it to the trade's edition (bound_conversion.py, spark/bound_rates.py).

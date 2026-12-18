@@ -150,9 +150,21 @@ HONDURAS_STRIPES_EXAMPLE = dict(KOREA_STRIPES_EXAMPLE, agreement="CAFTA-DR", sup
     "5205.12.10, Honduras, cotton yarn for the body, 0.184 kg\n- 5201.00.18, United States, raw cotton, 0.184 kg\n"
     "5205.22.00, Guatemala, combed cotton yarn for the stripes, 0.016 kg\n- 5201.00.18, India, raw cotton, 0.016 kg"))
 YARN_EXAMPLES = (KOREA_YARN_EXAMPLE, KOREA_YARN_INDIA_EXAMPLE, KOREA_STRIPES_EXAMPLE, HONDURAS_STRIPES_EXAMPLE)
+# An invented roll of dyed woven fabric of cuprammonium rayon (5408.22.10, 10 kg, adjusted value $1,200) woven and dyed
+# in Korea from cuprammonium rayon filament yarn bought in Japan (5403.39.90, 10 kg, $520), worked by hand in
+# docs/HOW_IT_WORKS.md. USTR's Annex 4-A prints the rule of 54.08 without that yarn: 5403.39 is in the fabric's own
+# chapter and not among the subheadings the rule lets a material come from, and 10 kg of 10 kg is 100%, over the 7%
+# of Article 4.2.7, so the fabric entered on 31 July 2024 does not originate. Proclamation 10053 put "cuprammonium
+# rayon yarn of subheading 5403.39" among them from August 1, 2024 (USTR, 89 FR 54950), so the same roll entered on
+# 1 August 2024 does.
+KOREA_CUPRO_EXAMPLE = {"agreement": "KORUS", "hts": "5408.22.10", "value": "1200", "originating": "150",
+                       "weight": "10", "entry_date": "2024-07-31",
+                       "materials": "5403.39.90, 520, cuprammonium rayon filament yarn from Japan, 10 kg"}
+KOREA_CUPRO_AMENDED_EXAMPLE = dict(KOREA_CUPRO_EXAMPLE, entry_date="2024-08-01")
+CUPRO_EXAMPLES = (KOREA_CUPRO_EXAMPLE, KOREA_CUPRO_AMENDED_EXAMPLE)
 FTA_EXAMPLES = (KOREA_EXAMPLE, GUATEMALA_EXAMPLE) + KOREA_SHIRT_EXAMPLES + (
     KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, KOREA_SHIRT_UNTICKED_EXAMPLE) + KOREA_SET_EXAMPLES + TRACED_SET_EXAMPLES + \
-    YARN_EXAMPLES
+    YARN_EXAMPLES + CUPRO_EXAMPLES
 MAX_WEIGHT = 1e6                # kg
 VERDICTS = {"meets": "meets", "fails": "does not meet", "unchecked": "meets, if the conditions below hold,",
             "unread": "cannot be decided here for", "depends": "may or may not meet, depending on which goods of the code it is,"}
@@ -210,7 +222,8 @@ def ticked(args):
 
 
 def read_entry_date(args):
-    """The date of entry (YYYY-MM-DD) for Annex 4-B's end; None when blank (today). ValueError for the page."""
+    """The date of entry (YYYY-MM-DD) for Annex 4-B's end and for the rule in force on that date (an amended KORUS
+    rule applies from its date, customs/rule_amendments.py); None when blank (today). ValueError for the page."""
     text = (args.get("entry_date") or "").strip()
     if not text:
         return None
@@ -378,7 +391,7 @@ def origin_pages(store=None):
                                shirt_examples=KOREA_SHIRT_EXAMPLES,
                                short_supply_examples=(KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, KOREA_SHIRT_UNTICKED_EXAMPLE),
                                set_examples=KOREA_SET_EXAMPLES, traced_set_examples=TRACED_SET_EXAMPLES,
-                               yarn_examples=YARN_EXAMPLES, bought_parties=yarn_suppliers.PARTIES,
+                               yarn_examples=YARN_EXAMPLES, cupro_examples=CUPRO_EXAMPLES, bought_parties=yarn_suppliers.PARTIES,
                                vehicles=automotive.VEHICLES, vehicle_rows=automotive.rows,
                                core_parts=store.book.core_parts() if store else [],
                                appendix_source=store.appendix_citation() if store else None,
