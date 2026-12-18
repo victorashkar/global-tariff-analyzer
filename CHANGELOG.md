@@ -11,7 +11,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   word where no supplier is given, and the page says so. Cotton yarn spun in Korea from US cotton is originating and
   the T-shirt knit from it meets its rule; from Indian cotton neither does; stripes of Indian-cotton yarn at 8.00% of
   the body fail KORUS's 7% and pass CAFTA-DR's 10%. The origin workbook gains a Suppliers sheet of formulas and the
-  brief a *Bought-in yarns* slide.
+  brief a *Bought-in yarns* slide. ([#178])
 - A set put up for retail sale on the origin page is now judged on each good's traced origin. Under each good, its
   non-originating materials can be listed on lines starting with `-` (with the weight of the part that decides its
   classification); the page runs the good through the rule of its own code, with de minimis by weight or value and
