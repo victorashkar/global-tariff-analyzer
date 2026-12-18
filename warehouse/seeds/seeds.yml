@@ -340,6 +340,34 @@ seeds:
                 values: ['Korea', 'United States']
       - name: quote
         data_tests: [not_null]
+  - name: yarn_supplier_traces
+    description: >
+      Every bought-in yarn the worked cases of the origin page trace to their supplier's fibers (KORUS Annex 4-A and
+      CAFTA-DR Annex 4.1 are yarn forward, so a bought-in yarn counts as originating only if it meets its own rule),
+      written by scripts/yarn_traces.py from what tariffatlas/customs/yarn_suppliers.py finds: one row per yarn, with
+      the case, where it was spun, its fibers formed outside the Parties (code:country), the rule of its own code that
+      tariff_book's SQL read from the stored rules (number, range, way and words, as in fta_origin_rules), the way's
+      stage (fiber forward), and whether the yarn was found originating. The test
+      yarn_supplier_traces_hold_to_stored_rules holds each row to a stored rule row; tests/test_yarn_suppliers.py
+      checks that the file is what the app finds today.
+    config:
+      column_types: {trace_case: varchar, agreement: varchar, yarn_code: varchar, spun_in: varchar,
+                     fibers_outside: varchar, rule: integer, rule_first: varchar, rule_last: varchar, way: integer,
+                     rule_text: varchar, way_text: varchar, forward: varchar, found_by: varchar, originating: integer}
+    data_tests:
+      - unique_together: {arguments: {columns: [trace_case, yarn_code]}}
+    columns:
+      - name: agreement
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['KORUS', 'CAFTA-DR']
+      - name: found_by
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['traced']
   - name: korus_textile_provisions
     description: >
       The provisions of KORUS the origin page, workbook and brief quote for short supply and sets, each typed from

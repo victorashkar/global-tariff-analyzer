@@ -289,3 +289,33 @@ def apply(book, materials, suppliers, agreement):
         (originating if f.originating else tested).append(m)
     unmatched = [s for s in suppliers if not any(s.matches(m.code) for m in materials)] if tracing else list(suppliers)
     return BoughtIn(tested, originating, found, unmatched, agreement)
+
+
+# -- The yarn rules used, for the dbt seed yarn_supplier_traces --------------------------------------------------------
+
+SEED_FIELDS = ["trace_case", "agreement", "yarn_code", "spun_in", "fibers_outside", "rule", "rule_first", "rule_last",
+               "way", "rule_text", "way_text", "forward", "found_by", "originating"]
+
+
+def seed_rows(book, cases, stored):
+    """Rows of the dbt seed yarn_supplier_traces: one per yarn the worked cases trace through a rule. cases: [(name,
+    the origin page's arguments)]; stored: the rows of the seed fta_origin_rules, to number each rule as stored (the
+    SQLite store keeps no rule number). A yarn spun outside the Parties uses no rule and has no row."""
+    from .tariff_shift import read_materials
+    numbers = {(r["agreement"], r["first"], r["last"], r["rule_text"]): r["rule"] for r in stored}
+    out = []
+    for name, args in cases:
+        agreement = args["agreement"]
+        materials = read_materials(args.get("materials", ""))
+        for f in apply(book, materials, read_suppliers(args.get("suppliers", "")), agreement).found:
+            if f.trace is None or f.rule is None:
+                continue
+            rule = f.rule
+            out.append({"trace_case": name, "agreement": agreement, "yarn_code": f.supplier.code,
+                        "spun_in": f.supplier.spun_in,
+                        "fibers_outside": " ".join("%s:%s" % (x.code, x.formed_in) for x in f.outside),
+                        "rule": numbers[(agreement, rule.first, rule.last, rule.text)], "rule_first": rule.first,
+                        "rule_last": rule.last, "way": f.way.alternative.position, "rule_text": rule.text,
+                        "way_text": f.way.alternative.text, "forward": f.way.forward, "found_by": f.basis,
+                        "originating": int(f.originating)})
+    return out

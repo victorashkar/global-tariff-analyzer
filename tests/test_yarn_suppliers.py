@@ -229,3 +229,29 @@ def test_the_page_shows_each_yarn_its_supplier_and_its_rule(browser):
     html = browser.text("/origin?" + urlencode(marked))
     assert "<td>no supplier given</td>" in html and "<td>your mark</td>" in html
     assert "Taken on your word" in html
+
+
+# -- The dbt seed of the yarn rules used ---------------------------------------------------------------------------------
+
+def test_the_seed_of_yarn_rules_used_is_what_the_app_finds_and_each_is_a_stored_rule_row(store):
+    import csv
+    import sys
+    from tariffatlas.paths import ROOT
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import yarn_traces
+    with open(yarn_traces.SEED, newline="", encoding="utf-8") as handle:
+        committed = list(csv.DictReader(handle))
+    assert committed == [{k: str(v) for k, v in row.items()} for row in yarn_traces.rows(store)]
+    assert [(r["trace_case"], r["yarn_code"], r["agreement"], r["rule"], r["originating"]) for r in committed] == [
+        ("korea_us_cotton", "52051210", "KORUS", "672", "1"), ("korea_indian_cotton", "52051210", "KORUS", "672", "0"),
+        ("korea_stripes", "52051210", "KORUS", "672", "1"), ("korea_stripes", "52052200", "KORUS", "672", "0"),
+        ("honduras_stripes", "52051210", "CAFTA-DR", "401", "1"),
+        ("honduras_stripes", "52052200", "CAFTA-DR", "401", "0")]
+    with open(yarn_traces.SEEDS / "fta_origin_rules.csv", newline="", encoding="utf-8") as handle:
+        stored = {(r["agreement"], r["rule"], r["way"]): r for r in csv.DictReader(handle)}
+    for row in committed:
+        rule = stored[(row["agreement"], row["rule"], row["way"])]
+        assert (rule["first"], rule["last"], rule["rule_text"], rule["forward"]) == (
+            row["rule_first"], row["rule_last"], row["rule_text"], row["forward"])
+        assert row["forward"] == "fiber"
+
