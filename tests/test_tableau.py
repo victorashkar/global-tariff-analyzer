@@ -598,15 +598,21 @@ def test_the_partner_measures_fact_is_the_mart_with_the_notice_as_a_dimension(bu
 # The eighth fact: the UK's car quota filled month by month.
 
 def test_the_quota_fact_reads_back_as_the_mart_with_the_first_quarter_full(built):
-    """The fact holds the 12 months of 2025 as data/powerbi/tableau_quota_fill.csv does: 89,976 cars within the quota
-    and 21,747 beyond, all of the beyond in the first quarter (February's last 2,846 and March's 18,901)."""
+    """The fact holds the 24 months of 2025 and 2026 as data/powerbi/tableau_quota_fill.csv does. 2025: 89,976 cars
+    within the quota and 21,747 beyond, all of the beyond in the first quarter (February's last 2,846 and March's
+    18,901). 2026: 94,122 cars, all within, its November and December projected from 2025's (basis and projected)."""
     facts = built["tables"]["quota_fill"]
     exported = read_csv(DATA / "powerbi" / "tableau_quota_fill.csv")
-    assert len(facts) == len(exported) == 12
+    assert len(facts) == len(exported) == 24
     assert [f["within_vehicles"] for f in facts] == [int(r["within_vehicles"]) for r in exported]
-    assert sum(f["within_vehicles"] for f in facts) == 89976 and sum(f["beyond_vehicles"] for f in facts) == 21747
+    year = {y: [f for f in facts if f["year"] == y] for y in (2025, 2026)}
+    assert sum(f["within_vehicles"] for f in year[2025]) == 89976
+    assert sum(f["beyond_vehicles"] for f in year[2025]) == 21747
     assert [f["beyond_vehicles"] for f in facts if f["beyond_vehicles"]] == [2846, 18901]
     assert facts[0]["month"] == datetime.date(2025, 1, 1) and facts[9]["room"] == 25485
+    assert sum(f["within_vehicles"] for f in year[2026]) == 94122
+    assert [f["basis"] for f in year[2026] if f["projected"]] == ["projected from 2025-11", "projected from 2025-12"]
+    assert {f["basis"] for f in year[2025]} == {"Census"} and year[2026][6]["room"] == 27885
 
 
 def test_the_quota_sheet_draws_the_cars_within_by_month_and_divides_summed_dollars():

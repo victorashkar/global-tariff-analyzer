@@ -4195,9 +4195,42 @@ pays 25, even if the year as a whole stays under 100,000.
 
 The trade data has dollars by code, not vehicles, so Census's monthly import files count them: each month's file
 gives the year to date of every 10-digit line, and a month is its file less the one before
-(`data/census/quota_monthly_hts10.csv`: 213 lines over the 12 months of 2025, adding up line by line to December's
-111,723 vehicles and $7,211,473,115). The dbt mart `quota_fill_monthly` fills the quota month by month with the
-limits the note sets from 2026, 25,000 a quarter and 100,000 a year, taking 2025's months as the year to come:
+(`data/census/quota_monthly_hts10.csv`: 381 lines, 213 over the 12 months of 2025, adding up line by line to
+December's 111,723 vehicles and $7,211,473,115, and 168 over January to October 2026, the latest month Census had
+published on 17 December 2026). A refresh reads only the months not stored yet and adds them at the end, so each new
+Census file adds one month. The dbt mart `quota_fill_monthly` fills each year on its own, month by month, with the
+limits the note sets from 2026, 25,000 a quarter and 100,000 a year.
+
+*2026, the quota's own year.* The limits run from January 1, 2026, so 2026's own months decide which cars pay 7.5.
+November and December are not published yet; the mart fills them with the same month of 2025 and marks them
+"projected from 2025-11" and "projected from 2025-12" in a column of their own (`basis`), so nobody mistakes them for
+counts:
+
+| 2026 | UK cars | Room in the quarter | Within | Beyond | Dollars |
+|---|---|---|---|---|---|
+| Jan to Mar (Census) | 5,558 + 5,441 + 11,116 = 22,115 | 25,000 | 22,115 | 0 | $1,641,665,909 |
+| Apr to Jun (Census) | 5,410 + 8,732 + 9,269 = 23,411 | 25,000 | 23,411 | 0 | $1,666,615,216 |
+| Jul to Sep (Census) | 10,527 + 7,571 + 5,864 = 23,962 | 25,000 + 2,885 from Jan to Mar = 27,885 | 23,962 | 0 | $1,668,139,729 |
+| Oct (Census), Nov and Dec (projected from 2025) | 9,693 + 4,880 + 10,061 = 24,634 | 25,000 + 1,589 from Apr to Jun = 26,589 | 24,634 | 0 | $1,918,731,855 |
+| year | 94,122 | 100,000 | 94,122 | 0 | $6,895,152,709 |
+
+How carry-over works here, step by step. The first quarter had room for 25,000 cars and took 22,115, so 2,885 places
+were left unused. Note 33(i) does not lose them: Customs carries them to the third quarter, whose room becomes 25,000
++ 2,885 = 27,885. In the same way the second quarter's unused 25,000 - 23,411 = 1,589 go to the fourth, whose room
+becomes 26,589. A car pays 7.5 if, when it enters, its quarter still has room (and the year has not reached 100,000);
+the first car after the room is used up pays 25, and so does every later car of that quarter.
+
+In 2026 so far no quarter has used even its own 25,000, so every car Census has counted is within and pays 7.5:
+$6,895,152,709 / $6,895,152,709 = 100% of the dollars, against 81.75% when 2025's months stood in for the year. Where
+carry-over would decide is the end of the year. After October the fourth quarter has 26,589 - 9,693 = 16,896 places
+left; without the 1,589 carried from the second quarter it would have 15,307. So if November and December bring
+between 15,307 and 16,896 cars, carry-over is exactly what keeps the last of them at 7.5 instead of 25; above 16,896
+the extra cars pay 25 (the year itself still has 100,000 - 79,181 = 20,819 places, so the quarter binds first). The
+projection from 2025's same months gives 4,880 + 10,061 = 14,941, under both. The order matters for the same reason in
+2025's months: had the 46,747 cars of 2025's first quarter come in 2026, 21,747 of them would have paid 25 even though
+the year stayed under 100,000, and the third quarter would have received nothing from the first.
+
+*2025, the stand-in it replaces.* Before 2026's months were stored, the fill took 2025's months as the year to come:
 
 | 2025 | UK cars | Room in the quarter | Within | Beyond | Dollars | Within | Beyond |
 |---|---|---|---|---|---|---|---|
@@ -4210,27 +4243,29 @@ limits the note sets from 2026, 25,000 a quarter and 100,000 a year, taking 2025
 Inside the first quarter the months fill in order: January's 11,254 cars all fit; February's first 13,746 fit and its
 other 2,846 do not; March's 18,901 are all beyond. Census does not say in what order a month's cars came in, so a
 month's cars within are valued at that month's own average: 2,846 x $912,551,097 / 16,592 = $156,528,472.88 of
-February beyond, plus all of March's $1,159,249,958. The first quarter used its whole 25,000, so it carries nothing to
-the third; the second left 485 unused, which the fourth may take, but the fourth had only 17,891 cars.
+February beyond, plus all of March's $1,159,249,958. The first quarter used its whole 25,000, so it carried nothing to
+the third; the second left 485 unused, which the fourth could take, but the fourth had only 17,891 cars. So
+$5,895,694,684.12 / $7,211,473,115 = 81.75% of the cars' dollars paid 7.5, not the 100,000 / 111,723 = 89.5% of a
+yearly share that spreads the year's limit over every car alike.
 
-So $5,895,694,684.12 / $7,211,473,115 = 81.75% of the cars' dollars pay 7.5, not the 100,000 / 111,723 = 89.5% of a
-yearly share that spreads the year's limit over every car alike. The yearly share put 100,000 cars within; the
-quarters put 89,976. It is lower again in dollars than in cars (89,976 / 111,723 = 80.5%) the other way round: the
-cars beyond were dearer than the average in March and cheaper in February. The country page takes that 81.75% of the
-dollars of the twelve subheadings in the 2023 trade by code:
+*What the country page charges.* `int_list_quotas` takes the share within from the latest year Census has months of
+(2026), says which months are real ("2026-01 to 2026-10 from Census; 2026-11 to 2026-12 projected from the same months
+of 2025") and keeps 2025's 81.75% beside it. The page applies the share to the dollars of the twelve subheadings in
+the 2023 trade by code:
 
 | UK transport equipment on the car list | Dollars | Points | Duty |
 |---|---|---|---|
-| cars within the quota | $6,573,183,504 x 5,895,694,684.12 / 7,211,473,115 = $5,373,865,009.86 | 7.5 | $403,039,875.74 |
-| cars beyond it, and 8704's light trucks | $6,574,280,137 - $5,373,865,009.86 = $1,200,415,127.14 | 25 | $300,103,781.79 |
-| total | | | $703,143,657.52 |
+| cars within the quota | $6,573,183,504 x 6,895,152,709 / 6,895,152,709 = $6,573,183,504 | 7.5 | $492,988,762.80 |
+| 8704's light trucks (not in the quota) | $6,574,280,137 - $6,573,183,504 = $1,096,633 | 25 | $274,158.25 |
+| total | | | $493,262,921.05 |
 
-against $613,963,674.59 with the yearly share and $1,643,570,034.25 if all paid 25. The 2025 months stand in for the
-2023 trade, and in 2025 itself the heading began on June 30 with a first-year limit of 65,205; the fill shows what the
-limits that run from 2026 do to a year shaped like 2025, in which the cars came early. The country page shows "Within
-and beyond the tariff-rate quota" beside the list, and the fill by month is the Tableau fact `quota_fill` and the Power
-BI table `tableau_quota_fill`, whose measures give the cars within, the share within and the duty for the months in
-view (tests/test_quota_fill.py works three made-up quarters of 30,000, 20,000 and 40,000 cars by hand, line by line).
+With 2025's months standing in the same table gave $5,373,865,009.86 within and $1,200,415,127.14 beyond, a duty of
+$703,143,657.52; 2026's months take $209,880,736.47 off it. All at 25 would be $1,643,570,034.25. The country page
+shows "Within and beyond the tariff-rate quota" beside the list with the year and its real and projected months, and
+the fill by month is the Tableau fact `quota_fill` and the Power BI table `tableau_quota_fill`, both with the year, the
+basis and a projected flag; the measure 'Quota share within, quota year (%)' takes the latest year in view so that the
+two years are never added together (over both it would be 90.67%). tests/test_quota_fill.py works three made-up
+quarters of 30,000, 20,000 and 40,000 cars, 2025's first quarter and 2026's first quarter by hand, line by line.
 
 **Paired with another list.** A certified drone part can also be a car part. The marts pair a list on a stated
 condition only where a proclamation settles what a good on both pays, and Proclamation 11055 does for the drones and

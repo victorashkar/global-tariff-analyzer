@@ -387,8 +387,9 @@ table scenario_list_coverage
 		summarizeBy: none
 		sourceColumn: quota_points
 
-	/// The share of the partner's quota goods within the quota: the annual limit over the vehicles Census counts,
-	/// at most 1 (100,000 / 111,723 = 0.895070845 for the UK's cars of 2025).
+	/// The share of the partner's quota goods' dollars within the quota when Census's months of quota_year fill it in
+	/// order of entry, 25,000 a quarter and 100,000 a year (int_list_quotas): 1 for the UK's cars of 2026, 0.817543738
+	/// with 2025's months standing in.
 	column quota_fill
 		dataType: double
 		summarizeBy: none
@@ -406,6 +407,18 @@ table scenario_list_coverage
 		summarizeBy: none
 		sourceColumn: within_quota_usd
 
+	/// The year quota_fill is filled from (2026, the quota's own year; 2025 on the dates before its months were stored).
+	column quota_year
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: quota_year
+
+	/// Which months of quota_year are Census's and which are projected from the same months of the year before.
+	column quota_months
+		dataType: string
+		summarizeBy: none
+		sourceColumn: quota_months
+
 	partition scenario_list_coverage = m
 		mode: import
 		source =
@@ -413,6 +426,6 @@ table scenario_list_coverage
 				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "history\scenario_list_coverage.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
 				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "SCENARIO_LIST_COVERAGE", Kind = "Table"]}[Data], Text.Lower),
 				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
-				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"heading", type text}, {"list_key", type text}, {"note", type text}, {"subdivision", type text}, {"what", type text}, {"program_id", type text}, {"program_name", type text}, {"status", type text}, {"rate_kind", type text}, {"points", type number}, {"partner", type text}, {"year", Int64.Type}, {"product_group", type text}, {"imports_usd", type number}, {"covered_usd", type number}, {"covered_share", type number}, {"codes_named", Int64.Type}, {"needs_statement", type logical}, {"rate_heading", type text}, {"list_rate_kind", type text}, {"list_points", type number}, {"rate_key", type text}, {"paired_headings", type text}, {"paired_usd", type number}, {"unpaired_usd", type number}, {"paired_points", type number}, {"paired_points_lower", type number}, {"quota_heading", type text}, {"quota_rate_kind", type text}, {"quota_points", type number}, {"quota_fill", type number}, {"quota_usd", type number}, {"within_quota_usd", type number}}, "en-US")
+				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"heading", type text}, {"list_key", type text}, {"note", type text}, {"subdivision", type text}, {"what", type text}, {"program_id", type text}, {"program_name", type text}, {"status", type text}, {"rate_kind", type text}, {"points", type number}, {"partner", type text}, {"year", Int64.Type}, {"product_group", type text}, {"imports_usd", type number}, {"covered_usd", type number}, {"covered_share", type number}, {"codes_named", Int64.Type}, {"needs_statement", type logical}, {"rate_heading", type text}, {"list_rate_kind", type text}, {"list_points", type number}, {"rate_key", type text}, {"paired_headings", type text}, {"paired_usd", type number}, {"unpaired_usd", type number}, {"paired_points", type number}, {"paired_points_lower", type number}, {"quota_heading", type text}, {"quota_rate_kind", type text}, {"quota_points", type number}, {"quota_fill", type number}, {"quota_usd", type number}, {"within_quota_usd", type number}, {"quota_year", Int64.Type}, {"quota_months", type text}}, "en-US")
 				in
 				    Typed

@@ -238,7 +238,9 @@ def country_pages(store):
                              if side == "imports" and "paired_rate_share" in g else "",
                              g.get("quota_heading", "") if side == "imports" else "",
                              g.get("within_quota_share", "") if side == "imports" else "",
-                             g.get("quota_points", "") if side == "imports" and g.get("within_quota_share") else ""])
+                             g.get("quota_points", "") if side == "imports" and g.get("within_quota_share") else "",
+                             g.get("quota_year") or "" if side == "imports" and g.get("within_quota_share") else "",
+                             g.get("quota_months", "") if side == "imports" and g.get("within_quota_share") else ""])
         return csv_response("analysis_%s.csv" % iso3, [
             "side", "product_group", "trade_before_usd", "old_rate_pct", "extra_points", "list_heading",
             "list_share", "list_points", "list_duty_usd", "lost_sales_usd",
@@ -249,7 +251,8 @@ def country_pages(store):
             "all_three_points", "vehicles_wood_share", "off_vehicles_wood_charged", "more_list_headings",
             "all_lists_share", "all_lists_points", "stated_list_heading", "condition_share", "on_any_list_share",
             "claimed_heading", "paired_headings", "uncertified_share", "uncertified_paired_share",
-            "uncertified_paired_duty_usd", "quota_heading", "within_quota_share", "quota_points"], rows)
+            "uncertified_paired_duty_usd", "quota_heading", "within_quota_share", "quota_points", "quota_year",
+            "quota_months"], rows)
 
     @pages.get("/export/headings/<iso3>.csv")
     def export_headings(iso3):

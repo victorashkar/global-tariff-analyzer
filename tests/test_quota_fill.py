@@ -1,6 +1,8 @@
 """The UK's car quota (note 33(i), heading 9903.94.31) filled month by month in order of entry: three made-up
 quarters worked by hand in Python and in the dbt mart quota_fill_monthly, the Census reader of the monthly lines on
-real sample lines, and the stored 2025 months filled, with the share the country page charges at 7.5 points."""
+real sample lines (appending only the months not stored), the stored 2025 months filled, and 2026, the quota's own
+year, filled from Census's months with the months not yet published projected from 2025's, with the share the
+country page charges at 7.5 points."""
 import csv
 import json
 import shutil
@@ -119,8 +121,9 @@ def test_the_reader_takes_each_month_from_the_year_to_date_of_two_files(tmp_path
         monthly_zip(cache, month)
     recorded = {}
     monkeypatch.setattr(refresh, "record", lambda name, **entry: recorded.update({name: entry}))
-    found = refresh.refresh_census_quota_monthly(cache=cache, data=data, last_month=2)
-    stored = [r for r in rows(MONTHLY) if r["month"] in ("1", "2") and r["hts10"] in ("8703400030", "8703400080")]
+    found = refresh.refresh_census_quota_monthly(cache=cache, data=data, last=(2025, 2))
+    stored = [r for r in rows(MONTHLY)
+              if r["year"] == "2025" and r["month"] in ("1", "2") and r["hts10"] in ("8703400030", "8703400080")]
     assert rows(data / "census" / census.QUOTA_MONTHLY_FILE) == stored
     assert [(r["month"], r["hts10"], r["quantity1"], r["value_usd"]) for r in found] == [
         (1, "8703400030", 2715, 221547017), (1, "8703400080", 1652, 197759056),
@@ -128,6 +131,37 @@ def test_the_reader_takes_each_month_from_the_year_to_date_of_two_files(tmp_path
     assert recorded["census_quota_monthly"]["months"] == "2025-01 to 2025-02"
     assert recorded["census_quota_monthly"]["monthly_files"] == [census.monthly_url(2025, 1),
                                                                  census.monthly_url(2025, 2)]
+
+
+def test_a_refresh_appends_the_new_months_and_leaves_the_stored_ones_as_they_are(tmp_path, monkeypatch):
+    """With January 2025 already stored (here one made-up line, so that a re-read would show), a refresh up to
+    February reads February alone, from its file's year to date less January's, and appends it after the stored
+    row; a second refresh up to February reads nothing and writes the same file back."""
+    import refresh                                  # scripts/refresh.py
+    cache, data = tmp_path / "cache", tmp_path / "data"
+    cache.mkdir()
+    (data / "hts").mkdir(parents=True)
+    (data / "census").mkdir()
+    shutil.copy(DATA / "hts" / "quotas.csv", data / "hts" / "quotas.csv")
+    for month in (1, 2):
+        monthly_zip(cache, month)
+    kept = {"heading": "9903.94.31", "partner": "GBR", "year": "2025", "month": "1", "hts10": "8703400030",
+            "unit1": "NO", "quantity1": "1", "value_usd": "1"}
+    path = data / "census" / census.QUOTA_MONTHLY_FILE
+    with path.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, census.QUOTA_MONTHLY_FIELDNAMES)
+        writer.writeheader()
+        writer.writerow(kept)
+    recorded = {}
+    monkeypatch.setattr(refresh, "record", lambda name, **entry: recorded.update({name: entry}))
+    found = refresh.refresh_census_quota_monthly(cache=cache, data=data, last=(2025, 2))
+    assert [(r["month"], r["hts10"], r["quantity1"]) for r in found] == [(2, "8703400030", 2522),
+                                                                         (2, "8703400080", 2159)]
+    assert rows(path)[0] == kept and len(rows(path)) == 3
+    assert recorded["census_quota_monthly"]["months"] == "2025-01 to 2025-02"
+    assert recorded["census_quota_monthly"]["records"] == 3
+    assert refresh.refresh_census_quota_monthly(cache=cache, data=data, last=(2025, 2)) == []
+    assert len(rows(path)) == 3
 
 
 def test_a_month_is_the_difference_of_two_years_to_date_and_a_change_of_unit_stops_it():
@@ -143,20 +177,29 @@ def test_a_month_is_the_difference_of_two_years_to_date_and_a_change_of_unit_sto
 
 # -- The stored months --------------------------------------------------------------------------------------------
 
-def quarters(stored):
+def quarters(stored, year=2025):
     out = {}
     for r in stored:
+        if int(r["year"]) != year:
+            continue
         q = quota_fill.quarter(int(r["month"]))
         out[q] = out.get(q, 0) + int(r["quantity1"])
     return out
 
 
 def test_the_stored_months_add_up_to_the_december_year_line_by_line():
-    """data/census/quota_monthly_hts10.csv: 213 rows, every month of 2025, all in number (unit NO). Line by line they
-    add up to the December file's year to date (quota_lines_hts10.csv: 32 lines, 111,723 cars, $7,211,473,115);
-    the quarters hold 46,747, 24,515, 22,570 and 17,891 cars."""
-    stored = rows(MONTHLY)
-    assert len(stored) == 213 and {r["unit1"] for r in stored} == {"NO"}
+    """data/census/quota_monthly_hts10.csv: 381 rows, all in number (unit NO): 213 of every month of 2025 and 168 of
+    January to October 2026, the latest month Census had published on 17 December 2026. Line by line 2025's add up
+    to the December file's year to date (quota_lines_hts10.csv: 32 lines, 111,723 cars, $7,211,473,115); its
+    quarters hold 46,747, 24,515, 22,570 and 17,891 cars. 2026's quarters so far hold 22,115, 23,411, 23,962 and
+    October's 9,693."""
+    every = rows(MONTHLY)
+    assert len(every) == 381 and {r["unit1"] for r in every} == {"NO"}
+    assert sorted({(int(r["year"]), int(r["month"])) for r in every if r["year"] == "2026"}) == [
+        (2026, m) for m in range(1, 11)]
+    assert quarters(every, 2026) == {1: 22115, 2: 23411, 3: 23962, 4: 9693}
+    stored = [r for r in every if r["year"] == "2025"]
+    assert len(stored) == 213
     assert sorted({int(r["month"]) for r in stored}) == list(range(1, 13))
     added = {}
     for r in stored:
@@ -168,17 +211,22 @@ def test_the_stored_months_add_up_to_the_december_year_line_by_line():
     assert sum(v for v, _ in year.values()) == 111723 and sum(u for _, u in year.values()) == 7211473115
     assert quarters(stored) == {1: 46747, 2: 24515, 3: 22570, 4: 17891}
     entry = json.loads((DATA / "manifest.json").read_text())["census_quota_monthly"]
-    assert entry["records"] == 213 and entry["months"] == "2025-01 to 2025-12"
+    assert entry["records"] == 381 and entry["months"] == "2025-01 to 2026-10" and entry["years"] == [2025, 2026]
     assert entry["files"] == ["data/census/" + census.QUOTA_MONTHLY_FILE]
 
 
-def stored_months():
-    months = {}
+def by_year():
+    """{year: {month: (cars, dollars)}} of the stored months."""
+    out = {}
     for r in rows(MONTHLY):
-        m = int(r["month"])
-        cars, usd = months.get(m, (0, 0))
-        months[m] = (cars + int(r["quantity1"]), usd + int(r["value_usd"]))
-    return [(m, cars, usd) for m, (cars, usd) in sorted(months.items())]
+        months = out.setdefault(int(r["year"]), {})
+        cars, usd = months.get(int(r["month"]), (0, 0))
+        months[int(r["month"])] = (cars + int(r["quantity1"]), usd + int(r["value_usd"]))
+    return out
+
+
+def stored_months(year=2025):
+    return [(m, cars, usd) for m, (cars, usd) in sorted(by_year()[year].items())]
 
 
 def test_the_uks_2025_cars_filled_by_quarter_by_hand():
@@ -203,6 +251,40 @@ def test_the_uks_2025_cars_filled_by_quarter_by_hand():
     assert round(quota_fill.yearly_share(111723), 6) == 0.895071 and round(89976 / 111723, 6) == 0.805349
 
 
+def test_2026s_first_quarter_and_year_by_hand_from_the_stored_months():
+    """2026 is the quota's own year. Its first quarter, from the stored months:
+
+        month  cars    dollars          room 25,000
+        Jan     5,558    387,928,483    all within
+        Feb     5,441    414,667,495    all within
+        Mar    11,116    839,069,931    all within
+        Q1     22,115  1,641,665,909    25,000 - 22,115 = 2,885 unused, carried to the third quarter
+
+    so July to September may take 25,000 + 2,885 = 27,885 and takes its 23,962. The second quarter's 23,411 leave
+    1,589 for the fourth: room 26,589. October's 9,693 are Census's; November and December are not published yet and
+    are projected from 2025's (4,880 and 10,061 cars), so the fourth quarter holds 24,634 and the year 94,122, under
+    100,000: every car is within, share 1, where 2025's months standing in gave 0.817544. Carry-over is what would
+    decide the last cars: after October the fourth quarter has 26,589 - 9,693 = 16,896 places left, 15,307 without
+    the second quarter's 1,589, and the year 100,000 - 79,181 = 20,819."""
+    months = quota_fill.year_months(by_year(), 2026)
+    assert [m[:3] for m in months[:3]] == [(1, 5558, 387928483), (2, 5441, 414667495), (3, 11116, 839069931)]
+    assert [m[3] for m in months] == ["Census"] * 10 + ["projected from 2025-11", "projected from 2025-12"]
+    assert months[10][1:3] == (4880, 424563629) and months[11][1:3] == (10061, 763263794)
+    filled = quota_fill.fill(months)
+    first = [r for r in filled if r["quarter"] == 1]
+    assert sum(r["vehicles"] for r in first) == 22115 and sum(r["value_usd"] for r in first) == 1641665909
+    assert all(r["beyond"] == 0 for r in first) and first[0]["room"] - first[0]["quarter_within"] == 2885
+    rooms = {r["quarter"]: (r["room"], r["quarter_within"]) for r in filled}
+    assert rooms == {1: (25000, 22115), 2: (25000, 23411), 3: (27885, 23962), 4: (26589, 24634)}
+    total = quota_fill.totals(filled)
+    assert (total["vehicles"], total["within"], total["beyond"]) == (94122, 94122, 0)
+    assert total["within_usd"] / total["value_usd"] == 1.0 and total["value_usd"] == 6895152709
+    real = sum(r["vehicles"] for r in filled if r["basis"] == "Census")
+    assert real == 79181 and 26589 - 9693 == 16896 and 25000 - 9693 == 15307 and 100000 - real == 20819
+    # 2025 is complete, so nothing of it is projected.
+    assert {m[3] for m in quota_fill.year_months(by_year(), 2025)} == {"Census"}
+
+
 # -- The dbt mart ---------------------------------------------------------------------------------------------------
 
 INPUTS = ("manifest.json", "programs.json", "hts/chapter99.json", "hts/lists.csv", "hts/quotas.csv",
@@ -212,7 +294,7 @@ INPUTS = ("manifest.json", "programs.json", "hts/chapter99.json", "hts/lists.csv
 def build(data):
     """dbt build of quota_fill_monthly and int_list_quotas with everything upstream and their tests (the limits and
     the months adding up to the year among them) on the files under `data`: (the mart's rows by month,
-    int_list_quotas' one row)."""
+    int_list_quotas' one row). The months are keyed by (year, month)."""
     import duckdb
 
     import warehouse
@@ -221,9 +303,9 @@ def build(data):
                   "--indirect-selection", "cautious",
                   data_dir=data.resolve(), history_dir=data.parent / "history", database=database)
     with duckdb.connect(str(database)) as connection:
-        cursor = connection.execute("select * from main.quota_fill_monthly order by month")
+        cursor = connection.execute("select * from main.quota_fill_monthly order by year, month")
         names = [d[0] for d in cursor.description]
-        months = {r["month"]: r for r in (dict(zip(names, row)) for row in cursor.fetchall())}
+        months = {(r["year"], r["month"]): r for r in (dict(zip(names, row)) for row in cursor.fetchall())}
         cursor = connection.execute("select * from main.int_list_quotas")
         names = [d[0] for d in cursor.description]
         quota = dict(zip(names, cursor.fetchone()))
@@ -257,37 +339,49 @@ def test_the_mart_fills_the_made_up_quarters_as_by_hand(tmp_path):
     months, quota = build(data)
     expected = by_month(quota_fill.fill(MADE_UP))
     assert {m: (r["within_vehicles"], r["beyond_vehicles"], r["within_usd"], r["beyond_usd"])
-            for m, r in months.items()} == expected
+            for (_, m), r in months.items()} == expected
+    months = {m: r for (_, m), r in months.items()}
     assert (months[7]["room"], months[7]["carried_in"], months[3]["vehicles_before"]) == (25000, 0, 22000)
     assert (months[1]["quota_points"], months[1]["list_points"]) == (7.5, 25.0)
+    # The year before (2024) has no months, so nothing is projected after September.
+    assert {r["basis"] for r in months.values()} == {"Census"} and quota["projected_months"] == 0
     assert (quota["within_vehicles"], quota["beyond_vehicles"], quota["yearly_share"]) == (70000, 20000, 1.0)
     assert quota["quota_fill"] == pytest.approx(3315000000 / 4515000000, abs=1e-12)
 
 
 def test_the_mart_fills_the_stored_months_as_python_does(tmp_path):
-    """On the stored files the mart and tariffatlas/quota_fill.py agree month by month to the cent, and
-    int_list_quotas gives the country page 0.817544 within, beside the yearly share 0.895071."""
+    """On the stored files the mart and tariffatlas/quota_fill.py agree month by month to the cent in both years,
+    2026's November and December projected from 2025's with their basis, and int_list_quotas gives the country page
+    2026's share, 1 (every car within), with 2025's 0.817544 kept beside it as the stand-in it replaces."""
     pytest.importorskip("dbt.cli.main")
     data = tmp_path / "data"
     copy_inputs(data)
     months, quota = build(data)
-    for r in quota_fill.fill(stored_months()):
-        row = months[r["month"]]
-        assert (row["within_vehicles"], row["beyond_vehicles"], row["room"]) == (r["within"], r["beyond"], r["room"])
-        assert row["within_usd"] == round(r["within_usd"], 2) and row["beyond_usd"] == round(r["beyond_usd"], 2)
-    assert (quota["vehicles"], quota["within_vehicles"], quota["beyond_vehicles"]) == (111723, 89976, 21747)
-    assert round(quota["quota_fill"], 6) == 0.817544 and round(quota["yearly_share"], 6) == 0.895071
+    for year in (2025, 2026):
+        for r in quota_fill.fill(quota_fill.year_months(by_year(), year)):
+            row = months[year, r["month"]]
+            assert (row["within_vehicles"], row["beyond_vehicles"], row["room"]) == (r["within"], r["beyond"],
+                                                                                    r["room"])
+            assert row["within_usd"] == round(r["within_usd"], 2) and row["beyond_usd"] == round(r["beyond_usd"], 2)
+            assert row["basis"] == r["basis"] and row["projected"] == (r["basis"] != "Census")
+    assert (months[2026, 11]["basis_year"], months[2026, 11]["basis_month"]) == (2025, 11)
+    assert (quota["census_year"], quota["real_months"], quota["projected_months"]) == (2026, 10, 2)
+    assert quota["months_basis"] == ("2026-01 to 2026-10 from Census; 2026-11 to 2026-12 projected from the same "
+                                     "months of 2025")
+    assert (quota["vehicles"], quota["within_vehicles"], quota["beyond_vehicles"]) == (94122, 94122, 0)
+    assert quota["quota_fill"] == 1.0 and quota["yearly_share"] == 1.0
+    assert quota["stand_in_year"] == 2025 and round(quota["stand_in_fill"], 6) == 0.817544
 
 
 def test_a_month_missing_from_the_file_fails_the_build(tmp_path):
-    """Drop March from the monthly file: its lines no longer add up to the December year to date, and the test
+    """Drop March 2025 from the monthly file: its lines no longer add up to the December year to date, and the test
     quota_months_add_up_to_the_year stops the build."""
     pytest.importorskip("dbt.cli.main")
     import warehouse
     data = tmp_path / "data"
     copy_inputs(data)
     path = data / "census" / census.QUOTA_MONTHLY_FILE
-    kept = [r for r in rows(path) if r["month"] != "3"]
+    kept = [r for r in rows(path) if (r["year"], r["month"]) != ("2025", "3")]
     with path.open("w", newline="") as handle:
         writer = csv.DictWriter(handle, census.QUOTA_MONTHLY_FIELDNAMES)
         writer.writeheader()

@@ -236,6 +236,8 @@ class Store:
                     covered_usd=float(r["covered_usd"]), covered_share=float(r["covered_share"]),
                     codes_named=int(r["codes_named"]),
                     paired_headings=r.get("paired_headings") or "", quota_heading=r.get("quota_heading") or "",
+                    quota_year=int(r["quota_year"]) if r.get("quota_year") else None,
+                    quota_months=r.get("quota_months") or "",
                     **{f: _number(r.get(f)) for f in COVERAGE_PAIRED_QUOTA})
         return out, newest
 

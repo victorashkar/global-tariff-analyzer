@@ -51,12 +51,14 @@ codes do not add up to each country's Census total within a dollar, or a ratio o
 freight_by_code, before the ordinary rates and the AVEs that read it), and `report` scales each code by it. It steps
 aside for a TRADE_DATA_DIR copy like census_hts10.
 
-`census_quota_monthly` reads every monthly Census file of 2025 (the same cache) for the UK's imports of the lines
-under the twelve subheadings of the car quota of note 33(i), month by month with the number of vehicles
-(scripts/refresh.py census_quota_monthly), and builds the dbt mart quota_fill_monthly and int_list_quotas with
+`census_quota_monthly` reads the monthly Census files (the same cache) for the UK's imports of the lines under the
+twelve subheadings of the car quota of note 33(i), month by month with the number of vehicles, from January 2025 to
+the latest month Census has published, appending only the months not stored yet, so each run adds 2026's newest month
+(scripts/refresh.py census_quota_monthly); on Snowflake the new rows are merged into RAW.CENSUS_QUOTA_MONTHLY on their
+key. It then builds the dbt mart quota_fill_monthly and int_list_quotas with
 everything upstream and their tests in a scratch database, so a quarter that takes more than 25,000 cars plus what is
-carried into it, a year beyond 100,000, or months that do not add up to the December file's year line by line fail
-here, before `history` records the within share the country page charges at 7.5 points. It steps aside for a
+carried into it, a year beyond 100,000 (2026 filled with its unpublished months projected from 2025's), or 2025's
+months not adding up to the December file's year line by line fail here, before `history` records the within share the country page charges at 7.5 points. It steps aside for a
 TRADE_DATA_DIR copy like census_hts10.
 
 `census_claims` fetches each month Census has published since the last one stored, for Canada and Mexico: the
@@ -231,8 +233,9 @@ def census_charges():
 
 
 def census_quota_monthly():
-    """The UK's cars under the quota's subheadings month by month through 2025, then a dbt build of quota_fill_monthly
-    and int_list_quotas with every model and test upstream of them."""
+    """The UK's cars under the quota's subheadings for the months Census has published since the last stored (2026's
+    months join 2025's), then a dbt build of quota_fill_monthly and int_list_quotas with every model and test upstream
+    of them. rows: the rows appended."""
     if DATA.resolve() != (ROOT / "data").resolve():
         raise AirflowSkipException("the Census file is written to %s, not TRADE_DATA_DIR" % (ROOT / "data"))
     import refresh

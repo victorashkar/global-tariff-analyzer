@@ -198,7 +198,7 @@ def test_the_census_charges_task_reads_the_charges_then_builds_freight_by_code(m
 
 
 def test_the_census_quota_monthly_task_reads_the_months_then_builds_the_quota_fill(monkeypatch):
-    """census_quota_monthly runs the refresh step (every monthly file of 2025), then a dbt build of quota_fill_monthly
+    """census_quota_monthly runs the refresh step (the months Census has published since the last stored), then a dbt build of quota_fill_monthly
     and int_list_quotas with everything upstream and the test that holds the months to the December year; both are
     replaced by recorders here, as the build is tested in test_quota_fill.py."""
     import refresh

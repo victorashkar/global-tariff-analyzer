@@ -37,7 +37,9 @@
 -- A list with a tariff-rate quota for one partner (int_list_quotas: the UK's cars under 9903.94.31, 7.5 points within
 -- 100,000 vehicles a year, note 33(i)) carries, on that partner's rows, quota_usd (the listed dollars of the quota's
 -- subheadings), quota_fill (the share of them within the quota) and within_quota_usd = quota_usd * quota_fill, which
--- a scenario charges at quota_points; the rest of the list pays the list's rate. Blank or 0 elsewhere.
+-- a scenario charges at quota_points; the rest of the list pays the list's rate. Blank or 0 elsewhere. quota_year is
+-- the year the share is filled from and quota_months which of its months Census has published and which are
+-- projected from the year before (int_list_quotas).
 with lists as (
     select
         l.list_key, l.heading, l.note, l.subdivision, l.what, l.needs_statement,
@@ -156,6 +158,7 @@ grouped as (
         case when pa.paired_usd > 0 then pa.paired_point_usd / pa.paired_usd end as paired_points,
         case when pa.paired_usd > 0 then pa.paired_point_usd_lower / pa.paired_usd end as paired_points_lower,
         q.quota_heading, q.quota_rate_kind, q.quota_points, q.quota_fill,
+        q.census_year as quota_year, q.months_basis as quota_months,
         case when q.quota_heading is not null then coalesce(qu.quota_usd, 0.0) end as quota_usd
     from reach as r
     join imports as i on i.partner = r.partner and i.year = r.year
@@ -193,7 +196,9 @@ select
     quota_points,
     round(quota_fill, 9) as quota_fill,
     round(quota_usd, 2) as quota_usd,
-    round(quota_usd * quota_fill, 2) as within_quota_usd
+    round(quota_usd * quota_fill, 2) as within_quota_usd,
+    quota_year,
+    coalesce(quota_months, '') as quota_months
 from grouped
 cross join as_of as a
 where imports_usd > 0

@@ -456,11 +456,14 @@ QUOTA_FIELDNAMES = ["heading"] + UNIT_FIELDNAMES
 # The same lines month by month, for filling the quota in order of entry (the dbt mart quota_fill_monthly): note
 # 33(i) limits the quota to 25,000 vehicles a quarter as well as 100,000 a year, so the year's total alone cannot
 # say how many cars entered beyond it. Each monthly file's year to date less the file before it (January alone), as
-# `one_month` takes the USMCA claims, so the months of the year add up to the December file's year to date, line for
-# line (quota_lines_hts10.csv; a dbt test holds them to it). One file of every month of QUOTA_MONTHLY_YEAR.
+# `one_month` takes the USMCA claims, so the months of a year add up to its December file's year to date, line for
+# line (quota_lines_hts10.csv, 2025; a dbt test holds them to it). One file of every month from QUOTA_MONTHLY_FIRST
+# to the latest Census has published: 2025, which stood in for the quota's year before 2026's months were out, and
+# 2026, the first calendar year of the 100,000 and 25,000 limits. A month already stored is not read again, so a
+# refresh appends the new months only (the key is heading, partner, year, month and 10-digit number).
 QUOTA_MONTHLY_FILE = "quota_monthly_hts10.csv"
 QUOTA_MONTHLY_FIELDNAMES = ["heading", "partner", "year", "month", "hts10", "unit1", "quantity1", "value_usd"]
-QUOTA_MONTHLY_YEAR = 2025
+QUOTA_MONTHLY_FIRST = (2025, 1)
 QUOTA_CHAPTER = "87"
 
 

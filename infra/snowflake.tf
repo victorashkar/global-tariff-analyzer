@@ -536,9 +536,10 @@ resource "snowflake_table" "comtrade_totals" {
 
 # The quota partner's US imports of every 10-digit line under a tariff-rate quota's subheadings, month by month
 # (data/census/quota_monthly_hts10.csv, put in the stage under census/): one row per quota heading, month and line,
-# with the number of vehicles (quantity 1, unit NO) and the value. A refresh reads every month of the year again and
-# writes the file whole, so LOADER empties the table before it copies the file in (macros/snowflake_stage.sql,
-# load_census_quota_monthly). Quantity and value are signed: a month Census revised below the one before is kept as
+# with the number of vehicles (quantity 1, unit NO) and the value, 2025 and 2026 so far. A refresh appends the months
+# Census has published since and never reads a stored month again, so LOADER merges the file into the table on its key
+# (heading, partner, year, month, line), inserting only new months (macros/snowflake_stage.sql,
+# load_census_quota_monthly): the table grows by month. Quantity and value are signed: a month Census revised below the one before is kept as
 # it is, so that the months add up to the year. Its own format, so that a line of another layout stops the load.
 resource "snowflake_file_format" "census_quota_monthly_csv" {
   database                       = snowflake_database.tariff_history.name
@@ -1054,10 +1055,11 @@ resource "snowflake_grant_privileges_to_account_role" "loader_comtrade_totals" {
   depends_on = [snowflake_table.comtrade_totals]
 }
 
-# LOADER replaces the quota's months the same way: TRUNCATE, INSERT and SELECT on that one table.
+# LOADER appends the quota's new months by MERGE on their key: INSERT and SELECT on that one table, no TRUNCATE,
+# DELETE or UPDATE, so a month once loaded stays as it was.
 resource "snowflake_grant_privileges_to_account_role" "loader_census_quota_monthly" {
   account_role_name = snowflake_account_role.loader.name
-  privileges        = ["INSERT", "SELECT", "TRUNCATE"]
+  privileges        = ["INSERT", "SELECT"]
   on_schema_object {
     object_type = "TABLE"
     object_name = "\"${local.database}\".\"RAW\".\"${local.census_quota_monthly_table}\""

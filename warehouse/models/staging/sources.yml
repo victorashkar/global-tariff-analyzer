@@ -65,11 +65,12 @@ sources:
             read_csv('{{ var('data_dir') }}/census/quota_lines_hts10.csv', header = true, all_varchar = true)
       - name: census_quota_monthly
         description: >
-          data/census/quota_monthly_hts10.csv, the same lines as census_quota_lines month by month through 2025 (each
+          data/census/quota_monthly_hts10.csv, the same lines as census_quota_lines month by month from January 2025 to
+          the latest month Census has published, new months appended (each
           monthly file's year to date less the file before it; scripts/refresh.py census_quota_monthly), with
           quantity 1 (a number of vehicles) and the value: what quota_fill_monthly fills the quota with in order of
           entry. On Snowflake the file lands in the table raw.census_quota_monthly that infra/snowflake.tf creates,
-          emptied and copied in again by load_census_quota_monthly (macros/snowflake_stage.sql).
+          merged in on its key by load_census_quota_monthly, new months only (macros/snowflake_stage.sql).
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/census/quota_monthly_hts10.csv', header = true, all_varchar = true)

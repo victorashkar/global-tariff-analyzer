@@ -894,7 +894,8 @@ class QuotaRules:
     view (a quarter, the year)."""
 
     def __init__(self, months):
-        self.rows = [dict(r, quarter=int(r["quarter"]), within_vehicles=int(r["within_vehicles"]),
+        self.rows = [dict(r, year=int(r["year"]), quarter=int(r["quarter"]), projected=r["projected"] == "true",
+                          within_vehicles=int(r["within_vehicles"]),
                           beyond_vehicles=int(r["beyond_vehicles"]), census_usd=float(r["census_usd"]),
                           within_usd=float(r["within_usd"]), beyond_usd=float(r["beyond_usd"]),
                           quota_points=float(r["quota_points"]), list_points=float(r["list_points"]))
@@ -914,6 +915,19 @@ class QuotaRules:
         """'Quota share within (%)': the sum of dollars within over the sum of all the dollars, times 100."""
         total = sum(r["census_usd"] for r in view)
         return sum(r["within_usd"] for r in view) / total * 100 if total else None
+
+    @staticmethod
+    def quota_year(view):
+        """'Quota year': MAX of year."""
+        return max(r["year"] for r in view)
+
+    def year_share(self, view):
+        """'Quota share within, quota year (%)': 'Quota share within (%)' over the rows of the latest year in view."""
+        return self.share([r for r in view if r["year"] == self.quota_year(view)])
+
+    def months(self, view, projected):
+        """'Quota months from Census' (projected False) and 'Quota months projected' (True), in the latest year."""
+        return sum(1 for r in view if r["year"] == self.quota_year(view) and r["projected"] == projected)
 
     @staticmethod
     def duty(view):
@@ -1022,6 +1036,8 @@ MEASURES = {
     "Rate on US goods with the notified duty (%)": PartnerRules.with_notified,
     "Quota cars within": QuotaRules.within, "Quota cars beyond": QuotaRules.beyond,
     "Quota share within (%)": QuotaRules.share, "Quota duty (USD)": QuotaRules.duty,
+    "Quota year": QuotaRules.quota_year, "Quota share within, quota year (%)": QuotaRules.year_share,
+    "Quota months from Census": QuotaRules.months, "Quota months projected": QuotaRules.months,
     "Bound rates date": BoundRules.date, "Bound, trade-weighted (%)": BoundRules.bound_weighted,
     "MFN on US goods, weighted (%)": BoundRules.mfn_us, "Overhang, trade-weighted (points)": BoundRules.overhang_weighted,
     "Bound, simple (%)": BoundRules.bound_simple, "Unbound lines": BoundRules.unbound,
@@ -1806,16 +1822,17 @@ def test_the_uk_drones_split_into_certified_and_uncertified_points_by_hand(rules
 def test_the_uk_cars_within_and_beyond_the_quota_follow_the_app(rules, store):
     """The UK's passenger vehicles and light trucks, 9903.94.01 (+ 25), with the quota of 9903.94.31 (+ 7.5 within
     100,000 vehicles a year and 25,000 a quarter, note 33(i), filled month by month): of $6,574,280,137.00 listed,
-    $5,373,865,009.86 within the quota. 'Listed duty, certified (points)' over the $11,314,039,162.00 the UK sold in
-    transport equipment:
+    $6,573,183,504.00 within the quota, all the cars, when 2026's months fill it. 'Listed duty, certified (points)'
+    over the $11,314,039,162.00 the UK sold in transport equipment:
 
-        (5,373,865,009.86 x 7.5 + (6,574,280,137.00 - 5,373,865,009.86) x 25) / 11,314,039,162.00 = 6.21 points
+        (6,573,183,504.00 x 7.5 + (6,574,280,137.00 - 6,573,183,504.00) x 25) / 11,314,039,162.00 = 4.36 points
 
-    which is the app's list duty on the group to 0.01 points; the yearly share gave 5.43, and 25 on all of it would
-    be 14.53."""
+    which is the app's list duty on the group to 0.01 points; 2025's months standing in gave 6.21, and 25 on all of
+    it would be 14.53."""
     view = rules.view(rules.coverage, partner={"GBR"}, product_group={"Transportation"}, heading={"9903.94.01"})
-    want = (5373865009.86 * 7.5 + (6574280137.00 - 5373865009.86) * 25) / 11314039162.00
-    assert rules.listed_duty(view) == pytest.approx(want, abs=1e-9) and round(want, 2) == 6.21
+    want = (6573183504.00 * 7.5 + (6574280137.00 - 6573183504.00) * 25) / 11314039162.00
+    assert rules.listed_duty(view) == pytest.approx(want, abs=1e-9) and round(want, 2) == 4.36
+    assert round((5373865009.86 * 7.5 + (6574280137.00 - 5373865009.86) * 25) / 11314039162.00, 2) == 6.21
     assert round(6574280137.00 * 25 / 11314039162.00, 2) == 14.53
     assert rules.listed_uncertified(view) == 0.0
     part = analysis.list_part(store, "GBR", "9903.94.01")
@@ -1969,22 +1986,46 @@ def test_the_quota_measures_sum_the_months_and_divide_the_sums_in_dax(model):
 
 
 def test_the_quota_measures_by_quarter_and_year_follow_the_mart_and_the_country_page(store):
-    """Over the year the measures give the share the country page charges at 7.5 points: 89,976 cars within and
-    21,747 beyond, $5,895,694,684.12 of $7,211,473,115 within, 81.75%. By quarter: the first 25,000 within of
-    46,747 cars, (766,176,251 + 756,022,624.12) / (766,176,251 + 912,551,097 + 1,159,249,958) = 53.64% of its dollars
-    (25,000 / 46,747 = 53.48% of its cars: March's cars, all beyond, were the dearer); the other three all within.
-    The duty: 5,895,694,684.12 x 7.5% + 1,315,778,430.88 x 25% = 442,177,101.31 + 328,944,607.72 = $771,121,709.03."""
+    """With 2025's months in view the measures give the share the country page charged before 2026's months were
+    stored: 89,976 cars within and 21,747 beyond, $5,895,694,684.12 of $7,211,473,115 within, 81.75%. By quarter: the
+    first 25,000 within of 46,747 cars, (766,176,251 + 756,022,624.12) / (766,176,251 + 912,551,097 + 1,159,249,958) =
+    53.64% of its dollars (25,000 / 46,747 = 53.48% of its cars: March's cars, all beyond, were the dearer); the other
+    three all within. The duty: 5,895,694,684.12 x 7.5% + 1,315,778,430.88 x 25% = 442,177,101.31 + 328,944,607.72 =
+    $771,121,709.03.
+
+    With nothing filtered, 'Quota year' is 2026 and 'Quota share within, quota year (%)' is 2026's 100.00%, ten months
+    from Census and two projected: the share the country page charges now, within 0.01 points. 'Quota share within
+    (%)' over both years would mix the stand-in with the quota's year: (5,895,694,684.12 + 6,895,152,709) /
+    (7,211,473,115 + 6,895,152,709) = 90.67%, which is why the year measure exists."""
     quota = QuotaRules(read_csv(EXPORTS / "tableau_quota_fill.csv"))
-    year = quota.rows
+    year = [r for r in quota.rows if r["year"] == 2025]
     assert (quota.within(year), quota.beyond(year)) == (89976, 21747)
-    assert round(quota.share(year), 2) == 81.75
+    assert round(quota.share(year), 2) == 81.75 == round(quota.year_share(year), 2)
     assert round(quota.duty(year), 2) == round(5895694684.12 * 0.075 + 1315778430.88 * 0.25, 2) == 771121709.03
     by_quarter = {q: [r for r in year if r["quarter"] == q] for q in (1, 2, 3, 4)}
     assert [quota.within(v) for v in by_quarter.values()] == [25000, 24515, 22570, 17891]
     assert round(quota.share(by_quarter[1]), 2) == 53.64 and round(25000 / 46747 * 100, 2) == 53.48 and quota.share(by_quarter[2]) == 100.0
-    # The country page's list part takes the same share: within over listed dollars on the quota's codes.
+    every = quota.rows
+    assert quota.quota_year(every) == 2026 and quota.year_share(every) == 100.0
+    assert (quota.months(every, False), quota.months(every, True)) == (10, 2)
+    assert round(quota.share(every), 2) == 90.67
+    assert round((5895694684.12 + 6895152709) / (7211473115 + 6895152709) * 100, 2) == 90.67
+    # The country page's list part takes the quota year's share: within over listed dollars on the quota's codes.
     row = analysis.list_part(store, "GBR", "9903.94.01")["groups"]["Transportation"]
-    assert row["within_quota_usd"] / row["quota_usd"] == pytest.approx(quota.share(year) / 100, abs=1e-8)
+    assert row["within_quota_usd"] / row["quota_usd"] * 100 == pytest.approx(quota.year_share(every), abs=0.01)
+    assert row["quota_year"] == quota.quota_year(every)
+
+
+def test_the_quota_year_measures_take_the_latest_year_in_view(model):
+    measures = model.tables["tableau_quota_fill"].measures
+    share = measures["Quota share within, quota year (%)"]["expression"]
+    assert "VAR QuotaYear = MAX ( tableau_quota_fill[year] )" in share
+    assert "CALCULATE ( SUM ( tableau_quota_fill[within_usd] ), tableau_quota_fill[year] = QuotaYear )" in share
+    assert "tableau_quota_fill[projected] = TRUE ()" in measures["Quota months projected"]["expression"]
+    assert "tableau_quota_fill[projected] = FALSE ()" in measures["Quota months from Census"]["expression"]
+    columns = model.tables["tableau_quota_fill"].columns
+    assert {"basis", "basis_year", "basis_month", "projected"} <= set(columns)
+    assert {"quota_year", "quota_months"} <= set(model.tables["scenario_list_coverage"].columns)
 
 
 # The bound rates by group from the bound rate of every tariff line.
