@@ -132,6 +132,56 @@
    2025
   ]
  },
+ "census_exports_sb8": {
+  "codelist": "https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/dataflow/ESTAT/DS-045409/latest?references=descendants&detail=referencepartial",
+  "codes": 50346,
+  "domestic_usd": 346583002388,
+  "files": [
+   "data/census/exports_sb8.csv",
+   "data/census/exports_hs6.csv",
+   "warehouse/seeds/schedule_b_cn_lines.csv"
+  ],
+  "foreign_usd": 65965328341,
+  "layout": "https://www.census.gov/foreign-trade/reference/products/layouts/exdb.html",
+  "licence": "US government work; Eurostat copyright notice: reuse authorised, source acknowledged",
+  "months": "2025-01 to 2025-12",
+  "page": "https://www.census.gov/foreign-trade/data/EXDB.html",
+  "partners": [
+   "AUT",
+   "BEL",
+   "BGR",
+   "HRV",
+   "CYP",
+   "CZE",
+   "DNK",
+   "EST",
+   "FIN",
+   "FRA",
+   "DEU",
+   "GRC",
+   "HUN",
+   "IRL",
+   "ITA",
+   "LVA",
+   "LTU",
+   "LUX",
+   "MLT",
+   "NLD",
+   "POL",
+   "PRT",
+   "ROU",
+   "SVK",
+   "SVN",
+   "ESP",
+   "SWE"
+  ],
+  "records": 60974,
+  "retrieved": "2026-12-17",
+  "seed_rows": 557,
+  "source": "US Census Bureau, U.S. Exports of Domestic and Foreign Merchandise (EXDB), December 2025 file: exports to each EU member, domestic and foreign, by 10-digit Schedule B number, year to date, summed to 8-digit lines and to 6-digit codes; Schedule B descriptions from its CONCORD.TXT; CN labels from Eurostat's codelist CXT_NC",
+  "url": "https://www.census.gov/trade/downloads/2025/Merch/ex_m/EXDB2512.ZIP",
+  "year": 2025
+ },
  "census_hts10": {
   "chapters": [
    "44",

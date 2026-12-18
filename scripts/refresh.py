@@ -64,6 +64,11 @@
     python scripts/refresh.py eurostat_cn8 each EU member's imports from the US in 2025 by 8-digit CN line
                                            (Eurostat's Comext, one call a member, no key), so that the EU's lists
                                            are matched line by line instead of by 6-digit code
+    python scripts/refresh.py census_exports_sb8  US exports to each EU member in 2025 by 8-digit Schedule B line and
+                                           by 6-digit code (Census's December export file, about 150 MB, kept in
+                                           .cache/census), and the dbt seed schedule_b_cn_lines matching Schedule B's
+                                           lines to the CN lines (labels from Eurostat's CN codelist), so that the
+                                           EU's lists are also measured on the US side
     python scripts/refresh.py bound_lines  the final bound duty of every tariff line of eight WTO Schedules (the EU,
                                            Japan, China, India, Canada, Mexico, Korea, Brazil) from the WTO's
                                            Consolidated Tariff Schedules (slow: about 4,150 pages of 25 rows), US
@@ -112,7 +117,7 @@ from tariffatlas import bound_refresh, countries, market_refresh, trade_refresh,
 from tariffatlas.customs import rates                                   # noqa: E402
 from tariffatlas.paths import CACHE, DATA, ROOT                          # noqa: E402
 from tariffatlas.tariff_book import company_key                           # noqa: E402
-from tariffatlas.sources import (adcvd, census, comtrade, cts, deposit_rates, fedreg, fta_rules, french, hts, hts_changes,  # noqa: E402
+from tariffatlas.sources import (adcvd, census, census_exports, comtrade, cts, deposit_rates, fedreg, fta_rules, french, hts, hts_changes,  # noqa: E402
                                  eurostat, hs_correlation, http, imf, list_notes, notes, usmca, wits, worldbank, wto)
 from tariffatlas.store import US                                         # noqa: E402
 
@@ -1136,6 +1141,40 @@ def refresh_eurostat_cn8():
     print("  eurostat_cn8: %d CN lines of %d members" % (len(rows), len({r["partner"] for r in rows})))
 
 
+def refresh_census_exports_sb8(cache=None):
+    """US exports to each EU member in the year US exports are scored on, by 8-digit Schedule B line and by 6-digit
+    code (wto_refresh.sb_lines, from Census's December export file), and the dbt seed schedule_b_cn_lines built from
+    the file's Schedule B descriptions, Eurostat's CN labels and the stored CN lines and notice lines; then the
+    history, whose mart partner_measures_on_us gives each listed code's share on the US side beside the CN side."""
+    from tariffatlas import schedule_b
+    cache = Path(cache or CACHE)
+    year = wto_refresh.EXPORT_YEAR
+    archive = census_exports.fetch(year, census_exports.MONTH, cache / "census")
+    lines, codes, kinds = wto_refresh.sb_lines(DATA, archive, year)
+    concordance = census_exports.concordance(census_exports.zipped_lines(archive, census_exports.CONCORD))
+    codelist = cache / "eurostat" / "cxt_nc.xml"
+    if not codelist.exists():
+        codelist.parent.mkdir(parents=True, exist_ok=True)
+        codelist.write_bytes(http.get(eurostat.CODELIST, timeout=600, retries=2))
+    seed = schedule_b.rows(concordance, read_csv(DATA / "eurostat" / wto_refresh.CN_LINES),
+                           read_csv(DATA / "wto" / wto_refresh.LINES), eurostat.labels(codelist.read_bytes()))
+    schedule_b.write(ROOT / "warehouse" / "seeds" / "schedule_b_cn_lines.csv", seed)
+    record("census_exports_sb8",
+           source="US Census Bureau, U.S. Exports of Domestic and Foreign Merchandise (EXDB), December %d file: "
+                  "exports to each EU member, domestic and foreign, by 10-digit Schedule B number, year to date, "
+                  "summed to 8-digit lines and to 6-digit codes; Schedule B descriptions from its CONCORD.TXT; CN "
+                  "labels from Eurostat's codelist %s" % (year, eurostat.NC_CODELIST),
+           url=census_exports.monthly_url(year, census_exports.MONTH), page=census_exports.PAGE,
+           layout=census_exports.LAYOUT, codelist=eurostat.CODELIST,
+           files=["data/census/" + census_exports.EXPORTS_SB8, "data/census/" + census_exports.EXPORTS_HS6,
+                  "warehouse/seeds/schedule_b_cn_lines.csv"],
+           records=len(lines), codes=len(codes), seed_rows=len(seed), year=year,
+           months="%d-01 to %d-12" % (year, year), partners=list(census_exports.DESTINATIONS),
+           domestic_usd=kinds.get("domestic", 0), foreign_usd=kinds.get("foreign", 0),
+           licence="US government work; Eurostat copyright notice: reuse authorised, source acknowledged")
+    print("  census_exports_sb8: %d Schedule B lines, %d codes, %d seed rows" % (len(lines), len(codes), len(seed)))
+
+
 def refresh_hs_correlation():
     """The WCO's four Table II (HS2002 to HS2007, 2007 to 2012, 2012 to 2017, 2017 to 2022), stored page by page as
     data/hs/wco_table_ii.jsonl; the code lists of the five editions (data/hs/hs6_codes.csv); and the pairs of old and
@@ -1203,6 +1242,7 @@ def refresh_bound_lines():
 # scenario_list_coverage and usmca_claimed_share are built from them and kept with their date.
 SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes", "census", "census_hts10",
                "census_monthly_hts10", "census_hts10_all", "census_quota", "census_quota_monthly", "wto_notifications", "eurostat_cn8",
+               "census_exports_sb8",
                "bound_lines", "hs_correlation"}
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
@@ -1215,6 +1255,7 @@ STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_
          "rates": refresh_deposit_rates, "usmca": refresh_usmca, "usmca_texts": refresh_usmca_texts,
          "usmca_appendix": refresh_usmca_appendix, "fta_origin": refresh_fta_origin, "hts_changes": refresh_hts_changes,
          "wto_notifications": refresh_wto_notifications, "eurostat_cn8": refresh_eurostat_cn8,
+         "census_exports_sb8": refresh_census_exports_sb8,
          "bound_lines": refresh_bound_lines, "hs_correlation": refresh_hs_correlation,
          "fedreg": refresh_fedreg, "fedreg_texts": refresh_fedreg_texts, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "placebo": refresh_placebo, "history": refresh_history, "tableau": refresh_history}

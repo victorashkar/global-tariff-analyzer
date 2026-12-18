@@ -10,6 +10,10 @@
    from the US in EXPORT_YEAR by 8-digit CN line (Eurostat's Comext, sources/eurostat.py),
    data/eurostat/imports_from_us_cn8.csv: how each 6-digit code's trade divides between the lines the EU lists and
    the lines it does not, so that the mart counts only the listed lines' part of a code instead of all of it.
+4. `sb_lines` (`scripts/refresh.py census_exports_sb8` and the Airflow task of the same name): US exports to each EU
+   member in EXPORT_YEAR by 8-digit Schedule B line and by 6-digit code (Census's export file for December, whose
+   year to date is the whole year; sources/census_exports.py), data/census/exports_sb8.csv and exports_hs6.csv: the
+   same split read on the US side, through the seed schedule_b_cn_lines.
 
 A notice that cannot be read keeps its stored record; a run that reads none, or a partner whose exports or CN lines
 cannot be fetched, stops before anything is written over.
@@ -19,7 +23,7 @@ import json
 from pathlib import Path
 
 from . import trade_refresh
-from .sources import comtrade, eurostat, http, wto
+from .sources import census_exports, comtrade, eurostat, http, wto
 
 FOLDER = ("wto",)
 NOTICES = "notices.jsonl"
@@ -137,3 +141,26 @@ def cn_lines(data, year=EXPORT_YEAR, members=wto.EU, fetch=eurostat.fetch, log=p
     out.mkdir(parents=True, exist_ok=True)
     _write_csv(out / CN_LINES, rows, eurostat.FIELDS)
     return rows, confidential
+
+
+def sb_lines(data, archive, year=EXPORT_YEAR, destinations=census_exports.DESTINATIONS, log=print):
+    """US exports to each destination in `year` by 8-digit Schedule B line and by 6-digit code, read from the December
+    export file `archive` (its year to date) and written to data/census/exports_sb8.csv and exports_hs6.csv once every
+    destination has lines (else ValueError, and the stored files are kept); (lines, codes, {kind: dollars})."""
+    detail = census_exports.detail(
+        census_exports.zipped_lines(archive, census_exports.DETAIL, set(destinations.values())), destinations, year)
+    lines, codes = census_exports.by_line(detail, year), census_exports.by_code(detail, year)
+    missing = sorted(set(destinations) - {r["partner"] for r in lines})
+    if missing:
+        raise ValueError("no Schedule B line of US exports to %s in %d" % (", ".join(missing), year))
+    kinds = {}
+    for r in detail:
+        kinds[r["kind"]] = kinds.get(r["kind"], 0) + r["value_usd"]
+    for iso3 in destinations:
+        log("  %s: %d Schedule B lines, $%d" % (iso3, sum(r["partner"] == iso3 for r in lines),
+                                                sum(r["value_usd"] for r in codes if r["partner"] == iso3)))
+    out = Path(data) / "census"
+    out.mkdir(parents=True, exist_ok=True)
+    _write_csv(out / census_exports.EXPORTS_SB8, lines, census_exports.LINE_FIELDS)
+    _write_csv(out / census_exports.EXPORTS_HS6, codes, census_exports.CODE_FIELDS)
+    return lines, codes, kinds
