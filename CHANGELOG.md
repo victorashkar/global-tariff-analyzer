@@ -4,6 +4,14 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The UK's car quota (9903.94.31, note 33(i)) is now filled with 2026's own Census months, the year its 100,000 and
+  25,000 limits are in force, instead of 2025's: January to October 2026 are counted (79,181 cars), and only November
+  and December still take 2025's months, marked as stand-ins. No quarter of 2026 has passed its room (Q1 88.46% of
+  25,000, Q2 93.64%, Q3 85.93% of 27,885 with Q1's unused cars carried in), so every car is within and the UK's
+  transport equipment on the car list pays $493,262,921.05 instead of $703,143,657.52. The country page shows each
+  quarter marked actual, part actual or stand-in with its room used and the month the 25% rate starts to bite, and
+  the date the figures run to; the Tableau quota fact and the Power BI quota table carry the same mark and date, with
+  measures for the share of the year's limit and of a quarter's room used.
 - The origin page applies the KORUS rule of origin in force on the date of entry. USTR's Annex 4-A still prints the
   old rule of heading 54.08; Proclamation 10053 changed it (Annex VI of USITC Publication 5060) to let woven fabric
   come from cuprammonium rayon yarn of 5403.39, from August 1, 2024 (USTR's notice, 89 FR 54950). The proclamation and
