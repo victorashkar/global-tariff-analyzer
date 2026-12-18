@@ -485,6 +485,48 @@ def quota_month(heading, year, month, to_date, before=None):
     return rows
 
 
+# The quota's own year. Note 33(i)'s limits of 100,000 vehicles a year and 25,000 a quarter run from January 1, 2026,
+# so the 2025 months above are only a stand-in for them. The same lines are read for every month of QUOTA_YEAR that
+# Census has published (QUOTA_YEAR_FILE), and, in the same pass but added up on their own, every line of the partner
+# whose first six digits are those of a quota subheading, by 6-digit code and month (QUOTA_YEAR_HS6_FILE: one row per
+# code and month read, 0 included, so the file also says which months were read). Each of the twelve subheadings of
+# note 33(i) is the only 8-digit subheading of its 6-digit code, so the 10-digit lines add up to the 6-digit totals
+# month by month to the dollar (the dbt test quota_year_lines_add_up_to_census_hs6); a line read twice or dropped by
+# the subheading match shows there.
+QUOTA_YEAR = 2026
+QUOTA_YEAR_FILE = "quota_monthly_hts10_%d.csv" % QUOTA_YEAR
+QUOTA_YEAR_HS6_FILE = "quota_monthly_hs6_%d.csv" % QUOTA_YEAR
+QUOTA_HS6_FIELDNAMES = ["heading", "partner", "year", "month", "hs6", "value_usd"]
+
+
+def quota_hs6(lines, countries, codes, year, month):
+    """{(iso3, 6-digit code): year-to-date value} of every line of `countries` ({Census code: iso3}) whose first six
+    digits are in `codes`, summed straight from the detail lines (not from unit_lines), 0 for a code with no line. A
+    line of another year or month, or a short line, raises CensusError."""
+    sums = {(iso3, code): 0 for iso3 in set(countries.values()) for code in codes}
+    for number, line in enumerate(lines, 1):
+        if not line.strip() or line[:6] not in codes:
+            continue
+        iso3 = countries.get(field(line, "cty_code"))
+        if iso3 is None:
+            continue
+        if len(line) < FIELDS["con_val_yr"][1]:
+            raise CensusError("line %d of %s has %d characters, fewer than the layout" % (number, DETAIL, len(line)))
+        if (int(field(line, "year")), int(field(line, "month"))) != (year, month):
+            raise CensusError("line %d is of %s-%s, not %d-%02d" % (number, field(line, "year"), field(line, "month"),
+                                                                    year, month))
+        sums[iso3, line[:6]] += int(field(line, "con_val_yr"))
+    return sums
+
+
+def quota_hs6_month(heading, year, month, to_date, before=None):
+    """[row of QUOTA_HS6_FIELDNAMES] of one month: `to_date` (quota_hs6 of that month's file) less `before` (of the
+    file before it; None in January), every code kept, 0 included."""
+    before = before or {}
+    return [{"heading": heading, "partner": iso3, "year": year, "month": month, "hs6": code,
+             "value_usd": value - before.get((iso3, code), 0)} for (iso3, code), value in sorted(to_date.items())]
+
+
 # -- Chapters 44, 87 and 94 by partner and 10-digit number ------------------------------------------------------
 #
 # The section 232 lists of passenger vehicles and light trucks (US note 33(b), heading 9903.94.01) and of wood
