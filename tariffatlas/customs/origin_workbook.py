@@ -251,7 +251,7 @@ def origin_workbook(store, result):
         ("Component_weight", "Weight of the %s, kg" % ("good" if paragraph == 2 else "component that determines "
                                                         "classification"),
          shift.weight or 0, KG, "Article 6.1.%d; 0: not given, then de minimis cannot save a failing material" % paragraph),
-        ("Weight_de_minimis_percent", "De minimis by weight", tariff_shift.WEIGHT_tariff_shift.DE_MINIMIS / 100, PERCENT,
+        ("Weight_de_minimis_percent", "De minimis by weight", tariff_shift.WEIGHT_DE_MINIMIS / 100, PERCENT,
          "of that weight: the failing materials may weigh no more"),
         ("Elastomeric_limit_percent", "Of which elastomeric content at most", tariff_shift.ELASTOMERIC_LIMIT / 100,
          PERCENT, "of that weight"),
@@ -1084,8 +1084,8 @@ def _sets_sheet(book, sheet, kit, materials_sheet=None):
         ("Set_weight_percent", "De minimis by weight of a traced textile good", terms.weight_percent / 100, PERCENT,
          True, "%s: of the weight of the component that determines its classification; no non-originating "
                "elastomeric yarn" % terms.weight_article),
-        ("Set_value_percent", "De minimis by value of a traced good of another chapter", tariff_shift.DE_MINIMIS / 100, PERCENT,
-         True, "%s: of the good's %s" % (terms.article, terms.value)),
+        ("Set_value_percent", "De minimis by value of a traced good of another chapter",
+         tariff_shift.DE_MINIMIS / 100, PERCENT, True, "%s: of the good's %s" % (terms.article, terms.value)),
         ("Set_traced_goods", "Goods traced through their own rule", '=COUNTIF(E%d:E%d,"traced")' % (top, bottom),
          None, False, ""),
         ("Set_typed_goods", "Goods whose origin is as typed", '=COUNTIF(E%d:E%d,"typed")' % (top, bottom), None,
