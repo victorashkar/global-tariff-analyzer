@@ -27,6 +27,10 @@ Drawn from the same result as the origin page (web.origin_pages.assess), so its 
     sets                KORUS goods put up in a set for retail sale: a table of each good's value, origin and share of
                         the set's customs value, the non-originating share against Article 4.2.8's 10% and the
                         verdict; the notes quote the article
+    bought-in yarns     KORUS and CAFTA-DR goods with a supplier block or a material marked originating: a table of
+                        each bought-in yarn, where it was spun, its fibers formed outside the Parties, the rule of its
+                        own code, how its origin was found (its supplier, or the user's mark) and the origin counted;
+                        the notes quote each yarn's rule
     value content       the regional value content by each method at the agreement's usual thresholds, and the
                         product-specific rule's verdict when the code has one
 
@@ -299,6 +303,38 @@ def _set_slide(deck, result):
         "Limit: %g%% of the %s of the set, unless every good originates." % (kit.limit, kit.terms.value)], size=13)
 
 
+def _yarn_slide(deck, result):
+    """Bought-in yarns traced to their supplier's fibers (yarn_suppliers): each yarn's origin, and how it was found."""
+    bought = result["bought_in"]
+    found = bought.found
+    counted = [f for f in found if f.originating]
+    notes = ["A yarn is originating only if it meets the rule of its own code; its fibers formed outside the Parties "
+             "are its non-originating materials. Where each yarn was spun and each fiber formed are the supplier's, as "
+             "typed; a fiber formed in a Party is taken as originating."]
+    for f in found:
+        if f.rule is not None:
+            notes.append("%s: rule of %s (%s %s): “%s”" % (f.material.label, f.rule.printed, result["code"],
+                                                           f.trace.terms.annex, f.rule.text))
+    slide = _blank(deck, "Bought-in yarns: %d of %d counted as originating" % (len(counted), len(found)),
+                   "\n".join(notes))
+    rows = [(f.material.label, f.supplier.spun_in if f.supplier else "not given",
+             "; ".join("%s from %s" % (x.label, x.formed_in) for x in f.outside) or ("none" if f.supplier else ""),
+             f.rule.printed if f.rule else "", "its supplier" if f.traced else "the mark" if f.basis == "typed" else
+             "nothing", f.origin_words) for f in found]
+    _table(slide, Inches(0.5), Inches(1.3), WIDE - Inches(1), ("Bought-in yarn", "Spun in", "Fibers formed outside "
+                                                               "the Parties", "Its rule", "Found by", "Counted as"),
+           rows, (3.2, 1.3, 3.0, 1.3, 1.3, 2.23), 11)
+    lines = ["%s: %s." % (f.material.label, f.why) for f in found]
+    if bought.typed:
+        lines.append("Taken on the user's word, with no supplier given: %s." % "; ".join(
+            f.material.label for f in bought.typed))
+    shift = result["shift"]
+    lines.append("With these yarns, the good %s the rule of %s." % (VERDICTS.get(shift.verdict, shift.verdict),
+                                                                    tariff_shift.dotted(shift.good)))
+    _text_box(slide, Inches(0.5), Inches(1.7) + Inches(0.4) * (len(rows) + 1), WIDE - Inches(1), Inches(3.5), lines,
+              size=12)
+
+
 def _value_slide(deck, result):
     shift = result["shift"]
     rows = [(t.score.method, t.score.formula, "%.2f%%" % t.score.content, "%g%%" % t.threshold,
@@ -360,6 +396,8 @@ def origin_deck(store, result):
             _weight_slides(deck, store, result)
     if shift is not None and shift.short_supply and result["code"] == "KORUS":
         _short_supply_slide(deck, store, result)
+    if shift is not None and result.get("bought_in") is not None and result["bought_in"].found:
+        _yarn_slide(deck, result)
     if result.get("set") is not None:
         _set_slide(deck, result)
     _value_slide(deck, result)

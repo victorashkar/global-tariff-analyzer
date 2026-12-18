@@ -255,3 +255,99 @@ def test_the_seed_of_yarn_rules_used_is_what_the_app_finds_and_each_is_a_stored_
             row["rule_first"], row["rule_last"], row["rule_text"], row["forward"])
         assert row["forward"] == "fiber"
 
+
+# -- The workbook: a Suppliers sheet of formulas the Origin check counts from -------------------------------------------
+
+def workbook(store, example, **changes):
+    from openpyxl import load_workbook
+    from tariffatlas.customs import origin_workbook
+    return load_workbook(io.BytesIO(origin_workbook.origin_workbook(store, page(store, example, **changes))))
+
+
+def test_the_suppliers_sheet_gives_the_page_s_verdicts_by_formula(store):
+    from formula_evaluator import Evaluator
+    from tariffatlas.web.origin_pages import YARN_EXAMPLES
+    # (verdict, yarns counted as originating, VNM, VOM) of each worked shirt.
+    expected = [("meets", 1, 0.0, 3.1), ("does not meet", 0, 1.9, 1.2), ("does not meet", 1, 0.15, 2.95),
+                ("meets", 1, 0.15, 2.95)]
+    for example, (verdict, counted, vnm, vom) in zip(YARN_EXAMPLES, expected):
+        book = workbook(store, example)
+        assert "Suppliers" in book.sheetnames and book.sheetnames[-1] == "Sources"
+        calc = Evaluator(book)
+        assert calc.name("Verdict") == verdict
+        assert calc.name("Suppliers_originating") == counted
+        assert (calc.name("Non_originating_total"), calc.name("Originating_total")) == (
+            pytest.approx(vnm), pytest.approx(vom))
+        assert calc.name("Yarn_weight_percent") == pytest.approx(0.07 if example["agreement"] == "KORUS" else 0.10)
+    # The stripes under KORUS: row 8 the body yarn, row 9 the stripe yarn; their fibers on rows 13 and 14.
+    calc = Evaluator(workbook(store, YARN_EXAMPLES[2]))
+    assert [calc.value("Suppliers", "%s8" % c) for c in "EFJKMOP"] == ["Korea", 1, 0, 0, 1, "traced", 1]
+    assert [calc.value("Suppliers", "%s9" % c) for c in "EFJKMOP"] == ["Korea", 1, 1, pytest.approx(0.016), 0,
+                                                                       "traced", 0]
+    assert [calc.value("Suppliers", "%s14" % c) for c in "ADFGH"] == [2, "India", 0, 0, 1]
+
+
+def test_a_reviewer_who_changes_where_a_fiber_was_formed_changes_the_good_s_verdict(store):
+    from formula_evaluator import Evaluator
+    from tariffatlas.web.origin_pages import KOREA_YARN_EXAMPLE, KOREA_YARN_INDIA_EXAMPLE
+    calc = Evaluator(workbook(store, KOREA_YARN_INDIA_EXAMPLE))
+    assert calc.value("Suppliers", "D12") == "India" and calc.name("Verdict") == "does not meet"
+    calc.set("Suppliers", "D12", "United States")
+    assert (calc.value("Suppliers", "P8"), calc.value("Origin check", "E16"), calc.name("Verdict")) == (1, 1, "meets")
+    # Half the cotton from India: 0.095 of 0.19 kg = 50%, over 7%; 0.0133 kg = 7.00% exactly, within it.
+    calc = Evaluator(workbook(store, KOREA_YARN_INDIA_EXAMPLE))
+    calc.set("Suppliers", "E12", 0.095)
+    assert calc.value("Suppliers", "M8") == 0
+    calc.set("Suppliers", "E12", 0.0133)
+    assert (calc.value("Suppliers", "M8"), calc.name("Verdict")) == (1, "meets")
+    # A yarn spun in China is not originating whatever its fibers.
+    calc = Evaluator(workbook(store, KOREA_YARN_EXAMPLE))
+    calc.set("Suppliers", "E8", "China")
+    assert (calc.value("Suppliers", "F8"), calc.value("Suppliers", "P8"), calc.name("Verdict")) == (0, 0, "does not meet")
+
+
+def test_a_mark_without_a_supplier_is_typed_in_the_workbook_and_the_sources_quote_the_yarn_s_rule(store):
+    from formula_evaluator import Evaluator
+    from tariffatlas.web.origin_pages import KOREA_STRIPES_EXAMPLE, KOREA_YARN_EXAMPLE
+    marked = dict(KOREA_YARN_EXAMPLE, suppliers="", materials=KOREA_YARN_EXAMPLE["materials"] + ", originating")
+    calc = Evaluator(workbook(store, marked))
+    assert [calc.value("Suppliers", "%s8" % c) for c in "DMNOP"] == [0, "", 1, "typed", 1]
+    assert calc.name("Verdict") == "meets"
+    book = workbook(store, KOREA_STRIPES_EXAMPLE)
+    sources = {row[0].value: row[1].value for row in book["Sources"].iter_rows(min_row=3) if row[0].value}
+    assert sources["Rule of the yarn combed cotton yarn for the stripes (5205.22.00)"].startswith(
+        "Annex 4-A, rule of 52.01-52.07, way 1: “A change to heading 52.01 through 52.07 from any other chapter")
+
+
+# -- The brief: a slide of the bought-in yarns --------------------------------------------------------------------------
+
+def yarn_slide(browser, example):
+    from urllib.parse import urlencode
+    from pptx import Presentation
+    response = browser.client.get("/export/origin.pptx?" + urlencode(example))
+    assert response.status_code == 200
+    deck = Presentation(io.BytesIO(response.data))
+    for slide in deck.slides:
+        if slide.shapes.title is not None and slide.shapes.title.text.startswith("Bought-in yarns"):
+            (table,) = [[[c.text for c in row.cells] for row in s.table.rows] for s in slide.shapes if s.has_table]
+            text = " ".join(s.text_frame.text for s in slide.shapes if s.has_text_frame)
+            return slide.shapes.title.text, table, text, slide.notes_slide.notes_text_frame.text
+    return None
+
+
+def test_the_brief_has_a_slide_of_the_bought_in_yarns(browser):
+    from tariffatlas.web.origin_pages import HONDURAS_STRIPES_EXAMPLE, KOREA_SHIRT_EXAMPLE, KOREA_YARN_EXAMPLE
+    title, table, text, notes = yarn_slide(browser, HONDURAS_STRIPES_EXAMPLE)
+    assert title == "Bought-in yarns: 1 of 2 counted as originating"
+    assert table[0] == ["Bought-in yarn", "Spun in", "Fibers formed outside the Parties", "Its rule", "Found by",
+                        "Counted as"]
+    assert table[2] == ["combed cotton yarn for the stripes (5205.22.00)", "Guatemala",
+                        "raw cotton (5201.00.18) from India", "52.01-52.07", "its supplier", "non-originating"]
+    assert "With these yarns, the good meets the rule of 6109.10.00." in text
+    assert ("rule of 52.01-52.07 (CAFTA-DR Annex 4.1): “A change to heading 52.01 through 52.07 from any other "
+            "chapter, except from heading 54.01 through 54.05 or 55.01 through 55.07.”") in notes
+    marked = dict(KOREA_YARN_EXAMPLE, suppliers="", materials=KOREA_YARN_EXAMPLE["materials"] + ", originating")
+    title, table, text, _ = yarn_slide(browser, marked)
+    assert table[1][1:] == ["not given", "", "", "the mark", "originating"]
+    assert "Taken on the user's word, with no supplier given: cotton yarn from a Korean spinner (5205.12.10)." in text
+    assert yarn_slide(browser, KOREA_SHIRT_EXAMPLE) is None
