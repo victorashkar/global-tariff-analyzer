@@ -31,7 +31,7 @@ its tests and its part of HOW_IT_WORKS.md.
   (10-digit tariff items, "from: (a) ... or (b)"), the visible lining rules of chapters 61 and 62 and the Annex 4-A
   rules of 42.02, 70.19 and 94.04; the KORUS rule changes agreed under Article 4.2.3 that USTR's annex does not print
   yet (cuprammonium rayon yarn in woven fabrics of 54.08, effective August 1, 2024, by Proclamation 10053), read from
-  the proclamation; a set's goods traced through their own rules instead of the origin typed for each; whether a bought-in yarn is itself originating (its own fiber-forward rule), traced from its
+  the proclamation; whether a bought-in yarn is itself originating (its own fiber-forward rule), traced from its
   supplier; the chapter and section notes of both annexes, and accumulation and cumulation with the other Parties'
   materials.
 
@@ -54,6 +54,15 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+KORUS and CAFTA-DR sets traced good by good (18 December 2026): CAFTA-DR Article 3.25.9 (Treatment of Sets) stored
+from USTR's Chapter Three and quoted in `korus_textile_provisions` (agreement CAFTA-DR, found in its passage by the
+dbt test); each good of a set given with its materials is run through the rule of its own code (Annex 4-A or 6-A,
+Annex 4.1; de minimis by weight or value; short supply where KORUS allows it) and counted as the rule finds it, a good
+without materials kept as typed and marked so. The 9% and 11% sets of HOW_IT_WORKS traced (the gloves' Chinese yarn
+90.00% of their weight): 9.00% originates, 11.00% does not; the CAFTA-DR set with the gloves typed originating fails
+at 14.00%. The Sets sheet traces each good by formula over a Set materials sheet, the set slide names the goods
+traced and typed, and `publish-origin` writes the *Set origin* and *Set goods* columns to SharePoint (fake transport
+only).
 KORUS short supply and sets (17 December 2026): Annex 4-B, Appendix 4-B-1 and Article 4.2.8 stored from USTR's PDFs
 and the paragraph of ITA's Korea Commercial Availability page that dates Annex 4-B's end, with the seeds
 `korus_short_supply` (both lists print "No items.": two rows, no entry, counted against the stored text by a test)

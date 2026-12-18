@@ -176,7 +176,15 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   good does or the non-originating goods are worth no more than 10% of the set's customs value; a Korean scarf and
   gloves set is linked at 9.00% (originates) and 11.00% (does not). The workbook gains a Short supply sheet (its
   tests feed the Origin check's "counted as originating") and a Sets sheet, both live formulas over named inputs, and
-  the brief a slide for each with its table and speaker notes.
+  the brief a slide for each with its table and speaker notes. Each good of a set (KORUS Article 4.2.8, and CAFTA-DR
+  Article 3.25.9, stored from USTR's Chapter Three) can be given with its own materials on lines starting with `-`;
+  the page then traces it through the rule of its own code (tariff shift, de minimis by weight or value, short supply)
+  instead of taking the origin typed for it, and marks a good given without materials as typed. The same set with
+  the gloves knit from Chinese cotton yarn (90.00% of their weight, over the 7% of Article 4.2.7) is found
+  non-originating by its rule and passes at 9.00% and fails at 11.00%; under CAFTA-DR the gloves typed "originating"
+  by mistake are found non-originating and the set fails at 14.00%. The Sets sheet gets one row per good whose traced
+  origin is a formula over a Set materials sheet, the set slide a *Found by* column naming the goods traced and
+  typed, and a kept origin check its *Set origin* and *Set goods* columns in SharePoint.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
   its own US duty at once (Taiwan included, from its imports by code), each reaching the covered share of its goods
   where its trade by code is stored. Taiwan starts from the ordinary rate of its own goods (below).
@@ -505,11 +513,11 @@ rules, Section XI of KORUS Annex 4-A included, each row naming the passage it is
 63, whether the way is fiber, yarn or fabric forward). The staging model `stg_fta_origin_texts` reads the JSON lines, and the dbt test
 `fta_origin_rules_quote_the_annex` fails if a rule's or a way's words are not in the stored text of the passage it
 names, if a way read as a test asks for nothing, or if a way outside chapters 50 to 63 has a forward stage. The same
-refresh stores KORUS Annex 4-B, Appendix 4-B-1, Article 4.2.8 and the paragraph of ITA's Korea Commercial
+refresh stores KORUS Annex 4-B, Appendix 4-B-1, Article 4.2.8, CAFTA-DR Article 3.25.9 (sets) and the paragraph of ITA's Korea Commercial
 Availability page that dates Annex 4-B's end, and writes two more seeds: `korus_short_supply` (Appendix 4-B-1, one
-row per entry, or the list's own words when it prints none: two rows, no entry) and `korus_textile_provisions` (nine
-provisions quoted: Rules 1 to 3, Annex 4-B paragraphs 1, 5(b) and 13, the Appendix's Note, ITA's sentence and Article
-4.2.8). The dbt test `korus_textile_provisions_quote_the_text` finds every quote of both in its stored passage, and a
+row per entry, or the list's own words when it prints none: two rows, no entry) and `korus_textile_provisions` (ten
+provisions quoted: Rules 1 to 3, Annex 4-B paragraphs 1, 5(b) and 13, the Appendix's Note, ITA's sentence, Article
+4.2.8, and CAFTA-DR's Article 3.25.9 under its own agreement). The dbt test `korus_textile_provisions_quote_the_text` finds every quote of both in its stored passage, and a
 Python test counts the Appendix's entries against the stored text. On Snowflake the file loads through the same `snowflake_stage` macro (a JSON
 file format); that SQL was only compiled, never run against Snowflake. The app reads the seed CSV, not the warehouse.
 
@@ -1260,14 +1268,18 @@ against a real tenant).** A kept version lives in the shipment page's link, whic
 its files in SharePoint and asks each week which of them the latest proclamation has changed.
 `scripts/sharepoint_library.py publish "<page link>" --entry-date YYYY-MM-DD` uploads a kept version's Excel workbook
 and PowerPoint brief to a document library through Microsoft Graph (one PUT up to 4 MB, an upload session in pieces
-of 3,276,800 bytes above it) and sets thirteen library columns on each file: entry date, origin, HTS code, total duty and
+of 3,276,800 bytes above it) and sets thirteen of the library's columns on each file: entry date, origin, HTS code, total duty and
 fees, schedule date, the kept version's id (12 hex digits of SHA-256 of the sorted inputs and the schedule date), the
 kept inputs, which file it is, *Changed since kept*, *What changed*, and *Exporter and producer* (the companies chosen
 for the deposits, a Text column so that a view can filter the kept versions by company), *Drawback rule* (the
 drawback rule of each chapter 99 heading and the paragraphs of the conditions its proclamation sets, a Note column)
 and *Deposit rate* (a Note column, one line per order: the stored rate each deposit was worked out on, "Antidumping
 A-588-815: company rate 24.27% for Onoda", or the all-others or country-wide rate when the company had none).
-A kept link that carries a share exported publishes the workbook and the brief with that drawback claim. `scripts/sharepoint_library.py changed`
+A kept link that carries a share exported publishes the workbook and the brief with that drawback claim.
+`scripts/sharepoint_library.py publish-origin "<origin page link>" --entry-date YYYY-MM-DD` puts an origin check's
+workbook and brief in the same library (*Document* "Origin workbook" or "Origin brief"), and for goods put up in a set
+fills two more columns: *Set origin* (a Choice: every good traced, some goods typed, every good typed) and *Set goods*
+(a Note, one line per good with its value, origin and how it was found, then the set's verdict). `scripts/sharepoint_library.py changed`
 reads the library back page by page, works every kept version out again on today's stored data and marks it
 *Changed* when its total differs or when the stored history records a change since its schedule date that can move
 it (the same check as the shipment page's) or when the drawback rule or conditions in data/programs.json are no
@@ -1275,8 +1287,9 @@ longer the ones in its *Drawback rule* column, writing the two columns only wher
 line of *Deposit rate* where the deposit was worked out on the all-others rate and the order now gives the company a
 different rate of its own ("worked out on the all-others rate 70.23% for Onoda; the order now gives Onoda its own
 rate, 24.27%, in notice 95-20929 ..."), and marks the version *Changed*; it writes the column only where the file
-does not already say so, and leaves files published before the column alone. `sharepoint/provisioning.xml`
-is a PnP provisioning template of the library, its thirteen columns and two views (all versions; changed only), and
+does not already say so, and leaves files published before the column alone; it skips origin checks, which owe no
+duty. `sharepoint/provisioning.xml`
+is a PnP provisioning template of the library, its fifteen columns and two views (all versions; changed only), and
 `sharepoint/changed-since-kept.column-format.json` is the column formatting that colours *Changed* red and
 *Not changed* green with the reason on hover (the template carries the same JSON as the column's formatter).
 The app signs in as an Entra ID app registration with a certificate (client credentials with a signed client
@@ -1292,7 +1305,8 @@ of a lumber version (Absolute Lumber Products Ltd., once for both orders), the *
 (written on publish; on review, written on the two files of a version worked out on Onoda's all-others rate and on
 no file that already says so or predates the column), the *Drawback rule* of a drone version
 kept with 60% used to make exports and its workbook's refund of 2,786.58, a version flagged because its *Drawback rule*
-predates the conditions of 2026-16979, the *Changed* flag of a
+predates the conditions of 2026-16979, the *Set origin* and *Set goods* of the CAFTA-DR set traced in
+`tests/test_traced_sets.py` (every good traced, the gloves non-originating, 14.00%), the *Changed* flag of a
 version kept before a heading change in a history written for the test, that the template's columns are exactly the
 fields the code writes, and the client assertion signed by a certificate made in the test and checked with its
 public key. This code has never been run against a real SharePoint tenant or Microsoft Graph: no tenant, app
@@ -1750,7 +1764,8 @@ SharePoint (optional; never run against a real tenant here): register an app in 
 Graph application permission `Sites.Selected`, then a write grant on the one site, apply `sharepoint/provisioning.xml` with PnP
 PowerShell (`Invoke-PnPSiteTemplate -Path sharepoint/provisioning.xml`), set the four `SHAREPOINT_*` variables of
 `scripts/sharepoint_library.py`, then run `.venv/bin/python scripts/sharepoint_library.py publish "<shipment page
-link>" --entry-date YYYY-MM-DD` and, after each refresh, `.venv/bin/python scripts/sharepoint_library.py changed`.
+link>" --entry-date YYYY-MM-DD` (or `publish-origin "<origin page link>" --entry-date YYYY-MM-DD` for an origin
+check) and, after each refresh, `.venv/bin/python scripts/sharepoint_library.py changed`.
 
 Version: `.venv/bin/python -m tariffatlas --version` prints it; changes are listed in [CHANGELOG.md](CHANGELOG.md).
 

@@ -1327,7 +1327,8 @@ of Interpretation 3, usually by the item that gives it its character. Article 4.
 goods in the set is an originating good or the total value of the non-originating goods in the set does not exceed
 ten percent of the customs value of the set." So each good is first judged by its own rule (one at a time, on the
 page), and then the set is judged by value, not weight. The page takes each good's code, value and origin and the
-set's customs value (blank: the goods' values added), and applies no single good's rule to the set.
+set's customs value (blank: the goods' values added), and applies no single good's rule to the set as a whole; each
+good's own origin can be typed, as here, or traced from its materials (next section).
 
 *A scarf and gloves, by hand.* An invented gift box from Korea holds a knitted cotton scarf (6117.10.60), which
 originates, and knitted cotton gloves (6116.92.64), which do not; the scarf gives the set its character, so it is
@@ -1353,6 +1354,105 @@ a match and 20160601 sees `Counts` 1, 0.00% and "meets". A set gives a Sets shee
 evaluator gives 9.00% "originates" and 11.00% "does not originate". The brief gains a short-supply slide (a table of
 each marked material against the five tests, the list's words, the verdict, and the Rule, Annex 4-B and ITA quoted
 in the notes) and a sets slide (each good's value, origin and share, the total against 10%, the article in the notes).
+
+### Tracing each good of a set through its own rule (KORUS Article 4.2.8, CAFTA-DR Article 3.25.9)
+
+The set test above is only as good as the origin of each good in it. If a broker types "originating" for every good,
+the page has to believe it, and the most common mistake slips through: one good of the set (the gloves, a T-shirt)
+was made from imported yarn and does not originate at all. So a good can now be given with its own materials, and
+the page works out its origin with the rule of its own code, the same way it does for a single good, before the set
+test is run.
+
+**What you type.** Each good is one line, as before: code, value, name, and now, if it is a textile, the weight of the
+part that decides its classification (for gloves, the gloves themselves), such as `0.05 kg`. Under it, each
+non-originating material on a line that starts with `-`, written as in the materials field: code, value, name, and
+its weight for a textile. A good with materials needs no "originating" or "non-originating": its rule decides. A
+good with no materials keeps the word typed for it, because there is nothing to check; the page marks it *typed*.
+The boxes above the set (the good was cut and sewn in the Parties, short supply, the date of entry) apply to every
+good of it.
+
+**What the page does with each good.**
+
+1. It finds the rule of the good's own code: KORUS Annex 4-A for a textile (Annex 6-A otherwise), CAFTA-DR Annex 4.1.
+2. It checks each material against the change of classification the rule asks for, with the rule's exceptions.
+3. It lets de minimis forgive the materials that fail: for a textile by weight (KORUS Article 4.2.7, 7% of the
+   component; CAFTA-DR Article 3.25.7, 10%; no non-originating elastomeric yarn under either), for other goods by
+   value (10% of the good's adjusted value). Short supply is checked where KORUS allows it.
+4. *Meets the rule* gives "originating, traced"; *does not meet* gives "non-originating, traced". When the rule
+   leaves a condition no code can settle (most often "cut and sewn in the Parties" with the box not ticked), the good
+   counts as originating and the condition is listed beside it. When the program cannot decide the rule at all (a
+   code with no rule, a rule it cannot read), the typed origin is kept and marked typed; with no typed origin the
+   page asks for one.
+5. A typed origin given beside materials is shown, but the rule's answer is the one counted, and the page says when
+   they disagree.
+
+Then the set is judged as before: the non-originating goods' value over the set's customs value (KORUS) or adjusted
+value (CAFTA-DR), against 10%.
+
+**CAFTA-DR's article on sets.** The issue that asked for this work named "Article 4.11"; the article USTR prints is
+Article 3.25.9 of Chapter Three (Textiles and Apparel), right after the de minimis paragraphs 3.25.7 and 3.25.8 the
+project already stored. It is stored now too, read from the same PDF, and says the same as KORUS's, except that the
+10% is of "the adjusted value of the set": "Notwithstanding the specific rules of origin in Annex 4.1 (Specific Rules
+of Origin), textile or apparel goods classifiable as goods put up in sets for retail sale as provided for in General
+Rule of Interpretation 3 of the Harmonized System, shall not be regarded as originating goods unless each of the
+products in the set is an originating good or the total value of the non-originating goods in the set does not
+exceed ten percent of the adjusted value of the set."
+
+*The 9% and 11% sets again, traced, by hand.* The same gift box from Korea, but nobody types an origin. The scarf
+(component 0.1 kg) is knitted in Korea from yarn spun there from raw cotton bought in India; the gloves (0.05 kg) are
+knitted from cotton yarn bought in China, 0.045 kg of it. Both are in 61.13 to 61.17, whose rule in Annex 4-A is "a
+change to heading 61.13 through 61.17 from any other chapter, except from" the yarns of 52.04 through 52.12, among
+others (yarn forward).
+
+| Good | Material | Makes the change? | De minimis by weight (7%) | Origin, traced |
+|---|---|---|---|---|
+| Scarf | raw cotton 5201.00.18 | yes: chapter 52, not 61, and 52.01 is not excepted | not needed | originating |
+| Gloves | cotton yarn 5205.12.10 | no: 52.04 to 52.12 is excepted | 0.045 / 0.05 = 90.00%, more than 7% | non-originating |
+
+| | Scarf | Gloves | Non-originating share | Article 4.2.8 |
+|---|---|---|---|---|
+| set at 9% | $18.20 | $1.80 | 1.80 / 20 = 9.00% | no more than 10%: the set originates |
+| set at 11% | $17.80 | $2.20 | 2.20 / 20 = 11.00% | more than 10%: the set does not originate |
+
+The verdicts are those of the typed set above, but now the gloves were found non-originating by their rule, not by
+what someone typed. Had the gloves' Chinese yarn weighed 0.0035 kg (7.00% of the gloves), Article 4.2.7 would forgive
+it, because 7% is "not more than seven percent"; at 0.0036 kg (7.20%) it would not.
+
+*The mistake a typed origin hides, under CAFTA-DR.* The same scarf and gloves are knitted in Honduras and sold as a
+set, the scarf at $8.60 and the gloves at $1.40; no customs value is typed, so the adjusted value of the set is the
+goods' values added, $10.00. Someone typed the gloves "originating". Typed alone, every good would be originating and
+the set would pass. Traced: CAFTA-DR's rule of 61.13 through 61.17 also excepts the yarns of 52.04 through 52.12, the
+Chinese yarn is 0.045 / 0.05 = 90.00% of the gloves, over the 10% of Article 3.25.7, so the gloves are
+non-originating whatever was typed. 1.40 / 10.00 = 14.00%, more than 10%: the set does not originate. The page
+shows "typed originating, which its rule does not bear out" beside the gloves.
+
+**In the workbook.** The Sets sheet now has one row per good: its number, name, code and value, *Found by* (traced
+or typed), the typed origin (1, 0 or blank), the component's weight, and *Rest of the way met* (1 unless the
+materials pass and the way still fails for another reason, such as value content). A second sheet, *Set materials*,
+lists each traced good's materials with the good's number, value, weight and whether it makes the change (the one
+reading of the rule the app fills in), and works out by formula what fails: its value, its weight, and whether it is
+unweighed, elastomeric or excluded from de minimis. The Sets row adds those up with SUMIF by the good's number and
+decides:
+
+    Traced origin = 0 if the rest of the way is not met; else 1 if no material fails;
+                    else, for a textile (chapters 50 to 63, a formula on the code): 1 if the component is weighed,
+                    no failing material is unweighed or elastomeric, and weight that fails / component <= 7% (KORUS)
+                    or 10% (CAFTA-DR);
+                    else, for any other good: 1 if no failing material is excluded and value that fails / value <= 10%
+    Originating   = the traced origin for a traced good, the typed origin for a typed one
+
+and the set's share and verdict follow as before, with `Set_traced_goods` and `Set_typed_goods` counting the two. A
+reviewer who learns the gloves' yarn was in fact spun in Korea types 1 under *Makes the change* and sees the gloves
+and the 11% set originate; one who weighs the yarn at 0.0035 kg sees de minimis forgive it. The Sources sheet quotes
+the article on sets and, for each traced good, the rule and way it took.
+
+**In the brief and in SharePoint.** The set slide gains a *Found by* column (its own rule, or typed), a sentence
+naming the goods traced and the goods typed, and in the speaker notes each good's finding. An origin check can now be
+kept in the SharePoint library too (`scripts/sharepoint_library.py publish-origin "<origin page link>"`): its
+workbook and brief are uploaded as *Origin workbook* and *Origin brief*, and two columns record the set: *Set origin*
+(every good traced, some goods typed, or every good typed) and *Set goods* (one line per good with its origin and how
+it was found, then the verdict), so a team can find the sets whose origin rests on a typed word. The weekly review of
+kept shipments leaves these files alone.
 
 ### Cars and light trucks: the automotive Appendix (USMCA)
 
