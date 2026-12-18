@@ -48,7 +48,13 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    from) into the same `origin_rule` and `origin_alternative` tables, marked by agreement, with their exclusions from
    de minimis in `sql/fta_de_minimis.sql`; `customs/tariff_shift.py` takes each agreement's terms (annex, de minimis
    article and base, exclusions, textile article and its share of the weight: 7% under KORUS Article 4.2.7, 10%
-   under CAFTA-DR Article 3.25.7) from one table.
+   under CAFTA-DR Article 3.25.7) from one table. KORUS short supply and sets sit in `customs/korus_textiles.py`,
+   which reads two seeds the store loads, `korus_short_supply` (Appendix 4-B-1, one row per entry; as printed, none)
+   and `korus_textile_provisions` (the quoted Rules 1 to 3, Annex 4-B, Article 4.2.8 and ITA's date for Annex 4-B's
+   end): a material marked short supply passes in place of its change of classification only when the Rule for the
+   good's chapter, its stage, the user's tick, a stored entry and the date all agree, so the list as stored, not a
+   flag in the code, decides; a set is judged by Article 4.2.8 from each good's value and origin, and no single
+   good's rule is applied to it.
 3. Domain modules, each one idea: `customs/` (value, rates, stacking, deposits, fees, drawback, origin content),
    `impact.py` (first-round price and quantity), `binding.py` (room under WTO bindings), `diversion.py` and `trade_shift.py` (where trade moves),
    `terms_of_trade.py`, `structure.py`, `ranking.py`, `events.py` (two windows, the t test, a calendar-time portfolio and a t test adjusted for

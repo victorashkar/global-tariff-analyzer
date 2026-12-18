@@ -166,7 +166,17 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   value or weight, build-up and build-down) and a Sources sheet quoting the rule and the articles, and for a textile
   good a De minimis sheet whose per-line weight shares, their sum and the test are formulas; the brief gets a slide
   per rule, each material against each way, and for a textile good a slide of the failing fibers and yarns with
-  their weights, shares and the de minimis result.
+  their weights, shares and the de minimis result. KORUS short supply (Section XI's Rules 1 to 3 of Annex 4-A): a
+  material line ending `short supply`, with a box ticked that it matches an entry of Appendix 4-B-1 by description
+  and HS code, counts as originating only if the good is of a chapter the Rules cover, the material is a stage they
+  name, the stored list of the United States carries its code and the good entered before Annex 4-B ceased to apply
+  on January 1, 2017. As stored from USTR, both lists print "No items.", so the page refuses every such claim and
+  says why, quoting the list, Annex 4-B paragraph 13 and ITA's Office of Textiles and Apparel: the Chinese-yarn
+  T-shirt fails with the tick and without it. Goods put up in a set for retail sale (Article 4.2.8) originate if every
+  good does or the non-originating goods are worth no more than 10% of the set's customs value; a Korean scarf and
+  gloves set is linked at 9.00% (originates) and 11.00% (does not). The workbook gains a Short supply sheet (its
+  tests feed the Origin check's "counted as originating") and a Sets sheet, both live formulas over named inputs, and
+  the brief a slide for each with its table and speaker notes.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
   its own US duty at once (Taiwan included, from its imports by code), each reaching the covered share of its goods
   where its trade by code is stored. Taiwan starts from the ordinary rate of its own goods (below).
@@ -494,7 +504,13 @@ mends the two PDFs' page numbers, footnote marks and split words first), stores 
 rules, Section XI of KORUS Annex 4-A included, each row naming the passage it is printed in and, for chapters 50 to
 63, whether the way is fiber, yarn or fabric forward). The staging model `stg_fta_origin_texts` reads the JSON lines, and the dbt test
 `fta_origin_rules_quote_the_annex` fails if a rule's or a way's words are not in the stored text of the passage it
-names, if a way read as a test asks for nothing, or if a way outside chapters 50 to 63 has a forward stage. On Snowflake the file loads through the same `snowflake_stage` macro (a JSON
+names, if a way read as a test asks for nothing, or if a way outside chapters 50 to 63 has a forward stage. The same
+refresh stores KORUS Annex 4-B, Appendix 4-B-1, Article 4.2.8 and the paragraph of ITA's Korea Commercial
+Availability page that dates Annex 4-B's end, and writes two more seeds: `korus_short_supply` (Appendix 4-B-1, one
+row per entry, or the list's own words when it prints none: two rows, no entry) and `korus_textile_provisions` (nine
+provisions quoted: Rules 1 to 3, Annex 4-B paragraphs 1, 5(b) and 13, the Appendix's Note, ITA's sentence and Article
+4.2.8). The dbt test `korus_textile_provisions_quote_the_text` finds every quote of both in its stored passage, and a
+Python test counts the Appendix's entries against the stored text. On Snowflake the file loads through the same `snowflake_stage` macro (a JSON
 file format); that SQL was only compiled, never run against Snowflake. The app reads the seed CSV, not the warehouse.
 
 `tests/test_census.py` reads the real lines of three codes, stored in
@@ -1862,8 +1878,11 @@ images in `docs/screenshots`, each in the light and the dark theme (pass `--chro
 - Of KORUS's 858 ways to qualify, 112 are not turned into a test, and 129 of CAFTA-DR's 1,190 (goods described
   in words, the 22.07 quota split, processes); the page quotes them. Of KORUS Annex 4-A's 109 ways, 8 are quoted
   only (the 10-digit tariff items of 54.07 and 63.03, and the "from: (a) ... or (b)" rules of 6107.21, 6108.21 and
-  6108.31 among them); its Section XI Rules 1 to 3 (the short-supply list of Appendix 4-B-1), the visible lining
-  rules, sets (Article 4.2.8) and its rules for 42.02, 70.19 and 94.04 are not applied, and a yarn bought from
+  6108.31 among them); its visible lining rules and its rules for 42.02, 70.19 and 94.04 are not applied. Section
+  XI's Rules 1 to 3 are applied against Appendix 4-B-1 as USTR prints it (no items); a replacement list a Party
+  posted elsewhere, the rule changes made by consultation under Article 4.2.3 (cuprammonium rayon yarn, from August 1,
+  2024) and Annex 4-B's yearly cap of 100 million square meter equivalents are not read. A set's goods are judged by
+  the origin the user gives each one, not traced, and a yarn bought from
   another Korean spinner is taken as non-originating only if listed so. De minimis by weight counts every failing
   material, where Article 4.2.7 speaks of fibers and yarns. The chapter and section notes of both annexes are quoted with a rule, not
   applied, and the exclusions of Annex 6-B and Annex 4.6 are matched by code. Of USMCA's 1,417 ways to qualify, 178 use words the

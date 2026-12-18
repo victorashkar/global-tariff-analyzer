@@ -28,9 +28,10 @@ its tests and its part of HOW_IT_WORKS.md.
   Section C leaves out (only the US text prints lines for them), and of the automotive Appendix the change of heading
   of its Article 2, the parts of Tables B to G, heavy trucks and the averaging periods.
 - KORUS and CAFTA-DR rules of origin, what is left: the 112 and 129 ways kept as text and the 8 of KORUS Annex 4-A
-  (10-digit tariff items, "from: (a) ... or (b)"), Annex 4-A's Section XI Rules 1 to 3 with the short-supply list of
-  Appendix 4-B-1, the visible lining rules of chapters 61 and 62, sets (Article 4.2.8) and the Annex 4-A rules of
-  42.02, 70.19 and 94.04; whether a bought-in yarn is itself originating (its own fiber-forward rule), traced from its
+  (10-digit tariff items, "from: (a) ... or (b)"), the visible lining rules of chapters 61 and 62 and the Annex 4-A
+  rules of 42.02, 70.19 and 94.04; the KORUS rule changes agreed under Article 4.2.3 that USTR's annex does not print
+  yet (cuprammonium rayon yarn in woven fabrics of 54.08, effective August 1, 2024, by Proclamation 10053), read from
+  the proclamation; a set's goods traced through their own rules instead of the origin typed for each; whether a bought-in yarn is itself originating (its own fiber-forward rule), traced from its
   supplier; the chapter and section notes of both annexes, and accumulation and cumulation with the other Parties'
   materials.
 
@@ -53,6 +54,15 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+KORUS short supply and sets (17 December 2026): Annex 4-B, Appendix 4-B-1 and Article 4.2.8 stored from USTR's PDFs
+and the paragraph of ITA's Korea Commercial Availability page that dates Annex 4-B's end, with the seeds
+`korus_short_supply` (both lists print "No items.": two rows, no entry, counted against the stored text by a test)
+and `korus_textile_provisions` (nine quotes, each found in its passage by a dbt test). The origin page applies
+Section XI's Rules 1 to 3: a material marked short supply counts as originating only with the Rule for the good's
+chapter, a stage it names, the user's tick, a stored entry and an entry date before January 1, 2017, so the Korean
+T-shirt of Chinese cotton yarn fails with the tick and without it (95.00% of the body). Article 4.2.8: a scarf and
+gloves set originates at 9.00% non-originating and does not at 11.00%. The same verdicts through the workbook's new
+Short supply and Sets sheets with the formula evaluator, and on the brief's two new slides.
 Each Schedule's HS edition converted to HS2022 (17 December 2026): `scripts/refresh.py hs_correlation` stores the
 WCO's four correlation tables (Table II, HS2002 to HS2022) and the code lists of each edition, and reads them into
 the dbt seed `hs_correlations` (3,244 pairs, each with its relation, printed codes and page); `bound_lines` records
