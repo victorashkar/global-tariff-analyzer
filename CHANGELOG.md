@@ -11,7 +11,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   transport equipment on the car list pays $493,262,921.05 instead of $703,143,657.52. The country page shows each
   quarter marked actual, part actual or stand-in with its room used and the month the 25% rate starts to bite, and
   the date the figures run to; the Tableau quota fact and the Power BI quota table carry the same mark and date, with
-  measures for the share of the year's limit and of a quarter's room used.
+  measures for the share of the year's limit and of a quarter's room used. ([#180])
 - The origin page applies the KORUS rule of origin in force on the date of entry. USTR's Annex 4-A still prints the
   old rule of heading 54.08; Proclamation 10053 changed it (Annex VI of USITC Publication 5060) to let woven fabric
   come from cuprammonium rayon yarn of 5403.39, from August 1, 2024 (USTR's notice, 89 FR 54950). The proclamation and
