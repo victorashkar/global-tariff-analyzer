@@ -12,7 +12,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   within the quota: 100% of their dollars, not 81.75%. The UK's transport-equipment duty on the car list falls from
   $703,143,657.52 to $493,262,921.05 ($209,880,736.47 less). The country page and its CSV say which year is filled
   and which months are Census's and which projected; the Tableau fact and the Power BI table carry the year, the
-  basis and a projected flag, with measures for the quota year's share and its real and projected months.
+  basis and a projected flag, with measures for the quota year's share and its real and projected months. ([#170])
 - The origin page applies KORUS's short-supply rules (Section XI, Rules 1 to 3 of Annex 4-A) and its rule for goods
   put up in sets for retail sale (Article 4.2.8). A fiber, yarn or fabric can be marked as on the short-supply list
   of Appendix 4-B-1 and the claim confirmed with a tick; the page then checks the Rule for the good's chapter, the
