@@ -18,7 +18,7 @@
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months_hts10 --target snowflake  new months by 10-digit number
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months_hts10_all --target snowflake  the same, every chapter
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_charges --target snowflake  a new year's charges by line
-        SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_quota_monthly --target snowflake  the quota's months, replaced
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_quota_monthly --target snowflake  the quota's new months, merged on their key
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_covered_share_codes --target snowflake  the Spark code shares, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_comtrade_totals --target snowflake  Comtrade's totals, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_wto_notice_lines --target snowflake  the WTO notices' lines, replaced
@@ -260,24 +260,38 @@
 
 
 {#- The quota partner's imports of the lines under a tariff-rate quota's subheadings, month by month
-    (data/census/quota_monthly_hts10.csv), land in the table raw.census_quota_monthly, which infra/snowflake.tf creates
-    with typed columns and its own file format. A refresh reads every month of the year again and writes the file
-    whole, so LOADER empties the table (TRUNCATE, granted on this table) and copies the file in again, with force.
-    stg_census_quota_monthly reads it; quota_fill_monthly fills the quota from it. Its columns, in the order of the
-    file's header (tests/test_snowflake_target.py checks them against the file and infra/snowflake.tf). -#}
+    (data/census/quota_monthly_hts10.csv: 2025 and 2026 so far), land in the table raw.census_quota_monthly, which
+    infra/snowflake.tf creates with typed columns and its own file format. A refresh appends the months Census has
+    published since and never reads a stored month again, so LOADER merges the file into the table on its key
+    (heading, partner, year, month, 10-digit number), inserting only the rows of months the table does not hold yet:
+    the table grows by month and nothing in it is deleted or updated. stg_census_quota_monthly reads it;
+    quota_fill_monthly fills the quota from it. Its columns, in the order of the file's header
+    (tests/test_snowflake_target.py checks them against the file and infra/snowflake.tf). -#}
 {% macro snowflake_census_quota_monthly_columns() %}
     {{ return(['heading', 'partner', 'year', 'month', 'hts10', 'unit1', 'quantity1', 'value_usd']) }}
 {% endmacro %}
 
 
+{% macro snowflake_census_quota_monthly_key() %}
+    {{ return(['heading', 'partner', 'year', 'month', 'hts10']) }}
+{% endmacro %}
+
+
 {% macro snowflake_census_quota_monthly_load() %}
     {%- set table = target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.census_quota_monthly' -%}
+    {%- set columns = snowflake_census_quota_monthly_columns() -%}
+    {%- set staged = [] -%}
+    {%- for name in columns -%}{%- do staged.append('$' ~ loop.index ~ ' as ' ~ name) -%}{%- endfor -%}
+    {%- set on = [] -%}
+    {%- for name in snowflake_census_quota_monthly_key() -%}{%- do on.append('t.' ~ name ~ ' = s.' ~ name) -%}{%- endfor -%}
+    {%- set values = [] -%}
+    {%- for name in columns -%}{%- do values.append('s.' ~ name) -%}{%- endfor -%}
     {{ return([
-        'truncate table ' ~ table,
-        'copy into ' ~ table ~ ' (' ~ snowflake_census_quota_monthly_columns() | join(', ') ~ ') from '
-            ~ snowflake_stage_path('census/') ~ " files = ('quota_monthly_hts10.csv')"
-            ~ " file_format = (format_name = '" ~ snowflake_file_format('census_quota_monthly_csv') ~ "')"
-            ~ ' force = true on_error = abort_statement'
+        'merge into ' ~ table ~ ' as t using (select ' ~ staged | join(', ') ~ ' from '
+            ~ snowflake_stage_path('census/quota_monthly_hts10.csv')
+            ~ " (file_format => '" ~ snowflake_file_format('census_quota_monthly_csv') ~ "')) as s"
+            ~ ' on ' ~ on | join(' and ')
+            ~ ' when not matched then insert (' ~ columns | join(', ') ~ ') values (' ~ values | join(', ') ~ ')'
     ]) }}
 {% endmacro %}
 
@@ -290,7 +304,7 @@
     {%- for sql in snowflake_census_quota_monthly_load() -%}
         {% do run_query(sql) %}
     {%- endfor -%}
-    {{ log('replaced raw.census_quota_monthly from ' ~ snowflake_stage_path('census/quota_monthly_hts10.csv'), info=true) }}
+    {{ log('merged the new months of ' ~ snowflake_stage_path('census/quota_monthly_hts10.csv') ~ ' into raw.census_quota_monthly', info=true) }}
 {% endmacro %}
 
 

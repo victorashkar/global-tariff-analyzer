@@ -338,19 +338,23 @@ def test_the_comtrade_totals_are_emptied_and_copied_in_again_with_the_columns_of
     assert not any(re.match(r"create or replace table \w+\.raw\.comtrade_totals\b", s) for s in statements)
 
 
-def test_the_quota_months_are_emptied_and_copied_in_again_with_the_columns_of_their_header(
+def test_the_quota_months_are_merged_in_on_their_key_with_the_columns_of_their_header(
         capsys, tmp_path, monkeypatch):
-    """RAW.CENSUS_QUOTA_MONTHLY is infra/'s typed table: never re-created, emptied and refilled from the one file,
-    which a refresh writes whole (every month of the year read again)."""
+    """RAW.CENSUS_QUOTA_MONTHLY is infra/'s typed table: never re-created or emptied. A refresh appends the months
+    Census has published since (2026's join 2025's), so LOADER merges the file in on its key (heading, partner,
+    year, month, 10-digit number) and inserts only rows the table does not hold: the table grows by month."""
     statements = show_load(capsys, tmp_path, monkeypatch)
-    at = next(n for n, s in enumerate(statements)
-              if s.startswith("truncate table ") and s.endswith(".raw.census_quota_monthly;"))
-    copy = statements[at + 1]
+    assert not any(s.startswith("truncate table ") and s.endswith(".raw.census_quota_monthly;") for s in statements)
+    merge = next(s for s in statements if s.startswith("merge into ") and ".raw.census_quota_monthly as t" in s)
     with (DATA / "census" / "quota_monthly_hts10.csv").open() as handle:
         header = next(csv.reader(handle))
-    assert re.search(r"census_quota_monthly \(([^)]*)\)", copy).group(1).split(", ") == header
-    assert "from @raw.tariff_files/census/ files = ('quota_monthly_hts10.csv')" in copy
-    assert ".raw.tariff_census_quota_monthly_csv'" in copy and "force = true" in copy
+    staged = re.search(r"using \(select (.*?) from @", merge).group(1).split(", ")
+    assert staged == ["$%d as %s" % (n, name) for n, name in enumerate(header, 1)]
+    assert "from @raw.tariff_files/census/quota_monthly_hts10.csv (file_format => '" in merge
+    assert ".raw.tariff_census_quota_monthly_csv'))" in merge
+    key = " and ".join("t.%s = s.%s" % (k, k) for k in ("heading", "partner", "year", "month", "hts10"))
+    assert " on " + key + " when not matched then insert (" + ", ".join(header) + ")" in merge
+    assert "when matched" not in merge and "delete" not in merge
     assert not any(re.match(r"create or replace table \w+\.raw\.census_quota_monthly\b", s) for s in statements)
 
 

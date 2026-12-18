@@ -422,11 +422,11 @@ def test_transformer_gets_only_select_on_the_census_table_and_loader_only_adds_t
         target = grant["on_schema_object"][0]
         assert target["object_type"] == "TABLE" and resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."CENSUS_MONTHLY"'
     # No role may delete from, update or truncate the table: it only grows. The only TRUNCATEs in infra/ are LOADER's
-    # on the Comtrade totals, the WTO notices' lines and the quota's months, which a refresh replaces whole
-    # (test_loader_only_replaces_the_comtrade_totals..., test_loader_only_replaces_the_wto_notice_lines...,
-    # test_loader_only_replaces_the_quota_months...).
+    # on the Comtrade totals, the WTO notices' lines and the other files a refresh replaces whole
+    # (test_loader_only_replaces_the_comtrade_totals..., test_loader_only_replaces_the_wto_notice_lines...); the
+    # quota's months are merged by key and only grow (test_loader_only_appends_the_quota_months...).
     for name, body in granted.items():
-        replaced = {"loader_comtrade_totals", "loader_wto_notice_lines", "loader_census_quota_monthly",
+        replaced = {"loader_comtrade_totals", "loader_wto_notice_lines",
                     "loader_covered_share_codes", "loader_eurostat_cn8", "loader_census_exports"}
         refused = {"DELETE", "UPDATE", "OWNERSHIP"} | ({"TRUNCATE"} if name not in replaced else set())
         assert not set(body.get("privileges", [])) & refused, name
@@ -625,7 +625,7 @@ def test_loader_only_replaces_the_comtrade_totals_and_transformer_only_reads_the
         assert target["object_type"] == "TABLE"
         assert resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."COMTRADE_TOTALS"'
     assert [name for name, body in granted.items() if "TRUNCATE" in body.get("privileges", [])] == [
-        "loader_comtrade_totals", "loader_census_quota_monthly", "loader_covered_share_codes",
+        "loader_comtrade_totals", "loader_covered_share_codes",
         "loader_wto_notice_lines", "loader_eurostat_cn8", "loader_census_exports"]
     usage = granted["file_format_usage"]["for_each"]
     assert usage["loader_totals"] == ["${snowflake_account_role.loader.name}", "${local.comtrade_totals_format}"]
@@ -655,12 +655,14 @@ def test_the_quota_months_table_has_the_columns_of_the_file_in_their_order():
     assert "snowflake_file_format('census_quota_monthly_csv')" in macro
 
 
-def test_loader_only_replaces_the_quota_months_and_transformer_only_reads_them():
+def test_loader_only_appends_the_quota_months_and_transformer_only_reads_them():
+    """The quota's months grow by month (2026's join 2025's): LOADER merges new keys in with INSERT and SELECT and
+    may not truncate, delete or update, so a month once loaded stays as it was."""
     granted = resources("snowflake_grant_privileges_to_account_role")
     transformer, loader = granted["transformer_census_quota_monthly"], granted["loader_census_quota_monthly"]
     assert role_of(transformer["account_role_name"]) == "TRANSFORMER" and transformer["privileges"] == ["SELECT"]
     assert role_of(loader["account_role_name"]) == "LOADER"
-    assert set(loader["privileges"]) == {"INSERT", "SELECT", "TRUNCATE"}
+    assert set(loader["privileges"]) == {"INSERT", "SELECT"}
     for grant in (transformer, loader):
         target = grant["on_schema_object"][0]
         assert target["object_type"] == "TABLE"
