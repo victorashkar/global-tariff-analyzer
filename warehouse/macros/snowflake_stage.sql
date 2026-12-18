@@ -108,6 +108,9 @@
                      'char_start': 'integer', 'char_end': 'integer', 'page_images': 'integer'}},
         {'table': 'fta_origin_texts', 'path': 'fta_origin/texts.jsonl', 'format': 'json',
          'columns': {'agreement': 'varchar', 'passage': 'varchar', 'url': 'varchar', 'text': 'varchar'}},
+        {'table': 'fta_amendment_texts', 'path': 'fta_origin/amendments.jsonl', 'format': 'json',
+         'columns': {'source': 'varchar', 'title': 'varchar', 'document_number': 'varchar', 'citation': 'varchar',
+                     'page': 'varchar', 'url': 'varchar', 'text': 'varchar'}},
         {'table': 'wco_table_pages', 'path': 'hs/wco_table_ii.jsonl', 'format': 'json',
          'columns': {'table': 'varchar', 'from_edition': 'varchar', 'to_edition': 'varchar', 'page': 'integer',
                      'url': 'varchar', 'text': 'varchar'}}

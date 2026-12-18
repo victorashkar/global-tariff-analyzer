@@ -154,3 +154,13 @@
 {% macro takes_new_months_only() %}
     {{ return(flags.INTROSPECT and is_incremental()) }}
 {% endmacro %}
+
+
+{#- A date written as the Federal Register writes it in words: 'August 1, 2024'. -#}
+{% macro month_day_year(day) -%}
+    {{ return(adapter.dispatch('month_day_year', 'tariff_history')(day)) }}
+{%- endmacro %}
+{% macro duckdb__month_day_year(day) -%}strftime({{ day }}, '%B %-d, %Y'){%- endmacro %}
+{% macro snowflake__month_day_year(day) -%}
+    to_char({{ day }}, 'MMMM') || ' ' || cast(day({{ day }}) as varchar) || ', ' || cast(year({{ day }}) as varchar)
+{%- endmacro %}
