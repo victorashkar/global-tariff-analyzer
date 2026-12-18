@@ -489,8 +489,8 @@ run "census_quota_monthly" {
   }
 
   assert {
-    condition     = snowflake_grant_privileges_to_account_role.loader_census_quota_monthly.account_role_name == "LOADER" && toset(snowflake_grant_privileges_to_account_role.loader_census_quota_monthly.privileges) == toset(["INSERT", "SELECT", "TRUNCATE"])
-    error_message = "LOADER empties and refills the quota's months and nothing more: no DELETE, UPDATE or OWNERSHIP."
+    condition     = snowflake_grant_privileges_to_account_role.loader_census_quota_monthly.account_role_name == "LOADER" && toset(snowflake_grant_privileges_to_account_role.loader_census_quota_monthly.privileges) == toset(["INSERT", "SELECT"])
+    error_message = "LOADER only merges new months into the quota's table: no TRUNCATE, DELETE, UPDATE or OWNERSHIP, so a loaded month stays as it was."
   }
 
   assert {
