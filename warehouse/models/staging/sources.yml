@@ -214,9 +214,10 @@ sources:
         description: >
           data/fta_origin/texts.jsonl, the passages of KORUS and CAFTA-DR the origin check applies, one per line with
           the agreement, the passage ('Annex 6-A, Part II', 'Annex 4-A, Section XI' and 'Annex 4.1, Part II', the
-          product-specific rules; 'Article 6.6', 'Annex 6-B', 'Article 4.2.7', 'Article 4.6', 'Annex 4.6', 'Article
-          3.25.7 and 3.25.8'), the USTR PDF it was
-          read from and its text, cleaned of page numbers and footnotes (scripts/refresh.py fta_origin).
+          product-specific rules; 'Article 6.6', 'Annex 6-B', 'Article 4.2.7', 'Article 4.2.8', 'Annex 4-B',
+          'Appendix 4-B-1', 'Article 4.6', 'Annex 4.6', 'Article 3.25.7 and 3.25.8'; and 'ITA, Korea Commercial
+          Availability', the paragraph of ITA's page saying Annex 4-B ceased to apply), the USTR PDF (or ITA page) it
+          was read from and its text, cleaned of page numbers and footnotes (scripts/refresh.py fta_origin).
         meta:
           external_location: >-
             read_json('{{ var('data_dir') }}/fta_origin/texts.jsonl', format = 'newline_delimited')
