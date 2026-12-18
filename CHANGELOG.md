@@ -11,7 +11,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   measure give the US-side share, its basis ('CN lines, partner side', 'Schedule B lines, US side' or '6-digit upper
   bound') and the gap in points. Germany's 9001.10: 1.22% listed on the CN side, 100% on the US side, where Schedule B
   has one line for the whole code. All 27 members under G/L/1574: 35.27% partner side, 37.73% US side, 37.77% at 6
-  digits.
+  digits. ([#168])
 - Bound rates by line now match the 2025 trade even where a WTO Schedule is printed in an older HS edition. Each
   Schedule's edition is read from its CTS page (HS2002 for the EU, Japan and China, HS2007 for India, Mexico and
   Brazil, HS2012 for Canada and Korea), and its codes are walked to HS2022 through the WCO's four correlation tables,
