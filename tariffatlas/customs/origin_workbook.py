@@ -157,6 +157,14 @@ def _shift_test(alternative, rule, code_cell, good_item, item_names):
     return "IF(LEFT(%s,%d)<>LEFT(Good_code,%d),1,0)" % (code_cell, size, size)
 
 
+def _described_test(alternative, code_cell, name_cell):
+    """Formula conditions for the codes an amended way lets a material come from only when it is the good described
+    (rule_amendments: "cuprammonium rayon yarn of subheading 5403.39"): the code in the range and the word in the
+    material's name."""
+    return ["AND(%s,ISNUMBER(SEARCH(%s,%s)))" % (_range_test(code_cell, low, high, {}), _quoted(word), name_cell)
+            for low, high, word in getattr(alternative, "described_from", ())]
+
+
 def _within_test(alternative, rule, code_cell):
     if alternative.within == "subheading":
         return ["LEFT(%s,6)=LEFT(Good_code,6)" % code_cell]
@@ -550,10 +558,14 @@ def _way_sheet(book, sheet, prefix, rule, result, materials, first, shift, item_
         _formula(sheet.cell(r, 2), "='%s'!B%d" % (CHECK, source))
         _formula(sheet.cell(r, 3), "='%s'!F%d" % (CHECK, source), MONEY)
         _formula(sheet.cell(r, 4), "='%s'!E%d" % (CHECK, source))
-        _formula(sheet.cell(r, 5), "=" + _either([_range_test(code, lo, hi, item_names)
-                                                    for lo, hi in alternative.except_from]))
+        described = _described_test(alternative, code, "A%d" % r)
+        excepted = _either([_range_test(code, lo, hi, item_names) for lo, hi in alternative.except_from])
+        if described:               # the described good is allowed though its code is excepted ("any other good")
+            excepted = "IF(%s,0,%s)" % (described[0] if len(described) == 1 else "OR(%s)" % ",".join(described),
+                                        excepted)
+        _formula(sheet.cell(r, 5), "=" + excepted)
         _formula(sheet.cell(r, 6), "=" + _either([_range_test(code, lo, hi, item_names) for lo, hi in alternative.also_from]
-                                                   + _within_test(alternative, rule, code)))
+                                                   + described + _within_test(alternative, rule, code)))
         _formula(sheet.cell(r, 7), "=" + _shift_test(alternative, rule, code, good_item, item_names))
         _formula(sheet.cell(r, 8), "=IF(D%d=1,1,IF(E%d=1,0,IF(F%d=1,1,G%d)))" % (r, r, r, r))
         _formula(sheet.cell(r, 9), "=IF(H%d=1,0,C%d)" % (r, r), MONEY)
@@ -823,6 +835,10 @@ def _fta_workbook(store, result):
         verdict.font = BOLD
         _name(book, "Verdict" if not several else "Verdict_rule_%d" % rule_number, check, verdict.coordinate)
         row += 1
+        for choice in rule_result.amendments:
+            _row(check, row, "Rule in force on %s" % choice.entered.isoformat(), amendment_words(choice))
+            check.cell(row, 2, "amended" if choice.applied else "as printed").font = BOLD
+            row += 1
     if not shift.rules:
         _row(check, row, "Verdict", "No rule of %s was found for this code; only the value content is shown." % annex)
     if shift.textile and ways:
@@ -839,6 +855,38 @@ def _fta_workbook(store, result):
 
 SUPPLIERS = "Suppliers"
 SUPPLIERS_FIRST_ROW = 8
+
+
+def amendment_words(choice):
+    """The rule in force on the date of entry, its source and its date, in one line (Origin check sheet)."""
+    a = choice.amendment
+    proclaimed, dated = a.quote("proclaimed"), a.quote("effective_date")
+    return "%s Source of the amended way: Proclamation 10053 (%s, p. %s) and Annex VI of USITC Publication 5060; in " \
+           "effect from %s (USTR, %s, p. %s)." % (choice.words, proclaimed.citation if proclaimed else "",
+                                                  proclaimed.page if proclaimed else "", a.effective_words,
+                                                  dated.citation if dated else "", dated.page if dated else "")
+
+
+def amendment_rows(choice):
+    """Sources sheet rows of one amended way: which way applied on the date of entry, both ways' words and each
+    quote behind the amendment with its document and page."""
+    a = choice.amendment
+    rows = [("Rule in force on %s" % choice.entered.isoformat(), choice.words),
+            ("  way %d as USTR prints it" % a.way, a.printed_way_text),
+            ("  way %d as amended" % a.way, "%s (from %s)" % (a.amended_way_text, a.effective_words))]
+    labels = (("agreement", "KORUS Article 4.2.3"), ("supersedes", "KORUS Article 4.2.5"),
+              ("agreed", "Proclamation 10053, paragraph 28"), ("proclaimed", "Proclamation 10053, paragraph (19)"),
+              ("proclaimed_date", "Proclamation 10053, paragraph (20)"), ("rule_text", "USITC Pub. 5060, Annex VI"),
+              ("effective_when", "Annex VI, when"), ("effective_date", "USTR's notice of the date"),
+              ("schedule_today", "HTSUS General Note 33(o) today"))
+    for role, label in labels:
+        q = a.quote(role)
+        if q is not None:
+            rows.append(("  " + label, "“%s” (%s, %s%s)" % (q.quote, q.citation, "p. " if q.page.isdigit() else "",
+                                                           q.page)))
+    rows.append(("  As stored", "data/fta_origin/amendments.jsonl (each document page by page); the dbt seeds "
+                                "warehouse/seeds/fta_rule_amendments.csv and fta_rule_amendment_quotes.csv"))
+    return rows
 
 
 def _suppliers_sheet(book, sheet, store, found, agreement):
@@ -1322,6 +1370,8 @@ def _fta_sources_sheet(sheet, store, shift, materials, agreement, result=None):
             rows.append(("  way %d" % r.alternative.position, r.alternative.text))
         if rule.note:
             rows.append(("  note in the annex", rule.note))
+        for choice in rule_result.amendments:
+            rows += amendment_rows(choice)
     article, exceptions = {"KORUS": ("Article 6.6", "Annex 6-B"), "CAFTA-DR": ("Article 4.6", "Annex 4.6")}[agreement]
     weight_passage = {"KORUS": "Article 4.2.7", "CAFTA-DR": "Article 3.25.7 and 3.25.8"}[agreement]
     for passage in (article,) + ((weight_passage,) if shift.textile else ()):

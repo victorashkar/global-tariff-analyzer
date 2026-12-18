@@ -10,6 +10,11 @@ Drawn from the same result as the origin page (web.origin_pages.assess), so its 
                         provision behind each; the notes quote each provision as stored
     core parts          each core part's regional value content by net cost and the super-core of Article 3.9
     labor value content the purchases counted at US$16 an hour or more, and the three parts of the content
+    rule in force       KORUS and CAFTA-DR, where an amendment changed a way of the good's rule after USTR printed
+                        its annex (customs/rule_amendments.py): a table of the way as printed and as amended, the
+                        source and date of each, and which applied on the date of entry; the notes quote KORUS
+                        Article 4.2.3 and 4.2.5, Proclamation 10053, Annex VI of USITC Publication 5060, USTR's
+                        notice of the date and the rule as HTSUS General Note 33 prints it today
     rule of the code    KORUS and CAFTA-DR, when a code was given: the product-specific rule (KORUS Annex 6-A,
                         CAFTA-DR Annex 4.1), a table of each material against each way (the change it makes or
                         misses, de minimis, the value content the way asks for) and the verdict; the notes quote
@@ -210,6 +215,49 @@ def _rule_slides(deck, store, result):
 FORWARD_TITLES = {"fiber": "fiber forward", "yarn": "yarn forward", "fabric": "fabric forward"}
 
 
+def _amendment_slides(deck, result):
+    """The rule in force on the date of entry, for each way of the good's rule an amendment changed."""
+    shift = result["shift"]
+    for rule_result in shift.rules:
+        for choice in rule_result.amendments:
+            a = choice.amendment
+            q = a.quote
+            notes = ["%s: “%s”" % (label, q(role).quote) + (" (%s, %s%s)" % (q(role).citation, "p. " if
+                                                                              q(role).page.isdigit() else "",
+                                                                              q(role).page))
+                     for role, label in (("agreement", "KORUS Article 4.2.3"), ("supersedes", "KORUS Article 4.2.5"),
+                                         ("agreed", "Proclamation 10053, paragraph 28"),
+                                         ("proclaimed", "Proclamation 10053, paragraph (19)"),
+                                         ("proclaimed_date", "Proclamation 10053, paragraph (20)"),
+                                         ("rule_text", "Annex VI of USITC Publication 5060"),
+                                         ("effective_when", "Annex VI, when it takes effect"),
+                                         ("effective_date", "USTR's notice"),
+                                         ("schedule_today", "HTSUS General Note 33(o) today")) if q(role) is not None]
+            notes.append("The date of entry is %s." % ("as typed on the page" if choice.dated else
+                                                       "not given, so the day the brief was made"))
+            slide = _blank(deck, "Rule of %s in force on %s: %s" % (
+                rule_result.rule.printed, choice.entered.isoformat(),
+                "as amended by Proclamation 10053" if choice.applied else "as USTR's annex prints it"), "\n".join(notes))
+            proclaimed, dated = q("proclaimed"), q("effective_date")
+            rows = [("As USTR's %s prints it" % a.passage, a.printed_way_text, "USTR, as stored",
+                     "before %s" % a.effective_words, "" if choice.applied else "applied"),
+                    ("As amended", a.amended_way_text,
+                     "Proclamation 10053 (%s, p. %s), Annex VI of USITC Pub. 5060" % (
+                         proclaimed.citation if proclaimed else "", proclaimed.page if proclaimed else ""),
+                     "from %s (USTR, %s)" % (a.effective_words, dated.citation if dated else ""),
+                     "applied" if choice.applied else "")]
+            _table(slide, Inches(0.5), Inches(1.3), WIDE - Inches(1), ("Way %d" % a.way, "Words", "Source", "In force",
+                                                                       "On %s" % choice.entered.isoformat()),
+                   rows, (1.9, 5.2, 2.4, 1.6, 1.23), 10)
+            _text_box(slide, Inches(0.5), Inches(4.6), WIDE - Inches(1), Inches(2.4), [
+                choice.words,
+                "KORUS Article 4.2.3 lets the Parties revise a textile rule when a fiber, yarn or fabric is short; the "
+                "United States applies the rules because a proclamation wrote them into its tariff schedule (General "
+                "Note 33), so a revision reaches the border by proclamation too, and USTR's annex keeps the old words.",
+                "The good %s the rule of %s." % (VERDICTS.get(rule_result.verdict, rule_result.verdict),
+                                                  tariff_shift.dotted(shift.good))], size=12)
+
+
 def _weight_slides(deck, store, result):
     """De minimis by weight of a KORUS or CAFTA-DR textile good: one slide per way that weighed failing materials."""
     shift = result["shift"]
@@ -385,12 +433,20 @@ def origin_deck(store, result):
         result["code"], textile=bool(shift is not None and shift.textile))
     if citation:
         lines.append("Rules from %s, retrieved %s." % (citation["source"], citation["retrieved"]))
+    for choice in [c for r in (shift.rules if shift is not None else []) for c in r.amendments]:
+        a, proclaimed = choice.amendment, choice.amendment.quote("proclaimed")
+        lines.append("Way %d of the rule of %s %s on %s: %s." % (
+            a.way, tariff_shift.dotted(a.first), "as amended" if choice.applied else "as printed",
+            choice.entered.isoformat(),
+            "Proclamation 10053 (%s), in effect from %s" % (proclaimed.citation if proclaimed else "", a.effective_words)
+            if choice.applied else "USTR's %s; the amended way applies from %s" % (a.passage, a.effective_words)))
     _title_slide(deck, what, lines, NOT_A_RULING)
     if vehicle is not None:
         _tests_slide(deck, vehicle)
         _core_slide(deck, vehicle)
         _lvc_slide(deck, vehicle)
     if shift is not None and shift.rules and result["code"] != "USMCA":
+        _amendment_slides(deck, result)
         _rule_slides(deck, store, result)
         if shift.textile:
             _weight_slides(deck, store, result)
