@@ -251,7 +251,7 @@ def origin_workbook(store, result):
         ("Component_weight", "Weight of the %s, kg" % ("good" if paragraph == 2 else "component that determines "
                                                         "classification"),
          shift.weight or 0, KG, "Article 6.1.%d; 0: not given, then de minimis cannot save a failing material" % paragraph),
-        ("Weight_de_minimis_percent", "De minimis by weight", tariff_shift.WEIGHT_DE_MINIMIS / 100, PERCENT,
+        ("Weight_de_minimis_percent", "De minimis by weight", tariff_shift.WEIGHT_tariff_shift.DE_MINIMIS / 100, PERCENT,
          "of that weight: the failing materials may weigh no more"),
         ("Elastomeric_limit_percent", "Of which elastomeric content at most", tariff_shift.ELASTOMERIC_LIMIT / 100,
          PERCENT, "of that weight"),
@@ -828,25 +828,34 @@ SETS_FIRST_ROW = 5
 
 
 def _set_workbook(store, result):
-    """A set put up for retail sale with no single good's rule applied (KORUS Article 4.2.8): the Sets sheet and the
-    Sources sheet."""
+    """A set put up for retail sale with no single good's rule applied to the set (KORUS Article 4.2.8, CAFTA-DR Article
+    3.25.9): the Sets sheet, the Set materials sheet when a good was traced, and the Sources sheet."""
     book = Workbook()
     sheet = book.active
     sheet.title = SETS
-    _sets_sheet(book, sheet, result["set"])
+    kit = result["set"]
+    traced = [g for g in kit.goods if g.traced and g.way is not None]
+    _sets_sheet(book, sheet, kit, book.create_sheet(SET_MATERIALS) if traced else None)
     sources = book.create_sheet(SOURCES)
     sources.column_dimensions["A"].width = 34
     sources.column_dimensions["B"].width = 110
     sources["A1"] = "Sources"
     sources["A1"].font = TITLE
-    record = getattr(store, "fta_texts", {}).get(("KORUS", "Article 4.2.8"))
-    rows = [("Article 4.2.8 (Treatment of Sets)", result["set"].quote or "(not stored)")]
+    agreement = kit.terms.agreement
+    record = getattr(store, "fta_texts", {}).get((agreement, kit.terms.passage))
+    rows = [("%s %s (Treatment of Sets)" % (agreement, kit.article), kit.quote or "(not stored)")]
     if record:
-        rows.append(("  Article 4.2.8 from", record["url"]))
+        rows.append(("  %s from" % kit.article, record["url"]))
     rows.append(("As stored", "data/fta_origin/texts.jsonl; the quote is the seed warehouse/seeds/"
-                              "korus_textile_provisions.csv (article_4_2_8), found in that text by a dbt test"))
-    rows.append(("Each good's origin", "as given on the page: Article 4.2.8 turns on whether each good of the set is "
-                                       "originating, which its own rule decides"))
+                              "korus_textile_provisions.csv (%s), found in that text by a dbt test" % kit.terms.key))
+    rows.append(("Each good's origin", "traced through the rule of its own code where its materials were given (the "
+                                       "Set materials sheet), as typed on the page where not: %s turns on whether "
+                                       "each good of the set is originating" % kit.article))
+    for g in traced:
+        rule = g.trace.rules[0].rule
+        rows.append(("  %s" % g.label, "%s, rule of %s, way %d: “%s”" % (g.trace.terms.annex, rule.printed,
+                                                                         g.way.alternative.position,
+                                                                         g.way.alternative.text)))
     for index, (label, words) in enumerate(rows, 3):
         sources.cell(index, 1, label).font = BOLD if not label.startswith("  ") else PLAIN
         cell = _text(sources.cell(index, 2), words)
@@ -932,53 +941,170 @@ def _short_supply_sheet(book, sheet, store, shift, materials, first, result):
     _name(book, "SS_Counted", sheet, total.coordinate)
 
 
-def _sets_sheet(book, sheet, kit):
-    """Goods put up in a set for retail sale (KORUS Article 4.2.8), each test a formula over named inputs:
+SET_MATERIALS = "Set materials"
+SET_MATERIALS_FIRST_ROW = 5
 
-        Set_non_originating = SUM of the values of the goods marked 0 (non-originating)
+
+def _rest_met(way):
+    """1 when nothing but the materials' change of classification decides whether the way is met (its value content
+    and conditions hold, or were never reached because the materials failed first); 0 when the materials pass or are
+    saved by de minimis and the way still fails."""
+    shift_met = all(c.passes or c.saved for c in way.checks)
+    return 0 if way.status == "fails" and shift_met else 1
+
+
+def _set_materials_sheet(book, sheet, goods):
+    """The non-originating materials of each traced good of a set, one row per material, the finding of its own rule
+    (does it make the change the way asks) an input the app filled in, the rest formulas:
+
+        Fails             = 1 - Makes the change
+        Value that fails  = Value x Fails
+        Weight that fails = Weight x Fails
+        Unweighed         = IF(AND(Fails=1, Weight=""), 1, 0)
+        Elastomeric fails = Elastomeric x Fails
+        Excluded fails    = Excluded from de minimis x Fails
+
+    Returns {good number: True} for the goods with rows, and the first and last row."""
+    sheet.column_dimensions["B"].width = 40
+    for column in "ACDEFGHIJKLMN":
+        sheet.column_dimensions[column].width = 13
+    sheet["A1"] = "The materials of each good of the set traced through its own rule"
+    sheet["A1"].font = TITLE
+    _text(sheet["A2"], "Makes the change: whether the material makes the change of tariff classification the way of "
+                       "the good's rule asks, without its exceptions (the app's reading of the rule, quoted on the "
+                       "Sources sheet); Excluded: named by the agreement's annex of exceptions to de minimis by "
+                       "value.").font = PLAIN
+    header = ("Good no.", "Material", "Code", "Value, US dollars", "Weight, kg", "Makes the change (1 or 0)",
+              "Elastomeric (1 or 0)", "Excluded (1 or 0)", "Fails (1 or 0)", "Value that fails", "Weight that fails",
+              "Unweighed and fails", "Elastomeric and fails", "Excluded and fails")
+    top = SET_MATERIALS_FIRST_ROW
+    for col, words in enumerate(header, 1):
+        sheet.cell(top - 1, col, words).font = BOLD
+    r = top
+    for number, g in goods:
+        for c in g.way.checks:
+            m = c.material
+            _input(sheet.cell(r, 1), number)
+            _input(sheet.cell(r, 2), m.name or tariff_shift.dotted(m.code))
+            _input(sheet.cell(r, 3), m.code)
+            _input(sheet.cell(r, 4), m.value, MONEY)
+            _input(sheet.cell(r, 5), m.weight, KG)
+            _input(sheet.cell(r, 6), 1 if c.passes else 0)
+            _input(sheet.cell(r, 7), 1 if m.elastomeric else 0)
+            _input(sheet.cell(r, 8), 1 if c.excluded else 0)
+            _formula(sheet.cell(r, 9), "=1-F%d" % r)
+            _formula(sheet.cell(r, 10), "=D%d*I%d" % (r, r), MONEY)
+            _formula(sheet.cell(r, 11), "=IF(E%d=\"\",0,E%d*I%d)" % (r, r, r), KG)
+            _formula(sheet.cell(r, 12), "=IF(AND(I%d=1,E%d=\"\"),1,0)" % (r, r))
+            _formula(sheet.cell(r, 13), "=G%d*I%d" % (r, r))
+            _formula(sheet.cell(r, 14), "=H%d*I%d" % (r, r))
+            r += 1
+    return top, r - 1
+
+
+def _sets_sheet(book, sheet, kit, materials_sheet=None):
+    """Goods put up in a set for retail sale (KORUS Article 4.2.8, CAFTA-DR Article 3.25.9), one row per good, each test
+    a formula over named inputs. A good traced through its own rule (Found by "traced") adds up its materials on the
+    Set materials sheet (SUMIF by its number) and decides its origin:
+
+        Traced origin = IF(Rest of the way met = 0, 0,
+                        IF(Materials that fail = 0, 1,
+                        IF(Textile = 1, weight de minimis: component weighed, every failing material weighed, none
+                                        elastomeric, ROUND(weight that fails / component, 9) <= Set_weight_percent,
+                                        value de minimis: none excluded, ROUND(value that fails / value, 9)
+                                        <= Set_value_percent)))
+        Originating   = IF(Found by = "traced", Traced origin, Typed origin)
+
+    then the set:
+
+        Set_non_originating = SUM of the values of the goods not originating
         Set_share           = Set_non_originating / Set_customs_value
         Set_verdict         = IF(OR(every good originating, ROUND(Set_share, 9) <= Set_limit_percent),
                                  "originates", "does not originate")"""
-    sheet.column_dimensions["A"].width = 44
-    for column in "BCDE":
-        sheet.column_dimensions[column].width = 18
-    sheet["A1"] = "Goods put up in a set for retail sale: KORUS Article 4.2.8"
+    agreement = kit.terms.agreement
+    sheet.column_dimensions["A"].width = 6
+    sheet.column_dimensions["B"].width = 40
+    for column in "CDEFGHIJKLMNOPQR":
+        sheet.column_dimensions[column].width = 13
+    sheet.column_dimensions["S"].width = 70
+    sheet["A1"] = "Goods put up in a set for retail sale: %s %s" % (agreement, kit.article)
     sheet["A1"].font = TITLE
     cell = _text(sheet["A2"], "“%s”" % kit.quote if kit.quote else "(not stored)")
     cell.font, cell.alignment = PLAIN, Alignment(wrap_text=False)
-    header = ("Good of the set", "Code", "Value, US dollars", "Originating (1 or 0)", "Non-originating value")
+    header = ("No.", "Good of the set", "Code", "Value, US dollars", "Found by", "Typed origin (1, 0 or blank)",
+              "Component weight, kg", "Rest of the way met (1 or 0)", "Materials that fail", "Value that fails",
+              "Weight that fails, kg", "Unweighed and fail", "Elastomeric and fail", "Excluded and fail",
+              "Textile (1 or 0)", "Traced origin (1 or 0)", "Originating (1 or 0)", "Non-originating value",
+              "The app's reading")
     top = SETS_FIRST_ROW
-    for col, text in enumerate(header, 1):
-        sheet.cell(top - 1, col, text).font = BOLD
-    for index, g in enumerate(kit.goods):
-        r = top + index
-        _input(sheet.cell(r, 1), g.name or tariff_shift.dotted(g.code))
-        _input(sheet.cell(r, 2), g.code)
-        _input(sheet.cell(r, 3), g.value, MONEY)
-        _input(sheet.cell(r, 4), 1 if g.originating else 0)
-        _formula(sheet.cell(r, 5), "=C%d*(1-D%d)" % (r, r), MONEY)
+    for col, words in enumerate(header, 1):
+        sheet.cell(top - 1, col, words).font = BOLD
+    numbered = [(index + 1, g) for index, g in enumerate(kit.goods)]
+    traced = [(n, g) for n, g in numbered if g.traced and g.way is not None]
+    if materials_sheet is not None:
+        first, last = _set_materials_sheet(book, materials_sheet, traced)
+        where = "'%s'!$A$%d:$A$%d" % (SET_MATERIALS, first, last)
+
+        def summed(column, number):
+            return "=SUMIF(%s,%d,'%s'!$%s$%d:$%s$%d)" % (where, number, SET_MATERIALS, column, first, column, last)
+    for number, g in numbered:
+        r = top + number - 1
+        _input(sheet.cell(r, 1), number)
+        _input(sheet.cell(r, 2), g.name or tariff_shift.dotted(g.code))
+        _input(sheet.cell(r, 3), g.code)
+        _input(sheet.cell(r, 4), g.value, MONEY)
+        _input(sheet.cell(r, 5), g.basis)
+        _input(sheet.cell(r, 6), None if g.typed is None else (1 if g.typed else 0))
+        _input(sheet.cell(r, 7), g.weight, KG)
+        _input(sheet.cell(r, 8), _rest_met(g.way) if g.way is not None else None)
+        for col, column in zip(range(9, 15), "IJKLMN"):
+            if materials_sheet is not None and g.way is not None:
+                _formula(sheet.cell(r, col), summed(column, number), MONEY if column == "J" else
+                         KG if column == "K" else None)
+            else:
+                _formula(sheet.cell(r, col), 0)
+        _formula(sheet.cell(r, 15), '=IF(AND(LEFT(C%d,2)>="50",LEFT(C%d,2)<="63"),1,0)' % (r, r))
+        _formula(sheet.cell(r, 16), '=IF(E{r}<>"traced","",IF(H{r}=0,0,IF(I{r}=0,1,IF(O{r}=1,'
+                                    'IF(AND(G{r}>0,L{r}=0,M{r}=0,ROUND(K{r}/G{r},9)<=Set_weight_percent),1,0),'
+                                    'IF(AND(D{r}>0,N{r}=0,ROUND(J{r}/D{r},9)<=Set_value_percent),1,0)))))'
+                 .format(r=r))
+        _formula(sheet.cell(r, 17), '=IF(E%d="traced",P%d,F%d)' % (r, r, r))
+        _formula(sheet.cell(r, 18), "=D%d*(1-Q%d)" % (r, r), MONEY)
+        _text(sheet.cell(r, 19), g.why + "".join(" " + c for c in g.conditions)).font = PLAIN
     bottom = top + len(kit.goods) - 1
     row = bottom + 2
+    terms = tariff_shift.TERMS[agreement]
     rows = [
-        ("Set_goods_value", "The goods' values added", "=SUM(C%d:C%d)" % (top, bottom), MONEY, False, ""),
-        ("Set_customs_value", "Customs value of the set", kit.customs_value if kit.given_value else "=Set_goods_value",
-         MONEY, kit.given_value, "as given on the page" if kit.given_value else "not given: the goods' values added"),
+        ("Set_goods_value", "The goods' values added", "=SUM(D%d:D%d)" % (top, bottom), MONEY, False, ""),
+        ("Set_customs_value", "%s of the set" % kit.terms.value.capitalize(),
+         kit.customs_value if kit.given_value else "=Set_goods_value", MONEY, kit.given_value,
+         "as given on the page" if kit.given_value else "not given: the goods' values added"),
         ("Set_limit_percent", "Non-originating goods at most", kit.limit / 100, PERCENT, True,
-         "Article 4.2.8: “ten percent of the customs value of the set”"),
-        ("Set_non_originating", "Non-originating goods", "=SUM(E%d:E%d)" % (top, bottom), MONEY, False, ""),
-        ("Set_share", "Their share of the customs value", "=IF(Set_customs_value>0,Set_non_originating/Set_customs_value,0)",
-         PERCENT, False, "non-originating goods / customs value of the set"),
-        ("Set_all_originating", "Every good originating (1 or 0)", "=IF(COUNTIF(D%d:D%d,0)=0,1,0)" % (top, bottom),
+         "%s: “ten percent of the %s of the set”" % (kit.article, kit.terms.value)),
+        ("Set_weight_percent", "De minimis by weight of a traced textile good", terms.weight_percent / 100, PERCENT,
+         True, "%s: of the weight of the component that determines its classification; no non-originating "
+               "elastomeric yarn" % terms.weight_article),
+        ("Set_value_percent", "De minimis by value of a traced good of another chapter", tariff_shift.DE_MINIMIS / 100, PERCENT,
+         True, "%s: of the good's %s" % (terms.article, terms.value)),
+        ("Set_traced_goods", "Goods traced through their own rule", '=COUNTIF(E%d:E%d,"traced")' % (top, bottom),
+         None, False, ""),
+        ("Set_typed_goods", "Goods whose origin is as typed", '=COUNTIF(E%d:E%d,"typed")' % (top, bottom), None,
+         False, "no materials given, or a rule the app could not decide"),
+        ("Set_non_originating", "Non-originating goods", "=SUM(R%d:R%d)" % (top, bottom), MONEY, False, ""),
+        ("Set_share", "Their share of the %s" % kit.terms.value,
+         "=IF(Set_customs_value>0,Set_non_originating/Set_customs_value,0)", PERCENT, False,
+         "non-originating goods / %s of the set" % kit.terms.value),
+        ("Set_all_originating", "Every good originating (1 or 0)", "=IF(COUNTIF(Q%d:Q%d,0)=0,1,0)" % (top, bottom),
          None, False, ""),
         ("Set_verdict", "Verdict", '=IF(OR(Set_all_originating=1,ROUND(Set_share,9)<=ROUND(Set_limit_percent,9)),'
                                    '"originates","does not originate")', None, False,
          "each good originating, or the non-originating goods no more than the limit"),
     ]
     for name, label, value, number_format, as_input, note in rows:
-        sheet.cell(row, 1, label).font = BOLD if name == "Set_verdict" else PLAIN
-        cell = (_input if as_input else _formula)(sheet.cell(row, 2), value, number_format)
+        sheet.cell(row, 2, label).font = BOLD if name == "Set_verdict" else PLAIN
+        cell = (_input if as_input else _formula)(sheet.cell(row, 3), value, number_format)
         if note:
-            _text(sheet.cell(row, 3), note).font = PLAIN
+            _text(sheet.cell(row, 4), note).font = PLAIN
         _name(book, name, sheet, cell.coordinate)
         row += 1
 

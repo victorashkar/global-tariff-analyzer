@@ -275,25 +275,28 @@ def _short_supply_slide(deck, store, result):
 
 
 def _set_slide(deck, result):
-    """KORUS Article 4.2.8: a set for retail sale, each good's value and origin and the non-originating share."""
+    """KORUS Article 4.2.8 or CAFTA-DR Article 3.25.9: a set for retail sale, each good's value and origin, whether its
+    own rule found that origin (traced) or it is as typed, and the non-originating share."""
     kit = result["set"]
-    notes = ["Article 4.2.8: “%s”" % kit.quote if kit.quote else "Article 4.2.8 is not stored.",
-             "Each good's value and origin are as typed on the page; each good's own rule decides its origin. The "
-             "customs value of the set is %s." % ("as typed" if kit.given_value else "the goods' values added")]
-    slide = _blank(deck, "Goods put up in a set, Article 4.2.8: the set %s" % (
-        "originates" if kit.originates else "does not originate"), "\n".join(notes))
-    rows = [(g.label, tariff_shift.figure(g.value), "originating" if g.originating else "non-originating",
+    notes = ["%s: “%s”" % (kit.article, kit.quote) if kit.quote else "%s is not stored." % kit.article,
+             "A good listed with its non-originating materials is traced through the rule of its own code; a good "
+             "without them keeps the origin typed on the page. The %s of the set is %s." % (
+                 kit.terms.value, "as typed" if kit.given_value else "the goods' values added")]
+    notes += ["%s: %s.%s" % (g.label, g.why, "".join(" " + c for c in g.conditions)) for g in kit.goods]
+    slide = _blank(deck, "Goods put up in a set, %s: the set %s" % (
+        kit.article, "originates" if kit.originates else "does not originate"), "\n".join(notes))
+    rows = [(g.label, tariff_shift.figure(g.value), g.origin_words, "its own rule" if g.traced else "typed",
              "%.2f%%" % (100 * g.value / kit.customs_value)) for g in kit.goods]
-    rows.append(("Non-originating goods", tariff_shift.figure(kit.non_originating), "",
-                 "%.2f%%" % kit.share))
-    _table(slide, Inches(0.5), Inches(1.3), Inches(9.0), ("Good of the set", "Value", "Origin",
-                                                          "Share of the customs value"),
-           rows, (4.4, 1.3, 1.6, 1.7), 12, numeric=(1, 3))
+    rows.append(("Non-originating goods", tariff_shift.figure(kit.non_originating), "", "", "%.2f%%" % kit.share))
+    _table(slide, Inches(0.5), Inches(1.3), Inches(10.4), ("Good of the set", "Value", "Origin", "Found by",
+                                                           "Share of the %s" % kit.terms.value),
+           rows, (4.2, 1.2, 1.6, 1.5, 1.9), 12, numeric=(1, 4))
     _text_box(slide, Inches(0.5), Inches(1.7) + Inches(0.36) * (len(rows) + 1), WIDE - Inches(1), Inches(3), [
-        "Customs value of the set: %s%s." % (tariff_shift.figure(kit.customs_value),
-                                            "" if kit.given_value else " (the goods' values added)"),
+        kit.basis_words,
+        "%s of the set: %s%s." % (kit.terms.value.capitalize(), tariff_shift.figure(kit.customs_value),
+                                  "" if kit.given_value else " (the goods' values added)"),
         kit.lines[-1],
-        "Limit: %g%% of the customs value of the set, unless every good originates." % kit.limit], size=13)
+        "Limit: %g%% of the %s of the set, unless every good originates." % (kit.limit, kit.terms.value)], size=13)
 
 
 def _value_slide(deck, result):
@@ -333,8 +336,9 @@ def origin_deck(store, result):
                 VERDICTS.get(shift.verdict, shift.verdict), result["code"], shift.terms.annex))
     if result.get("set") is not None:
         kit = result["set"]
-        lines.append("A set for retail sale under Article 4.2.8: %s (non-originating goods %.2f%% of its customs "
-                     "value)." % ("originates" if kit.originates else "does not originate", kit.share))
+        lines.append("A set for retail sale under %s: %s (non-originating goods %.2f%% of its %s; %s)." % (
+            kit.article, "originates" if kit.originates else "does not originate", kit.share, kit.terms.value,
+            kit.basis))
     lines.append("Value %s, non-originating materials %s." % (tariff_shift.figure(result["costs"].value),
                                                               tariff_shift.figure(result["costs"].non_originating)))
     if vehicle is not None:
