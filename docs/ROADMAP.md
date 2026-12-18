@@ -39,9 +39,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
   optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
   tariff does not depend on the other's; a model where it does needs general equilibrium.
-- The UK's car quota on its own year: Census's 2026 months, where the 100,000 and 25,000 limits are in force, in place
-  of 2025's months standing in for them, and the order of entry within a month (entries by date, which Census does
-  not publish), now valued at the month's average.
+- The UK's car quota: November and December 2026 from Census's files once published (now projected from 2025's same
+  months; the refresh appends them), and the order of entry within a month (entries by date, which Census does not
+  publish), now valued at the month's average.
 - Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025. The USMCA claims read by
   line outside the 13 claim chapters too (the files of every chapter now hold the programs), so that the scope
   `note52` takes a partly listed code's claims line by line there instead of spreading them over its dollars.
@@ -54,6 +54,16 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+The UK's car quota on its own year (17 December 2026): Census's 2026 monthly imports of the quota's lines from the UK,
+January to October (168 lines, 79,181 cars), appended to `data/census/quota_monthly_hts10.csv` by a refresh that
+reads only the months not stored, and merged into Snowflake's `RAW.CENSUS_QUOTA_MONTHLY` on its key (written, never
+run). `quota_fill_monthly` fills 2026 on its own, November and December projected from 2025's same months with a
+`basis` column; the first quarter's 2,885 unused places go to the third (room 27,885) and the second's 1,589 to the
+fourth (room 26,589), no quarter reaches its room and the year's 94,122 cars stay under 100,000, so every car is
+within. `int_list_quotas` and the country page take 2026's share (100%, against 81.75% from 2025's months) and say
+which months are real; the UK's transport equipment on the car list pays $493,262,921.05, $209,880,736.47 less than
+the 2025-based $703,143,657.52. Tableau's fact and Power BI's table carry the year and basis, with four new measures
+followed to the app within 0.01 points; a test works 2026's first quarter and the duty by hand.
 KORUS short supply and sets (17 December 2026): Annex 4-B, Appendix 4-B-1 and Article 4.2.8 stored from USTR's PDFs
 and the paragraph of ITA's Korea Commercial Availability page that dates Annex 4-B's end, with the seeds
 `korus_short_supply` (both lists print "No items.": two rows, no entry, counted against the stored text by a test)
