@@ -212,3 +212,120 @@ def test_each_quote_on_the_four_pages_is_in_the_stored_text(browser, texts):
         for quote in quotes:
             quote = quote.replace("&#39;", "'").replace("&amp;", "&").replace("&#34;", '"')
             assert any(quote in text for text in stored), quote
+
+
+# -- The origin workbook: the Short supply and Sets sheets are live formulas (customs/origin_workbook.py) -----------
+
+def workbook(store, example, **changes):
+    import io
+    from openpyxl import load_workbook
+    from tariffatlas.customs import origin_workbook
+    return load_workbook(io.BytesIO(origin_workbook.origin_workbook(store, page(store, example, **changes))))
+
+
+def test_the_workbook_refuses_the_short_supply_yarn_with_or_without_the_tick(store):
+    from formula_evaluator import Evaluator
+    from tariffatlas.web.origin_pages import KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, KOREA_SHIRT_UNTICKED_EXAMPLE
+    for example, tick in ((KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, 1), (KOREA_SHIRT_UNTICKED_EXAMPLE, 0)):
+        book = workbook(store, example)
+        assert book.sheetnames == ["Origin check", "Way 1", "De minimis", "Short supply", "Sources"]
+        calc = Evaluator(book)
+        assert (calc.name("SS_Ticked"), calc.name("SS_US_entries"), calc.name("SS_Rule_chapter")) == (tick, 0, 2)
+        assert (calc.name("SS_Entry_date"), calc.name("SS_Annex_end")) == (20261201, 20170101)
+        # The yarn's row: marked, a yarn (Rule 2 names yarns), no entry, entered after the end: it does not count.
+        assert [calc.value("Short supply", "%s14" % c) for c in "CDEFGHI"] == [1, "yarn", 1, 0, tick, 0, 0]
+        assert calc.name("SS_Counted") == 0
+        assert calc.name("DM_Way1_Share") == pytest.approx(0.95)
+        assert calc.name("Verdict") == "does not meet"
+
+
+def test_a_reviewer_who_records_an_entry_before_2017_sees_the_yarn_count(store):
+    # Not a real entry: the cells a reviewer would change if a list ever printed one, to show the formulas are live.
+    from formula_evaluator import Evaluator
+    from tariffatlas.web.origin_pages import KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE
+    calc = Evaluator(workbook(store, KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE))
+    calc.set("Short supply", "B10", 1)          # SS_US_entries
+    calc.set("Short supply", "F14", 1)          # the yarn matches it
+    calc.set("Short supply", "B8", 20160601)    # SS_Entry_date
+    assert calc.name("SS_Counted") == 1
+    assert calc.value("Origin check", "E16") == 1           # counted as originating, so it fails nothing
+    assert calc.name("DM_Way1_Share") == 0
+    assert calc.name("Verdict") == "meets"
+
+
+def test_the_workbook_sets_sheet_gives_the_page_s_verdicts(store):
+    from formula_evaluator import Evaluator
+    from tariffatlas.web.origin_pages import KOREA_SET_EXAMPLE, KOREA_SET_OVER_EXAMPLE
+    for example, share, verdict in ((KOREA_SET_EXAMPLE, 0.09, "originates"),
+                                    (KOREA_SET_OVER_EXAMPLE, 0.11, "does not originate")):
+        book = workbook(store, example)
+        assert book.sheetnames == ["Sets", "Sources"]
+        calc = Evaluator(book)
+        assert calc.name("Set_customs_value") == 20 and calc.name("Set_limit_percent") == pytest.approx(0.10)
+        assert calc.name("Set_share") == pytest.approx(share)
+        assert (calc.name("Set_all_originating"), calc.name("Set_verdict")) == (0, verdict)
+    # A reviewer who marks the gloves originating sees the set originate whatever their value.
+    calc = Evaluator(workbook(store, KOREA_SET_OVER_EXAMPLE))
+    calc.set("Sets", "D6", 1)
+    assert (calc.name("Set_all_originating"), calc.name("Set_verdict")) == (1, "originates")
+
+
+def test_the_workbook_quotes_are_in_the_stored_text(store, texts):
+    from tariffatlas.web.origin_pages import KOREA_SET_EXAMPLE, KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE
+    stored = [fta_rules.flat(r["text"]) for r in texts.values()]
+    sheet = workbook(store, KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE)["Short supply"]
+    for row in (2, 3, 4, 5):
+        quote = sheet.cell(row, 1).value.strip("“”")
+        assert any(quote in text for text in stored), quote
+    sets = workbook(store, KOREA_SET_EXAMPLE)
+    assert sets["Sets"]["A2"].value.strip("“”") in fta_rules.flat(texts["Article 4.2.8"]["text"])
+    assert fta_rules.CHAPTER_URLS["KORUS Chapter 4"] in " ".join(str(c.value) for r in sets["Sources"].iter_rows()
+                                                                 for c in r if c.value)
+
+
+# -- The PowerPoint brief: a slide each for short supply and sets (customs/origin_deck.py) -------------------------
+
+def slides(browser, example):
+    import io
+    from urllib.parse import urlencode
+    from pptx import Presentation
+    response = browser.client.get("/export/origin.pptx?" + urlencode(example))
+    assert response.status_code == 200
+    deck = Presentation(io.BytesIO(response.data))
+    out = []
+    for slide in deck.slides:
+        tables = [[[c.text for c in row.cells] for row in s.table.rows] for s in slide.shapes if s.has_table]
+        text = " ".join(s.text_frame.text for s in slide.shapes if s.has_text_frame)
+        out.append((slide.shapes.title.text if slide.shapes.title else "", tables, text,
+                    slide.notes_slide.notes_text_frame.text if slide.has_notes_slide else ""))
+    return out
+
+
+def test_the_brief_has_a_short_supply_slide_with_its_table_and_notes(browser, texts):
+    from tariffatlas.web.origin_pages import KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, KOREA_SHIRT_UNTICKED_EXAMPLE
+    for example, tick in ((KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, "yes"), (KOREA_SHIRT_UNTICKED_EXAMPLE, "no")):
+        (found,) = [s for s in slides(browser, example) if s[0].startswith("Short supply")]
+        title, (table,), text, notes = found
+        assert title == "Short supply, KORUS Annex 4-A Section XI: no marked material counted as originating"
+        assert table[1] == ["cotton yarn from China (5205.12.10)", "Rule 2 (or Rule 3 for a visible lining)", "yarn",
+                            tick, "none", "no"]
+        assert "Appendix 4-B-1 as stored: “List of the United States: No items.”" in text
+        assert "The good does not meet the rule of 6109.10.00." in text
+        assert "ITA, Office of Textiles and Apparel: “Annex 4-B, the commercial availability provision" in notes
+        for line in notes.splitlines():
+            if ": “" in line:
+                quote = line.split(": “", 1)[1].rstrip("”")
+                assert any(quote in fta_rules.flat(r["text"]) for r in texts.values()), quote
+
+
+def test_the_brief_has_a_sets_slide_with_the_same_verdicts(browser, texts):
+    from tariffatlas.web.origin_pages import KOREA_SET_EXAMPLE, KOREA_SET_OVER_EXAMPLE
+    for example, value, share, verdict in ((KOREA_SET_EXAMPLE, "1.80", "9.00%", "originates"),
+                                           (KOREA_SET_OVER_EXAMPLE, "2.20", "11.00%", "does not originate")):
+        deck = slides(browser, example)
+        (found,) = [s for s in deck if s[0].startswith("Goods put up in a set")]
+        title, (table,), text, notes = found
+        assert title == "Goods put up in a set, Article 4.2.8: the set %s" % verdict
+        assert table[2][1:3] == [value, "non-originating"] and table[-1] == ["Non-originating goods", value, "", share]
+        assert "Article 4.2.8: “%s”" % fta_rules.TEXTILE_PROVISIONS[-1][3] in notes
+        assert "under Article 4.2.8: %s" % verdict in deck[0][2]

@@ -20,6 +20,13 @@ Drawn from the same result as the origin page (web.origin_pages.assess), so its 
                         the component that determines classification, the shares added against the limit (7% under
                         KORUS Article 4.2.7, 10% under CAFTA-DR Article 3.25.7) and the result; the notes quote the
                         article and, for KORUS chapters 61 to 63, the chapter rule that weighs that component only
+    short supply        KORUS textile or apparel goods with a material marked short supply: a table of each such
+                        material against Section XI's Rules 1 to 3 (the Rule for the good's chapter, its stage, the
+                        tick, the entry of Appendix 4-B-1 matched, whether it counts) and why; the notes quote the
+                        Rule, the list as stored, Annex 4-B's end and ITA's statement
+    sets                KORUS goods put up in a set for retail sale: a table of each good's value, origin and share of
+                        the set's customs value, the non-originating share against Article 4.2.8's 10% and the
+                        verdict; the notes quote the article
     value content       the regional value content by each method at the agreement's usual thresholds, and the
                         product-specific rule's verdict when the code has one
 
@@ -30,7 +37,7 @@ from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
 from pptx.util import Inches, Pt
 
-from . import automotive, tariff_shift
+from . import automotive, korus_textiles, tariff_shift
 from .deck import MIMETYPE, WIDE, BLUE, _blank, _new_deck, _save, _table, _text_box, _title_slide
 
 GREY = RGBColor(0xA0, 0xA8, 0xB2)
@@ -238,6 +245,57 @@ def _weight_slides(deck, store, result):
                                                  tariff_shift.dotted(shift.good))], size=13)
 
 
+def _short_supply_slide(deck, store, result):
+    """KORUS short supply: the materials marked short supply against Section XI's Rules 1 to 3 and Appendix 4-B-1."""
+    shift = result["shift"]
+    found = shift.short_supply
+    counted = [f for f in found if f.counts]
+    notes = []
+    for f in found:
+        notes += ["%s: “%s”" % (provision, quote) for provision, quote in f.quotes
+                  if "%s: “%s”" % (provision, quote) not in notes]
+    notes.append("Each material's code, stage and the tick are as typed on the page; the list is Appendix 4-B-1 as "
+                 "stored from USTR (data/fta_origin/texts.jsonl, the seed korus_short_supply).")
+    slide = _blank(deck, "Short supply, KORUS Annex 4-A Section XI: %s" % (
+        "%d of %d marked materials counted as originating" % (len(counted), len(found)) if counted else
+        "no marked material counted as originating"), "\n".join(notes))
+    rows = [(f.material.label, f.rule_name, f.stage or "none", "yes" if f.ticked else "no",
+             "entry %s" % f.entry["entry"] if f.entry else "none", "yes" if f.counts else "no") for f in found]
+    _table(slide, Inches(0.5), Inches(1.3), WIDE - Inches(1), ("Material marked short supply", "Rule", "Stage",
+                                                               "Ticked", "Entry of the US list", "Counted"),
+           rows, (3.6, 3.0, 1.1, 1.0, 2.0, 1.63), 11)
+    _, words = korus_textiles.short_supply_list(store.book)
+    lines = ["%s: %s." % (f.material.label, "on the list, so it takes no change of classification" if f.counts else
+                          "; ".join(f.reasons)) for f in found]
+    lines.append("Appendix 4-B-1 as stored: “%s”" % words if words else "Appendix 4-B-1 is not stored.")
+    lines.append("The good %s the rule of %s." % (VERDICTS.get(shift.verdict, shift.verdict),
+                                                  tariff_shift.dotted(shift.good)))
+    _text_box(slide, Inches(0.5), Inches(1.7) + Inches(0.36) * (len(rows) + 1), WIDE - Inches(1), Inches(3.5), lines,
+              size=12)
+
+
+def _set_slide(deck, result):
+    """KORUS Article 4.2.8: a set for retail sale, each good's value and origin and the non-originating share."""
+    kit = result["set"]
+    notes = ["Article 4.2.8: “%s”" % kit.quote if kit.quote else "Article 4.2.8 is not stored.",
+             "Each good's value and origin are as typed on the page; each good's own rule decides its origin. The "
+             "customs value of the set is %s." % ("as typed" if kit.given_value else "the goods' values added")]
+    slide = _blank(deck, "Goods put up in a set, Article 4.2.8: the set %s" % (
+        "originates" if kit.originates else "does not originate"), "\n".join(notes))
+    rows = [(g.label, tariff_shift.figure(g.value), "originating" if g.originating else "non-originating",
+             "%.2f%%" % (100 * g.value / kit.customs_value)) for g in kit.goods]
+    rows.append(("Non-originating goods", tariff_shift.figure(kit.non_originating), "",
+                 "%.2f%%" % kit.share))
+    _table(slide, Inches(0.5), Inches(1.3), Inches(9.0), ("Good of the set", "Value", "Origin",
+                                                          "Share of the customs value"),
+           rows, (4.4, 1.3, 1.6, 1.7), 12, numeric=(1, 3))
+    _text_box(slide, Inches(0.5), Inches(1.7) + Inches(0.36) * (len(rows) + 1), WIDE - Inches(1), Inches(3), [
+        "Customs value of the set: %s%s." % (tariff_shift.figure(kit.customs_value),
+                                            "" if kit.given_value else " (the goods' values added)"),
+        kit.lines[-1],
+        "Limit: %g%% of the customs value of the set, unless every good originates." % kit.limit], size=13)
+
+
 def _value_slide(deck, result):
     shift = result["shift"]
     rows = [(t.score.method, t.score.formula, "%.2f%%" % t.score.content, "%g%%" % t.threshold,
@@ -273,6 +331,10 @@ def origin_deck(store, result):
         if shift.rules and result["code"] != "USMCA":
             lines.append("The good %s the product-specific rule of %s %s." % (
                 VERDICTS.get(shift.verdict, shift.verdict), result["code"], shift.terms.annex))
+    if result.get("set") is not None:
+        kit = result["set"]
+        lines.append("A set for retail sale under Article 4.2.8: %s (non-originating goods %.2f%% of its customs "
+                     "value)." % ("originates" if kit.originates else "does not originate", kit.share))
     lines.append("Value %s, non-originating materials %s." % (tariff_shift.figure(result["costs"].value),
                                                               tariff_shift.figure(result["costs"].non_originating)))
     if vehicle is not None:
@@ -292,5 +354,9 @@ def origin_deck(store, result):
         _rule_slides(deck, store, result)
         if shift.textile:
             _weight_slides(deck, store, result)
+    if shift is not None and shift.short_supply and result["code"] == "KORUS":
+        _short_supply_slide(deck, store, result)
+    if result.get("set") is not None:
+        _set_slide(deck, result)
     _value_slide(deck, result)
     return _save(deck)
