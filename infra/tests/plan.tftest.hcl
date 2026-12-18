@@ -601,6 +601,52 @@ run "eurostat_cn8" {
   }
 }
 
+# The tables Census's export lines and totals land in, their one file format and the grants on them: LOADER empties
+# and refills them, TRANSFORMER (stg_census_exports_sb8 and stg_census_exports_hs6) only reads them.
+run "census_exports" {
+  command = plan
+
+  assert {
+    condition     = snowflake_table.census_exports_sb8.name == "CENSUS_EXPORTS_SB8" && snowflake_table.census_exports_sb8.schema == "RAW" && snowflake_table.census_exports_hs6.name == "CENSUS_EXPORTS_HS6"
+    error_message = "Census's Schedule B lines land in RAW.CENSUS_EXPORTS_SB8, its 6-digit totals in RAW.CENSUS_EXPORTS_HS6."
+  }
+
+  assert {
+    condition     = join(",", [for c in snowflake_table.census_exports_sb8.column : c.name]) == "PARTNER,YEAR,SB8,HS6,VALUE_USD" && join(",", [for c in snowflake_table.census_exports_hs6.column : c.name]) == "PARTNER,YEAR,HS6,VALUE_USD"
+    error_message = "The columns are those of data/census/exports_sb8.csv and exports_hs6.csv, in their order (COPY INTO loads by position)."
+  }
+
+  assert {
+    condition     = alltrue([for c in concat(snowflake_table.census_exports_sb8.column, snowflake_table.census_exports_hs6.column) : !c.nullable]) && snowflake_table.census_exports_sb8.column[2].type == "VARCHAR(8)" && snowflake_table.census_exports_hs6.column[2].type == "VARCHAR(6)"
+    error_message = "No column may be null, and the codes are text so that their leading zero stays."
+  }
+
+  assert {
+    condition     = snowflake_file_format.census_exports_csv.name == "TARIFF_CENSUS_EXPORTS_CSV" && snowflake_file_format.census_exports_csv.skip_header == 1 && snowflake_file_format.census_exports_csv.error_on_column_count_mismatch == true
+    error_message = "The files skip their header and a line of another layout stops the load."
+  }
+
+  assert {
+    condition     = alltrue([for g in snowflake_grant_privileges_to_account_role.loader_census_exports : g.account_role_name == "LOADER" && toset(g.privileges) == toset(["INSERT", "SELECT", "TRUNCATE"])]) && length(snowflake_grant_privileges_to_account_role.loader_census_exports) == 2
+    error_message = "LOADER empties and refills both tables and nothing more: no DELETE, UPDATE or OWNERSHIP."
+  }
+
+  assert {
+    condition     = alltrue([for g in snowflake_grant_privileges_to_account_role.transformer_census_exports : g.account_role_name == "TRANSFORMER" && toset(g.privileges) == toset(["SELECT"])]) && length(snowflake_grant_privileges_to_account_role.transformer_census_exports) == 2
+    error_message = "TRANSFORMER only reads both tables."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_census_exports["sb8"].on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"CENSUS_EXPORTS_SB8\"" && snowflake_grant_privileges_to_account_role.loader_census_exports["hs6"].on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"CENSUS_EXPORTS_HS6\""
+    error_message = "Each grant names its one table."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.file_format_usage["loader_exports"].account_role_name == "LOADER" && !contains(keys(snowflake_grant_privileges_to_account_role.file_format_usage), "transformer_exports")
+    error_message = "Only LOADER uses the export files' format."
+  }
+}
+
 # The table the WTO notices' product lines land in, its own file format and the grants on it: LOADER empties and
 # refills it, TRANSFORMER (stg_wto_notice_lines) only reads it.
 run "wto_notice_lines" {
