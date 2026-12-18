@@ -17,7 +17,7 @@ def test_the_image_copies_every_seed_the_app_reads():
     sources = copied((ROOT / "Dockerfile").read_text())
     seeds = {str(p.relative_to(ROOT)) for p in vars(paths).values()
              if hasattr(p, "relative_to") and p.parent == ROOT / "warehouse" / "seeds"}
-    assert len(seeds) == 7
+    assert len(seeds) == 9
     assert seeds <= sources, sorted(seeds - sources)
     assert {"tariffatlas", "data"} <= sources
 
