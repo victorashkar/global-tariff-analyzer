@@ -529,7 +529,8 @@ def single_extras(part, row, points, met, old_percent):
         quota = impact.effective_extra(row["quota_points"], row.get("quota_rate_kind") or "additive", old_percent)
         inside = row["covered_share"] * min(1.0, within / row["covered_usd"])
         out.update(within_quota_share=inside, quota_points=quota, quota_heading=row.get("quota_heading", ""),
-                   quota_fill=row.get("quota_fill"), quota_list_points=points, quota_list_share=row["covered_share"])
+                   quota_fill=row.get("quota_fill"), quota_list_points=points, quota_list_share=row["covered_share"],
+                   quota_year=row.get("quota_year"), quota_months=row.get("quota_months") or "")
         slices = [(inside, quota / 100, part["stacks"]), (row["covered_share"] - inside, points / 100, part["stacks"])]
         out["slice_names"] = ["within the quota of %s" % row.get("quota_heading", ""), "beyond the quota"]
     if slices:
@@ -679,7 +680,9 @@ def list_fields(part, group, old_percent, second=None, pair=None, claim=None):
         inside = sum(min(within(roles), share) for roles, share, _, _ in raw if quota_role in roles)
         extras.update(within_quota_share=inside, quota_points=quota,
                       quota_heading=pair.get("quota_heading", ""), quota_list_points=points[quota_role],
-                      quota_list_share=parts[quota_role]["groups"].get(group, {}).get("covered_share", 0.0))
+                      quota_list_share=parts[quota_role]["groups"].get(group, {}).get("covered_share", 0.0),
+                      quota_year=parts[quota_role]["groups"].get(group, {}).get("quota_year"),
+                      quota_months=parts[quota_role]["groups"].get(group, {}).get("quota_months") or "")
     charged = with_quota(raw, quota_role, within, quota, rate_of) if quota_role is not None else raw
     slices = meet_condition(charged, stated, met, paid, paired)
     if stated is not None and met < 1:
@@ -734,10 +737,11 @@ def condition_parts(groups, met):
 
 
 def quota_parts(groups):
-    """[{group, within_usd, quota_points, within_duty_usd, beyond_usd, list_points, beyond_duty_usd}] of the groups a
-    list's tariff-rate quota reaches: the goods of the list within the quota at the quota's points and the rest of the
-    list at its own, each on the trade before any change in quantity and alone (a good also on another chosen list
-    pays the pair's rule, which list_duty counts)."""
+    """[{group, within_usd, quota_points, within_duty_usd, beyond_usd, list_points, beyond_duty_usd, quota_year,
+    quota_months}] of the groups a list's tariff-rate quota reaches: the goods of the list within the quota at the
+    quota's points and the rest of the list at its own, each on the trade before any change in quantity and alone (a
+    good also on another chosen list pays the pair's rule, which list_duty counts); quota_year is the year the share
+    within was filled from and quota_months which of its months are Census's and which projected."""
     out = []
     for g in groups:
         if not g.get("within_quota_share"):
@@ -747,7 +751,8 @@ def quota_parts(groups):
         out.append({"group": g["group"], "quota_heading": g.get("quota_heading", ""), "within_usd": within,
                     "quota_points": g["quota_points"], "within_duty_usd": within * g["quota_points"] / 100,
                     "beyond_usd": beyond, "list_points": g.get("quota_list_points"),
-                    "beyond_duty_usd": beyond * (g.get("quota_list_points") or 0.0) / 100})
+                    "beyond_duty_usd": beyond * (g.get("quota_list_points") or 0.0) / 100,
+                    "quota_year": g.get("quota_year"), "quota_months": g.get("quota_months") or ""})
     return out
 
 

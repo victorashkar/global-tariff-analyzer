@@ -7,6 +7,14 @@
 -- excess of this quantity are subject to all applicable tariffs": the 25 points of the passenger-vehicle list
 -- (9903.94.01). The cars come from Census by month (stg_census_quota_monthly; quantity 1 is a number of vehicles).
 --
+-- Each year Census has months of is filled on its own: 2025, which stood in for the quota's year until 2026's months
+-- were out, and 2026, the first calendar year the 100,000 and 25,000 limits run. A month of the latest year after the
+-- latest month Census has published (November and December 2026 when October is the latest) is not known yet; it is
+-- projected from the same month of the year before, its cars and dollars as Census counted them then, and marked so:
+-- basis 'Census' for a month Census has published, 'projected from YYYY-MM' for one taken from the year before, with
+-- basis_year and basis_month naming the month the figures are from. A month Census has published with no cars in it
+-- has no row and is not projected.
+--
 -- Each quarter takes, in order (w1 to w4 the quarters' cars within; v1 to v4 their cars; L and A the limits):
 --
 --   w1 = least(v1, L,          A)
@@ -17,13 +25,11 @@
 -- and within a quarter the months fill it in order: a month's cars within are what the quarter's within leaves after
 -- the earlier months of the quarter, at most its own cars. The rest of the month's cars are beyond. Census does not
 -- say in what order the cars of one month entered, so the month's dollars within are its cars within at the month's
--- own value per car. A month Census revised below zero (none in 2025) takes nothing from the quarter: within 0.
+-- own value per car. A month Census revised below zero (none in 2025 or 2026) takes nothing from the quarter.
 --
--- This is the fill of the year's limits as note 33(i) states them from 2026 (100,000 a year, 25,000 a quarter),
--- applied to the months Census reports, as the country page applies it to the trade by code; 2025 itself had a
--- first-year limit of 65,205 from the heading's start on June 30. tariffatlas/quota_fill.py does the same in
--- Python, and tests/test_quota_fill.py holds the two together and works three made-up quarters by hand.
-with months as (
+-- tariffatlas/quota_fill.py does the same in Python, and tests/test_quota_fill.py holds the two together, works three
+-- made-up quarters by hand and 2026's first quarter from the stored months.
+with census_months as (
     select
         quota_heading, partner, year, month,
         sum(quantity1) as vehicles,
@@ -32,6 +38,33 @@ with months as (
         sum(case when unit1 <> 'NO' then 1 else 0 end) as lines_not_counted
     from {{ ref('stg_census_quota_monthly') }}
     group by quota_heading, partner, year, month
+),
+
+-- The latest month Census has published (of any quota's lines): the months after it in its year are projected.
+latest as (
+    select max(year) as year, max(month) as month
+    from census_months
+    where year = (select max(year) from census_months)
+),
+
+projected as (
+    select
+        p.quota_heading, p.partner, l.year, p.month,
+        p.vehicles, p.census_usd, p.lines, p.lines_not_counted,
+        'projected from ' || cast(p.year as varchar) || '-' || lpad(cast(p.month as varchar), 2, '0') as basis,
+        p.year as basis_year, p.month as basis_month
+    from census_months as p
+    cross join latest as l
+    where p.year = l.year - 1 and p.month > l.month
+),
+
+months as (
+    select
+        quota_heading, partner, year, month, vehicles, census_usd, lines, lines_not_counted,
+        'Census' as basis, year as basis_year, month as basis_month
+    from census_months
+    union all
+    select * from projected
 ),
 
 quarters as (
@@ -105,6 +138,10 @@ select
     cast(s.quarter as bigint) as quarter,
     cast(s.month as bigint) as month,
     cast(cast(s.year as varchar) || '-' || lpad(cast(s.month as varchar), 2, '0') || '-01' as date) as month_start,
+    s.basis,
+    cast(s.basis_year as bigint) as basis_year,
+    cast(s.basis_month as bigint) as basis_month,
+    s.basis <> 'Census' as projected,
     cast(s.lines as bigint) as lines,
     cast(s.lines_not_counted as bigint) as lines_not_counted,
     cast(s.vehicles as bigint) as vehicles,

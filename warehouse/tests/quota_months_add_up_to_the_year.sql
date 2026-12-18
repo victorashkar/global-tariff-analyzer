@@ -1,10 +1,12 @@
 -- The months of the quota's lines (stg_census_quota_monthly, each file's year to date less the one before) add up,
--- line by line, to the December file's year to date (census_quota_lines): the same vehicles and the same dollars,
--- and no line in one file only. A month dropped or read twice, or a line of another unit, shows here. Rows returned
--- fail.
+-- line by line, to the December file's year to date (census_quota_lines) of every year that file holds (2025): the
+-- same vehicles and the same dollars, and no line in one file only. A month dropped or read twice, or a line of
+-- another unit, shows here. A year with no December file stored (2026, still running) is not compared. Rows
+-- returned fail.
 with months as (
     select quota_heading, partner, year, hts10, sum(quantity1) as vehicles, sum(value_usd) as value_usd
     from {{ ref('stg_census_quota_monthly') }}
+    where year in (select cast(year as integer) from {{ source('stored', 'census_quota_lines') }})
     group by quota_heading, partner, year, hts10
 ),
 

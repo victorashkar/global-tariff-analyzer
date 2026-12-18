@@ -358,8 +358,8 @@ models:
         data_tests: [not_null]
   - name: stg_census_quota_monthly
     description: >
-      The quota partner's US imports for consumption of every 10-digit line under a quota's subheadings by month of
-      2025 (data/census/quota_monthly_hts10.csv), with quantity 1 (vehicles) and the value; each month is its file's
+      The quota partner's US imports for consumption of every 10-digit line under a quota's subheadings by month from
+      January 2025 to the latest Census has published (data/census/quota_monthly_hts10.csv), with quantity 1 (vehicles) and the value; each month is its file's
       year to date less the file before it.
     data_tests:
       - unique_together: {arguments: {columns: [quota_heading, partner, year, month, hts10]}}

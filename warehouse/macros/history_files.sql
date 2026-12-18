@@ -147,7 +147,9 @@
                          {'as_of': 'date', 'points': 'double', 'year': 'integer', 'imports_usd': 'double',
                           'covered_usd': 'double', 'covered_share': 'double', 'codes_named': 'bigint'},
                          {'rate_heading': 'heading', 'list_rate_kind': 'rate_kind', 'list_points': 'points',
-                          'rate_key': "heading || '/' || heading"}) }}
+                          'rate_key': "heading || '/' || heading",
+                          'quota_year': "case when quota_heading <> '' then 2025 end",
+                          'quota_months': "case when quota_heading <> '' then '2025-01 to 2025-12 from Census' else '' end"}) }}
     {{ export_dated_mart('list_pair_overlap', 'heading_a, heading_b, partner, product_group',
                          {'as_of': 'date', 'points_a': 'double', 'points_b': 'double', 'year': 'integer',
                           'imports_usd': 'double', 'list_a_usd': 'double', 'list_b_usd': 'double',
@@ -244,7 +246,8 @@
     not text, as the CSV file is read back. fill: {column: expression} for a column added to the model since an
     earlier date was kept, so that the earlier rows say what that date's mart did (until December 2026 every
     partner was charged the list heading's own rate: rate_heading = heading; until 17 December 2026 the bound rates
-    matched US exports to a Schedule's lines only under the codes it prints, so all of matched_usd was direct). -#}
+    matched US exports to a Schedule's lines only under the codes it prints, so all of matched_usd was direct; until
+    17 December 2026 the UK's car quota was filled from 2025's months alone: quota_year 2025). -#}
 {% macro export_dated_mart(model, order_by, types, fill={}) %}
     {%- set path = var('history_dir') ~ '/' ~ model ~ '.csv' -%}
     {%- set present = run_query("select count(*) from glob('" ~ path ~ "')").columns[0].values()[0] -%}
