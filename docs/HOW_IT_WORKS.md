@@ -1287,7 +1287,8 @@ So no fiber, yarn or fabric counts as originating by short supply today, and non
 broker who claims KORUS for a garment because "the yarn is in short supply" makes a false claim. What remains is the
 consultation of Article 4.2.3, under which the two governments can change a rule itself; ITA's page lists two such
 requests (cuprammonium rayon yarn, in force from August 1, 2024, and triacetate filament yarn, still pending), which
-change the rule's exceptions, not the list, and which the stored annex does not show yet.
+change the rule's exceptions, not the list, and which USTR's annex does not show yet. The first is now read from the
+documents that made it and applied from its date (*When the rule itself changes*, below).
 
 **How the page applies it anyway.** The Rules are applied as written, against the list as stored, so that a list
 printed later would work without new code. A material line ending in `short supply` is a claim; a box on the form
@@ -1544,6 +1545,88 @@ by `scripts/yarn_traces.py` to the seed `yarn_supplier_traces` (six rows: rule 6
 both "52.01-52.07"). The dbt test `yarn_supplier_traces_hold_to_stored_rules` finds each row's rule in
 `fta_origin_rules` with the same number, way, range and words, checks that it holds the yarn's code, that no narrower
 stored rule does, and that it is a rule of chapters 50 to 55 read into a test.
+
+### When the rule itself changes: a proclamation and a date of entry (KORUS 54.08)
+
+A trade agreement's rules of origin are not frozen. KORUS Article 4.2.3 says "On the request of either Party, the
+Parties shall consult to consider whether the rules of origin applicable to a particular textile or apparel good
+should be revised to address issues of availability of supply of fibers, yarns, or fabrics in the territories of the
+Parties", and Article 4.2.5 says what an agreed revision does: it "shall supersede any prior rule of origin for such
+good when approved by the Parties". So the two governments can rewrite one rule without reopening the agreement.
+
+**Why a proclamation, and not USTR's annex, is the law at the border.** A US customs officer does not apply the
+agreement's PDF. Congress approved KORUS in an Implementation Act, and, as Proclamation 10053 recites (p. 39824),
+"Section 202(o)(2)(B)(i) of the KORUS Act authorizes the President to proclaim, as a part of the HTS, the rules of
+origin set forth in the KORUS, and, subject to the consultation and layover requirements of section 104, to proclaim
+modifications to such previously proclaimed rules of origin." Proclamation 8783 (2012) wrote the rules into the
+Harmonized Tariff Schedule as General Note 33. A revision therefore reaches the border the same way: another
+proclamation changes General Note 33. USTR's posted annex is the agreement's text as signed and has not been re-issued
+with the change, which is why it still prints the old rule. An analyst reading only the annex today gets heading 54.08
+wrong.
+
+**The four documents, and what each one does.** All are stored in `data/fta_origin/amendments.jsonl`, page by page,
+the Federal Register ones from its API by document number:
+
+| Step | Document | What it says (quoted) | Where |
+|---|---|---|---|
+| The two governments agree | Proclamation 10053, paragraph 28 | "The United States and Korea have agreed to modify a certain rule of origin under the KORUS and to apply the modified rule to their bilateral trade." | 85 FR 39821 (document 2020-14448), p. 39824 |
+| The President changes the schedule | Proclamation 10053, paragraph (19), signed June 29, 2020 | "general note 33 to the HTS is modified as set forth in Annex VI of Publication 5060" | p. 39827 |
+| The new words, and when they start | Annex VI of USITC Publication 5060 | the new rule 4 of chapter 54, effective "the first day of the month following" USTR's notice that Korea has done the same | PDF page 417 |
+| The date | USTR's notice | "Pursuant to Presidential Proclamation 10053 this change takes effect August 1, 2024." (Korea finished on April 19, 2024) | 89 FR 54950 (document 2024-14094) |
+
+The proclamation itself does not print the rule: it points to an annex published separately by the USITC, and it does
+not give a date either, only a condition. That is why three documents are needed, and why the HTSUS General Notes of
+today (Revision 24 (2026), GN p.676, stored too) are kept as a fourth check: they print the amended rule.
+
+**What changed.** USTR's Annex 4-A prints the rule of 54.08 (woven fabrics of artificial filament yarn) as "A change
+to heading 54.08 from subheading 5403.10, 5403.31 through 5403.32, 5403.41, or any other chapter, except from ...".
+A fabric woven from imported viscose rayon yarn (5403.31) qualifies; one woven from imported cuprammonium rayon yarn
+(cupro, of 5403.39, "other" artificial filament yarn) does not, because 5403.39 is in the fabric's own chapter and is
+not named. The amended rule adds "cuprammonium rayon yarn of subheading 5403.39" to the subheadings named and adds
+"any other good of subheading 5403.39" to the exceptions. Korea asked because Korean weavers buy cupro yarn abroad: the
+point of Article 4.2.3 is exactly a yarn the Parties do not make in commercial quantities.
+
+**Which rule applies: the date of entry.** An origin decision follows the law in force when the good is entered (or
+withdrawn from a warehouse) for consumption. The form's *Date of entry* field now decides the rule too: before August
+1, 2024 the page applies the way as USTR's annex prints it, on or after that date the way as Annex VI prints it, and a
+box above the rule's table says which, with every quote above and its page. A blank date means today.
+
+One reading needs words, not codes: 5403.39 holds both cupro yarn and "any other good", so the page counts a material
+of 5403.39 as the cupro yarn only when its name on the material line says *cuprammonium*. A material line named
+"lyocell filament yarn" of 5403.39 is still excepted.
+
+*By hand.* A Korean mill weaves and dyes a roll of fabric of 5408.22.10 ("Of cuprammonium rayon", dyed; general duty
+14.9%, KORUS free), 10 kg, adjusted value $1,200, from 10 kg of cuprammonium rayon filament yarn bought in Japan
+(5403.39.90, $520). The fabric's rule is yarn forward, and de minimis by weight is 7% of the fabric (Article 4.2.7).
+
+| Entered | Rule in force | The cupro yarn (5403.39) | De minimis by weight | The fabric |
+|---|---|---|---|---|
+| 31 July 2024 | as USTR's annex prints it | not named, and chapter 54 is the fabric's own chapter: fails | 10 / 10 = 100.00%, more than 7% (0.7 kg) | does not originate: 14.9% of $1,200 = $178.80 duty |
+| 1 August 2024 | as amended (Proclamation 10053) | "cuprammonium rayon yarn of subheading 5403.39" is named: makes the change | not needed | originates: free under KORUS |
+| 1 August 2024, lyocell yarn of 5403.39 | as amended | "any other good of subheading 5403.39" is excepted | 100.00%, more than 7% | does not originate |
+| either date, viscose yarn of 5403.31 | either | 5403.31 is named in both | not needed | originates |
+
+One day's difference in the entry date moves the same roll from $178.80 of duty to none.
+
+**In the workbook.** The *Way 1* sheet tests each material by formula against the way in force: *Excepted by the rule*
+is 0 and *Allowed by the rule* is 1 for a material of 5403.39 whose name has "cuprammonium" (`SEARCH`), so a reviewer
+who renames the yarn sees the verdict turn. The Origin check sheet has a row *Rule in force on* the date with "amended"
+or "as printed", the source (Proclamation 10053, 85 FR 39821, p. 39827, and Annex VI) and the date it took effect
+(USTR, 89 FR 54950); the Sources sheet quotes both ways and every step above with its page.
+
+**In the brief.** A slide *Rule of 54.08 in force on* the date puts the way as printed and as amended side by side with
+each one's source, its dates and which applied; the title slide says the same in one line, and the notes quote every
+document.
+
+**Held to the stored documents by dbt.** The amended way is the seed `fta_rule_amendments` (one row: its rule number,
+way and range in `fta_origin_rules`, the printed and amended words, the codes read from the new words, the effective
+date) and the quotes behind it are the seed `fta_rule_amendment_quotes` (nine rows, each with its document number,
+citation and page). The dbt test `fta_rule_amendments_quote_their_sources` finds every quote on its stored page, checks
+that each step has its quote, that the amended words are those Annex VI and General Note 33 print, that the date in
+the seed is the date USTR's notice writes ("August 1, 2024"), that the printed way is a row of `fta_origin_rules` with
+the same number, way, range and words, and that USTR's annex as stored still prints the old words (if USTR ever
+re-issues it, the test says the seed is out of date). The triacetate request ITA lists is still pending, so nothing
+about it is stored.
 
 ### Cars and light trucks: the automotive Appendix (USMCA)
 

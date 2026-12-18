@@ -34,6 +34,10 @@ COPY warehouse/seeds/fta_origin_rules.csv warehouse/seeds/fta_origin_rules.csv
 # KORUS Appendix 4-B-1's lists and the provisions quoted for short supply and sets (Article 4.2.8).
 COPY warehouse/seeds/korus_short_supply.csv warehouse/seeds/korus_short_supply.csv
 COPY warehouse/seeds/korus_textile_provisions.csv warehouse/seeds/korus_textile_provisions.csv
+# The KORUS rule changes USTR's annex does not print yet and the quotes behind them: the origin page applies the rule in
+# force on the date of entry.
+COPY warehouse/seeds/fta_rule_amendments.csv warehouse/seeds/fta_rule_amendments.csv
+COPY warehouse/seeds/fta_rule_amendment_quotes.csv warehouse/seeds/fta_rule_amendment_quotes.csv
 # The WCO's correlation tables between HS editions (a dbt seed): the country page walks a WTO Schedule's codes from its
 # edition to HS2022 with them (tariffatlas/bound_conversion.py).
 COPY warehouse/seeds/hs_correlations.csv warehouse/seeds/hs_correlations.csv

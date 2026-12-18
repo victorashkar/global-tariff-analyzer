@@ -29,9 +29,8 @@ its tests and its part of HOW_IT_WORKS.md.
   of its Article 2, the parts of Tables B to G, heavy trucks and the averaging periods.
 - KORUS and CAFTA-DR rules of origin, what is left: the 112 and 129 ways kept as text and the 8 of KORUS Annex 4-A
   (10-digit tariff items, "from: (a) ... or (b)"), the visible lining rules of chapters 61 and 62 and the Annex 4-A
-  rules of 42.02, 70.19 and 94.04; the KORUS rule changes agreed under Article 4.2.3 that USTR's annex does not print
-  yet (cuprammonium rayon yarn in woven fabrics of 54.08, effective August 1, 2024, by Proclamation 10053), read from
-  the proclamation; a bought-in fabric traced to its yarns (the supplier block takes yarns only), a fiber traced to
+  rules of 42.02, 70.19 and 94.04; the triacetate filament yarn rule change requested under KORUS Article 4.2.3
+  (pending on ITA's page), once proclaimed; a bought-in fabric traced to its yarns (the supplier block takes yarns only), a fiber traced to
   its own rule in turn, and supplier blocks for the goods of a set; the chapter and section notes of both annexes,
   and accumulation and cumulation with the other Parties' materials.
 
@@ -54,6 +53,15 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+KORUS rule changes under Article 4.2.3 read from Proclamation 10053, dated (18 December 2026): the proclamation and
+USTR's notice of its date stored page by page from the Federal Register API, with Annex VI of USITC Publication 5060,
+the page of HTSUS General Note 33 printing the rule today and KORUS Article 4.2.3 to 4.2.5; the amended way of 54.08
+(cuprammonium rayon yarn of 5403.39, effective August 1, 2024) is the seed `fta_rule_amendments` with nine quotes in
+`fta_rule_amendment_quotes`, and the dbt test `fta_rule_amendments_quote_their_sources` finds each on its page and
+holds the printed way to `fta_origin_rules`. The origin page applies the printed way to a good entered before the date
+and the amended way from it, and says which with every source quoted: a dyed cupro fabric woven in Korea from
+Japanese cupro yarn fails on 31 July 2024 (100.00% of its weight over 7%) and meets on 1 August 2024. The workbook's
+Origin check and Sources sheets and the brief's *Rule in force* slide name the source and date.
 A bought-in yarn traced to its supplier's fiber (18 December 2026): a supplier block on the origin page gives each
 bought-in yarn's code, where it was spun and its fibers with where each was formed; the yarn's own rule, read from
 the stored rules by SQL (cotton yarn: KORUS rule 672, CAFTA-DR rule 401, 52.01-52.07, fiber forward), is applied to

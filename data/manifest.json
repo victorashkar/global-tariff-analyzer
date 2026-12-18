@@ -924,6 +924,26 @@
   "truncated": 0,
   "url": "https://www.federalregister.gov/api/v1/documents.json"
  },
+ "fta_amendments": {
+  "files": [
+   "data/fta_origin/amendments.jsonl",
+   "warehouse/seeds/fta_rule_amendments.csv",
+   "warehouse/seeds/fta_rule_amendment_quotes.csv"
+  ],
+  "licence": "US government work",
+  "pages": 14,
+  "records": 1,
+  "retrieved": "2026-12-18",
+  "source": "Proclamation 10053 (85 FR 39821) and USTR's notice 2024-14094 (89 FR 54950), Federal Register API; USITC Publication 5060, Annex VI; HTSUS General Note 33; KORUS Article 4.2",
+  "url": "https://www.federalregister.gov/api/v1/documents/2020-14448.json?fields[]=document_number&fields[]=title&fields[]=type&fields[]=citation&fields[]=proclamation_number&fields[]=publication_date&fields[]=signing_date&fields[]=start_page&fields[]=end_page&fields[]=html_url&fields[]=raw_text_url",
+  "urls": [
+   "https://www.federalregister.gov/api/v1/documents/2020-14448.json?fields[]=document_number&fields[]=title&fields[]=type&fields[]=citation&fields[]=proclamation_number&fields[]=publication_date&fields[]=signing_date&fields[]=start_page&fields[]=end_page&fields[]=html_url&fields[]=raw_text_url",
+   "https://www.federalregister.gov/api/v1/documents/2024-14094.json?fields[]=document_number&fields[]=title&fields[]=type&fields[]=citation&fields[]=proclamation_number&fields[]=publication_date&fields[]=signing_date&fields[]=start_page&fields[]=end_page&fields[]=html_url&fields[]=raw_text_url",
+   "https://www.usitc.gov/publications/tariff_affairs/pub5060.pdf",
+   "https://hts.usitc.gov/reststop/file?release=currentRelease&filename=General%20Notes",
+   "https://ustr.gov/sites/default/files/KORUS-CH4-TEXTILES_AND-APPAREL%20-%20seperate.pdf"
+  ]
+ },
  "fta_origin": {
   "files": [
    "data/fta_origin/texts.jsonl",

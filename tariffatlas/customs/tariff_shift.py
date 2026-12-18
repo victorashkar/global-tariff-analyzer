@@ -66,7 +66,7 @@ from dataclasses import dataclass, field, replace
 
 from ..sources import fta_rules, usmca
 from ..tariff_book import digits
-from . import korus_textiles
+from . import korus_textiles, rule_amendments
 from .regional_value import qualify
 
 DE_MINIMIS = 10.0               # percent, Article 4.12.1 and 4.12.3
@@ -174,8 +174,10 @@ class AlternativeResult:
 
 @dataclass
 class RuleResult:
-    rule: object                # tariff_book.OriginRule
+    rule: object                # tariff_book.OriginRule, with any way an amendment changed by the date of entry
     results: list               # [AlternativeResult]
+    amendments: list = field(default_factory=list)  # [rule_amendments.Choice]: which of the printed and the amended
+                                                    # way applied, for each way an amendment changed
 
     @property
     def verdict(self):
@@ -367,10 +369,17 @@ def check_material(alternative, rule, good, material, item_lines=None, good_item
     """MaterialCheck of one material against one alternative's shift and exceptions. item_lines: item ->
     frozenset of its US lines (Section C); good_item: the PartyItem the good is classified in, if any."""
     m = material.code
+    described = rule_amendments.described_match(alternative, m, material.name, matches)
+    if described:               # an amended way's "cuprammonium rayon yarn of subheading 5403.39": by name and code
+        return MaterialCheck(material, True, "the amended rule lets a material come from %s, and its name says %s" % (
+            printed_range(described[0], described[1]) if described[0] != described[1] else dotted(described[0]),
+            described[2]))
     for low, high in alternative.except_from:
         if matches(m, low, high, item_lines):
-            return MaterialCheck(material, False, "the rule excepts %s%s" % (printed_range(low, high),
-                                                                             _item_note(m, low, item_lines)))
+            other = [w for lo, hi, w in getattr(alternative, "described_from", ()) if matches(m, lo, hi)]
+            return MaterialCheck(material, False, "the rule excepts %s%s%s" % (
+                printed_range(low, high), _item_note(m, low, item_lines),
+                " (any good of it but one whose name says %s)" % other[0] if other else ""))
     for low, high in alternative.also_from:
         if matches(m, low, high, item_lines):
             return MaterialCheck(material, True, "the rule lets a material come from %s%s" % (
@@ -724,7 +733,8 @@ def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weig
     as originating under Article 4.11 (left out of materials and of the costs' VNM already); weight: kg of the good, or
     of the component that determines its classification, for de minimis by weight of a textile good (Article 6.1);
     ticked: the user confirms that the materials marked short supply match an entry of KORUS Appendix 4-B-1 by
-    description and HS code; entered: the date of entry (None: today), for Annex 4-B's end (korus_textiles).
+    description and HS code; entered: the date of entry (None: today), for Annex 4-B's end (korus_textiles) and for
+    the KORUS and CAFTA-DR rules an amendment changed from a date (rule_amendments.in_force).
 
     When Section C lists the good's US line under a Party-specific tariff item that has a rule, that rule is
     applied instead of the subheading's (Annex 4-B, Section A(c)). So it is when the line Section C lists was
@@ -738,10 +748,13 @@ def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weig
              for m in materials if m.short_supply]
     by_material = {id(f.material): f for f in found}
     if agreement != "USMCA":
-        rules = book.origin_rules(good, agreement)
+        # The rule in force on the date of entry: a way an amendment changed is the printed way before its date and
+        # the amended way on or after it (rule_amendments; USTR's annex prints only the old words).
+        rules, chosen = rule_amendments.in_force(getattr(book, "rule_amendments", []),
+                                                 book.origin_rules(good, agreement), agreement, entered)
         results = [RuleResult(rule, [assess_alternative(book, rule, a, good, materials, unlisted, costs, no_items(), None,
                                                         weight, agreement, assembled, by_material)
-                                     for a in rule.alternatives]) for rule in rules]
+                                     for a in rule.alternatives], chosen.get(id(rule), [])) for rule in rules]
         return Assessment(good, results, [], materials, unlisted, weight=weight, agreement=agreement,
                           assembled=assembled, short_supply=found)
     item_rows = book.origin_item_rules(good)

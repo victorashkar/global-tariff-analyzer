@@ -193,7 +193,13 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   word. A cotton yarn spun in Korea from US cotton is originating and the T-shirt knit from it meets the rule of
   61.09; from Indian cotton it is not, and the shirt fails (95.00% of the body); stripes of such yarn at 8.00% of the
   body fail KORUS's 7% and pass CAFTA-DR's 10%. The workbook gains a Suppliers sheet of formulas the Origin check
-  counts each yarn from, and the brief a *Bought-in yarns* slide.
+  counts each yarn from, and the brief a *Bought-in yarns* slide. The date of entry picks the rule in force: KORUS's
+  rule of 54.08, which USTR's Annex 4-A still prints without cuprammonium rayon yarn, was changed by Proclamation 10053
+  (Annex VI of USITC Publication 5060) from August 1, 2024 (USTR's notice, 89 FR 54950). A dyed cupro fabric woven in
+  Korea from Japanese cupro yarn entered on 31 July 2024 fails the printed rule (100.00% of its weight over 7%) and
+  entered on 1 August 2024 meets the amended one; the page shows which rule applied with each document quoted and its
+  page, the workbook names the source and date on the Origin check and Sources sheets, and the brief has a *Rule in
+  force* slide.
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
   its own US duty at once (Taiwan included, from its imports by code), each reaching the covered share of its goods
   where its trade by code is stored. Taiwan starts from the ordinary rate of its own goods (below).
@@ -263,6 +269,7 @@ take theirs from the same tokens, so a figure reads the same way on both backgro
 | Change records of the schedule (lines deleted, added and redesignated, with date and source; 4 editions, 13,161 entries) and the 33 Section C lines followed through them | USITC Harmonized Tariff Schedule | `data/hts/change_records/`, `warehouse/seeds/section_c_concordance.csv` |
 | Exemption lists of US notes 50 and 52 (10,877 entries) | USITC HTS, chapter 99 PDF | `data/hts/notes_50_52.txt` |
 | KORUS product-specific rules of origin (Annex 6-A Part II, 665 rules; Annex 4-A Section XI, 97 rules of chapters 50 to 63), Article 4.2.7 (textile de minimis), Article 6.6 and Annex 6-B (de minimis); CAFTA-DR Annex 4.1 Part II (1,017 rules), Article 4.6, Annex 4.6 and Article 3.25.7-8 | USTR, KORUS and CAFTA-DR text PDFs | `data/fta_origin/texts.jsonl`, `warehouse/seeds/fta_origin_rules.csv` |
+| KORUS rule changes USTR's annex does not print yet (heading 54.08, from August 1, 2024): Proclamation 10053 and USTR's notice of its date page by page, Annex VI of USITC Publication 5060, the page of HTSUS General Note 33 printing the rule today, KORUS Article 4.2.3 to 4.2.5 | Federal Register API, USITC, USTR | `data/fta_origin/amendments.jsonl`, `warehouse/seeds/fta_rule_amendments.csv`, `warehouse/seeds/fta_rule_amendment_quotes.csv` |
 | USMCA product-specific rules of origin (Annex 4-B, 1,037 rules), the exceptions to de minimis (Annex 4-A), the table of Party-specific tariff items (Annex 4-B Section C, 140 items) and Articles 4.11 and 4.12 | USTR, USMCA Chapter 4 PDF | `data/usmca/chapter4_annexes.txt`, `data/usmca/annex_4b_section_c.txt`, `data/usmca/articles_4_11_4_12.txt` |
 | The US lines of the three Party-specific items Section C leaves out (three passages of General Note 11) | USITC, HTSUS General Notes PDF | `data/usmca/general_note_11_items.txt`, `warehouse/seeds/section_c_supplement.csv` |
 | De minimis by weight for textile and apparel goods (Article 6.1, paragraphs 1 to 3) | USTR, USMCA Chapter 6 PDF | `data/usmca/chapter6_article_6_1.txt` |
@@ -332,6 +339,7 @@ Download everything again (the WITS part takes a while because requests are spac
 .venv/bin/python scripts/refresh.py usmca          # USMCA Annexes 4-A and 4-B, from the Chapter 4 PDF (needs pypdf)
 .venv/bin/python scripts/refresh.py usmca_texts    # General Note 11's lines for three USMCA items, and Chapter 6's Article 6.1
 .venv/bin/python scripts/refresh.py fta_origin     # KORUS Annex 6-A and 4-A and CAFTA-DR Annex 4.1 rules of origin, and their de minimis articles (needs pypdf)
+.venv/bin/python scripts/refresh.py fta_amendments # KORUS rule changes: Proclamation 10053, USTR's notice of its date, Annex VI of USITC Pub. 5060 (needs pypdf)
 .venv/bin/python scripts/refresh.py history        # only record the stored data in data/history (dbt) and write the Tableau extract
 .venv/bin/python scripts/refresh.py tableau        # the same step
 ```
@@ -531,7 +539,15 @@ Python test counts the Appendix's entries against the stored text. The yarn rule
 traces use are the seed `yarn_supplier_traces` (six rows, written by `scripts/yarn_traces.py` from the app's own
 finding: rule 672 of KORUS and rule 401 of CAFTA-DR); the dbt test `yarn_supplier_traces_hold_to_stored_rules` finds
 each in `fta_origin_rules` with the same number, way, range and words, and checks that it holds the yarn's code, that
-no narrower stored rule does and that it is a yarn rule (chapters 50 to 55) read into a test. On Snowflake the file loads through the same `snowflake_stage` macro (a JSON
+no narrower stored rule does and that it is a yarn rule (chapters 50 to 55) read into a test. `scripts/refresh.py
+fta_amendments` stores the documents that changed KORUS's rule of 54.08 after USTR printed Annex 4-A (Proclamation
+10053 and USTR's notice 2024-14094 from the Federal Register API, one record per printed page; the page of USITC
+Publication 5060 that prints Annex VI; the page of HTSUS General Note 33 printing the rule today; KORUS Article 4.2.3
+to 4.2.5) in `data/fta_origin/amendments.jsonl` (14 pages), read by the staging model `stg_fta_amendment_texts`, and
+writes the seeds `fta_rule_amendments` (one amended way, effective 2024-08-01) and `fta_rule_amendment_quotes` (nine
+quotes with document number, citation and page). The dbt test `fta_rule_amendments_quote_their_sources` finds every
+quote on its stored page, checks the effective date against USTR's words, holds the printed way to its row of
+`fta_origin_rules` and fails if USTR's stored annex stops printing the old words. On Snowflake the file loads through the same `snowflake_stage` macro (a JSON
 file format); that SQL was only compiled, never run against Snowflake. The app reads the seed CSV, not the warehouse.
 
 `tests/test_census.py` reads the real lines of three codes, stored in
@@ -1908,8 +1924,9 @@ images in `docs/screenshots`, each in the light and the dark theme (pass `--chro
   only (the 10-digit tariff items of 54.07 and 63.03, and the "from: (a) ... or (b)" rules of 6107.21, 6108.21 and
   6108.31 among them); its visible lining rules and its rules for 42.02, 70.19 and 94.04 are not applied. Section
   XI's Rules 1 to 3 are applied against Appendix 4-B-1 as USTR prints it (no items); a replacement list a Party
-  posted elsewhere, the rule changes made by consultation under Article 4.2.3 (cuprammonium rayon yarn, from August 1,
-  2024) and Annex 4-B's yearly cap of 100 million square meter equivalents are not read. A set's good given without
+  posted elsewhere, the triacetate filament yarn rule change still pending under Article 4.2.3 (the cuprammonium
+  rayon yarn change of 54.08, from August 1, 2024, is applied by date of entry; a 5403.39 yarn counts as cupro only
+  when its name says cuprammonium) and Annex 4-B's yearly cap of 100 million square meter equivalents are not read. A set's good given without
   its materials keeps the origin typed for it. A bought-in yarn is traced one step only: a fiber formed in a Party
   is taken as originating, without its own rule; the supplier block is for yarns (not fabrics), is not read for the
   goods of a set, and is not applied under USMCA; KORUS's rule for the yarns of 55.08 to 55.11 is kept as text, so

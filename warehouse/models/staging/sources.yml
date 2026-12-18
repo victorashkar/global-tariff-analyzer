@@ -221,6 +221,17 @@ sources:
         meta:
           external_location: >-
             read_json('{{ var('data_dir') }}/fta_origin/texts.jsonl', format = 'newline_delimited')
+      - name: fta_amendment_texts
+        description: >
+          data/fta_origin/amendments.jsonl, the documents that changed a KORUS rule of origin after USTR printed its
+          annex, one line per printed page (scripts/refresh.py fta_amendments, tariffatlas/sources/fta_amendments.py):
+          the source ('proclamation_10053' and 'ustr_notice_2024_14094', read from the Federal Register API and cut
+          at each page mark, 'usitc_publication_5060' the page printing Annex VI, 'hts_general_note_33' the page of
+          the General Notes printing chapter 54 for Korea, 'korus_article_4_2' paragraphs 3 to 5 of Article 4.2),
+          its title, document number, citation, page, address and text, one printed line a line.
+        meta:
+          external_location: >-
+            read_json('{{ var('data_dir') }}/fta_origin/amendments.jsonl', format = 'newline_delimited')
       - name: wto_notices
         description: >
           data/wto/notices.csv, the WTO notices of proposed suspension of concessions against US goods since 2025

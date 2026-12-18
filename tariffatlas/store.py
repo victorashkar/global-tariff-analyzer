@@ -11,9 +11,10 @@ from .countries import EU_MEMBERS, NOTES
 from .bound_conversion import BoundConversion
 from .line_bindings import LineBindings
 from .measures import PartnerMeasures
-from .paths import (AUTOMOTIVE_CORE_PARTS, AUTOMOTIVE_THRESHOLDS, DATA, FTA_ORIGIN_RULES, KORUS_SHORT_SUPPLY,
-                    KORUS_TEXTILE_PROVISIONS, SECTION_C_CONCORDANCE,
+from .paths import (AUTOMOTIVE_CORE_PARTS, AUTOMOTIVE_THRESHOLDS, DATA, FTA_ORIGIN_RULES, FTA_RULE_AMENDMENT_QUOTES,
+                    FTA_RULE_AMENDMENTS, KORUS_SHORT_SUPPLY, KORUS_TEXTILE_PROVISIONS, SECTION_C_CONCORDANCE,
                     SECTION_C_SUPPLEMENT, STACKING_RULES)
+from .customs import rule_amendments
 from .sources import adcvd, census, comtrade, deposit_rates, fedreg, fta_rules, notes, usmca, wits
 
 US = "USA"
@@ -128,6 +129,10 @@ class Store:
         self.book.korus_short_supply = _csv(KORUS_SHORT_SUPPLY) if KORUS_SHORT_SUPPLY.exists() else []
         self.book.korus_provisions = ({r["key"]: r for r in _csv(KORUS_TEXTILE_PROVISIONS)}
                                       if KORUS_TEXTILE_PROVISIONS.exists() else {})
+        # The KORUS rule changes USTR's annex does not print yet, each applied from its date of entry
+        # (customs/rule_amendments.py); only with the rules they change.
+        self.book.rule_amendments = (rule_amendments.read(FTA_RULE_AMENDMENTS, FTA_RULE_AMENDMENT_QUOTES)
+                                     if self.fta_texts else [])
         articles = data / "usmca" / "articles_4_11_4_12.txt"
         self.usmca_articles = articles.read_text(encoding="utf-8") if articles.exists() else ""
         chapter6 = data / "usmca" / "chapter6_article_6_1.txt"

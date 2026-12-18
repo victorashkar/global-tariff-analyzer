@@ -55,6 +55,11 @@
                                            KORUS Annex 4-B, Appendix 4-B-1 and Article 4.2.8 (short supply, sets),
                                            and the dbt seeds fta_origin_rules, korus_short_supply and
                                            korus_textile_provisions read from them
+    python scripts/refresh.py fta_amendments  the KORUS rule changes USTR's annex does not print yet: Proclamation
+                                           10053 and USTR's notice of its date (Federal Register API, page by
+                                           page), Annex VI of USITC Publication 5060, the page of HTSUS General
+                                           Note 33 printing the rule today and KORUS Article 4.2.3 to 4.2.5, and
+                                           the dbt seeds fta_rule_amendments and fta_rule_amendment_quotes
     python scripts/refresh.py hts_changes  the four USITC change records of the schedule (2005 Supplement 1, 2007,
                                            2017 and 2022) the concordance of USMCA Section C's renumbered US lines
                                            cites, as text (data/hts/change_records/)
@@ -119,7 +124,7 @@ from tariffatlas import bound_refresh, countries, market_refresh, trade_refresh,
 from tariffatlas.customs import rates                                   # noqa: E402
 from tariffatlas.paths import CACHE, DATA, ROOT                          # noqa: E402
 from tariffatlas.tariff_book import company_key                           # noqa: E402
-from tariffatlas.sources import (adcvd, census, census_exports, comtrade, cts, deposit_rates, fedreg, fta_rules, french, hts, hts_changes,  # noqa: E402
+from tariffatlas.sources import (adcvd, census, census_exports, comtrade, cts, deposit_rates, fedreg, fta_amendments, fta_rules, french, hts, hts_changes,  # noqa: E402
                                  eurostat, hs_correlation, http, imf, list_notes, notes, usmca, wits, worldbank, wto)
 from tariffatlas.store import US                                         # noqa: E402
 
@@ -1096,6 +1101,34 @@ def refresh_history():
     print("  tableau: %s, %s" % (tableau_extract.EXTRACT.relative_to(ROOT),
                                  ", ".join("%s %d rows" % kv for kv in counts.items())))
 
+def refresh_fta_amendments():
+    """The KORUS rule changes made after USTR printed Annex 4-A (sources/fta_amendments.py): the documents that made
+    them, one record per printed page, in data/fta_origin/amendments.jsonl, and the seeds of the amended ways and of
+    the quotes behind them. Refuses to write when a quote of the seed is not on its stored page."""
+    records = fta_amendments.fetch_records()
+    pages = {(r["source"], r["page"]): fta_amendments.flat(r["text"]) for r in records}
+    missing = [q for q in fta_amendments.quote_rows() if q["quote"] not in pages.get((q["source"], q["page"]), "")]
+    if missing:
+        raise SystemExit("not found on their stored pages: %s" % ", ".join(q["role"] for q in missing))
+    folder = DATA / "fta_origin"
+    (folder / "amendments.jsonl").write_text(
+        "".join(json.dumps({k: r[k] for k in fta_amendments.RECORD_FIELDS}, ensure_ascii=False) + "\n" for r in records),
+        encoding="utf-8")
+    write_csv(ROOT / "warehouse" / "seeds" / "fta_rule_amendments.csv", fta_amendments.amendment_rows(),
+              fta_amendments.AMENDMENT_FIELDS)
+    write_csv(ROOT / "warehouse" / "seeds" / "fta_rule_amendment_quotes.csv", fta_amendments.quote_rows(),
+              fta_amendments.QUOTE_FIELDS)
+    record("fta_amendments", source="Proclamation 10053 (85 FR 39821) and USTR's notice 2024-14094 (89 FR 54950), "
+                                    "Federal Register API; USITC Publication 5060, Annex VI; HTSUS General Note 33; "
+                                    "KORUS Article 4.2",
+           url=fta_amendments.document_url("2020-14448"),
+           urls=[fta_amendments.document_url(n) for _, n in fta_amendments.DOCUMENTS]
+           + [fta_amendments.PUBLICATION_5060, fta_amendments.GENERAL_NOTES, fta_amendments.KORUS_CHAPTER_4],
+           files=["data/fta_origin/amendments.jsonl", "warehouse/seeds/fta_rule_amendments.csv",
+                  "warehouse/seeds/fta_rule_amendment_quotes.csv"],
+           records=len(fta_amendments.AMENDMENTS), pages=len(records), licence="US government work")
+
+
 def refresh_hts_changes():
     """The USITC change records the Section C concordance cites (hts_changes.RECORDS), each stored whole as the text
     pypdf reads from its PDF. A record whose text has no entry of a line of chapters 1 to 97 is refused."""
@@ -1267,7 +1300,7 @@ STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_
          "census_totals": refresh_census_totals,
          "census_charges": refresh_census_charges, "trade_notes": refresh_trade_notes, "adcvd": refresh_adcvd,
          "rates": refresh_deposit_rates, "usmca": refresh_usmca, "usmca_texts": refresh_usmca_texts,
-         "usmca_appendix": refresh_usmca_appendix, "fta_origin": refresh_fta_origin, "hts_changes": refresh_hts_changes,
+         "usmca_appendix": refresh_usmca_appendix, "fta_origin": refresh_fta_origin, "fta_amendments": refresh_fta_amendments, "hts_changes": refresh_hts_changes,
          "wto_notifications": refresh_wto_notifications, "eurostat_cn8": refresh_eurostat_cn8,
          "census_exports_sb8": refresh_census_exports_sb8,
          "bound_lines": refresh_bound_lines, "hs_correlation": refresh_hs_correlation,

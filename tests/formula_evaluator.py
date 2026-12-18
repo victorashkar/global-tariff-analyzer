@@ -4,8 +4,9 @@ without Excel or LibreOffice.
 It reads cells, ranges (A1:B9, whole columns A:A, on another sheet as 'Chapter 99'!A:A), defined names (of a cell
 or of a range),
 numbers, text, the operators + - * / & = <> < > <= >= and unary minus, and the functions SUM, SUMIF, COUNTIF
-(an exact criterion), MIN, MAX, ROUND, INT, IF, AND, OR, NOT, ISNUMBER, LEFT, LEN, and INDEX with an exact MATCH. ROUND rounds halves away from zero,
-as Excel does. Anything else raises, so a formula the evaluator does not know cannot pass by accident.
+(an exact criterion), MIN, MAX, ROUND, INT, IF, AND, OR, NOT, ISNUMBER, LEFT, LEN, SEARCH, and INDEX with an exact MATCH. ROUND rounds halves away from zero,
+as Excel does. SEARCH finds text without regard to case, as Excel's does, and gives Excel's #VALUE! when it finds
+none, which only ISNUMBER may take (it is FALSE); any other use of it raises. Anything else raises, so a formula the evaluator does not know cannot pass by accident.
 """
 import math
 import re
@@ -55,7 +56,16 @@ def number(value):
         return 1.0 if value else 0.0
     if isinstance(value, (int, float)):
         return float(value)
+    if isinstance(value, NotFound):
+        raise FormulaError("#VALUE! from SEARCH used as a number")
     raise FormulaError("text %r used as a number" % value)
+
+
+class NotFound:
+    """Excel's #VALUE! from a SEARCH that finds nothing."""
+
+    def __repr__(self):
+        return "#VALUE!"
 
 
 class Range:
@@ -273,6 +283,9 @@ class Evaluator:
                              and compare("=", text(self.value(*cell)), text(criterion))))
         if name == "LEFT":
             return text(scalar(args[0]))[:int(number(scalar(args[1]))) if len(args) > 1 else 1]
+        if name == "SEARCH":
+            at = text(scalar(args[1])).lower().find(text(scalar(args[0])).lower())
+            return float(at + 1) if at >= 0 else NotFound()
         if name == "LEN":
             return float(len(text(scalar(args[0]))))
         if name == "MATCH":

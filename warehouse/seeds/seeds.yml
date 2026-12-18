@@ -385,3 +385,52 @@ seeds:
         data_tests: [unique, not_null]
       - name: quote
         data_tests: [not_null]
+  - name: fta_rule_amendments
+    description: >
+      The ways of a KORUS rule of origin changed after USTR printed Annex 4-A, one row per amended way
+      (tariffatlas/sources/fta_amendments.py, AMENDMENTS, written by scripts/refresh.py fta_amendments): the rule
+      number, way and printed range of its row of fta_origin_rules, the way as USTR prints it (printed_way_text) and
+      as amended (amended_way_text, the words of Annex VI of USITC Publication 5060), the amended way read into the
+      columns of fta_origin_rules (shift, except_from, also_from), the codes a material may come from only when it is
+      the good described (described_from, described_as, matched by described_word in the material's name), and the
+      date of entry from which the amended way applies (effective_on). The origin page applies the printed way to a
+      good entered before that date and the amended way on or after it. The test
+      fta_rule_amendments_quote_their_sources holds each row to its row of fta_origin_rules and to its quotes.
+    config:
+      column_types: {amendment: varchar, agreement: varchar, passage: varchar, rule: integer, way: integer,
+                     first: varchar, last: varchar, printed_way_text: varchar, amended_way_text: varchar,
+                     shift: varchar, except_from: varchar, also_from: varchar, described_from: varchar,
+                     described_as: varchar, described_word: varchar, effective_on: date, applies_to_entries: varchar}
+    data_tests:
+      - unique_together: {arguments: {columns: [agreement, rule, way]}}
+    columns:
+      - name: amendment
+        data_tests: [unique, not_null]
+      - name: effective_on
+        data_tests: [not_null]
+      - name: agreement
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['KORUS']
+  - name: fta_rule_amendment_quotes
+    description: >
+      The quotes behind each amendment of fta_rule_amendments, each with the stored source, document number,
+      citation and page it is printed on (tariffatlas/sources/fta_amendments.py, QUOTES): KORUS Article 4.2.3 and
+      4.2.5 (the Parties may revise a textile rule, and the revision supersedes the old one), paragraphs 28, (19) and
+      (20) of Proclamation 10053 (the agreement, the change to General Note 33 and its date), the new rule and the
+      date it takes effect in Annex VI of USITC Publication 5060, USTR's notice that the change takes effect August
+      1, 2024, and the rule as HTSUS General Note 33(o) prints it today. The test
+      fta_rule_amendments_quote_their_sources finds every quote on its stored page.
+    config:
+      column_types: {amendment: varchar, role: varchar, source: varchar, document_number: varchar, citation: varchar,
+                     page: varchar, quote: varchar}
+    data_tests:
+      - unique_together: {arguments: {columns: [amendment, role]}}
+    columns:
+      - name: role
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['agreement', 'supersedes', 'agreed', 'proclaimed', 'proclaimed_date', 'rule_text',
+                         'effective_when', 'effective_date', 'schedule_today']

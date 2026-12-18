@@ -331,6 +331,24 @@ models:
                 values: ['KORUS', 'CAFTA-DR']
       - name: passage_text
         data_tests: [not_null]
+  - name: stg_fta_amendment_texts
+    description: >
+      The stored pages of the documents that amended a KORUS rule of origin (Proclamation 10053, USTR's notice of its
+      date, Annex VI of USITC Publication 5060, the page of HTSUS General Note 33 printing the rule today and KORUS
+      Article 4.2.3 to 4.2.5), one row per page with its words on one line (flat_text). The test
+      fta_rule_amendments_quote_their_sources finds every quote of the seed fta_rule_amendment_quotes on its page.
+    data_tests:
+      - unique_together: {arguments: {columns: [source, page]}}
+    columns:
+      - name: source
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['proclamation_10053', 'ustr_notice_2024_14094', 'usitc_publication_5060',
+                         'hts_general_note_33', 'korus_article_4_2']
+      - name: page_text
+        data_tests: [not_null]
   - name: stg_automotive_requirements
     description: >
       The thresholds of the Appendix to USMCA Annex 4-B for a passenger vehicle and for a light truck, one row per
