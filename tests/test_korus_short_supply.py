@@ -190,8 +190,8 @@ def test_the_set_test_at_its_edges(store):
 
 def test_sets_under_another_agreement_are_not_tested(store):
     from tariffatlas.web.origin_pages import KOREA_SET_EXAMPLE
-    result = page(store, KOREA_SET_EXAMPLE, agreement="CAFTA-DR")
-    assert result["set"] is None and result["set_note"].startswith("Only KORUS's article on sets")
+    result = page(store, KOREA_SET_EXAMPLE, agreement="USMCA")
+    assert result["set"] is None and result["set_note"].startswith("Only KORUS's and CAFTA-DR's articles on sets")
 
 
 def test_each_quote_on_the_four_pages_is_in_the_stored_text(browser, texts):
@@ -266,7 +266,7 @@ def test_the_workbook_sets_sheet_gives_the_page_s_verdicts(store):
         assert (calc.name("Set_all_originating"), calc.name("Set_verdict")) == (0, verdict)
     # A reviewer who marks the gloves originating sees the set originate whatever their value.
     calc = Evaluator(workbook(store, KOREA_SET_OVER_EXAMPLE))
-    calc.set("Sets", "D6", 1)
+    calc.set("Sets", "F6", 1)                   # the typed origin of the gloves
     assert (calc.name("Set_all_originating"), calc.name("Set_verdict")) == (1, "originates")
 
 
@@ -326,6 +326,6 @@ def test_the_brief_has_a_sets_slide_with_the_same_verdicts(browser, texts):
         (found,) = [s for s in deck if s[0].startswith("Goods put up in a set")]
         title, (table,), text, notes = found
         assert title == "Goods put up in a set, Article 4.2.8: the set %s" % verdict
-        assert table[2][1:3] == [value, "non-originating"] and table[-1] == ["Non-originating goods", value, "", share]
-        assert "Article 4.2.8: “%s”" % fta_rules.TEXTILE_PROVISIONS[-1][3] in notes
+        assert table[2][1:3] == [value, "non-originating"] and table[-1] == ["Non-originating goods", value, "", "", share]
+        assert "Article 4.2.8: “%s”" % dict((p[0], p[3]) for p in fta_rules.TEXTILE_PROVISIONS)["article_4_2_8"] in notes
         assert "under Article 4.2.8: %s" % verdict in deck[0][2]

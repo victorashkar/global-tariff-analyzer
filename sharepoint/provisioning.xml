@@ -19,6 +19,8 @@
           <CHOICES>
             <CHOICE>Excel workbook</CHOICE>
             <CHOICE>PowerPoint brief</CHOICE>
+            <CHOICE>Origin workbook</CHOICE>
+            <CHOICE>Origin brief</CHOICE>
           </CHOICES>
         </Field>
         <Field ID="{a523a2b2-8c2b-4608-844a-fd75cca22cf1}" Name="ChangedSinceKept" StaticName="ChangedSinceKept" DisplayName="Changed since kept" Type="Choice" FillInChoice="FALSE" CustomFormatter="{&quot;$schema&quot;:&quot;https://developer.microsoft.com/json-schemas/sp/v2/column-formatting.schema.json&quot;,&quot;elmType&quot;:&quot;div&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;=if(@currentField == 'Changed', 'sp-field-severity--severeWarning', if(@currentField == 'Not changed', 'sp-field-severity--good', ''))&quot;,&quot;title&quot;:&quot;[$ChangeNote]&quot;},&quot;children&quot;:[{&quot;elmType&quot;:&quot;span&quot;,&quot;style&quot;:{&quot;display&quot;:&quot;inline-block&quot;,&quot;padding&quot;:&quot;0 4px&quot;},&quot;attributes&quot;:{&quot;iconName&quot;:&quot;=if(@currentField == 'Changed', 'Warning', if(@currentField == 'Not changed', 'CheckMark', ''))&quot;}},{&quot;elmType&quot;:&quot;span&quot;,&quot;txtContent&quot;:&quot;@currentField&quot;}]}" Group="Kept shipment versions" Description="Set by the review: Changed when today's stored schedule gives another total, records a change that can move this duty, or states another drawback rule or condition.">
@@ -32,6 +34,14 @@
         <Field ID="{e5045b7f-39a4-4809-bba9-3507fe57a4ad}" Name="DepositCompany" StaticName="DepositCompany" DisplayName="Exporter and producer" Type="Text" MaxLength="255" Group="Kept shipment versions" Description="The exporter and producer chosen for the AD/CVD deposits, as the worksheet names them (Exporter | Producer), each once; blank when none was chosen. Filter the kept versions by company here." />
         <Field ID="{cb386a5d-1d73-4733-8eb9-7e8876976ded}" Name="DrawbackRule" StaticName="DrawbackRule" DisplayName="Drawback rule" Type="Note" NumLines="3" RichText="FALSE" UnlimitedLengthInDocumentLibrary="TRUE" Group="Kept shipment versions" Description="The drawback rule and the conditions its proclamation sets on each chapter 99 heading of the kept version, with the document and paragraph, as data/programs.json stated them when it was published. The review flags the version Changed when they differ from today's." />
         <Field ID="{2edef4af-0a05-465c-8762-8e4a41209eb4}" Name="DepositRate" StaticName="DepositRate" DisplayName="Deposit rate" Type="Note" NumLines="3" RichText="FALSE" UnlimitedLengthInDocumentLibrary="TRUE" Group="Kept shipment versions" Description="Which stored rate each AD/CVD deposit was worked out on, one line per order: company rate, all-others rate or country-wide entity rate, with the company chosen. Set when the version is published; the review rewrites a line only where a deposit was worked out on the all-others rate and the order now gives that company a different rate of its own, quoting the notice." />
+        <Field ID="{f1db9568-dfcb-4d38-b483-7e4f2c3a09b9}" Name="SetOrigin" StaticName="SetOrigin" DisplayName="Set origin" Type="Choice" FillInChoice="FALSE" Group="Kept shipment versions" Description="For an origin check of goods put up in a set (KORUS Article 4.2.8, CAFTA-DR Article 3.25.9): whether every good's origin was traced through the rule of its own code, some goods' origins were typed, or every good's was typed. Blank for a shipment or a single good.">
+          <CHOICES>
+            <CHOICE>Every good traced</CHOICE>
+            <CHOICE>Some goods typed</CHOICE>
+            <CHOICE>Every good typed</CHOICE>
+          </CHOICES>
+        </Field>
+        <Field ID="{2c456d91-3467-4880-a4a3-7a5bac2ddba3}" Name="SetGoods" StaticName="SetGoods" DisplayName="Set goods" Type="Note" NumLines="4" RichText="FALSE" UnlimitedLengthInDocumentLibrary="TRUE" Group="Kept shipment versions" Description="For an origin check of a set: one line per good with its value, its origin and whether its own rule found it (traced) or it was typed, then the set's verdict." />
       </pnp:SiteFields>
       <pnp:Lists>
         <pnp:ListInstance Title="Kept shipment versions" Description="Excel workbooks and PowerPoint briefs of kept shipment versions, with the stored schedule each was worked out on." TemplateType="101" Url="KeptShipmentVersions" EnableVersioning="true" MaxVersionLimit="50" OnQuickLaunch="true" RemoveExistingContentTypes="false">
@@ -50,6 +60,7 @@
                 <FieldRef Name="DrawbackRule" />
                 <FieldRef Name="DepositRate" />
                 <FieldRef Name="Document" />
+                <FieldRef Name="SetOrigin" />
                 <FieldRef Name="ChangeNote" />
               </ViewFields>
               <Query><OrderBy><FieldRef Name="ScheduleDate" Ascending="FALSE" /></OrderBy></Query>
@@ -69,6 +80,7 @@
                 <FieldRef Name="DrawbackRule" />
                 <FieldRef Name="DepositRate" />
                 <FieldRef Name="Document" />
+                <FieldRef Name="SetOrigin" />
                 <FieldRef Name="ChangeNote" />
               </ViewFields>
               <Query><Where><Eq><FieldRef Name="ChangedSinceKept" /><Value Type="Choice">Changed</Value></Eq></Where><OrderBy><FieldRef Name="ScheduleDate" /></OrderBy></Query>
@@ -89,6 +101,8 @@
             <pnp:FieldRef ID="e5045b7f-39a4-4809-bba9-3507fe57a4ad" Name="DepositCompany" />
             <pnp:FieldRef ID="cb386a5d-1d73-4733-8eb9-7e8876976ded" Name="DrawbackRule" />
             <pnp:FieldRef ID="2edef4af-0a05-465c-8762-8e4a41209eb4" Name="DepositRate" />
+            <pnp:FieldRef ID="f1db9568-dfcb-4d38-b483-7e4f2c3a09b9" Name="SetOrigin" />
+            <pnp:FieldRef ID="2c456d91-3467-4880-a4a3-7a5bac2ddba3" Name="SetGoods" />
           </pnp:FieldRefs>
         </pnp:ListInstance>
       </pnp:Lists>

@@ -8,6 +8,12 @@ conditions (the 'Drawback rule' column) are no longer those in data/programs.jso
 which rate each AD/CVD deposit was worked out on; where that was the all-others (or country-wide) rate and the
 order now gives the chosen company a rate of its own that differs, the review writes the flag in that column.
 
+An origin check (the origin page's inputs, `OriginVersion`) can be kept in the same library: `Library.publish_origin`
+uploads its origin workbook and brief with the Document column 'Origin workbook' or 'Origin brief', and for goods put up
+in a set (KORUS Article 4.2.8, CAFTA-DR Article 3.25.9) the 'Set origin' column says whether every good's origin was
+traced through its own rule, some were typed or all were typed, and 'Set goods' gives each good's origin and how it
+was found, so a team can filter the sets whose origin rests on a typed origin. The review leaves origin files alone.
+
 Nothing here runs unless the four settings below are all set in the environment: the app signs in as an Entra ID
 app registration with a certificate (client credentials), never as a person, and no secret is ever written to a
 file by this code. With no settings the versions stay in the page's link, as before. This module has been run only
@@ -21,7 +27,7 @@ import re
 import time
 import uuid
 from dataclasses import dataclass, field
-from urllib.parse import quote, unquote, urlencode, urlsplit
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit
 
 from . import batch, deck, drawback, versions, workbook
 from .reading import ReadingError
@@ -40,6 +46,9 @@ CHUNK = 10 * 320 * 1024
 
 CHANGED, NOT_CHANGED = "Changed", "Not changed"
 DOCUMENTS = {"xlsx": "Excel workbook", "pptx": "PowerPoint brief"}
+ORIGIN_DOCUMENTS = {"xlsx": "Origin workbook", "pptx": "Origin brief"}
+SET_BASES = {"every good traced": "Every good traced", "some goods typed": "Some goods typed",
+             "every good typed": "Every good typed"}
 # (internal name, title, SharePoint field type): the library's columns, the same as sharepoint/provisioning.xml.
 COLUMNS = (
     ("EntryDate", "Entry date", "DateTime"),
@@ -55,9 +64,12 @@ COLUMNS = (
     ("DepositCompany", "Exporter and producer", "Text"),
     ("DrawbackRule", "Drawback rule", "Note"),
     ("DepositRate", "Deposit rate", "Note"),
+    ("SetOrigin", "Set origin", "Choice"),
+    ("SetGoods", "Set goods", "Note"),
 )
 TEXT_LIMIT = 255            # a SharePoint Text column holds at most 255 characters
-CHOICES = {"Document": tuple(DOCUMENTS.values()), "ChangedSinceKept": (NOT_CHANGED, CHANGED)}
+CHOICES = {"Document": tuple(DOCUMENTS.values()) + tuple(ORIGIN_DOCUMENTS.values()),
+           "ChangedSinceKept": (NOT_CHANGED, CHANGED), "SetOrigin": tuple(SET_BASES.values())}
 
 
 class SettingsError(ValueError):
@@ -205,6 +217,57 @@ class KeptVersion:
             return drawback.read_claim(MultiDict(parse_qsl(self.query)))
         except drawback.DrawbackError:
             return None
+
+
+@dataclass(frozen=True)
+class OriginVersion:
+    """The inputs of an origin check (the origin page's link query) and the date of the stored data it was worked
+    out on."""
+    query: str
+    kept_on: datetime.date
+
+    @property
+    def fields(self):
+        return dict(parse_qsl(self.query or "", keep_blank_values=True))
+
+    @property
+    def id(self):
+        pairs = sorted((k, v.strip()) for k, v in parse_qsl(self.query or "", keep_blank_values=True) if v.strip())
+        return hashlib.sha256(("origin|%s|%s" % (urlencode(pairs), self.kept_on)).encode("utf-8")).hexdigest()[:12]
+
+    def assess(self, store):
+        """web.origin_pages.assess of the kept inputs; ValueError carrying the page's message when they do not read."""
+        from ..web import origin_pages
+        result = origin_pages.assess(self.fields, store)
+        if result["problem"]:
+            raise ValueError(result["problem"])
+        return result
+
+
+def set_columns(kit):
+    """{'SetOrigin': ..., 'SetGoods': ...} of a set's result: whether each good's origin was traced through its own
+    rule, and one line per good with its origin and how it was found, then the set's verdict. Blank for no set."""
+    if kit is None:
+        return {"SetOrigin": None, "SetGoods": ""}
+    lines = ["%s, $%.2f: %s, %s (%s)" % (g.label, g.value, g.origin_words, g.basis, g.why) for g in kit.goods]
+    lines.append("%s: %s" % (kit.article, kit.lines[-1]))
+    return {"SetOrigin": SET_BASES[kit.basis], "SetGoods": "\n".join(lines)}
+
+
+def origin_column_values(version, result, entry_date, document):
+    """{internal name: value} written on one file of a kept origin check when it is published."""
+    shift = result["shift"]
+    code = shift.good if shift is not None else "".join(c for c in version.fields.get("hts", "") if c.isdigit())
+    values = {"EntryDate": entry_date.isoformat(), "HTSCode": code, "ScheduleDate": version.kept_on.isoformat(),
+              "KeptVersionId": version.id, "KeptLink": version.query, "Document": document,
+              "ChangedSinceKept": NOT_CHANGED, "ChangeNote": ""}
+    values.update(set_columns(result.get("set")))
+    return values
+
+
+def origin_file_names(version, result):
+    stem = "%s-origin-%s" % (result["code"], version.id)
+    return {"xlsx": stem + "-workbook.xlsx", "pptx": stem + "-brief.pptx"}
 
 
 def column_values(version, result, entry_date, document):
@@ -414,6 +477,21 @@ class Library:
             out.append((name, item))
         return out
 
+    def publish_origin(self, store, version, entry_date):
+        """[(name, driveItem)] of the origin workbook and brief of a kept origin check, each with the library's columns
+        set (for a set, whether its goods were traced). Raises ValueError when the inputs cannot be assessed."""
+        from . import origin_deck, origin_workbook
+        result = version.assess(store)
+        if result["shift"] is None and result["set"] is None:
+            raise ValueError("The origin workbook is for a good with its HTS code: enter the good's code.")
+        files = {"xlsx": origin_workbook.origin_workbook(store, result), "pptx": origin_deck.origin_deck(store, result)}
+        out = []
+        for kind, name in origin_file_names(version, result).items():
+            item = self.upload(name, files[kind])
+            self.set_columns(item["id"], origin_column_values(version, result, entry_date, ORIGIN_DOCUMENTS[kind]))
+            out.append((name, item))
+        return out
+
     def items(self):
         """Every file of the library with its columns, page after page."""
         select = ",".join(name for name, _, _ in COLUMNS) + ",FileLeafRef"
@@ -433,8 +511,8 @@ class Library:
         for item in self.items():
             values = item.get("fields", {})
             version_id = values.get("KeptVersionId")
-            if not version_id:
-                continue                # a file put in the library by hand, not by publish
+            if not version_id or values.get("Document") in ORIGIN_DOCUMENTS.values():
+                continue                # a file put in the library by hand, or an origin check: no duty to review
             if version_id not in found:
                 kept_on = datetime.date.fromisoformat(values["ScheduleDate"][:10])
                 review = found[version_id] = Review(version_id, values.get("Origin", ""), values.get("HTSCode", ""),

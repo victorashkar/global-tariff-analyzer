@@ -28,14 +28,29 @@ the page quotes the cap when a material does count.
 Sets. Article 4.2.8: textile or apparel goods classifiable under General Rule of Interpretation 3 as goods put up in sets
 for retail sale "shall not be regarded as originating goods unless each of the goods in the set is an originating good
 or the total value of the non-originating goods in the set does not exceed ten percent of the customs value of the
-set." The user gives each good of the set with its value and whether it originates (its own rule, checked one good at
-a time), and the set's customs value (blank: the sum of the goods' values); `assess_set` adds the non-originating
-goods' values and compares their share with 10%:
+set." CAFTA-DR says the same in Article 3.25.9 of Chapter 3, on "the adjusted value of the set". The user gives each
+good of the set with its value, and the set's customs (or adjusted) value (blank: the sum of the goods' values).
 
-    share = non-originating value / customs value of the set
+Each good's origin is traced where it can be: a good given with its own non-originating materials (and, for de minimis
+by weight, the weight of the component that determines its classification) is run through the rule of its own code
+(`tariff_shift.assess`: the change of classification of KORUS Annex 4-A or Annex 6-A, or CAFTA-DR Annex 4.1, de minimis
+by weight or by value, short supply where KORUS allows it), and the rule's verdict is its origin:
+
+    meets                       originating
+    meets, if the conditions    originating, with the conditions the rule leaves to the reader listed
+    the page shows hold
+    does not meet               non-originating
+    cannot be decided here      the origin typed for it, marked typed (a good with no typed origin is refused)
+
+A good given with no materials cannot be traced (nothing says what it is made of) and keeps the origin typed for it,
+marked typed. A typed origin given beside materials is shown, but the rule's finding is the one counted. Then
+`assess_set` adds the non-originating goods' values and compares their share with 10%:
+
+    share = non-originating value / customs (or adjusted) value of the set
     the set originates  if every good originates, or ROUND(share, 9) <= 10%
 
-The article says customs value; the share is taken on the figure the user gives as such.
+The articles say customs value (KORUS) and adjusted value (CAFTA-DR); the share is taken on the figure the user gives
+as such. A traced good's value is its value for de minimis by value too (the adjusted value of the good).
 """
 import re
 from dataclasses import dataclass, field
@@ -47,7 +62,7 @@ RULE_1_CHAPTERS = ("51", "52", "54", "55", "58", "60")
 RULE_2_CHAPTERS = ("61", "62")
 IMPORTING_PARTY = "United States"
 CEASED = date(2017, 1, 1)       # ITA: "ceased to apply beginning on January 1, 2017" (provision ita_ceased)
-SET_PERCENT = 10.0              # Article 4.2.8: "ten percent of the customs value of the set"
+SET_PERCENT = 10.0              # Article 4.2.8: "ten percent of the customs value of the set"; 3.25.9 the same
 ORIGINS = {"originating": True, "non-originating": False, "nonoriginating": False, "not originating": False}
 
 
@@ -169,19 +184,63 @@ def refused_words(found):
     return "Short supply does not save %s: %s." % (found.material.label, "; ".join(found.reasons))
 
 
-# -- Sets (Article 4.2.8) ---------------------------------------------------------------------------------------
+# -- Sets (KORUS Article 4.2.8, CAFTA-DR Article 3.25.9) -----------------------------------------------------------
 
 @dataclass(frozen=True)
+class SetTerms:
+    agreement: str
+    article: str                # where the agreement treats sets
+    value: str                  # the value of the set the share is of
+    key: str                    # the provision's key in the seed korus_textile_provisions
+    passage: str                # the stored passage (data/fta_origin/texts.jsonl)
+    pattern: str                # the article's words, from the stored passage
+
+
+SET_TERMS = {
+    "KORUS": SetTerms("KORUS", "Article 4.2.8", "customs value", "article_4_2_8", "Article 4.2.8",
+                      r"Notwithstanding .*? customs value of the set\."),
+    "CAFTA-DR": SetTerms("CAFTA-DR", "Article 3.25.9", "adjusted value", "cafta_3_25_9", "Article 3.25.9",
+                         r"Notwithstanding .*? adjusted value of the set\."),
+}
+TRACED, TYPED = "traced", "typed"
+TRACE_VERDICTS = {"meets": True, "unchecked": True, "fails": False}
+VERDICTS_WORDS = {"meets": "meets", "unchecked": "meets", "fails": "does not meet",
+                  "unread": "the program could not read the words of the rule of",
+                  "depends": "the rule depends on which goods of the code it is, for"}
+
+
+@dataclass
 class SetGood:
     code: str
     value: float
     name: str
-    originating: bool
+    typed: object = None        # True or False as typed on the page; None when no origin was typed
+    materials: tuple = ()       # tariff_shift.Material, its non-originating materials, when given
+    weight: float = None        # kg of the component that determines its classification, for de minimis by weight
+    line: int = 0               # its line in the text it was read from
+    originating: object = None  # what the set counts: the traced origin, else the typed one (assess_set)
+    basis: str = TYPED          # traced or typed
+    trace: object = None        # tariff_shift.Assessment of its own rule, when traced (or tried)
+    way: object = None          # tariff_shift.AlternativeResult the verdict rests on, when traced
+    why: str = ""               # one line: how its origin was found
+    conditions: list = field(default_factory=list)  # what the rule leaves to the reader, when counted as meeting it
+
+    def __post_init__(self):
+        if self.originating is None and self.typed is not None:
+            self.originating = self.typed
 
     @property
     def label(self):
         from .tariff_shift import dotted
         return "%s (%s)" % (self.name, dotted(self.code)) if self.name else dotted(self.code)
+
+    @property
+    def traced(self):
+        return self.basis == TRACED
+
+    @property
+    def origin_words(self):
+        return "originating" if self.originating else "non-originating"
 
 
 @dataclass
@@ -196,18 +255,80 @@ class SetResult:
     originates: bool
     quote: str
     lines: list
+    terms: SetTerms = SET_TERMS["KORUS"]
+
+    @property
+    def article(self):
+        return self.terms.article
+
+    @property
+    def traced_goods(self):
+        return [g for g in self.goods if g.traced]
+
+    @property
+    def typed_goods(self):
+        return [g for g in self.goods if not g.traced]
+
+    @property
+    def basis(self):
+        """'every good traced', 'some goods typed' or 'every good typed': how the goods' origins were found."""
+        if not self.typed_goods:
+            return "every good traced"
+        return "every good typed" if not self.traced_goods else "some goods typed"
+
+    @property
+    def basis_words(self):
+        """One sentence naming the goods traced by their own rule and those whose origin is as typed."""
+        traced = [g.label for g in self.traced_goods]
+        typed = [g.label for g in self.typed_goods]
+        parts = []
+        if traced:
+            parts.append("Traced by its own rule: %s." % "; ".join(traced))
+        if typed:
+            parts.append("Origin as typed: %s." % "; ".join(typed))
+        return " ".join(parts)
+
+
+def _set_fields(fields):
+    """(name, typed origin or None, weight in kg or None) of a good line's fields after its value."""
+    from .tariff_shift import WEIGHT
+    typed, weight = None, None
+    while fields:
+        last = fields[-1].lower()
+        measured = WEIGHT.match(fields[-1])
+        if last in ORIGINS and typed is None:
+            typed = ORIGINS[last]
+        elif measured and weight is None:
+            weight = float(measured.group(1)) / (1000 if measured.group(2).lower() == "g" else 1)
+        else:
+            break
+        fields.pop()
+    return ", ".join(fields), typed, weight
 
 
 def read_set(text):
-    """[SetGood] from lines "code, value, name, originating" (or "non-originating"); the origin comes last and is
-    required: Article 4.2.8 turns on each good's own origin. SetError names the first bad line."""
-    from .tariff_shift import ShiftError, read_code
+    """[SetGood] from lines "code, value, name, originating" (or "non-originating"), each good optionally followed by
+    its non-originating materials on lines starting with "-", written as on the materials field ("- 5205.12.10, 0.60,
+    cotton yarn from China, 0.045 kg"); a good line may give the weight of its component that determines
+    classification ("0.05 kg") before the origin. A good with materials needs no origin typed (its rule decides); a
+    good without them must end with one. SetError names the first bad line."""
+    from .tariff_shift import ShiftError, read_code, read_materials
     goods = []
     for number, line in enumerate((text or "").splitlines(), 1):
         if not line.strip():
             continue
+        if line.strip().startswith("-"):
+            if not goods:
+                raise SetError("Set line %d: a material (a line starting with -) must follow the good it is of."
+                               % number)
+            try:
+                (material,) = read_materials(line.strip()[1:].strip())
+            except ShiftError as exc:
+                raise SetError("Set line %d: %s" % (number, str(exc).replace("Material line 1: ", "")))
+            goods[-1].materials += (material,)
+            continue
         parts = [p.strip() for p in line.split(",")]
-        if len(parts) < 3 or parts[-1].lower() not in ORIGINS:
+        if len(parts) < 2:
             raise SetError("Set line %d: write the code, the value, a name (optional) and originating or "
                            "non-originating last, such as 6117.10, 18.20, knitted scarf, originating." % number)
         try:
@@ -220,35 +341,101 @@ def read_set(text):
             raise SetError("Set line %d: the value %r is not a number." % (number, parts[1]))
         if not 0 <= value < 1e12:
             raise SetError("Set line %d: the value must be zero or more." % number)
-        goods.append(SetGood(code, value, ", ".join(parts[2:-1]), ORIGINS[parts[-1].lower()]))
+        name, typed, weight = _set_fields(parts[2:])
+        goods.append(SetGood(code, value, name, typed, weight=weight, line=number))
+    for g in goods:
+        if g.typed is None and not g.materials:
+            raise SetError("Set line %d: write the code, the value, a name (optional) and originating or "
+                           "non-originating last, such as 6117.10, 18.20, knitted scarf, originating; or list the "
+                           "good's non-originating materials under it on lines starting with -, so that its own rule "
+                           "decides its origin." % g.line)
     return goods
 
 
-def article_4_2_8_words(book):
-    """The words of Article 4.2.8 from its stored passage (book.fta_texts), on one line; '' when not stored."""
-    text = (getattr(book, "fta_texts", {}) or {}).get(("KORUS", "Article 4.2.8"), "")
-    found = re.search(r"Notwithstanding .*? customs value of the set\.", re.sub(r"\s+", " ", text))
+def set_words(book, agreement="KORUS"):
+    """The words of the agreement's article on sets from its stored passage (book.fta_texts), on one line; '' when not
+    stored."""
+    terms = SET_TERMS[agreement]
+    text = (getattr(book, "fta_texts", {}) or {}).get((agreement, terms.passage), "")
+    found = re.search(terms.pattern, re.sub(r"\s+", " ", text))
     return found.group(0) if found else ""
 
 
-def assess_set(book, goods, customs_value=None):
-    """SetResult of goods put up in a set for retail sale under Article 4.2.8 (see the module docstring)."""
+def article_4_2_8_words(book):
+    """The words of KORUS Article 4.2.8 (set_words)."""
+    return set_words(book, "KORUS")
+
+
+def _deciding_way(rule_result):
+    """The AlternativeResult a rule's verdict rests on: the first way with that status, else the first way read."""
+    verdict = rule_result.verdict
+    return next((r for r in rule_result.results if r.status == verdict),
+                next((r for r in rule_result.results if r.status != "unread"), None))
+
+
+def trace(book, good, agreement="KORUS", assembled=False, ticked=False, entered=None):
+    """Fill in good.originating, basis, trace, way, why and conditions: by its own rule when it has materials and the
+    rule decides; else as typed. SetError when it has materials, the rule cannot decide and no origin was typed."""
+    from .regional_value import Costs
+    from .tariff_shift import assess, dotted, figure
+    if not good.materials:
+        good.originating, good.basis = good.typed, TYPED
+        good.why = "%s as typed: no materials were given, so its rule cannot be applied" % good.origin_words
+        return good
+    listed = sum(m.value for m in good.materials)
+    if listed > good.value + 0.005:
+        raise SetError("Set line %d: the materials of %s add up to $%s, more than its value of $%s." % (
+            good.line, good.label, figure(listed), figure(good.value)))
+    costs = Costs(good.value, listed, 0.0, None, 0.0)
+    found = assess(book, good.code, list(good.materials), costs, 0.0, (), good.weight, agreement=agreement,
+                   assembled=assembled, ticked=ticked, entered=entered)
+    good.trace = found
+    verdict = found.verdict
+    if verdict not in TRACE_VERDICTS:
+        why = ("its rule cannot be decided here (%s %s)" % (
+            "no rule of %s was found for" % found.terms.annex if verdict == "no rule" else VERDICTS_WORDS.get(
+                verdict, verdict), dotted(good.code)))
+        if good.typed is None:
+            raise SetError("Set line %d: %s; write originating or non-originating at the end of its line." % (
+                good.line, why[0].upper() + why[1:]))
+        good.originating, good.basis = good.typed, TYPED
+        good.why = "%s as typed: %s" % (good.origin_words, why)
+        return good
+    good.originating, good.basis = TRACE_VERDICTS[verdict], TRACED
+    good.way = _deciding_way(found.rules[0])
+    rule = found.rules[0].rule
+    good.why = "%s: it %s the rule of %s (%s)%s" % (good.origin_words, VERDICTS_WORDS[verdict], rule.printed,
+                                                    found.terms.annex,
+                                                    ", if the conditions shown hold" if verdict == "unchecked" else "")
+    if verdict == "unchecked" and good.way is not None:
+        good.conditions = list(good.way.caveats)
+    if good.typed is not None and good.typed != good.originating:
+        good.why += "; typed %s, which its rule does not bear out" % ("originating" if good.typed else
+                                                                      "non-originating")
+    return good
+
+
+def assess_set(book, goods, customs_value=None, agreement="KORUS", assembled=False, ticked=False, entered=None):
+    """SetResult of goods put up in a set for retail sale under KORUS Article 4.2.8 or CAFTA-DR Article 3.25.9, each
+    good traced by its own rule where it can be (see the module docstring)."""
     from .tariff_shift import figure
     if not goods:
         raise SetError("List the goods of the set, one per line.")
+    terms = SET_TERMS[agreement]
+    for g in goods:
+        trace(book, g, agreement, assembled, ticked, entered)
     total = sum(g.value for g in goods)
     given = customs_value is not None
     value = customs_value if given else total
     if value <= 0:
-        raise SetError("The customs value of the set must be more than zero.")
-    limit = float(provisions(book).get("article_4_2_8", {}).get("value") or SET_PERCENT)
+        raise SetError("The %s of the set must be more than zero." % terms.value)
+    limit = float(provisions(book).get(terms.key, {}).get("value") or SET_PERCENT)
     non_originating = sum(g.value for g in goods if not g.originating)
     share = 100 * non_originating / value
     every = all(g.originating for g in goods)
     within = round(share, 9) <= limit
-    lines = ["%s, $%s: %s." % (g.label, figure(g.value), "originating" if g.originating else "non-originating")
-             for g in goods]
-    base = "the customs value of the set, $%s%s" % (figure(value), "" if given else " (the goods' values added)")
+    lines = ["%s, $%s: %s (%s)." % (g.label, figure(g.value), g.origin_words, g.basis) for g in goods]
+    base = "the %s of the set, $%s%s" % (terms.value, figure(value), "" if given else " (the goods' values added)")
     if every:
         lines.append("Every good of the set is originating, so the set is.")
     else:
@@ -256,4 +443,4 @@ def assess_set(book, goods, customs_value=None):
             figure(non_originating), share, base, "no more than" if within else "more than", limit,
             "originates" if within else "does not originate"))
     return SetResult(goods, value, given, non_originating, share, limit, every, every or within,
-                     article_4_2_8_words(book), lines)
+                     set_words(book, agreement), lines, terms)

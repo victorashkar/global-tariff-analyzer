@@ -4,6 +4,17 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- A set put up for retail sale on the origin page is now judged on each good's traced origin. Under each good, its
+  non-originating materials can be listed on lines starting with `-` (with the weight of the part that decides its
+  classification); the page runs the good through the rule of its own code, with de minimis by weight or value and
+  KORUS short supply, and counts it as the rule finds it. A good given without materials keeps the origin typed for it
+  and is marked typed. CAFTA-DR sets are now tested too, under Article 3.25.9 (10% of the adjusted value of the set),
+  stored from USTR's Chapter Three. The Korean scarf and gloves set with the gloves knit from Chinese cotton yarn
+  (90.00% of their weight) passes at 9.00% and fails at 11.00% without any origin typed; the CAFTA-DR set whose gloves
+  were typed "originating" is found to fail at 14.00%. The workbook's Sets sheet gets one row per good with its traced
+  origin as a formula over a new Set materials sheet, the brief's set slide names the goods traced and typed, and
+  `scripts/sharepoint_library.py publish-origin` keeps an origin check in the SharePoint library with *Set origin*
+  and *Set goods* columns (tested against a fake Graph transport only). ([#177])
 - The origin page applies KORUS's short-supply rules (Section XI, Rules 1 to 3 of Annex 4-A) and its rule for goods
   put up in sets for retail sale (Article 4.2.8). A fiber, yarn or fabric can be marked as on the short-supply list
   of Appendix 4-B-1 and the claim confirmed with a tick; the page then checks the Rule for the good's chapter, the

@@ -53,8 +53,14 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    and `korus_textile_provisions` (the quoted Rules 1 to 3, Annex 4-B, Article 4.2.8 and ITA's date for Annex 4-B's
    end): a material marked short supply passes in place of its change of classification only when the Rule for the
    good's chapter, its stage, the user's tick, a stored entry and the date all agree, so the list as stored, not a
-   flag in the code, decides; a set is judged by Article 4.2.8 from each good's value and origin, and no single
-   good's rule is applied to it.
+   flag in the code, decides; a set is judged by Article 4.2.8 (or CAFTA-DR's Article 3.25.9, in the same seed under
+   its own agreement) from each good's value and origin, and no rule is applied to the set as a whole. Each good's
+   origin is traced through `tariff_shift.assess` on its own code, materials and weight where they are given, the
+   same function a single good goes through, so a set has no second implementation of the rules to drift from the
+   first; a good without materials, or whose rule the program cannot decide, keeps its typed origin and is marked
+   typed, so the result always says which goods' origins rest on a word typed by the user. The workbook keeps the one
+   reading no formula can make (does a material make the change of its good's way) as an input on the Set materials
+   sheet, and does the rest (de minimis by weight or value, the good's origin, the set's share) in formulas.
 3. Domain modules, each one idea: `customs/` (value, rates, stacking, deposits, fees, drawback, origin content),
    `impact.py` (first-round price and quantity), `binding.py` (room under WTO bindings), `diversion.py` and `trade_shift.py` (where trade moves),
    `terms_of_trade.py`, `structure.py`, `ranking.py`, `events.py` (two windows, the t test, a calendar-time portfolio and a t test adjusted for

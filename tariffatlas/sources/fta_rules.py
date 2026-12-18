@@ -26,7 +26,7 @@ them) must be formed in the territory of the Parties, because the way excepts th
 What is stored, in data/fta_origin/texts.jsonl, one record per passage: Part II of each annex (the rules, cleaned
 of page furniture, `excerpt`), the de minimis article of each agreement (KORUS Article 6.6, CAFTA-DR Article 4.6),
 the exceptions to it (KORUS Annex 6-B, CAFTA-DR Annex 4.6), and CAFTA-DR Article 3.25.7 and 3.25.8, the de minimis
-by weight of a textile or apparel good that Article 4.6.2 sends it to; and for KORUS Section XI of Annex 4-A (the rules
+by weight of a textile or apparel good that Article 4.6.2 sends it to, with 3.25.9 on goods put up in sets; and for KORUS Section XI of Annex 4-A (the rules
 of chapters 50 to 63 and the chapter rules) and Article 4.2.7, the de minimis by weight Article 6.6.2 sends a textile
 or apparel good to. The rules read from the excerpts are the dbt
 seed warehouse/seeds/fta_origin_rules.csv, one row per way to qualify (`seed_rows`); a dbt test finds every row's
@@ -103,6 +103,7 @@ PASSAGES = (
     ("CAFTA-DR", "Article 4.6", "CAFTA-DR", "Article 4.6: De Minimis", "Article 4.7"),
     ("CAFTA-DR", "Annex 4.6", "CAFTA-DR", "Article 4.6 shall not apply to:", "Annex 4.7"),
     ("CAFTA-DR", "Article 3.25.7 and 3.25.8", "CAFTA-DR Chapter 3", "De Minimis", "Treatment of Sets"),
+    ("CAFTA-DR", "Article 3.25.9", "CAFTA-DR Chapter 3", "Treatment of Sets", "Treatment of Nylon Filament Yarn"),
     ("KORUS", "Article 4.2.7", "KORUS Chapter 4", "De Minimis", "Treatment of Sets"),
     ("KORUS", "Article 4.2.8", "KORUS Chapter 4", "Treatment of Sets", "ARTICLE 4.3"),
     ("KORUS", "Annex 4-B", "KORUS Annex 4-B", "Annex 4-B", ""),
@@ -163,8 +164,9 @@ def excerpt(text, agreement):
 
 def passage(text, start, end):
     """A passage of a chapter's or annex's text, from its first line to the line before `end`, without page
-    numbers ("6-5", "4-19", "3-21") and footnotes."""
-    return _lines(text, start, end, r"^\d-\d+$")
+    numbers ("6-5", "4-19", "3-21") and footnotes. A line the PDF breaks after the hyphen of "non-" (CAFTA-DR Article
+    3.25.9: "the non-" / "originating goods") is joined to the next, so the word reads as printed."""
+    return _lines(text, start, end, r"^\d-\d+$").replace(" non-\n", " non-")
 
 
 def ita_paragraph(html):
@@ -216,7 +218,7 @@ def short_supply_rows(text):
 
 
 # What the origin page, the workbook and the brief quote of Section XI's Rules 1 to 3, Annex 4-B (the lists' terms and
-# end) and Article 4.2.8 (sets), as printed (typed from USTR's PDFs; the test korus_textile_provisions_quote_the_text
+# end) and Article 4.2.8 (sets), and of CAFTA-DR Article 3.25.9 (its sets), as printed (typed from USTR's PDFs; the test korus_textile_provisions_quote_the_text
 # finds each in the stored passage). value: the figure the provision sets, where it sets one.
 TEXTILE_PROVISIONS = (
     ("rule_1", "Annex 4-A, Section XI", "Section XI, Rule 1",
@@ -260,14 +262,20 @@ TEXTILE_PROVISIONS = (
      "General Rule of Interpretation 3 of the Harmonized System as goods put up in sets for retail sale shall not be "
      "regarded as originating goods unless each of the goods in the set is an originating good or the total value of "
      "the non-originating goods in the set does not exceed ten percent of the customs value of the set.", "10"),
+    ("cafta_3_25_9", "Article 3.25.9", "CAFTA-DR Article 3.25.9",
+     "Notwithstanding the specific rules of origin in Annex 4.1 (Specific Rules of Origin), textile or apparel goods "
+     "classifiable as goods put up in sets for retail sale as provided for in General Rule of Interpretation 3 of the "
+     "Harmonized System, shall not be regarded as originating goods unless each of the products in the set is an "
+     "originating good or the total value of the non-originating goods in the set does not exceed ten percent of the "
+     "adjusted value of the set.", "10"),
 )
 TEXTILE_PROVISION_FIELDS = ("key", "agreement", "passage", "provision", "quote", "value")
 
 
 def textile_provision_rows():
-    """Rows of the seed korus_textile_provisions."""
-    return [{"key": key, "agreement": "KORUS", "passage": passage, "provision": provision, "quote": quote,
-             "value": value} for key, passage, provision, quote, value in TEXTILE_PROVISIONS]
+    """Rows of the seed korus_textile_provisions (a key starting cafta_ is CAFTA-DR's)."""
+    return [{"key": key, "agreement": "CAFTA-DR" if key.startswith("cafta_") else "KORUS", "passage": passage,
+             "provision": provision, "quote": quote, "value": value} for key, passage, provision, quote, value in TEXTILE_PROVISIONS]
 
 
 def textile_excerpt(text):

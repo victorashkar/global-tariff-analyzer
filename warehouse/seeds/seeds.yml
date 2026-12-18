@@ -346,7 +346,8 @@ seeds:
       USTR's PDFs (tariffatlas/sources/fta_rules.py, TEXTILE_PROVISIONS): Section XI's Rules 1 to 3 of Annex 4-A,
       paragraphs 1, 5(b) and 13 of Annex 4-B, the Note of Appendix 4-B-1, Article 4.2.8 on sets (value 10, the percent
       of the set's customs value its non-originating goods may reach) and the sentence of ITA's Office of Textiles and
-      Apparel that Annex 4-B ceased to apply on January 1, 2017 (value 20170101). The test
+      Apparel that Annex 4-B ceased to apply on January 1, 2017 (value 20170101); and one row of CAFTA-DR (agreement
+      CAFTA-DR, key cafta_3_25_9), Article 3.25.9 on sets, whose 10 percent is of the adjusted value of the set. The test
       korus_textile_provisions_quote_the_text finds each quote in its stored passage.
     config:
       column_types: {key: varchar, agreement: varchar, passage: varchar, provision: varchar, quote: varchar,
