@@ -104,8 +104,30 @@ KOREA_SET_EXAMPLE = {"agreement": "KORUS", "hts": "6117.10.60", "value": "20",
 KOREA_SET_OVER_EXAMPLE = dict(KOREA_SET_EXAMPLE, set_goods=(
     "6117.10.60, 17.80, knitted cotton scarf, originating\n6116.92.64, 2.20, knitted cotton gloves, non-originating"))
 KOREA_SET_EXAMPLES = (KOREA_SET_EXAMPLE, KOREA_SET_OVER_EXAMPLE)
+# The same gift box with each good traced through its own rule (KORUS Annex 4-A, 61.13 through 61.17, yarn forward),
+# worked by hand in docs/HOW_IT_WORKS.md: the scarf (component 0.1 kg) is knit in Korea from yarn spun there from raw
+# cotton from India, which changes chapter and is not excepted, so it originates; the gloves (0.05 kg) are knit from
+# cotton yarn bought in China (5205.12, excepted), 0.045 kg, 90.00% of their weight, far over the 7% of Article
+# 4.2.7, so they do not. Nobody types either origin: at $1.80 of $20 (9.00%) the set originates, at $2.20 (11.00%) not.
+KOREA_TRACED_SET_EXAMPLE = {"agreement": "KORUS", "hts": "6117.10.60", "value": "20", "set_value": "20", "assembled": "1",
+                            "set_goods": "6117.10.60, 18.20, knitted cotton scarf, 0.1 kg\n"
+                                         "- 5201.00.18, 1.10, raw cotton from India\n"
+                                         "6116.92.64, 1.80, knitted cotton gloves, 0.05 kg\n"
+                                         "- 5205.12.10, 0.60, cotton yarn from China, 0.045 kg"}
+KOREA_TRACED_SET_OVER_EXAMPLE = dict(KOREA_TRACED_SET_EXAMPLE, set_goods=KOREA_TRACED_SET_EXAMPLE["set_goods"].replace(
+    "18.20", "17.80").replace("1.80", "2.20"))
+# An invented gift box from Honduras under CAFTA-DR (Article 3.25.9), worked by hand in docs/HOW_IT_WORKS.md: the same
+# scarf and gloves, the gloves typed "originating" by mistake. Annex 4.1's rule of 61.13 through 61.17 excepts the
+# yarns of 52.04 through 52.12 too, and 0.045 kg of Chinese yarn is 90.00% of the gloves' 0.05 kg, over the 10% of
+# Article 3.25.7, so the gloves do not originate whatever was typed: $1.40 of $10 is 14.00%, so the set does not.
+HONDURAS_SET_EXAMPLE = {"agreement": "CAFTA-DR", "hts": "6117.10.60", "value": "10", "assembled": "1",
+                        "set_goods": "6117.10.60, 8.60, knitted cotton scarf, 0.1 kg\n"
+                                     "- 5201.00.18, 0.55, raw cotton from India\n"
+                                     "6116.92.64, 1.40, knitted cotton gloves, 0.05 kg, originating\n"
+                                     "- 5205.12.10, 0.45, cotton yarn from China, 0.045 kg"}
+TRACED_SET_EXAMPLES = (KOREA_TRACED_SET_EXAMPLE, KOREA_TRACED_SET_OVER_EXAMPLE, HONDURAS_SET_EXAMPLE)
 FTA_EXAMPLES = (KOREA_EXAMPLE, GUATEMALA_EXAMPLE) + KOREA_SHIRT_EXAMPLES + (
-    KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, KOREA_SHIRT_UNTICKED_EXAMPLE) + KOREA_SET_EXAMPLES
+    KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, KOREA_SHIRT_UNTICKED_EXAMPLE) + KOREA_SET_EXAMPLES + TRACED_SET_EXAMPLES
 MAX_WEIGHT = 1e6                # kg
 VERDICTS = {"meets": "meets", "fails": "does not meet", "unchecked": "meets, if the conditions below hold,",
             "unread": "cannot be decided here for", "depends": "may or may not meet, depending on which goods of the code it is,"}
@@ -174,20 +196,25 @@ def read_entry_date(args):
 
 
 def read_set(args, code, store):
-    """(SetResult or None, note) of the goods put up in a set for retail sale (KORUS Article 4.2.8)."""
+    """(SetResult or None, note) of the goods put up in a set for retail sale (KORUS Article 4.2.8, CAFTA-DR Article
+    3.25.9), each good with materials traced through its own rule (korus_textiles.assess_set)."""
     if not (args.get("set_goods") or "").strip():
         return None, ""
-    if code != "KORUS":
-        return None, ("Only KORUS's article on sets (Article 4.2.8) is stored; choose KORUS to test the set, or test "
-                      "each good of it on its own.")
+    if code not in korus_textiles.SET_TERMS:
+        return None, ("Only KORUS's and CAFTA-DR's articles on sets (Article 4.2.8 and Article 3.25.9) are stored; "
+                      "choose one of them to test the set, or test each good of it on its own.")
+    terms = korus_textiles.SET_TERMS[code]
     goods = korus_textiles.read_set(args["set_goods"])
-    value = read_number(args.get("set_value"), "customs value of the set", 0, MAX_AMOUNT)
+    value = read_number(args.get("set_value"), "%s of the set" % terms.value, 0, MAX_AMOUNT)
     note = ""
-    others = [g.label for g in goods if not tariff_shift.is_textile(g.code, "KORUS")]
+    others = [g.label for g in goods if not tariff_shift.is_textile(g.code, code)]
     if others:
-        note = ("Article 4.2.8 is for textile or apparel goods; %s %s not of chapters 50 to 63, so check that the set is "
-                "one." % (", ".join(others), "is" if len(others) == 1 else "are"))
-    return (korus_textiles.assess_set(store.book, goods, value) if store is not None else None), note
+        note = ("%s is for textile or apparel goods; %s %s not of chapters 50 to 63, so check that the set is one."
+                % (terms.article, ", ".join(others), "is" if len(others) == 1 else "are"))
+    if store is None:
+        return None, note
+    return korus_textiles.assess_set(store.book, goods, value, code, assembled(args), ticked(args),
+                                     read_entry_date(args)), note
 
 
 def accumulating(args):
@@ -208,14 +235,15 @@ def assess(args, store=None):
         entered = read_entry_date(args)
         set_result, set_note = read_set(args, code, store)
         if set_result is not None and not materials:
-            # Article 4.2.8 decides a set's origin "notwithstanding" Annex 4-A, so no rule of one good is applied; the
-            # set's non-originating goods are its non-originating content when no VNM is typed.
+            # The article on sets decides a set's origin "notwithstanding" the specific rules, so the rule of the set's
+            # own code is not applied (each good's own rule is, in assess_set); the set's non-originating goods are its
+            # non-originating content when no VNM is typed.
             if not (args.get("non_originating") or "").strip():
                 costs = replace(costs, non_originating=set_result.non_originating)
             unlisted = 0.0
-            shift_note = ("Article 4.2.8 decides the set's origin, notwithstanding the specific rules of origin of Annex "
-                          "4-A. To test one good of the set by the rule of its code, enter that good's code and its "
-                          "materials without the set.")
+            shift_note = ("%s decides the set's origin, notwithstanding the specific rules of origin of %s; each good "
+                          "given with its materials is traced through the rule of its own code above." % (
+                              set_result.article, "Annex 4-A" if code == "KORUS" else "Annex 4.1"))
         elif args.get("hts", "").strip():
             if store is not None:
                 shift = tariff_shift.assess(store.book, args["hts"], materials, costs, unlisted, accumulated,
@@ -298,7 +326,7 @@ def origin_pages(store=None):
                                korea_example=KOREA_EXAMPLE, guatemala_example=GUATEMALA_EXAMPLE,
                                shirt_examples=KOREA_SHIRT_EXAMPLES,
                                short_supply_examples=(KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, KOREA_SHIRT_UNTICKED_EXAMPLE),
-                               set_examples=KOREA_SET_EXAMPLES,
+                               set_examples=KOREA_SET_EXAMPLES, traced_set_examples=TRACED_SET_EXAMPLES,
                                vehicles=automotive.VEHICLES, vehicle_rows=automotive.rows,
                                core_parts=store.book.core_parts() if store else [],
                                appendix_source=store.appendix_citation() if store else None,
