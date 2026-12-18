@@ -13,7 +13,8 @@ from .bound_refresh import SCHEDULES
 ALL = "All Products"
 NUMBERS = ("bound_simple", "exports_usd", "matched_usd", "weighted_usd", "unbound_usd", "non_ad_valorem_usd",
            "bound_weighted", "mfn_simple", "mfn_weighted_us", "us_imports_kusd", "gap_simple", "gap_weighted",
-           "overhang_simple", "overhang_weighted")
+           "overhang_simple", "overhang_weighted", "direct_usd", "correlated_usd", "unmatched_usd", "merged_usd",
+           "direct_share", "correlated_share", "unmatched_share", "bound_weighted_direct")
 COUNTS = ("lines", "ad_valorem_lines", "non_ad_valorem_lines", "unbound_lines")
 SCHEDULE_NAMES = {"EUN": "the European Union", "JPN": "Japan", "CHN": "China", "IND": "India", "CAN": "Canada",
                   "MEX": "Mexico", "KOR": "Korea", "BRA": "Brazil"}
@@ -34,8 +35,15 @@ def _number(text):
 
 
 class LineBindings:
-    def __init__(self, data, manifest):
+    def __init__(self, data, manifest, conversion=None):
         self.entry = manifest.get("bound_lines", {})
+        self.correlation_entry = manifest.get("hs_correlation", {})
+        self.conversion = conversion
+        self.editions = {}
+        editions = data / "wto" / "bound_editions.csv"
+        if editions.exists():
+            with editions.open(newline="", encoding="utf-8") as handle:
+                self.editions = {r["schedule"]: r for r in csv.DictReader(handle)}
         self.exports_entry = manifest.get("us_exports", {})
         path = data / "history" / "bound_rates_by_group.csv"
         rows = []
@@ -86,6 +94,17 @@ class LineBindings:
         row = self.total(iso3)
         return SCHEDULE_NAMES.get(row["schedule"], row["schedule"]) if row else None
 
+    def edition(self, iso3):
+        """{schedule, hs_edition, quote, url} of the place's Schedule, or None."""
+        row = self.total(iso3)
+        return self.editions.get(row["schedule"]) if row else None
+
+    def converted(self, iso3):
+        """The largest of the place's US goods matched through the correlation (bound_conversion.converted)."""
+        if self.conversion is None or self.total(iso3) is None:
+            return []
+        return self.conversion.converted(iso3)
+
     def missing(self, iso3, name):
         """Why a place has no row: not a WTO member, or a Schedule not read yet."""
         read = ", ".join(SCHEDULE_NAMES[code] for code, _ in SCHEDULES.values())
@@ -95,6 +114,8 @@ class LineBindings:
     def citation(self):
         return {"source": "WTO Consolidated Tariff Schedules (final bound duty of every tariff line, read from "
                           "ttd.wto.org); US exports by 6-digit code from UN Comtrade (%s, FOB); MFN averages from "
-                          "WITS" % self.exports_entry.get("year", ""),
+                          "WITS; the Schedules' HS editions converted to HS2022 with the WCO's correlation tables "
+                          "(Table II, 2002-2007 to 2017-2022, retrieved %s)" % (
+                              self.exports_entry.get("year", ""), self.correlation_entry.get("retrieved", "")),
                 "url": "https://ttd.wto.org/en/data/cts", "retrieved": self.entry.get("retrieved", ""),
                 "period": "Schedules as consolidated when read", "as_of": self.as_of}

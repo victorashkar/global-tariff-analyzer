@@ -51,6 +51,8 @@ stored copies are committed, so the tests and the app run offline.
 | Eurostat, Comext dataset DS-045409 (EU trade since 1988 by HS2-4-6 and CN8), public SDMX 2.1 API (no key): each of the 27 EU members' imports from the United States in 2025 by 8-digit Combined Nomenclature line, in euros (see "WTO notices against US goods" below) | https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-045409/A.{reporter}.US..1.VALUE_IN_EUROS?startPeriod=2025&endPeriod=2025&format=SDMX-CSV (one call a member; Greece is GR) | Eurostat copyright notice: reuse authorised, source acknowledged | 2026-12-16 | 112,285 lines | `data/eurostat/imports_from_us_cn8.csv` |
 | WTO Tariff & Trade Data, Consolidated Tariff Schedules (CTS): the final bound duty of every tariff line of Part I, Section I-A (agricultural products) and Section II (other products), of eight Schedules: the EU's (EUN, which binds its 27 members), Japan's, China's, India's, Canada's, Mexico's, Korea's and Brazil's, read from the public pages, 25 lines a page (see "Bound rates by tariff line" below) | https://ttd.wto.org/en/data/cts/{member}/{part} | WTO data, public; cite the WTO | 2026-12-16 | 69,373 lines (64,258 ad valorem, 2,531 per unit or compound, 2,584 unbound); 34 places | `data/wto/bound_lines.csv`, `data/wto/bound_places.csv` |
 | UN Comtrade, public preview API (no key): US exports in 2025 by 6-digit HS code to the seven places with a Schedule read and no row in `us_exports_hs6.csv` (Japan, China, India, Canada, Mexico, Korea, Brazil), FOB | https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=842&period=2025&flowCode=X | UN Comtrade terms of use; cite UN Comtrade | 2026-12-16 | 28,791 | `data/wto/us_exports_bound_hs6.csv` |
+| World Customs Organization, Correlation Tables, Table II (HS2002 to HS2007 rev. 4 with its corrigendum, HS2007 to HS2012 rev. 3, HS2012 to HS2017 rev. 1, HS2017 to HS2022), page by page as text; and the 6-digit codes of each edition, from UN Comtrade's classification references H2 to H6 (see "HS editions and the correlation tables" below) | https://www.wcoomd.org/-/media/wco/public/global/pdf/topics/nomenclature/instruments-and-tools/hs-nomenclature-2022/table-ii_en.pdf (and the three older tables); https://comtradeapi.un.org/files/v1/app/reference/H6.json (and H2 to H5) | WCO correlation tables, quoted with the source; UN Comtrade terms of use | 2026-12-17 | 100 pages; 26,485 codes (HS2002 5,225, HS2007 5,053, HS2012 5,206, HS2017 5,388, HS2022 5,613); 3,244 pairs in the seed | `data/hs/wco_table_ii.jsonl`, `data/hs/hs6_codes.csv`, `warehouse/seeds/hs_correlations.csv` |
+| WTO Consolidated Tariff Schedules: the HS edition each of the eight Schedules is printed in, quoted from its page ("Harmonized System version HS 2007") | https://ttd.wto.org/en/data/cts/{member}/{part} | WTO data, public; cite the WTO | 2026-12-17 | 8 | `data/wto/bound_editions.csv` |
 | FDA prior notice deadlines by mode of arrival (21 CFR 1.279(a), typed in by hand; no fee) | https://www.ecfr.gov/current/title-21/section-1.279 | US government work | 2026-12-09 | 4 deadlines | `tariffatlas/customs/fees.py` |
 
 ## Federal Register documents and their annexes
@@ -659,17 +661,38 @@ line number is the code plus the suffix column (Japan prints 2710.11 and suffix 
   `us_exports_hs6.csv` (`partner`, `year`, `hs6`, `value_usd`), asked like the EU's: Canada $305.1 billion, Mexico
   $320.3 billion, China $88.5 billion, Japan $75.0 billion, Korea $63.8 billion, Brazil $42.5 billion, India $42.3
   billion.
-- `data/wto/bound_groups.csv`, written by the PySpark job `bound_rates` from the three files above: per place and
-  WITS product group (and All Products; 578 rows) the lines of each kind, the simple bound average, the US exports,
-  the dollars under codes the Schedule prints (each code's shared evenly among its lines), those on ad valorem,
-  unbound and per-unit lines, and the trade-weighted bound average.
+- `data/wto/bound_editions.csv`: the HS edition of each Schedule (`schedule`, `hs_edition`, `quote`, `url`): HS2002
+  for EUN, JPN and CHN, HS2007 for IND, MEX and BRA, HS2012 for CAN and KOR.
+- `data/wto/bound_groups.csv`, written by the PySpark job `bound_rates` from the files above and the correlation
+  seed: per place and WITS product group (and All Products; 578 rows) the lines of each kind, the simple bound
+  average, the US exports, the dollars put on a line of the Schedule (each code's shared evenly among its lines), split
+  into those under a code it prints (`direct_usd`) and those reached through the correlation (`correlated_usd`, of
+  which `merged_usd` under a code merged from codes bound differently), the dollars on no line (`unmatched_usd`),
+  those on ad valorem, unbound and per-unit lines, the trade-weighted bound average and the same over direct matches
+  only (`bound_weighted_direct`).
 - `data/history/bound_rates_by_group.csv`: the dbt mart `bound_rates_by_group`, the same columns with WITS's MFN
   averages (2023), the gaps, the binding flag and the overhangs, kept by the date of its inputs (`as_of`, the latest
-  of the `bound_lines`, `us_exports` and `wits` retrieval dates).
+  of the `bound_lines`, `us_exports`, `wits` and `hs_correlation` retrieval dates), with the three shares
+  `direct_share`, `correlated_share` and `unmatched_share`. The rows dated before the correlation have it filled as
+  all direct.
 
-The Schedules are kept in older editions of the HS than the 2025 trade, so some traded codes are not printed: their
-dollars count in a group's US exports but not in the dollars matched to lines (Japan 20.9% of its US goods, China
-34.1%, the EU's Germany 25.9%, Brazil 14.9%, Mexico 11.3%, Canada 7.9%, Korea 6.1%, India 5.3%). Canada's lines in
+### HS editions and the correlation tables
+
+The Schedules are kept in older editions of the HS than the 2025 trade (HS2022), so some traded codes are not
+printed: matched code for code, Japan's 20.90% of US goods, China's 34.13%, the EU's 21.93%, Brazil's 14.85%,
+Mexico's 11.28%, Canada's 7.93%, Korea's 6.10% and India's 5.26% fell on no line. `python scripts/refresh.py
+hs_correlation` fetches the WCO's four Table II PDFs from wcoomd.org (the WTO's docs.wto.org, which links the same
+tables, was down for maintenance) and keeps each page's layout text in `data/hs/wco_table_ii.jsonl` (100 pages, with
+the table, the page and the URL), and the codes of each edition in `data/hs/hs6_codes.csv`.
+`tariffatlas/sources/hs_correlation.py` reads the pages into `warehouse/seeds/hs_correlations.csv`, one row per pair of
+old and new 6-digit codes (3,244: 1,193 from HS2002, 617 from HS2007, 661 from HS2012, 773 from HS2017), with
+`partial` (the old code was printed "ex"), the `relation` within the table (1:1, 1:n, n:1, n:n), the codes as printed,
+the page, the file and a `note`. The tables print two codes wrongly ("28933.34" for 2933.34; "0712,34" and
+"ex8704,51" with commas); the note says so. Rows the tables give in words ("Applicable subheadings, in particular
+...") are not made pairs: 16 in the 2017-2022 table and 5 in the 2012-2017 one. A dbt test checks that both codes of
+every row are printed on its page (the old one on it or an earlier page of the same table), and every walk ends on a
+live HS2022 code except for five codes the tables give no successor by number (3002.19, 8541.50, 4823.12, 4823.19,
+2916.36). After the walk, at most 0.11% of any Schedule's US goods are on no line. Canada's lines in
 chapters 98 and 99 (special classifications) are in no WITS group and are left out of the groups.
 
 ## Typed by hand

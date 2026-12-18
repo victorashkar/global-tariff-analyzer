@@ -2,7 +2,11 @@
 
 1. `lines`: every tariff line of the Schedules in SCHEDULES with its final bound duty, from the WTO's Consolidated
    Tariff Schedules (sources/cts.py), written to data/wto/bound_lines.csv.
-2. `exports`: US exports by 6-digit HS code in wto_refresh.EXPORT_YEAR to the places of those Schedules that
+2. `editions`: the HS edition each Schedule is printed in, from the head of its CTS page, written to
+   data/wto/bound_editions.csv. The PySpark job and the dbt mart walk a Schedule's codes from that edition to HS2022
+   (the WCO's correlation tables, sources/hs_correlation.py), so the US exports under codes it does not print find
+   their lines.
+3. `exports`: US exports by 6-digit HS code in wto_refresh.EXPORT_YEAR to the places of those Schedules that
    data/wto/us_exports_hs6.csv does not already hold (it holds the 27 EU members, for the WTO notices), written to
    data/wto/us_exports_bound_hs6.csv. A place's purchases from the US are the weights of its trade-weighted bound
    average (tariffatlas/spark/bound_rates.py).
@@ -16,6 +20,7 @@ from . import trade_refresh, wto_refresh
 from .sources import comtrade, cts, http, wto
 
 LINES = "bound_lines.csv"
+EDITIONS = "bound_editions.csv"
 EXPORTS = "us_exports_bound_hs6.csv"
 # The Schedules read, by the member's name in the CTS pages' addresses, with the code their lines are stored under
 # and the places on the map they apply to. The EU's Schedule binds all 27 members. The United Kingdom's own Schedule
@@ -60,6 +65,15 @@ def lines(data, schedules=SCHEDULES, cache=None, pause=1.0, log=print, fetch=cts
         rows += found
     _write_csv(wto_refresh.folder(data) / LINES, rows, cts.FIELDS)
     _write_csv(wto_refresh.folder(data) / "bound_places.csv", places(schedules), SCHEDULE_FIELDS)
+    return rows
+
+
+def editions(data, schedules=SCHEDULES, pause=1.0, log=print, fetch=cts.fetch_edition):
+    """{schedule, hs_edition, quote, url} of each Schedule, written to data/wto/bound_editions.csv; the rows."""
+    rows = [fetch(member, code, pause=pause) for member, (code, _) in schedules.items()]
+    for r in rows:
+        log("  %s: %s" % (r["schedule"], r["hs_edition"]))
+    _write_csv(wto_refresh.folder(data) / EDITIONS, rows, cts.EDITION_FIELDS)
     return rows
 
 

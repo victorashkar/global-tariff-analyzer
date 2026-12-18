@@ -8,8 +8,7 @@ its tests and its part of HOW_IT_WORKS.md.
   images, then matched to the US notes the lists now come from).
 - Bound rates by line for the Schedules not read yet (the UK, Switzerland, Australia, Vietnam, Taiwan and the other
   WTO members on the map): `tariffatlas/bound_refresh.SCHEDULES` takes one line each, at about an hour of paced calls
-  per Schedule. And the Schedules' HS editions converted to the trade's (the WTO's correlation tables), so the codes
-  they do not print (5% to 34% of a place's US goods) find their lines.
+  per Schedule; each new Schedule also needs its HS edition, which the CTS page gives.
 - Partner measures against the US, what is left: the measures as enacted, not only as notified: the EU's
   implementing regulations and the UK's, India's and Japan's own lists once they publish them, with the date each
   applies from. The EU's split of a code between its CN lines is each member's own imports at its border; US exports
@@ -55,6 +54,14 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+Each Schedule's HS edition converted to HS2022 (17 December 2026): `scripts/refresh.py hs_correlation` stores the
+WCO's four correlation tables (Table II, HS2002 to HS2022) and the code lists of each edition, and reads them into
+the dbt seed `hs_correlations` (3,244 pairs, each with its relation, printed codes and page); `bound_lines` records
+each Schedule's edition from its CTS page. The recursive model `stg_hs_chains`, the app's SQLite walk and the Spark
+job carry each Schedule's codes to HS2022: a split takes the old bound, a merge of differing bounds the highest,
+flagged 'merged, bounds differ'. The mart, the country page, the map's note, Tableau and Power BI give the share of
+US goods matched directly, through the correlation and unmatched. Unmatched falls to at most 0.11% for every
+Schedule (from 5.26% for India to 34.13% for China); Mexico's room is 29.74 points, India's 31.28, Korea's 14.69.
 Note 52's covered shares by 10-digit line in every chapter (17 December 2026): `scripts/refresh.py census_hts10_all`
 and the Airflow task `census_hts10_all` keep Canada's and Mexico's imports by 10-digit line in all 97 chapters for
 the latest 12 months (348,920 rows, November 2025 to October 2026, the zips in a `census-cache` compose volume), held
@@ -84,8 +91,9 @@ every line of eight WTO Schedules (the EU's, Japan's, China's, India's, Canada's
 those places; the PySpark job `bound_rates` (the ninth task of the Databricks bundle and the Terraform job) and the dbt
 mart `bound_rates_by_group` average the ad valorem lines simple and weighted by US exports, with unbound and per-unit
 lines counted apart; the country page shows all 16 groups, the map the trade-weighted overhang, Tableau a ninth fact
-and sheet, Power BI a table, a page and the measure `Overhang, trade-weighted (points)`. Mexico has 29.59 points of
-room on what it buys from the US, India 31.08, Korea 16.43, China 1.79, Canada 0.62, Germany 0.26; Japan none.
+and sheet, Power BI a table, a page and the measure `Overhang, trade-weighted (points)`. Mexico had 29.59 points of
+room on what it buys from the US, India 31.08, Korea 16.43, China 1.79, Canada 0.62, Germany 0.26; Japan none
+(before the HS correlation above).
 The EU's listed share exact with Eurostat's CN lines (16 December 2026): `scripts/refresh.py eurostat_cn8` and the
 Airflow task `eurostat_cn8` fetch each EU member's 2025 imports from the US by 8-digit CN line from Eurostat's Comext
 (112,285 lines, `data/eurostat/imports_from_us_cn8.csv`); the mart `partner_measures_on_us` counts only the share of a

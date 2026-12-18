@@ -9,6 +9,10 @@
 --                     SUM(mfn_weight_kusd) is the MFN rate on US goods of the same rows, weighted as WITS weights it
 -- The workbook's trade-weighted overhang is the difference, given where it is not negative and at most 1 dollar in 10
 -- of matched_usd is on lines bound per unit (non_ad_valorem_usd), the rule of the mart's overhang_weighted.
+-- direct_usd, correlated_usd and unmatched_usd split exports_usd by how each code found its line (directly, through
+-- the correlation of the Schedule's HS edition to HS2022, not at all): SUM(correlated_usd) / SUM(exports_usd) is the
+-- share matched through the correlation of any set of rows. merged_usd is the part of correlated_usd on merged codes
+-- whose bounds differ, taken at the highest.
 -- It joins tableau_countries (place_iso3) and tableau_product_groups.
 select
     place as place_iso3,
@@ -37,6 +41,11 @@ select
     gap_simple,
     gap_weighted,
     overhang_simple,
-    overhang_weighted
+    overhang_weighted,
+    direct_usd,
+    correlated_usd,
+    unmatched_usd,
+    merged_usd,
+    bound_weighted_direct
 from {{ ref('bound_rates_by_group') }}
 where as_of = (select max(as_of) from {{ ref('bound_rates_by_group') }})

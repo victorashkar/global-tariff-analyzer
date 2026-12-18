@@ -204,7 +204,13 @@
                           'unbound_usd': 'double', 'non_ad_valorem_usd': 'double', 'bound_weighted': 'double',
                           'mfn_year': 'integer', 'mfn_simple': 'double', 'mfn_weighted_us': 'double',
                           'us_imports_kusd': 'double', 'gap_simple': 'double', 'gap_weighted': 'double',
-                          'overhang_simple': 'double', 'overhang_weighted': 'double'}) }}
+                          'overhang_simple': 'double', 'overhang_weighted': 'double'},
+                         {'direct_usd': 'matched_usd', 'correlated_usd': '0', 'merged_usd': '0',
+                          'unmatched_usd': 'round(exports_usd - matched_usd, 2)',
+                          'direct_share': 'case when exports_usd > 0 then round(100 * matched_usd / exports_usd, 4) end',
+                          'correlated_share': 'case when exports_usd > 0 then 0 end',
+                          'unmatched_share': 'case when exports_usd > 0 then round(100 - 100 * matched_usd / exports_usd, 4) end',
+                          'bound_weighted_direct': 'bound_weighted'}) }}
     {{ export_list_set_inputs() }}
 {% endmacro %}
 
@@ -237,7 +243,8 @@
     (as_of): the rows of earlier dates stay, the rows of the same date are replaced. types: the columns that are
     not text, as the CSV file is read back. fill: {column: expression} for a column added to the model since an
     earlier date was kept, so that the earlier rows say what that date's mart did (until December 2026 every
-    partner was charged the list heading's own rate: rate_heading = heading). -#}
+    partner was charged the list heading's own rate: rate_heading = heading; until 17 December 2026 the bound rates
+    matched US exports to a Schedule's lines only under the codes it prints, so all of matched_usd was direct). -#}
 {% macro export_dated_mart(model, order_by, types, fill={}) %}
     {%- set path = var('history_dir') ~ '/' ~ model ~ '.csv' -%}
     {%- set present = run_query("select count(*) from glob('" ~ path ~ "')").columns[0].values()[0] -%}

@@ -31,6 +31,9 @@ COPY warehouse/seeds/automotive_thresholds.csv warehouse/seeds/automotive_thresh
 # The product-specific rules of origin of KORUS Annex 6-A and CAFTA-DR Annex 4.1 (dbt seed): the origin page applies
 # the rule of the good's code under those agreements.
 COPY warehouse/seeds/fta_origin_rules.csv warehouse/seeds/fta_origin_rules.csv
+# The WCO's correlation tables between HS editions (a dbt seed): the country page walks a WTO Schedule's codes from its
+# edition to HS2022 with them (tariffatlas/bound_conversion.py).
+COPY warehouse/seeds/hs_correlations.csv warehouse/seeds/hs_correlations.csv
 # Root owns the code and data; the app runs as a user that can only read them.
 RUN chmod -R a-w /app \
     && useradd --create-home --uid 10001 atlas

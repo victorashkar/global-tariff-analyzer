@@ -241,7 +241,8 @@ models:
       Per place whose WTO Schedule was read line by line and product group: the lines by how they are bound, the
       simple and trade-weighted bound averages, WITS's MFN averages and both overhangs (bound_rates_by_group, the
       newest date of this build), with bound_rated_usd and mfn_rated_kusd, whose sums over sums give the
-      trade-weighted figures of any set of rows.
+      trade-weighted figures of any set of rows, and the US goods matched directly, through the correlation of HS
+      editions and still unmatched.
     data_tests:
       - unique_together: {arguments: {columns: [place_iso3, product_group]}}
     columns:

@@ -667,5 +667,28 @@ def test_the_bound_sheet_gives_the_marts_overhang_for_one_row_and_sums_over_the_
     applied = sum(f["mfn_rated_kusd"] for f in eu) / sum(f["mfn_weight_kusd"] for f in eu)
     assert tableau_overhang(eu) == (pytest.approx(bound - applied) if bound >= applied else None)
     germany = next(f for f in eu if f["place_iso3"] == "DEU")
-    assert germany["mfn_weighted_us"] == 1.53 and round(germany["bound_weighted"], 2) == 1.08
-    assert tableau_overhang([germany]) is None and germany["overhang_weighted"] is None
+    assert germany["mfn_weighted_us"] == 1.53 and round(germany["bound_weighted"], 2) == 3.55
+    assert tableau_overhang([germany]) == pytest.approx(germany["overhang_weighted"], abs=1e-4)
+    assert round(germany["overhang_weighted"], 2) == 2.02
+    # Before the HS correlation the Schedule's lines carried only the dollars under codes it prints: 1.08%, below the
+    # MFN rate, so no overhang.
+    assert round(germany["bound_weighted_direct"], 2) == 1.08
+
+
+def test_the_bound_sheets_shares_are_sums_over_sums_and_add_up_to_100(built):
+    """The three calculated shares of the bound data source divide summed dollars, and over any set of rows (one
+    place, the EU's 27 members, everything) they add up to 100: every dollar is matched directly, through the HS
+    correlation or not at all."""
+    root = ElementTree.parse(str(WORKBOOK)).getroot()
+    source = next(d for d in root.findall("datasources/datasource") if d.get("name") == "federated.bound_groups")
+    formulas = {name: source.find("column[@name='[Calculation_%s_share]']/calculation" % name).get("formula")
+                for name in ("direct", "correlated", "unmatched")}
+    assert formulas == {name: "100 * SUM([%s_usd]) / SUM([exports_usd])" % name
+                        for name in ("direct", "correlated", "unmatched")}
+    facts = [f for f in built["tables"]["bound_groups"] if f["product_group"] != "All Products"]
+    for rows in ([f for f in facts if f["place_iso3"] == "MEX"], [f for f in facts if f["schedule"] == "EUN"], facts):
+        shares = [100 * sum(f["%s_usd" % n] for f in rows) / sum(f["exports_usd"] for f in rows)
+                  for n in ("direct", "correlated", "unmatched")]
+        assert sum(shares) == pytest.approx(100.0)
+    mexico = [f for f in built["tables"]["bound_groups"] if (f["place_iso3"], f["product_group"]) == ("MEX", "All Products")]
+    assert round(100 * mexico[0]["unmatched_usd"] / mexico[0]["exports_usd"], 2) == 0.07

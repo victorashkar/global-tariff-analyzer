@@ -155,8 +155,10 @@ resource "databricks_job" "trade_by_code" {
   }
 
   # The bound duty of every tariff line of the WTO Schedules read, averaged by product group, simple and weighted by
-  # US exports to each place: it reads wto/bound_lines.csv, wto/bound_places.csv and the US exports of wto/ under the
-  # base path and writes wto/bound_groups.csv, which no other task reads, so it waits for none and none waits for it.
+  # US exports to each place: it reads wto/bound_lines.csv, wto/bound_places.csv, wto/bound_editions.csv, the US
+  # exports of wto/ and hs/hs6_codes.csv under the base path and the seed warehouse/seeds/hs_correlations.csv of the
+  # bundle's files, walks each Schedule's codes to HS2022 through the WCO's correlation tables and writes
+  # wto/bound_groups.csv, which no other task reads, so it waits for none and none waits for it.
   task {
     task_key        = "bound_rates"
     job_cluster_key = "spark"

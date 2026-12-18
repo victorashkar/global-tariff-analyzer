@@ -2615,7 +2615,8 @@ Lines come in three kinds. A line bound **ad valorem** has a rate ("12.5%", "Fre
 ("3,033 yen/kl", or a compound duty) has a ceiling but no rate to average. An **unbound** line has no ceiling. Only
 the first kind enters the averages; the other two are counted, and the dollars on them are shown beside the averages.
 Where a 6-digit code has several lines, its dollars are shared evenly among them, because the trade is not known
-line by line.
+line by line. The Schedules are printed in older editions of the HS codes than the 2025 trade; how the codes are
+matched across editions is the subject of the part "Old code books" below.
 
 **Four lines by hand** (the test `test_a_group_of_four_lines_one_unbound_worked_by_hand`). A group has four lines:
 A at 10%, B at 20%, C at 30% and D unbound. The country buys $100 under A, $300 under B, $600 under C and $1,000
@@ -2658,12 +2659,14 @@ bound at a rate.
 - WITS's MFN averages for India's fuels (2023): 4.57% simple, 1.56% on US goods. Overhangs: 31.25 - 4.57 = **26.68
   points** simple and 37.50 - 1.56 = **35.94 points** trade-weighted.
 - But the group is partly bound, and the page says how much: of the $14.14 billion India bought from the US in the
-  group, $11.51 billion was on unbound lines and $0.11 billion under 2710.12, a code the Schedule does not print.
-  The 35.94 points are room on $2.52 billion of coal and coke; on the oil and gas India could charge anything.
+  group, $11.62 billion was on unbound lines: $11.51 billion under codes the Schedule prints and $0.11 billion under
+  2710.12, a code it does not print (India's Schedule uses the HS of 2007) but which the WCO's correlation leads back
+  to 2710.11, printed unbound. The 35.94 points are room on $2.52 billion of coal and coke; on the oil and gas India
+  could charge anything.
 
-**Why the two averages can differ a lot.** Over all products, India's bound rates average 48.89% simple and 37.18%
+**Why the two averages can differ a lot.** Over all products, India's bound rates average 48.89% simple and 37.38%
 trade-weighted: the US sells India goods whose bindings are lower than the typical line. Korea goes the other way:
-16.30% simple, **30.03%** trade-weighted, because $1.86 billion of US maize (1005.90) meets bindings of 328% and 630%,
+16.30% simple, **28.29%** trade-weighted, because $1.86 billion of US maize (1005.90) meets bindings of 328% and 630%,
 and beef (0201.30, 0202.20) is bound at 40%. Those bindings are the out-of-quota rates; quantities inside Korea's
 tariff quotas pay less, which no average of bound rates shows.
 
@@ -2678,8 +2681,8 @@ tariff quotas pay less, which no average of bound rates shows.
 
 Germany over all products shows why the two are judged apart. 1,063 of the EU's 10,324 lines (10.3%) are bound per
 unit, mostly farm goods, so the simple gap (4.48 - 5.27 = -0.79) is no room. But only 0.5% of the dollars Germany
-spends on US goods is on those lines, so the trade-weighted gap stands: 2.29 - 2.03 = **0.26 points**. Japan has
-neither: its bound rates on what it buys from the US average 2.50%, below WITS's 4.53%, so the page says the
+spends on US goods is on those lines, so the trade-weighted gap stands: 3.14 - 2.03 = **1.11 points**. Japan has
+neither: its bound rates on what it buys from the US average 2.32%, below WITS's 4.53%, so the page says the
 averages are not taken alike.
 
 **How it is built.** `scripts/refresh.py bound_lines` reads the Schedules from the WTO's public Consolidated Tariff
@@ -2688,9 +2691,65 @@ exports to the places not stored yet from UN Comtrade's public preview. The PySp
 `tariffatlas/spark/bound_rates.py` (the ninth task of the Databricks bundle) writes `data/wto/bound_groups.csv`. The
 dbt mart `bound_rates_by_group` computes the same columns in SQL, adds WITS's MFN averages, the gaps and the
 overhangs, and a dbt test holds it to the Spark file within 0.01 on all 578 rows. The country page has a table "By
-product group, from the bound rate of every tariff line"; the map's last measure is the trade-weighted overhang over
+product group, from the bound rate of every tariff line" and, below it, the codes matched through the correlation; the map's last measure is the trade-weighted overhang over
 all products; the Tableau workbook and the Power BI model divide summed rate x dollars by summed dollars, so the EU's
 27 members together are weighted by their dollars, never averaged.
+
+### Old code books: matching a Schedule printed in an older HS edition
+
+Every product traded has a 6-digit code of the Harmonized System (HS), the customs code book the whole world shares.
+The World Customs Organization (WCO) revises the book every five years or so: a code is split when a product grows
+important enough to count apart, codes are merged when their trade dwindles, and a code is renumbered when its
+heading moves. The editions in force since 2002 are HS2002, HS2007, HS2012, HS2017 and HS2022.
+
+A WTO Schedule is printed in the edition its country last converted to, and the CTS page of each says which: the
+EU's, Japan's and China's are in HS2002, India's, Mexico's and Brazil's in HS2007, Canada's and Korea's in HS2012
+(`data/wto/bound_editions.csv`, each with the sentence quoted). The US trade of 2025 is in HS2022. Matching the two
+code for code left a sixth of the dollars on no line: 11.28% of what Mexico buys from the US, 34.13% of what China
+buys, under codes the Schedule does not print.
+
+With each revision the WCO publishes a **correlation table** (Table II): for every code that changed, the old code(s)
+and the new code(s). The program stores the four tables from 2002 to 2022 as text, reads them into one row per pair
+of old and new codes (`warehouse/seeds/hs_correlations.csv`, 3,244 rows, each with the page it is printed on; a dbt
+test checks that both codes of every row are on that page or, for the old code, an earlier one), and walks each code
+of a Schedule one edition at a time to HS2022. A code the table does not name keeps its number. Four rules then
+decide the bound of a 2022 code:
+
+- **Direct.** The Schedule prints the 2022 code itself: its own lines, as before.
+- **Split (1:n).** One old code became several new ones. Each new code takes the old code's bound: the binding
+  covered the whole old product, so it covers each part.
+- **Renumbered (1:1).** The same product under a new number takes its bound unchanged.
+- **Merge (n:1).** Several old codes became one new code. If their bounds agree, that bound; if they differ, the new
+  code is taken at the **highest** bound and flagged "merged, bounds differ", with the lowest kept beside it.
+
+**Three codes of Mexico's Schedule (HS2007) by hand** (`test_the_spark_job_converts_the_three_codes_worked_by_hand`
+and `test_the_app_puts_mexicos_three_codes_on_its_lines_as_worked_by_hand`):
+
+| 2022 code | US goods, 2025 | Old code(s) in Mexico's Schedule | What happened | Bound taken |
+|---|---|---|---|---|
+| 2710.12 light oils | $15,762,492,205 | 2710.11 (35%) | split into 2710.12 and 2710.20 in HS2012 (Table II 2007-2012, p. 13) | 35% |
+| 4011.90 other tyres | $145,207,491 | 4011.69 (35%), 4011.99 (three lines: 20%, 35%, 35%) | merged into 4011.90 in HS2017 (Table II 2012-2017, p. 12) | 35%, flagged; range 20% to 35% |
+| 8807.30 aircraft parts | $46,340,130 | 8803.30 (35%) | renumbered 8807.30 in HS2022 (Table II 2017-2022, p. 22) | 35% |
+
+Why the highest bound for the merge? Mexico promised that no tyre under 4011.69 would pay more than 35%, and that
+some tyres under 4011.99 would pay no more than 20%. The 2025 trade does not say which kind of tyre the $145 million
+was. Sharing it evenly over the four old lines would give (35 + 20 + 35 + 35) / 4 = 31.25%, a figure no line
+carries. Taking 35% says what Mexico could charge on most of those tyres and is honest about it: the flag tells the
+reader that the true ceiling for some of them is lower, and the page shows the range. Over all three codes the
+trade-weighted bound is (15,762,492,205 + 145,207,491 + 46,340,130) x 35 / 15,954,039,826 = **35%**.
+
+**What it changes.** After the walk at most 0.11% of any Schedule's US dollars is unmatched (Japan's), against 5.26%
+(India) to 34.13% (China) before. Mexico's trade-weighted bound moves from 35.10% (direct matches only) to 35.25%, so
+its room over WITS's 5.51% is 29.74 points; India's moves to 37.38% (31.28 points of room) and Korea's to 28.29%
+(14.69 points). A handful of codes reach no 2022 code, and the walk does not guess one: 8541.50 (other semiconductor devices) is
+gone from HS2022, and the 2017-2022 table sends its goods to 8541.51 and 8541.59 only in words ("Applicable
+subheadings, in particular in headings 84.22, ..."), not by naming 8541.50; HS2017's 3002.19 was deleted as empty. A
+dbt test lists the only codes allowed to end this way.
+
+The walk is written three times and held together: in SQL for the dbt model `stg_hs_chains` (a recursive query, run
+on DuckDB and compiled for Snowflake), in SQL for the app's in-memory SQLite (`tariffatlas/sql/bound_chain_walk.sql`)
+and in PySpark (`tariffatlas/spark/bound_rates.py`). A test holds SQLite and Spark within 0.01 points on every
+place's and group's trade-weighted bound; the dbt mart is held to the Spark file by a dbt test.
 
 ### Answers already notified: rebalancing notices against US goods
 

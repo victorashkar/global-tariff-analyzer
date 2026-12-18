@@ -914,7 +914,8 @@ class BoundRules:
     def __init__(self, rows):
         self.rows = [dict(r, as_of=day(r["as_of"]), **{f: number(r[f]) for f in (
             "bound_simple", "bound_weighted", "weighted_usd", "matched_usd", "non_ad_valorem_usd", "mfn_weighted_us",
-            "us_imports_kusd", "overhang_weighted")}, ad_valorem_lines=int(r["ad_valorem_lines"]),
+            "us_imports_kusd", "overhang_weighted", "exports_usd", "direct_usd", "correlated_usd", "unmatched_usd")},
+            ad_valorem_lines=int(r["ad_valorem_lines"]),
             unbound_lines=int(r["unbound_lines"])) for r in rows]
 
     def date(self, view=None):
@@ -955,6 +956,22 @@ class BoundRules:
         lines = sum(r["ad_valorem_lines"] for r in rows)
         return sum(r["bound_simple"] * r["ad_valorem_lines"] for r in rows) / lines if lines else None
 
+    def share(self, view, column):
+        """'US goods matched directly (%)', '... through the HS correlation (%)', '... still unmatched (%)': 100 x
+        SUMX of the column over SUMX of exports_usd; BLANK over no exports."""
+        rows = self.kept(view)
+        exports = sum(r["exports_usd"] for r in rows)
+        return 100 * sum(r[column] for r in rows) / exports if exports else None
+
+    def direct(self, view):
+        return self.share(view, "direct_usd")
+
+    def correlated(self, view):
+        return self.share(view, "correlated_usd")
+
+    def unmatched(self, view):
+        return self.share(view, "unmatched_usd")
+
     def unbound(self, view):
         """'Unbound lines'."""
         rows = self.kept(view)
@@ -990,6 +1007,9 @@ MEASURES = {
     "Bound rates date": BoundRules.date, "Bound, trade-weighted (%)": BoundRules.bound_weighted,
     "MFN on US goods, weighted (%)": BoundRules.mfn_us, "Overhang, trade-weighted (points)": BoundRules.overhang_weighted,
     "Bound, simple (%)": BoundRules.bound_simple, "Unbound lines": BoundRules.unbound,
+    "US goods matched directly (%)": BoundRules.direct,
+    "US goods matched through the HS correlation (%)": BoundRules.correlated,
+    "US goods still unmatched (%)": BoundRules.unmatched,
 }
 
 
@@ -1969,7 +1989,40 @@ def test_the_eu_with_all_groups_in_view_weighs_its_27_members_dollars(bound_rule
     want = sum(r["bound_weighted"] * r["weighted_usd"] for r in groups if r["bound_weighted"] is not None) / \
         sum(r["weighted_usd"] for r in groups)
     assert bound_rules.bound_weighted(eu) == pytest.approx(want)
-    # Germany alone, all products: bound 2.29% on what it buys from the US against WITS's 2.03%.
+    # Germany alone, all products: bound 3.14% on what it buys from the US against WITS's 2.03% (2.29% before the HS
+    # correlation put the 25.85% of its US goods under codes the EU's HS2002 Schedule does not print on its lines).
     germany = [r for r in totals if r["place"] == "DEU"]
-    assert round(bound_rules.bound_weighted(germany), 2) == 2.29 and bound_rules.mfn_us(germany) == pytest.approx(2.03)
-    assert round(bound_rules.overhang_weighted(germany), 2) == 0.26
+    assert round(bound_rules.bound_weighted(germany), 2) == 3.14 and bound_rules.mfn_us(germany) == pytest.approx(2.03)
+    assert round(bound_rules.overhang_weighted(germany), 2) == 1.11
+
+
+def test_the_matched_shares_follow_the_apps_sqlite_walk_within_a_hundredth(model, bound_rules, store):
+    """The three share measures, one place and one group in view, against the app's own walk of the HS editions in
+    SQLite (tariffatlas/bound_conversion.py): within 0.01 points on every row both have, and the three add up to
+    100. With the EU's 27 members in view the shares are their summed dollars', not a mean of 27 shares."""
+    measures = model.tables["bound_rates_by_group"].measures
+    for name, column in (("US goods matched directly (%)", "direct_usd"),
+                         ("US goods matched through the HS correlation (%)", "correlated_usd"),
+                         ("US goods still unmatched (%)", "unmatched_usd")):
+        expression = measures[name]["expression"]
+        assert "100 * SUMX ( Rows, bound_rates_by_group[%s] )" % column in expression
+        assert "SUMX ( Rows, bound_rates_by_group[exports_usd] )" in expression
+    app = store.line_bindings.conversion.by_group()
+    newest = [r for r in bound_rules.rows if r["as_of"] == bound_rules.date() and r["exports_usd"]]
+    compared = 0
+    for row in newest:
+        mine = app.get((row["place"], row["product_group"]))
+        if mine is None:
+            continue
+        view = [row]
+        shares = (bound_rules.direct(view), bound_rules.correlated(view), bound_rules.unmatched(view))
+        assert sum(shares) == pytest.approx(100.0)
+        for got, column in zip(shares, ("direct_usd", "correlated_usd", "unmatched_usd")):
+            assert got == pytest.approx(100 * mine[column] / mine["exports_usd"], abs=0.01), (row["place"], column)
+        compared += 1
+    assert compared == len(newest) == 577
+    eu = [r for r in bound_rules.rows if r["schedule"] == "EUN" and r["as_of"] == bound_rules.date()
+          and r["product_group"] == "All Products"]
+    want = 100 * sum(app[r["place"], "All Products"]["unmatched_usd"] for r in eu) / \
+        sum(app[r["place"], "All Products"]["exports_usd"] for r in eu)
+    assert bound_rules.unmatched(eu) == pytest.approx(want, abs=0.01) and round(want, 2) == 0.06

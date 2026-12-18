@@ -261,6 +261,33 @@ sources:
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/wto/bound_places.csv', header = true, all_varchar = true)
+      - name: bound_editions
+        description: >
+          data/wto/bound_editions.csv, the edition of the Harmonized System each Schedule read is printed in, quoted
+          from the head of its CTS page ("Harmonized System version HS 2007"), with the page's address. The walk
+          stg_hs_chains takes a Schedule's codes from that edition to HS2022, the edition of US exports by code.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/wto/bound_editions.csv', header = true, all_varchar = true)
+      - name: hs6_codes
+        description: >
+          data/hs/hs6_codes.csv, every 6-digit code of HS2002, HS2007, HS2012, HS2017 and HS2022, from UN Comtrade's
+          classification references H2 to H6 (scripts/refresh.py hs_correlation). A code the WCO's tables do not name
+          keeps its number into the next edition only if that edition has it; the test hs_chains_end_on_live_codes
+          holds every walk to a code of HS2022.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/hs/hs6_codes.csv', header = true, all_varchar = true)
+      - name: wco_table_pages
+        description: >
+          data/hs/wco_table_ii.jsonl, the WCO's Table II correlating each edition of the HS to the next (2002-2007,
+          2007-2012, 2012-2017, 2017-2022), one line per page of the PDF with the table, the two editions, the page
+          number, the PDF's address and the page's text laid out in its two columns (sources/hs_correlation.py). The
+          seed hs_correlations is read from it; the test hs_correlations_quote_the_wco_tables finds every pair on
+          its page.
+        meta:
+          external_location: >-
+            read_json('{{ var('data_dir') }}/hs/wco_table_ii.jsonl', format = 'newline_delimited')
       - name: us_exports_bound
         description: >
           data/wto/us_exports_bound_hs6.csv, US exports (FOB, UN Comtrade, flow X) by 6-digit HS code to the places of

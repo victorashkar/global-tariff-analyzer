@@ -328,6 +328,7 @@ def write_refresh(folder):
     manifest["us_exports"] = {"files": [], "retrieved": "2026-12-13"}
     manifest["eurostat_cn8"] = {"files": [], "retrieved": "2026-12-13"}
     manifest["bound_lines"] = {"files": [], "retrieved": "2026-12-13"}
+    manifest["hs_correlation"] = {"files": [], "retrieved": "2026-12-13"}
     (folder / "manifest.json").write_text(json.dumps(manifest))
     return folder
 

@@ -25,7 +25,9 @@
      trade-weighted bound averages and WITS's MFN averages), to the countries and product groups; its sheet shows the
      trade-weighted overhang on US goods of the 16 groups as SUM(bound rate x dollars) / SUM(dollars) minus
      SUM(MFN rate x imports) / SUM(imports), so a group or a set of countries is weighted, never averaged; blank
-     where that is negative or more than 1 dollar in 10 is on lines bound per unit, as in the mart. -->
+     where that is negative or more than 1 dollar in 10 is on lines bound per unit, as in the mart. The same data
+     source gives the shares of the US goods matched directly, through the HS correlation and still unmatched, each
+     a sum over a sum of exports_usd. -->
 <workbook original-version='18.1' source-build='2023.3.0' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
   <preferences>
     <preference name='ui.encoding.shelf.height' value='24' />
@@ -618,6 +620,10 @@
           <map key='[mfn_weight_kusd]' value='[bound_groups].[mfn_weight_kusd]' />
           <map key='[binding]' value='[bound_groups].[binding]' />
           <map key='[overhang_simple]' value='[bound_groups].[overhang_simple]' />
+          <map key='[direct_usd]' value='[bound_groups].[direct_usd]' />
+          <map key='[correlated_usd]' value='[bound_groups].[correlated_usd]' />
+          <map key='[unmatched_usd]' value='[bound_groups].[unmatched_usd]' />
+          <map key='[merged_usd]' value='[bound_groups].[merged_usd]' />
           <map key='[country_name]' value='[countries].[country_name]' />
           <map key='[group_kind]' value='[product_groups].[group_kind]' />
         </cols>
@@ -632,7 +638,7 @@
       <column caption='Lines bound per unit' datatype='integer' name='[non_ad_valorem_lines]' role='measure' type='quantitative' />
       <column caption='Bound, simple average (%)' datatype='real' name='[bound_simple]' role='measure' type='quantitative' />
       <column caption='US goods bought (USD)' datatype='real' name='[exports_usd]' role='measure' type='quantitative' />
-      <column caption='Under codes the Schedule prints (USD)' datatype='real' name='[matched_usd]' role='measure' type='quantitative' />
+      <column caption='Put on a line of the Schedule (USD)' datatype='real' name='[matched_usd]' role='measure' type='quantitative' />
       <column caption='On lines bound at a rate (USD)' datatype='real' name='[weighted_usd]' role='measure' type='quantitative' />
       <column caption='On lines bound per unit (USD)' datatype='real' name='[non_ad_valorem_usd]' role='measure' type='quantitative' />
       <column caption='Bound rate x dollars (USD)' datatype='real' name='[bound_rated_usd]' role='measure' type='quantitative' />
@@ -642,8 +648,21 @@
       <column caption='Imports from the US the MFN rate rests on (thousand USD)' datatype='real' name='[mfn_weight_kusd]' role='measure' type='quantitative' />
       <column caption='Binding' datatype='string' name='[binding]' role='dimension' type='nominal' />
       <column caption='Overhang, simple (points)' datatype='real' name='[overhang_simple]' role='measure' type='quantitative' />
+      <column caption='Under codes the Schedule prints (USD)' datatype='real' name='[direct_usd]' role='measure' type='quantitative' />
+      <column caption='Through the HS correlation (USD)' datatype='real' name='[correlated_usd]' role='measure' type='quantitative' />
+      <column caption='Still unmatched (USD)' datatype='real' name='[unmatched_usd]' role='measure' type='quantitative' />
+      <column caption='Merged codes whose bounds differ (USD)' datatype='real' name='[merged_usd]' role='measure' type='quantitative' />
       <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
       <column caption='Kind of group' datatype='string' name='[group_kind]' role='dimension' type='nominal' />
+      <column caption='Matched directly (% of US goods)' datatype='real' name='[Calculation_direct_share]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='100 * SUM([direct_usd]) / SUM([exports_usd])' />
+      </column>
+      <column caption='Matched through the HS correlation (% of US goods)' datatype='real' name='[Calculation_correlated_share]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='100 * SUM([correlated_usd]) / SUM([exports_usd])' />
+      </column>
+      <column caption='Still unmatched (% of US goods)' datatype='real' name='[Calculation_unmatched_share]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='100 * SUM([unmatched_usd]) / SUM([exports_usd])' />
+      </column>
       <column caption='Bound, trade-weighted (%)' datatype='real' name='[Calculation_bound_weighted]' role='measure' type='quantitative'>
         <calculation class='tableau' formula='SUM([bound_rated_usd]) / SUM([weighted_usd])' />
       </column>

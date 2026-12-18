@@ -38,7 +38,7 @@
          'columns': {'hts': 'variant', 'fedreg': 'variant', 'chapters': 'variant', 'wits': 'variant',
                      'wits_bound': 'variant', 'lists': 'variant', 'comtrade': 'variant', 'census': 'variant',
                      'census_hts10': 'variant', 'wto_notifications': 'variant', 'us_exports': 'variant',
-                     'eurostat_cn8': 'variant', 'bound_lines': 'variant'}},
+                     'eurostat_cn8': 'variant', 'bound_lines': 'variant', 'hs_correlation': 'variant'}},
         {'table': 'chapter99', 'path': 'hts/chapter99.json', 'format': 'json',
          'columns': {'release': 'variant', 'headings': 'variant'}},
         {'table': 'programs', 'path': 'programs.json', 'format': 'json',
@@ -91,17 +91,25 @@
          'columns': ['schedule', 'part', 'line', 'hs6', 'description', 'bound_text', 'kind', 'bound_rate']},
         {'table': 'bound_places', 'path': 'wto/bound_places.csv', 'format': 'csv',
          'columns': ['schedule', 'place']},
+        {'table': 'bound_editions', 'path': 'wto/bound_editions.csv', 'format': 'csv',
+         'columns': ['schedule', 'hs_edition', 'quote', 'url']},
+        {'table': 'hs6_codes', 'path': 'hs/hs6_codes.csv', 'format': 'csv',
+         'columns': ['edition', 'hs6']},
         {'table': 'us_exports_bound', 'path': 'wto/us_exports_bound_hs6.csv', 'format': 'csv',
          'columns': ['partner', 'year', 'hs6', 'value_usd']},
         {'table': 'bound_groups', 'path': 'wto/bound_groups.csv', 'format': 'csv',
          'columns': ['place', 'schedule', 'year', 'product_group', 'lines', 'ad_valorem_lines',
                      'non_ad_valorem_lines', 'unbound_lines', 'bound_simple', 'exports_usd', 'matched_usd',
-                     'weighted_usd', 'unbound_usd', 'non_ad_valorem_usd', 'bound_weighted']},
+                     'weighted_usd', 'unbound_usd', 'non_ad_valorem_usd', 'bound_weighted', 'direct_usd',
+                     'correlated_usd', 'unmatched_usd', 'merged_usd', 'bound_weighted_direct']},
         {'table': 'document_parts', 'path': 'federal_register/document_parts.jsonl', 'format': 'json',
          'columns': {'document_number': 'varchar', 'title': 'varchar', 'part': 'varchar', 'heading': 'varchar',
                      'char_start': 'integer', 'char_end': 'integer', 'page_images': 'integer'}},
         {'table': 'fta_origin_texts', 'path': 'fta_origin/texts.jsonl', 'format': 'json',
-         'columns': {'agreement': 'varchar', 'passage': 'varchar', 'url': 'varchar', 'text': 'varchar'}}
+         'columns': {'agreement': 'varchar', 'passage': 'varchar', 'url': 'varchar', 'text': 'varchar'}},
+        {'table': 'wco_table_pages', 'path': 'hs/wco_table_ii.jsonl', 'format': 'json',
+         'columns': {'table': 'varchar', 'from_edition': 'varchar', 'to_edition': 'varchar', 'page': 'integer',
+                     'url': 'varchar', 'text': 'varchar'}}
     ]) }}
 {% endmacro %}
 

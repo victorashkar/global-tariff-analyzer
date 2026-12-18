@@ -7,11 +7,15 @@ notices against US goods with their headers only: with no notice the mart partne
 And the quota's monthly Census lines with their header only: with no month the mart quota_fill_monthly is built
 empty. And the Spark step covered_shares_hts10's code shares with their header only: with no code the test that holds
 them to int_note52_code_shares has nothing to compare. And Eurostat's CN lines with their header only: with no line,
-every listed code is counted whole (basis '6-digit upper bound')."""
+every listed code is counted whole (basis '6-digit upper bound'). And the WTO Schedules' HS editions with their header
+only, beside the stored code lists of the HS editions and the WCO's tables."""
+
+import shutil
 
 from tariffatlas import wto_refresh
+from tariffatlas.paths import DATA
 from tariffatlas.spark.covered_shares_hts10 import CODE_FIELDS
-from tariffatlas.sources import census, cts, eurostat, wto
+from tariffatlas.sources import census, cts, eurostat, hs_correlation, wto
 
 
 def write_empty(folder):
@@ -54,6 +58,12 @@ def write_empty(folder):
                          ("us_exports_hs6.csv", wto_refresh.EXPORT_FIELDS)):
         if not (notices / name).exists():
             (notices / name).write_text(",".join(fields) + "\n")
+    # The HS editions' codes and the WCO's tables are the stored ones: the seed hs_correlations is read from them and
+    # its tests find every row on its page.
+    (folder / "hs").mkdir(parents=True, exist_ok=True)
+    for name in (hs_correlation.CODES, hs_correlation.TEXTS):
+        if not (folder / "hs" / name).exists():
+            shutil.copy(DATA / "hs" / name, folder / "hs" / name)
     cn = folder.joinpath(*wto_refresh.CN_FOLDER)
     cn.mkdir(parents=True, exist_ok=True)
     if not (cn / wto_refresh.CN_LINES).exists():
@@ -61,6 +71,7 @@ def write_empty(folder):
     # The bound rates by tariff line: no Schedule read, so bound_rates_by_group builds with no rows.
     from tariffatlas.spark import bound_rates
     for name, fields in (("bound_lines.csv", cts.FIELDS), ("bound_places.csv", ["schedule", "place"]),
+                         ("bound_editions.csv", cts.EDITION_FIELDS),
                          ("us_exports_bound_hs6.csv", ["partner", "year", "hs6", "value_usd"]),
                          ("bound_groups.csv", bound_rates.FIELDS)):
         if not (notices / name).exists():
