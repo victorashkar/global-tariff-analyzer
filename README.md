@@ -448,8 +448,8 @@ uncertified truck part is on it: the UK's at 50% pay $1,350,778,693.71 and the o
 (9903.94.31, note 33(i): 7.5 on top within 100,000 vehicles a year, 25 beyond) is read from its note into
 `data/hts/quotas.csv`, and `scripts/refresh.py census_quota` stores Census's 2025 UK imports of its 12 subheadings
 with their quantities (`data/census/quota_lines_hts10.csv`: 32 lines, 111,723 vehicles). `int_list_quotas` takes the
-share of the cars' dollars within the quota from the fill below (81.75%): $703,143,657.52 on transport equipment
-instead of $1,643,570,034.25 (the yearly share of 100,000 / 111,723 gave $613,963,674.59).
+share of the cars' dollars within the quota from the fill below: 100% on 2026's months, so $493,262,921.05 on transport
+equipment instead of $1,643,570,034.25 (2025's months alone gave 81.75% and $703,143,657.52).
 `tests/test_condition_pairs.py` works all three from the stored files. On Snowflake the two new files load through the
 same stage and COPY INTO as the other stored files (`snowflake_stored_files`), compiled with the rest and never run
 against Snowflake.
@@ -460,7 +460,8 @@ of entry, so a quarter with more than 25,000 UK cars pays 25 on the excess even 
 `scripts/refresh.py census_quota_monthly` reads the UK's imports of the quota's lines from each 2025 monthly Census file
 and takes each month as its file's year to date less the one before (`data/census/quota_monthly_hts10.csv`: 213 lines,
 11,254 to 18,901 cars a month; a dbt test holds them line by line to December's year to date). The dbt mart
-`quota_fill_monthly` fills the quota month by month with the limits that run from 2026: the first quarter's 46,747
+`quota_fill_monthly` filled the quota month by month with the limits that run from 2026 (on 2025's months; the next
+paragraph puts 2026's own in their place): the first quarter's 46,747
 cars take 25,000 (all of January, February's first 13,746) and the other three quarters (24,515, 22,570 and 17,891)
 fit, so 89,976 cars are within and 21,747 beyond, where the yearly share put 100,000 within; in dollars
 $5,895,694,684.12 of $7,211,473,115, 81.75% instead of 89.51%. A dbt test holds every quarter to 25,000 plus what is
@@ -473,6 +474,28 @@ the task `census_quota_monthly` of `refresh_trade` reads the months and builds t
 `history`. Tableau gets an eighth fact, `quota_fill` (12 months), with a sheet of the cars within by month, and Power BI the table `tableau_quota_fill` with the
 measures `Quota cars within`, `Quota cars beyond`, `Quota share within (%)` and `Quota duty (USD)`, followed in Python
 to the mart and the country page (never opened in Power BI or Tableau Desktop).
+
+**The UK's car quota on its own year (`census_quota_year`).** The limits are in force in 2026, so 2025's months are
+only a stand-in. `scripts/refresh.py census_quota_year` reads the same lines from every 2026 monthly file Census has
+published (`data/census/quota_monthly_hts10_2026.csv`: 168 lines, January to October 2026, 79,181 cars and
+$5,707,325,286) and, in the same pass, the UK's totals by 6-digit code and month
+(`data/census/quota_monthly_hs6_2026.csv`, 120 rows); the dbt test `quota_year_lines_add_up_to_census_hs6` holds the
+lines to them month by month to the dollar. `quota_fill_monthly` now fills 2026: each published month from 2026's own
+count (basis `actual`), November and December from 2025's (`stand-in`), with `actual_through` (2026-10-31). No quarter
+of 2026 passes its room (22,115 of 25,000; 23,411 of 25,000; 23,962 of 27,885; 24,634 of 26,589 with the two
+stand-ins), so all 94,122 cars and 100% of the dollars are within, and the UK's transport equipment on the car list
+pays $493,262,921.05 (4.36 points), against $703,143,657.52 on 2025's months. The country page shows a table of the
+four quarters marked actual, part actual or stand-in, with the room used, the month the limit was reached and the date
+the figures run to. `tests/test_quota_fill.py` works by hand a first quarter that crosses 25,000 in March (6,000 of
+March's 9,000 cars within at March's $65,000 average, $390,000,000, and $195,000,000 beyond), in Python and in dbt, and
+shows a dropped line or one dollar off stops the build. On Snowflake the file lands in `RAW.CENSUS_QUOTA_YEAR`
+(Terraform, below; `dbt run-operation load_census_quota_year`), the 6-digit totals with the other stored files; written,
+compiled and planned against mocked providers, never run against Snowflake. In Airflow the new task `census_quota_year`
+of `refresh_trade` reads the months and builds the fill with the 6-digit test before `history`. The Tableau fact and the
+Power BI table carry each month's mark (`basis`, `source_year`), `actual_through` and `annual_limit`; the workbook
+colours the months by their mark and adds `Share of the year's limit used (%)` and `Figures run to`, and Power BI adds
+`Quota figures run to`, `Quota year used (%)`, `Quota room used (%)` and `Quota cars, actual months`, followed in Python
+to the country page's figures within 0.01 points (never opened in Power BI or Tableau Desktop).
 
 **How much of Canada's and Mexico's trade entered free under USMCA (`usmca_claimed_share`).** Their country-wide
 duties (9903.05.29 and 9903.05.55) do not apply to goods "entered free of duty under" USMCA (US note 52(g) and (h)),
@@ -838,7 +861,7 @@ number order into the set's name and charges each part its folded rule from `lis
 lists above column 1, less the smaller of a one-of-two pair, or the largest where a pair is not settled); `Listed duty (points)`, which also takes a rate in all
 with the column 1 rate chosen (Japan's car parts in Transportation at 2.40: 1.07 points, 2.13 at 25), and is the sum
 of `Listed duty, certified (points)` (the share chosen in `Condition share` of a conditional list at its own rate,
-and a quota list's dollars within the quota at the quota's rate: the UK's cars in Transportation 6.21 points, 14.53 if
+and a quota list's dollars within the quota at the quota's rate: the UK's cars in Transportation 4.36 points, 14.53 if
 all paid 25) and `Listed duty, uncertified (points)` (the rest of a conditional list's dollars that its paired heading
 names, at that heading's points, the lower of two when `Heading claimed` is "lower": the UK's drones in
 Transportation at 40% certified, 0.79 and 11.78 points); the two- and any-number-of-lists measures charge the same
@@ -1252,13 +1275,14 @@ time. `infra/` is Terraform with two providers at exact versions (`Snowflake-Lab
 | Table and file format of the same files in every chapter | `RAW.CENSUS_MONTHLY_HTS10_ALL` (the same columns; its comment names the chapters of the local `census_all_chapters`, 01 to 97), `RAW.TARIFF_CENSUS_MONTHLY_HTS10_ALL_CSV` | the latest 12 months `int_note52_line_shares` reads; only ever added to (`load_census_months_hts10_all`) |
 | Table and file format of the Census 10-digit lines | `RAW.CENSUS_HTS10` (partner, year, 10-digit number, dollars, typed, none null), `RAW.TARIFF_CENSUS_HTS10_CSV` (its own format; refuses a line of another layout) | the lines of chapters 44, 87 and 94 `stg_census_hts10` reads; only ever added to |
 | Table and file format of Census's import charges | `RAW.CENSUS_CHARGES` (partner, year, 10-digit number, customs value, charges and CIF in whole dollars, typed, none null), `RAW.TARIFF_CENSUS_CHARGES_CSV` (its own format; refuses a line of another layout) | the lines `stg_census_charges` reads, from which `freight_by_code` gives each code its own FOB / CIF; only ever added to |
-| Table and file format of the UK's cars under the quota by month | `RAW.CENSUS_QUOTA_MONTHLY` (quota heading, partner, year, month, 10-digit number, unit, vehicles and dollars, typed, none null), `RAW.TARIFF_CENSUS_QUOTA_MONTHLY_CSV` (its own format; refuses a line of another layout) | the months `quota_fill_monthly` fills the quota with; replaced whole on each refresh, since every month of the year is read again |
+| Table and file format of the UK's cars under the quota by month | `RAW.CENSUS_QUOTA_MONTHLY` (quota heading, partner, year, month, 10-digit number, unit, vehicles and dollars, typed, none null), `RAW.TARIFF_CENSUS_QUOTA_MONTHLY_CSV` (its own format; refuses a line of another layout) | 2025's months, which `quota_fill_monthly` takes for the months of 2026 not yet published; replaced whole on each refresh, since every month of the year is read again |
+| Table and file format of the UK's cars under the quota in 2026 | `RAW.CENSUS_QUOTA_YEAR` (the same columns), `RAW.TARIFF_CENSUS_QUOTA_YEAR_CSV` (its own format) | 2026's published months, which `quota_fill_monthly` fills the quota with first; replaced whole on each refresh |
 | Table and file format of the Spark code shares | `RAW.COVERED_SHARE_CODES` (partner, year, heading, 6-digit code, basis, Comtrade dollars, subheadings, even split, lines, line dollars, line share, shares used, window; only the line share may be null), `RAW.TARIFF_COVERED_SHARE_CODES_CSV` (its own format; an empty field loads as NULL) | the shares of note 52's lists by code the Spark step `covered_shares_hts10` writes, each code by 10-digit line or even split; replaced whole on each run; a dbt test holds its line shares to `int_note52_code_shares` |
 | Table and file format of Eurostat's CN lines | `RAW.EUROSTAT_CN8` (member, year, 8-digit CN line, 6-digit code, euros, typed, none null), `RAW.TARIFF_EUROSTAT_CN8_CSV` (its own format) | each EU member's imports from the US by CN line, which `int_eu_listed_codes` splits each listed code by; replaced whole on each refresh |
 | Tables and file format of Census's exports to the EU | `RAW.CENSUS_EXPORTS_SB8` (partner, year, 8-digit Schedule B line, 6-digit code, dollars, typed, none null), `RAW.CENSUS_EXPORTS_HS6` (partner, year, 6-digit code, dollars), `RAW.TARIFF_CENSUS_EXPORTS_CSV` (their format) | US exports to each EU member by Schedule B line and by code, which `int_eu_listed_codes_us_side` splits each listed code by from the US side; replaced whole on each refresh |
 | Table and file format of Comtrade's totals | `RAW.COMTRADE_TOTALS` (partner, Comtrade code, year, dollars at CIF and at FOB, typed, none null), `RAW.TARIFF_COMTRADE_TOTALS_CSV` (its own format) | the totals `int_valuation_basis` takes each partner's FOB / CIF from; replaced whole on each refresh, since Comtrade answers a year in one call |
-| Role `LOADER` | usage on the warehouse, database and `RAW`, create table in `RAW`, read and write on the stage, insert and select on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_MONTHLY_HTS10_ALL`, `RAW.CENSUS_HTS10` and `RAW.CENSUS_CHARGES`, insert, select and truncate on `RAW.COMTRADE_TOTALS`, `RAW.CENSUS_QUOTA_MONTHLY`, `RAW.COVERED_SHARE_CODES`, `RAW.WTO_NOTICE_LINES`, `RAW.EUROSTAT_CN8`, `RAW.CENSUS_EXPORTS_SB8` and `RAW.CENSUS_EXPORTS_HS6` (the only truncates granted), and their file formats | `load_stored_files`, `load_census_months`, `load_census_months_hts10`, `load_census_months_hts10_all`, `load_census_hts10`, `load_census_charges`, `load_census_quota_monthly`, `load_covered_share_codes`, `load_comtrade_totals`, `load_wto_notice_lines`, `load_eurostat_cn8`, `load_census_exports` |
-| Role `TRANSFORMER` | the same usage, select on the tables of `RAW` (and by name on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_MONTHLY_HTS10_ALL`, `RAW.CENSUS_HTS10`, `RAW.CENSUS_CHARGES`, `RAW.CENSUS_QUOTA_MONTHLY`, `RAW.COVERED_SHARE_CODES`, `RAW.WTO_NOTICE_LINES`, `RAW.EUROSTAT_CN8`, `RAW.CENSUS_EXPORTS_SB8`, `RAW.CENSUS_EXPORTS_HS6` and `RAW.COMTRADE_TOTALS`, so the grants do not depend on the order objects are created in), read on the stage, create table and view in `STAGING` and `MARTS` | dbt (the profile's default role); the incremental model needs nothing more, since it merges into its own table in `MARTS` |
+| Role `LOADER` | usage on the warehouse, database and `RAW`, create table in `RAW`, read and write on the stage, insert and select on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_MONTHLY_HTS10_ALL`, `RAW.CENSUS_HTS10` and `RAW.CENSUS_CHARGES`, insert, select and truncate on `RAW.COMTRADE_TOTALS`, `RAW.CENSUS_QUOTA_MONTHLY`, `RAW.CENSUS_QUOTA_YEAR`, `RAW.COVERED_SHARE_CODES`, `RAW.WTO_NOTICE_LINES`, `RAW.EUROSTAT_CN8`, `RAW.CENSUS_EXPORTS_SB8` and `RAW.CENSUS_EXPORTS_HS6` (the only truncates granted), and their file formats | `load_stored_files`, `load_census_months`, `load_census_months_hts10`, `load_census_months_hts10_all`, `load_census_hts10`, `load_census_charges`, `load_census_quota_monthly`, `load_census_quota_year`, `load_covered_share_codes`, `load_comtrade_totals`, `load_wto_notice_lines`, `load_eurostat_cn8`, `load_census_exports` |
+| Role `TRANSFORMER` | the same usage, select on the tables of `RAW` (and by name on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_MONTHLY_HTS10_ALL`, `RAW.CENSUS_HTS10`, `RAW.CENSUS_CHARGES`, `RAW.CENSUS_QUOTA_MONTHLY`, `RAW.CENSUS_QUOTA_YEAR`, `RAW.COVERED_SHARE_CODES`, `RAW.WTO_NOTICE_LINES`, `RAW.EUROSTAT_CN8`, `RAW.CENSUS_EXPORTS_SB8`, `RAW.CENSUS_EXPORTS_HS6` and `RAW.COMTRADE_TOTALS`, so the grants do not depend on the order objects are created in), read on the stage, create table and view in `STAGING` and `MARTS` | dbt (the profile's default role); the incremental model needs nothing more, since it merges into its own table in `MARTS` |
 | Role `READER` | usage on the warehouse, database and `MARTS`, select on its tables and views (now and future) | Tableau and Power BI |
 | Databricks job | `tariffatlas trade by code`: the bundle's nine tasks on one job cluster of `databricks_num_workers` workers (1) of `databricks_node_type_id` (`m5d.large`), Runtime 17.3, checked out from this repository | the same job as `databricks.yml`, for a team that keeps jobs in Terraform; use one or the other |
 
@@ -1854,11 +1878,11 @@ images in `docs/screenshots`, each in the light and the dark theme (pass `--chro
   chips, patented medicines and drones; section 301 lists 1, 2, 3 and 4A and the 2024 increases on China), one or two
   at a time as parts of a scenario on the country and diversion pages, one on the every-origin page (a list whose
   heading names no country). Each partner pays its own heading's rate where the list's note names one. The UK's
-  cars pay the quota's 7.5% (9903.94.31, note 33(i)) on 81.75% of their dollars, the share within when Census's
-  2025 months fill the quota in order of entry, 25,000 a quarter and 100,000 a year, and 25% on the rest. Within a
-  month the order of entry is not known, so a month's cars within are valued at its own average; the limits are
-  those from 2026 (2025's own was 65,205 from June 30), and Census's 2025 months stand in for the year the trade by
-  code is from (2023). Five of them are given by a condition instead of
+  cars pay the quota's 7.5% (9903.94.31, note 33(i)) on the share of their dollars within it when Census's 2026
+  months fill the quota in order of entry, 25,000 a quarter and 100,000 a year, and 25% on the rest: 100%, since no
+  quarter of 2026 has passed its room. Census's 2026 months run to October; November and December are 2025's,
+  standing in and marked so. Within a month the order of entry is not known, so a month's cars within are valued at
+  its own average; the fill is applied to the year the trade by code is from (2023). Five of them are given by a condition instead of
   codes (truck parts certified for US production, 9903.74.09; intermodal chassis and ship-to-shore cranes, both from
   10 January 2027; the certified drones of the UK, 9903.08.23, and of the EU, Japan, Korea, Switzerland,
   Liechtenstein and Taiwan, 9903.08.24, whose parts must come from those countries or the US): a scenario takes one

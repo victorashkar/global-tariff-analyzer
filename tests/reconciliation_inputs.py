@@ -40,6 +40,10 @@ def write_empty(folder):
             "heading,partner,year,hts10,unit1,quantity1,unit2,quantity2,value_usd\n")
     if not (folder / "census" / census.QUOTA_MONTHLY_FILE).exists():
         (folder / "census" / census.QUOTA_MONTHLY_FILE).write_text(",".join(census.QUOTA_MONTHLY_FIELDNAMES) + "\n")
+    if not (folder / "census" / census.QUOTA_YEAR_FILE).exists():
+        (folder / "census" / census.QUOTA_YEAR_FILE).write_text(",".join(census.QUOTA_MONTHLY_FIELDNAMES) + "\n")
+    if not (folder / "census" / census.QUOTA_YEAR_HS6_FILE).exists():
+        (folder / "census" / census.QUOTA_YEAR_HS6_FILE).write_text(",".join(census.QUOTA_HS6_FIELDNAMES) + "\n")
     if not (folder / "comtrade" / "covered_share_codes.csv").exists():
         (folder / "comtrade" / "covered_share_codes.csv").write_text(",".join(CODE_FIELDS) + "\n")
     hts10 = folder / "census" / "usmca_monthly_hts10"

@@ -9,6 +9,7 @@
     census_hts10_all ------------------------------------------------------------------> history
     census_charges --------------------------------------------------------------------> history
     census_quota_monthly --------------------------------------------------------------> history
+    census_quota_year -----------------------------------------------------------------> history
     wto_notifications -----------------------------------------------------------------> history
     eurostat_cn8 ----------------------------------------------------------------------> history
     wto_notifications, eurostat_cn8 --> census_exports_sb8 ---------------------------------> history
@@ -58,6 +59,14 @@ everything upstream and their tests in a scratch database, so a quarter that tak
 carried into it, a year beyond 100,000, or months that do not add up to the December file's year line by line fail
 here, before `history` records the within share the country page charges at 7.5 points. It steps aside for a
 TRADE_DATA_DIR copy like census_hts10.
+
+`census_quota_year` reads every monthly Census file of 2026 that Census has published (the same cache; the latest
+found by looking back from last month) for the same lines, the quota's own year, with the UK's totals by 6-digit code
+and month read in the same pass (scripts/refresh.py census_quota_year), and builds quota_fill_monthly and
+int_list_quotas with everything upstream and the test quota_year_lines_add_up_to_census_hs6 in a scratch database, so a
+month whose 10-digit lines do not add up to its 6-digit totals to the dollar fails here, before `history` records the
+within share. quota_fill_monthly fills 2026 with these months and takes 2025's only for the months not yet published.
+It steps aside for a TRADE_DATA_DIR copy like census_hts10.
 
 `census_claims` fetches each month Census has published since the last one stored, for Canada and Mexico: the
 6-digit file by program and rate provision (scripts/refresh.py census) and the same month by 10-digit number in
@@ -242,6 +251,23 @@ def census_quota_monthly():
         "+quota_fill_monthly +int_list_quotas quota_months_add_up_to_the_year")}
 
 
+# The dbt selection census_quota_year builds: the fill with everything upstream of it, and the test that holds the
+# year's 10-digit lines to the 6-digit totals.
+QUOTA_YEAR_SELECTOR = "+quota_fill_monthly +int_list_quotas quota_year_lines_add_up_to_census_hs6"
+
+
+def census_quota_year():
+    """The UK's cars under the quota's subheadings month by month of 2026 through the latest month Census has
+    published, then a dbt build of quota_fill_monthly and int_list_quotas with every model upstream and the test that
+    holds the lines to the 6-digit totals."""
+    if DATA.resolve() != (ROOT / "data").resolve():
+        raise AirflowSkipException("the Census files are written to %s, not TRADE_DATA_DIR" % (ROOT / "data"))
+    import refresh
+    import warehouse
+    rows = refresh.refresh_census_quota_year()
+    return {"rows": len(rows), "built": warehouse.build_models(QUOTA_YEAR_SELECTOR)}
+
+
 def census_claims():
     """The months Census has published since the last stored, by 6-digit code and by 10-digit number (the chapters
     of census.CLAIM_CHAPTERS, checked against the stored lists first), then a dbt build of the USMCA claims marts and
@@ -404,6 +430,9 @@ with DAG(
     # The monthly files come from census.gov too: outside the comtrade pool and last in line, like census_hts10.
     census_quota = PythonOperator(task_id="census_quota_monthly", python_callable=census_quota_monthly,
                                   priority_weight=0, weight_rule="absolute")
+    # And 2026's months, the quota's own year, from the same zips: outside the pool and last in line too.
+    census_quota_now = PythonOperator(task_id="census_quota_year", python_callable=census_quota_year,
+                                      priority_weight=0, weight_rule="absolute")
     # The notices come from docs.wto.org, the exports from the Comtrade preview: in the pool, with the same retries.
     notified = PythonOperator(
         task_id="wto_notifications",
@@ -474,6 +503,7 @@ with DAG(
     census_all_lines >> dated
     census_freight >> dated
     census_quota >> dated
+    census_quota_now >> dated
     notified >> dated
     cn_lines >> dated
     [notified, cn_lines] >> sb_lines >> dated

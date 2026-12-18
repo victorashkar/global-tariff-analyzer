@@ -41,8 +41,9 @@ models:
     description: >
       A tariff-rate quota filled month by month in order of entry (quota_fill_monthly: the UK's cars under 9903.94.31,
       25,000 a quarter plus what is carried into it, 100,000 a year), one row per quota and month: the month's cars and
-      dollars, the quarter's room and cars within, and the month's cars and dollars within and beyond. Also a table of
-      the Power BI model, related to the country table on partner_iso3.
+      dollars, the quarter's room and cars within, and the month's cars and dollars within and beyond, each month
+      marked actual (2026's own count) or stand-in (2025's, where 2026's is not published yet), with the date the
+      actual figures run to. Also a table of the Power BI model, related to the country table on partner_iso3.
     data_tests:
       - unique_together: {arguments: {columns: [quota_heading, month]}}
     columns:
@@ -58,6 +59,11 @@ models:
         data_tests:
           - not_null
           - not_above: {arguments: {ceiling: census_usd}}
+      - name: basis
+        data_tests:
+          - accepted_values: {arguments: {values: ['actual', 'stand-in']}}
+      - name: actual_through
+        data_tests: [not_null]
   - name: tableau_usmca_claims
     description: >
       US imports from Canada and Mexico by month, scope ('all', 'note52', and off the steel and aluminum

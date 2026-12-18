@@ -393,6 +393,36 @@ models:
       - name: unit1
         data_tests:
           - accepted_values: {arguments: {values: ['NO']}}
+  - name: stg_census_quota_year
+    description: >
+      The quota partner's US imports for consumption of every 10-digit line under a quota's subheadings by month of
+      2026, the quota's own year, through the latest month Census has published
+      (data/census/quota_monthly_hts10_2026.csv), with quantity 1 (vehicles) and the value.
+    data_tests:
+      - unique_together: {arguments: {columns: [quota_heading, partner, year, month, hts10]}}
+    columns:
+      - name: quota_heading
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_list_quotas'), field: quota_heading}}
+      - name: month
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 1, high: 12}}
+      - name: unit1
+        data_tests:
+          - accepted_values: {arguments: {values: ['NO']}}
+  - name: stg_census_quota_year_hs6
+    description: >
+      The quota partner's imports by 6-digit code of the quota's subheadings and month of 2026, one row per code and
+      month read (0 included), summed on their own from the same Census files.
+    data_tests:
+      - unique_together: {arguments: {columns: [quota_heading, partner, year, month, hs6]}}
+    columns:
+      - name: month
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 1, high: 12}}
   - name: stg_wto_notices
     description: >
       The WTO notices of proposed suspension of concessions against US goods since 2025 (Article 12.5 of the Agreement

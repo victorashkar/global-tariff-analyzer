@@ -21,8 +21,10 @@
      fact carries the listed dollars of both sides with their basis (the partner's CN lines, Schedule B's lines and
      the 6-digit upper bound), so the share on each side and the gap between them are sums over sums too. The eighth
      data source joins the eighth fact, "quota_fill" (the UK's car quota filled month by month in order of entry,
-     25,000 a quarter and 100,000 a year), to the countries; its sheet draws the cars within each month, coloured by
-     quarter, with the share of the dollars within as a sum over a sum. The ninth data source joins the ninth fact,
+     25,000 a quarter and 100,000 a year, for 2026: each month 2026's own Census count where published, marked
+     actual, else 2025's, marked stand-in), to the countries; its sheet draws the cars within each month, coloured by
+     that mark, with the share of the dollars within as a sum over a sum; the share of the year's limit used and the
+     date the actual figures run to are fields beside it. The ninth data source joins the ninth fact,
      "bound_groups" (per place whose WTO Schedule was read line by line and product group, the simple and
      trade-weighted bound averages and WITS's MFN averages), to the countries and product groups; its sheet shows the
      trade-weighted overhang on US goods of the 16 groups as SUM(bound rate x dollars) / SUM(dollars) minus
@@ -557,6 +559,10 @@
           <map key='[year]' value='[quota_fill].[year]' />
           <map key='[quarter]' value='[quota_fill].[quarter]' />
           <map key='[month]' value='[quota_fill].[month]' />
+          <map key='[basis]' value='[quota_fill].[basis]' />
+          <map key='[source_year]' value='[quota_fill].[source_year]' />
+          <map key='[actual_through]' value='[quota_fill].[actual_through]' />
+          <map key='[annual_limit]' value='[quota_fill].[annual_limit]' />
           <map key='[vehicles]' value='[quota_fill].[vehicles]' />
           <map key='[census_usd]' value='[quota_fill].[census_usd]' />
           <map key='[room]' value='[quota_fill].[room]' />
@@ -577,6 +583,10 @@
       <column caption='Year' datatype='integer' name='[year]' role='dimension' type='ordinal' />
       <column caption='Quarter' datatype='integer' name='[quarter]' role='dimension' type='ordinal' />
       <column caption='Month' datatype='date' name='[month]' role='dimension' type='ordinal' />
+      <column caption='Actual or stand-in' datatype='string' name='[basis]' role='dimension' type='nominal' />
+      <column caption='Year counted' datatype='integer' name='[source_year]' role='dimension' type='ordinal' />
+      <column caption='Actual figures run to' datatype='date' name='[actual_through]' role='dimension' type='ordinal' />
+      <column caption='Year&apos;s limit' datatype='integer' name='[annual_limit]' role='measure' type='quantitative' />
       <column caption='Cars' datatype='integer' name='[vehicles]' role='measure' type='quantitative' />
       <column caption='Cars&apos; value (USD)' datatype='real' name='[census_usd]' role='measure' type='quantitative' />
       <column caption='Room in the quarter' datatype='integer' name='[room]' role='measure' type='quantitative' />
@@ -590,6 +600,12 @@
       <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
       <column caption='Share of the dollars within the quota (%)' datatype='real' name='[Calculation_share_within]' role='measure' type='quantitative'>
         <calculation class='tableau' formula='SUM([within_usd]) / SUM([census_usd]) * 100' />
+      </column>
+      <column caption='Share of the year&apos;s limit used (%)' datatype='real' name='[Calculation_year_used]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([within_vehicles]) / MAX([annual_limit]) * 100' />
+      </column>
+      <column caption='Figures run to' datatype='date' name='[Calculation_figures_to]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='MAX([actual_through])' />
       </column>
     </datasource>
     <datasource caption='Bound rates by product group' inline='true' name='federated.bound_groups' version='18.1'>
@@ -1144,7 +1160,7 @@
       <layout-options>
         <title>
           <formatted-text>
-            <run>The UK&apos;s car quota (9903.94.31) filled month by month in order of entry, 25,000 a quarter and 100,000 a year: cars within each month, and the share of the dollars within</run>
+            <run>The UK&apos;s car quota (9903.94.31) for 2026 filled month by month in order of entry, 25,000 a quarter and 100,000 a year: cars within each month, coloured by whether the month is 2026&apos;s own count (actual) or 2025&apos;s standing in, and the share of the dollars within</run>
           </formatted-text>
         </title>
       </layout-options>
@@ -1155,13 +1171,13 @@
           </datasources>
           <datasource-dependencies datasource='federated.quota_fill'>
             <column caption='Month' datatype='date' name='[month]' role='dimension' type='ordinal' />
-            <column caption='Quarter' datatype='integer' name='[quarter]' role='dimension' type='ordinal' />
+            <column caption='Actual or stand-in' datatype='string' name='[basis]' role='dimension' type='nominal' />
             <column caption='Cars within the quota' datatype='integer' name='[within_vehicles]' role='measure' type='quantitative' />
             <column caption='Share of the dollars within the quota (%)' datatype='real' name='[Calculation_share_within]' role='measure' type='quantitative'>
               <calculation class='tableau' formula='SUM([within_usd]) / SUM([census_usd]) * 100' />
             </column>
             <column-instance column='[month]' derivation='None' name='[none:month:qk]' pivot='key' type='quantitative' />
-            <column-instance column='[quarter]' derivation='None' name='[none:quarter:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[basis]' derivation='None' name='[none:basis:nk]' pivot='key' type='nominal' />
             <column-instance column='[within_vehicles]' derivation='Sum' name='[sum:within_vehicles:qk]' pivot='key' type='quantitative' />
             <column-instance column='[Calculation_share_within]' derivation='User' name='[usr:Calculation_share_within:qk]' pivot='key' type='quantitative' />
           </datasource-dependencies>
@@ -1175,7 +1191,7 @@
             </view>
             <mark class='Bar' />
             <encodings>
-              <color column='[federated.quota_fill].[none:quarter:ok]' />
+              <color column='[federated.quota_fill].[none:basis:nk]' />
               <text column='[federated.quota_fill].[usr:Calculation_share_within:qk]' />
             </encodings>
           </pane>

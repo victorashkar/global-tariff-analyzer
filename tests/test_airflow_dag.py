@@ -64,7 +64,7 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     assert dag.get_task("census_hts10").upstream_task_ids == set()
     assert dag.get_task("history").upstream_task_ids == {"manifest", "census_hts10", "census_claims",
                                                          "census_hts10_all", "census_charges", "census_quota_monthly",
-                                                         "wto_notifications", "eurostat_cn8", "census_exports_sb8",
+                                                         "census_quota_year", "wto_notifications", "eurostat_cn8", "census_exports_sb8",
                                                          "bound_lines"}
     # Census's import charges by 10-digit line too, outside the Comtrade pool: the history, then the Spark jobs
     # (freight_by_code among them) and the report all come after it.
@@ -74,6 +74,10 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     assert dag.get_task("census_quota_monthly").upstream_task_ids == set()
     assert dag.get_task("census_quota_monthly").pool != "comtrade"
     assert dag.get_task("census_quota_monthly").priority_weight == 0
+    # So does 2026, the quota's own year, which the fill takes first and 2025 only for months not yet published.
+    assert dag.get_task("census_quota_year").upstream_task_ids == set()
+    assert dag.get_task("census_quota_year").pool != "comtrade"
+    assert dag.get_task("census_quota_year").priority_weight == 0
     assert dag.get_task("history").trigger_rule == "none_failed" and dag.get_task("census_hts10").pool != "comtrade"
     # So do the monthly USMCA claims, by 6-digit code and by 10-digit number, outside the Comtrade pool.
     assert dag.get_task("census_claims").upstream_task_ids == set()
@@ -211,6 +215,22 @@ def test_the_census_quota_monthly_task_reads_the_months_then_builds_the_quota_fi
     assert dag.get_task("census_quota_monthly").python_callable() == {"rows": 4, "built": 9}
     from test_quota_fill import SELECTOR
     assert done == ["census_quota_monthly", SELECTOR]
+
+
+def test_the_census_quota_year_task_reads_2026_then_builds_the_fill_with_the_hs6_test(monkeypatch):
+    """census_quota_year runs the refresh step (every month of 2026 Census has published), then a dbt build of
+    quota_fill_monthly and int_list_quotas with everything upstream and the test that holds the year's 10-digit lines
+    to the 6-digit totals; both are replaced by recorders here, as the build is tested in test_quota_fill.py."""
+    import refresh
+    import warehouse
+    monkeypatch.delenv("TRADE_DATA_DIR", raising=False)
+    dag = load()
+    done = []
+    monkeypatch.setattr(refresh, "refresh_census_quota_year", lambda: done.append("census_quota_year") or [{}] * 168)
+    monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 11)
+    assert dag.get_task("census_quota_year").python_callable() == {"rows": 168, "built": 11}
+    assert done == ["census_quota_year",
+                    "+quota_fill_monthly +int_list_quotas quota_year_lines_add_up_to_census_hs6"]
 
 
 def test_the_wto_notifications_task_reads_the_notices_then_builds_the_measures_mart(monkeypatch):
@@ -411,6 +431,7 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
                      "census_hts10": ("skipped", 1), "census_claims": ("skipped", 1),
                      "census_hts10_all": ("skipped", 1),
                      "census_charges": ("skipped", 1), "census_quota_monthly": ("skipped", 1),
+                     "census_quota_year": ("skipped", 1),
                      "wto_notifications": ("skipped", 1), "eurostat_cn8": ("skipped", 1), "bound_lines": ("skipped", 1),
                      "census_exports_sb8": ("skipped", 1),
                      "totals": ("success", 1), "census_totals": ("skipped", 1),

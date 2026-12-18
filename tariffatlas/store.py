@@ -5,7 +5,7 @@ import json
 from collections import defaultdict
 from functools import cached_property, lru_cache
 
-from . import binding, history, programs
+from . import binding, history, programs, quota_fill
 from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
 from .bound_conversion import BoundConversion
@@ -167,6 +167,7 @@ class Store:
         self.usmca_claims, self.usmca_claims_date = self._load_usmca_claims(data)
         self.usmca_windows = self._load_usmca_windows(data)
         self.vehicles_wood_shares, self.vehicles_wood_date = self._load_vehicles_wood(data)
+        self.quota_months = self._load_quota_months(data)
         self.partner_measures = PartnerMeasures(data, self.manifest)
         self.line_bindings = LineBindings(data, self.manifest, BoundConversion(data, self.book.wits_groups()))
         self.ordinary = defaultdict(dict)
@@ -282,6 +283,43 @@ class Store:
                     r, year=int(r["year"]), census_year=int(r["census_year"]) if r["census_year"] else None, codes_on_lists=int(r["codes_on_lists"]),
                     **{f: float(r[f]) for f in money})
         return out, newest
+
+    @staticmethod
+    def _load_quota_months(data):
+        """{partner: {quota heading: [month rows of `quota_fill.fill`, with basis, source_year and actual_through]}}
+        from data/powerbi/tableau_quota_fill.csv, the dbt model of the quota filled month by month for 2026 (each
+        month 2026's own count where Census has published it, else 2025's standing in); {} without it."""
+        path = data / "powerbi" / "tableau_quota_fill.csv"
+        out = defaultdict(lambda: defaultdict(list))
+        for r in _csv(path) if path.exists() else []:
+            out[r["partner_iso3"]][r["quota_heading"]].append({
+                "month": int(r["month"][5:7]), "quarter": int(r["quarter"]), "year": int(r["year"]),
+                "basis": r["basis"], "source_year": int(r["source_year"]),
+                "actual_through": datetime.date.fromisoformat(r["actual_through"]),
+                "vehicles": int(r["vehicles"]), "value_usd": float(r["census_usd"]), "room": int(r["room"]),
+                "quarter_within": int(r["quarter_within"]), "within": int(r["within_vehicles"]),
+                "beyond": int(r["beyond_vehicles"]), "within_usd": float(r["within_usd"]),
+                "beyond_usd": float(r["beyond_usd"]), "annual_limit": int(r["annual_limit"])})
+        return out
+
+    def quota_year(self, iso3, heading):
+        """The quota's year filled month by month for one partner and quota heading: {year, months (sorted),
+        quarters (quota_fill.quarters), actual_through, actual_months, actual_vehicles, vehicles, within, beyond,
+        annual_limit, year_used (cars within over the year's limit, in percent), within_share (dollars within over
+        all, in percent)}; None where the model has no row."""
+        months = sorted(self.quota_months.get(iso3, {}).get(heading, []), key=lambda r: r["month"])
+        if not months:
+            return None
+        total = quota_fill.totals(months)
+        limit = months[0]["annual_limit"]
+        actual = [r for r in months if r["basis"] == quota_fill.ACTUAL]
+        return {"year": months[0]["year"], "months": months, "quarters": quota_fill.quarters(months),
+                "actual_through": months[0]["actual_through"], "actual_months": len(actual),
+                "actual_vehicles": sum(r["vehicles"] for r in actual),
+                "stand_in_year": next((r["source_year"] for r in months if r["basis"] != quota_fill.ACTUAL), None),
+                "vehicles": total["vehicles"], "within": total["within"], "beyond": total["beyond"],
+                "annual_limit": limit, "year_used": total["within"] / limit * 100,
+                "within_share": total["within_usd"] / total["value_usd"] * 100 if total["value_usd"] else None}
 
     def vehicles_wood(self, iso3):
         """{product group: row} of the mart vehicles_wood_off_lists for one partner: its trade by code in the group

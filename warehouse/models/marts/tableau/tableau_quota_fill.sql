@@ -4,7 +4,10 @@
 -- room and its cars within, and the month's cars and dollars within the quota (at quota_points) and beyond it (at the
 -- list's list_points). It joins tableau_countries (partner_iso3). The Power BI measures 'Quota share within (%)' and
 -- 'Quota duty (USD)' divide and add the sums over the months in view, so a quarter's or the year's share is its
--- dollars within over its dollars, not an average of the months'.
+-- dollars within over its dollars, not an average of the months'. Each month is marked basis 'actual' (2026's own
+-- Census count) or 'stand-in' (the same month of 2025, source_year, where 2026's is not published yet), and
+-- actual_through is the date the actual figures run to; annual_limit is the year's 100,000, which 'Quota year used
+-- (%)' divides the cars within by.
 select
     quota_heading,
     list_heading,
@@ -12,8 +15,12 @@ select
     year,
     quarter,
     month_start as month,
+    basis,
+    source_year,
+    actual_through,
     vehicles,
     census_usd,
+    annual_limit,
     carried_in,
     room,
     quarter_vehicles,

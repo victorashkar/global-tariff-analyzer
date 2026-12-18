@@ -73,6 +73,26 @@ sources:
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/census/quota_monthly_hts10.csv', header = true, all_varchar = true)
+      - name: census_quota_year
+        description: >
+          data/census/quota_monthly_hts10_2026.csv, the same lines as census_quota_monthly month by month of 2026, the
+          quota's own year (note 33(i)'s 100,000 a year and 25,000 a quarter run from January 1, 2026), through the
+          latest month Census has published (scripts/refresh.py census_quota_year). quota_fill_monthly fills the quota
+          with these months and with 2025's only where 2026's are not published yet. On Snowflake the file lands in
+          the table raw.census_quota_year that infra/snowflake.tf creates, emptied and copied in again by
+          load_census_quota_year (macros/snowflake_stage.sql).
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/census/quota_monthly_hts10_2026.csv', header = true, all_varchar = true)
+      - name: census_quota_year_hs6
+        description: >
+          data/census/quota_monthly_hs6_2026.csv, the quota partner's imports of every line under the 6-digit codes of
+          the quota's subheadings, summed by code and month in the same pass as census_quota_year but on their own, one
+          row per code and month read (0 included): the totals the test quota_year_lines_add_up_to_census_hs6 holds
+          the 10-digit lines to, and the months that count as published.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/census/quota_monthly_hs6_2026.csv', header = true, all_varchar = true)
       - name: covered_share_codes
         description: >
           data/comtrade/covered_share_codes.csv, written by the Spark step covered_shares_hts10

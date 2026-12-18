@@ -116,6 +116,8 @@ def country_pages(store):
                                if result["list_triple"] and (result["list_set"] or not result["more_parts"]) else [],
                                triple_parts=TRIPLE_PARTS, documents=store.documents, is_us=iso3 == US,
                                notified=measures.view(store, iso3) if iso3 != US else None,
+                               quota_year=store.quota_year(iso3, result["quota_parts"][0]["quota_heading"])
+                               if result.get("quota_parts") else None,
                                args=request.args)
 
     @pages.get("/api/country/<iso3>")

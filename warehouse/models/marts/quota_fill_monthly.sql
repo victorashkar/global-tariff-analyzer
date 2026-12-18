@@ -5,7 +5,14 @@
 -- (quarter_limit), "except to the extent of any unused quantity carried forward from a prior quarter": Customs
 -- carries the first quarter's unused quantity to the third and the second's to the fourth. "Articles entered in
 -- excess of this quantity are subject to all applicable tariffs": the 25 points of the passenger-vehicle list
--- (9903.94.01). The cars come from Census by month (stg_census_quota_monthly; quantity 1 is a number of vehicles).
+-- (9903.94.01).
+--
+-- The limits are those of 2026, the quota's own year, so the year filled is 2026: each month Census has published
+-- (stg_census_quota_year_hs6 names the months read, stg_census_quota_year has their lines) is filled with 2026's own
+-- cars and marked basis = 'actual'; a month not published yet takes the same month of 2025
+-- (stg_census_quota_monthly) as a stand-in, marked basis = 'stand-in' with source_year 2025, so that the fill can say
+-- what the rest of the year would do if it brought what 2025 did. actual_through is the last day of the latest
+-- month published: the date the actual figures run to. Quantity 1 is a number of vehicles in both.
 --
 -- Each quarter takes, in order (w1 to w4 the quarters' cars within; v1 to v4 their cars; L and A the limits):
 --
@@ -19,11 +26,31 @@
 -- say in what order the cars of one month entered, so the month's dollars within are its cars within at the month's
 -- own value per car. A month Census revised below zero (none in 2025) takes nothing from the quarter: within 0.
 --
--- This is the fill of the year's limits as note 33(i) states them from 2026 (100,000 a year, 25,000 a quarter),
--- applied to the months Census reports, as the country page applies it to the trade by code; 2025 itself had a
--- first-year limit of 65,205 from the heading's start on June 30. tariffatlas/quota_fill.py does the same in
--- Python, and tests/test_quota_fill.py holds the two together and works three made-up quarters by hand.
-with months as (
+-- 2025 itself had a first-year limit of 65,205 from the heading's start on June 30; its months stand in only for the
+-- months of 2026 not yet published. tariffatlas/quota_fill.py does the same in Python, and tests/test_quota_fill.py
+-- holds the two together and works made-up quarters by hand.
+with year_lines as (
+    select
+        quota_heading, partner, year, month,
+        sum(quantity1) as vehicles,
+        sum(cast(value_usd as double)) as census_usd,
+        count(*) as lines,
+        sum(case when unit1 <> 'NO' then 1 else 0 end) as lines_not_counted
+    from {{ ref('stg_census_quota_year') }}
+    group by quota_heading, partner, year, month
+),
+
+published as (
+    select distinct quota_heading, partner, year, month from {{ ref('stg_census_quota_year_hs6') }}
+),
+
+fill_year as (
+    select quota_heading, partner, year, max(month) as last_month
+    from published
+    group by quota_heading, partner, year
+),
+
+stand_in as (
     select
         quota_heading, partner, year, month,
         sum(quantity1) as vehicles,
@@ -32,6 +59,25 @@ with months as (
         sum(case when unit1 <> 'NO' then 1 else 0 end) as lines_not_counted
     from {{ ref('stg_census_quota_monthly') }}
     group by quota_heading, partner, year, month
+),
+
+-- A published month with no line has no cars: 0, still actual.
+months as (
+    select
+        p.quota_heading, p.partner, p.year, p.month, 'actual' as basis, p.year as source_year,
+        coalesce(l.vehicles, 0) as vehicles, coalesce(l.census_usd, 0) as census_usd,
+        coalesce(l.lines, 0) as lines, coalesce(l.lines_not_counted, 0) as lines_not_counted
+    from published as p
+    left join year_lines as l
+        on l.quota_heading = p.quota_heading and l.partner = p.partner and l.year = p.year and l.month = p.month
+    union all
+    select
+        y.quota_heading, y.partner, y.year, s.month, 'stand-in', s.year,
+        s.vehicles, s.census_usd, s.lines, s.lines_not_counted
+    from fill_year as y
+    join stand_in as s on s.quota_heading = y.quota_heading and s.partner = y.partner and s.year = y.year - 1
+    where s.month not in (select p.month from published as p
+                          where p.quota_heading = y.quota_heading and p.partner = y.partner and p.year = y.year)
 ),
 
 quarters as (
@@ -105,11 +151,15 @@ select
     cast(s.quarter as bigint) as quarter,
     cast(s.month as bigint) as month,
     cast(cast(s.year as varchar) || '-' || lpad(cast(s.month as varchar), 2, '0') || '-01' as date) as month_start,
+    s.basis,
+    cast(s.source_year as bigint) as source_year,
+    cast(last_day({{ month_start('y.year', 'y.last_month') }}) as date) as actual_through,
     cast(s.lines as bigint) as lines,
     cast(s.lines_not_counted as bigint) as lines_not_counted,
     cast(s.vehicles as bigint) as vehicles,
     round(s.census_usd, 2) as census_usd,
     cast(s.quarter_limit as bigint) as quarter_limit,
+    cast(q.annual_limit as bigint) as annual_limit,
     cast(s.carried_in as bigint) as carried_in,
     cast(s.room as bigint) as room,
     cast(s.quarter_vehicles as bigint) as quarter_vehicles,
@@ -123,6 +173,7 @@ select
     hq.points as quota_points,
     hl.points as list_points
 from split as s
+join fill_year as y on y.quota_heading = s.quota_heading and y.partner = s.partner and y.year = s.year
 join {{ ref('stg_list_quotas') }} as q on q.quota_heading = s.quota_heading
 join {{ ref('stg_headings') }} as hq on hq.htsno = q.quota_heading
 join {{ ref('stg_headings') }} as hl on hl.htsno = q.list_heading

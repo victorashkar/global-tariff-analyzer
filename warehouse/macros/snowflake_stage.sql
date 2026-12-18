@@ -19,6 +19,7 @@
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_months_hts10_all --target snowflake  the same, every chapter
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_charges --target snowflake  a new year's charges by line
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_quota_monthly --target snowflake  the quota's months, replaced
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_quota_year --target snowflake  the quota's own year, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_covered_share_codes --target snowflake  the Spark code shares, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_comtrade_totals --target snowflake  Comtrade's totals, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_wto_notice_lines --target snowflake  the WTO notices' lines, replaced
@@ -83,6 +84,8 @@
                      'publication_date': 'varchar', 'text': 'varchar', 'text_chars': 'integer'}},
         {'table': 'census_hs6', 'path': 'census/imports_hs6_ch44_87_94.csv', 'format': 'csv',
          'columns': ['partner', 'year', 'hs6', 'value_usd']},
+        {'table': 'census_quota_year_hs6', 'path': 'census/quota_monthly_hs6_2026.csv', 'format': 'csv',
+         'columns': ['heading', 'partner', 'year', 'month', 'hs6', 'value_usd']},
         {'table': 'wto_notices', 'path': 'wto/notices.csv', 'format': 'csv',
          'columns': ['symbol', 'member', 'circulated', 'status', 'status_quote', 'rate', 'form_quote',
                      'measure_quote', 'lines', 'url']},
@@ -294,6 +297,40 @@
         {% do run_query(sql) %}
     {%- endfor -%}
     {{ log('replaced raw.census_quota_monthly from ' ~ snowflake_stage_path('census/quota_monthly_hts10.csv'), info=true) }}
+{% endmacro %}
+
+
+{#- The same lines month by month of the quota's own year, 2026 (data/census/quota_monthly_hts10_2026.csv), land in the
+    table raw.census_quota_year, which infra/snowflake.tf creates with typed columns and its own file format. Each
+    refresh reads every published month of the year again and writes the file whole, so LOADER empties the table
+    (TRUNCATE, granted on this table) and copies the file in again, with force. stg_census_quota_year reads it;
+    quota_fill_monthly fills the quota from it. Its columns, in the order of the file's header. -#}
+{% macro snowflake_census_quota_year_columns() %}
+    {{ return(['heading', 'partner', 'year', 'month', 'hts10', 'unit1', 'quantity1', 'value_usd']) }}
+{% endmacro %}
+
+
+{% macro snowflake_census_quota_year_load() %}
+    {%- set table = target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.census_quota_year' -%}
+    {{ return([
+        'truncate table ' ~ table,
+        'copy into ' ~ table ~ ' (' ~ snowflake_census_quota_year_columns() | join(', ') ~ ') from '
+            ~ snowflake_stage_path('census/') ~ " files = ('quota_monthly_hts10_2026.csv')"
+            ~ " file_format = (format_name = '" ~ snowflake_file_format('census_quota_year_csv') ~ "')"
+            ~ ' force = true on_error = abort_statement'
+    ]) }}
+{% endmacro %}
+
+
+{#- Run by LOADER after `put file://data/census/quota_monthly_hts10_2026.csv @raw.tariff_files/census/ overwrite = true`. -#}
+{% macro load_census_quota_year() %}
+    {%- if target.type != 'snowflake' -%}
+        {{ exceptions.raise_compiler_error('load_census_quota_year is for the snowflake target; DuckDB reads data/ in place') }}
+    {%- endif -%}
+    {%- for sql in snowflake_census_quota_year_load() -%}
+        {% do run_query(sql) %}
+    {%- endfor -%}
+    {{ log('replaced raw.census_quota_year from ' ~ snowflake_stage_path('census/quota_monthly_hts10_2026.csv'), info=true) }}
 {% endmacro %}
 
 
@@ -548,6 +585,7 @@
     {{ print(snowflake_census_hts10_all_load() ~ ';') }}
     {{ print(snowflake_census_charges_load() ~ ';') }}
     {%- for sql in snowflake_census_quota_monthly_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
+    {%- for sql in snowflake_census_quota_year_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_covered_share_codes_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_comtrade_totals_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_wto_notice_lines_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}

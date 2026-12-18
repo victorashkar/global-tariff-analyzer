@@ -1,4 +1,4 @@
-/// A tariff-rate quota filled month by month in order of entry: US note 33(i)'s 9903.94.31 on the United Kingdom's cars of twelve subheadings of 8703, at most 25,000 vehicles a quarter (a quarter's unused quantity carried to the quarter after next) and 100,000 a year at 7.5 points, the rest at the list's 25 (dbt model tableau_quota_fill, from Census's monthly imports; one row per quota and month).
+/// A tariff-rate quota filled month by month in order of entry: US note 33(i)'s 9903.94.31 on the United Kingdom's cars of twelve subheadings of 8703, at most 25,000 vehicles a quarter (a quarter's unused quantity carried to the quarter after next) and 100,000 a year at 7.5 points, the rest at the list's 25 (dbt model tableau_quota_fill, from Census's monthly imports; one row per quota and month). The year is 2026: each month Census has published is 2026's own count (basis actual), each month not yet published the same month of 2025 (basis stand-in).
 table tableau_quota_fill
 
 	/// The cars within the quota, summed over the months in view.
@@ -25,6 +25,32 @@ table tableau_quota_fill
 				tableau_quota_fill[within_usd] * tableau_quota_fill[quota_points] / 100
 					+ tableau_quota_fill[beyond_usd] * tableau_quota_fill[list_points] / 100
 			)
+		formatString: #,0
+		displayFolder: Car quota
+
+	/// The date the actual figures run to: the last day of the latest month of 2026 Census has published. The months after it are 2025's, standing in.
+	measure 'Quota figures run to' = MAX ( tableau_quota_fill[actual_through] )
+		formatString: yyyy-mm-dd
+		displayFolder: Car quota
+
+	/// The cars within the quota over the year's limit (100,000), in percent: how much of the year's quota the months in view use.
+	measure 'Quota year used (%)' =
+			DIVIDE ( SUM ( tableau_quota_fill[within_vehicles] ), MAX ( tableau_quota_fill[annual_limit] ) ) * 100
+		formatString: 0.00
+		displayFolder: Car quota
+
+	/// With one quarter in view, its cars within over its room (25,000 plus what is carried into it, no more than the year leaves), in percent; BLANK over several quarters, whose rooms do not add.
+	measure 'Quota room used (%)' =
+			IF (
+				HASONEVALUE ( tableau_quota_fill[quarter] ),
+				DIVIDE ( SUM ( tableau_quota_fill[within_vehicles] ), MAX ( tableau_quota_fill[room] ) ) * 100
+			)
+		formatString: 0.00
+		displayFolder: Car quota
+
+	/// The cars of the months in view that are 2026's own count, not 2025's standing in.
+	measure 'Quota cars, actual months' =
+			CALCULATE ( SUM ( tableau_quota_fill[vehicles] ), tableau_quota_fill[basis] = "actual" )
 		formatString: #,0
 		displayFolder: Car quota
 
@@ -60,6 +86,25 @@ table tableau_quota_fill
 		summarizeBy: none
 		sourceColumn: month
 
+	/// actual: 2026's own Census count of the month; stand-in: the same month of 2025, where 2026's is not published yet.
+	column basis
+		dataType: string
+		summarizeBy: none
+		sourceColumn: basis
+
+	/// The year the month's cars were counted in: 2026, or 2025 for a stand-in.
+	column source_year
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: source_year
+
+	/// The last day of the latest month of 2026 Census has published.
+	column actual_through
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: actual_through
+
 	column vehicles
 		dataType: int64
 		summarizeBy: none
@@ -69,6 +114,12 @@ table tableau_quota_fill
 		dataType: double
 		summarizeBy: none
 		sourceColumn: census_usd
+
+	/// The year's limit of note 33(i): 100,000 vehicles.
+	column annual_limit
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: annual_limit
 
 	column carried_in
 		dataType: int64
@@ -132,6 +183,6 @@ table tableau_quota_fill
 				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "powerbi\tableau_quota_fill.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
 				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "TABLEAU_QUOTA_FILL", Kind = "Table"]}[Data], Text.Lower),
 				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
-				    Typed = Table.TransformColumnTypes(Raw, {{"quota_heading", type text}, {"list_heading", type text}, {"partner_iso3", type text}, {"year", Int64.Type}, {"quarter", Int64.Type}, {"month", type date}, {"vehicles", Int64.Type}, {"census_usd", type number}, {"carried_in", Int64.Type}, {"room", Int64.Type}, {"quarter_vehicles", Int64.Type}, {"quarter_within", Int64.Type}, {"within_vehicles", Int64.Type}, {"beyond_vehicles", Int64.Type}, {"within_usd", type number}, {"beyond_usd", type number}, {"quota_points", type number}, {"list_points", type number}}, "en-US")
+				    Typed = Table.TransformColumnTypes(Raw, {{"quota_heading", type text}, {"list_heading", type text}, {"partner_iso3", type text}, {"year", Int64.Type}, {"quarter", Int64.Type}, {"month", type date}, {"basis", type text}, {"source_year", Int64.Type}, {"actual_through", type date}, {"vehicles", Int64.Type}, {"census_usd", type number}, {"annual_limit", Int64.Type}, {"carried_in", Int64.Type}, {"room", Int64.Type}, {"quarter_vehicles", Int64.Type}, {"quarter_within", Int64.Type}, {"within_vehicles", Int64.Type}, {"beyond_vehicles", Int64.Type}, {"within_usd", type number}, {"beyond_usd", type number}, {"quota_points", type number}, {"list_points", type number}}, "en-US")
 				in
 				    Typed
