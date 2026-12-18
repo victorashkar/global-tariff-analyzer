@@ -4,6 +4,14 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+- The origin page applies the KORUS rule of origin in force on the date of entry. USTR's Annex 4-A still prints the
+  old rule of heading 54.08; Proclamation 10053 changed it (Annex VI of USITC Publication 5060) to let woven fabric
+  come from cuprammonium rayon yarn of 5403.39, from August 1, 2024 (USTR's notice, 89 FR 54950). The proclamation and
+  the notice are stored page by page from the Federal Register API with Annex VI and General Note 33's page, and the
+  dbt seeds `fta_rule_amendments` and `fta_rule_amendment_quotes` are tested against them. A dyed cupro fabric woven
+  in Korea from Japanese cupro yarn entered on 31 July 2024 fails the printed rule and entered on 1 August 2024 meets
+  the amended one; the page says which rule applied and quotes each document with its page, and the origin workbook
+  and brief name the rule's source and date.
 - The origin page can trace a bought-in yarn to its supplier's fiber under KORUS and CAFTA-DR. A supplier block gives
   the yarn's code, where it was spun, and each of its fibers with where it was formed; the yarn's own rule (cotton
   yarn's "from any other chapter", which raw cotton of the same chapter cannot meet) decides whether it is

@@ -15,6 +15,7 @@ stored copies are committed, so the tests and the app run offline.
 | The same chapter 99 PDF (Revision 24), downloaded again: the code lists behind 31 product-list headings, US note 16(c)(i) to (v) (heading 9903.82.02, section 232 metals), note 33(b) and (g) (9903.94.01 and 9903.94.05, section 232 vehicles and parts) with the UK's car quota of note 33(i) (9903.94.31), note 20(b), (d), (f) and (s)(i) (9903.88.01, .02, .03 and .15, section 301 lists 1 to 4A on China), notes 37 to 40 (section 232 wood, trucks, chips, patented medicines) note 31(b) to (l) (the 2024 section 301 increases on China, with the chassis and cranes of (k) and (l)), note 38(j) (certified truck parts), note 43(c) (drones, 9903.08.21 and .22) and note 43(d) (certified drones of the UK and of the EU and others, 9903.08.23 and .24), each with the sentence that introduces it, the sentence that narrows it where the note has one, and the headings its goods are not subject to (see "Product lists" below) | https://hts.usitc.gov/reststop/file?release=currentRelease&filename=Chapter%2099 | US government work | 2026-12-11 | 11,366 codes (9903.08.21 16, 9903.08.22 6, 9903.08.23 16, 9903.08.24 16, 9903.74.09 94 chapters, 9903.91.12 3, 9903.91.14 1, 9903.04.60 149, 9903.74.01 25, 9903.74.02 10, 9903.74.08 182, 9903.76.01 15, 9903.76.02 4, 9903.76.03 3, 9903.79.01 3, 9903.82.02 280, 9903.88.01 856, 9903.88.02 283, 9903.88.03 5906, 9903.88.15 2958, 9903.91.01 348, .02 2, .03 10, .04 1, .05 18, .06 5, .07 5, .08 1, .11 3, 9903.94.01 17, 9903.94.05 130) | `data/hts/notes_lists.txt` (the excerpt), `data/hts/lists.csv` (one row per list), `data/hts/list_codes.csv` (one row per code), `data/hts/quotas.csv` (one row per tariff-rate quota: 9903.94.31, the UK's passenger vehicles, its 12 subheadings, 65,205 vehicles for 2025, 100,000 a year from 2026-01-01, at most 25,000 a quarter, and the note's words) |
 | USMCA Chapter 4 (Rules of Origin) PDF, USTR: the text of Annex 4-A (exceptions to de minimis) and Sections A and B of Annex 4-B (product-specific rules of origin), without page numbers and the vehicle footnote; the table of Section C (Party-specific tariff items) in pypdf's layout mode; Articles 4.11 and 4.12 | https://ustr.gov/sites/default/files/files/agreements/FTA/USMCA/Text/04%20Rules%20of%20Origin.pdf | US government work | 2026-12-10 | 1,037 rules with 1,417 ways to qualify; 178 ways kept as text only; 140 Party-specific tariff items with 236 US lines | `data/usmca/chapter4_annexes.txt`, `data/usmca/annex_4b_section_c.txt`, `data/usmca/articles_4_11_4_12.txt` |
 | KORUS Annex 6-A (Specific Rules of Origin), Part II; Annex 4-A (Specific Rules of Origin for Textile or Apparel Goods), Section XI; Chapter Four, Article 4.2.7 (textile de minimis); Chapter Six, Article 6.6 (de minimis); Annex 6-B (exceptions to Article 6.6); CAFTA-DR Annex 4.1 (Specific Rules of Origin), Part II; Chapter Four, Article 4.6; Annex 4.6; Chapter Three, Article 3.25.7 and 3.25.8 (textile de minimis) and 3.25.9 (sets); KORUS Article 4.2.8 (sets), Annex 4-B and Appendix 4-B-1 (fibers, yarns and fabrics not available in commercial quantities), PDFs, USTR, without page numbers and footnotes; and the paragraph of ITA's Office of Textiles and Apparel page "FTA Commercial Availability Korea" that dates Annex 4-B's end | https://ustr.gov/sites/default/files/Annex_6-A_SPECIFIC_RULES_OF_ORIGIN.pdf, https://ustr.gov/sites/default/files/uploads/agreements/cafta/asset_upload_file23_3943.pdf (and the eight other chapter and annex PDFs in `data/manifest.json`), https://www.trade.gov/fta-commercial-availability-korea | US government work | 2026-12-17 | KORUS 665 rules of Annex 6-A with 858 ways to qualify, 112 kept as text only, and 97 rules of Annex 4-A with 109 ways, 8 kept as text only; CAFTA-DR 1,017 rules with 1,190 ways, 129 kept as text only; 10 passages of the articles and annexes and ITA's paragraph; Appendix 4-B-1: no entry on either list | `data/fta_origin/texts.jsonl`, `warehouse/seeds/fta_origin_rules.csv`, `warehouse/seeds/korus_short_supply.csv`, `warehouse/seeds/korus_textile_provisions.csv` |
+| KORUS rule changes made after USTR printed Annex 4-A: Proclamation 10053 (85 FR 39821, document 2020-14448) and USTR's notice of its effective date (89 FR 54950, document 2024-14094) from the Federal Register API, cut at each printed page mark; the page of USITC Publication 5060 that prints Annex VI; the page of the HTSUS General Notes (Revision 24 (2026), GN p.676) printing chapter 54 of General Note 33(o); KORUS Article 4.2.3 to 4.2.5 from USTR's Chapter Four | https://www.federalregister.gov/api/v1/documents/2020-14448.json, https://www.federalregister.gov/api/v1/documents/2024-14094.json, https://www.usitc.gov/publications/tariff_affairs/pub5060.pdf, https://hts.usitc.gov/reststop/file?release=currentRelease&filename=General%20Notes | US government work | 2026-12-18 | 14 pages; 1 amended way (KORUS rule 681, 54.08, way 1, effective 2024-08-01) and 9 quotes | `data/fta_origin/amendments.jsonl`, `warehouse/seeds/fta_rule_amendments.csv`, `warehouse/seeds/fta_rule_amendment_quotes.csv` |
 | HTSUS General Notes PDF, USITC (Revision 24, 2026): three passages of General Note 11 (USMCA) that print the US lines of tariff items 8483.50.aa, 8529.90.cc and 8702.90.bb | https://hts.usitc.gov/reststop/file?release=currentRelease&filename=General%20Notes | US government work | 2026-12-13 | 3 passages; 3 items with 8 US lines (3 renumbered since) | `data/usmca/general_note_11_items.txt` |
 | USMCA Chapter 4 PDF, USTR (the same file): the Appendix to Annex 4-B (Provisions Related to the Product-Specific Rules of Origin for Automotive Goods), Articles 1, 3, 6 and 7 and Tables A.1 and A.2, with the footnotes of those articles | https://ustr.gov/sites/default/files/files/agreements/FTA/USMCA/Text/04%20Rules%20of%20Origin.pdf | US government work | 2026-12-14 | 17 core parts in Table A.1, 7 parts of Table A.2; 15 thresholds quoted in `warehouse/seeds/automotive_thresholds.csv` | `data/usmca/appendix_automotive.txt` |
 | USMCA Chapter 6 (Textile and Apparel Goods) PDF, USTR: Article 6.1, paragraphs 1 to 3 (de minimis by weight) | https://ustr.gov/sites/default/files/files/agreements/FTA/USMCA/Text/06%20Textiles%20and%20Apparel.pdf | US government work | 2026-12-13 | 3 paragraphs | `data/usmca/chapter6_article_6_1.txt` |
@@ -242,7 +243,8 @@ in and, for chapters 50 to 63, the stage of production it makes the good start f
   calendar year in which this Agreement is in force", and ITA's page dates that January 1, 2017. The page applies
   Section XI's Rules 1 to 3 against this list, so no material is counted as originating by short supply. ITA's page
   also lists rule changes agreed under Article 4.2.3 (cuprammonium rayon yarn, effective August 1, 2024; triacetate
-  filament yarn, pending); they change Annex 4-A, are not in USTR's stored text, and are not read.
+  filament yarn, pending); they change Annex 4-A and are not in USTR's stored text. The first is read from the
+  documents that made it (below); the second is pending and not stored.
 - `warehouse/seeds/korus_textile_provisions.csv`: ten provisions the page, workbook and brief quote, typed from the
   PDFs (Section XI's Rules 1 to 3, Annex 4-B paragraphs 1, 5(b) and 13, the Note of Appendix 4-B-1, ITA's sentence and
   Article 4.2.8, with the figure each sets: 10 for the sets' percent, 100000000 square meter equivalents, 20170101),
@@ -266,6 +268,43 @@ in and, for chapters 50 to 63, the stage of production it makes the good start f
   52.01-52.07, way 1, fiber forward) and whether it was found originating (three yes, three no). The dbt test
   `yarn_supplier_traces_hold_to_stored_rules` holds each row to its row of `fta_origin_rules`;
   `tests/test_yarn_suppliers.py` checks the file is what the app finds on the stored rules.
+
+## KORUS rule changes after the annex (Proclamation 10053)
+
+`python scripts/refresh.py fta_amendments` (retrieved 2026-12-18) stores, one JSON line per printed page, in
+`data/fta_origin/amendments.jsonl`:
+
+- Proclamation 10053 of June 29, 2020 (document 2020-14448, 85 FR 39821) and USTR's notice "Notice of Korea's
+  Completion of Applicable Procedures ..." (document 2024-14094, 89 FR 54950), each found by its document number in
+  the Federal Register API (`/api/v1/documents/<number>.json`), its full text read from the `raw_text_url` the API
+  gives and cut at each `[[Page N]]` mark, so a quote's page is the page it is printed on. The text before the first
+  mark (the Government Publishing Office's header) is the page "header"; the notice, one page with no mark, takes the
+  page its header names (54950). Ten records for the proclamation (header, 39819 and 39821 to 39828), one for the
+  notice.
+- The page of USITC Publication 5060 (June 2020) that prints Annex VI (PDF page 417 of 421), the annex Proclamation
+  10053 paragraph (19) modifies General Note 33 by. www.usitc.gov's file archive answers 403 to the project's user
+  agent and 200 to Python's own, as for the change records.
+- The page of the HTSUS General Notes (Revision 24 (2026), GN p.676) printing chapter 54 of General Note 33(o), found
+  by the amended rule 4 on a page whose running head is "Korea".
+- KORUS Article 4.2.3 to 4.2.5 (Consultations), page 4-3 of USTR's Chapter Four.
+
+Each page is kept one printed line a line with single spaces and no blank lines. The same refresh writes two seeds
+from `tariffatlas/sources/fta_amendments.py` and refuses to write when a quote is not on its stored page:
+
+- `warehouse/seeds/fta_rule_amendments.csv`: one row per amended way. One row: KORUS rule 681 (54.08), way 1, as USTR
+  prints it and as Annex VI prints it, read into the columns of `fta_origin_rules` (shift chapter; except from
+  5106-5110, 5205-5206, 540339, 5509-5510; also from 540310, 540331-540332, 540341), with `described_from` 540339 and
+  `described_word` "cuprammonium" for "cuprammonium rayon yarn of subheading 5403.39", effective 2024-08-01.
+- `warehouse/seeds/fta_rule_amendment_quotes.csv`: nine quotes (Article 4.2.3 and 4.2.5; the proclamation's
+  paragraphs 28, (19) and (20); Annex VI's rule and its effective clause; USTR's sentence "Pursuant to Presidential
+  Proclamation 10053 this change takes effect August 1, 2024."; General Note 33's rule today), each with its source,
+  document number, citation and page.
+- The dbt test `fta_rule_amendments_quote_their_sources` finds each quote on its page with the same document number
+  and citation, checks that every step has a quote, that the amended words are those Annex VI and General Note 33
+  print, that the date is the one USTR's sentence writes, that the printed way is a row of `fta_origin_rules` with the
+  same number, way, range and words, and that USTR's stored Annex 4-A still prints the old words.
+  `tests/test_rule_amendments.py` checks the seeds are what the module writes and builds the test on a copy of the
+  pages, once as stored and once with the notice's date changed, which it must fail.
 
 ## Change records of the schedule (USITC)
 

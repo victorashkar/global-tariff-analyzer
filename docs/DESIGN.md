@@ -70,6 +70,16 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    "counted as originating" is a formula over the Suppliers sheet, so a reviewer can undo the trace by changing a
    fiber's country. The seed `yarn_supplier_traces` records the yarn rules the worked cases used, written from the
    app's own finding, and a dbt test holds each to its row of `fta_origin_rules`.
+   A rule changed after USTR printed its annex is not written into `fta_origin_rules`, which stays what the annex
+   prints (its dbt test finds every row's words there). The change is a seed of its own, `fta_rule_amendments`, read by
+   `customs/rule_amendments.py`, and `tariff_shift.assess` passes the book's rules for the good's code through
+   `in_force` with the date of entry: before the amendment's date the printed way, on or after it the amended way
+   (same `Alternative`, new words and codes), and each `RuleResult` carries a `Choice` saying which applied, so the
+   page, the workbook's Origin check and Sources sheets and the brief's *Rule in force* slide explain the same
+   decision. An amendment is matched to its rule by agreement, range and the printed way's words, so a re-issued annex
+   is not changed twice. Where the new words describe a good a code cannot (cupro yarn among "any other good of
+   subheading 5403.39"), the way gets `described_from`: the code plus a word the material's name must have, tested
+   before the exceptions in Python and by `SEARCH` in the workbook's formulas.
 3. Domain modules, each one idea: `customs/` (value, rates, stacking, deposits, fees, drawback, origin content),
    `impact.py` (first-round price and quantity), `binding.py` (room under WTO bindings), `diversion.py` and `trade_shift.py` (where trade moves),
    `terms_of_trade.py`, `structure.py`, `ranking.py`, `events.py` (two windows, the t test, a calendar-time portfolio and a t test adjusted for
