@@ -8,6 +8,7 @@ originating by short supply today, and none ever did off the printed lists. The 
 docs/HOW_IT_WORKS.md, worked there by hand.
 """
 import csv
+import re
 import json
 
 import pytest
@@ -77,3 +78,137 @@ def test_every_quote_of_the_seeds_is_in_its_stored_passage(texts):
     assert by_key["article_4_2_8"]["value"] == "10" and "ten percent of the customs value" in by_key["article_4_2_8"]["quote"]
     assert by_key["ita_ceased"]["value"] == "20170101"
     assert by_key["annex_4b_5"]["value"] == "100000000"
+
+
+# -- The origin page (web/origin_pages.py, customs/korus_textiles.py) ---------------------------------------------
+
+def page(store, example, **changes):
+    from tariffatlas.web import origin_pages
+    result = origin_pages.assess(dict(example, **changes), store)
+    assert result["problem"] is None, result["problem"]
+    return result
+
+
+def test_the_t_shirt_ticked_as_short_supply_still_fails(store):
+    from tariffatlas.web.origin_pages import KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE
+    shift = page(store, KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE)["shift"]
+    # Cotton yarn of 5205.12.10 in a T-shirt of 61.09: Rule 2 (chapter 61), a yarn (52.04-52.07 are yarns), so Rule
+    # 2(b) is the Rule that would treat it as originating. The tick is given, but the list of the United States prints
+    # "No items." and the shirt entered on 2026-12-01, after Annex 4-B ceased to apply on 2017-01-01.
+    (found,) = shift.short_supply
+    assert (found.rule, found.stage, found.ticked, found.entry, found.counts) == ("rule_2", "yarn", True, None, False)
+    assert len(found.reasons) == 2
+    assert "List of the United States: No items." in found.reasons[0]
+    assert found.reasons[1] == "it entered on 2026-12-01, and Annex 4-B ceased to apply on 2017-01-01"
+    assert [p for p, _ in found.quotes] == ["Section XI, Rule 2", "Appendix 4-B-1, Note", "Annex 4-B, paragraph 13",
+                                            "ITA, Office of Textiles and Apparel"]
+    # So the yarn is checked as usual: excepted by the rule of 61.09, 0.19 kg of 0.2 kg = 95.00%, over 7%.
+    (way,) = shift.rules[0].results
+    assert way.checks[0].passes is False and way.status == "fails" and shift.verdict == "fails"
+    assert any(l.startswith("Short supply does not save cotton yarn from China (5205.12.10)") for l in way.lines)
+
+
+def test_the_same_shirt_without_the_tick_fails_and_says_the_claim_was_not_confirmed(store):
+    from tariffatlas.web.origin_pages import KOREA_SHIRT_UNTICKED_EXAMPLE
+    shift = page(store, KOREA_SHIRT_UNTICKED_EXAMPLE)["shift"]
+    (found,) = shift.short_supply
+    assert not found.ticked and not found.counts
+    assert found.reasons[0].startswith("the box confirming that it matches an entry of Appendix 4-B-1")
+    assert shift.verdict == "fails"
+
+
+@pytest.fixture
+def made_up_list(store, monkeypatch):
+    """A list of the United States with one entry, as a replacement list under the Appendix's Note would print it. No
+    such entry exists: it is here only to show that a matched entry saves a material, so the rule is applied."""
+    rows = store.book.korus_short_supply + [{"party": "United States", "list_heading": "List of the United States:",
+                                             "entry": "1", "description": "a test entry, not a real one",
+                                             "hs_codes": "520512", "quote": "a test entry", "passage": "none"}]
+    monkeypatch.setattr(store.book, "korus_short_supply", rows)
+
+
+def test_a_matched_entry_before_2017_would_save_the_yarn(store, made_up_list):
+    from tariffatlas.web.origin_pages import KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE as example
+    shift = page(store, example, entry_date="2016-06-01")["shift"]
+    (found,) = shift.short_supply
+    assert found.counts and found.entry["entry"] == "1" and found.reasons == []
+    (way,) = shift.rules[0].results
+    assert way.checks[0].passes is True and way.shares == []        # nothing left to weigh
+    # Met, if what no figure here can show holds: the yearly cap of Annex 4-B and Rule 2(b)'s fabric formed in the Parties.
+    assert way.status == "unchecked" and shift.verdict == "unchecked"
+    assert any("100 million square meter equivalents" in c for c in way.caveats)
+    assert any(c.startswith("Rule 2(b): the fabric must be formed") for c in way.caveats)
+    # The same entry after Annex 4-B's end, or without the tick, saves nothing.
+    assert page(store, example, entry_date="2017-01-01")["shift"].verdict == "fails"
+    assert page(store, example, entry_date="2016-06-01", short_supply="")["shift"].verdict == "fails"
+
+
+def test_rules_1_to_3_name_their_chapters_and_stages(store, made_up_list):
+    from tariffatlas.customs import korus_textiles, tariff_shift
+    early = __import__("datetime").date(2016, 6, 1)
+    yarn = tariff_shift.Material("5205121000", 1.0, "cotton yarn", short_supply=True)
+    fiber = tariff_shift.Material("5201001800", 1.0, "raw cotton", short_supply=True)
+    # Rule 1: a woven cotton fabric of 52.08 formed from a listed yarn.
+    assert korus_textiles.short_supply(store.book, "52081100", yarn, True, early).counts
+    # Rule 2 names fabrics and yarns, not fibers; a fiber under it is refused.
+    refused = korus_textiles.short_supply(store.book, "61091000", fiber, True, early)
+    # (and the made-up entry is for 5205.12, so no entry has its code either)
+    assert not refused.counts and refused.reasons[0] == ("Rule 2 names fabrics and yarns on the list, and raw cotton "
+                                                         "(5201.00.18.00) is a fiber")
+    # Chapter 63 (made-up articles, bed linen) is in neither Rule.
+    linen = korus_textiles.short_supply(store.book, "63022100", yarn, True, early)
+    assert linen.rule == "" and "not chapter 63" in linen.reasons[0]
+    # Under CAFTA-DR the KORUS list does not apply.
+    assert not korus_textiles.short_supply(store.book, "61091000", yarn, True, early, "CAFTA-DR").counts
+
+
+def test_the_set_at_9_percent_originates_and_at_11_percent_does_not(store):
+    from tariffatlas.web.origin_pages import KOREA_SET_EXAMPLE, KOREA_SET_OVER_EXAMPLE
+    # $1.80 / $20 = 9.00%, no more than 10%; $2.20 / $20 = 11.00%, more than 10%.
+    kit = page(store, KOREA_SET_EXAMPLE)["set"]
+    assert (kit.non_originating, round(kit.share, 2), kit.limit, kit.all_originating, kit.originates) == (
+        1.8, 9.0, 10.0, False, True)
+    over = page(store, KOREA_SET_OVER_EXAMPLE)["set"]
+    assert (over.non_originating, round(over.share, 2), over.originates) == (2.2, 11.0, False)
+    assert over.lines[-1] == ("The non-originating goods are worth $2.20, 11.00% of the customs value of the set, $20: "
+                              "more than 10%, so the set does not originate.")
+
+
+def test_the_set_test_at_its_edges(store):
+    from tariffatlas.customs import korus_textiles
+    goods = korus_textiles.read_set("6117.10.60, 18, scarf, originating\n6116.92.64, 2, gloves, non-originating")
+    # $2 of $20 is exactly 10%: "does not exceed" lets it originate.
+    assert korus_textiles.assess_set(store.book, goods).originates
+    # A customs value given lower than the goods' sum is the base: $2 of $19 = 10.53%.
+    lower = korus_textiles.assess_set(store.book, goods, 19.0)
+    assert round(lower.share, 2) == 10.53 and not lower.originates
+    every = korus_textiles.read_set("6117.10.60, 18, scarf, originating\n6116.92.64, 9, gloves, originating")
+    assert korus_textiles.assess_set(store.book, every).originates
+    with pytest.raises(korus_textiles.SetError, match="originating or non-originating last"):
+        korus_textiles.read_set("6117.10.60, 18, scarf")
+
+
+def test_sets_under_another_agreement_are_not_tested(store):
+    from tariffatlas.web.origin_pages import KOREA_SET_EXAMPLE
+    result = page(store, KOREA_SET_EXAMPLE, agreement="CAFTA-DR")
+    assert result["set"] is None and result["set_note"].startswith("Only KORUS's article on sets")
+
+
+def test_each_quote_on_the_four_pages_is_in_the_stored_text(browser, texts):
+    from urllib.parse import urlencode
+    from tariffatlas.web import origin_pages
+    stored = [fta_rules.flat(r["text"]) for r in texts.values()]
+    expected = {0: ("Counted as originating", "List of the United States: No items."),
+                1: ("Counted as originating", "is not ticked"),
+                2: ("The set originates", "9.00%"), 3: ("The set does not originate", "11.00%")}
+    examples = (origin_pages.KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, origin_pages.KOREA_SHIRT_UNTICKED_EXAMPLE) + \
+        origin_pages.KOREA_SET_EXAMPLES
+    for number, example in enumerate(examples):
+        html = browser.text("/origin?" + urlencode(example))
+        for words in expected[number]:
+            assert words in html, (number, words)
+        quotes = re.findall(r"<q>(.*?)</q>", html, re.S)
+        assert quotes
+        for quote in quotes:
+            quote = quote.replace("&#39;", "'").replace("&amp;", "&").replace("&#34;", '"')
+            assert any(quote in text for text in stored), quote

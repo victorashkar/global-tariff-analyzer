@@ -66,6 +66,7 @@ from dataclasses import dataclass, field, replace
 
 from ..sources import fta_rules, usmca
 from ..tariff_book import digits
+from . import korus_textiles
 from .regional_value import qualify
 
 DE_MINIMIS = 10.0               # percent, Article 4.12.1 and 4.12.3
@@ -131,6 +132,7 @@ class Material:
     party: str = ""             # CA, MX or US: originating in that Party (Article 4.11); '' if not
     weight: float = None        # kg, for de minimis by weight (textile goods); None when not given
     marked_elastomeric: bool = False
+    short_supply: bool = False  # marked by the user as on KORUS Appendix 4-B-1 (korus_textiles.short_supply)
 
     @property
     def elastomeric(self):
@@ -202,6 +204,7 @@ class Assessment:
     weight: float = None        # kg of the good or of the component that determines classification (textile goods)
     agreement: str = "USMCA"
     assembled: bool = False     # the user states the good was cut (or knit to shape) and sewn in the Parties
+    short_supply: list = field(default_factory=list)   # [korus_textiles.ShortSupply] of the materials marked so
 
     @property
     def terms(self):
@@ -300,8 +303,9 @@ def textile_paragraph(good):
 def read_materials(text):
     """[Material] from lines "code, value", "code, value, name" or "code, value, name, party", where a last field
     CA, MX or US (or Canada, Mexico, United States) marks a material originating in that Party. For a textile good,
-    a field "0.016 kg" (or "16 g") gives the material's weight and a field "elastomeric" marks it as elastomeric
-    content; those fields may come in any order after the name. ShiftError names the first bad line."""
+    a field "0.016 kg" (or "16 g") gives the material's weight, a field "elastomeric" marks it as elastomeric
+    content and a field "short supply" marks it as a fiber, yarn or fabric the user says is on KORUS Appendix 4-B-1;
+    those fields may come in any order after the name. ShiftError names the first bad line."""
     out = []
     for number, line in enumerate((text or "").splitlines(), 1):
         if not line.strip():
@@ -317,7 +321,7 @@ def read_materials(text):
         if not 0 <= value < 1e12:
             raise ShiftError("Material line %d: the value must be zero or more." % number)
         fields = [f.strip() for f in parts[2].split(",")] if len(parts) > 2 else []
-        party, weight, elastomeric = "", None, False
+        party, weight, elastomeric, short = "", None, False, False
         while fields:
             last = fields[-1]
             measured = WEIGHT.match(last)
@@ -325,12 +329,14 @@ def read_materials(text):
                 party = PARTY_WORDS[last.lower()]
             elif last.lower() == "elastomeric":
                 elastomeric = True
+            elif last.lower() == "short supply":
+                short = True
             elif measured and weight is None:
                 weight = float(measured.group(1)) / (1000 if measured.group(2).lower() == "g" else 1)
             else:
                 break
             fields.pop()
-        out.append(Material(code, value, ", ".join(fields), party, weight, elastomeric))
+        out.append(Material(code, value, ", ".join(fields), party, weight, elastomeric, short))
     return out
 
 
@@ -397,21 +403,31 @@ def _codes_only(words):
 
 
 def assess_alternative(book, rule, alternative, good, materials, unlisted, costs, item_lines=None, good_item=None,
-                       weight=None, agreement="USMCA", assembled=False):
+                       weight=None, agreement="USMCA", assembled=False, short_supply=None):
     """AlternativeResult of one way to meet the rule. costs: regional_value.Costs of the good; weight: kg of the good
     or of the component that determines its classification, for de minimis by weight (textile goods); assembled: the
     user states the good was cut (or knit to shape) and sewn or otherwise assembled in the territory of the Parties,
-    which settles a textile rule's condition that says only that (CUT_AND_SEWN)."""
+    which settles a textile rule's condition that says only that (CUT_AND_SEWN); short_supply: id(material) ->
+    korus_textiles.ShortSupply, for the materials marked short supply (one that counts passes in place of the
+    change it would have to make; one that does not is checked as usual, and the lines say why)."""
     terms = TERMS[agreement]
     if not alternative.parsed:
         return AlternativeResult(alternative, "unread", [], [
             "The program could not turn the words of this way into a test; read it by hand."])
-    checks = [check_material(alternative, rule, good, m, item_lines, good_item) for m in materials]
+    short_supply = short_supply or {}
+    checks = [MaterialCheck(m, True, korus_textiles.counted_words(short_supply[id(m)]))
+              if id(m) in short_supply and short_supply[id(m)].counts
+              else check_material(alternative, rule, good, m, item_lines, good_item) for m in materials]
     lines, caveats = [], []
     for c in checks:
         verb = ("needs no change" if alternative.shift is None and c.passes else "makes the change" if c.passes
                 else "undecided" if c.passes is None else "does not make the change")
         lines.append("%s, $%s: %s; %s." % (c.material.label, figure(c.material.value), verb, c.reason))
+        found = short_supply.get(id(c.material))
+        if found is not None and not found.counts and c.passes is False:
+            lines.append(korus_textiles.refused_words(found))
+        elif found is not None and found.counts:
+            caveats.extend(found.caveats)
     failing = [c for c in checks if c.passes is False]
     failing_value = sum(c.material.value for c in failing) + unlisted
     if unlisted:
@@ -696,12 +712,14 @@ def no_items():
 
 
 def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weight=None, agreement="USMCA",
-           assembled=False):
+           assembled=False, ticked=False, entered=None):
     """Assessment of a good under the rule of its code of one agreement (USMCA, KORUS or CAFTA-DR; only USMCA has
     Party-specific tariff items with national lines, renumbering and accumulation, below). materials: [Material], non-originating;
     unlisted: dollars of non-originating materials given no code; accumulated: [Material] the caller counted
     as originating under Article 4.11 (left out of materials and of the costs' VNM already); weight: kg of the good, or
-    of the component that determines its classification, for de minimis by weight of a textile good (Article 6.1).
+    of the component that determines its classification, for de minimis by weight of a textile good (Article 6.1);
+    ticked: the user confirms that the materials marked short supply match an entry of KORUS Appendix 4-B-1 by
+    description and HS code; entered: the date of entry (None: today), for Annex 4-B's end (korus_textiles).
 
     When Section C lists the good's US line under a Party-specific tariff item that has a rule, that rule is
     applied instead of the subheading's (Annex 4-B, Section A(c)). So it is when the line Section C lists was
@@ -711,13 +729,16 @@ def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weig
     today (8473.40.41), both items' rules are applied, each with its own item, and the verdict can depend on which
     goods of the line it is."""
     good = read_code(good_text, "the good's code")
+    found = [korus_textiles.short_supply(book, good, m, ticked, entered, agreement)
+             for m in materials if m.short_supply]
+    by_material = {id(f.material): f for f in found}
     if agreement != "USMCA":
         rules = book.origin_rules(good, agreement)
         results = [RuleResult(rule, [assess_alternative(book, rule, a, good, materials, unlisted, costs, no_items(), None,
-                                                        weight, agreement, assembled)
+                                                        weight, agreement, assembled, by_material)
                                      for a in rule.alternatives]) for rule in rules]
         return Assessment(good, results, [], materials, unlisted, weight=weight, agreement=agreement,
-                          assembled=assembled)
+                          assembled=assembled, short_supply=found)
     item_rows = book.origin_item_rules(good)
     applying = [(rule, partial) for rule, applies, partial in item_rows if applies]
     item, partial, items = None, False, []
@@ -737,7 +758,7 @@ def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weig
     return Assessment(good, results, quoted, materials, unlisted, item=item, items=book.origin_items(code=good),
                       accumulated=list(accumulated), partial=partial, applying=items, paths=book.renumbered_to(good),
                       displaced=book.origin_rules(good) if applying else [], named=named_items(rules, lines),
-                      weight=weight, assembled=assembled)
+                      weight=weight, assembled=assembled, short_supply=found)
 
 
 def figure(amount):
