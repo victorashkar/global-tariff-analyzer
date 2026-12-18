@@ -50,6 +50,7 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     manifest["wto_notifications"] = {"files": [], "retrieved": dates["comtrade"]}
     manifest["us_exports"] = {"files": [], "retrieved": dates["comtrade"]}
     manifest["eurostat_cn8"] = {"files": [], "retrieved": dates["comtrade"]}
+    manifest["census_exports_sb8"] = {"files": [], "retrieved": dates["comtrade"]}
     manifest["bound_lines"] = {"files": [], "retrieved": dates["comtrade"]}
     manifest["hs_correlation"] = {"files": [], "retrieved": dates["comtrade"]}
     (folder / "manifest.json").write_text(json.dumps(manifest))

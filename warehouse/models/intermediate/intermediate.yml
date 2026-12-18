@@ -276,6 +276,32 @@ models:
         data_tests:
           - not_null
           - within_range: {arguments: {low: 0, high: 1}}
+  - name: int_eu_listed_codes_us_side
+    description: >
+      Per WTO notice, EU member and 6-digit code the notice lists, the code's Schedule B lines in US exports to the
+      member (stg_census_exports_sb8), each listed (every CN line its goods can fall in, by the seed
+      schedule_b_cn_lines, is printed), not listed (none is) or undecided (both; counted whole), their dollars and
+      the share of the code's dollars the listed and undecided lines hold (listed_share). The mart
+      partner_measures_on_us sets that share on the code's US exports beside the CN side's.
+    data_tests:
+      - unique_together: {arguments: {columns: [symbol, partner, hs6]}}
+    columns:
+      - name: listed_lines
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: lines}}
+      - name: listed_usd
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: exports_usd}}
+      - name: undecided_usd
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: exports_usd}}
+      - name: listed_share
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 1}}
   - name: int_bound_trade_lines
     description: >
       What each place whose Schedule was read buys from the US by HS2022 code, put on the bound lines it falls under:

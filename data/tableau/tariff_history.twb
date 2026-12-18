@@ -17,7 +17,9 @@
      step ends and reaches back by the bridge's dollars to where it starts, one partner a page. The seventh data
      source joins the seventh fact, "partner_measures" (per partner, WTO notice against US goods and group, the US
      exports the notice lists and the duty it would add), to the countries, the product groups and the notice
-     dimension "wto_notices"; its sheet, one notice a page, divides summed dollars as the others do. The eighth
+     dimension "wto_notices"; its sheet, one notice a page, divides summed dollars as the others do, and the
+     fact carries the listed dollars of both sides with their basis (the partner's CN lines, Schedule B's lines and
+     the 6-digit upper bound), so the share on each side and the gap between them are sums over sums too. The eighth
      data source joins the eighth fact, "quota_fill" (the UK's car quota filled month by month in order of entry,
      25,000 a quarter and 100,000 a year), to the countries; its sheet draws the cars within each month, coloured by
      quarter, with the share of the dollars within as a sum over a sum. The ninth data source joins the ninth fact,
@@ -483,6 +485,11 @@
           <map key='[listed_usd]' value='[partner_measures].[listed_usd]' />
           <map key='[codes_listed]' value='[partner_measures].[codes_listed]' />
           <map key='[extra_duty_usd]' value='[partner_measures].[extra_duty_usd]' />
+          <map key='[basis]' value='[partner_measures].[basis]' />
+          <map key='[listed_usd_us]' value='[partner_measures].[listed_usd_us]' />
+          <map key='[basis_us]' value='[partner_measures].[basis_us]' />
+          <map key='[listed_usd_upper]' value='[partner_measures].[listed_usd_upper]' />
+          <map key='[undecided_usd_us]' value='[partner_measures].[undecided_usd_us]' />
           <map key='[country_name]' value='[countries].[country_name]' />
           <map key='[group_kind]' value='[product_groups].[group_kind]' />
           <map key='[member]' value='[wto_notices].[member]' />
@@ -501,6 +508,11 @@
       <column caption='US exports listed (USD)' datatype='real' name='[listed_usd]' role='measure' type='quantitative' />
       <column caption='Codes listed' datatype='integer' name='[codes_listed]' role='measure' type='quantitative' />
       <column caption='Extra duty if applied (USD)' datatype='real' name='[extra_duty_usd]' role='measure' type='quantitative' />
+      <column caption='Basis, partner side' datatype='string' name='[basis]' role='dimension' type='nominal' />
+      <column caption='US exports listed, US side (USD)' datatype='real' name='[listed_usd_us]' role='measure' type='quantitative' />
+      <column caption='Basis, US side' datatype='string' name='[basis_us]' role='dimension' type='nominal' />
+      <column caption='US exports listed, 6-digit upper bound (USD)' datatype='real' name='[listed_usd_upper]' role='measure' type='quantitative' />
+      <column caption='Of those on the US side, Schedule B lines that span listed and unlisted CN lines (USD)' datatype='real' name='[undecided_usd_us]' role='measure' type='quantitative' />
       <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
       <column caption='Kind of group' datatype='string' name='[group_kind]' role='dimension' type='nominal' />
       <column caption='Member that notified' datatype='string' name='[member]' role='dimension' type='nominal' />
@@ -510,6 +522,12 @@
       <column caption='Rate the notice states (%)' datatype='real' name='[notice_rate]' role='measure' type='quantitative' />
       <column caption='Share of US goods listed (%)' datatype='real' name='[Calculation_share_listed]' role='measure' type='quantitative'>
         <calculation class='tableau' formula='SUM([listed_usd]) / SUM([exports_usd]) * 100' />
+      </column>
+      <column caption='Share of US goods listed, US side (%)' datatype='real' name='[Calculation_share_listed_us]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([listed_usd_us]) / SUM([exports_usd]) * 100' />
+      </column>
+      <column caption='Gap, US side less partner side (points)' datatype='real' name='[Calculation_share_gap]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='(SUM([listed_usd_us]) - SUM([listed_usd])) / SUM([exports_usd]) * 100' />
       </column>
       <column caption='Notified extra duty (points)' datatype='real' name='[Calculation_extra_points]' role='measure' type='quantitative'>
         <calculation class='tableau' formula='SUM([extra_duty_usd]) / SUM([exports_usd]) * 100' />

@@ -38,6 +38,32 @@ seeds:
       - name: partial
         data_tests:
           - accepted_values: {arguments: {values: [0, 1], quote: false}}
+  - name: schedule_b_cn_lines
+    description: >
+      Which of the EU's 8-digit CN lines each 8-digit Schedule B line's goods can fall in, one row per pair, for the
+      6-digit codes some WTO notice of the EU lists only in part (prints some of the code's CN lines and not others),
+      the only codes where the match can change a share. Rule: 'national digits agree' (the CN line of the same eight
+      digits, and the same goods), 'same goods, other digits', 'spans CN lines' (Schedule B splits the code its own
+      way) or 'Schedule B does not split the code' (one 8-digit line for the whole code: every CN line). Equal digits
+      are never taken as a match by themselves; every Schedule B line of a code both sides split is matched by its
+      description (sb_description, from Census's CONCORD.TXT) and the CN's (cn_description, Eurostat's codelist
+      CXT_NC), and the reason says what they show. Written by tariffatlas/schedule_b.py (scripts/refresh.py
+      census_exports_sb8); tests/test_schedule_b.py checks it against the stored files.
+    config:
+      column_types: {hs6: varchar, sb8: varchar, cn8: varchar, rule: varchar, sb_description: varchar,
+                     cn_description: varchar, reason: varchar}
+    data_tests:
+      - unique_together: {arguments: {columns: [sb8, cn8]}}
+    columns:
+      - name: rule
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['national digits agree', 'same goods, other digits', 'spans CN lines',
+                         'Schedule B does not split the code']
+      - name: reason
+        data_tests: [not_null]
   - name: rate_provisions
     description: >
       Census's rate provision codes of imports, each with its definition quoted from

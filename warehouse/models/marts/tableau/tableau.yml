@@ -211,10 +211,18 @@ models:
   - name: tableau_partner_measures
     description: >
       Per partner, WTO notice against US goods and product group: US exports, the dollars the notice's list reaches,
-      the covered share and the points of duty it would add (partner_measures_on_us, the newest date of this build).
+      the covered share and the points of duty it would add (partner_measures_on_us, the newest date of this build),
+      with the dollars listed on each side and its basis: the partner's CN lines (basis), Schedule B's lines (basis_us)
+      and the 6-digit match (listed_usd_upper).
     data_tests:
       - unique_together: {arguments: {columns: [partner_iso3, symbol, product_group]}}
     columns:
+      - name: basis
+        data_tests:
+          - accepted_values: {arguments: {values: ['CN lines, partner side', '6-digit upper bound']}}
+      - name: basis_us
+        data_tests:
+          - accepted_values: {arguments: {values: ['Schedule B lines, US side', '6-digit upper bound']}}
       - name: partner_iso3
         data_tests:
           - not_null

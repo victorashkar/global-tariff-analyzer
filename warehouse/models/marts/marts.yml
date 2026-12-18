@@ -611,10 +611,15 @@ models:
       covered share in percent, and where the notice gives a rate the extra duty, its points over all the group's US
       goods (what adds to the WITS applied rate) and the trade-weighted rate on the listed goods. For the EU's members
       each listed code counts only the share of its euros the printed 8-digit lines hold in the member's imports from
-      the US by CN line (Eurostat, int_eu_listed_codes; basis '8-digit lines'); anywhere else, and for a listed code
-      Eurostat has no line of, the whole code counts (the 6-digit match, an upper bound; basis '6-digit upper bound'),
-      and the 6-digit figures are kept beside the exact ones on every row (listed_usd_upper, covered_share_upper,
-      extra_points_upper). Kept as data/history/partner_measures_on_us.csv with the date of its inputs (as_of).
+      the US by CN line (Eurostat, int_eu_listed_codes; basis 'CN lines, partner side', '8-digit lines' on rows kept
+      from before 17 December 2026); anywhere else, and for a listed code Eurostat has no line of, the whole code
+      counts (the 6-digit match, an upper bound; basis '6-digit upper bound'), and the 6-digit figures are kept beside
+      the exact ones on every row (listed_usd_upper, covered_share_upper, extra_points_upper). The same split read on
+      the US side, from US exports by 8-digit Schedule B line (Census, int_eu_listed_codes_us_side, through the seed
+      schedule_b_cn_lines; basis_us 'Schedule B lines, US side'), is listed_usd_us and covered_share_us, with the gap
+      between the two sides in points (share_gap) and the dollars of Schedule B lines that span listed and unlisted CN
+      lines, counted whole (undecided_usd_us). Rows dated before 17 December 2026 have no US side (blank). Kept as
+      data/history/partner_measures_on_us.csv with the date of its inputs (as_of).
       tests/test_partner_measures.py works Germany's Minerals under G/L/1237/Suppl.1 and Suppl.2 out by hand from the
       stored files, and tests/test_eu_listed_lines.py Germany's optical fibres (9001.10), upper bound and exact.
     data_tests:
@@ -653,7 +658,7 @@ models:
       - name: basis
         data_tests:
           - not_null
-          - accepted_values: {arguments: {values: ['8-digit lines', '6-digit upper bound']}}
+          - accepted_values: {arguments: {values: ['CN lines, partner side', '6-digit upper bound']}}
       - name: codes_on_lines
         data_tests:
           - not_null
@@ -671,6 +676,32 @@ models:
         data_tests:
           - within_range: {arguments: {low: 0, high: 1000}}
           - not_above: {arguments: {ceiling: notice_rate}}
+      - name: listed_usd_us
+        description: The dollars listed read on the US side; never above the 6-digit match.
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: listed_usd_upper}}
+      - name: covered_share_us
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 100}}
+      - name: basis_us
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['Schedule B lines, US side', '6-digit upper bound']}}
+      - name: codes_on_sb_lines
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: codes_listed}}
+      - name: undecided_usd_us
+        data_tests:
+          - not_null
+          - not_above: {arguments: {ceiling: listed_usd_us}}
+      - name: share_gap
+        description: covered_share_us - covered_share, in points; within -100 and 100.
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: -100, high: 100}}
   - name: note52_covered_shares
     description: >
       For Canada and Mexico, each WITS product group's covered share over the latest 12 months of Census's 6-digit

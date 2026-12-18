@@ -576,6 +576,20 @@ def test_the_partner_measures_fact_is_the_mart_with_the_notice_as_a_dimension(bu
                   == ("DEU", "G/L/1237/Suppl.1", "Minerals")]
     assert germany["listed_usd"] == 111876214 and germany["exports_usd"] == 375055496
     assert germany["extra_points"] == pytest.approx(25 * 111876214 / 375055496, abs=1e-5)
+    # The fact carries both sides with their basis (issue 162): the partner's CN lines, Schedule B's lines and the
+    # 6-digit match. Germany's Miscellaneous under Suppl.2: 6.55% on the CN lines, 6.88% on Schedule B's, whose one
+    # line for optical fibres (9001.10) counts whole.
+    assert {(f["basis"], f["basis_us"]) for f in facts} == {("CN lines, partner side", "Schedule B lines, US side")}
+    (misc,) = [f for f in facts if (f["partner_iso3"], f["symbol"], f["product_group"])
+               == ("DEU", "G/L/1237/Suppl.2", "Miscellaneous")]
+    assert round(misc["listed_usd"] / misc["exports_usd"] * 100, 2) == 6.55
+    assert round(misc["listed_usd_us"] / misc["exports_usd"] * 100, 2) == 6.88
+    assert misc["listed_usd_upper"] == misc["listed_usd_us"] and misc["undecided_usd_us"] == 27097360
+    source = next(d for d in ElementTree.parse(str(WORKBOOK)).getroot().findall("datasources/datasource")
+                  if d.get("name") == "federated.partner_measures")
+    assert source.find("column[@name='[Calculation_share_listed_us]']/calculation").get("formula") == \
+        "SUM([listed_usd_us]) / SUM([exports_usd]) * 100"
+    assert {m.get("key") for m in source.iter("map")} >= {"[basis]", "[basis_us]", "[listed_usd_us]"}
     notices = {n["symbol"]: n for n in built["tables"]["wto_notices"]}
     assert len(notices) == 18 and {f["symbol"] for f in facts} <= set(notices)
     assert notices["G/L/1574"]["notice_rate"] is None and notices["G/L/1574"]["lists_products"] is True

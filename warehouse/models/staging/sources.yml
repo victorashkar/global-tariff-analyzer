@@ -312,3 +312,18 @@ sources:
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/eurostat/imports_from_us_cn8.csv', header = true, all_varchar = true)
+      - name: census_exports_sb8
+        description: >
+          data/census/exports_sb8.csv, US exports to each EU member in the year US exports are scored on by 8-digit
+          Schedule B line (Census's December export file, domestic and foreign goods, year to date; scripts/
+          refresh.py census_exports_sb8): partner, year, sb8, its 6-digit code and value_usd, lines above 0 only.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/census/exports_sb8.csv', header = true, all_varchar = true)
+      - name: census_exports_hs6
+        description: >
+          data/census/exports_hs6.csv, the same exports summed by 6-digit code straight from the 10-digit numbers:
+          Census's 6-digit totals, which the test census_exports_sb8_add_up_to_hs6 holds the 8-digit lines to.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/census/exports_hs6.csv', header = true, all_varchar = true)

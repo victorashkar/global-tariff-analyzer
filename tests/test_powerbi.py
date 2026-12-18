@@ -826,7 +826,8 @@ class PartnerRules:
 
     def __init__(self, measures, rates):
         self.rows = [dict(r, as_of=day(r["as_of"]), exports_usd=float(r["exports_usd"]),
-                          listed_usd=float(r["listed_usd"]), extra_duty_usd=number(r["extra_duty_usd"]))
+                          listed_usd=float(r["listed_usd"]), extra_duty_usd=number(r["extra_duty_usd"]),
+                          listed_usd_us=number(r.get("listed_usd_us")))
                      for r in measures]
         self.rates = [dict(r, refresh_date=day(r["refresh_date"]), ahs_weighted=number(r["ahs_weighted"]))
                       for r in rates if r["partner_iso3"] == "USA"]
@@ -850,6 +851,20 @@ class PartnerRules:
         """'Share of US goods listed (%)': DIVIDE of the two sums, times 100."""
         exports, listed = self.exports(view), self.listed(view)
         return listed / exports * 100 if exports else None
+
+    def listed_us(self, view):
+        """'US exports listed, US side (USD)': one notice only, summed on the measures date."""
+        return self.summed(view, "listed_usd_us") if Rules.one(view, "symbol") else None
+
+    def share_us(self, view):
+        """'Share of US goods listed, US side (%)': DIVIDE of the US side's listed dollars by the exports, times 100."""
+        exports, listed = self.exports(view), self.listed_us(view)
+        return listed / exports * 100 if exports and listed is not None else None
+
+    def gap(self, view):
+        """'Gap between the sides (points)': the US side's share less the partner side's."""
+        us, partner = self.share_us(view), self.share(view)
+        return us - partner if us is not None and partner is not None else None
 
     def notified(self, view):
         """'Notified extra duty (points)': over the notices in view, each one's extra duty over its exports, summed;
@@ -1001,6 +1016,9 @@ MEASURES = {
     "Measures date": PartnerRules.measures_date, "US exports (USD)": PartnerRules.exports,
     "US exports listed (USD)": PartnerRules.listed, "Share of US goods listed (%)": PartnerRules.share,
     "Notified extra duty (points)": PartnerRules.notified,
+    "US exports listed, US side (USD)": PartnerRules.listed_us,
+    "Share of US goods listed, US side (%)": PartnerRules.share_us,
+    "Gap between the sides (points)": PartnerRules.gap,
     "Rate on US goods with the notified duty (%)": PartnerRules.with_notified,
     "Quota cars within": QuotaRules.within, "Quota cars beyond": QuotaRules.beyond,
     "Quota share within (%)": QuotaRules.share, "Quota duty (USD)": QuotaRules.duty,
@@ -1904,6 +1922,37 @@ def test_the_share_listed_per_notice_is_the_marts_covered_share(partner_rules):
         assert partner_rules.share(view) == pytest.approx(float(r["covered_share"]), abs=CLOSE)
     two = [r for r in partner_rules.rows if r["partner"] == "DEU" and r["product_group"] == "All Products"]
     assert len({r["symbol"] for r in two}) == 3 and partner_rules.exports(two) is None     # one notice only
+
+
+def test_the_us_side_share_and_the_gap_follow_the_country_page_for_every_partner_group_and_notice(
+        model, partner_rules, store):
+    """Issue 162: 'Share of US goods listed, US side (%)' and 'Gap between the sides (points)' equal what the country
+    page shows in its column "share listed, US side (gap in points)" within 0.01 points, for every EU member, every
+    group with a row and every notice with a product list."""
+    from tariffatlas import measures
+    model_measures = {name: m["expression"] for table in model.tables.values() for name, m in table.measures.items()}
+    assert model_measures["Share of US goods listed, US side (%)"] == (
+        "DIVIDE ( [US exports listed, US side (USD)], [US exports (USD)] ) * 100")
+    assert "SUM ( partner_measures_on_us[listed_usd_us] )" in model_measures["US exports listed, US side (USD)"]
+    assert model_measures["Gap between the sides (points)"] == (
+        "[Share of US goods listed, US side (%)] - [Share of US goods listed (%)]")
+    compared = 0
+    for iso3 in sorted({r["partner"] for r in partner_rules.rows}):
+        page = measures.view(store, iso3)
+        for group in page["rows"]:
+            for cell in group["notices"]:
+                if not cell:
+                    continue
+                view = [r for r in partner_rules.rows
+                        if (r["partner"], r["product_group"], r["symbol"]) == (iso3, group["group"], cell["symbol"])]
+                assert partner_rules.share_us(view) == pytest.approx(cell["covered_share_us"], abs=CLOSE)
+                assert partner_rules.gap(view) == pytest.approx(cell["share_gap"], abs=CLOSE)
+                compared += 1
+    assert compared == 1374
+    # Germany's optical fibres group under Suppl.2: 6.88% on the US side, 0.33 points above the partner side.
+    misc = [r for r in partner_rules.rows if (r["partner"], r["product_group"], r["symbol"])
+            == ("DEU", "Miscellaneous", "G/L/1237/Suppl.2")]
+    assert round(partner_rules.share_us(misc), 2) == 6.88 and round(partner_rules.gap(misc), 2) == 0.33
 
 
 # The UK's car quota filled month by month.
