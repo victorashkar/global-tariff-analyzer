@@ -61,6 +61,11 @@ locals {
   # fills note 33(i)'s quota from it in order of entry, 25,000 a quarter and 100,000 a year.
   census_quota_monthly_table  = "CENSUS_QUOTA_MONTHLY"
   census_quota_monthly_format = "TARIFF_CENSUS_QUOTA_MONTHLY_CSV"
+  # The same lines month by month of the quota's own year, 2026, through the latest month Census has published (dbt
+  # run-operation load_census_quota_year). The dbt source census_quota_year reads it; quota_fill_monthly fills the
+  # quota with these months and takes 2025's only for the months not yet published.
+  census_quota_year_table  = "CENSUS_QUOTA_YEAR"
+  census_quota_year_format = "TARIFF_CENSUS_QUOTA_YEAR_CSV"
   # The table the Spark step covered_shares_hts10's shares of note 52's lists by code land in (dbt run-operation
   # load_covered_share_codes), and its file format. The dbt source covered_share_codes reads it; a dbt test holds its
   # line shares to int_note52_code_shares. Each row is marked by its basis, '10-digit lines' or 'even split'.
@@ -601,6 +606,71 @@ resource "snowflake_table" "census_quota_monthly" {
   }
 }
 
+# The same lines month by month of the quota's own year, 2026 (data/census/quota_monthly_hts10_2026.csv, put in the
+# stage under census/), through the latest month Census has published: one row per quota heading, month and line. A
+# refresh reads every published month of the year again and writes the file whole, so LOADER empties the table before
+# it copies the file in (load_census_quota_year). Signed like the 2025 months. Its own format.
+resource "snowflake_file_format" "census_quota_year_csv" {
+  database                       = snowflake_database.tariff_history.name
+  schema                         = snowflake_schema.layer["RAW"].name
+  name                           = local.census_quota_year_format
+  format_type                    = "CSV"
+  skip_header                    = 1
+  field_optionally_enclosed_by   = "\""
+  error_on_column_count_mismatch = true
+  empty_field_as_null            = false
+  null_if                        = []
+  encoding                       = "UTF8"
+}
+
+resource "snowflake_table" "census_quota_year" {
+  database = snowflake_database.tariff_history.name
+  schema   = snowflake_schema.layer["RAW"].name
+  name     = local.census_quota_year_table
+  comment  = "US imports for consumption of a quota partner's lines under the quota's subheadings, by month of the quota's own year (Census)."
+
+  column {
+    name     = "HEADING"
+    type     = "VARCHAR(10)"
+    nullable = false
+  }
+  column {
+    name     = "PARTNER"
+    type     = "VARCHAR(3)"
+    nullable = false
+  }
+  column {
+    name     = "YEAR"
+    type     = "NUMBER(4,0)"
+    nullable = false
+  }
+  column {
+    name     = "MONTH"
+    type     = "NUMBER(2,0)"
+    nullable = false
+  }
+  column {
+    name     = "HTS10"
+    type     = "VARCHAR(10)"
+    nullable = false
+  }
+  column {
+    name     = "UNIT1"
+    type     = "VARCHAR(3)"
+    nullable = false
+  }
+  column {
+    name     = "QUANTITY1"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+  column {
+    name     = "VALUE_USD"
+    type     = "NUMBER(18,0)"
+    nullable = false
+  }
+}
+
 # The Spark step covered_shares_hts10's shares of note 52's lists by code for Canada and Mexico
 # (data/comtrade/covered_share_codes.csv, put in the stage under comtrade/): one row per partner and 6-digit code of
 # their Comtrade trade, marked by its basis: '10-digit lines' where the listed share is the dollars of the code's
@@ -1065,6 +1135,17 @@ resource "snowflake_grant_privileges_to_account_role" "loader_census_quota_month
   depends_on = [snowflake_table.census_quota_monthly]
 }
 
+# And the quota's own year the same way: TRUNCATE, INSERT and SELECT on that one table.
+resource "snowflake_grant_privileges_to_account_role" "loader_census_quota_year" {
+  account_role_name = snowflake_account_role.loader.name
+  privileges        = ["INSERT", "SELECT", "TRUNCATE"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.census_quota_year_table}\""
+  }
+  depends_on = [snowflake_table.census_quota_year]
+}
+
 # LOADER replaces the Spark code shares the same way: TRUNCATE, INSERT and SELECT on that one table.
 resource "snowflake_grant_privileges_to_account_role" "loader_covered_share_codes" {
   account_role_name = snowflake_account_role.loader.name
@@ -1279,6 +1360,17 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_census_quota_
   depends_on = [snowflake_table.census_quota_monthly]
 }
 
+# stg_census_quota_year reads the quota's own year: SELECT on the table by name, and nothing that writes.
+resource "snowflake_grant_privileges_to_account_role" "transformer_census_quota_year" {
+  account_role_name = snowflake_account_role.transformer.name
+  privileges        = ["SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.census_quota_year_table}\""
+  }
+  depends_on = [snowflake_table.census_quota_year]
+}
+
 # stg_covered_share_codes reads the Spark code shares: SELECT on the table by name, and nothing that writes.
 resource "snowflake_grant_privileges_to_account_role" "transformer_covered_share_codes" {
   account_role_name = snowflake_account_role.transformer.name
@@ -1305,6 +1397,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     loader_totals    = [snowflake_account_role.loader.name, local.comtrade_totals_format]
     loader_wto       = [snowflake_account_role.loader.name, local.wto_notice_lines_format]
     loader_quota     = [snowflake_account_role.loader.name, local.census_quota_monthly_format]
+    loader_quota_yr  = [snowflake_account_role.loader.name, local.census_quota_year_format]
     loader_covered   = [snowflake_account_role.loader.name, local.covered_share_codes_format]
     loader_eurostat  = [snowflake_account_role.loader.name, local.eurostat_cn8_format]
     loader_exports   = [snowflake_account_role.loader.name, local.census_exports_format]
@@ -1322,6 +1415,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     snowflake_file_format.census_hts10_csv, snowflake_file_format.census_monthly_hts10_csv,
     snowflake_file_format.census_monthly_hts10_all_csv,
     snowflake_file_format.census_charges_csv, snowflake_file_format.census_quota_monthly_csv,
+    snowflake_file_format.census_quota_year_csv,
     snowflake_file_format.covered_share_codes_csv, snowflake_file_format.eurostat_cn8_csv,
     snowflake_file_format.census_exports_csv,
   snowflake_file_format.comtrade_totals_csv, snowflake_file_format.wto_notice_lines_csv]

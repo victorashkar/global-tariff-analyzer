@@ -426,11 +426,34 @@ def test_the_spark_code_shares_are_read_from_the_raw_table_and_checked_against_t
     assert "stg_covered_share_codes" in check and "int_note52_code_shares" in check
 
 
+def test_the_quota_year_is_emptied_and_copied_in_again_with_the_columns_of_its_header(
+        capsys, tmp_path, monkeypatch):
+    """RAW.CENSUS_QUOTA_YEAR is infra/'s typed table: never re-created, emptied and refilled from the one file, which a
+    refresh writes whole (every published month of 2026 read again). The 6-digit totals beside it are a stored file
+    like the others, copied into a table of their own."""
+    statements = show_load(capsys, tmp_path, monkeypatch)
+    at = next(n for n, s in enumerate(statements)
+              if s.startswith("truncate table ") and s.endswith(".raw.census_quota_year;"))
+    copy = statements[at + 1]
+    with (DATA / "census" / "quota_monthly_hts10_2026.csv").open() as handle:
+        header = next(csv.reader(handle))
+    assert re.search(r"census_quota_year \(([^)]*)\)", copy).group(1).split(", ") == header
+    assert "from @raw.tariff_files/census/ files = ('quota_monthly_hts10_2026.csv')" in copy
+    assert ".raw.tariff_census_quota_year_csv'" in copy and "force = true" in copy
+    assert not any(re.match(r"create or replace table \w+\.raw\.census_quota_year\b", s) for s in statements)
+    assert any("census/quota_monthly_hs6_2026.csv" in s for s in statements)
+
+
 def test_the_quota_fill_reads_the_raw_months_table_on_snowflake(compiled):
     staged = (compiled / "models" / "staging" / "stg_census_quota_monthly.sql").read_text()
     assert re.search(r"from dummy\.raw\.census_quota_monthly\b", staged)
     mart = (compiled / "models" / "marts" / "quota_fill_monthly.sql").read_text()
     assert "stg_census_quota_monthly" in mart and "stg_list_quotas" in mart
+    assert "stg_census_quota_year" in mart and "stg_census_quota_year_hs6" in mart
+    year = (compiled / "models" / "staging" / "stg_census_quota_year.sql").read_text()
+    assert re.search(r"from dummy\.raw\.census_quota_year\b", year)
+    check = next(compiled.glob("tests/quota_year_lines_add_up_to_census_hs6.sql")).read_text()
+    assert "stg_census_quota_year" in check and "stg_census_quota_year_hs6" in check
     quotas = (compiled / "models" / "intermediate" / "int_list_quotas.sql").read_text()
     assert "quota_fill_monthly" in quotas
 
