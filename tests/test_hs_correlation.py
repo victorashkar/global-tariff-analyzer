@@ -132,11 +132,11 @@ def test_the_cts_page_says_which_hs_edition_its_schedule_is_in():
         cts.edition("<dl><dt>Schedule number</dt><dd>LXXVII</dd></dl>")
 
 
-def test_the_stored_editions_of_the_eight_schedules(tmp_path):
+def test_the_stored_editions_of_the_twelve_schedules(tmp_path):
     stored = {r["schedule"]: r for r in read(DATA / "wto" / bound_refresh.EDITIONS)}
     assert {s: r["hs_edition"] for s, r in stored.items()} == {
         "EUN": "HS2002", "JPN": "HS2002", "CHN": "HS2002", "IND": "HS2007", "MEX": "HS2007", "BRA": "HS2007",
-        "CAN": "HS2012", "KOR": "HS2012"}
+        "CAN": "HS2012", "KOR": "HS2012", "CHE": "HS2007", "AUS": "HS2012", "VNM": "HS2017", "TWN": "HS2017"}
     assert all(r["quote"] == "Harmonized System version HS %s" % r["hs_edition"][2:] for r in stored.values())
     # The refresh step writes the same file from the pages it fetches (here, the stored head for each): the read
     # stages the edition beside the lines, and the merge writes it.
@@ -221,7 +221,8 @@ def test_sqlite_and_spark_agree_within_a_hundredth_on_every_places_weighted_boun
     app = conversion.by_group()
     spark = {(r["place"], r["product_group"]): r for r in read(DATA / "wto" / "bound_groups.csv")}
     places = {p for p, _ in spark}
-    assert len(places) == 34 and all((p, "All Products") in app for p in places)
+    assert len(places) == 38 and all((p, "All Products") in app for p in places)
+    assert {"CHE", "AUS", "VNM", "TWN"} <= places
     compared = 0
     for key, mine in app.items():
         theirs = spark[key]
@@ -232,7 +233,7 @@ def test_sqlite_and_spark_agree_within_a_hundredth_on_every_places_weighted_boun
         for field in ("exports_usd", "direct_usd", "correlated_usd", "unmatched_usd"):
             assert mine[field] == pytest.approx(float(theirs[field]), abs=CLOSE), (key, field)
         compared += 1
-    assert compared == 577
+    assert compared == 645
 
 
 def test_the_mart_keeps_the_dollars_of_the_spark_job_on_every_row():
@@ -252,11 +253,12 @@ def test_the_mart_keeps_the_dollars_of_the_spark_job_on_every_row():
 def test_the_unmatched_share_falls_for_each_of_the_eight_schedules():
     """The history keeps the mart before the correlation (2026-12-16, every matched dollar direct) and after it.
     Pooled over the places each Schedule binds, the share of US goods on no line falls from 5% to 34% to under
-    0.12%, and it falls for every one of the 34 places."""
+    0.12%, and it falls for every one of the 34 places of the eight Schedules read then (the four read since were
+    read with the correlation from the start)."""
     history = read(DATA / "history" / "bound_rates_by_group.csv")
     before = {r["place"]: r for r in history if r["as_of"] == "2026-12-16" and r["product_group"] == "All Products"}
-    after = {r["place"]: r for r in history
-             if r["as_of"] == max(h["as_of"] for h in history) and r["product_group"] == "All Products"}
+    after = {r["place"]: r for r in history if r["as_of"] == max(h["as_of"] for h in history)
+             and r["product_group"] == "All Products" and r["place"] in before}
     assert set(before) == set(after) and len(after) == 34
     pooled = {}
     for place, row in after.items():

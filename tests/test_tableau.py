@@ -675,12 +675,14 @@ def tableau_overhang(rows):
 
 
 def test_the_bound_fact_reads_back_as_the_mart_of_the_build(built):
-    """The fact holds the newest date of data/history/bound_rates_by_group.csv row for row: 578 rows, the 16
-    groups and All Products of the 34 places whose Schedule was read."""
+    """The fact holds the newest date of data/history/bound_rates_by_group.csv row for row: 646 rows, the 16
+    groups and All Products of the 38 places whose Schedule was read (Switzerland, Australia, Viet Nam and Taiwan
+    came in with no change to the extract's code)."""
     facts = built["tables"]["bound_groups"]
     history = read_csv(built["history"] / "bound_rates_by_group.csv")
     newest = [r for r in history if r["as_of"] == max(h["as_of"] for h in history)]
-    assert len(facts) == len(newest) == 578 and len({f["place_iso3"] for f in facts}) == 34
+    assert len(facts) == len(newest) == 646 and len({f["place_iso3"] for f in facts}) == 38
+    assert {"CHE", "AUS", "VNM", "TWN"} <= {f["place_iso3"] for f in facts}
     mart = {(r["place"], r["product_group"]): r for r in newest}
     for fact in facts:
         row = mart[fact["place_iso3"], fact["product_group"]]

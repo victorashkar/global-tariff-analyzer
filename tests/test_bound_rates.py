@@ -368,7 +368,10 @@ def test_the_mart_holds_the_spark_job_and_its_rules_on_the_stored_data():
     history = read(DATA / "history" / "bound_rates_by_group.csv")
     newest = {(r["place"], r["product_group"]): r for r in history if r["as_of"] == max(h["as_of"] for h in history)}
     spark_rows = {(r["place"], r["product_group"]): r for r in read(WTO / "bound_groups.csv")}
-    assert set(newest) == set(spark_rows) and len(newest) == 578
+    assert set(newest) == set(spark_rows) and len(newest) == 646
+    # The four Schedules of issue 185 are held to the Spark job like the rest: every group of each new place.
+    for place in ("CHE", "AUS", "VNM", "TWN"):
+        assert sum(1 for p, _ in newest if p == place) == 17, place
     for key, row in newest.items():
         other = spark_rows[key]
         assert [row[f] for f in ("lines", "unbound_lines")] == [other[f] for f in ("lines", "unbound_lines")]
