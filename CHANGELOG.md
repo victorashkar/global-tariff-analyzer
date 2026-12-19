@@ -16,7 +16,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   suspended from the day it was to apply. 707 enacted lines are on no stored notice (listed with their reason), and
   89 codes are enacted below the notified rate. New dbt models, tests and the snapshot `partner_measure_lines_history`
   keep each code's status as days pass; the Tableau extract gains a Gantt sheet and the Power BI report a page,
-  "Notified against enacted" (written, never opened in either program).
+  "Notified against enacted" (written, never opened in either program). ([#192])
 
 - Fix the failing CI on main ([#182]).
 
