@@ -10,6 +10,7 @@ from .tariff_book import TariffBook
 from .countries import EU_MEMBERS, NOTES
 from .bound_conversion import BoundConversion
 from .line_bindings import LineBindings
+from .enacted import Enacted
 from .measures import PartnerMeasures
 from .paths import (AUTOMOTIVE_CORE_PARTS, AUTOMOTIVE_THRESHOLDS, DATA, FTA_ORIGIN_RULES, FTA_RULE_AMENDMENT_QUOTES,
                     FTA_RULE_AMENDMENTS, KORUS_SHORT_SUPPLY, KORUS_TEXTILE_PROVISIONS, SECTION_C_CONCORDANCE,
@@ -169,6 +170,7 @@ class Store:
         self.vehicles_wood_shares, self.vehicles_wood_date = self._load_vehicles_wood(data)
         self.quota_months = self._load_quota_months(data)
         self.partner_measures = PartnerMeasures(data, self.manifest)
+        self.enacted = Enacted(data, self.manifest)
         self.line_bindings = LineBindings(data, self.manifest, BoundConversion(data, self.book.wits_groups()))
         self.ordinary = defaultdict(dict)
         rates = data / "comtrade" / "ordinary_rates.csv"

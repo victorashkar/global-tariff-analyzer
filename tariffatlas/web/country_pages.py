@@ -1,7 +1,7 @@
 """The page, the JSON and the exports of one country."""
 from flask import Blueprint, Response, abort, jsonify, render_template, request
 
-from .. import analysis, charts, measures, unit_rates
+from .. import analysis, charts, enacted, measures, unit_rates
 from ..store import TRIPLE_PARTS, US, WORLD
 from .csvfile import csv_response
 from .inputs import read_points
@@ -116,6 +116,8 @@ def country_pages(store):
                                if result["list_triple"] and (result["list_set"] or not result["more_parts"]) else [],
                                triple_parts=TRIPLE_PARTS, documents=store.documents, is_us=iso3 == US,
                                notified=measures.view(store, iso3) if iso3 != US else None,
+                               enacted=enacted.view(store, iso3, request.args.get("measures_on"),
+                                                    request.args.get("measure_code")) if iso3 != US else None,
                                quota_year=store.quota_year(iso3, result["quota_parts"][0]["quota_heading"])
                                if result.get("quota_parts") else None,
                                args=request.args)

@@ -48,6 +48,24 @@
 {% elif n.reason %}<p class="missing">Nothing is added to the rate on US goods: {{ n.reason }}.</p>{% endif %}
 {% endif %}
 </section>
+{% if enacted %}{% set e = enacted %}
+<section id="enacted"><h2>Notified against enacted: what {{ e.member }}'s customs will charge</h2>
+<p class="explain">A notice to the WTO says what a member may charge. Its own law says what its customs will charge and from when. The EU enacts its measures by Commission Implementing Regulation: Article 2 gives each annex its duty and the date it applies from, and later regulations can suspend it. A line is <strong>notified only</strong> while no regulation lists it, <strong>enacted, pending</strong> while its regulation is law but its date has not come or a suspension covers the day, and <strong>in force</strong> once neither holds.</p>
+{% if e.acts %}
+<form method="get" action="#enacted" class="controls"><label>Date <input type="date" name="measures_on" value="{{ e.on.isoformat() }}"></label> <label>CN code <input name="measure_code" value="{{ e.code }}" placeholder="1201 90 00" inputmode="numeric" size="12"></label> <button type="submit">Look up</button></form>
+{% if e.error %}<p class="error" role="alert">{{ e.error }}.</p>{% endif %}
+{% if e.sentence %}<p id="measure-answer"><strong class="tag measure-label">{{ e.label or 'No rate' }}</strong> {{ e.sentence }}{% if e.citation %} <span class="small">Source: <a href="{{ e.citation.url }}" rel="noopener">{{ e.citation.source }}</a>{% if e.citation.retrieved %}, read {{ e.citation.retrieved }}{% endif %}.</span>{% endif %}</p>{% endif %}
+<div class="table-scroll" tabindex="0"><table id="enacted-counts"><thead><tr><th>On {{ e.on.isoformat() }}</th><th>CN codes</th></tr></thead><tbody>
+{% for status in ('in force', 'enacted, pending', 'notified only') %}<tr><td>{{ status }}</td><td>{{ e.counts.get(status, 0) }}</td></tr>{% endfor %}
+<tr><td>enacted at a lower rate than notified</td><td>{{ e.below }}</td></tr>
+</tbody></table></div>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Implementing Regulation</th><th>Published</th><th>In force from</th><th>Repealed from</th><th>Suspended</th></tr></thead><tbody>
+{% for a in e.acts %}<tr><td><a href="{{ a.url }}" rel="noopener">(EU) {{ a.act }}</a></td><td>{{ a.published }}</td><td>{{ a.in_force_from }}</td><td>{{ a.repealed_from or '' }}</td><td>{% for s in e.suspensions if s.suspends == a.act %}{{ s.suspended_from }} to {{ s.suspended_until or 'no end named' }} by (EU) {{ s.act }}{% if not loop.last %}; {% endif %}{% endfor %}</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small">Source: the EU's implementing regulations read whole from the Publications Office (data/enacted/, read {{ e.as_of }}), the WTO notices' lines (data/wto/notice_lines.csv); the same rule as the dbt mart partner_measure_lines. A code listed in two annexes of one regulation pays both duties.</p>
+{% else %}<p class="missing">No enacted list is stored for {{ e.member }}: none of its notices lists products, and no act of its own enacting a list against US goods has been read. The rate on a line is the notified one, where a notice names one.</p>{% endif %}
+</section>
+{% endif %}
 {% endif %}
 
 {% if own_rates %}

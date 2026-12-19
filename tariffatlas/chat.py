@@ -5,9 +5,9 @@ product group and a direction), answered from the tables, or a search over the s
 texts, answered with quoted sentences. If the sources do not cover enough of the
 question, the answer is that they do not.
 """
-from . import answers, corpus, retrieval
-from .question import (ADVICE, DRAWBACK, PROPOSED, RATE_QUESTION, CountryNames, partner_charges_us, product_group,
-                       program_id)
+from . import answers, corpus, enacted, retrieval
+from .question import (ADVICE, DRAWBACK, PROPOSED, RATE_QUESTION, CountryNames, asked_day, cn_code, names_eu,
+                       partner_charges_us, product_group, program_id)
 
 MIN_COVERAGE = 0.55         # share of the question's weighted words a passage must contain
 
@@ -48,7 +48,7 @@ class Chatbot:
             return self._refuse("This tool does not give investment advice or predict prices. Ask about "
                                 "tariff rates, tariff actions or proposals.")
         asked = Asked(question, self.program(question), *self.country(question))
-        for rule in (self._drawback, self._proposals, self._rates, self._program):
+        for rule in (self._drawback, self._enacted, self._proposals, self._rates, self._program):
             answer = rule(asked)
             if answer:
                 return answer
@@ -62,6 +62,30 @@ class Chatbot:
         programs = [asked.program] if asked.program else list(
             {h["program"]["id"]: h["program"] for h in self.store.country_wide(asked.iso)}.values())
         return programs and self._answer("drawback", [answers.drawback_line(self.store, p) for p in programs])
+
+    def _enacted(self, asked):
+        """A partner's duty on one CN code of US goods: the enacted rate and its date where a regulation lists the
+        code, the notified one otherwise, saying which (tariffatlas/enacted.py)."""
+        code = cn_code(asked.text)
+        if not code:
+            return None
+        member = enacted.eu_acts.MEMBER if names_eu(asked.text) else self.store.partner_measures.member(asked.iso)
+        if member != enacted.eu_acts.MEMBER or not self.store.enacted:
+            return None
+        try:
+            on = enacted.read_day(asked_day(asked.text), self.store.enacted.as_of)
+        except ValueError:
+            on = self.store.enacted.as_of
+        answer = self.store.enacted.code_status(code, on, member)
+        if answer is None:
+            return self._answer("enacted", [answers.line(
+                "CN %s %s %s: neither notified to the WTO nor enacted by %s against US goods on %s." % (
+                    code[:4], code[4:6], code[6:], member, on.isoformat()),
+                enacted.searched_citation(self.store.enacted), "not listed",
+                "enacted")])
+        return self._answer("enacted", [answers.line(
+            "%s: %s" % (enacted.label(answer), enacted.describe(answer)), enacted.citation(self.store.enacted, answer),
+            answer["status"], answer["act"] or ", ".join(answer["notices"]))])
 
     def _proposals(self, asked):
         if not (asked.iso and asked.proposed):
