@@ -21,6 +21,7 @@
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_quota_monthly --target snowflake  the quota's months, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_quota_year --target snowflake  the quota's own year, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_covered_share_codes --target snowflake  the Spark code shares, replaced
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_usmca_claims_hts10_spark --target snowflake  the Spark claims by line, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_comtrade_totals --target snowflake  Comtrade's totals, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_wto_notice_lines --target snowflake  the WTO notices' lines, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_eurostat_cn8 --target snowflake  Eurostat's CN lines, replaced
@@ -372,6 +373,43 @@
 {% endmacro %}
 
 
+{#- The Spark job usmca_claims_hts10's sums of Canada's and Mexico's imports and USMCA claims by month and 10-digit line
+    in every chapter (data/census/usmca_claims_hts10_all.csv) land in the table raw.usmca_claims_hts10_spark, which
+    infra/snowflake.tf creates with typed columns and its own file format. The job writes the file whole on every run,
+    so LOADER empties the table (TRUNCATE, granted on this table) and copies the file in again, with force.
+    stg_usmca_claims_hts10_spark reads it, and the dbt test usmca_claims_hts10_all_match_the_spark_job holds it to
+    usmca_claims_monthly_hts10_all within a cent. Its columns, in the order of the file's header
+    (tests/test_snowflake_target.py checks them against the file and infra/snowflake.tf). -#}
+{% macro snowflake_usmca_claims_hts10_spark_columns() %}
+    {{ return(['year', 'month', 'partner', 'hts10', 'hs6', 'imports_usd', 'claimed_usd', 'claimed_dutiable_usd',
+               'program_free_usd', 'dutiable_usd']) }}
+{% endmacro %}
+
+
+{% macro snowflake_usmca_claims_hts10_spark_load() %}
+    {%- set table = target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.usmca_claims_hts10_spark' -%}
+    {{ return([
+        'truncate table ' ~ table,
+        'copy into ' ~ table ~ ' (' ~ snowflake_usmca_claims_hts10_spark_columns() | join(', ') ~ ') from '
+            ~ snowflake_stage_path('census/') ~ " files = ('usmca_claims_hts10_all.csv')"
+            ~ " file_format = (format_name = '" ~ snowflake_file_format('usmca_claims_hts10_spark_csv') ~ "')"
+            ~ ' force = true on_error = abort_statement'
+    ]) }}
+{% endmacro %}
+
+
+{#- Run by LOADER after `put file://data/census/usmca_claims_hts10_all.csv @raw.tariff_files/census/ overwrite = true`. -#}
+{% macro load_usmca_claims_hts10_spark() %}
+    {%- if target.type != 'snowflake' -%}
+        {{ exceptions.raise_compiler_error('load_usmca_claims_hts10_spark is for the snowflake target; DuckDB reads data/ in place') }}
+    {%- endif -%}
+    {%- for sql in snowflake_usmca_claims_hts10_spark_load() -%}
+        {% do run_query(sql) %}
+    {%- endfor -%}
+    {{ log('replaced raw.usmca_claims_hts10_spark from ' ~ snowflake_stage_path('census/usmca_claims_hts10_all.csv'), info=true) }}
+{% endmacro %}
+
+
 {#- Comtrade's totals over all goods at CIF and at FOB (data/comtrade/totals.csv) land in the table
     raw.comtrade_totals, which infra/snowflake.tf creates with typed columns and its own file format. Comtrade answers
     a whole year in one call, so a refresh replaces the file: LOADER empties the table (TRUNCATE, granted on this table
@@ -587,6 +625,7 @@
     {%- for sql in snowflake_census_quota_monthly_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_census_quota_year_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_covered_share_codes_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
+    {%- for sql in snowflake_usmca_claims_hts10_spark_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_comtrade_totals_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_wto_notice_lines_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_eurostat_cn8_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}

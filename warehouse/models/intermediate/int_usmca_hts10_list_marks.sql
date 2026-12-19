@@ -1,5 +1,6 @@
 {{ config(materialized='table') }}
--- Each 10-digit line Canada or Mexico sold the US in any month usmca_claims_monthly_hts10 holds, once for every
+-- Each 10-digit line Canada or Mexico sold the US in any month usmca_claims_monthly_hts10 holds, and each line of
+-- int_usmca_note52_split_lines (a code outside those chapters that note 52 lists only in part), once for every
 -- product list (stg_lists, by heading) that names it: an entry of the list (stg_list_codes, of 2, 4, 6, 8 or 10
 -- digits) is a prefix of the line's number. A list whose note leaves out the codes of other lists
 -- (stg_lists.excludes: note 38(j)'s certified truck parts are not the parts of 38(i) nor of 33(g)) does not name
@@ -14,6 +15,8 @@
 -- int_usmca_scopes keeps or drops each line in each scope by them.
 with lines as (
     select distinct partner, hts10 from {{ ref('usmca_claims_monthly_hts10') }}
+    union
+    select partner, hts10 from {{ ref('int_usmca_note52_split_lines') }}
 ),
 
 line_prefixes as (

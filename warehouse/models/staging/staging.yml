@@ -524,6 +524,12 @@ models:
         data_tests:
           - not_null
           - within_range: {arguments: {low: 1, high: 1.0e13}}
+  - name: stg_usmca_claims_hts10_spark
+    description: >
+      The Spark job usmca_claims_hts10's imports and USMCA claims of Canada and Mexico by month and 10-digit line in
+      every chapter (data/census/usmca_claims_hts10_all.csv).
+    data_tests:
+      - unique_together: {arguments: {columns: [year, month, partner, hts10]}}
   - name: stg_covered_share_codes
     description: >
       The Spark step covered_shares_hts10's shares of note 52's lists by code for Canada and Mexico, each code marked

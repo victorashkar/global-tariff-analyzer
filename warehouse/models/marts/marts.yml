@@ -356,6 +356,24 @@ models:
         data_tests: [not_null]
       - name: hs6
         data_tests: [not_null]
+  - name: usmca_claims_monthly_hts10_all
+    description: >
+      Incremental by month, as usmca_claims_monthly_hts10, in every chapter (01 to 97) over the months
+      stg_census_imports_hts10_all holds (the latest 12): US imports from Canada and Mexico by year, month and
+      10-digit number with the dollars entered free under USMCA, claimed but dutiable, free under a special program,
+      and dutiable. The unique key (year, month, partner, hts10) replaces a month taken in again; a post-hook deletes
+      the months the files no longer hold. int_usmca_claims_parts reads from it the codes note 52 lists only in part.
+    data_tests:
+      - unique_together: {arguments: {columns: [year, month, partner, hts10]}}
+    columns:
+      - name: year
+        data_tests: [not_null]
+      - name: month
+        data_tests: [not_null]
+      - name: hts10
+        data_tests: [not_null]
+      - name: hs6
+        data_tests: [not_null]
   - name: usmca_claims_monthly
     description: >
       Incremental by month: US imports from Canada and Mexico by year, month and 6-digit code, with the dollars

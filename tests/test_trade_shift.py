@@ -97,8 +97,10 @@ def test_the_coverage_assumption_reaches_only_origins_without_covered_shares(sto
     assert gainers == {"CAN", "LBY", "MEX", "RUS", "SVK"}
     rows = {r["iso3"]: r for r in result["rows"]}
     assert round(rows["SVK"]["change"] / 1e5) == 94
-    # Canada $4.63 and Mexico $1.40 billion since every chapter's covered share is read by line ($4.59, $1.38 before)
-    assert round(rows["CAN"]["change"] / 1e7) == 463 and round(rows["MEX"]["change"] / 1e7) == 140
+    # Canada $4.64 and Mexico $1.40 billion since every chapter's covered share and the claims of the codes note 52
+    # lists in part are read by line ($4.63 with those claims spread over each code's dollars; $4.59 and $1.38 before
+    # the covered share of every chapter)
+    assert round(rows["CAN"]["change"] / 1e7) == 464 and round(rows["MEX"]["change"] / 1e7) == 140
     assert all(r["change"] > 0 for r in result["rows"] if r["iso3"] not in by_code and r["before"] > 1e9)
 
 

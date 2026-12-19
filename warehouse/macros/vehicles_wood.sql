@@ -45,3 +45,23 @@
     from {{ lines }} as t
     left join vw_matched as m on {% for k in keys %}m.{{ k }} = t.{{ k }}{% if not loop.last %} and {% endif %}{% endfor %}
 {%- endmacro %}
+
+
+{#- The lines of `lines` (a relation with the columns partner and hts10) that note 52's unconditional lists take out
+    of the partner's country-wide heading (9903.05.20 to 9903.05.84, the one naming the partner): an entry lifting
+    that heading is the first 2, 4, 6 or 8 digits of the line's number, or the whole 10-digit number (the entries of
+    note 52(b) that name one statistical line). One row (partner, hts10) per listed line. int_usmca_hts10_lines marks
+    on_note52 by it and int_usmca_note52_split_lines finds the codes listed in part by it, so the claims read one rule;
+    int_note52_line_shares, which the covered shares rest on, applies the same. -#}
+{% macro note52_listed_lines(lines) -%}
+    select distinct t.partner, t.hts10
+    from {{ lines }} as t
+    join (
+        select p.partner, h.htsno as heading
+        from (select distinct partner from {{ lines }}) as p
+        join {{ ref('stg_headings') }} as h
+          on h.htsno between '9903.05.20' and '9903.05.84' and {{ has_word('h.countries', 'p.partner') }}
+    ) as ph on ph.partner = t.partner
+    join {{ ref('stg_note52_lists') }} as l
+      on l.digits <= 10 and substr(t.hts10, 1, l.digits) = l.hts_prefix and {{ has_word('l.lifts', 'ph.heading') }}
+{%- endmacro %}

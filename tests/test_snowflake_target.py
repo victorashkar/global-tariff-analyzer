@@ -426,6 +426,39 @@ def test_the_spark_code_shares_are_read_from_the_raw_table_and_checked_against_t
     assert "stg_covered_share_codes" in check and "int_note52_code_shares" in check
 
 
+def test_the_spark_claims_are_emptied_and_copied_in_again_with_the_columns_of_their_header(
+        capsys, tmp_path, monkeypatch):
+    """RAW.USMCA_CLAIMS_HTS10_SPARK is infra/'s typed table: never re-created, emptied and refilled from the one file
+    the Spark job usmca_claims_hts10 writes whole."""
+    statements = show_load(capsys, tmp_path, monkeypatch)
+    at = next(n for n, s in enumerate(statements)
+              if s.startswith("truncate table ") and s.endswith(".raw.usmca_claims_hts10_spark;"))
+    copy = statements[at + 1]
+    with (DATA / "census" / "usmca_claims_hts10_all.csv").open() as handle:
+        header = next(csv.reader(handle))
+    assert re.search(r"usmca_claims_hts10_spark \(([^)]*)\)", copy).group(1).split(", ") == header
+    assert "from @raw.tariff_files/census/ files = ('usmca_claims_hts10_all.csv')" in copy
+    assert ".raw.tariff_usmca_claims_hts10_spark_csv'" in copy and "force = true" in copy
+    assert not any(re.match(r"create or replace table \w+\.raw\.usmca_claims_hts10_spark\b", s) for s in statements)
+
+
+def test_the_line_claims_of_every_chapter_compile_as_a_merge_and_are_checked_against_spark_on_snowflake(compiled):
+    """usmca_claims_monthly_hts10_all reads the RAW table of every chapter and compiles as an incremental merge on its
+    key; the Spark sums are read from their RAW table and held to it by a test."""
+    config = compiled_manifest(compiled)["nodes"]["model.tariff_history.usmca_claims_monthly_hts10_all"]["config"]
+    assert config["materialized"] == "incremental" and config["incremental_strategy"] == "merge"
+    assert config["unique_key"] == ["year", "month", "partner", "hts10"] and config["on_schema_change"] == "fail"
+    model = (compiled / "models" / "marts" / "usmca_claims_monthly_hts10_all.sql").read_text()
+    assert re.search(r"from dummy\.staging\.stg_census_imports_hts10_all\b", model)
+    staged = (compiled / "models" / "staging" / "stg_usmca_claims_hts10_spark.sql").read_text()
+    assert re.search(r"from dummy\.raw\.usmca_claims_hts10_spark\b", staged)
+    check = next(compiled.glob("tests/usmca_claims_hts10_all_match_the_spark_job.sql")).read_text()
+    assert "stg_usmca_claims_hts10_spark" in check and "usmca_claims_monthly_hts10_all" in check
+    parts = (compiled / "models" / "intermediate" / "int_usmca_claims_parts.sql").read_text()
+    assert re.search(r"from dummy\.marts\.usmca_claims_monthly_hts10_all\b", parts)
+    assert re.search(r"from dummy\.staging\.int_usmca_note52_split_lines\b", parts)
+
+
 def test_the_quota_year_is_emptied_and_copied_in_again_with_the_columns_of_its_header(
         capsys, tmp_path, monkeypatch):
     """RAW.CENSUS_QUOTA_YEAR is infra/'s typed table: never re-created, emptied and refilled from the one file, which a
