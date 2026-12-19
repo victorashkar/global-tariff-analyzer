@@ -8,12 +8,15 @@ And the quota's monthly Census lines with their header only: with no month the m
 empty. And the Spark step covered_shares_hts10's code shares with their header only: with no code the test that holds
 them to int_note52_code_shares has nothing to compare. And Eurostat's CN lines with their header only: with no line,
 every listed code is counted whole (basis '6-digit upper bound'). And the WTO Schedules' HS editions with their header
-only, beside the stored code lists of the HS editions and the WCO's tables."""
+only, beside the stored code lists of the HS editions and the WCO's tables. And the Spark job usmca_claims_hts10's sums
+by 10-digit line with their header only: with no row the test that holds them to usmca_claims_monthly_hts10_all checks
+nothing."""
 
 import shutil
 
 from tariffatlas import wto_refresh
 from tariffatlas.paths import DATA
+from tariffatlas.spark import usmca_claims_hts10
 from tariffatlas.spark.covered_shares_hts10 import CODE_FIELDS
 from tariffatlas.sources import census, census_exports, cts, eurostat, hs_correlation, wto
 
@@ -46,6 +49,8 @@ def write_empty(folder):
         (folder / "census" / census.QUOTA_YEAR_HS6_FILE).write_text(",".join(census.QUOTA_HS6_FIELDNAMES) + "\n")
     if not (folder / "comtrade" / "covered_share_codes.csv").exists():
         (folder / "comtrade" / "covered_share_codes.csv").write_text(",".join(CODE_FIELDS) + "\n")
+    if not (folder / "census" / usmca_claims_hts10.OUTPUT).exists():
+        (folder / "census" / usmca_claims_hts10.OUTPUT).write_text(",".join(usmca_claims_hts10.FIELDS) + "\n")
     hts10 = folder / "census" / "usmca_monthly_hts10"
     hts10.mkdir(parents=True, exist_ok=True)
     if not any(hts10.glob("*.csv")):

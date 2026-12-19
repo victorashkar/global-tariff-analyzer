@@ -1,4 +1,4 @@
-# Databricks asset bundle: the nine Spark jobs of tariffatlas/spark/ as one Databricks job of nine tasks on a
+# Databricks asset bundle: the ten Spark jobs of tariffatlas/spark/ as one Databricks job of ten tasks on a
 # job cluster (resources/trade_by_code_job.yml). Written for `databricks bundle validate` and `deploy`; it has
 # never been deployed or run against a Databricks workspace (see README). Locally the same jobs run with
 # `python -m tariffatlas.spark` in Spark's local mode, reading and writing data/.
@@ -6,7 +6,8 @@
 # The tasks read the partner files from <base_path>/comtrade/partners/*.csv and write the CSVs beside them,
 # the layout of data/; freight_by_code also reads <base_path>/census/charges_hts10.csv, unit_values_hts8 <base_path>/census/imports_hts10_units.csv,
 # covered_shares_hts10 <base_path>/census/usmca_monthly_hts10_all/*.csv in the chapters of the job parameter
-# line_chapters (writing comtrade/covered_share_codes.csv),
+# line_chapters (writing comtrade/covered_share_codes.csv), usmca_claims_hts10 the same files in every chapter (writing
+# census/usmca_claims_hts10_all.csv),
 # eu_listed_lines only <base_path>/eurostat/imports_from_us_cn8.csv and <base_path>/wto/notice_lines.csv (writing
 # eurostat/listed_codes.csv and eurostat/listed_groups.csv), bound_rates <base_path>/wto/bound_lines.csv, bound_places.csv,
 # bound_editions.csv, the US exports of wto/, <base_path>/hs/hs6_codes.csv and the bundle's seed
@@ -29,7 +30,7 @@ sync:
 
 variables:
   base_path:
-    description: Folder laid out like data/ (comtrade/partners/*.csv, census/*.csv, census/usmca_monthly_hts10_all/*.csv, eurostat/imports_from_us_cn8.csv, wto/notice_lines.csv and list_sets/*.csv in, comtrade/*.csv, eurostat/listed_*.csv and list_sets/parts.csv out); a Unity Catalog volume.
+    description: Folder laid out like data/ (comtrade/partners/*.csv, census/*.csv, census/usmca_monthly_hts10_all/*.csv, eurostat/imports_from_us_cn8.csv, wto/notice_lines.csv and list_sets/*.csv in, comtrade/*.csv, census/usmca_claims_hts10_all.csv, eurostat/listed_*.csv and list_sets/parts.csv out); a Unity Catalog volume.
     default: /Volumes/main/tariffatlas/data
   spark_version:
     description: Databricks Runtime of the job cluster (Spark 4, like pyspark 4.0.1 in spark/requirements.txt).

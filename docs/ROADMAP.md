@@ -41,9 +41,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - The UK's car quota: the order of entry within a month (entries by date, which Census does not publish), now valued
   at the month's average; and the November and December 2026 files when Census publishes them, which replace 2025's
   stand-ins on the next refresh.
-- Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025. The USMCA claims read by
-  line outside the 13 claim chapters too (the files of every chapter now hold the programs), so that the scope
-  `note52` takes a partly listed code's claims line by line there instead of spreading them over its dollars.
+- Census 2025 lines by 10 digits for the trade by code of 2023, once Comtrade has 2025.
+- The USMCA claims of the months before November 2025 by line outside the 13 claim chapters (the files of every
+  chapter keep the latest 12 months only), for the windows of every month and weighted.
 
 ## 4. Event study
 - Placebo windows after the real actions as well as before them, once the data run far enough past August 2026 for
@@ -53,6 +53,16 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+USMCA claims read line by line outside the 13 claim chapters (18 December 2026): the PySpark job
+`usmca_claims_hts10` (the tenth task of the Databricks bundle and the Terraform job, written and planned, never
+deployed) and the incremental dbt model `usmca_claims_monthly_hts10_all` sum Canada's and Mexico's imports and claims
+by month and 10-digit line in all 97 chapters from `data/census/usmca_monthly_hts10_all/` (176,391 rows); dbt tests hold
+the lines to the 6-digit claims by month to the dollar and the Spark file to the model within a cent. Snowflake gets
+`RAW.USMCA_CLAIMS_HTS10_SPARK` (never applied), Airflow the task `census_claims_all`, which the docker compose service
+runs. `int_usmca_note52_split_lines` picks out the 77 codes outside the 13 chapters that note 52 lists in part, and the
+scope `note52` takes their claims line by line: Canada's 2827.39 (other chlorides) off the lists is 98.94% claimed, not
+the code's 43.48%; Canada's Chemicals off the lists 92.71%, not 92.61%; the central lost sales $6,552,201,482 for
+Canada (from $6,554,189,987) and $16,405,758,475 for Mexico (from $16,405,883,258).
 The UK's car quota on its own year (18 December 2026): `scripts/refresh.py census_quota_year` and the Airflow task
 `census_quota_year` read the UK's lines under the quota's twelve subheadings from every 2026 monthly Census file
 published (168 lines, January to October, 79,181 cars), with the UK's totals by 6-digit code and month from the same

@@ -1,5 +1,5 @@
-"""The Databricks asset bundle, read as YAML: one job of nine tasks on one job cluster (five in order, the sixth
-and seventh beside them after the first, the eighth and ninth on their own), each running an
+"""The Databricks asset bundle, read as YAML: one job of ten tasks on one job cluster (five in order, the sixth
+and seventh beside them after the first, the eighth, ninth and tenth on their own), each running an
 entry point that exists and calls a job of tariffatlas/spark/ with the base path. It is never deployed here; the
 last test runs one entry point as a plain script in local mode instead."""
 import ast
@@ -32,7 +32,7 @@ def bundle():
     return main, jobs
 
 
-def test_one_job_of_nine_tasks_on_one_job_cluster():
+def test_one_job_of_ten_tasks_on_one_job_cluster():
     main, jobs = bundle()
     assert main["bundle"]["name"] == "tariffatlas" and list(jobs) == ["trade_by_code"]
     job, _ = jobs["trade_by_code"]
@@ -40,13 +40,13 @@ def test_one_job_of_nine_tasks_on_one_job_cluster():
     assert [t["task_key"] for t in tasks] == list(JOBS) == ["covered_shares", "freight_by_code", "ordinary_rates",
                                                             "unit_values", "unit_values_hts8", "list_sets",
                                                             "covered_shares_hts10", "eu_listed_lines",
-                                                            "bound_rates"]
+                                                            "bound_rates", "usmca_claims_hts10"]
     assert "depends_on" not in tasks[0]
     for before, task in zip(tasks[:5], tasks[1:5]):
         assert task["depends_on"] == [{"task_key": before["task_key"]}]
     assert tasks[5]["depends_on"] == [{"task_key": "covered_shares"}]
     assert tasks[6]["depends_on"] == [{"task_key": "covered_shares"}]
-    assert "depends_on" not in tasks[7] and "depends_on" not in tasks[8]
+    assert "depends_on" not in tasks[7] and "depends_on" not in tasks[8] and "depends_on" not in tasks[9]
     clusters = [c["job_cluster_key"] for c in job["job_clusters"]]
     assert clusters == ["spark"] and {t["job_cluster_key"] for t in tasks} == {"spark"}
     assert job["job_clusters"][0]["new_cluster"]["data_security_mode"] == "SINGLE_USER"
@@ -181,8 +181,28 @@ def test_the_ninth_task_reads_only_the_bound_lines_and_the_exports_so_it_waits_f
     doc = import_module("tariffatlas.spark.bound_rates").__doc__
     assert "wto/bound_lines.csv" in doc and "wto/bound_groups.csv" in doc
     assert not any(d["task_key"] == "bound_rates" for t in job["tasks"] for d in t.get("depends_on", []))
+    for other in JOBS:
+        if other != "bound_rates":
+            assert "bound_groups.csv" not in import_module("tariffatlas.spark." + other).__doc__, other
+
+
+def test_the_tenth_task_reads_only_the_census_lines_so_it_waits_for_none():
+    """usmca_claims_hts10 reads Census's monthly files by 10-digit number in every chapter under the base path and
+    writes census/usmca_claims_hts10_all.csv, which no other task reads (a dbt test reads it): it waits for no task and
+    no task waits for it, and it takes no chapters (it reads every chapter the files hold)."""
+    _, jobs = bundle()
+    job, folder = jobs["trade_by_code"]
+    task = job["tasks"][9]
+    assert task["task_key"] == "usmca_claims_hts10" and "depends_on" not in task
+    assert (folder / task["spark_python_task"]["python_file"]).resolve() == ROOT / "spark" / "jobs" / \
+        "usmca_claims_hts10.py"
+    assert task["spark_python_task"]["parameters"] == ["--base", "${var.base_path}", "--partners",
+                                                       "{{job.parameters.partners}}"]
+    doc = import_module("tariffatlas.spark.usmca_claims_hts10").__doc__
+    assert "census/usmca_monthly_hts10_all/" in doc and "census/usmca_claims_hts10_all.csv" in doc
+    assert not any(d["task_key"] == "usmca_claims_hts10" for t in job["tasks"] for d in t.get("depends_on", []))
     for other in JOBS[:-1]:
-        assert "bound_groups.csv" not in import_module("tariffatlas.spark." + other).__doc__, other
+        assert "usmca_claims_hts10_all.csv" not in import_module("tariffatlas.spark." + other).__doc__, other
 
 
 def test_every_variable_used_is_declared():

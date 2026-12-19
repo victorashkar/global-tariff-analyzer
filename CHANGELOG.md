@@ -8,6 +8,17 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 - Fix the failing CI on main ([#182]).
 
+- Canada's and Mexico's USMCA claims are now read by 10-digit line in every chapter where note 52's lists name only part
+  of a code, not only in the 13 chapters of the section 232 lists. Before, a code split between a listed and an
+  unlisted line took its claims as if both lines were claimed at the code's rate: Canada's other chlorides (2827.39)
+  off note 52's lists were counted 43.48% claimed, where the lines off the lists were 98.94% claimed. A PySpark job and
+  an incremental dbt model sum the claims of all 97 chapters by month and line (held to the 6-digit files to the dollar
+  and to each other within a cent), with a Snowflake RAW table, a tenth Databricks task and an Airflow task
+  `census_claims_all`. On the country page Canada's Chemicals off note 52's lists go from 92.61% to 92.71% claimed,
+  and the central lost sales from $6,554,189,987 to $6,552,201,482 for Canada and from $16,405,883,258 to
+  $16,405,758,475 for Mexico (both still shown as $6.55 and $16.41 billion); on the diversion page other origins gain
+  $2.40 billion from Canada's duty, not $2.41 billion. ([#183])
+
 - The UK's car quota (9903.94.31, note 33(i)) is now filled with 2026's own Census months, the year its 100,000 and
   25,000 limits are in force, instead of 2025's: January to October 2026 are counted (79,181 cars), and only November
   and December still take 2025's months, marked as stand-ins. No quarter of 2026 has passed its room (Q1 88.46% of

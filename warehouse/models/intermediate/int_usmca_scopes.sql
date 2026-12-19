@@ -3,7 +3,8 @@
 -- imports in chapters 1 to 97 and the share of its dollars a scope keeps (kept, 0 to 1). A part is a 6-digit code
 -- (part = hs6), or, in the chapters of the var usmca_line_chapters (where the car, wood, steel and aluminum
 -- derivative and truck lists name lines of 8 and 10 digits), a 10-digit line of the code (part = hts10, from
--- usmca_claims_monthly_hts10). int_usmca_claims_parts gives each month's claims by part, the line where the month
+-- usmca_claims_monthly_hts10), and so is each code of the other chapters that note 52's unconditional lists name only
+-- in part, in the latest 12 months (int_usmca_note52_split_lines, from usmca_claims_monthly_hts10_all). int_usmca_claims_parts gives each month's claims by part, the line where the month
 -- has the code's lines and the code where it has not. The marts usmca_claimed_share (every month pooled) and
 -- usmca_claimed_share_recent (by window of months) both take their scopes from here, so the two cannot drift apart.
 --
@@ -89,8 +90,8 @@ pair_shares as (
     group by scope, hs6
 ),
 
--- The lines of the chapters of usmca_line_chapters, each on the lists whose entries are prefixes of its number
--- (int_usmca_hts10_list_marks).
+-- The lines of the chapters of usmca_line_chapters and of the codes note 52 lists in part, each on the lists whose
+-- entries are prefixes of its number (int_usmca_hts10_list_marks).
 lines as (
     select * from {{ ref('int_usmca_hts10_lines') }} where substr(hs6, 1, 2) <= '97'
 ),

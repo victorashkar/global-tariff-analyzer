@@ -118,7 +118,7 @@ def test_canadas_lost_sales_under_each_window_of_months(store, canada):
     assert (round(windows["all months"]["share"], 4), round(windows["latest 12 months"]["share"], 4),
             round(windows["weighted"]["share"], 4)) == (0.8644, 0.8509, 0.8431)
     assert (round(windows["all months"]["lost_sales"] / 1e9, 2), round(windows["latest 12 months"]["lost_sales"] / 1e9, 2),
-            round(windows["weighted"]["lost_sales"] / 1e9, 2)) == (6.11, 6.55, 6.93)
+            round(windows["weighted"]["lost_sales"] / 1e9, 2)) == (6.11, 6.55, 6.92)
     assert windows["latest 12 months"]["months"] == "2025-11 to 2026-10"
     assert windows["weighted"]["weighting"].endswith("half-life 6 months")
     # Less claimed in recent months leaves more trade under the duty, so more sales lost.

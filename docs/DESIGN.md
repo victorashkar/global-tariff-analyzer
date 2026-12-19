@@ -142,7 +142,14 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    lists, `int_usmca_claims_parts` reads a month by line in those chapters when it has the lines and by code
    elsewhere, and `int_usmca_scopes` gives a line 1 or 0 in each scope, every scope but `all` leaving the car and wood
    lines out, so a code split between a list and the goods off it keeps each part's own claims instead of one share
-   taken as independent of the list (a dbt test holds the lines to the 6-digit file of their month to the dollar). The
+   taken as independent of the list (a dbt test holds the lines to the 6-digit file of their month to the dollar).
+   Outside those chapters the files of every chapter (`data/census/usmca_monthly_hts10_all/`, latest 12 months) are
+   summed by month and line in a second incremental model, `usmca_claims_monthly_hts10_all` (a post-hook deletes the
+   months the files no longer hold), and by the Spark job `usmca_claims_hts10` (`data/census/usmca_claims_hts10_all.csv`,
+   RAW table `USMCA_CLAIMS_HTS10_SPARK`); dbt tests hold the lines to the 6-digit claims to the dollar and the Spark sums
+   to the model within a cent. `int_usmca_note52_split_lines` picks out the codes note 52 lists only in part, and
+   `int_usmca_claims_parts` reads just those by line, so the scope `note52` takes each line's own claims instead of
+   the code's claims spread over its dollars (every code by line would multiply 176,000 rows by every scope). The
    mart `vehicles_wood_off_lists` gives each partner's trade per WITS group off the passenger-vehicle list (note 33(b))
    and the wood-product lists (note 37(b), (d), (f)), whose goods the country-wide headings leave to their own section
    232 heading (9903.05.90): each 6-digit code of its trade split by the partner's own 2025 Census lines by 10-digit
@@ -172,7 +179,9 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
 5. `airflow/dags/refresh_trade.py`: an Airflow DAG that fetches US imports by code with one retrying task per
    partner, because the free Comtrade address throttles, and a task `census_hts10` that fetches the Census 10-digit
    lines and builds the models that read them before the history is recorded, and a task `census_claims` that fetches
-   the new months of USMCA claims by code and by 10-digit number and builds the two claims marts with their tests; the steps are plain Python in `trade_refresh.py`, which
+   the new months of USMCA claims by code and by 10-digit number and builds the two claims marts with their tests, and
+   a task `census_claims_all` after it and `census_hts10_all` that runs the Spark job `usmca_claims_hts10` and builds the
+   claims with the model of every chapter's lines and the tests holding it to the 6-digit claims and to Spark; the steps are plain Python in `trade_refresh.py`, which
    `scripts/refresh.py` also runs without Airflow. The tasks are weighted by each partner's 2025 US imports (IMF),
    largest first, share a one-slot pool `comtrade`, and are chosen with `TRADE_PARTNERS` and `TRADE_TOP_N`; a
    `report` task checks each partner's codes against its IMF total (`coverage_report.csv`), after a `reconcile` task

@@ -63,7 +63,7 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     # The Census 10-digit lines of chapters 44, 87 and 94 come in on their own branch, before the history.
     assert dag.get_task("census_hts10").upstream_task_ids == set()
     assert dag.get_task("history").upstream_task_ids == {"manifest", "census_hts10", "census_claims",
-                                                         "census_hts10_all", "census_charges", "census_quota_monthly",
+                                                         "census_claims_all", "census_charges", "census_quota_monthly",
                                                          "census_quota_year", "wto_notifications", "eurostat_cn8", "census_exports_sb8",
                                                          "bound_lines"}
     # Census's import charges by 10-digit line too, outside the Comtrade pool: the history, then the Spark jobs
@@ -84,7 +84,10 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     assert dag.get_task("census_claims").pool != "comtrade" and dag.get_task("census_claims").priority_weight == 0
     # And the latest 12 months by 10-digit number in every chapter, for note 52's covered shares by line.
     assert dag.get_task("census_hts10_all").upstream_task_ids == set()
-    assert dag.get_task("census_hts10_all").downstream_task_ids == {"history"}
+    assert dag.get_task("census_hts10_all").downstream_task_ids == {"census_claims_all"}
+    # Then the claims of those lines, summed in Spark and in dbt and held together, once the 6-digit months are in too.
+    assert dag.get_task("census_claims_all").upstream_task_ids == {"census_hts10_all", "census_claims"}
+    assert dag.get_task("census_claims_all").downstream_task_ids == {"history"}
     assert dag.get_task("census_hts10_all").pool != "comtrade" and dag.get_task("census_hts10_all").priority_weight == 0
     # The WTO notices and US exports by code, on their own branch in the Comtrade pool (the exports call it).
     assert dag.get_task("wto_notifications").upstream_task_ids == set()
@@ -162,6 +165,28 @@ def test_the_census_hts10_all_task_reads_every_chapter_then_builds_the_covered_s
     monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 9)
     assert dag.get_task("census_hts10_all").python_callable() == {"months": 12, "built": 9}
     assert done == ["census_hts10_all", "+note52_covered_shares hts10_all_lines_add_up_to_census_hs6"]
+
+
+def test_the_census_claims_all_task_runs_the_spark_job_then_builds_the_claims_with_both_checks(monkeypatch):
+    """census_claims_all runs the Spark job usmca_claims_hts10 on data/, then a dbt build of the claims marts with
+    everything upstream and the Spark file's staging model, so that the tests holding the lines to the 6-digit claims
+    and to the Spark sums run (Spark and dbt replaced by recorders here; both run in full in
+    tests/test_usmca_claims_all_chapters.py)."""
+    import warehouse
+    from tariffatlas.spark import covered_shares, usmca_claims_hts10
+    monkeypatch.delenv("TRADE_DATA_DIR", raising=False)
+    dag = load()
+    done = []
+
+    class Session:
+        def stop(self):
+            done.append("stopped")
+    monkeypatch.setattr(covered_shares, "session", lambda app: done.append(app) or Session())
+    monkeypatch.setattr(usmca_claims_hts10, "run", lambda spark, store, base: done.append(str(base)) or "summed")
+    monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 11)
+    assert dag.get_task("census_claims_all").python_callable() == {"spark": "summed", "built": 11}
+    assert done == ["usmca_claims_hts10", str(ROOT / "data"), "stopped",
+                    "+usmca_claimed_share +usmca_claimed_share_recent stg_usmca_claims_hts10_spark"]
 
 
 def test_the_census_claims_task_stops_before_reading_when_a_list_reaches_another_chapter(monkeypatch, tmp_path):
@@ -430,6 +455,8 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
                      # So does the Census task, and the history runs all the same.
                      "census_hts10": ("skipped", 1), "census_claims": ("skipped", 1),
                      "census_hts10_all": ("skipped", 1),
+                     # Its upstream tasks stepped aside, so Airflow skips the claims of every chapter without a try.
+                     "census_claims_all": ("skipped", 0),
                      "census_charges": ("skipped", 1), "census_quota_monthly": ("skipped", 1),
                      "census_quota_year": ("skipped", 1),
                      "wto_notifications": ("skipped", 1), "eurostat_cn8": ("skipped", 1), "bound_lines": ("skipped", 1),
@@ -467,3 +494,23 @@ def test_compose_keeps_census_zips_in_a_volume_the_image_owns():
     compose = (ROOT / "docker-compose.yml").read_text()
     assert "census-cache:/opt/tariffatlas/.cache/census" in compose and "\n  census-cache:\n" in compose
     assert "/opt/tariffatlas/.cache/census" in (ROOT / "airflow" / "Dockerfile").read_text()
+
+
+def test_both_images_carry_the_claims_by_line_of_every_chapter():
+    """The Airflow image copies the Spark job usmca_claims_hts10, the dbt model and tests of the claims of every chapter
+    by line and the DAG task that runs them; the app image copies data/, the Spark file among it; and .dockerignore
+    leaves none of them out."""
+    airflow = (ROOT / "airflow" / "Dockerfile").read_text()
+    app = (ROOT / "Dockerfile").read_text()
+    ignored = [line.strip() for line in (ROOT / ".dockerignore").read_text().splitlines() if line.strip()]
+    for copied, path in (("COPY tariffatlas/ tariffatlas/", "tariffatlas/spark/usmca_claims_hts10.py"),
+                         ("COPY warehouse/ warehouse/", "warehouse/models/marts/usmca_claims_monthly_hts10_all.sql"),
+                         ("COPY warehouse/ warehouse/", "warehouse/tests/usmca_claims_hts10_all_match_the_spark_job.sql"),
+                         ("COPY airflow/dags/ airflow/dags/", "airflow/dags/refresh_trade.py")):
+        assert copied in airflow and (ROOT / path).is_file(), path
+        assert not any(path == i or path.startswith(i.rstrip("/") + "/") for i in ignored), path
+    assert "COPY data/ data/" in app and (ROOT / "data" / "census" / "usmca_claims_hts10_all.csv").is_file()
+    assert not any("data/census".startswith(i.rstrip("/")) for i in ignored)
+    assert "census_claims_all" in (ROOT / "airflow" / "dags" / "refresh_trade.py").read_text()
+    assert "census_claims_all" in (ROOT / "docker-compose.yml").read_text()
+

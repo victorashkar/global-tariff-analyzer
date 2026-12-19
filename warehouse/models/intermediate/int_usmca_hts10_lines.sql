@@ -1,6 +1,7 @@
 {{ config(materialized='table') }}
 -- Each 10-digit line Canada or Mexico sold the US in any month usmca_claims_monthly_hts10 holds (the chapters of
--- the var usmca_line_chapters), marked on or off:
+-- the var usmca_line_chapters), and each line of int_usmca_note52_split_lines (the codes of the other chapters that
+-- note 52's lists name only in part, from usmca_claims_monthly_hts10_all), marked on or off:
 --
 --   on_vehicles      the passenger-vehicle list (9903.94.01, US note 33(b)), by the rule of int_vehicles_wood_lines
 --   on_wood          the wood-product lists (9903.76.01 to 9903.76.03, note 37(b), (d) and (f)), the same rule
@@ -13,13 +14,16 @@
 --                    (int_usmca_hts10_list_marks), '' for none
 --   on_note52        note 52's unconditional lists, by the rule of int_note52_line_shares (an entry of 2, 4, 6 or 8
 --                    digits lifting the partner's country-wide heading is a prefix of the line's number, or an entry
---                    of 10 digits is the number itself, such as 4407.99.0295 and 8505.11.0070 of subdivision (b)), the
---                    same mark the covered shares the scenarios set the claimed share against are measured by
+--                    of 10 digits is the number itself, such as 4407.99.0295 and 8505.11.0070 of subdivision (b); the
+--                    macro note52_listed_lines), the same mark the covered shares the scenarios set the claimed share
+--                    against are measured by
 --
 -- int_usmca_scopes reads the marks to give each line its own part in each scope, so a 6-digit code that holds goods
 -- on a list and goods off it keeps the claims of each as filed. A table, not a view: it is read for every scope.
 with lines as (
     select distinct partner, hts10, hs6 from {{ ref('usmca_claims_monthly_hts10') }}
+    union
+    select partner, hts10, hs6 from {{ ref('int_usmca_note52_split_lines') }}
 ),
 
 marked as (
@@ -37,19 +41,8 @@ list_marks as (
     group by partner, hts10
 ),
 
-partner_headings as (
-    select p.partner, h.htsno as heading
-    from (select distinct partner from lines) as p
-    join {{ ref('stg_headings') }} as h
-      on h.htsno between '9903.05.20' and '9903.05.84' and {{ has_word('h.countries', 'p.partner') }}
-),
-
 on_note52 as (
-    select distinct t.partner, t.hts10
-    from lines as t
-    join partner_headings as ph on ph.partner = t.partner
-    join {{ ref('stg_note52_lists') }} as l
-      on l.digits <= 10 and substr(t.hts10, 1, l.digits) = l.hts_prefix and {{ has_word('l.lifts', 'ph.heading') }}
+    {{ note52_listed_lines('lines') }}
 )
 
 select

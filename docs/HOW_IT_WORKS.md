@@ -4874,7 +4874,7 @@ Canada's stone and glass, by hand (Census, April 2025 to October 2026; `tests/te
 | Stone and Glass, Canada | Imports | Claimed | Share claimed |
 |---|---|---|---|
 | The whole group | $15,544,401,566 | $13,659,479,081 | 87.87% |
-| Off note 52's unconditional lists | $4,778,223,321.64 | $4,535,565,739.88 | **94.92%** |
+| Off note 52's unconditional lists | $4,778,223,321.64 | $4,535,427,708.12 | **94.92%** |
 
 More than two thirds of the group is on 52(b): unwrought gold above all ($4.27 billion, 70.0% of it claimed), then
 semi-manufactured gold and silver. About a sixth of the listed trade was not claimed, and it did not need to be.
@@ -4883,7 +4883,9 @@ which it does not. Off the lists, 94.92% was claimed, so only 5.08% of the rest 
 `int_note52_code_shares` gives each 6-digit code the share of its dollars on 52(b)'s lines, read by 10-digit line in
 every chapter (the same rule as the covered share, so that both are measured on the same lists; until 17 December
 2026 an even split over 8-digit subheadings outside 13 chapters, which gave $6,369,576,528.50 off the lists and
-94.36%), and the mart keeps each code's dollars times one minus that share as the scope `note52`. Canada's metals show
+94.36%; until 18 December 2026 the claims of a code listed in part outside those 13 chapters were spread over its
+dollars, which gave $4,535,565,739.88 claimed), and the mart keeps each code's dollars times one minus that share as
+the scope `note52`, its codes listed in part read line by line. Canada's metals show
 the opposite case: 51.26% of the whole group was claimed but 25.03% off the lists. The listed goods (refined copper,
 aluminum and iron scrap, unwrought nickel and zinc) were claimed almost entirely; of the $26.59 billion off the lists, $15.81 billion was claimed but dutiable all the same,
 mostly steel and aluminum products under section 232. (Metals are left out of a country-wide scenario anyway, since
@@ -4987,7 +4989,8 @@ so 30,356,455 / 162,644,791 = **18.66%** of the code is off the duty, where the 
 held $37,629,158 of the two partners' imports in the 12 months ($33,808,143 Canada's, $3,821,015 Mexico's). The claims
 leave out the same goods: a line of the 13 chapters on a 10-digit entry (4407.99.0295, 8505.11.0070) is off the
 scope `note52` line by line, and in the other chapters the scope takes a code's trade off by its listed share by
-line, its claims spread over the code's dollars (claims outside the 13 chapters are still read by code).
+line, its claims spread over the code's dollars (claims outside the 13 chapters were still read by code until the
+change of the next subsection).
 `tests/test_note52_lines_all_chapters.py` works the silver, the rapeseed and a hand-made refresh of both sides.
 
 **What it changes** on the covered shares the pages read (Comtrade 2023 trade, every group now on `10-digit lines`):
@@ -5015,6 +5018,79 @@ billion to $16.41 billion; on the diversion pages Canada's loss goes from $6.53 
 $15.50 to $15.48 billion; every origin at once, all US imports fall by $182.34 billion instead of $182.38 billion
 (`scripts/results.py`, sections 4 and 8). The claimed shares over the groups move a little too (Canada 85.13% to
 85.09%, Mexico 77.59% to 77.44%), because the trade off the lists is now measured by line in every chapter.
+
+### The claims line by line in every chapter
+
+The subsection above measured *which* trade note 52's lists take out line by line in every chapter. The claims on
+the trade left were still read by 6-digit code outside the 13 chapters: a code split between a listed line and an
+unlisted one kept its unlisted dollars, but took its claims as if every line had been claimed at the code's own rate.
+Now they are read line by line there too.
+
+**Why line-level claims matter.** The share claimed off note 52's lists is a ratio of two sums over the same goods:
+dollars claimed under USMCA over dollars imported, both on the goods the lists leave under the country-wide duty. Read
+by code, the top of the ratio is the code's claims times the share of the code that is unlisted; that is only right if
+the listed and unlisted lines are claimed at the same rate. They often are not. A good on note 52's lists owes no
+country-wide duty whether it is claimed or not, so its importer has little reason to file the USMCA paperwork; a good
+off the lists saves the country-wide duty by claiming (10 points for Canada's and Mexico's headings in the stored
+schedule), so it is claimed far more often. Spread evenly, the unclaimed listed
+line drags the unlisted line's share down, and the page says more trade fails the USMCA condition than does.
+
+**By hand, one code.** Canada's 2827.39, chlorides "Other" (chapter 28), over November 2025 to October 2026
+(`data/census/usmca_monthly_hts10_all/`). Note 52(b) lists the chlorides of tin, barium, cobalt, zinc and "other"
+(2827.39.25, .45, .60, .65 and .90); the chlorides of titanium, tungsten and iron are off the lists.
+
+| Line | What | On note 52(b)? | Imports | Claimed free under USMCA |
+|---|---|---|---|---|
+| 2827.39.2500 | Of tin | Yes | 16,637 | 16,637 |
+| 2827.39.9010 | Of lithium | Yes | 309,926 | 256,524 |
+| 2827.39.9050 | Other | Yes | 67,375,068 | 21,813,939 |
+| 2827.39.3000 | Of titanium | No | 6,416,717 | 6,416,717 |
+| 2827.39.4000 | Of tungsten | No | 1,218,109 | 1,077,709 |
+| 2827.39.5500 | Of iron | No | 5,622,437 | 5,622,437 |
+| **2827.39** | | | **80,958,894** | **35,203,963 (43.48%)** |
+
+The unlisted lines hold 6,416,717 + 1,218,109 + 5,622,437 = $13,257,263, 16.38% of the code. Off the lists:
+
+| Canada, 2827.39, off note 52's lists | Imports | Claimed | Share claimed |
+|---|---|---|---|
+| Before: the code's claims spread over its dollars, 35,203,963 x 16.38% | 13,257,263 | 5,764,755 | 43.48% |
+| After: each unlisted line's own claims, 6,416,717 + 1,077,709 + 5,622,437 | 13,257,263 | 13,116,863 | **98.94%** |
+
+The listed "other" chlorides are mostly entered at the ordinary rate without a claim ($45.6 million of $67.4 million),
+which is what one expects of a good the claim would save nothing on. Spread over the code, that low rate made the
+titanium and iron chlorides look 43% claimed when 99% were. The imports do not move: which goods are off the lists
+was already read by line; only whose claims they carry changes.
+
+**How it is built.** The PySpark job `usmca_claims_hts10` and the dbt model `usmca_claims_monthly_hts10_all`
+(incremental by month, like the 13 chapters' model) each add up the same monthly files of every chapter by month,
+partner and 10-digit line; a dbt test holds the two within a cent on all 176,391 rows, and another holds the lines to
+Census's 6-digit monthly files, code by code and month by month, to the dollar. The model
+`int_usmca_note52_split_lines` picks out the codes outside the 13 chapters that note 52 lists only in part (44 of
+Canada's codes and 33 of Mexico's, 406 lines), and `int_usmca_claims_parts` reads those codes line by line in the
+months the files hold. Only those codes: a code wholly on the lists or wholly off them gives the same answer either
+way, and reading every line of every chapter would multiply some 176,000 rows by every list and pair of lists of the
+other scopes. The months before November 2025 have no file of every chapter, so they keep the code's rule; the country
+page reads the latest 12 months, which are all by line.
+
+**What it changes.** Across the 77 split codes the shift is small, and goes both ways (a listed line can be claimed
+more than the unlisted one as well as less):
+
+| Off note 52's lists, latest 12 months | Before | After |
+|---|---|---|
+| Canada, Chemicals, claimed share | 92.61% | **92.71%** |
+| Canada, Food Products | 98.08% | **98.05%** |
+| Canada, all groups | 85.09% | **85.09%** (85.085% to 85.089%) |
+| Canada, central lost sales on the country page | $6,554,189,987 | **$6,552,201,482** |
+| Mexico, all groups | 77.44% | **77.44%** |
+| Mexico, central lost sales on the country page | $16,405,883,258 | **$16,405,758,475** |
+
+So the country page still shows $6.55 billion for Canada and $16.41 billion for Mexico; Canada's Chemicals lose $3.2
+million less ($224.2 million, not $227.4 million). On the diversion page the other origins gain $2.40 billion from
+Canada's duty, not $2.41 billion, and every origin at once all US imports fall by $182.33 billion, not $182.34
+(`scripts/results.py`, sections 4 and 8). The point is less the size than the rule: the share that meets the USMCA
+condition is now read from what importers filed on each good the duty reaches, in every chapter, with no assumption
+about how claims spread inside a code. `tests/test_usmca_claims_all_chapters.py` works 2827.39 from the stored files and
+a hand-made code split the same way through dbt and Spark.
 
 ### The diversion and every-origin pages
 
@@ -5066,8 +5142,9 @@ the one group left on the assumption: all of Canada's and Mexico's fuels are on 
 and the assumption applies to a covered share of zero.
 
 The earlier by-hand case, Canada's stone and glass over all 19 months, still holds under that window: the duty
-reaches 0.1904 x (1 - 0.9492) = 0.0097 of the group, and Canada's loss in it is $30,792,079 (against $298,884,407 with
-half met); over the latest 12 months the share is 96.10%. (With its codes split evenly over their subheadings the
+reaches 0.1904 x (1 - 0.9492) = 0.0097 of the group, and Canada's loss in it is $30,809,566 (against $298,884,407 with
+half met); over the latest 12 months the share is 96.09%. (With the claims of its codes listed in part spread over
+each code's dollars, 94.92% and 96.10%, a loss of $30,792,079.) (With its codes split evenly over their subheadings the
 covered share was 0.3454, the share off the lists 94.36%, and the losses $61,906,570 and $535,367,929.)
 
 **In Power BI.** The model now has the monthly claims (`tableau_usmca_claims`, related to the country, product group

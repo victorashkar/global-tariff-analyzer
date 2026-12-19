@@ -53,8 +53,9 @@ lists of US note 52 (scope note52) that met it. The pages used to pool all 19 mo
    cars left the country-wide duty, on 13 December 2026, -$7,433,971,719.)
 
 2. Stone and Glass, the group the earlier version of this file worked by hand, keeps its all-months figures under
-   window='all months' (0.949215940 off note 52's lists; the latest 12 months give 0.960963494; 0.943630921 and
-   0.945910889 while the claims outside the 13 claim chapters were taken off by an even split of each code).
+   window='all months' (0.949187052 off note 52's lists; the latest 12 months give 0.960920940; 0.949215940 and
+   0.960963494 while the claims of the codes note 52 lists in part were spread over each code's dollars outside the
+   13 claim chapters, 0.943630921 and 0.945910889 while those codes were taken off by an even split).
 """
 import csv
 
@@ -67,7 +68,7 @@ OFF_VEHICLES = 0.401720224
 M, R, RATE_RATIO = 65234383980.0, 352694217080.0, 0.0082 * 417928601060.0 / 352694217080.0
 STONE_M, STONE_R = 13220402130.0, 98266605830.0
 STONE_RATIO = 0.0141 * 111487007960.0 / 98266605830.0
-STONE_COVER, STONE_ALL_MONTHS, STONE_12 = 0.190370672, 0.94921594, 0.960963494
+STONE_COVER, STONE_ALL_MONTHS, STONE_12 = 0.190370672, 0.949187052, 0.96092094
 
 
 def ces_by_hand(extra, m=M, r=R, ratio=RATE_RATIO):
@@ -183,7 +184,7 @@ def test_stone_and_glass_keeps_its_all_months_figures_under_that_window(store):
     assert group(before, "Stone and Glass")["extra"] == pytest.approx(0.1 * STONE_COVER * 0.5, abs=1e-12)
     assert group(pooled, "Stone and Glass")["claimed_share"] == STONE_ALL_MONTHS
     assert group(now, "Stone and Glass")["claimed_share"] == STONE_12
-    for result, country, others in ((before, -298884407, 108222584), (pooled, -30792079, 11096965)):
+    for result, country, others in ((before, -298884407, 108222584), (pooled, -30809566, 11103271)):
         by_hand = ces_by_hand(group(result, "Stone and Glass")["extra"], STONE_M, STONE_R, STONE_RATIO)
         assert (round(by_hand[0]), round(by_hand[1])) == (country, others)
         assert group(result, "Stone and Glass")["ces"]["target"] == pytest.approx(by_hand[0], rel=1e-9)
@@ -251,16 +252,16 @@ def test_the_every_origin_page_reads_the_latest_12_months_and_shows_the_other_wi
     assert {u["months"] for u in result["usmca"].values()} == {"2025-11 to 2026-10"}
     change = {r["iso3"]: r["change"] for r in result["rows"]}
     was = {r["iso3"]: r["change"] for r in before["rows"]}
-    assert (round(was["CAN"] / 1e9, 2), round(change["CAN"] / 1e9, 2)) == (-9.13, 4.63)
+    assert (round(was["CAN"] / 1e9, 2), round(change["CAN"] / 1e9, 2)) == (-9.13, 4.64)
     assert (round(was["MEX"] / 1e9, 2), round(change["MEX"] / 1e9, 2)) == (-16.63, 1.40)
-    assert (round(before["change"] / 1e9, 2), round(result["change"] / 1e9, 2)) == (-204.65, -182.34)
+    assert (round(before["change"] / 1e9, 2), round(result["change"] / 1e9, 2)) == (-204.65, -182.33)
     # From scripts/results.py, section 8. Canada and Mexico gain under every window now that their cars pay no
     # country-wide duty and the claims are read off the car list (before the 10-digit claims: Canada +2.58 and
     # Mexico -0.49 over the latest 12 months, all imports -185.29).
     windows = {w["window"]: w for w in result["usmca_windows"]}
     assert [(w, round(windows[w]["origins"]["CAN"]["change"] / 1e9, 2), round(windows[w]["origins"]["MEX"]["change"] / 1e9, 2),
              round(windows[w]["change"] / 1e9, 2)) for w in ("all months", "latest 12 months", "weighted")] == [
-        ("all months", 5.00, 2.74, -181.08), ("latest 12 months", 4.63, 1.40, -182.34),
+        ("all months", 5.00, 2.74, -181.08), ("latest 12 months", 4.64, 1.40, -182.33),
         ("weighted", 4.21, 1.83, -182.29)]
     assert windows["latest 12 months"]["used"] and windows["latest 12 months"]["origins"]["CAN"]["change"] == change["CAN"]
     assert round(windows["latest 12 months"]["origins"]["CAN"]["share"] * 100, 1) == 85.1
@@ -301,9 +302,9 @@ def test_the_pages_and_exports_name_the_windows_shares_and_changes(browser):
     assert rows["CAN"]["usmca_claims_window"] == "latest 12 months"
     assert rows["CHN"]["usmca_claims_months"] == rows["CHN"]["change_usd_all_months"] == ""
     assert [round(int(rows["CAN"]["change_usd_%s" % w]) / 1e9, 2) for w in ("latest_12_months", "all_months",
-                                                                            "weighted")] == [4.63, 5.00, 4.21]
+                                                                            "weighted")] == [4.64, 5.00, 4.21]
     assert rows["CAN"]["change_usd"] == rows["CAN"]["change_usd_latest_12_months"]
-    assert rows["MEX"]["usmca_claimed_share_latest_12_months"] == "0.774380317"
+    assert rows["MEX"]["usmca_claimed_share_latest_12_months"] == "0.774382195"
 
 
 def test_another_window_is_the_same_scenario_with_only_the_claims_changed(store):
