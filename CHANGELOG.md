@@ -17,7 +17,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   `census_claims_all`. On the country page Canada's Chemicals off note 52's lists go from 92.61% to 92.71% claimed,
   and the central lost sales from $6,554,189,987 to $6,552,201,482 for Canada and from $16,405,883,258 to
   $16,405,758,475 for Mexico (both still shown as $6.55 and $16.41 billion); on the diversion page other origins gain
-  $2.40 billion from Canada's duty, not $2.41 billion.
+  $2.40 billion from Canada's duty, not $2.41 billion. ([#183])
 
 - The UK's car quota (9903.94.31, note 33(i)) is now filled with 2026's own Census months, the year its 100,000 and
   25,000 limits are in force, instead of 2025's: January to October 2026 are counted (79,181 cars), and only November
