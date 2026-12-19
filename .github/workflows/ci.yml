@@ -7,7 +7,18 @@ jobs:
       matrix:
         python-version: ["3.9", "3.12"]
     steps:
-      - uses: actions/checkout@v5
+      # If the checkout's fetch dies even after checkout's own three tries (the terraform job on main on 18 December
+      # 2026: "RPC failed; curl 56", "early EOF"), the job waits a minute and checks out once more before failing.
+      - id: checkout
+        uses: actions/checkout@v5
+        continue-on-error: true
+      - name: Wait a minute before trying the checkout again
+        if: steps.checkout.outcome == 'failure'
+        working-directory: .
+        run: sleep 60
+      - name: Checkout, second try
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v5
       # actions/setup-python has no Python 3.9 for the Ubuntu 26.04 that ubuntu-latest now is;
       # uv's managed Python builds still cover it, so both versions come from the same place.
       - uses: astral-sh/setup-uv@v7
@@ -64,7 +75,27 @@ jobs:
       run:
         working-directory: infra
     steps:
-      - uses: actions/checkout@v5
+      # If the checkout's fetch dies even after checkout's own three tries (the terraform job on main on 18 December
+      # 2026: "RPC failed; curl 56", "early EOF"), the job waits a minute and checks out once more before failing.
+      # Only infra/ and the files at the top level are checked out, and only their contents are downloaded (188 KiB
+      # in a local shallow clone against 41.2 MiB for every file): nothing in infra/ reads a file outside it, as
+      # tests/test_ci.py checks.
+      - id: checkout
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: infra
+          filter: blob:none
+        continue-on-error: true
+      - name: Wait a minute before trying the checkout again
+        if: steps.checkout.outcome == 'failure'
+        working-directory: .
+        run: sleep 60
+      - name: Checkout, second try
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: infra
+          filter: blob:none
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.17.3"
@@ -78,7 +109,18 @@ jobs:
     # Both images are built (never pushed) and the app image is started and asked for its pages.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      # If the checkout's fetch dies even after checkout's own three tries (the terraform job on main on 18 December
+      # 2026: "RPC failed; curl 56", "early EOF"), the job waits a minute and checks out once more before failing.
+      - id: checkout
+        uses: actions/checkout@v5
+        continue-on-error: true
+      - name: Wait a minute before trying the checkout again
+        if: steps.checkout.outcome == 'failure'
+        working-directory: .
+        run: sleep 60
+      - name: Checkout, second try
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v5
       - name: docker-compose.yml is valid
         run: docker compose config -q
       - name: Build the app image
@@ -104,7 +146,18 @@ jobs:
     # the compose network `tests`, which is internal: the test container reaches the app and nothing else.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      # If the checkout's fetch dies even after checkout's own three tries (the terraform job on main on 18 December
+      # 2026: "RPC failed; curl 56", "early EOF"), the job waits a minute and checks out once more before failing.
+      - id: checkout
+        uses: actions/checkout@v5
+        continue-on-error: true
+      - name: Wait a minute before trying the checkout again
+        if: steps.checkout.outcome == 'failure'
+        working-directory: .
+        run: sleep 60
+      - name: Checkout, second try
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v5
       - name: Build the app and browser-test images
         run: docker compose build app browser-tests
       - name: Run the browser tests against the app container
