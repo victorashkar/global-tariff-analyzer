@@ -80,22 +80,25 @@ def load(monkeypatch=None, data=None, cache=None):
     return bag.dags["refresh_markets"]
 
 
-def test_fetch_then_events_then_four_parallel_placebo_designs_then_the_check():
+def test_fetch_then_events_then_five_parallel_placebo_tasks_then_the_check():
     dag = load()
     task = dag.get_task
     assert {t.task_id for t in dag.tasks} == {"fetch", "events", "placebo_any", "placebo_matched",
-                                              "placebo_volatility_matched", "placebo_shifted", "check"}
+                                              "placebo_volatility_matched", "placebo_shifted",
+                                              "placebo_shifted_forward", "check"}
     assert task("fetch").upstream_task_ids == set()
     assert task("fetch").downstream_task_ids == {"events"}
-    designs = {"placebo_any", "placebo_matched", "placebo_volatility_matched", "placebo_shifted"}
+    designs = {"placebo_any", "placebo_matched", "placebo_volatility_matched", "placebo_shifted",
+               "placebo_shifted_forward"}
     assert task("events").downstream_task_ids == designs
     # Parallel: each design waits only for the events, and none waits for another.
     for name in designs:
         assert task(name).upstream_task_ids == {"events"} and task(name).downstream_task_ids == {"check"}
     assert task("check").upstream_task_ids == designs and task("check").downstream_task_ids == set()
-    assert dag.max_active_tasks == 4 and dag.max_active_runs == 1
-    # The shifted design is the fourth task, run with the key the placebo module knows.
+    assert dag.max_active_tasks == 5 and dag.max_active_runs == 1
+    # The shifted design runs as two tasks, one per side, with the keys the placebo module knows.
     assert task("placebo_shifted").op_kwargs == {"key": "shifted"}
+    assert task("placebo_shifted_forward").op_kwargs == {"key": "shifted_forward"}
 
 
 def test_only_the_download_retries_and_it_runs_in_the_one_slot_french_pool():
@@ -165,16 +168,16 @@ def test_a_run_over_a_fake_fetcher_retries_the_download_and_writes_both_sets(dat
     tries = {ti.task_id: (ti.state, ti.try_number) for ti in run.get_task_instances()}
     assert tries == {"fetch": ("success", 2), "events": ("success", 1), "placebo_any": ("success", 1),
                      "placebo_matched": ("success", 1), "placebo_volatility_matched": ("success", 1),
-                     "placebo_shifted": ("success", 1),
+                     "placebo_shifted": ("success", 1), "placebo_shifted_forward": ("success", 1),
                      "check": ("success", 1)}
     assert calls == [french.FACTORS_URL, french.FACTORS_URL, french.INDUSTRIES_URL, french.INDUSTRIES_49_URL]
-    # The raw files stay in the cache, with the four placebo parts of each set.
+    # The raw files stay in the cache, with the five placebo parts of each set.
     assert sorted(p.name for p in cache.iterdir()) == ["12_Industry_Portfolios_daily_CSV.zip",
                                                        "49_Industry_Portfolios_daily_CSV.zip",
                                                        "F-F_Research_Data_Factors_daily_CSV.zip", "parts"]
-    assert len(list((cache / "parts").iterdir())) == 8
-    shifted_part = json.loads(market_refresh.part_file(cache, 12, "shifted").read_text())
-    assert set(shifted_part) == {"pre"}
+    assert len(list((cache / "parts").iterdir())) == 10
+    for key in ("shifted", "shifted_forward"):
+        assert set(json.loads(market_refresh.part_file(cache, 12, key).read_text())) == {"pre"}
     listed = json.loads((data / "events.json").read_text())["events"]
     for size in (12, 49):
         study = json.loads(market_refresh.study_file(data, size).read_text())
@@ -191,6 +194,10 @@ def test_a_run_over_a_fake_fetcher_retries_the_download_and_writes_both_sets(dat
         assert "shifted" not in placebo and sum(shifted["passed"]["runs_by_count"].values()) == RUNS
         assert shifted["shared_days_every_draw"] == {d: b["overlap"]["shared_days"]
                                                      for d, b in study["pre_event"]["directions"].items()}
+        # The real actions' windows end in August 2026 and the made-up returns in October: the set cannot move on.
+        forward = placebo["pre_event"]["shifted_forward"]
+        assert placebo["pre_event"]["shifted_draws"] == {"before": RUNS, "after": forward["draws"]}
+        assert forward["side"] == "after" and shifted["side"] == "before" and shifted["offset_range"][1] < 0
     manifest = json.loads((data / "manifest.json").read_text())
     assert manifest["events"]["files"] == ["data/markets/event_study.json", "data/markets/event_study_49.json"]
     assert manifest["placebo"]["files"] == ["data/markets/placebo.json", "data/markets/placebo_49.json"]

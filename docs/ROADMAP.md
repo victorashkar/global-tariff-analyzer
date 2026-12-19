@@ -46,13 +46,25 @@ its tests and its part of HOW_IT_WORKS.md.
   chapter keep the latest 12 months only), for the windows of every month and weighted.
 
 ## 4. Event study
-- Placebo windows after the real actions as well as before them, once the data run far enough past August 2026 for
-  the moved set to fit; today every allowed offset moves the windows back in time.
+- Forward placebo draws before the returns run 383 trading days past the last action. The forward side of the
+  shifted design moves the whole set at once and fits nowhere today (56 trading days follow the last window). Moving
+  each group of windows that share days by its own offset would keep the shared days and fit sooner, if the moved
+  groups are kept from sharing days with one another.
 
 ## 5. Question box and map
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+Placebo windows after the real actions as well as before (19 December 2026): the shifted design of
+`tariffatlas/placebo.py` takes offsets on both sides, as two parallel tasks of `airflow/dags/refresh_markets.py`
+(`placebo_shifted`, moved back, and `placebo_shifted_forward`, moved on) and two steps of `scripts/refresh.py
+placebo`, wherever the whole moved set fits; the stored file says how many runs each side drew. For every offset
+`sql/moved_window_days.sql` and numpy count the moved days on a real window or past the data's end (both must find
+none), and the shared days of forward offsets are counted by `sql/shared_event_days.sql` as for backward ones. The
+US stocks page shows both sides with the share of placebo averages beyond each real one (moved back: 29.5% on average
+in the 12, 24.3% in the 49). Moved on, no offset fits yet for either set: the closest of the 55 offsets that keep the
+set in the data (38 days on) puts 19 of 27 windows on or next to a real one. Pre-event averages below 5% against the
+backward side are unchanged, 1 of 24 and 4 of 98.
 USMCA claims read line by line outside the 13 claim chapters (18 December 2026): the PySpark job
 `usmca_claims_hts10` (the tenth task of the Databricks bundle and the Terraform job, written and planned, never
 deployed) and the incremental dbt model `usmca_claims_monthly_hts10_all` sum Canada's and Mexico's imports and claims

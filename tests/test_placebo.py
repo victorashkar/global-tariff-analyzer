@@ -515,8 +515,12 @@ def test_the_shifted_design_runs_only_where_windows_may_share_days():
     prepared = placebo.prepare(dates, series, market, study, event_dates)
     with pytest.raises(ValueError, match="pre-event window"):
         placebo.run_design(placebo.SHIFTED, dates, series, market, study, prepared, runs=10)
-    assert placebo.keys_for(True) == placebo.DESIGN_KEYS and placebo.keys_for(False)[-1] == placebo.SHIFTED
-    assert "shifted" not in placebo.run(dates, series, market, study, event_dates, runs=20)
+    with pytest.raises(ValueError, match="pre-event window"):
+        placebo.run_design(placebo.SHIFTED_FORWARD, dates, series, market, study, prepared, runs=10)
+    assert placebo.keys_for(True) == placebo.DESIGN_KEYS
+    assert placebo.keys_for(False)[-2:] == (placebo.SHIFTED, placebo.SHIFTED_FORWARD)
+    out = placebo.run(dates, series, market, study, event_dates, runs=20)
+    assert "shifted" not in out and "shifted_forward" not in out and "shifted_draws" not in out
 
 
 def test_a_pre_event_run_on_bunched_synthetic_events_stores_the_shifted_design():
@@ -537,3 +541,122 @@ def test_a_pre_event_run_on_bunched_synthetic_events_stores_the_shifted_design()
     assert out["shared_days"]["placebo"]["raise"] < real
     assert out["shifted"]["offsets_checked_sql_and_numpy"] == out["shifted"]["offsets_allowed"]
     assert sum(out["shifted"]["passed"]["runs_by_count"].values()) == 200
+    # Moved on: the last event (1203) can go at most 1499 - 1203 = 296 days, and the moved windows must miss the
+    # real ones, so every forward offset lies in 1 to 296; the forward draws keep the 41 shared days too.
+    forward = out["shifted_forward"]
+    assert forward["side"] == "after" and out["shifted"]["side"] == "before"
+    assert forward["trading_days_after_last_window"] == 1499 - 1202
+    assert out["shifted_draws"] == {"before": 200, "after": 200}
+    assert 0 < forward["offset_range"][0] <= forward["offset_range"][1] <= 296
+    assert out["shifted"]["offset_range"][1] < 0
+    assert forward["shared_days_every_draw"] == {"raise": real} and out["shared_days"]["shifted_forward"] == {
+        "raise": float(real)}
+    assert forward["offsets_checked_sql_and_numpy"] == forward["moved_days_checked_sql_and_numpy"] == \
+        forward["offsets_allowed"]
+    assert forward["beyond"]["averages"] == 2 and 0 <= forward["beyond"]["mean_share"] <= 1
+
+
+# Both sides of the shifted design: offsets back and on.
+
+def test_forward_offsets_never_touch_a_real_window_or_run_past_the_data_by_hand():
+    """The three-event toy (positions 0 to 22, real windows {8, 9}, {9, 10} and {12, 13}). Moved on by k, the
+    windows start at 8 + k, 9 + k and 12 + k and end at 9 + k, 10 + k and 13 + k:
+        k = 1 to 5   the first window starts on or before 13, inside the real windows: refused
+        k = 6, 7, 8  the windows {14, 15} to {21, 22}: clear of the real days and inside the data
+        k = 9        the last event moves to position 23, a day the data does not have: refused
+        k = 10       the last window is {22, 23}: day 23 is past the end
+    SQL (sql/moved_window_days.sql) and numpy count the same moved days for every k, and only 6, 7 and 8 find none
+    on a real window and none past the end."""
+    dates, pool, cars, market, window = three_event_toy()
+    real = placebo.real_positions(dates, market)
+    assert list(placebo.allowed_offsets(real, pool, "after")) == [6, 7, 8]
+    assert list(placebo.allowed_offsets(real, pool, "before")) == [-8, -7, -6]
+    blocked = placebo.real_window_days(real, window)
+    assert blocked == [8, 9, 10, 12, 13]
+    last = len(dates) - 1
+    assert placebo.moved_days(real, {"raise": 3}, 5, window, blocked, last) == {
+        "raise": {"event_days": 6, "on_blocked": 1, "past_end": 0}}           # windows {13,14} {14,15} {17,18}
+    assert placebo.moved_days(real, {"raise": 3}, 10, window, blocked, last) == {
+        "raise": {"event_days": 6, "on_blocked": 0, "past_end": 1}}           # windows {18,19} {19,20} {22,23}
+    rows = [(k, "raise", int(i), int(i) + k + d) for k in range(1, 11) for i in real for d in (-2, -1)]
+    by_sql = placebo.moved_days_sql(rows, blocked, last)
+    for k in range(1, 11):
+        by_numpy = placebo.moved_days(real, {"raise": 3}, k, window, blocked, last)["raise"]
+        assert by_sql[(k, "raise")] == by_numpy
+        clear = by_numpy["on_blocked"] == 0 and by_numpy["past_end"] == 0 and 14 + k <= last
+        assert clear == (k in (6, 7, 8))
+    assert placebo.check_moved_days(real, {"raise": 3}, [6, 7, 8], window, blocked, last) == 3
+    with pytest.raises(ValueError, match="fall on a real window"):
+        placebo.check_moved_days(real, {"raise": 3}, [5], window, blocked, last)
+    with pytest.raises(ValueError, match="past the data's end"):
+        placebo.check_moved_days(real, {"raise": 3}, [10], window, blocked, last)
+
+
+def test_forward_draws_by_hand_share_the_real_days_and_sql_agrees():
+    """Drawn on only: the offsets 6, 7 and 8, averages 0.4, 0.3 and 0.5 (worked out above). The real 0.45 has one
+    of three at or above it, so a third of the placebo averages lie beyond it; moved back (0.0, 0.1, 0.2) none do.
+    The windows of every forward offset share one day, counted alike by SQL and numpy."""
+    dates, pool, cars, market, window = three_event_toy()
+    real = placebo.real_positions(dates, market)
+    assert placebo.check_shifted_shared(dates, real, {"raise": 3}, [6, 7, 8], window) == {
+        "real": {"raise": 1}, "offsets_checked": 3}
+    rows = [(str(k), "raise", w[0], day) for k in (6, 7, 8)
+            for w in placebo.shifted_windows(dates, real, {"raise": 3}, k, window)["raise"] for day in w]
+    for k in ("6", "7", "8"):
+        assert events.overlap_sql(rows)[(k, "raise")]["shared_days"] == 1
+    forward = placebo.simulate_shifted(dates, market, cars, pool, {"raise": 3}, runs=3000, seed=5, window=window,
+                                       side="after")
+    assert set(forward["drawn"]) == {6, 7, 8} and forward["moved_checked"] == 3
+    by_hand = {6: 0.4, 7: 0.3, 8: 0.5}
+    for k, mean in zip(forward["drawn"], forward["means"]["raise"][:, 0]):
+        assert mean == pytest.approx(by_hand[int(k)])
+    share = placebo.share_beyond(0.45, forward["means"]["raise"][:, 0])
+    assert share == pytest.approx((forward["drawn"] == 8).mean()) and abs(share - 1 / 3) < 0.03
+    back = placebo.simulate_shifted(dates, market, cars, pool, {"raise": 3}, runs=300, seed=5, window=window,
+                                    side="before")
+    assert set(back["drawn"]) == {-8, -7, -6}
+    assert placebo.share_beyond(0.45, back["means"]["raise"][:, 0]) == 0.0
+    assert placebo.share_beyond(-0.25, [-0.3, -0.25, 0.0, 0.4]) == 0.5        # at or below a negative real one
+
+
+def test_a_side_no_offset_fits_stores_no_runs_and_the_closest_offset():
+    """The toy cut at position 18 (dates 100 to 118), the candidates after the real windows only 16, 17 and 18.
+    Moved on, the last event (14) may go at most 4 days: k = 1 puts the events on 11, 12, 15 (none a candidate),
+    k = 2 on 12, 13, 16 (two off), k = 3 on 13, 14, 17 (two off), k = 4 on 14, 15, 18 (two off). No offset fits; the
+    closest is k = 2, two of three windows off, out of four offsets that keep the set in the data. Moved back the
+    offsets -8, -7 and -6 still fit. 18 - 13 = 5 trading days follow the last real window ({12, 13})."""
+    dates, pool, cars, market, window = three_event_toy()
+    dates, keep = dates[:19], pool <= 18
+    pool, cars = pool[keep], cars[:, keep]
+    real = placebo.real_positions(dates, market)
+    assert not placebo.allowed_offsets(real, pool, "after").size
+    assert placebo.closest_offset(real, pool, len(dates), window, "after") == {
+        "offset": 2, "windows_off": 2, "windows": 3, "fit_in_data": 4}
+    prepared = {"window": window, "pool": pool, "names": ["X"], "table": cars, "sizes": {"raise": 3},
+                "blocked_days": None}
+    block, simulated = placebo.shifted_block(dates, market, prepared, 50, 1, "after")
+    assert simulated is None
+    assert block["offsets_allowed"] == 0 and block["draws"] == 0 and "directions" not in block
+    assert block["trading_days_after_last_window"] == 5
+    back, simulated = placebo.shifted_block(dates, market, prepared, 50, 1, "before")
+    assert back["offsets_allowed"] == 3 and back["draws"] == 50 and back["offset_range"] == [-8, -6]
+    assert back["directions"]["raise"]["X"]["share_beyond"] == 0.0
+    assert back["beyond"] == {"averages": 1, "mean_share": 0.0, "under_2_5_percent": 1}
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_forward_draws_of_bunched_events_share_the_real_days_and_stay_in_the_data(seed):
+    """Real events on days 700 to 800 of 0 to 899: moved on, a set fits only where every window lands after the
+    real ones and before day 900."""
+    dates, pool, market, window, sizes = bunched_example(seed)
+    real = placebo.real_positions(dates, market)
+    offsets = placebo.allowed_offsets(real, pool, "after")
+    if not offsets.size:
+        pytest.skip("no forward offset fits this draw of events")
+    table = np.random.default_rng(seed).normal(size=(2, len(pool)))
+    simulated = placebo.simulate_shifted(dates, market, table, pool, sizes, runs=100, seed=seed, window=window,
+                                         side="after")
+    real_days = {int(i) + d for i in real for d in range(window[0], window[1] + 1)}
+    for k in simulated["drawn"]:
+        moved = {int(i) + int(k) + d for i in real for d in range(window[0], window[1] + 1)}
+        assert k > 0 and real_days.isdisjoint(moved) and max(moved) <= len(dates) - 1

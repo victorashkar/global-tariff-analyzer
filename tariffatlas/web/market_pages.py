@@ -68,6 +68,22 @@ def market_pages(store):
             luck["pre"]["shifted_at_least_one"] = 1 - pre["shifted"]["passed"]["runs_by_count"].get("0", 0) / runs
             luck["pre"]["pre_rows"] = sum(r["window"] == "pre" for r in tests)
             luck["pre"]["below_any"] = sum(r["window"] == "pre" and r["placebo"] < 0.05 for r in tests)
+            below = market_tests.count_below(tests)
+            luck["pre"]["sides"] = []
+            for key, label in (("shifted", "Moved back, before the actions"),
+                               ("shifted_forward", "Moved on, after the actions")):
+                side = pre.get(key)
+                if side is None:
+                    continue
+                found = {"label": label, "offsets": side["offsets_allowed"], "draws": side["draws"]}
+                if side["draws"]:
+                    found.update(at_least_one=1 - side["passed"]["runs_by_count"].get("0", 0) / side["draws"],
+                                 below=below[key], mean_beyond=side["beyond"]["mean_share"],
+                                 under=side["beyond"]["under_2_5_percent"])
+                luck["pre"]["sides"].append(found)
+        luck["through"] = day_text(market["data_through"])
+        used = sorted(d for block in market["pre_event"]["directions"].values() for d in block["used_days"])
+        luck["pre"]["real_first"], luck["pre"]["real_last"] = day_text(used[0]), day_text(used[-1])
         announced = {e["document"]: e["announced"] for e in market_events["events"] if e.get("announced")}
         return render_template("markets.html", market=market, chart=chart, left_out=market_events["left_out"],
                                documents=store.documents, tests=tests, below=market_tests.count_below(tests),
@@ -99,7 +115,7 @@ def market_pages(store):
                   "calendar_bh", "calendar_holm", "adjusted_t", "adjusted_p", "adjusted_bh", "adjusted_holm",
                   "placebo", "placebo_t", "placebo_holm", "matched", "matched_t", "matched_holm",
                   "volatility", "volatility_t", "volatility_holm", "shifted", "shifted_t", "shifted_holm",
-                  "shifted_bh"]
+                  "shifted_bh", "shifted_forward", "shifted_forward_t", "shifted_forward_holm", "shifted_forward_bh"]
         tests = [dict(r, events_sharing_days=r["shared"]) for r in market_tests.tabulate(market, placebo)]
         tests = [dict({name: None for name in header}, **r) for r in tests]
         return csv_response("event_tests.csv" if size == 12 else "event_tests_%d.csv" % size, header,
@@ -110,14 +126,16 @@ def market_pages(store):
         size, _, market, placebo, names = chosen()
         header = ["window", "design", "direction", "industry", "real_average"] + ["placebo_p%s" % str(q).replace(".", "_")
                                                                        for q in placebo["percentiles"]]
-        header += ["share_of_placebo_averages_below_real", "empirical_p_average", "real_t", "empirical_p_t"]
+        header += ["share_of_placebo_averages_below_real", "empirical_p_average", "real_t", "empirical_p_t",
+                   "share_of_placebo_averages_beyond_real"]
+        shifted = (("shifted", "the real windows shifted together by one offset"),
+                   ("shifted_forward", "the real windows shifted together by one offset on, after the actions"))
         rows = [[window, design, direction, names[code], r["real"]] + r["percentiles"]
-                + [r["share_below"], r["p"], r["real_t"], r["p_t"]]
+                + [r["share_below"], r["p"], r["real_t"], r["p_t"], r.get("share_beyond")]
                 for window, study in (("signing", placebo), ("pre", placebo["pre_event"]))
                 for design, found in (("any ordinary day", study), ("matched to the market move", study["matched"]),
                                       ("matched to each industry's own volatility", study["volatility_matched"]))
-                + ((("the real windows shifted together by one offset", study["shifted"]),)
-                   if "shifted" in study else ())
+                + tuple((label, study[key]) for key, label in shifted if study.get(key, {}).get("draws"))
                 for direction, block in found["directions"].items() for code, r in block.items()]
         return csv_response("event_placebo.csv" if size == 12 else "event_placebo_%d.csv" % size, header, rows)
 
