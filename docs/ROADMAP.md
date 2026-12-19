@@ -6,9 +6,11 @@ its tests and its part of HOW_IT_WORKS.md.
 ## 1. Data the results wait for
 - The product lists of the 38 proclamations whose annexes are printed only as page images (read from the PDF's
   images, then matched to the US notes the lists now come from).
-- Bound rates by line for the Schedules not read yet (the UK, Switzerland, Australia, Vietnam, Taiwan and the other
-  WTO members on the map): `tariffatlas/bound_refresh.SCHEDULES` takes one line each, at about an hour of paced calls
-  per Schedule; each new Schedule also needs its HS edition, which the CTS page gives.
+- Bound rates by line for the Schedules not read yet: the UK's own Schedule, once the WTO consolidates it (its CTS
+  pages have no rows and name no HS edition; G/MA/TAR/RS/570 is under reservations; `bound_refresh.SCHEDULES` already
+  asks for it, so the next run after that reads it), and the other WTO members on the map, one line of
+  `bound_refresh.SCHEDULES` each (about an hour of paced calls per Schedule, one mapped Airflow task each). Taiwan's
+  applied MFN averages, which WITS does not publish, so that its bound rates get an overhang beside them.
 - Partner measures against the US, what is left: the measures as enacted, not only as notified: the EU's
   implementing regulations and the UK's, India's and Japan's own lists once they publish them, with the date each
   applies from.
@@ -55,6 +57,15 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+Bound rates by line for Switzerland, Australia, Viet Nam and Taiwan (19 December 2026): `bound_refresh.SCHEDULES`
+asks for five more Schedules, each read by its own mapped task of the Airflow task group `bound_lines` in a one-slot
+pool `cts`, then merged whatever became of the others (a failed Schedule keeps its stored lines). Switzerland
+(HS2007, 8,476 lines), Australia (HS2012, 6,119), Viet Nam (HS2017, 8,199) and Chinese Taipei (HS2017, 9,145) were
+read; the UK's CTS pages have no rows, so it is asked for and stays blank with the reason. 101,312 lines of twelve
+Schedules, 38 places, 646 rows of the mart held to the Spark job; the Tableau and Power BI tables took the new places
+with no change. Trade-weighted room on US goods: Australia 3.78 points, Viet Nam 2.48; Switzerland none (bound per
+100 kg), Taiwan none (no WITS MFN average). The bound lines get their own Snowflake table, `RAW.BOUND_LINES`, from
+Terraform (validated and tested against mocked providers, never applied).
 Placebo windows after the real actions as well as before (19 December 2026): the shifted design of
 `tariffatlas/placebo.py` takes offsets on both sides, as two parallel tasks of `airflow/dags/refresh_markets.py`
 (`placebo_shifted`, moved back, and `placebo_shifted_forward`, moved on) and two steps of `scripts/refresh.py
