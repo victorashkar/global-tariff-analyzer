@@ -75,6 +75,10 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   and its note, and quotes the note's condition where it narrows the list. A second list can be added: the goods on
   both lists, found code by code by a second dbt mart, are counted once and pay the two duties as the headings and
   their notes combine them, citing both (a steel car part pays the car-parts duty only, because note 33(f) says so).
+  For EU members the page sets the EU's measures against US goods as enacted beside its WTO notices: a CN code and a
+  date in, and out comes the enacted rate with its implementing regulation, annex and the date it applies from, or
+  the notified rate where nothing is enacted, labelled "Enacted rate" or "Notified rate", with how many codes are
+  notified only, enacted and pending, or in force that day.
 - **One shipment:** the ordinary rate looked up by HTS code from the stored schedule (or typed), customs value from
   the sale terms or a first sale, ordinary duty (percentage, per unit or both),
   chapter 99 duties with the rule that applied (a code on an exemption list of US note 50 or 52 drops the
@@ -220,7 +224,9 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   only 56 trading days of returns follow the last real window), with the share of placebo averages beyond each real
   one on each side.
 - **Ask:** a question box that answers only from the stored sources and cites each line. It uses lookups and BM25 search.
-  There is no language model. An optional one is planned, would be off by default, and is not built.
+  There is no language model. An optional one is planned, would be off by default, and is not built. Asked the EU's
+  duty on a CN code ("EU duty on 0304.94.10 on 2025-08-01"), it answers as the country page does, saying which rate
+  it gives.
 - **News:** live headlines from the Federal Register, USTR and WTO, with separate live, cached, stale and error states.
 - **US imports:** what the US recorded importing from each partner in two years from 2022 to 2025 (IMF), with the
   change and the share of the total. Recorded trade, not a model; country pages show the same figures.
@@ -304,6 +310,9 @@ take theirs from the same tokens, so a figure reads the same way on both backgro
 | The WCO's correlation tables (Table II) from HS2002 to HS2007, 2007 to 2012, 2012 to 2017 and 2017 to 2022, page by page as text, and the 6-digit codes of each edition from HS2002 to HS2022 | World Customs Organization (wcoomd.org) and UN Comtrade's code lists | `data/hs/wco_table_ii.jsonl`, `hs6_codes.csv` |
 | One row per pair of old and new 6-digit codes of those tables (3,244 rows), with its relation (1:1, 1:n, n:1, n:n), the codes as printed and the page | read from the stored tables by `tariffatlas/sources/hs_correlation.py` | `warehouse/seeds/hs_correlations.csv` |
 | Bound rates by place and WITS group, simple and trade-weighted, with the lines and dollars of each kind and the US dollars matched directly, through the correlation and not at all | computed by the PySpark job `bound_rates.py` | `data/wto/bound_groups.csv` |
+| The EU's measures against US goods as enacted: Commission Implementing Regulations (EU) 2025/778 and 2025/1564 (8,138 lines in 17 annexes, each with its rate and the date its annex applies from) and the five regulations suspending them | EUR-Lex, read whole from the Publications Office's Cellar | `data/enacted` |
+| The 707 enacted lines on no stored WTO notice, each with its reason | read from the files above by `tariffatlas/enacted.py` | `warehouse/seeds/enacted_lines_new.csv` |
+| Each CN code notified or enacted against US goods, period by period: notified only, enacted and pending, or in force | the dbt mart `partner_measure_lines` and its snapshot | `data/history/partner_measure_lines.csv` |
 | Dated history of the headings, ordinary rates, WITS averages, duty-free shares and bound rates | written from the files above by dbt | `data/history` |
 | The same bound rates with WITS's MFN averages, the gaps and the overhangs, dated | the dbt mart `bound_rates_by_group` | `data/history/bound_rates_by_group.csv` |
 | Share of each partner's US imports by group on each product list, dated | the dbt mart `scenario_list_coverage` | `data/history/scenario_list_coverage.csv` |
@@ -747,6 +756,34 @@ differ for three reasons, set out in `docs/HOW_IT_WORKS.md`: the EU values at it
 and compiled, never run against Snowflake), and the Airflow task `census_exports_sb8` fetches the file and builds the
 mart after `eurostat_cn8`. The Tableau fact and the Power BI table carry the new columns (never opened in Tableau or
 Power BI).
+
+**Notified against enacted (`partner_measure_lines`).** A WTO notice says what a member may charge; its own law says
+what it does. `scripts/refresh.py enacted` reads the EU's two implementing regulations of measures against US goods,
+2025/778 and 2025/1564, and the five that suspend them (2025/786, 2025/1446, 2025/1727, 2026/295, 2026/1893) whole
+from the Publications Office (`tariffatlas/sources/eu_acts.py`): 8,138 lines in 17 annexes, each with its CN code,
+rate and the date its annex applies from, and each suspension with its dates and the sentence that sets them. A line
+is in force on a day only if its act is in force, its annex applies and no suspension covers the day; otherwise it is
+enacted and pending, with the reason, or notified only. dbt reads the acts in three staging models, cuts each line's
+days into periods (`int_enacted_periods`), and the mart `partner_measure_lines` sets them beside the notices' lines;
+the snapshot `partner_measure_lines_history` (`data/history/partner_measure_lines.csv`, 6,616 codes) keeps each
+code's status as the days pass. On 19 December 2026 the EU has 6,458 codes enacted and pending, 158 notified only
+and none in force: every annex was suspended from the day it was to apply, or repealed first. 707 enacted lines are
+on no stored notice (the EU's 2018 and 2020 lists, and four live-horse lines G/L/1574 does not print), listed in a
+seed with their reason, and 89 codes are enacted below the rate notified (88 lines of Annex IV of 2025/1564 and
+copper ore, at 0% against 25%). dbt tests check that every enacted line matches a notified line or is listed as new,
+and that no line is in force before its date; `tests/test_enacted_measures.py` reads a stored excerpt of 2025/1564
+and checks soya beans (1201 90 00, Annex V, 25% from 1 December 2025), Alaska pollock fillets (0304 94 10, Annex IX,
+14.2% from 7 September 2025) and an aircraft line (8802 40 00 31, Annex XI, 30% from 7 September 2025) by hand, and
+holds the app's rule to the mart on all 35,446 periods; `tests/test_warehouse.py` builds two refreshes of one line
+and sees the snapshot move it from pending to in force. The country page and the question box answer with the
+enacted rate and its date where one exists and the notified one otherwise, labelled, and a Playwright test
+(`browser_tests/test_country_measures.py`) checks the label. Tableau gets a tenth fact `measure_lines` with a Gantt
+sheet "Notified against enacted over time", and Power BI the table `tableau_partner_measure_lines` with a sixth page,
+"Notified against enacted" (a date slicer, the codes by status on that day, and those enacted below the notified
+rate), held by Python tests to the country page's counts; both were written by hand and never opened in Tableau
+Desktop or Power BI. On Snowflake the four files load into `raw` with the others (written and compiled, never run
+against Snowflake). No act of the UK, India or Japan enacting a list against US goods has been read (their notices list no products); their
+country pages say so.
 
 **Bound rates by the 16 groups, from the bound duty of every tariff line.** The World Bank's bound averages cover
 three groups and are simple. `scripts/refresh.py bound_lines` reads the final bound duty of every line of eight WTO

@@ -1,6 +1,7 @@
 {#- The refresh date of each snapshotted dataset, read from data/manifest.json. Used by the model
     stg_refreshes and by restore_history, which runs before any model is built. The WITS snapshot holds the
-    profile tables and the bound rates, so its date is the later of their two retrievals. -#}
+    profile tables and the bound rates, so its date is the later of their two retrievals. The status of the
+    partner measures against US goods is judged on the day the enacted acts were read. -#}
 {% macro refresh_dates_sql(manifest) -%}
 select dataset, refreshed_on
 from (
@@ -9,9 +10,10 @@ from (
                       cast({{ json_field('fedreg', 'retrieved') }} as date)) as timestamp) as headings,
         cast(cast({{ json_field('chapters', 'retrieved') }} as date) as timestamp) as ordinary_lines,
         cast(greatest(cast({{ json_field('wits', 'retrieved') }} as date),
-                      cast({{ json_field('wits_bound', 'retrieved') }} as date)) as timestamp) as wits_rates
+                      cast({{ json_field('wits_bound', 'retrieved') }} as date)) as timestamp) as wits_rates,
+        cast(cast({{ json_field('enacted', 'retrieved') }} as date) as timestamp) as partner_measures
     from {{ manifest }}
-) unpivot (refreshed_on for dataset in (headings, ordinary_lines, wits_rates))
+) unpivot (refreshed_on for dataset in (headings, ordinary_lines, wits_rates, partner_measures))
 {%- endmacro %}
 
 

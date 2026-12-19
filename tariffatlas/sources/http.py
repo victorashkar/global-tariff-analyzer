@@ -10,13 +10,17 @@ class FetchError(Exception):
     """A source could not be read. The message is safe to show to a user."""
 
 
-def get(url, timeout=60, retries=2, pause=0.0, opener=urllib.request.urlopen, agent=USER_AGENT):
+def get(url, timeout=60, retries=2, pause=0.0, opener=urllib.request.urlopen, agent=USER_AGENT, headers=None):
     """Return the response body as bytes, or raise FetchError.
 
     4xx answers are not retried: the server understood and refused. agent=None sends Python's own default user
-    agent instead of ours (www.usitc.gov's file archive answers 403 to ours and 200 to that one).
+    agent instead of ours (www.usitc.gov's file archive answers 403 to ours and 200 to that one). headers are sent
+    besides (the Publications Office answers a CELEX address with the act's XHTML only when asked for it).
     """
-    request = urllib.request.Request(url, headers={"User-Agent": agent} if agent else {})
+    sent = dict(headers or {})
+    if agent:
+        sent["User-Agent"] = agent
+    request = urllib.request.Request(url, headers=sent)
     last = None
     for attempt in range(retries + 1):
         if attempt:

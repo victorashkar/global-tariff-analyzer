@@ -296,7 +296,7 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
                                                 "federated.usmca_claims", "federated.list_triples",
                                                 "federated.list_sets", "federated.reconciliation",
                                                 "federated.partner_measures", "federated.quota_fill",
-                                                "federated.bound_groups"]
+                                                "federated.bound_groups", "federated.measure_lines"]
     fields, used_tables = {}, set()
     for datasource in sources:
         connection = datasource.find("connection/named-connections/named-connection/connection")
@@ -320,7 +320,7 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
             if column.find("calculation") is not None:
                 assert set(bracketed(column.find("calculation").get("formula"))) <= mapped, name
         fields[datasource.get("name")] = mapped | calculated
-    # Between them the nine data sources read every table of the extract.
+    # Between them the ten data sources read every table of the extract.
     assert sorted(used_tables) == sorted(columns)
     # The sheets: every field on a shelf, in a filter, an encoding or a column instance is one of those.
     sheets = root.findall("worksheets/worksheet")
@@ -332,7 +332,8 @@ def test_the_workbook_names_only_tables_and_columns_of_the_extract():
                                                "From the IMF figure to the Comtrade codes",
                                                "Share of US goods on a WTO notice's list",
                                                "UK cars within and beyond the quota by month",
-                                               "Room under the bindings, trade-weighted on US goods"]
+                                               "Room under the bindings, trade-weighted on US goods",
+                                               "Notified against enacted over time"]
     for sheet in sheets:
         used = [i.get("column") for i in sheet.iter("column-instance")]
         used += [c.get("name") for c in sheet.iter("column") if c.get("name")]
@@ -740,3 +741,28 @@ def test_the_bound_sheets_shares_are_sums_over_sums_and_add_up_to_100(built):
         assert sum(shares) == pytest.approx(100.0)
     mexico = [f for f in built["tables"]["bound_groups"] if (f["place_iso3"], f["product_group"]) == ("MEX", "All Products")]
     assert round(100 * mexico[0]["unmatched_usd"] / mexico[0]["exports_usd"], 2) == 0.07
+
+
+# The tenth fact: each CN code notified or enacted against US goods, period by period (issue 186).
+
+def test_the_measure_lines_fact_is_the_exported_model_with_a_gantt_sheet(built):
+    """The fact holds data/powerbi/tableau_partner_measure_lines.csv row for row; 1201 90 00 (soya beans) runs from
+    2025/778's entry into force (15 April 2025) through four suspensions to the open period of 2026/1893; the sheet
+    draws each period from its first day for its number of days, to the day the acts were read where it is open."""
+    facts = built["tables"]["measure_lines"]
+    exported = read_csv(DATA / "powerbi" / "tableau_partner_measure_lines.csv")
+    assert len(facts) == len(exported) == 35446
+    soya = [(f["period_from"].isoformat(), f["status"], f["act"], f["reason"]) for f in facts if f["code"] == "12019000"]
+    assert soya[0] == ("2025-04-15", "enacted, pending", "2025/778", "suspended by 2025/786")
+    assert soya[-1] == ("2026-08-07", "enacted, pending", "2025/1564", "suspended by 2026/1893")
+    assert {f["status"] for f in facts} == {"notified only", "enacted, pending"}
+    root = ElementTree.parse(str(WORKBOOK)).getroot()
+    source = next(d for d in root.findall("datasources/datasource") if d.get("name") == "federated.measure_lines")
+    assert source.find("column[@name='[Calculation_days]']/calculation").get("formula") == \
+        "DATEDIFF('day', [period_from], IFNULL([period_until], [as_of])) + 1"
+    sheet = next(s for s in root.findall("worksheets/worksheet") if s.get("name") == "Notified against enacted over time")
+    assert sheet.find(".//mark").get("class") == "GanttBar"
+    assert sheet.find(".//encodings/size").get("column") == "[federated.measure_lines].[max:Calculation_days:qk]"
+    # A Gantt bar of an open period ends on the day the acts were read: 2026-08-07 to 2026-12-19 is 135 days.
+    last = [f for f in facts if f["code"] == "12019000"][-1]
+    assert (last["as_of"] - last["period_from"]).days + 1 == 135

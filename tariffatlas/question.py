@@ -99,3 +99,24 @@ def partner_charges_us(question, name):
                           r"tariffs?|dut(?:y|ies)|rates?)\b.*\b(?:(?:on|for|to|from) )?%s\b" % (n, US_NAMES), q)
                 or re.search(r"\bon %s.*\bby (?:the )?%s\b" % (US_NAMES, n), q)
                 or re.search(r"\bdo(?:es)? (?:the )?%s (?:charge|impose|apply|levy|put|tax)\b" % n, q))
+
+
+CN_CODE = re.compile(r"(?<![\d.])(\d{4})[ .]?(\d{2})[ .]?(\d{2})(?![\d.])")
+EU_WORDS = re.compile(r"\b(the )?(eu|european union)\b", re.I)
+ON_DAY = re.compile(r"\bon (\d{4}-\d{2}-\d{2})\b")
+
+
+def cn_code(question):
+    """The CN code of 8 digits a question names ('1201 90 00', '1201.90.00' or '12019000'), or None."""
+    found = CN_CODE.search(question)
+    return "".join(found.groups()) if found else None
+
+
+def names_eu(question):
+    return bool(EU_WORDS.search(question))
+
+
+def asked_day(question):
+    """The date a question asks about ('on 2025-09-07'), or None."""
+    found = ON_DAY.search(question)
+    return found.group(1) if found else None

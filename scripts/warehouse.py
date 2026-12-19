@@ -17,7 +17,8 @@ scripts/refresh.py calls `record` after every refresh. The steps:
 4. The command line (and scripts/refresh.py) also writes the tables of the Power BI model in powerbi/ that are
    not in data/history/ to data/powerbi/*.csv: the Tableau star schema, its list dimension tableau_lists, the
    monthly USMCA claims tableau_usmca_claims, the date table powerbi_dates and the dimension of the WTO notices
-   against US goods tableau_wto_notices and the UK's car quota filled month by month tableau_quota_fill.
+   against US goods tableau_wto_notices, the UK's car quota filled month by month tableau_quota_fill and each CN
+   code notified or enacted against US goods period by period, tableau_partner_measure_lines.
 5. Every build writes the mart comtrade_imf_reconciliation to data/comtrade/comtrade_imf_reconciliation.csv,
    which the coverage report of tariffatlas/trade_refresh.py reads for the reason of each flagged partner, and the
    model int_valuation_basis (each partner's FOB-to-CIF ratio from Comtrade's totals) to
@@ -52,6 +53,7 @@ POWERBI_TABLES = {
     "powerbi_dates": ["calendar_date"],
     "tableau_wto_notices": ["symbol"],
     "tableau_quota_fill": ["quota_heading", "month"],
+    "tableau_partner_measure_lines": ["member", "code", "period_from"],
 }
 
 

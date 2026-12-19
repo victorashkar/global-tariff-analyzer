@@ -1,0 +1,142 @@
+/// Each CN code a partner has notified to the WTO against US goods or enacted against them, period by period: notified only, enacted and pending, or in force, with the enacted rate, act and reason beside the notified rate and notices (dbt model tableau_partner_measure_lines, from partner_measure_lines; key member, code and period_from). A code's status on a day is the row whose period holds it; the measures below read the day chosen on the slicer of 'Measures on'.
+table tableau_partner_measure_lines
+
+	/// The day the measures read: the one chosen on 'Measures on', else the day the enacted acts were read.
+	measure 'Chosen day for the measures' =
+			IF (
+				HASONEVALUE ( 'Measures on'[Measures on] ),
+				VALUES ( 'Measures on'[Measures on] ),
+				MAX ( tableau_partner_measure_lines[as_of] )
+			)
+		formatString: yyyy-mm-dd
+		displayFolder: Notified against enacted
+
+	/// The CN codes whose period holds the chosen day: with status on the rows of a visual, how many are notified only, enacted and pending, or in force that day.
+	measure 'Lines on chosen date' =
+			VAR Day = [Chosen day for the measures]
+			RETURN
+				COUNTROWS (
+					FILTER (
+						tableau_partner_measure_lines,
+						tableau_partner_measure_lines[period_from] <= Day
+							&& ( ISBLANK ( tableau_partner_measure_lines[period_until] ) || tableau_partner_measure_lines[period_until] >= Day )
+					)
+				)
+		formatString: #,0
+		displayFolder: Notified against enacted
+
+	/// Of those, the codes enacted at a lower rate than they were notified (enacted less notified below zero).
+	measure 'Lines enacted below the notified rate' =
+			VAR Day = [Chosen day for the measures]
+			RETURN
+				COUNTROWS (
+					FILTER (
+						tableau_partner_measure_lines,
+						tableau_partner_measure_lines[period_from] <= Day
+							&& ( ISBLANK ( tableau_partner_measure_lines[period_until] ) || tableau_partner_measure_lines[period_until] >= Day )
+							&& NOT ISBLANK ( tableau_partner_measure_lines[rate_gap] )
+							&& tableau_partner_measure_lines[rate_gap] < 0
+					)
+				)
+		formatString: #,0
+		displayFolder: Notified against enacted
+
+	column member
+		dataType: string
+		summarizeBy: none
+		sourceColumn: member
+
+	/// The CN code of 8 digits, as the EU's Combined Nomenclature prints it.
+	column code
+		dataType: string
+		summarizeBy: none
+		sourceColumn: code
+
+	column hs6
+		dataType: string
+		summarizeBy: none
+		sourceColumn: hs6
+
+	/// The first day of the period.
+	column period_from
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: period_from
+
+	/// The last day of the period; blank where it is open.
+	column period_until
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: period_until
+
+	/// notified only, enacted, pending or in force on every day of the period.
+	column status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: status
+
+	/// The implementing regulation whose annexes give the enacted rate; blank for a code notified only.
+	column act
+		dataType: string
+		summarizeBy: none
+		sourceColumn: act
+
+	column annexes
+		dataType: string
+		summarizeBy: none
+		sourceColumn: annexes
+
+	/// The extra duty the act lays on the code, in percent (two annexes of one act add up).
+	column enacted_rate
+		dataType: double
+		summarizeBy: none
+		sourceColumn: enacted_rate
+
+	column applies_from
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: applies_from
+
+	/// Why an enacted code is pending: suspended by an act, or the date its annex applies from.
+	column reason
+		dataType: string
+		summarizeBy: none
+		sourceColumn: reason
+
+	column notices
+		dataType: string
+		summarizeBy: none
+		sourceColumn: notices
+
+	/// The highest extra duty the notices listing the code print, in percent; blank where they name none.
+	column notified_rate
+		dataType: double
+		summarizeBy: none
+		sourceColumn: notified_rate
+
+	/// The enacted rate less the notified one, in points; negative where the act enacted less than was notified.
+	column rate_gap
+		dataType: double
+		summarizeBy: none
+		sourceColumn: rate_gap
+
+	/// The day the enacted acts were read: open periods run to it.
+	column as_of
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: as_of
+
+	partition tableau_partner_measure_lines = m
+		mode: import
+		source =
+				let
+				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "powerbi\tableau_partner_measure_lines.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
+				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "TABLEAU_PARTNER_MEASURE_LINES", Kind = "Table"]}[Data], Text.Lower),
+				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
+				    Typed = Table.TransformColumnTypes(Raw, {{"member", type text}, {"code", type text}, {"hs6", type text}, {"period_from", type date}, {"period_until", type date}, {"status", type text}, {"act", type text}, {"annexes", type text}, {"enacted_rate", type number}, {"applies_from", type date}, {"reason", type text}, {"notices", type text}, {"notified_rate", type number}, {"rate_gap", type number}, {"as_of", type date}}, "en-US")
+				in
+				    Typed

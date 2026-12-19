@@ -6,6 +6,18 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ### Added
 
+- The EU's measures against US goods as enacted, beside its WTO notices. `scripts/refresh.py enacted` reads
+  Commission Implementing Regulations (EU) 2025/778 and 2025/1564 and the five regulations suspending them from
+  EUR-Lex (8,138 lines in 17 annexes, each with its extra duty and the date its annex applies from). For EU members
+  the country page takes a CN code and a date and answers with the enacted rate, its act and annex and the date it
+  applies from, or the notified rate where nothing is enacted, labelled "Enacted rate" or "Notified rate"; the
+  question box answers the same way. Each code is notified only, enacted and pending, or in force on a day: on 19
+  December 2026, 6,458 codes are enacted and pending, 158 notified only and none in force, since every annex was
+  suspended from the day it was to apply. 707 enacted lines are on no stored notice (listed with their reason), and
+  89 codes are enacted below the notified rate. New dbt models, tests and the snapshot `partner_measure_lines_history`
+  keep each code's status as days pass; the Tableau extract gains a Gantt sheet and the Power BI report a page,
+  "Notified against enacted" (written, never opened in either program). ([#192])
+
 - Fix the failing CI on main ([#182]).
 
 - The event study's fourth placebo design (the real pre-event windows moved together by one random offset) now takes

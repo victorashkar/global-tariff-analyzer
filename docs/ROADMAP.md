@@ -9,9 +9,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - Bound rates by line for the Schedules not read yet (the UK, Switzerland, Australia, Vietnam, Taiwan and the other
   WTO members on the map): `tariffatlas/bound_refresh.SCHEDULES` takes one line each, at about an hour of paced calls
   per Schedule; each new Schedule also needs its HS edition, which the CTS page gives.
-- Partner measures against the US, what is left: the measures as enacted, not only as notified: the EU's
-  implementing regulations and the UK's, India's and Japan's own lists once they publish them, with the date each
-  applies from.
+- Partner measures against the US as enacted, what is left: the UK's, India's and Japan's own lists, once an act
+  enacting one is found (their notices list no products), read into `data/enacted/` beside the EU's; and the export
+  ban of Annex XIV of 2025/1564, which is not read.
 
 ## 2. Shipments
 - The rates of the 20 orders still not read (`data/adcvd/rate_gaps.csv`): the 9 whose notices predate the Federal
@@ -55,6 +55,15 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+Partner measures against the US as enacted, beside the WTO notices (19 December 2026): `scripts/refresh.py enacted`
+reads the EU's implementing regulations 2025/778 and 2025/1564 (8,138 lines in 17 annexes, each with its rate and the
+date its annex applies from) and the five suspensions into `data/enacted/`. The dbt models `stg_enacted_*`,
+`int_enacted_periods` and the mart `partner_measure_lines` give each CN code's status period by period (notified
+only, enacted and pending, or in force), the snapshot `partner_measure_lines_history` keeps it as days pass, and dbt
+tests hold every enacted line to a notified one or the seed of 707 new lines, and no line in force before its date.
+On 19 December 2026: 6,458 codes enacted and pending, 158 notified only, none in force; 89 enacted below the rate
+notified. The country page and the question box answer with the enacted rate and its date, or the notified one, and
+say which; Tableau has a tenth fact and a Gantt sheet and Power BI a sixth page (written, never opened).
 Placebo windows after the real actions as well as before (19 December 2026): the shifted design of
 `tariffatlas/placebo.py` takes offsets on both sides, as two parallel tasks of `airflow/dags/refresh_markets.py`
 (`placebo_shifted`, moved back, and `placebo_shifted_forward`, moved on) and two steps of `scripts/refresh.py

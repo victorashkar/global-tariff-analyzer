@@ -839,6 +839,33 @@
   "text_rates": 18,
   "url": "https://www.federalregister.gov/api/v1/documents.json"
  },
+ "enacted": {
+  "acts": 7,
+  "annexes": 17,
+  "files": [
+   "data/enacted/acts.csv",
+   "data/enacted/annexes.csv",
+   "data/enacted/lines.csv",
+   "data/enacted/suspensions.csv",
+   "data/enacted/texts.jsonl"
+  ],
+  "licence": "EUR-Lex, reuse authorised with the source acknowledged (Commission Decision 2011/833/EU)",
+  "names": [
+   "2025/778",
+   "2025/786",
+   "2025/1446",
+   "2025/1564",
+   "2025/1727",
+   "2026/295",
+   "2026/1893"
+  ],
+  "records": 8138,
+  "retrieved": "2026-12-19",
+  "source": "EUR-Lex: Commission Implementing Regulations (EU) 2025/778 and 2025/1564 on commercial rebalancing measures concerning products originating in the United States, and the implementing regulations suspending them, read whole as XHTML from the Publications Office's Cellar",
+  "suspensions": 5,
+  "url": "https://publications.europa.eu/resource/celex/32025R1564",
+  "new_lines": 707
+ },
  "eurostat_cn8": {
   "confidential_eur": {
    "AUT": 39290979,

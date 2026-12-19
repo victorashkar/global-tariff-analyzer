@@ -1,0 +1,12 @@
+/// The day the notified-against-enacted page reads, a slicer with no relationship: every day from the first period of tableau_partner_measure_lines to the day the enacted acts were read. With none chosen the measures read that last day.
+table 'Measures on'
+
+	column 'Measures on'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: [Date]
+
+	partition 'Measures on' = calculated
+		mode: import
+		source = CALENDAR ( MIN ( tableau_partner_measure_lines[period_from] ), MAX ( tableau_partner_measure_lines[as_of] ) )

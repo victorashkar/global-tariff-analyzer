@@ -96,7 +96,8 @@ def test_the_model_lists_every_table_and_parameter_it_defines(model):
     assert set(model.tables) == {"tableau_rates", "tableau_countries", "tableau_product_groups", "tableau_refreshes",
                                  "tableau_lists", "powerbi_dates", "scenario_list_coverage", "list_pair_overlap", "list_triple_overlap", "list_set_overlap", "list_set_rates", "Scenario duty",
                                  "Compare from", "Column 1 rate", "Condition share", "Claimed heading", "tableau_usmca_claims", "usmca_claimed_share_recent",
-                                 "partner_measures_on_us", "tableau_wto_notices", "tableau_quota_fill", "bound_rates_by_group"}
+                                 "partner_measures_on_us", "tableau_wto_notices", "tableau_quota_fill", "bound_rates_by_group",
+                                 "tableau_partner_measure_lines", "Measures on"}
     assert model.properties["model"].get("discourageImplicitMeasures") is True
 
 
@@ -125,7 +126,7 @@ def test_a_measure_name_is_not_also_a_column_name(model):
 
 def test_each_imported_table_reads_a_csv_whose_header_is_its_columns_in_order(model):
     imported = [t for t in model.tables.values() if next(iter(t.partitions.values()))["kind"] == "m"]
-    assert len(imported) == 17
+    assert len(imported) == 18
     for table in imported:
         path = csv_file(table)
         assert path is not None and path.exists(), table.name
@@ -268,10 +269,11 @@ def report_fields():
 
 def test_the_report_has_five_pages_over_the_model(model):
     pages = json.loads((REPORT / "pages" / "pages.json").read_text())
-    assert pages["pageOrder"] == ["overhang_map", "coverage", "what_changed", "usmca_claims", "bound_rates"]
+    assert pages["pageOrder"] == ["overhang_map", "coverage", "what_changed", "usmca_claims", "bound_rates",
+                                  "notified_enacted"]
     names = [json.loads((REPORT / "pages" / p / "page.json").read_text())["displayName"] for p in pages["pageOrder"]]
     assert names == ["Map of overhang", "Coverage by group and list", "What changed", "USMCA claims by month",
-                     "Bound rates by group"]
+                     "Bound rates by group", "Notified against enacted"]
     report = json.loads((POWERBI / "TariffHistory.Report" / "definition.pbir").read_text())
     assert report["datasetReference"]["byPath"]["path"] == "../TariffHistory.SemanticModel"
     fields = report_fields()
@@ -305,6 +307,12 @@ def test_each_page_shows_what_the_issue_asks_for():
     assert {("window_table", "tableau_usmca_claims", "Claimed share, %s (%%)" % w)
             for w in ("all months", "latest 12 months", "weighted")} <= by_page["usmca_claims"]
     assert ("scope_slicer", "tableau_usmca_claims", "scope") in by_page["usmca_claims"]
+    # Notified against enacted (issue 186): a day on a slicer, and the codes by status that day.
+    assert ("date_slicer", "Measures on", "Measures on") in by_page["notified_enacted"] and kinds["date_slicer"] == "slicer"
+    assert {("status_chart", "tableau_partner_measure_lines", "status"),
+            ("status_chart", "tableau_partner_measure_lines", "Lines on chosen date")} <= by_page["notified_enacted"]
+    assert ("below_card", "tableau_partner_measure_lines", "Lines enacted below the notified rate") in \
+        by_page["notified_enacted"]
 
 
 # 2. Each measure's rule in Python, on the exported files.
@@ -820,6 +828,30 @@ class ClaimsRules:
         return sum(r["claimed_usd"] for r in rows) / imports * 100 if imports else None
 
 
+class LineRules:
+    """The measures of tableau_partner_measure_lines (issue 186) as Python: a view is the table's rows left by the
+    visual's filters (a status on its rows, an act on the slicer), `chosen` the day on the slicer of 'Measures on'."""
+
+    def __init__(self, rows):
+        self.rows = [dict(r, period_from=day(r["period_from"]), period_until=day(r["period_until"]),
+                          as_of=day(r["as_of"]), rate_gap=number(r["rate_gap"])) for r in rows]
+
+    def chosen_day(self, chosen=None):
+        """HASONEVALUE ( 'Measures on'[Measures on] ): that day; else MAX ( [as_of] )."""
+        return chosen or max(r["as_of"] for r in self.rows)
+
+    def holding(self, view, chosen=None):
+        on = self.chosen_day(chosen)
+        return [r for r in view if r["period_from"] <= on and (r["period_until"] is None or r["period_until"] >= on)]
+
+    def lines_on(self, view, chosen=None):
+        """COUNTROWS of the rows whose period holds the day; BLANK (None) where none does."""
+        return len(self.holding(view, chosen)) or None
+
+    def below(self, view, chosen=None):
+        return len([r for r in self.holding(view, chosen) if r["rate_gap"] is not None and r["rate_gap"] < 0]) or None
+
+
 class PartnerRules:
     """The partner-measure measures as Python, on data/history/partner_measures_on_us.csv and tableau_rates.csv. A
     view is the mart's rows left by the filters in view (partner, product group, notice)."""
@@ -1054,6 +1086,8 @@ MEASURES = {
     "US goods matched directly (%)": BoundRules.direct,
     "US goods matched through the HS correlation (%)": BoundRules.correlated,
     "US goods still unmatched (%)": BoundRules.unmatched,
+    "Chosen day for the measures": LineRules.chosen_day, "Lines on chosen date": LineRules.lines_on,
+    "Lines enacted below the notified rate": LineRules.below,
 }
 
 
@@ -2128,3 +2162,46 @@ def test_the_matched_shares_follow_the_apps_sqlite_walk_within_a_hundredth(model
     want = 100 * sum(app[r["place"], "All Products"]["unmatched_usd"] for r in eu) / \
         sum(app[r["place"], "All Products"]["exports_usd"] for r in eu)
     assert bound_rules.unmatched(eu) == pytest.approx(want, abs=0.01) and round(want, 2) == 0.06
+
+
+# Notified against enacted (issue 186) ---------------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def line_rules():
+    return LineRules(read_csv(EXPORTS / "tableau_partner_measure_lines.csv"))
+
+
+def test_the_line_measures_count_the_periods_holding_the_chosen_day_in_dax(model):
+    measures = {name: m["expression"] for table in model.tables.values() for name, m in table.measures.items()}
+    lines = measures["Lines on chosen date"]
+    assert "tableau_partner_measure_lines[period_from] <= Day" in lines
+    assert "ISBLANK ( tableau_partner_measure_lines[period_until] ) || tableau_partner_measure_lines[period_until] >= Day" \
+        in lines
+    assert "tableau_partner_measure_lines[rate_gap] < 0" in measures["Lines enacted below the notified rate"]
+    assert "HASONEVALUE ( 'Measures on'[Measures on] )" in measures["Chosen day for the measures"]
+    assert model.tables["Measures on"].partitions["Measures on"]["kind"] == "calculated"
+
+
+@pytest.mark.parametrize("chosen", [datetime.date(2025, 4, 15), datetime.date(2025, 5, 1), datetime.date(2025, 7, 25),
+                                    datetime.date(2025, 9, 7), datetime.date(2026, 2, 7), None])
+def test_the_codes_by_status_on_a_day_match_the_country_page(line_rules, store, chosen):
+    """For each status, 'Lines on chosen date' with that status on the visual's rows equals the count the country page
+    shows for the day (tariffatlas/enacted.py), and so does 'Lines enacted below the notified rate'. With no day
+    chosen the measures read the day the acts were read, 19 December 2026."""
+    on = line_rules.chosen_day(chosen)
+    expected = store.enacted.summary(on)
+    for status in ("notified only", "enacted, pending", "in force"):
+        view = [r for r in line_rules.rows if r["status"] == status]
+        assert line_rules.lines_on(view, chosen) == (expected.get(status) or None), (on, status)
+    assert line_rules.below(line_rules.rows, chosen) == (store.enacted.below_notified(on) or None), on
+    if chosen is None:
+        assert on == datetime.date(2026, 12, 19)
+        assert line_rules.lines_on([r for r in line_rules.rows if r["status"] == "enacted, pending"]) == 6458
+
+
+def test_one_act_on_the_slicer_counts_its_own_codes(line_rules):
+    """On 1 May 2025 only 2025/778 is law: its 1,677 lines are 1,677 codes, each enacted and pending (suspended by
+    2025/786); none of 2025/1564, not yet adopted."""
+    chosen = datetime.date(2025, 5, 1)
+    assert line_rules.lines_on([r for r in line_rules.rows if r["act"] == "2025/778"], chosen) == 1677
+    assert line_rules.lines_on([r for r in line_rules.rows if r["act"] == "2025/1564"], chosen) is None

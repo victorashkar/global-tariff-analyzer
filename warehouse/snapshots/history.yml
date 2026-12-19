@@ -85,3 +85,33 @@ snapshots:
         data_tests: [unique, not_null]
       - name: valid_from
         data_tests: [not_null]
+
+  - name: partner_measure_lines_history
+    description: >
+      Each CN code a partner has notified or enacted against US goods, with its status ('notified only', 'enacted,
+      pending', 'in force'), the enacted rate, act, annexes and date, the reason a line is pending and the notices
+      listing it, as they stood on each refresh of the enacted acts. A new period starts when any of them changes.
+    relation: ref('int_partner_measure_status')
+    config:
+      unique_key: line_key
+      strategy: check
+      check_cols: [status, act, annexes, enacted_rate, applies_from, reason, notices, notified_rate]
+      updated_at: refreshed_on
+      hard_deletes: invalidate
+      meta: {dataset: partner_measures}
+      snapshot_meta_column_names: *names
+    data_tests:
+      - valid_periods:
+          arguments: {key: line_key}
+    columns:
+      - name: line_key
+        data_tests: [not_null]
+      - name: scd_id
+        data_tests: [unique, not_null]
+      - name: valid_from
+        data_tests: [not_null]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['notified only', 'enacted, pending', 'in force']

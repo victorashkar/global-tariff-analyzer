@@ -43,10 +43,13 @@ reading of the CSV files:
                      lines by how they are bound, the simple and trade-weighted bound averages, WITS's MFN averages
                      and both overhangs (the mart bound_rates_by_group of this build), with the products that make the
                      trade-weighted figures add over any set of rows
+    measure_lines    the tenth fact: each CN code a partner has notified to the WTO against US goods or enacted
+                     against them, period by period, 'notified only', 'enacted, pending' or 'in force', with the
+                     enacted rate, act and reason beside the notified rate (the model tableau_partner_measure_lines)
     wto_notices      one row per such notice, keyed on its symbol: the member, the date, the status with the
                      notice's sentence that states it, the rate and the form sentence (the measure as a dimension)
 
-All fourteen sit in the schema "Extract" of data/tableau/tariff_history.hyper. The workbook
+All fifteen sit in the schema "Extract" of data/tableau/tariff_history.hyper. The workbook
 data/tableau/tariff_history.twb reads them from the file beside it.
 
 The Hyper API is a free library (Apache 2.0) that runs Tableau's Hyper engine locally; it needs no Tableau
@@ -79,6 +82,7 @@ TABLES = {
     "wto_notices": ("tableau_wto_notices", ["symbol"]),
     "quota_fill": ("tableau_quota_fill", ["quota_heading", "month"]),
     "bound_groups": ("tableau_bound_groups", ["place_iso3", "product_group"]),
+    "measure_lines": ("tableau_partner_measure_lines", ["member", "code", "period_from"]),
 }
 
 # How each fact joins its dimensions: (fact table, fact column, dimension table, dimension column).

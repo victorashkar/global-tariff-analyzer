@@ -318,3 +318,21 @@ models:
           - accepted_values: {arguments: {values: ['direct', 'correlation', 'none']}}
       - name: line_usd
         data_tests: [not_null]
+  - name: int_enacted_periods
+    description: >
+      Each annex of the EU's measures acts against US goods, period by period: 'enacted, pending' (suspended by an
+      act, or before the date Article 2 gives the annex) or 'in force', from the day its act enters into force to the
+      day before it is repealed. The rule of tariffatlas/enacted.py (Enacted.line_status).
+    data_tests:
+      - unique_together: {arguments: {columns: [act, annex, period_from]}}
+    columns:
+      - name: status
+        data_tests:
+          - accepted_values: {arguments: {values: ['enacted, pending', 'in force']}}
+  - name: int_partner_measure_status
+    description: >
+      Each CN code of partner_measure_lines with its status on the day the enacted acts were last read: what the
+      snapshot partner_measure_lines_history keeps from refresh to refresh.
+    columns:
+      - name: line_key
+        data_tests: [unique, not_null]

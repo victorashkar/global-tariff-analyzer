@@ -21,11 +21,13 @@ ref table partner_measures_on_us
 ref table tableau_wto_notices
 ref table tableau_quota_fill
 ref table bound_rates_by_group
+ref table tableau_partner_measure_lines
 ref table 'Scenario duty'
 ref table 'Column 1 rate'
 ref table 'Condition share'
 ref table 'Claimed heading'
 ref table 'Compare from'
+ref table 'Measures on'
 
 ref expression DataSource
 ref expression DataFolder

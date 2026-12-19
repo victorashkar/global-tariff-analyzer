@@ -41,6 +41,50 @@ def line(htsno, general):
             "special": "Free (AU,KR)", "other": "20%"}
 
 
+# One line of a real EU act, 2025/1564 Annex V (soya beans, 1201 90 00, 25% from 1 December 2025), with the act's
+# own dates as read from it and none of the suspensions the EU adopted: what the snapshot would record had the EU
+# applied it, with the notice that notified it, G/L/1237/Suppl.2 (25%; its stored row), and its line in the
+# schedule (US and EU codes agree to 6 digits; the test wto_lines_are_real_hs_codes looks for it). Read on 20 November 2025 the line is pending;
+# read on 5 December 2025, in force.
+ENACTED_ACT = {"member": "the European Union", "act": "2025/1564", "celex": "32025R1564", "kind": "measures",
+               "title": "COMMISSION IMPLEMENTING REGULATION (EU) 2025/1564", "adopted": "2025-07-24",
+               "published": "2025-07-24", "in_force_from": "2025-07-25", "repealed_by": "", "repealed_from": "",
+               "repeal_quote": "", "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32025R1564"}
+ENACTED_ANNEX = {"act": "2025/1564", "annex": "V", "applies_from": "2025-12-01", "rates_named": "25", "lines": 1,
+                 "quote": "an additional ad valorem duty of a rate of 25% on imports of products listed in Annex V, "
+                          "as specified therein, from 1 December 2025"}
+ENACTED_LINE = {"member": "the European Union", "act": "2025/1564", "annex": "V", "code": "12019000", "taric": "",
+                "hs6": "120190", "printed": "25 %", "extra_rate": "25"}
+
+
+NOTICE = next(r for r in csv.DictReader((DATA / "wto" / "notices.csv").open(newline="", encoding="utf-8"))
+              if r["symbol"] == "G/L/1237/Suppl.2")
+NOTICE_LINE = {"symbol": "G/L/1237/Suppl.2", "member": "the European Union", "annex": "II", "code": "12019000",
+               "line": "1201 90 00", "hs6": "120190", "extra_rate": "25.0"}
+
+
+def write_enacted(folder):
+    from tariffatlas import enacted, wto_refresh
+    from tariffatlas.sources import eu_acts, wto
+    (folder / "wto").mkdir(parents=True, exist_ok=True)
+    for path, fields, row in ((folder / "wto" / "notices.csv", wto.NOTICE_FIELDS, NOTICE),
+                              (folder / "wto" / "notice_lines.csv", wto_refresh.LINE_FIELDS, NOTICE_LINE)):
+        with path.open("w", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fields)
+            writer.writeheader()
+            writer.writerow(row)
+    out = folder / "enacted"
+    out.mkdir(parents=True, exist_ok=True)
+    for name, fields, rows in ((enacted.ACTS, eu_acts.ACT_FIELDS, [ENACTED_ACT]),
+                               (enacted.ANNEXES, eu_acts.ANNEX_FIELDS, [ENACTED_ANNEX]),
+                               (enacted.LINES, eu_acts.LINE_FIELDS, [ENACTED_LINE]),
+                               (enacted.SUSPENSIONS, eu_acts.SUSPENSION_FIELDS, [])):
+        with (out / name).open("w", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(rows)
+
+
 def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     (folder / "hts").mkdir(parents=True)
     (folder / "wits").mkdir()
@@ -50,6 +94,7 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     manifest["wto_notifications"] = {"files": [], "retrieved": dates["comtrade"]}
     manifest["us_exports"] = {"files": [], "retrieved": dates["comtrade"]}
     manifest["eurostat_cn8"] = {"files": [], "retrieved": dates["comtrade"]}
+    manifest.setdefault("enacted", {"files": [], "retrieved": dates["comtrade"]})
     manifest["census_exports_sb8"] = {"files": [], "retrieved": dates["comtrade"]}
     manifest["bound_lines"] = {"files": [], "retrieved": dates["comtrade"]}
     manifest["hs_correlation"] = {"files": [], "retrieved": dates["comtrade"]}
@@ -76,6 +121,8 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
     (folder / "census" / "usmca_monthly" / "2025-04.csv").write_text("year,month,partner,hs6,program,rate_provision,kind,value_usd,dutiable_usd,duty_usd\n")
     (folder / "census" / "imports_hts10_ch44_87_94.csv").write_text("partner,year,hts10,value_usd\n")
     (folder / "census" / "imports_hs6_ch44_87_94.csv").write_text("partner,year,hs6,value_usd\n")
+    if "enacted" in dates:
+        write_enacted(folder)
     reconciliation_inputs.write_empty(folder)
     (folder / "hts" / "note52_lists.csv").write_text("subdivision,heading,lifts,hts_prefix,entry,condition_text\n")
     (folder / "wits" / "tariffs.csv").write_text(
@@ -90,9 +137,9 @@ def write_refresh(folder, dates, headings, lines, bound_all=11.38):
 
 
 FIRST = {"hts": "2026-01-05", "fedreg": "2026-01-05", "chapters": "2026-01-05", "wits": "2026-01-05",
-         "wits_bound": "2026-01-05", "lists": "2026-01-05", "comtrade": "2026-01-05"}
+         "wits_bound": "2026-01-05", "lists": "2026-01-05", "comtrade": "2026-01-05", "enacted": "2025-11-20"}
 SECOND = {"hts": "2026-02-10", "fedreg": "2026-01-20", "chapters": "2026-02-10", "wits": "2026-01-05",
-          "wits_bound": "2026-02-10", "lists": "2026-01-05", "comtrade": "2026-01-05"}
+          "wits_bound": "2026-02-10", "lists": "2026-01-05", "comtrade": "2026-01-05", "enacted": "2025-12-05"}
 
 
 @pytest.fixture(scope="module")
@@ -102,11 +149,12 @@ def built(tmp_path_factory):
     first = write_refresh(root / "first", FIRST,
                           [heading("9903.01.10", 25, ["CHN"]), heading("9903.05.20", 10, ["VNM"]),
                            heading("9903.05.21", 12.5, ["THA"])],
-                          [line("0101.30.00", "6.8%"), line("0201.10.05", "4%")])
+                          [line("0101.30.00", "6.8%"), line("0201.10.05", "4%"), line("1201.90.00", "Free")])
     second = write_refresh(root / "second", SECOND,
                            [heading("9903.01.10", 25, ["CHN"]), heading("9903.05.20", 15, ["VNM"]),
                             heading("9903.05.22", 10, ["IDN"])],
-                           [line("0101.30.00", "7%"), line("0201.10.05", "4%")], bound_all=11.5)
+                           [line("0101.30.00", "7%"), line("0201.10.05", "4%"), line("1201.90.00", "Free")],
+                           bound_all=11.5)
     warehouse.record(first, history)
     changes = warehouse.record(second, history, start_date="2026-01-05", end_date="2026-02-10")
     return {"first": first, "second": second, "history": history, "changes": changes}
@@ -148,6 +196,20 @@ def test_the_history_files_hold_each_period_with_its_dates(built):
     assert rows == [("VNM/WLD/All Products", "2026-01-05", "2026-02-10", "9.6", "34.5", "2022", "11.38", "93.82"),
                     ("VNM/WLD/All Products", "2026-02-10", "", "9.6", "34.5", "2022", "11.5", "93.82"),
                     ("VNM/WLD/Manufactured products", "2026-01-05", "", "", "", "2022", "10.78", "98.68")]
+
+
+def test_the_snapshot_shows_a_line_going_from_pending_to_in_force(built):
+    """Issue 186: 2025/1564's soya beans (Annex V, 25% from 1 December 2025), read on 20 November 2025 and again on
+    5 December 2025 with no suspension: the snapshot partner_measure_lines_history keeps the line pending, with the
+    date it applies from as the reason, until the second refresh, and in force from it."""
+    with (built["history"] / "partner_measure_lines.csv").open() as handle:
+        rows = [(r["code"], r["valid_from"], r["valid_to"], r["status"], r["act"], r["annexes"], r["enacted_rate"],
+                 r["applies_from"], r["reason"], r["notices"], r["notified_rate"]) for r in csv.DictReader(handle)]
+    assert rows == [
+        ("12019000", "2025-11-20", "2025-12-05", "enacted, pending", "2025/1564", "V", "25.0", "2025-12-01",
+         "applies from 2025-12-01", "G/L/1237/Suppl.2", "25.0"),
+        ("12019000", "2025-12-05", "", "in force", "2025/1564", "V", "25.0", "2025-12-01", "", "G/L/1237/Suppl.2",
+         "25.0")]
 
 
 def test_the_app_reader_gives_the_same_list_as_the_dbt_model(built):

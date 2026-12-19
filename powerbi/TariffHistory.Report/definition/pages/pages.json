@@ -5,7 +5,8 @@
     "coverage",
     "what_changed",
     "usmca_claims",
-    "bound_rates"
+    "bound_rates",
+    "notified_enacted"
   ],
   "activePageName": "overhang_map"
 }
