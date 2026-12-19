@@ -268,3 +268,17 @@ models:
         data_tests:
           - not_null
           - relationships: {arguments: {to: ref('tableau_product_groups'), field: product_group}}
+  - name: tableau_partner_measure_lines
+    description: >
+      partner_measure_lines with the day the enacted acts were read (as_of): each CN code notified or enacted against
+      US goods, period by period, as 'notified only', 'enacted, pending' or 'in force'. The notified-versus-enacted
+      sheet of the Tableau workbook and the page of the Power BI report read it.
+    data_tests:
+      - unique_together: {arguments: {columns: [member, code, period_from]}}
+    columns:
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['notified only', 'enacted, pending', 'in force']}}
+      - name: as_of
+        data_tests: [not_null]

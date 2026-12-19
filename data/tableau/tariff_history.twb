@@ -704,6 +704,54 @@
         <calculation class='tableau' formula='IF SUM([bound_rated_usd]) / SUM([weighted_usd]) &gt;= SUM([mfn_rated_kusd]) / SUM([mfn_weight_kusd]) AND SUM([non_ad_valorem_usd]) &lt;= 0.1 * SUM([matched_usd]) THEN SUM([bound_rated_usd]) / SUM([weighted_usd]) - SUM([mfn_rated_kusd]) / SUM([mfn_weight_kusd]) END' />
       </column>
     </datasource>
+    <datasource caption='Notified against enacted, code by code' inline='true' name='federated.measure_lines' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='tariff_history.hyper' name='hyper.tariff_history'>
+            <connection authentication='auth-none' author-locale='en_US' class='hyper' dbname='tariff_history.hyper' default-settings='hyper' schema='Extract' sslmode='' username='tableau_internal_user' />
+          </named-connection>
+        </named-connections>
+        <relation connection='hyper.tariff_history' name='measure_lines' table='[Extract].[measure_lines]' type='table' />
+        <cols>
+          <map key='[member]' value='[measure_lines].[member]' />
+          <map key='[code]' value='[measure_lines].[code]' />
+          <map key='[hs6]' value='[measure_lines].[hs6]' />
+          <map key='[period_from]' value='[measure_lines].[period_from]' />
+          <map key='[period_until]' value='[measure_lines].[period_until]' />
+          <map key='[status]' value='[measure_lines].[status]' />
+          <map key='[act]' value='[measure_lines].[act]' />
+          <map key='[annexes]' value='[measure_lines].[annexes]' />
+          <map key='[enacted_rate]' value='[measure_lines].[enacted_rate]' />
+          <map key='[applies_from]' value='[measure_lines].[applies_from]' />
+          <map key='[reason]' value='[measure_lines].[reason]' />
+          <map key='[notices]' value='[measure_lines].[notices]' />
+          <map key='[notified_rate]' value='[measure_lines].[notified_rate]' />
+          <map key='[rate_gap]' value='[measure_lines].[rate_gap]' />
+          <map key='[as_of]' value='[measure_lines].[as_of]' />
+        </cols>
+      </connection>
+      <column caption='Partner' datatype='string' name='[member]' role='dimension' type='nominal' />
+      <column caption='CN code' datatype='string' name='[code]' role='dimension' type='nominal' />
+      <column caption='HS code (6 digits)' datatype='string' name='[hs6]' role='dimension' type='nominal' />
+      <column caption='Period from' datatype='date' name='[period_from]' role='dimension' type='ordinal' />
+      <column caption='Period until' datatype='date' name='[period_until]' role='dimension' type='ordinal' />
+      <column caption='Status' datatype='string' name='[status]' role='dimension' type='nominal' />
+      <column caption='Implementing Regulation' datatype='string' name='[act]' role='dimension' type='nominal' />
+      <column caption='Annexes' datatype='string' name='[annexes]' role='dimension' type='nominal' />
+      <column caption='Enacted rate (%)' datatype='real' name='[enacted_rate]' role='measure' type='quantitative' />
+      <column caption='Applies from' datatype='date' name='[applies_from]' role='dimension' type='ordinal' />
+      <column caption='Why pending' datatype='string' name='[reason]' role='dimension' type='nominal' />
+      <column caption='WTO notices' datatype='string' name='[notices]' role='dimension' type='nominal' />
+      <column caption='Notified rate (%)' datatype='real' name='[notified_rate]' role='measure' type='quantitative' />
+      <column caption='Enacted less notified (points)' datatype='real' name='[rate_gap]' role='measure' type='quantitative' />
+      <column caption='Acts read on' datatype='date' name='[as_of]' role='dimension' type='ordinal' />
+      <column caption='Days in the period' datatype='integer' name='[Calculation_days]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='DATEDIFF(&apos;day&apos;, [period_from], IFNULL([period_until], [as_of])) + 1' />
+      </column>
+      <column caption='CN codes' datatype='integer' name='[Calculation_codes]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='COUNTD([code])' />
+      </column>
+    </datasource>
   </datasources>
   <worksheets>
     <worksheet name='Overhang by country and group'>
@@ -1251,6 +1299,57 @@
         <cols>[federated.bound_groups].[none:product_group:nk]</cols>
       </table>
     </worksheet>
+    <worksheet name='Notified against enacted over time'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run>Each CN code a partner notified to the WTO or enacted against US goods, period by period: notified only, enacted and pending (suspended, or before its annex applies) or in force. Read down from any date to see every code&apos;s status that day; open periods run to the day the acts were read</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Notified against enacted, code by code' name='federated.measure_lines' />
+          </datasources>
+          <datasource-dependencies datasource='federated.measure_lines'>
+            <column caption='Status' datatype='string' name='[status]' role='dimension' type='nominal' />
+            <column caption='Implementing Regulation' datatype='string' name='[act]' role='dimension' type='nominal' />
+            <column caption='Why pending' datatype='string' name='[reason]' role='dimension' type='nominal' />
+            <column caption='Period from' datatype='date' name='[period_from]' role='dimension' type='ordinal' />
+            <column caption='Days in the period' datatype='integer' name='[Calculation_days]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='DATEDIFF(&apos;day&apos;, [period_from], IFNULL([period_until], [as_of])) + 1' />
+            </column>
+            <column caption='CN codes' datatype='integer' name='[Calculation_codes]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='COUNTD([code])' />
+            </column>
+            <column-instance column='[status]' derivation='None' name='[none:status:nk]' pivot='key' type='nominal' />
+            <column-instance column='[act]' derivation='None' name='[none:act:nk]' pivot='key' type='nominal' />
+            <column-instance column='[reason]' derivation='None' name='[none:reason:nk]' pivot='key' type='nominal' />
+            <column-instance column='[period_from]' derivation='None' name='[none:period_from:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_days]' derivation='Max' name='[max:Calculation_days:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_codes]' derivation='User' name='[usr:Calculation_codes:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='GanttBar' />
+            <encodings>
+              <color column='[federated.measure_lines].[none:status:nk]' />
+              <size column='[federated.measure_lines].[max:Calculation_days:qk]' />
+              <text column='[federated.measure_lines].[usr:Calculation_codes:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.measure_lines].[none:act:nk] / [federated.measure_lines].[none:reason:nk])</rows>
+        <cols>[federated.measure_lines].[none:period_from:qk]</cols>
+      </table>
+    </worksheet>
   </worksheets>
   <windows source-height='30'>
     <window class='worksheet' maximized='true' name='Overhang by country and group'>
@@ -1485,6 +1584,28 @@
       </cards>
     </window>
     <window class='worksheet' name='Room under the bindings, trade-weighted on US goods'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+    </window>
+    <window class='worksheet' name='Notified against enacted over time'>
       <cards>
         <edge name='left'>
           <strip size='160'>
