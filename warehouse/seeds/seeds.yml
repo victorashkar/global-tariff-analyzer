@@ -434,3 +434,17 @@ seeds:
               arguments:
                 values: ['agreement', 'supersedes', 'agreed', 'proclaimed', 'proclaimed_date', 'rule_text',
                          'effective_when', 'effective_date', 'schedule_today']
+  - name: enacted_lines_new
+    description: >
+      The lines the EU's implementing regulations enact against US goods that no stored WTO notice of the EU lists,
+      one row per act, annex and CN code, with the reason (tariffatlas/sources/eu_acts.py NEW_REASONS): the 2018 and
+      2020 rebalancing lists, notified in 2018 and 2020 before the notices stored here, and four lines of live horses
+      that 2025/1564 adds to G/L/1574's list. Written by scripts/refresh.py enacted (enacted.new_lines); the test
+      enacted_lines_match_notices_or_listed_new holds it to the stored files both ways.
+    config:
+      column_types: {act: varchar, annex: varchar, code: varchar, reason: varchar}
+    data_tests:
+      - unique_together: {arguments: {columns: [act, annex, code]}}
+    columns:
+      - name: reason
+        data_tests: [not_null]

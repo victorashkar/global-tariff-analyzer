@@ -71,6 +71,10 @@
                                            Safeguards), each read whole from its PDF on docs.wto.org with its status
                                            and product list, and US exports by 6-digit code (Comtrade, 2025) to every
                                            place a notice with a product list taxes (slow: about 13 calls a place)
+    python scripts/refresh.py enacted      the EU's implementing regulations enacting and suspending its measures
+                                           against US goods (2025/778, 2025/1564 and the five suspensions), each
+                                           read whole as XHTML from the Publications Office: every annex line with
+                                           its duty, the date each annex applies from, and each suspension's period
     python scripts/refresh.py eurostat_cn8 each EU member's imports from the US in 2025 by 8-digit CN line
                                            (Eurostat's Comext, one call a member, no key), so that the EU's lists
                                            are matched line by line instead of by 6-digit code
@@ -125,11 +129,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tariffatlas import bound_refresh, countries, market_refresh, trade_refresh, wto_refresh  # noqa: E402
+from tariffatlas import bound_refresh, countries, enacted, market_refresh, trade_refresh, wto_refresh  # noqa: E402
 from tariffatlas.customs import rates                                   # noqa: E402
-from tariffatlas.paths import CACHE, DATA, ROOT                          # noqa: E402
+from tariffatlas.paths import CACHE, DATA, ROOT                                            # noqa: E402
 from tariffatlas.tariff_book import company_key                           # noqa: E402
-from tariffatlas.sources import (adcvd, census, census_exports, comtrade, cts, deposit_rates, fedreg, fta_amendments, fta_rules, french, hts, hts_changes,  # noqa: E402
+from tariffatlas.sources import (adcvd, census, census_exports, comtrade, cts, deposit_rates, eu_acts, fedreg, fta_amendments, fta_rules, french, hts, hts_changes,  # noqa: E402
                                  eurostat, hs_correlation, http, imf, list_notes, notes, usmca, wits, worldbank, wto)
 from tariffatlas.store import US                                         # noqa: E402
 
@@ -1238,6 +1242,24 @@ def refresh_wto_notifications():
         len(records), len(against), len(rows)))
 
 
+def refresh_enacted():
+    """The EU's implementing regulations of measures against US goods and their suspensions (enacted.refresh), then
+    the history, whose mart partner_measure_lines sets their lines beside the notified ones."""
+    summary = enacted.refresh(DATA)
+    summary["new_lines"] = enacted.write_new_lines(DATA, ROOT / "warehouse" / "seeds" / "enacted_lines_new.csv")
+    record("enacted",
+           source="EUR-Lex: Commission Implementing Regulations (EU) 2025/778 and 2025/1564 on commercial rebalancing "
+                  "measures concerning products originating in the United States, and the implementing regulations "
+                  "suspending them, read whole as XHTML from the Publications Office's Cellar",
+           url=eu_acts.CELLAR % "32025R1564", files=["data/enacted/" + f for f in (
+               enacted.ACTS, enacted.ANNEXES, enacted.LINES, enacted.SUSPENSIONS, enacted.TEXTS)],
+           names=[spec["act"] for spec in eu_acts.ACTS], licence="EUR-Lex, reuse authorised with the source "
+                                                               "acknowledged (Commission Decision 2011/833/EU)",
+           **summary)
+    print("  enacted: %(acts)d acts, %(records)d lines, %(suspensions)d suspensions, %(new_lines)d lines on no "
+          "stored notice" % summary)
+
+
 def refresh_eurostat_cn8():
     """Each EU member's imports from the US by 8-digit CN line in the year US exports are scored on
     (wto_refresh.cn_lines), then the history, whose mart partner_measures_on_us splits each listed code by them."""
@@ -1354,7 +1376,7 @@ def refresh_bound_lines():
 # scenario_list_coverage and usmca_claimed_share are built from them and kept with their date.
 SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes", "census", "census_hts10",
                "census_monthly_hts10", "census_hts10_all", "census_quota", "census_quota_monthly", "census_quota_year", "wto_notifications", "eurostat_cn8",
-               "census_exports_sb8",
+               "census_exports_sb8", "enacted",
                "bound_lines", "hs_correlation"}
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
@@ -1366,7 +1388,8 @@ STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_
          "census_charges": refresh_census_charges, "trade_notes": refresh_trade_notes, "adcvd": refresh_adcvd,
          "rates": refresh_deposit_rates, "usmca": refresh_usmca, "usmca_texts": refresh_usmca_texts,
          "usmca_appendix": refresh_usmca_appendix, "fta_origin": refresh_fta_origin, "fta_amendments": refresh_fta_amendments, "hts_changes": refresh_hts_changes,
-         "wto_notifications": refresh_wto_notifications, "eurostat_cn8": refresh_eurostat_cn8,
+         "wto_notifications": refresh_wto_notifications, "enacted": refresh_enacted,
+         "eurostat_cn8": refresh_eurostat_cn8,
          "census_exports_sb8": refresh_census_exports_sb8,
          "bound_lines": refresh_bound_lines, "hs_correlation": refresh_hs_correlation,
          "fedreg": refresh_fedreg, "fedreg_texts": refresh_fedreg_texts, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
