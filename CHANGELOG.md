@@ -4,6 +4,10 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ## [Unreleased]
 
+### Added
+
+- Fix the failing CI on main ([#182]).
+
 - The UK's car quota (9903.94.31, note 33(i)) is now filled with 2026's own Census months, the year its 100,000 and
   25,000 limits are in force, instead of 2025's: January to October 2026 are counted (79,181 cars), and only November
   and December still take 2025's months, marked as stand-ins. No quarter of 2026 has passed its room (Q1 88.46% of
