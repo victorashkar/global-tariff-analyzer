@@ -283,7 +283,7 @@ take theirs from the same tokens, so a figure reads the same way on both backgro
 | What the IMF says about its US series (valuation, overlap, derivation) and Census's definitions of customs value, CIF, general imports, imports for consumption, country of origin, annual revisions and low-value estimates | IMF IMTS data message and codelists; Census Guide to Foreign Trade Statistics | `data/imf/notes.json` |
 | From each partner's IMF figure to its Comtrade codes in seven bridges (dbt mart `comtrade_imf_reconciliation`) | computed | `data/comtrade/comtrade_imf_reconciliation.csv` |
 | Antidumping and countervailing orders in force and the HTS numbers of their scopes | ITA AD/CVD case list and ITA notices in the Federal Register | `data/adcvd` |
-| Cash deposit rates of each producer and exporter under those orders (6,991 rows, 887 orders; read from rate tables, from sentences that state a rate, and from the final determination an order points to), and the 3,803 companies the lists of 90 notices name as not examined one by one | ITA's review results, order notices and final determinations in the Federal Register | `data/adcvd/rate_notices.jsonl`, `data/adcvd/rate_gaps.csv` (the 20 orders not read, each with its reason) |
+| Cash deposit rates of each producer and exporter under those orders (6,993 rows, 889 orders; read from rate tables, including tables placed by the order of the notice's head, from sentences that state a rate, and from the final determination an order points to), and the 3,803 companies the lists of 90 notices name as not examined one by one | ITA's review results, order notices and final determinations in the Federal Register | `data/adcvd/rate_notices.jsonl`, `data/adcvd/rate_gaps.csv` (the 18 orders not read, each with its reason) |
 | US tariff actions and proposals since January 2025 | Federal Register API | `data/federal_register` |
 | GDP, goods exports | World Bank indicators | `data/worldbank` |
 | US imports by partner, 2022 to 2025 | IMF International Trade in Goods (IMTS) | `data/imf` |
@@ -1365,7 +1365,8 @@ kept inputs, which file it is, *Changed since kept*, *What changed*, and *Export
 for the deposits, a Text column so that a view can filter the kept versions by company), *Drawback rule* (the
 drawback rule of each chapter 99 heading and the paragraphs of the conditions its proclamation sets, a Note column)
 and *Deposit rate* (a Note column, one line per order: the stored rate each deposit was worked out on, "Antidumping
-A-588-815: company rate 24.27% for Onoda", or the all-others or country-wide rate when the company had none).
+A-588-815: company rate 24.27% for Onoda", or the all-others or country-wide rate when the company had none, or
+"no stored rate for ..." when no stored notice gave the order a rate).
 A kept link that carries a share exported publishes the workbook and the brief with that drawback claim.
 `scripts/sharepoint_library.py publish-origin "<origin page link>" --entry-date YYYY-MM-DD` puts an origin check's
 workbook and brief in the same library (*Document* "Origin workbook" or "Origin brief"), and for goods put up in a set
@@ -1377,7 +1378,10 @@ it (the same check as the shipment page's) or when the drawback rule or conditio
 longer the ones in its *Drawback rule* column, writing the two columns only where they differ. It also rewrites a
 line of *Deposit rate* where the deposit was worked out on the all-others rate and the order now gives the company a
 different rate of its own ("worked out on the all-others rate 70.23% for Onoda; the order now gives Onoda its own
-rate, 24.27%, in notice 95-20929 ..."), and marks the version *Changed*; it writes the column only where the file
+rate, 24.27%, in notice 95-20929 ..."), or where it was worked out with no stored rate and the order now has one
+("Countervailing C-560-831: worked out with no stored rate for PT Musim Mas ...; the order now gives PT Musim Mas
+its own rate, 64.73%, in notice 2017-28480 ..."; a version published before such a line was written is found by the
+missing line, since the column writes one for every stored rate it used), and marks the version *Changed*; it writes the column only where the file
 does not already say so, and leaves files published before the column alone; it skips origin checks, which owe no
 duty. `sharepoint/provisioning.xml`
 is a PnP provisioning template of the library, its fifteen columns and two views (all versions; changed only), and
@@ -1394,7 +1398,9 @@ request's URL, method, headers and body: the upload session of a 5,000,000-byte 
 [worked example](docs/WORKED_EXAMPLE_SHIPMENT.md) with code 7326.90.86 (total 8,624.18), the *Exporter and producer*
 of a lumber version (Absolute Lumber Products Ltd., once for both orders), the *Deposit rate* of a cement version
 (written on publish; on review, written on the two files of a version worked out on Onoda's all-others rate and on
-no file that already says so or predates the column), the *Drawback rule* of a drone version
+no file that already says so or predates the column), versions of biodiesel from Indonesia and polyester staple
+fiber from China kept with no countervailing rate (flagged with the rate now read, a cement version beside them left
+alone), the *Drawback rule* of a drone version
 kept with 60% used to make exports and its workbook's refund of 2,786.58, a version flagged because its *Drawback rule*
 predates the conditions of 2026-16979, the *Set origin* and *Set goods* of the CAFTA-DR set traced in
 `tests/test_traced_sets.py` (every good traced, the gloves non-originating, 14.00%), the *Changed* flag of a
@@ -1976,7 +1982,7 @@ images in `docs/screenshots`, each in the light and the dark theme (pass `--chro
 - The shipment pages do not classify goods. You give the HTS code (or type the ordinary rate), choose the product lists and
   say who exported and made goods under an order. Orders are found only by the HTS numbers their scope names, which
   guide but do not decide; open cases whose scope could not be read (listed on the worksheet for the origin) are not
-  found. Deposit rates are read for 887 of the 907 orders found (the 20 left are in `data/adcvd/rate_gaps.csv` with
+  found. Deposit rates are read for 889 of the 907 orders found (the 18 left are in `data/adcvd/rate_gaps.csv` with
   the reason); the companies a review did not examine one by one are offered by name from 90 notices, and 6 notices
   that set a rate for them but name none are not (the worksheet warns when such a later rate may apply); rates per
   kilogram are shown, not counted. APHIS's and CBP's fees on air and cruise passengers are listed on the
@@ -2141,9 +2147,8 @@ Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
    can be quoted from its annex and not only from the US notes of chapter 99.
 2. Store the 2025 duties by product and month and run the every-origin model on them, so it can be judged fairly
    against the recorded 2024 to 2025 imports instead of today's duties.
-3. Read the 18 orders whose deposit rates are still not read and could be (2 more are suspended by an agreement):
-   15 need notices older than the Federal Register's online text, 2 need their rows tied to the country by case
-   number, 1 a final determination the case search misses.
+3. Read the 16 orders whose deposit rates are still not read and could be (2 more are suspended by an agreement):
+   15 need notices older than the Federal Register's online text, 1 a final determination the case search misses.
 4. Teach the rate parser the 65 headings it reads as `unread`.
 5. Flag the coverage report on a like-for-like basis (Comtrade's codes at FOB against the IMF's customs value),
    since freight decides most of today's flags.

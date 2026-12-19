@@ -821,19 +821,19 @@
  "deposit_rates": {
   "appendix_companies": 3803,
   "appendix_names": 4133,
-  "cases": 887,
+  "cases": 889,
   "failures": 0,
   "files": [
    "data/adcvd/rate_notices.jsonl",
    "data/adcvd/rate_gaps.csv"
   ],
-  "gaps": 20,
+  "gaps": 18,
   "licence": "US government work",
   "notices": 1491,
   "orders": 907,
   "page": "https://access.trade.gov/adcvd",
   "pointed_to": 10,
-  "records": 6991,
+  "records": 6993,
   "retrieved": "2026-12-14",
   "source": "Final results of administrative reviews and order notices of ITA in the Federal Register",
   "text_rates": 18,
