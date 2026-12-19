@@ -13,7 +13,8 @@
     wto_notifications -----------------------------------------------------------------> history
     eurostat_cn8 ----------------------------------------------------------------------> history
     wto_notifications, eurostat_cn8 --> census_exports_sb8 ---------------------------------> history
-    bound_lines -----------------------------------------------------------------------> history
+    bound_lines.read_schedule [one mapped task per Schedule] --> bound_lines.merge_schedules
+        --> bound_lines.us_exports --> bound_lines.bound_rates ---------------------------> history
 
 Why one task per partner: the Comtrade preview has no key and throttles hard (HTTP 429, then 403 for some
 minutes). As one loop, the first long refusal would stop every partner after it. As separate tasks, a refused
@@ -123,13 +124,20 @@ to Census's 6-digit totals to the dollar, a Schedule B line of a seeded code mis
 above the 6-digit match fail here, before `history` records them. It steps aside for a TRADE_DATA_DIR copy like
 census_hts10.
 
-`bound_lines` reads the final bound duty of every tariff line of eight WTO Schedules from the WTO's Consolidated
-Tariff Schedules (scripts/refresh.py bound_lines; ttd.wto.org's pages, 25 rows a call, kept in .cache/cts so a retry
-asks only for the pages missing), asks Comtrade for US exports by code to the places not stored yet (so it is in the
-comtrade pool, with the fetch tasks' retries), runs the PySpark job bound_rates on them, and builds the mart
-bound_rates_by_group with everything upstream and its tests in a scratch database (+bound_rates_by_group), so a mart
-that disagrees with the Spark job, or groups that do not add up, fail here, before `history` records them. It steps
-aside for a TRADE_DATA_DIR copy like census_hts10.
+The task group `bound_lines` reads the final bound duty of every tariff line of the WTO Schedules of
+bound_refresh.SCHEDULES from the WTO's Consolidated Tariff Schedules (ttd.wto.org's pages, 25 rows a call, about an
+hour of paced calls a Schedule, kept in .cache/cts so a retry asks only for the pages missing). `read_schedule` is
+one mapped task per Schedule (map index named by the member), in the pool `cts` (CTS_POOL, one slot: one caller of
+ttd.wto.org at a time), with two retries ten minutes apart; it writes the Schedule's lines and HS edition to
+.cache/bound_schedules, never to data/. A Schedule the CTS has no lines of (the UK's, so far) fails at once without
+retries. `merge_schedules` runs whatever became of them (trigger rule all_done) and writes data/wto/bound_lines.csv,
+bound_editions.csv and bound_places.csv again, each Schedule from this run's staging where it was read and from the
+stored files where it was not: one failed Schedule neither stops the others nor overwrites what is stored of it.
+`us_exports` asks Comtrade for US exports by code to the places not stored yet (in the comtrade pool, with the
+fetch tasks' retries), and `bound_rates` runs the PySpark job bound_rates and builds the mart bound_rates_by_group
+with everything upstream and its tests in a scratch database (+bound_rates_by_group), so a mart that disagrees with
+the Spark job, or groups that do not add up, fail there, before `history` records them. The group steps aside for a
+TRADE_DATA_DIR copy like census_hts10.
 
 `chapter_99` asks Comtrade for each partner that came in for its chapter 99 total, one call a partner, largest
 first, in the same pool and answer cache as the fetch tasks and with their retries: a refusal fails the try (the
@@ -177,13 +185,17 @@ from airflow.exceptions import AirflowFailException, AirflowSkipException    # n
 from airflow.providers.standard.operators.python import PythonOperator      # noqa: E402
 from airflow.sdk import DAG                                                  # noqa: E402
 
-from tariffatlas import trade_refresh                                        # noqa: E402
+from airflow.sdk import TaskGroup                                            # noqa: E402
+
+from tariffatlas import bound_refresh, trade_refresh                         # noqa: E402
 
 DATA = Path(os.environ.get("TRADE_DATA_DIR") or ROOT / "data")
 SETTINGS = trade_refresh.settings(os.environ, ROOT)
 CACHE = SETTINGS["cache"]
 # The Airflow pool of the fetch tasks: one slot, one caller of the Comtrade address at a time.
 POOL = "comtrade"
+# The pool of the CTS reads: one slot, one caller of ttd.wto.org at a time, apart from the Comtrade calls.
+CTS_POOL = "cts"
 # Every partner is asked for and merged; TRADE_PARTNERS and TRADE_TOP_N only limit which ones are fetched in this
 # run, so the stored CSVs of the others are kept and the ones never fetched are listed as gaps.
 PARTNERS = trade_refresh.partners(DATA)
@@ -359,15 +371,42 @@ def census_exports_sb8():
     return {"built": warehouse.build_models("+partner_measures_on_us stg_census_exports_hs6")}
 
 
-def bound_lines():
-    """The bound duty of every tariff line of the WTO Schedules read, US exports by code to the places they bind, and
-    the PySpark job bound_rates, then a dbt build of the mart bound_rates_by_group and every model and test upstream
-    of it."""
+def _bound_here():
     if DATA.resolve() != (ROOT / "data").resolve():
         raise AirflowSkipException("the bound lines are written to %s, not TRADE_DATA_DIR" % (ROOT / "data"))
+
+
+def read_schedule(member):
+    """One Schedule's lines and HS edition from the CTS, staged. A Schedule the CTS has no lines of fails without
+    retries (asking again will not change it); a page that cannot be read fails the try, and Airflow retries it."""
+    _bound_here()
+    import refresh
+    try:
+        return refresh.bound_schedule(member)
+    except bound_refresh.Unconsolidated as exc:
+        raise AirflowFailException(str(exc))
+
+
+def merge_schedules():
+    """The stored files written again: this run's Schedules where read, the stored rows of the others."""
+    _bound_here()
+    import refresh
+    return refresh.bound_merge()
+
+
+def bound_exports():
+    _bound_here()
+    import refresh
+    return len(refresh.bound_exports())
+
+
+def bound_rates():
+    """The PySpark job bound_rates, then a dbt build of the mart bound_rates_by_group and every model and test
+    upstream of it."""
+    _bound_here()
     import refresh
     import warehouse
-    refresh.refresh_bound_lines()
+    refresh.bound_rates()
     return {"built": warehouse.build_models("+bound_rates_by_group")}
 
 
@@ -486,18 +525,34 @@ with DAG(
     sb_lines = PythonOperator(task_id="census_exports_sb8", python_callable=census_exports_sb8, retries=2,
                               retry_delay=datetime.timedelta(minutes=5), priority_weight=0, weight_rule="absolute",
                               trigger_rule="all_done")
-    # The CTS pages come from ttd.wto.org, the exports from the Comtrade preview: in the pool, with the same retries.
-    bound = PythonOperator(
-        task_id="bound_lines",
-        python_callable=bound_lines,
-        retries=SETTINGS["retries"],
-        retry_delay=datetime.timedelta(seconds=SETTINGS["retry_delay"]),
-        retry_exponential_backoff=True,
-        max_retry_delay=datetime.timedelta(seconds=SETTINGS["max_retry_delay"]),
-        pool=POOL,
-        priority_weight=0,
-        weight_rule="absolute",
-    )
+    # The CTS pages come from ttd.wto.org: one mapped task per Schedule in their own one-slot pool, then the merge
+    # whatever became of them, then the exports from the Comtrade preview (in its pool, with the same retries).
+    with TaskGroup(group_id="bound_lines") as bound:
+        read = PythonOperator.partial(
+            task_id="read_schedule",
+            python_callable=read_schedule,
+            pool=CTS_POOL,
+            retries=2,
+            retry_delay=datetime.timedelta(minutes=10),
+            map_index_template="{{ task.op_kwargs['member'] }}",
+            priority_weight=0,
+            weight_rule="absolute",
+        ).expand(op_kwargs=[{"member": member} for member in bound_refresh.SCHEDULES])
+        merged_schedules = PythonOperator(task_id="merge_schedules", python_callable=merge_schedules,
+                                          trigger_rule="all_done")
+        exported = PythonOperator(
+            task_id="us_exports",
+            python_callable=bound_exports,
+            retries=SETTINGS["retries"],
+            retry_delay=datetime.timedelta(seconds=SETTINGS["retry_delay"]),
+            retry_exponential_backoff=True,
+            max_retry_delay=datetime.timedelta(seconds=SETTINGS["max_retry_delay"]),
+            pool=POOL,
+            priority_weight=0,
+            weight_rule="absolute",
+        )
+        averaged = PythonOperator(task_id="bound_rates", python_callable=bound_rates)
+        read >> merged_schedules >> exported >> averaged
     spark = PythonOperator(task_id="shares", python_callable=shares)
     # One call a partner to the same address, so in the same pool, with the fetch tasks' retries and waits.
     unspecified = PythonOperator(

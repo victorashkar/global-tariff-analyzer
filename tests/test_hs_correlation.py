@@ -138,17 +138,28 @@ def test_the_stored_editions_of_the_eight_schedules(tmp_path):
         "EUN": "HS2002", "JPN": "HS2002", "CHN": "HS2002", "IND": "HS2007", "MEX": "HS2007", "BRA": "HS2007",
         "CAN": "HS2012", "KOR": "HS2012"}
     assert all(r["quote"] == "Harmonized System version HS %s" % r["hs_edition"][2:] for r in stored.values())
-    # The refresh step writes the same file from the pages it fetches (here, the stored head for each).
+    # The refresh step writes the same file from the pages it fetches (here, the stored head for each): the read
+    # stages the edition beside the lines, and the merge writes it.
     head = HEAD.read_text(encoding="utf-8")
 
     def fetch(member, code, pause):
         found, quote = cts.edition(head)
         return {"schedule": code, "hs_edition": found, "quote": quote, "url": cts.PAGE % (member, cts.PARTS[1])}
+
+    def lines(member, code, part, **kwargs):
+        return [{"schedule": code, "part": part, "line": "27101100", "hs6": "271011", "description": "x",
+                 "bound_text": "35%", "kind": "ad valorem", "bound_rate": 35.0}]
     (tmp_path / "wto").mkdir()
-    rows = bound_refresh.editions(tmp_path, schedules={"mexico": ("MEX", ("MEX",))}, log=lambda *_: None, fetch=fetch)
+    only = {"mexico": ("MEX", ("MEX",))}
+    done = bound_refresh.read_schedule("mexico", tmp_path / "staged", schedules=only, log=lambda *_: None,
+                                       fetch=lines, fetch_edition=fetch)
+    assert done == {"schedule": "MEX", "lines": 2, "kinds": {"ad valorem": 2, "non ad valorem": 0, "unbound": 0},
+                    "hs_edition": "HS2007"}
+    assert bound_refresh.merge(tmp_path, tmp_path / "staged", schedules=only, log=lambda *_: None) == {
+        "read": ["MEX"], "kept": [], "missing": [], "lines": 2}
     assert read(tmp_path / "wto" / bound_refresh.EDITIONS) == [
         {"schedule": "MEX", "hs_edition": "HS2007", "quote": "Harmonized System version HS 2007",
-         "url": "https://ttd.wto.org/en/data/cts/mexico/part1-section2"}] == rows
+         "url": "https://ttd.wto.org/en/data/cts/mexico/part1-section2"}]
 
 
 def test_every_printed_code_is_a_code_of_its_schedules_edition(codes):
