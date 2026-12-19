@@ -6,7 +6,8 @@ and fills the library's columns on both files; `Library.review` reads the librar
 out again on today's stored data and marks the files whose duty would change, or whose drawback rule or
 conditions (the 'Drawback rule' column) are no longer those in data/programs.json. The 'Deposit rate' column says
 which rate each AD/CVD deposit was worked out on; where that was the all-others (or country-wide) rate and the
-order now gives the chosen company a rate of its own that differs, the review writes the flag in that column.
+order now gives the chosen company a rate of its own that differs, or where no stored notice gave the order a rate
+and one does now, the review writes the flag in that column.
 
 An origin check (the origin page's inputs, `OriginVersion`) can be kept in the same library: `Library.publish_origin`
 uploads its origin workbook and brief with the Document column 'Origin workbook' or 'Origin brief', and for goods put up
@@ -308,15 +309,19 @@ def _basis(pick):
 
 def deposit_rates_used(result):
     """One line per kind of order whose deposit came from a company chosen on the page: 'Antidumping A-122-857:
-    all-others rate 6.04% for Absolute Lumber Products Ltd.'. A rate typed in, or a rate per kilogram, is left out:
-    no stored rate was used. '' when there is none."""
+    all-others rate 6.04% for Absolute Lumber Products Ltd.', or, when no stored notice of the order gives a rate,
+    'Countervailing C-560-831: no stored rate for All others' (no deposit was counted). A rate typed in, or a rate
+    per kilogram, is left out: no stored rate in percent was used. '' when there is none."""
     lines = []
     for kind in ("antidumping", "countervailing"):
         pick = getattr(result.entry, kind + "_pick", None)
-        if pick is None or not pick.usable or getattr(result.entry, kind + "_typed"):
+        if pick is None or getattr(result.entry, kind + "_typed"):
             continue
-        lines.append("%s %s: %s %g%% for %s" % (kind.capitalize(), pick.case_number, _basis(pick), pick.rate,
-                                                pick.company))
+        if pick.rate is None:
+            lines.append("%s %s: no stored rate for %s" % (kind.capitalize(), pick.case_number, pick.company))
+        elif pick.usable:
+            lines.append("%s %s: %s %g%% for %s" % (kind.capitalize(), pick.case_number, _basis(pick), pick.rate,
+                                                    pick.company))
     return "\n".join(lines)
 
 
@@ -325,17 +330,46 @@ KEPT_DEPOSIT = re.compile(r"(Antidumping|Countervailing) ([AC]-\d{3}-\d{3}): (?:
                           r"(\d+(?:\.\d+)?)% for (.+?)(?:; the order now gives .*)?$")
 
 
+# A line written when the order had no stored rate, as published or as flagged by the review.
+KEPT_NO_RATE = re.compile(r"(Antidumping|Countervailing) ([AC]-\d{3}-\d{3}): (?:worked out with )?no stored rate "
+                          r"for (.+?)(?:; the order now gives .*)?$")
+
+
+def _now_gives(pick):
+    """'the order now gives All others a rate, 38.95% (the all-others rate), in notice 2017-28480 of 2018-01-04,
+    printed under "..." as "..."': today's rate of a pick and where it is printed."""
+    line = "the order now gives %s %s, %g%%%s, in notice %s of %s" % (
+        pick.company if pick.fallback else pick.found_as, "a rate" if pick.fallback else "its own rate", pick.rate,
+        " (the %s)" % _basis(pick) if pick.fallback else "", pick.document_number, pick.document_date)
+    if pick.quote:
+        line += ", printed %s\u201c%s\u201d" % ("under \u201c%s\u201d as " % pick.paragraph if pick.paragraph else "",
+                                                pick.quote)
+    return line
+
+
 def deposit_flag(kept, result):
-    """The 'Deposit rate' column after a review: each kept line whose deposit was worked out on the all-others or
-    country-wide rate, where today's stored notices give the same company a rate of its own that differs, says so
-    and quotes the notice; the other lines stay as kept. None when no line is flagged, or the column was never
-    written (a file published before it existed)."""
-    if not kept:
+    """The 'Deposit rate' column after a review, or None when no line is flagged or the column was never written (a
+    file published before it existed). Flagged, with today's notice quoted:
+
+    - a line whose deposit was worked out on the all-others or country-wide rate, where today's stored notices give
+      the same company a rate of its own that differs;
+    - a line that says no stored rate was found for the order ('no stored rate for All others'), where today's
+      stored notices give one;
+    - an order the kept inputs chose a company under, with no rate typed, that has no line at all: the column
+      writes a line for every stored rate in percent it used, so the deposit was worked out with none (a file
+      published before the 'no stored rate' line was written). The flag is added as a line of its own.
+
+    The other lines stay as kept."""
+    if kept is None:
         return None
-    out, flagged = [], False
+    out, flagged, named = [], False, set()
     for line in kept.splitlines():
         found = KEPT_DEPOSIT.match(line)
-        pick = getattr(result.entry, found.group(1).lower() + "_pick", None) if found else None
+        none = KEPT_NO_RATE.match(line) if not found else None
+        if found or none:
+            named.add((found or none).group(2))
+        pick = getattr(result.entry, (found or none).group(1).lower() + "_pick", None) if found or none else None
+        typed = getattr(result.entry, (found or none).group(1).lower() + "_typed", False) if found or none else True
         if (found and found.group(3) != "company rate" and pick is not None and not pick.fallback
                 and pick.case_number == found.group(2) and pick.unit == "percent"
                 and abs(pick.rate - float(found.group(4))) >= 0.005):
@@ -346,8 +380,19 @@ def deposit_flag(kept, result):
             if pick.quote:
                 line += ", printed %s\u201c%s\u201d" % ("under \u201c%s\u201d as " % pick.paragraph
                                                         if pick.paragraph else "", pick.quote)
+        elif none and pick is not None and pick.usable and not typed and pick.case_number == none.group(2):
+            flagged = True
+            line = "%s %s: worked out with no stored rate for %s; %s" % (none.group(1), none.group(2), none.group(3),
+                                                                        _now_gives(pick))
         out.append(line)
-    return "\n".join(out) if flagged else None
+    for kind in ("antidumping", "countervailing"):
+        pick = getattr(result.entry, kind + "_pick", None)
+        if (pick is not None and pick.usable and not getattr(result.entry, kind + "_typed")
+                and pick.case_number not in named):
+            flagged = True
+            out.append("%s %s: worked out with no stored rate for %s (the column has no line for this order); %s"
+                       % (kind.capitalize(), pick.case_number, pick.company, _now_gives(pick)))
+    return "\n".join(line for line in out if line) if flagged else None
 
 
 def file_names(version, result):
@@ -370,7 +415,8 @@ class Review:
     kept_drawback: str = None                       # the 'Drawback rule' column; None on files published before it
     today_drawback: str = None
     deposit: str = None                             # the 'Deposit rate' column with the review's flag; None when
-                                                    # no deposit was worked out on an all-others rate now replaced
+                                                    # no deposit was worked out on an all-others rate now replaced,
+                                                    # or with no stored rate where one is stored now
 
     @property
     def drawback_changed(self):
@@ -397,8 +443,10 @@ class Review:
         if self.drawback_changed:
             parts.append("Drawback rule when kept: %s; now: %s." % (self.kept_drawback or "none",
                                                                      self.today_drawback or "none"))
-        if self.deposit:
+        if self.deposit and any(": worked out on the " in line for line in self.deposit.splitlines()):
             parts.append("A company rate now replaces the all-others rate of a deposit (see Deposit rate).")
+        if self.deposit and any("worked out with no stored rate" in line for line in self.deposit.splitlines()):
+            parts.append("A stored rate now exists for a deposit worked out with none (see Deposit rate).")
         return " ".join(parts)
 
 

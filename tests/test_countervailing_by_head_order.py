@@ -1,6 +1,6 @@
 """Countervailing rate tables placed by the order of the notice's head: biodiesel from Indonesia (C-560-831) and fine
 denier polyester staple fiber from China (C-570-061), read by hand from the two stored notices, a notice whose
-printed case number and table order disagree, and the shipment page, workbook and brief.
+printed case number and table order disagree, the shipment page, workbook and brief, and the SharePoint review.
 
 The two notices, as the Federal Register prints them (data/adcvd/rate_notices.jsonl, .cache/adcvd when refreshed):
 
@@ -19,6 +19,7 @@ headed "Exporter/producer from China" (the second is India's: its companies are 
 The head lists China first, India second, and so does the title: the first table is China's.
 """
 import csv
+import datetime
 import io
 import json
 
@@ -26,7 +27,7 @@ import pytest
 from openpyxl import load_workbook
 
 from formula_evaluator import Evaluator
-from tariffatlas.customs import batch, workbook
+from tariffatlas.customs import batch, deposits, sharepoint, workbook
 from tariffatlas.paths import DATA
 from tariffatlas.sources import deposit_rates
 
@@ -177,3 +178,81 @@ def test_the_brief_shows_the_deposit(client):
     assert "2018-05371" in chosen[1][3]
     bars, _ = stack(presentation)
     assert bars["Countervailing deposit"] == 20732.76
+
+
+# -- the SharePoint review --------------------------------------------------------------------------------------------
+DEC9 = datetime.date(2026, 12, 9)
+BIODIESEL_LINK = ("origin=IDN&hts=3826.00.10.00&price=250000&terms=FOB&transport=ocean&antidumping_case=A-560-830"
+                  "&antidumping_company=PT+Musim+Mas&countervailing_case=C-560-831&countervailing_company=PT+Musim+Mas")
+FIBER_LINK = ("origin=CHN&hts=5503.20.00.25&price=48600&terms=FOB&transport=ocean&countervailing_case=C-570-061"
+              "&countervailing_company=Some+Other+Fiber+Co.")
+CEMENT_LINK = ("origin=JPN&hts=2523.29.00.00&price=100000&terms=FOB&transport=ocean&antidumping_case=A-588-815"
+               "&antidumping_company=Onoda")
+
+
+def kept_item(item_id, version, link, deposit, total):
+    fields = {"FileLeafRef": item_id + ".xlsx", "KeptVersionId": version, "Origin": link[7:10], "HTSCode": "",
+              "TotalDuty": total, "ScheduleDate": "2026-12-09T00:00:00Z", "KeptLink": link,
+              "ChangedSinceKept": "Not changed", "ChangeNote": "", "DepositRate": deposit}
+    return {"id": item_id, "webUrl": "https://contoso.sharepoint.com/x/" + item_id, "fields": fields}
+
+
+def test_the_column_now_says_which_rate_the_countervailing_deposits_used(store):
+    assert sharepoint.deposit_rates_used(sharepoint.KeptVersion(BIODIESEL_LINK, DEC9).assess(store)) == (
+        "Antidumping A-560-830: company rate 276.65% for PT Musim Mas\n"
+        "Countervailing C-560-831: company rate 64.73% for PT Musim Mas")
+    assert sharepoint.deposit_rates_used(sharepoint.KeptVersion(FIBER_LINK, DEC9).assess(store)) == (
+        "Countervailing C-570-061: all-others rate 42.66% for Some Other Fiber Co.")
+
+
+def test_an_order_with_no_stored_rate_gets_a_line_saying_so():
+    """A gap order (C-570-931 has no stored rate): the column says so, so that a later review can tell."""
+    from types import SimpleNamespace
+    pick = deposits.Pick("C-570-931", "All others", None, "", "", True, "type the rate")
+    entry = SimpleNamespace(antidumping_pick=None, countervailing_pick=pick, antidumping_typed=False,
+                            countervailing_typed=False)
+    assert sharepoint.deposit_rates_used(SimpleNamespace(entry=entry)) == (
+        "Countervailing C-570-931: no stored rate for All others")
+
+
+def test_the_review_flags_kept_versions_of_both_orders_worked_out_with_no_rate(store):
+    """Three versions kept on 9 December 2026, as the library would hold them before these rates were read.
+
+    'biodiesel': PT Musim Mas, both orders chosen. Its column has the antidumping line only (no countervailing rate
+    was stored, so none was written) and its total lacks the countervailing deposit, $161,825.00.
+    'fiber': an exporter C-570-061 does not name; its column says no stored rate was found, and its total lacks
+    42.66% x 48,600 = $20,732.76.
+    'cement': Onoda's company rate, kept with it: left alone."""
+    biodiesel = round(sharepoint.KeptVersion(BIODIESEL_LINK, DEC9).assess(store).owed, 2)
+    fiber = round(sharepoint.KeptVersion(FIBER_LINK, DEC9).assess(store).owed, 2)
+    cement = round(sharepoint.KeptVersion(CEMENT_LINK, DEC9).assess(store).owed, 2)
+    from test_sharepoint import FakeGraph, library
+    graph = FakeGraph([{"value": [
+        kept_item("item-1", "biodiesel", BIODIESEL_LINK, "Antidumping A-560-830: company rate 276.65% for PT Musim Mas",
+                  round(biodiesel - 161825.00, 2)),
+        kept_item("item-2", "fiber", FIBER_LINK, "Countervailing C-570-061: no stored rate for Some Other Fiber Co.",
+                  round(fiber - 20732.76, 2)),
+        kept_item("item-3", "cement", CEMENT_LINK, "Antidumping A-588-815: company rate 24.27% for Onoda", cement)]}])
+    found = {r.version_id: r for r in library(graph).review(store)}
+    assert found["biodiesel"].deposit == (
+        "Antidumping A-560-830: company rate 276.65% for PT Musim Mas\n"
+        "Countervailing C-560-831: worked out with no stored rate for PT Musim Mas (the column has no line for this "
+        "order); the order now gives PT Musim Mas its own rate, 64.73%, in notice 2017-28480 of 2018-01-04, printed "
+        "under “Subsidy Rates / rows 2 of 2 in the order the head lists C-357-821, C-560-831” as "
+        "“PT Musim Mas 64.73”")
+    assert found["fiber"].deposit == (
+        "Countervailing C-570-061: worked out with no stored rate for Some Other Fiber Co.; the order now gives Some "
+        "Other Fiber Co. a rate, 42.66% (the all-others rate), in notice 2018-05371 of 2018-03-16, printed under "
+        "“Suspension of Liquidation / rows 1 of 2 in the order the head lists C-570-061, C-533-876” as "
+        "“All-Others 42.66”")
+    assert found["fiber"].note == ("Total %.2f when kept, %.2f on today's stored data (+20732.76). A stored rate now "
+                                   "exists for a deposit worked out with none (see Deposit rate)." % (fiber - 20732.76,
+                                                                                                    fiber))
+    assert found["cement"].deposit is None and not found["cement"].changed
+    patched = {r.url.split("/items/")[1].split("/")[0]: r.json() for r in graph.sent("PATCH")}
+    assert sorted(patched) == ["item-1", "item-2"]
+    assert patched["item-1"]["DepositRate"] == found["biodiesel"].deposit
+    assert patched["item-2"]["ChangedSinceKept"] == "Changed"
+    # Read again after the flag is written, the column says the same: nothing more to write.
+    again = sharepoint.deposit_flag(found["fiber"].deposit, sharepoint.KeptVersion(FIBER_LINK, DEC9).assess(store))
+    assert again == found["fiber"].deposit
