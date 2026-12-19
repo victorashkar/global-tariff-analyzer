@@ -18,7 +18,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   instead of China's 42.66%, and India's cold-drawn mechanical tubing order gets its 22.40%. Orders with no rate fall
   from 20 to 18. The SharePoint review flags every kept version whose deposit was worked out with no stored rate and
   now has one, and the *Deposit rate* column now says "no stored rate" for such an order (run only against a fake
-  Graph transport).
+  Graph transport). ([#193])
 
 - Fix the failing CI on main ([#182]).
 
