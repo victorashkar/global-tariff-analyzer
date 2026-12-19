@@ -1308,7 +1308,11 @@ the providers and sign in nowhere, and `terraform test` (`infra/tests/plan.tftes
 providers: the plan at the default sizes, with a bigger cluster and with the 66-partner list as the job parameter's
 default, the Census table with its columns, format and the two grants on it, and five values the validations refuse
 (9 runs; the last run here was on 12 December 2026, with Terraform 1.17.3 in its Docker image, the lock file left
-out because it records the checksums of the platforms CI uses). CI runs all four. `tests/test_infra.py` parses the `.tf` files and checks that the schemas are the dbt layers of
+out because it records the checksums of the platforms CI uses). CI runs all four, in a job that checks out only
+`infra/` and the top-level files (a sparse checkout that downloads 188 KiB in a local shallow clone instead of
+41.2 MiB; `tests/test_ci.py` checks that no `.tf` file reads a file or calls a module outside `infra/`). Every CI job
+checks out once more a minute after a failed checkout, since on 18 December 2026 the terraform job on main failed
+before any check ran when the fetch of main dropped on all of actions/checkout's own tries. `tests/test_infra.py` parses the `.tf` files and checks that the schemas are the dbt layers of
 `warehouse/dbt_project.yml`, that the role, warehouse and database are the defaults of `warehouse/profiles.yml`,
 that `READER` has no privilege but select and usage and none outside `MARTS`, that only `LOADER` writes to `RAW`,
 that the Census table's columns are those of the monthly files and `TRANSFORMER` may only select from it, that
