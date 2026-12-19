@@ -71,6 +71,11 @@ locals {
   # line shares to int_note52_code_shares. Each row is marked by its basis, '10-digit lines' or 'even split'.
   covered_share_codes_table  = "COVERED_SHARE_CODES"
   covered_share_codes_format = "TARIFF_COVERED_SHARE_CODES_CSV"
+  # The table the Spark job usmca_claims_hts10's sums of Canada's and Mexico's claims by month and 10-digit line in every
+  # chapter land in (dbt run-operation load_usmca_claims_hts10_spark), and its file format. The dbt source
+  # usmca_claims_hts10_spark reads it; a dbt test holds it to usmca_claims_monthly_hts10_all within a cent.
+  usmca_claims_spark_table  = "USMCA_CLAIMS_HTS10_SPARK"
+  usmca_claims_spark_format = "TARIFF_USMCA_CLAIMS_HTS10_SPARK_CSV"
   # The table the product lines of the WTO notices against US goods land in (dbt run-operation load_wto_notice_lines),
   # and its file format. The dbt source wto_notice_lines reads it; the mart partner_measures_on_us matches each line's
   # 6-digit code to US exports.
@@ -786,6 +791,82 @@ resource "snowflake_table" "covered_share_codes" {
   }
 }
 
+# The Spark job usmca_claims_hts10's sums of Canada's and Mexico's imports and USMCA claims by month and 10-digit line in
+# every chapter (data/census/usmca_claims_hts10_all.csv, put in the stage under census/): one row per year, month,
+# partner and line of the months CENSUS_MONTHLY_HTS10_ALL's files hold. The job writes the file whole, so LOADER empties
+# the table before it copies the file in (macros/snowflake_stage.sql, load_usmca_claims_hts10_spark). Its own format,
+# so that a line of another layout stops the load.
+resource "snowflake_file_format" "usmca_claims_hts10_spark_csv" {
+  database                       = snowflake_database.tariff_history.name
+  schema                         = snowflake_schema.layer["RAW"].name
+  name                           = local.usmca_claims_spark_format
+  format_type                    = "CSV"
+  skip_header                    = 1
+  field_optionally_enclosed_by   = "\""
+  error_on_column_count_mismatch = true
+  empty_field_as_null            = false
+  null_if                        = []
+  encoding                       = "UTF8"
+}
+
+resource "snowflake_table" "usmca_claims_hts10_spark" {
+  database = snowflake_database.tariff_history.name
+  schema   = snowflake_schema.layer["RAW"].name
+  name     = local.usmca_claims_spark_table
+  comment  = "US imports from Canada and Mexico and their USMCA claims by month and 10-digit number in every chapter, summed by the Spark job usmca_claims_hts10."
+
+  column {
+    name     = "YEAR"
+    type     = "NUMBER(4,0)"
+    nullable = false
+  }
+  column {
+    name     = "MONTH"
+    type     = "NUMBER(2,0)"
+    nullable = false
+  }
+  column {
+    name     = "PARTNER"
+    type     = "VARCHAR(3)"
+    nullable = false
+  }
+  column {
+    name     = "HTS10"
+    type     = "VARCHAR(10)"
+    nullable = false
+  }
+  column {
+    name     = "HS6"
+    type     = "VARCHAR(6)"
+    nullable = false
+  }
+  column {
+    name     = "IMPORTS_USD"
+    type     = "NUMBER(18,2)"
+    nullable = false
+  }
+  column {
+    name     = "CLAIMED_USD"
+    type     = "NUMBER(18,2)"
+    nullable = false
+  }
+  column {
+    name     = "CLAIMED_DUTIABLE_USD"
+    type     = "NUMBER(18,2)"
+    nullable = false
+  }
+  column {
+    name     = "PROGRAM_FREE_USD"
+    type     = "NUMBER(18,2)"
+    nullable = false
+  }
+  column {
+    name     = "DUTIABLE_USD"
+    type     = "NUMBER(18,2)"
+    nullable = false
+  }
+}
+
 # The product lines of the WTO notices of proposed suspension of concessions against US goods
 # (data/wto/notice_lines.csv, put in the stage under wto/): one row per 8-digit CN code a notice lists, with its
 # 6-digit HS code and extra rate. A refresh reads every notice again and writes the file whole, so LOADER empties the
@@ -1157,6 +1238,17 @@ resource "snowflake_grant_privileges_to_account_role" "loader_covered_share_code
   depends_on = [snowflake_table.covered_share_codes]
 }
 
+# LOADER replaces the Spark claims by line the same way: TRUNCATE, INSERT and SELECT on that one table.
+resource "snowflake_grant_privileges_to_account_role" "loader_usmca_claims_hts10_spark" {
+  account_role_name = snowflake_account_role.loader.name
+  privileges        = ["INSERT", "SELECT", "TRUNCATE"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.usmca_claims_spark_table}\""
+  }
+  depends_on = [snowflake_table.usmca_claims_hts10_spark]
+}
+
 # TRANSFORMER: reads RAW and the stage (restore_history copies data/history/*.csv from it into STAGING) ...
 resource "snowflake_grant_privileges_to_account_role" "transformer_raw" {
   account_role_name = snowflake_account_role.transformer.name
@@ -1382,8 +1474,19 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_covered_share
   depends_on = [snowflake_table.covered_share_codes]
 }
 
+# stg_usmca_claims_hts10_spark reads the Spark claims by line: SELECT on the table by name, and nothing that writes.
+resource "snowflake_grant_privileges_to_account_role" "transformer_usmca_claims_hts10_spark" {
+  account_role_name = snowflake_account_role.transformer.name
+  privileges        = ["SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.usmca_claims_spark_table}\""
+  }
+  depends_on = [snowflake_table.usmca_claims_hts10_spark]
+}
+
 # Both loading roles use both file formats; only LOADER loads the Census files, the Comtrade totals, the Spark code
-# shares, the WTO notices' lines, Eurostat's CN lines and Census's export lines and totals to their own tables, so
+# shares and claims by line, the WTO notices' lines, Eurostat's CN lines and Census's export lines and totals to their own tables, so
 # only it uses their formats.
 resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
   for_each = {
@@ -1399,6 +1502,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     loader_quota     = [snowflake_account_role.loader.name, local.census_quota_monthly_format]
     loader_quota_yr  = [snowflake_account_role.loader.name, local.census_quota_year_format]
     loader_covered   = [snowflake_account_role.loader.name, local.covered_share_codes_format]
+    loader_claims    = [snowflake_account_role.loader.name, local.usmca_claims_spark_format]
     loader_eurostat  = [snowflake_account_role.loader.name, local.eurostat_cn8_format]
     loader_exports   = [snowflake_account_role.loader.name, local.census_exports_format]
     transformer_csv  = [snowflake_account_role.transformer.name, local.csv_format]
@@ -1416,7 +1520,8 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     snowflake_file_format.census_monthly_hts10_all_csv,
     snowflake_file_format.census_charges_csv, snowflake_file_format.census_quota_monthly_csv,
     snowflake_file_format.census_quota_year_csv,
-    snowflake_file_format.covered_share_codes_csv, snowflake_file_format.eurostat_cn8_csv,
+    snowflake_file_format.covered_share_codes_csv, snowflake_file_format.usmca_claims_hts10_spark_csv,
+    snowflake_file_format.eurostat_cn8_csv,
     snowflake_file_format.census_exports_csv,
   snowflake_file_format.comtrade_totals_csv, snowflake_file_format.wto_notice_lines_csv]
 }

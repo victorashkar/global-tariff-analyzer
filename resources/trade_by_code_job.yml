@@ -1,4 +1,4 @@
-# One job, nine tasks on one job cluster. Five in order: covered shares, then each partner's and 6-digit code's own
+# One job, ten tasks on one job cluster. Five in order: covered shares, then each partner's and 6-digit code's own
 # FOB / CIF (freight_by_code: Census's import charges by 10-digit line from <base_path>/census/charges_hts10.csv, the
 # partner's ratio from comtrade/totals.csv where Census has no line), then the ordinary rates (which list the
 # subheadings at rates per unit), then their ad valorem equivalents from Comtrade's 6-digit unit values (which
@@ -32,6 +32,12 @@
 # wto/us_exports_bound_hs6.csv), after walking each Schedule's HS edition (wto/bound_editions.csv) to HS2022 through
 # the WCO's correlation tables (hs/hs6_codes.csv and the seed warehouse/seeds/hs_correlations.csv), and writes
 # wto/bound_groups.csv (tariffatlas/spark/bound_rates.py). Like the eighth it
+# reads no file another task writes and no task reads what it writes, so it waits for none.
+#
+# The tenth, usmca_claims_hts10, sums Canada's and Mexico's imports and USMCA claims by month and 10-digit line in every
+# chapter (<base_path>/census/usmca_monthly_hts10_all/*.csv, the latest 12 months) and writes
+# <base_path>/census/usmca_claims_hts10_all.csv, which the dbt test usmca_claims_hts10_all_match_the_spark_job holds to
+# the incremental model usmca_claims_monthly_hts10_all within a cent (tariffatlas/spark/usmca_claims_hts10.py). It
 # reads no file another task writes and no task reads what it writes, so it waits for none.
 resources:
   jobs:
@@ -109,4 +115,9 @@ resources:
           job_cluster_key: spark
           spark_python_task:
             python_file: ../spark/jobs/bound_rates.py
+            parameters: ["--base", "${var.base_path}", "--partners", "{{job.parameters.partners}}"]
+        - task_key: usmca_claims_hts10
+          job_cluster_key: spark
+          spark_python_task:
+            python_file: ../spark/jobs/usmca_claims_hts10.py
             parameters: ["--base", "${var.base_path}", "--partners", "{{job.parameters.partners}}"]
