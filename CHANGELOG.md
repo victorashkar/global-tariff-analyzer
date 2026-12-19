@@ -17,7 +17,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   one. Rerun for the 12 and 49 industries: moved back, the figures are unchanged (pre-event averages below 5%: 1 of
   24 and 4 of 98; mean share of placebo averages beyond the real one 29.5% and 24.3%, about the 25% chance gives);
   moved on, no offset fits for either set yet (56 trading days follow the last real window, and the closest offset
-  still puts 19 of the 27 windows on or next to a real one), so that side drew 0 runs and the page says so.
+  still puts 19 of the 27 windows on or next to a real one), so that side drew 0 runs and the page says so. ([#184])
 
 - Canada's and Mexico's USMCA claims are now read by 10-digit line in every chapter where note 52's lists name only part
   of a code, not only in the 13 chapters of the section 232 lists. Before, a code split between a listed and an
