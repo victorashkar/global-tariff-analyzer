@@ -26,6 +26,7 @@
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_wto_notice_lines --target snowflake  the WTO notices' lines, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_eurostat_cn8 --target snowflake  Eurostat's CN lines, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_exports --target snowflake  Census's export lines and totals, replaced
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_bound_lines --target snowflake  the WTO Schedules' bound lines, replaced
         dbt run-operation restore_history --target snowflake     the snapshot tables from history/*.csv
         dbt build --target snowflake                             (both as TRANSFORMER, the profile's default)
 
@@ -92,8 +93,6 @@
                      'measure_quote', 'lines', 'url']},
         {'table': 'us_exports', 'path': 'wto/us_exports_hs6.csv', 'format': 'csv',
          'columns': ['partner', 'year', 'hs6', 'value_usd']},
-        {'table': 'bound_lines', 'path': 'wto/bound_lines.csv', 'format': 'csv',
-         'columns': ['schedule', 'part', 'line', 'hs6', 'description', 'bound_text', 'kind', 'bound_rate']},
         {'table': 'bound_places', 'path': 'wto/bound_places.csv', 'format': 'csv',
          'columns': ['schedule', 'place']},
         {'table': 'bound_editions', 'path': 'wto/bound_editions.csv', 'format': 'csv',
@@ -481,6 +480,41 @@
 {% endmacro %}
 
 
+{#- Every tariff line of the WTO Schedules read (data/wto/bound_lines.csv) lands in the table raw.bound_lines, which
+    infra/snowflake.tf creates with typed columns and its own file format (a blank rate is a null there: a line bound
+    per unit, or unbound). A refresh merges every Schedule into the file and writes it whole, so LOADER empties the
+    table and copies the file in again, with force; a Schedule added to bound_refresh.SCHEDULES only adds rows. The
+    staging model stg_wto_bound_lines reads it. Its columns, in the order of the file's header
+    (tests/test_snowflake_target.py checks them against the file and infra/snowflake.tf). -#}
+{% macro snowflake_bound_lines_columns() %}
+    {{ return(['schedule', 'part', 'line', 'hs6', 'description', 'bound_text', 'kind', 'bound_rate']) }}
+{% endmacro %}
+
+
+{% macro snowflake_bound_lines_load() %}
+    {%- set table = target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.bound_lines' -%}
+    {{ return([
+        'truncate table ' ~ table,
+        'copy into ' ~ table ~ ' (' ~ snowflake_bound_lines_columns() | join(', ') ~ ') from '
+            ~ snowflake_stage_path('wto/') ~ " files = ('bound_lines.csv')"
+            ~ " file_format = (format_name = '" ~ snowflake_file_format('bound_lines_csv') ~ "')"
+            ~ ' force = true on_error = abort_statement'
+    ]) }}
+{% endmacro %}
+
+
+{#- Run by LOADER after `put file://data/wto/bound_lines.csv @raw.tariff_files/wto/ overwrite = true`. -#}
+{% macro load_bound_lines() %}
+    {%- if target.type != 'snowflake' -%}
+        {{ exceptions.raise_compiler_error('load_bound_lines is for the snowflake target; DuckDB reads data/ in place') }}
+    {%- endif -%}
+    {%- for sql in snowflake_bound_lines_load() -%}
+        {% do run_query(sql) %}
+    {%- endfor -%}
+    {{ log('replaced raw.bound_lines from ' ~ snowflake_stage_path('wto/bound_lines.csv'), info=true) }}
+{% endmacro %}
+
+
 {#- Each EU member's imports from the US by 8-digit CN line (data/eurostat/imports_from_us_cn8.csv, Eurostat's
     Comext) land in the table raw.eurostat_cn8, which infra/snowflake.tf creates with typed columns and its own file
     format. A refresh asks every member again and writes the file whole, so LOADER empties the table (TRUNCATE, granted
@@ -630,6 +664,7 @@
     {%- for sql in snowflake_wto_notice_lines_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_eurostat_cn8_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_census_exports_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
+    {%- for sql in snowflake_bound_lines_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for table, spec in history_tables().items() -%}
         {%- for sql in snowflake_copy_into(target.schema ~ '.' ~ table ~ '_csv', 'history/' ~ spec.file, 'csv',
                                            spec.columns) -%}

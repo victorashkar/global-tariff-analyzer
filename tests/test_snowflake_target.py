@@ -518,6 +518,28 @@ def test_the_wto_notice_lines_are_emptied_and_copied_in_again_with_the_columns_o
     assert not any(re.match(r"create or replace table \w+\.raw\.wto_notice_lines\b", s) for s in statements)
 
 
+def test_the_bound_lines_are_emptied_and_copied_in_again_with_the_columns_of_their_header(
+        capsys, tmp_path, monkeypatch):
+    """RAW.BOUND_LINES is infra/'s typed table (a blank rate is NULL): emptied and refilled from the file, which a
+    refresh writes whole with every Schedule, so a new Schedule needs no change here."""
+    statements = show_load(capsys, tmp_path, monkeypatch)
+    at = next(n for n, s in enumerate(statements)
+              if s.startswith("truncate table ") and s.endswith(".raw.bound_lines;"))
+    copy = statements[at + 1]
+    with (DATA / "wto" / "bound_lines.csv").open() as handle:
+        header = next(csv.reader(handle))
+    assert re.search(r"bound_lines \(([^)]*)\)", copy).group(1).split(", ") == header
+    assert "from @raw.tariff_files/wto/ files = ('bound_lines.csv')" in copy
+    assert ".raw.tariff_bound_lines_csv'" in copy and "force = true" in copy
+    assert not any(re.match(r"create or replace table \w+\.raw\.bound_lines\b", s) for s in statements)
+
+
+def test_the_bound_lines_model_reads_the_raw_table_on_snowflake(compiled):
+    staged = (compiled / "models" / "staging" / "stg_wto_bound_lines.sql").read_text()
+    assert re.search(r"from dummy\.raw\.bound_lines\b", staged)
+    assert "cast(nullif(cast(l.bound_rate as varchar), '') as double)" in staged
+
+
 def test_the_notice_lines_model_reads_the_raw_table_on_snowflake(compiled):
     staged = (compiled / "models" / "staging" / "stg_wto_notice_lines.sql").read_text()
     assert re.search(r"from dummy\.raw\.wto_notice_lines\b", staged)
