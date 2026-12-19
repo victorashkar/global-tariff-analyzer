@@ -53,7 +53,7 @@ def test_every_rate_is_quoted_from_its_notice_and_the_quote_prints_the_rate(pars
     of its own: it pays the entity's rate, which the notice's all-others quote prints."""
     found, rates, _, _ = parsed
     others = {(n["case_number"], n["document_number"]): n for n in found}
-    assert len(rates) == 7018
+    assert len(rates) == 7020
     for row in rates:
         notice = BY_NUMBER[row["document_number"]]
         if row["source"] == "table":
@@ -122,16 +122,16 @@ def test_every_exporter_and_producer_pair_starts_on_one_printed_line(parsed):
 # -- the orders read now ---------------------------------------------------------------------------------------
 
 def test_the_gaps_left_are_the_orders_no_stored_notice_gives_a_rate(parsed):
-    """30 of the 50 orders without a rate are read. What is left: two suspension agreements, nine orders whose
-    notices predate the Federal Register's online text, six whose only stored notices are yearly lists of old
-    orders, two whose tables do not say which rows are the country's, and one whose order points to a final
-    determination the Federal Register's search does not return."""
+    """32 of the 50 orders without a rate are read (the last two by the order of the notice's head). What is left:
+    two suspension agreements, nine orders whose notices predate the Federal Register's online text, six whose only
+    stored notices are yearly lists of old orders, and one whose order points to a final determination the Federal
+    Register's search does not return."""
     _, _, gaps, _ = parsed
-    assert len(gaps) == 20
+    assert len(gaps) == 18
     assert {g["case_number"] for g in gaps} == {
         "A-201-845", "A-821-802", "A-351-809", "A-357-818", "A-533-806", "A-570-826", "A-570-935", "A-583-605",
         "A-583-820", "C-351-504", "C-533-807", "A-351-503", "A-351-602", "A-570-002", "A-583-803", "A-588-602",
-        "A-588-704", "C-560-831", "C-570-061", "C-570-931"}
+        "A-588-704", "C-570-931"}
 
 
 def rates_of(store, case):

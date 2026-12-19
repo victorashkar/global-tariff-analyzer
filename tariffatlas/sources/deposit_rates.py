@@ -24,7 +24,9 @@ determination ("the rates noted below" over a picture, "as noted in the Final De
 found among the case's documents and kept too. `parse` turns those into one row per company and notice, each with
 the row or sentence it was read from (`quote`) and the heading it is printed under (`paragraph`): a table's rows are
 kept under the country printed over them when one notice covers several countries, and a notice's sentences are
-read only when its tables give the case nothing.
+read only when its tables give the case nothing. When no country printed over the tables tells them apart, their
+blocks of rows are placed by the order the notice's head lists its case numbers (`docket_rows`), checked against the
+title and any case number printed beside them.
 """
 import html
 import json
@@ -935,8 +937,12 @@ SUSPENDED = re.compile(r"(?i)agreement suspending|suspension agreement")
 REVOCATION_LISTS = re.compile(r"(?i)Revoke|Transition Orders")
 
 
-def _gap_reason(case_number, documents, country):
-    """Why no rate was read for a case whose stored notices were all looked at."""
+def _gap_reason(case_number, documents, country, stopped=None):
+    """Why no rate was read for a case whose stored notices were all looked at. stopped: [(document number,
+    problem)] of the notices whose tables `docket_rows` refused to place."""
+    if stopped:
+        return ("the tables of %s are not placed by country: %s"
+                % (stopped[0][0], "; ".join(problem for _, problem in stopped)))
     if not documents:
         return "no stored review result or order notice names the case"
     if any(SUSPENDED.search(d["title"]) for d in documents):
@@ -961,6 +967,117 @@ def _gap_reason(case_number, documents, country):
             % (country, ", ".join(sorted(d["document_number"] for d in documents if d["tables"]))))
 
 
+# A notice on one product from several countries may print one rate table per country with nothing over it to
+# say which country it is, or one table whose rows run on from one country to the next, each country's rows
+# closed by its own all-others line:
+#
+#     [C-357-821 and C-560-831]
+#     Biodiesel From the Republic of Argentina and the Republic of Indonesia: Countervailing Duty Orders
+#       Exporters/Producers from Argentina          Subsidy rate %
+#       LDC Argentina S.A ......................... 72.28
+#       Vicentin S.A.I.C .......................... 71.45
+#       All Others ................................ 71.87
+#       Wilmar Trading Co., Ltd ................... 34.45
+#       PT Musim Mas .............................. 64.73
+#       All Others ................................ 38.95
+#
+# The rows then go to the countries in the order the head of the notice lists their case numbers, one block of
+# rows (ending at an all-others line) each. A case number printed beside a block, or a country printed over a
+# table's first block when no two tables name the same country, must agree with that order; when one does not,
+# the notice's tables are not read for any of its cases (`docket_rows` says why).
+BLOCK_END = re.compile(r"(?i)^\s*(?:all[\s-]+others?|[A-Z][\w.']{1,30}?-\s?wide entity)\b")
+
+
+def _blocks(entry, places):
+    """[(rows, case numbers printed beside them)] of one stored table, cut after each all-others or country-wide
+    row, or None when the rows do not end in such a row (a table not set out by country). A case number in the
+    table's heads or just above it is printed beside the first block; one in a line of the body, beside the block
+    that line opens."""
+    rows = rows_of(entry["table"], places, entry.get("follows", False))
+    if not rows or rows[-1]["kind"] not in ("all others", "country-wide"):
+        return None
+    head, _, body = entry["table"].partition("\n" + "-" * 20 + "\n")
+    out, current = [], []
+    for row in rows:
+        current.append(row)
+        if row["kind"] in ("all others", "country-wide"):
+            out.append((current, set()))
+            current = []
+    printed = [set() for _ in out]
+    above = (entry.get("above") or "")[-200:]
+    printed[0] |= set(adcvd.CASE.findall(head + " " + above))
+    block = 0
+    for line in body.split("\n"):
+        found = adcvd.CASE.findall(line)
+        if found and block < len(printed):
+            printed[block] |= set(found)
+        if BLOCK_END.search(line):
+            block += 1
+    if block != len(out):           # a wrapped or unusual all-others line: the cut cannot be checked
+        return None
+    return [(rows_, numbers) for (rows_, _), numbers in zip(out, printed)]
+
+
+def docket_rows(document, countries, places, heads_tell=True):
+    """({case_number: [(table heading, row)]}, problem) for a notice whose head lists several cases of one kind of
+    duty, whose tables of that kind hold one block of rows per case (see `_blocks`), and whose tables `_rows_for`
+    cannot tell apart: one table runs on from one country's rows to the next, or a table is claimed by two of the
+    cases or by none. The blocks in print order then go to the cases in the order the head lists them, each row
+    keeping as its heading its block's place in that order.
+
+    problem is '' when the rows were placed, or why they were not: a case number printed beside a block that is not
+    the case in that place, a table whose head names another country than the one in its place (when no two
+    tables name the same country), or a title that names the countries in another order than the head lists their
+    case numbers. Of the 75 stored notices whose tables each carry a printed country, the tables follow the head's
+    order in 74 and the title's in 59; where the two orders agree, in all 58. ({}, '') when the notice is not of
+    this shape, and its tables are read as before."""
+    docket = document.get("docket") or []
+    for kind in "CA":
+        listed = [c for c in docket if c[0] == kind]
+        if len(listed) < 2 or not all(c in countries for c in listed) or \
+                len({countries[c] for c in listed}) < len(listed):
+            continue
+        mixed = len({c[0] for c in docket}) > 1
+        mine = [e for e in document["tables"] if not mixed or _is_countervailing(
+            " ".join(e["table"].partition("\n" + "-" * 20)[0].split())) == (kind == "C")]
+        cut = [_blocks(e, places) for e in mine]
+        if not mine or any(c is None for c in cut) or any(r["section"] for c in cut for rows, _ in c for r in rows):
+            continue                # not set out one block per country, or country headings `_rows_for` reads
+        blocks = [(i, j, rows, numbers) for i, c in enumerate(cut) for j, (rows, numbers) in enumerate(c)]
+        if len(blocks) != len(listed):
+            continue
+        claims = [[c for c in listed if _rows_for(e, c, countries[c], document["cases"], places, heads_tell)]
+                  for e in mine]
+        if all(len(c) == 1 for c in cut) and all(len(c) == 1 for c in claims):
+            continue                # each table already goes to one case
+        for place, (case_number, (i, j, _, numbers)) in enumerate(zip(listed, blocks)):
+            others = sorted(n for n in numbers if n[0] == kind and n != case_number)
+            if others:
+                return {}, ("case number %s is printed beside the %s block of rows, the place of %s in the order "
+                            "the head lists %s" % (others[0], _ordinal(place + 1), case_number, ", ".join(listed)))
+            named = places.findall(mine[i]["table"].partition("\n" + "-" * 20)[0])
+            if j == 0 and heads_tell and named and not re.fullmatch(r"(?i)%s(?:%s)" % (REPUBLIC,
+                                                                                        _words(countries[case_number])),
+                                                                     named[0]):
+                return {}, ("the table in %s's place in the order the head lists %s names %s over its rows"
+                            % (case_number, ", ".join(listed), named[0]))
+        title = _letters(document["title"])
+        where = [re.search(r"(?i)\b(?:%s)\b" % _words(countries[c]), title) for c in listed]
+        if not all(where) or [m.start() for m in where] != sorted(m.start() for m in where):
+            return {}, ("no country is printed over the rows, and the title does not name %s in the order the head "
+                        "lists %s" % (", ".join(countries[c] for c in listed), ", ".join(listed)))
+        out = {}
+        for place, (case_number, (i, _, rows, _)) in enumerate(zip(listed, blocks)):
+            heading = "rows %d of %d in the order the head lists %s" % (place + 1, len(listed), ", ".join(listed))
+            out[case_number] = [(mine[i].get("heading", ""), dict(r, heading=heading)) for r in rows]
+        return out, ""
+    return {}, ""
+
+
+def _ordinal(n):
+    return {1: "first", 2: "second", 3: "third", 4: "fourth", 5: "fifth"}.get(n, "%dth" % n)
+
+
 def parse(documents, countries):
     """(notices, rates, gaps) from the stored notices.
 
@@ -976,7 +1093,7 @@ def parse(documents, countries):
     stands: the heading over the table (and the country or the list printed over the row inside it), or the
     heading over the paragraph of text. A notice's text is read for a case only when no table row is.
     """
-    notices, rates = [], []
+    notices, rates, stopped = [], [], {}
     places = places_of(set(countries.values()))
     for document in documents:
         named = [c for c in document["cases"] if c in countries]
@@ -986,13 +1103,20 @@ def parse(documents, countries):
                  for e in document["tables"]]
         heads = [h for h in heads if h]
         heads_tell = len(set(heads)) == len(heads)
+        by_docket, problem = docket_rows(document, countries, places, heads_tell)
         for case_number in named:
             words = re.compile(r"(?i)\b(?:%s)\b" % _words(countries[case_number]))
-            rows = [(entry.get("heading", ""), row) for entry in document["tables"]
-                    for row in _rows_for(entry, case_number, countries[case_number], document["cases"], places,
-                                         heads_tell)
-                    # a country-wide rate of another country shows a table read for the wrong case
-                    if row["kind"] != "country-wide" or words.search(row["exporter"])]
+            if problem and case_number in document.get("docket", []):
+                stopped.setdefault(case_number, []).append((document["document_number"], problem))
+                rows = []
+            elif case_number in by_docket:
+                rows = by_docket[case_number]
+            else:
+                rows = [(entry.get("heading", ""), row) for entry in document["tables"]
+                        for row in _rows_for(entry, case_number, countries[case_number], document["cases"], places,
+                                             heads_tell)]
+            # a country-wide rate of another country shows a table read for the wrong case
+            rows = [(h, row) for h, row in rows if row["kind"] != "country-wide" or words.search(row["exporter"])]
             rows = [dict(r, paragraph=_where(entry_heading, r, places)) for entry_heading, r in rows]
             others = next(((r["rate"], r["unit"], "all-others rate" if r["kind"] == "all others" else r["exporter"],
                             r["quote"], r["paragraph"])
@@ -1030,7 +1154,8 @@ def parse(documents, countries):
                                                          "paragraph")}, "source": row.get("source", "table"),
                                   "case_number": case_number, "document_number": document["document_number"]})
     read = {n["case_number"] for n in notices}
-    gaps = [{"case_number": c, "reason": _gap_reason(c, [d for d in documents if c in d["cases"]], countries[c])}
+    gaps = [{"case_number": c, "reason": _gap_reason(c, [d for d in documents if c in d["cases"]], countries[c],
+                                                     stopped.get(c))}
             for c in sorted(countries) if c not in read]
     return notices, rates, gaps
 
@@ -1072,10 +1197,15 @@ def appendix_companies(documents, notices):
 
 
 def _document(notice, text):
+    """The excerpt of one notice with its cases; docket: the case numbers in the order the head prints them
+    ("[C-570-061, C-533-876]"), kept when it prints more than one (see `docket_rows`)."""
     header = "\n".join(adcvd.plain_lines(text)[:40])
-    cases = sorted(set(adcvd.CASE.findall(" ".join(re.findall(r"\[([AC]-[^\]]*)\]", header)))))
+    printed = []
+    for number in adcvd.CASE.findall(" ".join(re.findall(r"\[([AC]-[^\]]*)\]", header))):
+        if number not in printed:
+            printed.append(number)
     return dict({k: notice[k] for k in ("document_number", "title", "publication_date", "html_url")},
-                cases=cases, **excerpt(text))
+                cases=sorted(printed), **({"docket": printed} if len(printed) > 1 else {}), **excerpt(text))
 
 
 def printed_pages(text):

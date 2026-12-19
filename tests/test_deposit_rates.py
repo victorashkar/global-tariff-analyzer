@@ -361,8 +361,9 @@ def test_the_remaining_gaps_each_keep_a_reason():
     with (DATA / "adcvd" / "rate_gaps.csv").open(encoding="utf-8") as handle:
         gaps = list(csv.DictReader(handle))
     # 105 before the appendix and multi-country reading, 50 before the text, the country headings and the final
-    # determinations the orders point to were read. Each that is left says why, by kind.
-    assert len(gaps) == 20
+    # determinations the orders point to were read, 20 before the tables of 2017-28480 and 2018-05371 were placed by
+    # the order of the notice's head (tests/test_countervailing_by_head_order.py). Each that is left says why, by kind.
+    assert len(gaps) == 18
     kinds = {}
     for g in gaps:
         reason = g["reason"]
@@ -378,11 +379,7 @@ def test_the_remaining_gaps_each_keep_a_reason():
         "not online": ["A-351-809", "A-357-818", "A-533-806", "A-570-826", "A-570-935", "A-583-605", "A-583-820",
                        "C-351-504", "C-533-807"],
         "revocation lists": ["A-351-503", "A-351-602", "A-570-002", "A-583-803", "A-588-602", "A-588-704"],
-        "no country heading": ["C-560-831", "C-570-061"],
         "determination not found": ["C-570-931"]}
-    # The rows of 2017-28480 that belong to Indonesia are printed under a head naming Argentina, so they are
-    # left unread rather than put under the wrong order.
-    assert "2017-28480" in next(g["reason"] for g in gaps if g["case_number"] == "C-560-831")
 
 
 def test_the_worksheet_offers_a_company_named_in_an_appendix_and_charges_its_rate(browser):
