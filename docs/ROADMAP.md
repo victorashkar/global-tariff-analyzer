@@ -14,10 +14,9 @@ its tests and its part of HOW_IT_WORKS.md.
   applies from.
 
 ## 2. Shipments
-- The rates of the 20 orders still not read (`data/adcvd/rate_gaps.csv`): the 9 whose notices predate the Federal
+- The rates of the 18 orders still not read (`data/adcvd/rate_gaps.csv`): the 9 whose notices predate the Federal
   Register's online text and the 6 whose only stored notices are yearly lists of old orders need the printed
-  Federal Register or ITA's own rate list; biodiesel from Indonesia (countervailing) and polyester staple fiber from
-  China (countervailing) need their rows tied to the country by the case number or the order of the tables; pressure
+  Federal Register or ITA's own rate list; pressure
   pipe from China (countervailing) needs its 2009 final determination, which the case search does not return. The
   scopes of orders whose notices predate the Federal Register's online text.
 - Drawback conditions the stored text does not hold: the annexes (13)(a) of 2026-06960 points to (page images), and polysilicon's paragraph (8) of 2026-16400, whose headings are not in

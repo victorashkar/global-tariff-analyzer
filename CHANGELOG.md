@@ -6,6 +6,20 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ### Added
 
+- Biodiesel from Indonesia (C-560-831) and fine denier polyester staple fiber from China (C-570-061) now have
+  countervailing deposit rates, read from the order notices already stored. Neither notice prints the country over
+  its rows (biodiesel's rows run on under a head naming Argentina; both fiber tables say "from China"), so the rows are
+  placed by the order the notice's head lists its case numbers, and only when the title names the countries in the
+  same order and no case number or country printed beside the rows says otherwise; when one does, the reader stops
+  and the gap says why. PT Musim Mas pays 64.73% ($161,825.00 on $250,000 of biodiesel) and an exporter the fiber order
+  does not name pays the all-others 42.66% ($20,732.76 on $48,600), on the shipment page, in its workbook and in its
+  brief; before, no countervailing deposit was counted. The same reading corrects three partner orders: Argentina's
+  biodiesel order no longer lists Wilmar and PT Musim Mas, India's fiber order pays its own 24.80% for all others
+  instead of China's 42.66%, and India's cold-drawn mechanical tubing order gets its 22.40%. Orders with no rate fall
+  from 20 to 18. The SharePoint review flags every kept version whose deposit was worked out with no stored rate and
+  now has one, and the *Deposit rate* column now says "no stored rate" for such an order (run only against a fake
+  Graph transport).
+
 - Fix the failing CI on main ([#182]).
 
 - The event study's fourth placebo design (the real pre-event windows moved together by one random offset) now takes

@@ -674,8 +674,8 @@ the last country named in the text above the table. A table whose head names a d
 when its deposit column is "adjusted for subsidy offsets"; before that rule, the antidumping table of a notice that
 set both orders was also read for the countervailing order, and 21 countervailing orders on China took the
 China-wide antidumping rate as their rate for all others. In SQLite, `deposit_notice` has one row per case and
-notice (segment, period, the all-others rate it states) and `deposit_rate` one row per company and notice. 857 orders
-have rates (6,991 company rows from 1,761 case notices); 862 have a rate for all others.
+notice (segment, period, the all-others rate it states) and `deposit_rate` one row per company and notice. 851 orders
+have company rates (6,993 company rows from 1,764 case notices); 865 have a rate for all others.
 
 **One table for several countries.** An order notice often sets the orders on four or five countries at once, in one
 table. The reader keeps each row under the country printed over it: a line naming the country between two rules
@@ -704,7 +704,7 @@ the sentence that pointed to it. 10 orders are read this way, such as thermoform
 
 **Every rate quotes its line.** Each rate keeps the row or sentence it was read from and the heading it is printed
 under, and the shipment page, the workbook's Deposit rates sheet (columns *Printed under* and *Printed as*) and the
-brief show them, so a broker can find it in the notice. A test checks every one of the 7,018 rows: the quote is in
+brief show them, so a broker can find it in the notice. A test checks every one of the 7,020 rows: the quote is in
 the notice, the rate is a figure of the quote, and the company's name is made of the quote's words.
 
 **Choosing on the worksheet.** Under the case number there is a list of the case's companies with each rate and the
@@ -732,14 +732,82 @@ from Turkey, raw honey): when a company's own rate is older than such a rate, th
 applies if the company is on that notice's list. A
 company spelt differently in two notices ("Mangal Steel Enterprise Limited" and "Mangal Steel Enterprises Limited")
 shows twice, each row with its date. Rates in dollars per kilogram (frozen fish fillets from
-Vietnam, garlic from China) are shown but not counted, since the worksheet's deposit is a share of value. 20 orders
+Vietnam, garlic from China) are shown but not counted, since the worksheet's deposit is a share of value. 18 orders
 have no rate read (`data/adcvd/rate_gaps.csv`, each with its reason): 9 with no notice in the Federal Register's
 online text; 6 whose only stored notices are Commerce's yearly lists of old orders it did not revoke, which print no
-rates; 2 suspended by an agreement; 2 whose notice prints rows of another country under the head (biodiesel from
-Indonesia under "Argentina", 2017-28480) or two tables both headed "from China" (2018-05371), so the rows cannot be
-tied to the order; and 1 whose order points to a final determination the Federal Register's search for the case does
-not return (pressure pipe from China, E9-6103). The rates are deposits: the duty owed is set later, by the review of
+rates; 2 suspended by an agreement; and 1 whose order points to a final determination the Federal Register's search
+for the case does not return (pressure pipe from China, E9-6103). The rates are deposits: the duty owed is set later, by the review of
 the period the goods entered in.
+
+### Countervailing deposits, and tables with no country over them
+
+**How a countervailing deposit is set.** A countervailing duty offsets a subsidy a foreign government gave the
+producer: a cheap loan, a tax break, an input sold below its price. Commerce adds up what each examined company
+received and divides it by that company's sales, so the rate is the subsidy per dollar of goods (the "net
+countervailable subsidy rate"). When the order is issued, CBP collects that share of the entered value as a cash
+deposit at entry; the final duty is set later, when a review measures the subsidy of the year the goods entered, and
+CBP refunds or collects the difference with interest. On biodiesel from Indonesia (order C-560-831, 4 January 2018),
+PT Musim Mas received subsidies worth 64.73% of its sales, so $250,000 of its biodiesel, FOB, pays
+64.73% x 250,000 = **$161,825.00** at entry.
+
+**Why the all-others rate applies to an exporter the order does not name.** Commerce examines only the largest
+exporters; the law (section 705(c)(5) of the Tariff Act) sets the rate for everyone else as the average of the
+examined companies' rates, weighted by their sales, leaving out zero and tiny rates and those based on "facts
+available" (a company that would not answer). An exporter that was not examined had no chance to show its own
+subsidy, so it pays that average, the all-others rate, until it asks for a review of its own. The rate follows the
+company, not the goods: fine denier polyester fiber from China pays 37.75% if Jiangyin Hailun made and sold it,
+47.57% if Jiangyin Huahong did, and 42.66% if any other company did (order C-570-061, 16 March 2018). $48,600 of
+fiber from an exporter the order does not name pays 42.66% x 48,600 = **$20,732.76**. 42.66% lies between the two
+examined rates, as a weighted average of them must.
+
+**The problem: a table with no country over it.** One notice often sets the orders on the same goods from two or
+more countries. Usually each table, or each block of rows, carries its country. These two do not:
+
+- *Biodiesel from Argentina and Indonesia* (2017-28480) prints one table headed "Exporters/Producers from Argentina"
+  whose rows run on: LDC Argentina 72.28, Vicentin 71.45, All Others 71.87, then Wilmar Trading 34.45, PT Musim Mas
+  64.73, All Others 38.95. Nothing says the last three are Indonesia's, except that a second "All Others" line starts
+  again.
+- *Polyester fiber from China and India* (2018-05371) prints two tables, both headed "Exporter/producer from
+  China". The second lists Bombay Dyeing and Reliance Industries, two Indian companies: a misprint in the notice.
+
+Before, the reader gave up on both (no countervailing deposit at all on the shipment page, so a broker understated
+the cash due at entry), and worse, read the rows wrongly for their partners: Argentina's order took Wilmar and Musim
+Mas as Argentine companies, and India's order took China's 42.66% as its all-others rate instead of its own 24.80%.
+
+**The rule: the order of the head, checked against everything printed.** The head of a notice lists its case numbers
+in a fixed order, "[C-357-821 and C-560-831]", and the title names the countries, "Argentina and ... Indonesia". The
+reader cuts the tables into blocks, each ending at an all-others line, and when there is exactly one block per case,
+gives the first block to the first case, the second to the second, and so on. It does this only when the tables
+cannot be told apart otherwise (rows that run on, or two tables claiming the same country), and only when nothing
+contradicts it:
+
+1. *A case number printed beside a block* must be the case in that place. If "(C-533-876)", India's case, were
+   printed over the first fiber table, which the head's order gives to China, the reader stops: neither order gets
+   a row from that notice, and `rate_gaps.csv` says "case number C-533-876 is printed beside the first block of
+   rows, the place of C-570-061 ...". A test makes exactly that notice and checks the reader stops.
+2. *A country printed over a table* must be the country in that place, when no two tables print the same country
+   (the fiber notice prints "China" twice, so its heads cannot be trusted; the biodiesel notice prints "Argentina"
+   once, over the first block, which is Argentina's place).
+3. *The title must name the countries in the head's order.* This one is measured, not assumed: of the 75 stored
+   notices whose tables each carry a printed country, the tables follow the head's order in 74 and the title's in 59,
+   and in all 58 where the two orders agree, the tables follow them. When they disagree and nothing is printed over
+   the rows, the reader refuses to guess.
+
+Each row placed this way says so where it is printed: "Subsidy Rates / rows 2 of 2 in the order the head lists
+C-357-821, C-560-831", on the shipment page, in the workbook's *Printed under* column and in the brief. Three notices
+change: the two above and cold-drawn mechanical tubing from China and India (2018-02045), whose India table the
+stored excerpt had joined to China's: China's order no longer lists Goodluck India (8.02%) and Tube Investments of
+India (42.60%), and India's order, which had no rate for all others, now has its own 22.40%. Orders with no rate fall
+from 20 to 18.
+
+**Kept versions in SharePoint.** A version kept before these rates were read worked its countervailing deposit out
+with no rate: the *Deposit rate* column had no line for the order (it writes one only for a stored rate), and the total
+lacked the deposit. The weekly review now flags such a version: its column gets the line "Countervailing C-560-831:
+worked out with no stored rate for PT Musim Mas (the column has no line for this order); the order now gives PT Musim
+Mas its own rate, 64.73%, in notice 2017-28480 ...", its *Changed since kept* is set, and *What changed* says the
+total moved by the deposit (+$161,825.00 on the example above). From now on a version kept with no stored rate says
+so in its own line ("Countervailing C-570-931: no stored rate for All others"), and the review flags that line the
+day a rate is read. This was run only against a fake Graph transport in the tests, never on a real tenant.
 
 ### Exemption lists: why a duty does not apply
 
