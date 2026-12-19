@@ -14,7 +14,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   it. The UK's own Schedule is asked for too, but its CTS pages list no lines yet, so the UK stays blank and says why.
   The Airflow refresh reads each Schedule in its own task in a one-slot pool and merges whatever was read, so one
   Schedule that fails no longer stops or overwrites the others, and the bound lines get a Snowflake RAW table of their
-  own from Terraform (never applied).
+  own from Terraform (never applied). ([#191])
 
 - Fix the failing CI on main ([#182]).
 
