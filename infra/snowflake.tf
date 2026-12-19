@@ -93,6 +93,12 @@ locals {
   census_exports_sb8_table = "CENSUS_EXPORTS_SB8"
   census_exports_hs6_table = "CENSUS_EXPORTS_HS6"
   census_exports_format    = "TARIFF_CENSUS_EXPORTS_CSV"
+  # The table every tariff line of the WTO Schedules read lands in, with its final bound duty (the WTO's Consolidated
+  # Tariff Schedules; dbt run-operation load_bound_lines), and its file format. The dbt source bound_lines reads it;
+  # the mart bound_rates_by_group averages the lines by product group for every place a Schedule binds, so a new
+  # Schedule's lines arrive here with no change to the table.
+  bound_lines_table  = "BOUND_LINES"
+  bound_lines_format = "TARIFF_BOUND_LINES_CSV"
 
   loader_role      = "LOADER"
   transformer_role = "TRANSFORMER"
@@ -928,6 +934,73 @@ resource "snowflake_table" "wto_notice_lines" {
   }
 }
 
+# Every tariff line of the WTO Schedules read (data/wto/bound_lines.csv, put in the stage under wto/): one row per
+# Schedule and line, with its part, 6-digit code, description, final bound duty as printed, its kind and the rate of
+# an ad valorem one. A refresh merges every Schedule into the file and writes it whole (each Schedule read again or
+# kept), so LOADER empties the table before it copies the file in (macros/snowflake_stage.sql, load_bound_lines).
+# Its own format: a blank rate (a line bound per unit, or unbound) is a null, and a line of another layout stops the
+# load. A Schedule added to bound_refresh.SCHEDULES only adds rows.
+resource "snowflake_file_format" "bound_lines_csv" {
+  database                       = snowflake_database.tariff_history.name
+  schema                         = snowflake_schema.layer["RAW"].name
+  name                           = local.bound_lines_format
+  format_type                    = "CSV"
+  skip_header                    = 1
+  field_optionally_enclosed_by   = "\""
+  error_on_column_count_mismatch = true
+  empty_field_as_null            = true
+  null_if                        = [""]
+  encoding                       = "UTF8"
+}
+
+resource "snowflake_table" "bound_lines" {
+  database = snowflake_database.tariff_history.name
+  schema   = snowflake_schema.layer["RAW"].name
+  name     = local.bound_lines_table
+  comment  = "Every tariff line of the WTO Schedules read, with its final bound duty (WTO Consolidated Tariff Schedules)."
+
+  column {
+    name     = "SCHEDULE"
+    type     = "VARCHAR(3)"
+    nullable = false
+  }
+  column {
+    name     = "PART"
+    type     = "VARCHAR(20)"
+    nullable = false
+  }
+  column {
+    name     = "LINE"
+    type     = "VARCHAR(16)"
+    nullable = false
+  }
+  column {
+    name     = "HS6"
+    type     = "VARCHAR(6)"
+    nullable = false
+  }
+  column {
+    name     = "DESCRIPTION"
+    type     = "VARCHAR"
+    nullable = true
+  }
+  column {
+    name     = "BOUND_TEXT"
+    type     = "VARCHAR(1000)"
+    nullable = true
+  }
+  column {
+    name     = "KIND"
+    type     = "VARCHAR(16)"
+    nullable = false
+  }
+  column {
+    name     = "BOUND_RATE"
+    type     = "NUMBER(8,3)"
+    nullable = true
+  }
+}
+
 # Each EU member's imports from the US by 8-digit line of the Combined Nomenclature (data/eurostat/
 # imports_from_us_cn8.csv, Eurostat's Comext, put in the stage under eurostat/): one row per member, year and CN line
 # with its 6-digit code and its euros. A refresh asks every member again and writes the file whole, so LOADER empties
@@ -1376,6 +1449,28 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_wto_notice_li
   depends_on = [snowflake_table.wto_notice_lines]
 }
 
+# LOADER replaces the bound lines the same way: TRUNCATE, INSERT and SELECT on that one table.
+resource "snowflake_grant_privileges_to_account_role" "loader_bound_lines" {
+  account_role_name = snowflake_account_role.loader.name
+  privileges        = ["INSERT", "SELECT", "TRUNCATE"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.bound_lines_table}\""
+  }
+  depends_on = [snowflake_table.bound_lines]
+}
+
+# stg_wto_bound_lines reads the bound lines: SELECT on the table by name, and nothing that writes.
+resource "snowflake_grant_privileges_to_account_role" "transformer_bound_lines" {
+  account_role_name = snowflake_account_role.transformer.name
+  privileges        = ["SELECT"]
+  on_schema_object {
+    object_type = "TABLE"
+    object_name = "\"${local.database}\".\"RAW\".\"${local.bound_lines_table}\""
+  }
+  depends_on = [snowflake_table.bound_lines]
+}
+
 # LOADER replaces Eurostat's CN lines the same way: TRUNCATE, INSERT and SELECT on that one table.
 resource "snowflake_grant_privileges_to_account_role" "loader_eurostat_cn8" {
   account_role_name = snowflake_account_role.loader.name
@@ -1486,7 +1581,7 @@ resource "snowflake_grant_privileges_to_account_role" "transformer_usmca_claims_
 }
 
 # Both loading roles use both file formats; only LOADER loads the Census files, the Comtrade totals, the Spark code
-# shares and claims by line, the WTO notices' lines, Eurostat's CN lines and Census's export lines and totals to their own tables, so
+# shares and claims by line, the WTO notices' lines, Eurostat's CN lines, Census's export lines and totals and the bound lines to their own tables, so
 # only it uses their formats.
 resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
   for_each = {
@@ -1505,6 +1600,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     loader_claims    = [snowflake_account_role.loader.name, local.usmca_claims_spark_format]
     loader_eurostat  = [snowflake_account_role.loader.name, local.eurostat_cn8_format]
     loader_exports   = [snowflake_account_role.loader.name, local.census_exports_format]
+    loader_bound     = [snowflake_account_role.loader.name, local.bound_lines_format]
     transformer_csv  = [snowflake_account_role.transformer.name, local.csv_format]
     transformer_json = [snowflake_account_role.transformer.name, local.json_format]
   }
@@ -1522,7 +1618,7 @@ resource "snowflake_grant_privileges_to_account_role" "file_format_usage" {
     snowflake_file_format.census_quota_year_csv,
     snowflake_file_format.covered_share_codes_csv, snowflake_file_format.usmca_claims_hts10_spark_csv,
     snowflake_file_format.eurostat_cn8_csv,
-    snowflake_file_format.census_exports_csv,
+    snowflake_file_format.census_exports_csv, snowflake_file_format.bound_lines_csv,
   snowflake_file_format.comtrade_totals_csv, snowflake_file_format.wto_notice_lines_csv]
 }
 

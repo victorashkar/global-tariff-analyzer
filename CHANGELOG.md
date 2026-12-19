@@ -6,6 +6,16 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ### Added
 
+- Bound rates by tariff line for four more WTO Schedules: Switzerland's, Australia's, Viet Nam's and Chinese
+  Taipei's (which binds Taiwan), read from the WTO's Consolidated Tariff Schedules on 19 December 2026 with the HS
+  edition each page prints (HS2007, HS2012, HS2017, HS2017). The map's trade-weighted room under the bindings now
+  covers 38 places: Australia 3.78 points over WITS's rate on US goods, Viet Nam 2.48; Switzerland has none, since it
+  binds most lines per 100 kg and its ad valorem lines at 0%, and Taiwan none, since WITS publishes no MFN average for
+  it. The UK's own Schedule is asked for too, but its CTS pages list no lines yet, so the UK stays blank and says why.
+  The Airflow refresh reads each Schedule in its own task in a one-slot pool and merges whatever was read, so one
+  Schedule that fails no longer stops or overwrites the others, and the bound lines get a Snowflake RAW table of their
+  own from Terraform (never applied). ([#191])
+
 - Fix the failing CI on main ([#182]).
 
 - The event study's fourth placebo design (the real pre-event windows moved together by one random offset) now takes

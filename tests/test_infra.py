@@ -136,7 +136,8 @@ def test_the_schemas_are_the_dbt_layers():
                                                                   "TARIFF_EUROSTAT_CN8_CSV",
                                                                   "TARIFF_CENSUS_EXPORTS_CSV",
                                                                   "TARIFF_COMTRADE_TOTALS_CSV",
-                                                                  "TARIFF_WTO_NOTICE_LINES_CSV"}
+                                                                  "TARIFF_WTO_NOTICE_LINES_CSV",
+                                                                  "TARIFF_BOUND_LINES_CSV"}
 
 
 def test_the_role_warehouse_database_and_schema_are_the_profile_defaults():
@@ -428,7 +429,8 @@ def test_transformer_gets_only_select_on_the_census_table_and_loader_only_adds_t
     # (test_loader_only_replaces_the_comtrade_totals..., test_loader_only_replaces_the_wto_notice_lines...,
     # test_loader_only_replaces_the_quota_months...).
     for name, body in granted.items():
-        replaced = {"loader_comtrade_totals", "loader_wto_notice_lines", "loader_census_quota_monthly",
+        replaced = {"loader_comtrade_totals", "loader_wto_notice_lines", "loader_bound_lines",
+                    "loader_census_quota_monthly",
                     "loader_census_quota_year",
                     "loader_covered_share_codes", "loader_usmca_claims_hts10_spark", "loader_eurostat_cn8",
                     "loader_census_exports"}
@@ -630,7 +632,8 @@ def test_loader_only_replaces_the_comtrade_totals_and_transformer_only_reads_the
         assert resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."COMTRADE_TOTALS"'
     assert [name for name, body in granted.items() if "TRUNCATE" in body.get("privileges", [])] == [
         "loader_comtrade_totals", "loader_census_quota_monthly", "loader_census_quota_year", "loader_covered_share_codes",
-        "loader_usmca_claims_hts10_spark", "loader_wto_notice_lines", "loader_eurostat_cn8", "loader_census_exports"]
+        "loader_usmca_claims_hts10_spark", "loader_wto_notice_lines", "loader_bound_lines", "loader_eurostat_cn8",
+        "loader_census_exports"]
     usage = granted["file_format_usage"]["for_each"]
     assert usage["loader_totals"] == ["${snowflake_account_role.loader.name}", "${local.comtrade_totals_format}"]
     assert not any("totals" in key for key in usage if key.startswith("transformer"))
@@ -883,6 +886,49 @@ def test_the_wto_notice_lines_table_has_the_columns_of_the_file_in_their_order()
     assert re.findall(r"'(\w+)'", listed) == columns
     assert [c["nullable"] for c in table["column"]] == [False] * 6 + [True]
     assert table["column"][5]["type"] == "VARCHAR(6)" and table["column"][6]["type"] == "NUMBER(6,2)"
+
+
+def test_the_bound_lines_table_has_the_columns_of_the_file_in_their_order():
+    """RAW.BOUND_LINES takes data/wto/bound_lines.csv by position, as the macro names its columns; the rate may be
+    null (a line bound per unit, or unbound), and so may a description or the printed duty."""
+    import csv
+    table = resources("snowflake_table")["bound_lines"]
+    assert resolve(table["name"]) == "BOUND_LINES"
+    assert table["schema"] == '${snowflake_schema.layer["RAW"].name}'
+    columns = [c["name"].lower() for c in table["column"]]
+    with (ROOT / "data" / "wto" / "bound_lines.csv").open() as handle:
+        assert next(csv.reader(handle)) == columns
+    macro = (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+    listed = re.search(r"macro snowflake_bound_lines_columns\(\) %}\s*{{ return\(\[(.*?)\]\) }}", macro,
+                       re.S).group(1)
+    assert re.findall(r"'(\w+)'", listed) == columns
+    assert [c["nullable"] for c in table["column"]] == [False] * 4 + [True, True, False, True]
+    assert table["column"][3]["type"] == "VARCHAR(6)" and table["column"][7]["type"] == "NUMBER(8,3)"
+    # Every stored line fits its column: the longest Schedule code, part, line, printed duty and kind, and every
+    # rate within NUMBER(8,3) (at most 99,999.999, three decimals).
+    with (ROOT / "data" / "wto" / "bound_lines.csv").open(newline="", encoding="utf-8") as handle:
+        lines = list(csv.DictReader(handle))
+    widths = {c["name"].lower(): int(c["type"][8:-1]) for c in table["column"] if c["type"].startswith("VARCHAR(")}
+    for name, width in widths.items():
+        assert max(len(r[name]) for r in lines) <= width, name
+    rates = [r["bound_rate"] for r in lines if r["bound_rate"]]
+    assert all(float(rate) < 100000 and len(rate.partition(".")[2]) <= 3 for rate in rates)
+
+
+def test_loader_only_replaces_the_bound_lines_and_transformer_only_reads_them():
+    granted = resources("snowflake_grant_privileges_to_account_role")
+    transformer, loader = granted["transformer_bound_lines"], granted["loader_bound_lines"]
+    assert role_of(transformer["account_role_name"]) == "TRANSFORMER" and transformer["privileges"] == ["SELECT"]
+    assert role_of(loader["account_role_name"]) == "LOADER"
+    assert set(loader["privileges"]) == {"INSERT", "SELECT", "TRUNCATE"}
+    for grant in (transformer, loader):
+        assert resolve(grant["on_schema_object"][0]["object_name"]) == '"TARIFF_HISTORY"."RAW"."BOUND_LINES"'
+    usage = granted["file_format_usage"]["for_each"]
+    assert usage["loader_bound"] == ["${snowflake_account_role.loader.name}", "${local.bound_lines_format}"]
+    assert not any("bound" in key for key in usage if key.startswith("transformer"))
+    found = resources("snowflake_file_format")["bound_lines_csv"]
+    assert resolve(found["name"]) == "TARIFF_BOUND_LINES_CSV" and found["empty_field_as_null"] is True
+    assert "snowflake_file_format('bound_lines_csv')" in (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
 
 
 def test_the_wto_notice_lines_format_is_its_own_reads_a_blank_rate_as_null_and_is_the_one_dbt_names():

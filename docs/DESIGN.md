@@ -22,7 +22,7 @@ It is not a classification tool, a filing tool or a forecast.
 ## Data
 
 Real public data only, listed with links, licences and dates in [DATA.md](DATA.md): World Bank WITS tariff tables
-and the bound rates WITS computes (published as World Bank indicators), the bound duty of every tariff line of eight WTO Schedules (the WTO's Consolidated Tariff Schedules, read from its public pages) with UN Comtrade's US exports by code to the places they bind,
+and the bound rates WITS computes (published as World Bank indicators), the bound duty of every tariff line of twelve WTO Schedules (the WTO's Consolidated Tariff Schedules, read from its public pages) with UN Comtrade's US exports by code to the places they bind,
 the USITC tariff schedule (chapters 1 to 97 and headings 9903), the Federal Register API, World Bank indicators, IMF trade by partner (US imports for 2022 to 2025), US Census Bureau imports from Canada and Mexico by code and special program claimed, and from every country by 10-digit number in chapters 44, 87 and 94 (from Canada and Mexico by month in the 13 chapters where a section 232 list names lines of 8 and 10 digits),
 the WTO's notices of proposed suspension of concessions against US goods (Article 12.5 of the Agreement on Safeguards, docs.wto.org) with UN Comtrade's US exports by code to the members they tax and Eurostat's Comext imports of each EU member from the US by 8-digit CN line, which the EU's lists are matched to line by line,
 and the Kenneth R. French industry returns. A small synthetic sample of shipments is made by a script and labelled synthetic wherever it shows.
@@ -163,7 +163,8 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    (`sources/wto.py` reads the PDFs; `stg_wto_notice_lines`) to US exports by 6-digit code to each member they tax
    (`stg_us_exports_hs6`) and gives per partner, notice and WITS group the share listed and the points of extra duty;
    `measures.py` adds the points to WITS's rate on US goods for the map and the country page, or says why nothing is
-   added; on Snowflake the lines land in a typed RAW table (`WTO_NOTICE_LINES`, created by Terraform). The mart
+   added; on Snowflake the lines land in a typed RAW table (`WTO_NOTICE_LINES`, created by Terraform), as do the
+   bound lines (`BOUND_LINES`, emptied and refilled whole, so a new Schedule only adds rows). The mart
    `bound_rates_by_group` averages the bound rates of every line of the Schedules read (`stg_wto_bound_lines`) by place
    and WITS group, simple and weighted by US exports by code (`stg_us_exports_bound`), beside WITS's MFN averages, and
    gives the overhang only where the gap is room (not negative, not a group bound mostly per unit); `line_bindings.py`
@@ -194,6 +195,11 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    by its own ratio from `freight_by_code` (Census's charges by 10-digit line; the partner's ratio only where Census
    has no line, and for chapter 99), so the flag compares customs value with customs value (`flagged`), and keeps the flag at CIF
    beside it (`flagged_cif`); the reason at FOB is the largest bridge once valuation is taken out.
+   The WTO Schedules are read by a task group `bound_lines`: one mapped task per Schedule of
+   `bound_refresh.SCHEDULES` in a one-slot pool `cts` (about an hour of paced calls each), each writing to a staging
+   folder, then a merge that runs whatever became of them and takes each Schedule from this run where it was read and
+   from the stored files where it was not, so a failed Schedule neither stops the others nor overwrites its stored
+   lines; then the US exports (in the `comtrade` pool) and the Spark job and dbt build of the bound rates.
    `airflow/dags/refresh_markets.py` runs the markets refresh as a DAG of its own: `fetch` (the French factors and
    the 12- and 49-industry files, retried, in a one-slot pool `french`), `events`, the four placebo designs as
    five parallel tasks (the shifted design once per side, `placebo_shifted` and `placebo_shifted_forward`; each

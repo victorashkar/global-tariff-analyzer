@@ -8,7 +8,6 @@ each, with the unbound and non ad valorem lines counted and kept out of the aver
 """
 import csv
 
-from .bound_refresh import SCHEDULES
 
 ALL = "All Products"
 NUMBERS = ("bound_simple", "exports_usd", "matched_usd", "weighted_usd", "unbound_usd", "non_ad_valorem_usd",
@@ -17,7 +16,14 @@ NUMBERS = ("bound_simple", "exports_usd", "matched_usd", "weighted_usd", "unboun
            "direct_share", "correlated_share", "unmatched_share", "bound_weighted_direct")
 COUNTS = ("lines", "ad_valorem_lines", "non_ad_valorem_lines", "unbound_lines")
 SCHEDULE_NAMES = {"EUN": "the European Union", "JPN": "Japan", "CHN": "China", "IND": "India", "CAN": "Canada",
-                  "MEX": "Mexico", "KOR": "Korea", "BRA": "Brazil"}
+                  "MEX": "Mexico", "KOR": "Korea", "BRA": "Brazil", "CHE": "Switzerland", "AUS": "Australia",
+                  "VNM": "Viet Nam", "TWN": "Chinese Taipei", "GBR": "the United Kingdom"}
+# Places whose Schedule bound_refresh.SCHEDULES asks for but the CTS does not print, with the reason.
+NOT_IN_CTS = {
+    "GBR": ("the United Kingdom's own WTO Schedule (in force since 1 January 2021) is not in the WTO's Consolidated "
+            "Tariff Schedules yet: its CTS pages list no tariff lines and no HS edition, and the WTO's Goods Schedules "
+            "e-library lists its procedure, G/MA/TAR/RS/570, as under reservations"),
+}
 
 WHY_NOT = {
     "unbound": "no line of the group is bound at an ad valorem rate",
@@ -106,8 +112,15 @@ class LineBindings:
         return self.conversion.converted(iso3)
 
     def missing(self, iso3, name):
-        """Why a place has no row: not a WTO member, or a Schedule not read yet."""
-        read = ", ".join(SCHEDULE_NAMES[code] for code, _ in SCHEDULES.values())
+        """Why a place has no row: a Schedule the CTS does not print, or one not read yet."""
+        if iso3 in NOT_IN_CTS:
+            return "%s's Schedule has not been read line by line: %s" % (name, NOT_IN_CTS[iso3])
+        codes = []
+        for groups in self.places.values():
+            code = groups[ALL]["schedule"] if ALL in groups else None
+            if code and code not in codes:
+                codes.append(code)
+        read = ", ".join(SCHEDULE_NAMES.get(code, code) for code in codes)
         return ("%s's Schedule has not been read line by line; the Schedules read so far are those of %s"
                 % (name, read))
 

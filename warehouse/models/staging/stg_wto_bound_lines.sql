@@ -11,7 +11,8 @@ select
     g.product_group,
     l.bound_text,
     l.kind,
-    cast(nullif(l.bound_rate, '') as double) as bound_rate
+    -- A number in Snowflake's typed raw.bound_lines (infra/), text in DuckDB's read of the file: one cast for both.
+    cast(nullif(cast(l.bound_rate as varchar), '') as double) as bound_rate
 from {{ source('stored', 'bound_lines') }} as l
 join {{ source('stored', 'bound_places') }} as p on p.schedule = l.schedule
 join {{ ref('wits_groups') }} as g on substr(l.line, 1, 2) between g.first_chapter and g.last_chapter

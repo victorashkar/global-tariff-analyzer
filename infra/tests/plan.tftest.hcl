@@ -794,3 +794,39 @@ run "wto_notice_lines" {
     error_message = "Only LOADER uses the lines file's format."
   }
 }
+
+# The table every tariff line of the WTO Schedules read lands in, its own file format and the grants on it: LOADER
+# empties and refills it, TRANSFORMER (stg_wto_bound_lines) only reads it. A new Schedule only adds rows.
+run "bound_lines" {
+  command = plan
+
+  assert {
+    condition     = snowflake_table.bound_lines.name == "BOUND_LINES" && snowflake_table.bound_lines.schema == "RAW"
+    error_message = "The bound lines land in RAW.BOUND_LINES."
+  }
+
+  assert {
+    condition     = join(",", [for c in snowflake_table.bound_lines.column : c.name]) == "SCHEDULE,PART,LINE,HS6,DESCRIPTION,BOUND_TEXT,KIND,BOUND_RATE"
+    error_message = "The columns are those of data/wto/bound_lines.csv, in its order (COPY INTO loads by position)."
+  }
+
+  assert {
+    condition     = snowflake_table.bound_lines.column[7].nullable && snowflake_table.bound_lines.column[7].type == "NUMBER(8,3)" && !snowflake_table.bound_lines.column[2].nullable && snowflake_table.bound_lines.column[3].type == "VARCHAR(6)"
+    error_message = "The rate may be null (a line bound per unit, or unbound); the line and its 6-digit code are text so that leading zeros stay."
+  }
+
+  assert {
+    condition     = snowflake_file_format.bound_lines_csv.name == "TARIFF_BOUND_LINES_CSV" && snowflake_file_format.bound_lines_csv.skip_header == 1 && snowflake_file_format.bound_lines_csv.error_on_column_count_mismatch == true && snowflake_file_format.bound_lines_csv.empty_field_as_null == true
+    error_message = "The file skips its header, reads a blank rate as null and a line of another layout stops the load."
+  }
+
+  assert {
+    condition     = toset(snowflake_grant_privileges_to_account_role.loader_bound_lines.privileges) == toset(["INSERT", "SELECT", "TRUNCATE"]) && toset(snowflake_grant_privileges_to_account_role.transformer_bound_lines.privileges) == toset(["SELECT"])
+    error_message = "LOADER empties and refills the bound lines table; TRANSFORMER only reads it."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_bound_lines.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"BOUND_LINES\"" && snowflake_grant_privileges_to_account_role.file_format_usage["loader_bound"].account_role_name == "LOADER" && !contains(keys(snowflake_grant_privileges_to_account_role.file_format_usage), "transformer_bound")
+    error_message = "The grants name the one table, and only LOADER uses its format."
+  }
+}

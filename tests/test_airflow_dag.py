@@ -18,7 +18,7 @@ from airflow_home import DAGS, ROOT
 pytest.importorskip("airflow.sdk")
 from airflow.models.dagbag import DagBag                     # noqa: E402
 
-from tariffatlas import trade_refresh                         # noqa: E402
+from tariffatlas import bound_refresh, trade_refresh          # noqa: E402
 from tariffatlas.sources import http                         # noqa: E402
 
 ANSWER = (ROOT / "tests" / "data" / "comtrade_answer.json").read_text()
@@ -28,6 +28,12 @@ CHAPTER99 = (ROOT / "tests" / "data" / "comtrade_chapter99_answer.json").read_te
 # $429,604,898,391 at CIF and $419,506,270,922 at FOB in 2023.
 TOTALS = (ROOT / "tests" / "data" / "comtrade_totals_answer.json").read_text()
 THROTTLED = "https://comtradeapi.un.org/... could not be read (HTTP 429)"
+
+
+def dag_module():
+    """The DAG file's module as DagBag imported it (for its constants)."""
+    return next(m for name, m in sys.modules.items() if m is not None and getattr(m, "CTS_POOL", None)
+                and hasattr(m, "read_schedule"))
 
 
 def load(monkeypatch=None, data=None):
@@ -65,7 +71,7 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     assert dag.get_task("history").upstream_task_ids == {"manifest", "census_hts10", "census_claims",
                                                          "census_claims_all", "census_charges", "census_quota_monthly",
                                                          "census_quota_year", "wto_notifications", "eurostat_cn8", "census_exports_sb8",
-                                                         "bound_lines"}
+                                                         "bound_lines.bound_rates"}
     # Census's import charges by 10-digit line too, outside the Comtrade pool: the history, then the Spark jobs
     # (freight_by_code among them) and the report all come after it.
     assert dag.get_task("census_charges").upstream_task_ids == set()
@@ -103,10 +109,10 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     assert sb_lines.upstream_task_ids == {"wto_notifications", "eurostat_cn8"}
     assert sb_lines.downstream_task_ids == {"history"} and sb_lines.trigger_rule == "all_done"
     assert sb_lines.pool != "comtrade" and sb_lines.priority_weight == 0 and sb_lines.retries == 2
-    # The bound lines come from ttd.wto.org and their weights from Comtrade: in the pool, before the history.
-    assert dag.get_task("bound_lines").upstream_task_ids == set()
-    assert dag.get_task("bound_lines").downstream_task_ids == {"history"}
-    assert dag.get_task("bound_lines").pool == "comtrade" and dag.get_task("bound_lines").retries >= 1
+    # The bound lines come from ttd.wto.org, one mapped task per Schedule in the cts pool, then the merge, the
+    # weights from Comtrade in its pool, and the averages, before the history (test_the_bound_lines_group_...).
+    assert dag.get_task("bound_lines.read_schedule").upstream_task_ids == set()
+    assert dag.get_task("bound_lines.bound_rates").downstream_task_ids == {"history"}
     assert dag.get_task("history").downstream_task_ids == {"shares"}
     assert dag.get_task("shares").downstream_task_ids == {"report"}
     # Chapter 99 asks only for the partners the merge found, so it comes after every fetch task, through the merge.
@@ -273,19 +279,138 @@ def test_the_wto_notifications_task_reads_the_notices_then_builds_the_measures_m
     assert done == ["wto_notifications", "+partner_measures_on_us"]
 
 
-def test_the_bound_lines_task_reads_the_schedules_then_builds_the_bound_rates_mart(monkeypatch):
-    """bound_lines runs the refresh step (the CTS lines, the US exports and the Spark job bound_rates), then a dbt
-    build of bound_rates_by_group with everything upstream; both are replaced by recorders here, as the parser is
-    tested in test_bound_rates.py on a stored page and the build there too."""
+def test_the_bound_lines_group_maps_one_task_per_schedule_in_its_own_pool_then_merges_whatever_happened(monkeypatch):
+    """bound_lines.read_schedule is one mapped task per Schedule of bound_refresh.SCHEDULES (13: the eight read
+    before and Switzerland, Australia, Viet Nam, Chinese Taipei and the UK), each named by its member, in the
+    one-slot pool `cts`, retried twice ten minutes apart. The merge runs whatever became of them (all_done); then
+    the exports in the comtrade pool and the averages."""
+    monkeypatch.delenv("TRADE_DATA_DIR", raising=False)
+    dag = load()
+    read = dag.get_task("bound_lines.read_schedule")
+    members = [kwargs["member"] for kwargs in read.expand_input.value["op_kwargs"]]
+    assert members == list(bound_refresh.SCHEDULES) and len(members) == 13
+    assert members[-5:] == ["switzerland", "australia", "viet-nam", "chinese-taipei", "united-kingdom"]
+    assert read.partial_kwargs["pool"] == dag_module().CTS_POOL == "cts"
+    assert read.partial_kwargs["retries"] == 2
+    assert read.partial_kwargs["retry_delay"] == datetime.timedelta(minutes=10)
+    assert read.partial_kwargs["map_index_template"] == "{{ task.op_kwargs['member'] }}"
+    merge = dag.get_task("bound_lines.merge_schedules")
+    assert merge.upstream_task_ids == {"bound_lines.read_schedule"} and merge.trigger_rule == "all_done"
+    exports = dag.get_task("bound_lines.us_exports")
+    assert exports.upstream_task_ids == {"bound_lines.merge_schedules"}
+    assert exports.pool == "comtrade" and exports.retries >= 1
+    assert dag.get_task("bound_lines.bound_rates").upstream_task_ids == {"bound_lines.us_exports"}
+    # The image creates the new pool with the other two before Airflow starts.
+    assert "airflow pools set cts 1" in (ROOT / "airflow" / "Dockerfile").read_text()
+
+
+def test_the_bound_rates_task_runs_the_spark_job_then_builds_the_bound_rates_mart(monkeypatch):
+    """bound_rates runs the Spark job bound_rates, then a dbt build of bound_rates_by_group with everything
+    upstream; both are replaced by recorders here (the job and the build are tested in test_bound_rates.py)."""
     import refresh
     import warehouse
     monkeypatch.delenv("TRADE_DATA_DIR", raising=False)
     dag = load()
     done = []
-    monkeypatch.setattr(refresh, "refresh_bound_lines", lambda: done.append("bound_lines"))
+    monkeypatch.setattr(refresh, "bound_rates", lambda: done.append("bound_rates"))
     monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 7)
-    assert dag.get_task("bound_lines").python_callable() == {"built": 7}
-    assert done == ["bound_lines", "+bound_rates_by_group"]
+    assert dag.get_task("bound_lines.bound_rates").python_callable() == {"built": 7}
+    assert done == ["bound_rates", "+bound_rates_by_group"]
+
+
+def _bound_row(schedule, line, text, kind, rate):
+    return {"schedule": schedule, "part": "part1-section2", "line": line, "hs6": line[:6], "description": "x",
+            "bound_text": text, "kind": kind, "bound_rate": rate}
+
+
+def test_a_failing_schedule_leaves_its_stored_lines_and_the_files_unchanged(database, monkeypatch, tmp_path):
+    """A real run of the group by Airflow over three Schedules: Mexico is read (two new lines), Switzerland's pages
+    cannot be read (HTTP 503 at the first try and at both retries: 3 tries), and the CTS has no lines of the UK
+    (fails at once, 1 try, no retry). The merge still runs: Mexico's lines are replaced, Switzerland's two stored
+    lines and its edition are kept as they were, the UK stays absent, and nothing is left staged. Then a second
+    run where every Schedule fails writes the three files back byte for byte."""
+    import refresh
+    import warehouse
+    from tariffatlas.sources import cts
+    monkeypatch.delenv("TRADE_DATA_DIR", raising=False)
+    data, cache = tmp_path / "data", tmp_path / "cache"
+    (data / "wto").mkdir(parents=True)
+    write = bound_refresh._write_csv
+    write(data / "wto" / "bound_lines.csv", [
+        _bound_row("MEX", "84011000", "35%", "ad valorem", 35.0),
+        _bound_row("CHE", "84011000", "Free", "ad valorem", 0.0),
+        _bound_row("CHE", "02013000", "2200.00 Fr./100 kg brut", "non ad valorem", None)], cts.FIELDS)
+    write(data / "wto" / "bound_editions.csv", [
+        {"schedule": "MEX", "hs_edition": "HS2007", "quote": "Harmonized System version HS 2007", "url": "m"},
+        {"schedule": "CHE", "hs_edition": "HS2007", "quote": "Harmonized System version HS 2007", "url": "c"}],
+        cts.EDITION_FIELDS)
+    write(data / "wto" / "bound_places.csv", [{"schedule": "MEX", "place": "MEX"}, {"schedule": "CHE", "place": "CHE"}],
+          bound_refresh.SCHEDULE_FIELDS)
+    before = {name: (data / "wto" / name).read_bytes() for name in ("bound_lines.csv", "bound_editions.csv",
+                                                                    "bound_places.csv")}
+    calls = []
+
+    def fetch(member, code, part, pause, log, cache):
+        calls.append((member, part))
+        if member == "switzerland":
+            raise http.FetchError("https://ttd.wto.org/en/livewire/update could not be read (HTTP 503)")
+        if member == "united-kingdom":
+            return []
+        return [_bound_row(code, "8401100%d" % (part == cts.PARTS[1]), "20%", "ad valorem", 20.0)]
+
+    def edition(member, code, pause):
+        return {"schedule": code, "hs_edition": "HS2007", "quote": "Harmonized System version HS 2007",
+                "url": cts.PAGE % (member, cts.PARTS[1])}
+
+    monkeypatch.setattr(bound_refresh, "SCHEDULES", {"mexico": ("MEX", ("MEX",)), "switzerland": ("CHE", ("CHE",)),
+                                                     "united-kingdom": ("GBR", ("GBR",))})
+    monkeypatch.setattr(cts, "fetch_part", fetch)
+    monkeypatch.setattr(cts, "fetch_edition", edition)
+    monkeypatch.setattr(refresh, "DATA", data)
+    monkeypatch.setattr(refresh, "CACHE", cache)
+    after = []
+    monkeypatch.setattr(refresh, "bound_exports", lambda: after.append("exports") or [])
+    monkeypatch.setattr(refresh, "bound_rates", lambda: after.append("rates"))
+    monkeypatch.setattr(warehouse, "build_models", lambda selector: after.append(selector) or 1)
+
+    def run():
+        dag = load().partial_subset(task_ids=["bound_lines.read_schedule", "bound_lines.merge_schedules",
+                                              "bound_lines.us_exports", "bound_lines.bound_rates"],
+                                    include_upstream=False, include_downstream=False)
+        for task in dag.tasks:
+            task.retry_delay = task.max_retry_delay = datetime.timedelta(0)
+            if task.task_id == "bound_lines.read_schedule":
+                task.partial_kwargs["retry_delay"] = datetime.timedelta(0)
+        return {(ti.task_id, ti.map_index): (ti.state, ti.try_number) for ti in dag.test().get_task_instances()}
+
+    assert run() == {("bound_lines.read_schedule", 0): ("success", 1),
+                     ("bound_lines.read_schedule", 1): ("failed", 3),
+                     ("bound_lines.read_schedule", 2): ("failed", 1),
+                     ("bound_lines.merge_schedules", -1): ("success", 1),
+                     ("bound_lines.us_exports", -1): ("success", 1),
+                     ("bound_lines.bound_rates", -1): ("success", 1)}
+    # Mexico: both parts, once. Switzerland: the first part, at each of 3 tries. The UK: both parts, once.
+    assert calls.count(("mexico", cts.PARTS[0])) == 1 and calls.count(("switzerland", cts.PARTS[0])) == 3
+    assert calls.count(("united-kingdom", cts.PARTS[1])) == 1 and after == ["exports", "rates", "+bound_rates_by_group"]
+    lines = rows(data / "wto" / "bound_lines.csv")
+    assert [(r["schedule"], r["line"], r["bound_text"]) for r in lines] == [
+        ("MEX", "84011000", "20%"), ("MEX", "84011001", "20%"),
+        ("CHE", "84011000", "Free"), ("CHE", "02013000", "2200.00 Fr./100 kg brut")]
+    assert [r["url"] for r in rows(data / "wto" / "bound_editions.csv")] == [
+        "https://ttd.wto.org/en/data/cts/mexico/part1-section2", "c"]
+    assert (data / "wto" / "bound_places.csv").read_bytes() == before["bound_places.csv"]
+    assert not any(bound_refresh.staging(cache).iterdir())
+
+    # Every Schedule failing: the stored files come back as they were, byte for byte.
+    monkeypatch.setattr(cts, "fetch_part", lambda member, *args, **kwargs: [])
+    for name, content in before.items():
+        (data / "wto" / name).write_bytes(content)
+    states = run()
+    assert {k: v for k, v in states.items() if k[0] == "bound_lines.read_schedule"} == {
+        ("bound_lines.read_schedule", i): ("failed", 1) for i in range(3)}
+    assert states[("bound_lines.merge_schedules", -1)] == ("success", 1)
+    for name, content in before.items():
+        assert (data / "wto" / name).read_bytes() == content, name
 
 
 def test_the_eurostat_task_reads_the_cn_lines_then_builds_the_measures_mart(monkeypatch):
@@ -459,7 +584,11 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
                      "census_claims_all": ("skipped", 0),
                      "census_charges": ("skipped", 1), "census_quota_monthly": ("skipped", 1),
                      "census_quota_year": ("skipped", 1),
-                     "wto_notifications": ("skipped", 1), "eurostat_cn8": ("skipped", 1), "bound_lines": ("skipped", 1),
+                     "wto_notifications": ("skipped", 1), "eurostat_cn8": ("skipped", 1),
+                     # Each Schedule's read steps aside (one key for the 13 mapped tasks), the merge too, and
+                     # Airflow skips the exports and the averages after it without a try.
+                     "bound_lines.read_schedule": ("skipped", 1), "bound_lines.merge_schedules": ("skipped", 1),
+                     "bound_lines.us_exports": ("skipped", 0), "bound_lines.bound_rates": ("skipped", 0),
                      "census_exports_sb8": ("skipped", 1),
                      "totals": ("success", 1), "census_totals": ("skipped", 1),
                      "reconcile": ("skipped", 1)}

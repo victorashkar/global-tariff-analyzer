@@ -79,11 +79,14 @@
                                            .cache/census), and the dbt seed schedule_b_cn_lines matching Schedule B's
                                            lines to the CN lines (labels from Eurostat's CN codelist), so that the
                                            EU's lists are also measured on the US side
-    python scripts/refresh.py bound_lines  the final bound duty of every tariff line of eight WTO Schedules (the EU,
-                                           Japan, China, India, Canada, Mexico, Korea, Brazil) from the WTO's
-                                           Consolidated Tariff Schedules (slow: about 4,150 pages of 25 rows), US
-                                           exports by 6-digit code (Comtrade, 2025) to the places not stored yet,
-                                           and the PySpark job bound_rates, which averages them by product group
+    python scripts/refresh.py bound_lines  the final bound duty of every tariff line of the WTO Schedules of
+                                           bound_refresh.SCHEDULES (the EU, Japan, China, India, Canada, Mexico,
+                                           Korea, Brazil, Switzerland, Australia, Viet Nam, Chinese Taipei and the
+                                           UK, whose CTS pages print no lines yet) from the WTO's Consolidated Tariff
+                                           Schedules (slow: about an hour of paced calls a Schedule), one Schedule at
+                                           a time, a Schedule that fails keeping its stored lines; US exports by
+                                           6-digit code (Comtrade, 2025) to the places not stored yet, and the
+                                           PySpark job bound_rates, which averages them by product group
     python scripts/refresh.py hs_correlation  the WCO's Table II correlating each HS edition to the next (2002 to
                                            2022, four PDFs, stored as text by page), the pairs of 6-digit codes read
                                            from them as the dbt seed hs_correlations, and each edition's codes from
@@ -1322,14 +1325,31 @@ def refresh_hs_correlation():
         len(rows), len(records), {e: len(c) for e, c in sorted(by_edition.items())}))
 
 
-def refresh_bound_lines():
-    """The bound duty of every tariff line of bound_refresh.SCHEDULES (the WTO's Consolidated Tariff Schedules) and
-    US exports by code to the places those Schedules bind that are not stored yet, then the PySpark job bound_rates
-    (Java 17 or 21), whose file the history's test holds the mart bound_rates_by_group to."""
+def bound_schedule(member):
+    """One Schedule of bound_refresh.SCHEDULES read from the CTS into the staging folder (.cache/bound_schedules);
+    the pages are kept in .cache/cts, so a retry asks only for the pages missing. Raises when it cannot be read."""
+    return bound_refresh.read_schedule(member, bound_refresh.staging(CACHE), cache=CACHE / "cts")
+
+
+def bound_merge():
+    """data/wto/bound_lines.csv, bound_editions.csv and bound_places.csv from the Schedules staged in this run and,
+    for the others, the stored rows."""
+    return bound_refresh.merge(DATA, bound_refresh.staging(CACHE))
+
+
+def bound_exports():
+    """US exports by code to the places of the stored Schedules not in data/wto/us_exports_hs6.csv."""
+    return bound_refresh.exports(DATA, cache=trade_refresh.settings(os.environ, ROOT)["cache"])
+
+
+def bound_rates(merged=None, exports=None):
+    """The manifest's entry for the stored lines, then the PySpark job bound_rates (Java 17 or 21), whose file the
+    history's test holds the mart bound_rates_by_group to."""
     import subprocess
-    lines = bound_refresh.lines(DATA, cache=CACHE / "cts")
-    editions = bound_refresh.editions(DATA)
-    exports = bound_refresh.exports(DATA, cache=trade_refresh.settings(os.environ, ROOT)["cache"])
+    lines = read_csv(DATA / "wto" / bound_refresh.LINES)
+    editions = read_csv(DATA / "wto" / bound_refresh.EDITIONS)
+    exported = read_csv(DATA / "wto" / bound_refresh.EXPORTS)
+    stored = {r["schedule"] for r in lines}
     kinds = {k: sum(r["kind"] == k for r in lines) for k in ("ad valorem", "non ad valorem", "unbound")}
     record("bound_lines",
            source="WTO, Consolidated Tariff Schedules (CTS): the final bound duty of every tariff line of Part I "
@@ -1339,15 +1359,35 @@ def refresh_bound_lines():
            url=cts.PAGE % ("{member}", "{part}"),
            files=["data/wto/bound_lines.csv", "data/wto/bound_places.csv", "data/wto/" + bound_refresh.EDITIONS,
                   "data/wto/" + bound_refresh.EXPORTS],
-           records=len(lines), kinds=kinds, editions={r["schedule"]: r["hs_edition"] for r in editions}, schedules={m: code for m, (code, _) in bound_refresh.SCHEDULES.items()},
-           export_rows=len(exports), year=wto_refresh.EXPORT_YEAR,
+           records=len(lines), kinds=kinds, editions={r["schedule"]: r["hs_edition"] for r in editions},
+           schedules={m: code for m, (code, _) in bound_refresh.SCHEDULES.items() if code in stored},
+           not_read={m: code for m, (code, _) in bound_refresh.SCHEDULES.items() if code not in stored},
+           export_rows=len(exported), year=wto_refresh.EXPORT_YEAR,
            licence="WTO data, public; UN Comtrade terms of use; cite the WTO and UN Comtrade")
     done = subprocess.run([sys.executable, "-m", "tariffatlas.spark.bound_rates"], cwd=ROOT, capture_output=True,
                           text=True)
     if done.returncode:
         raise SystemExit("the Spark job bound_rates failed: %s" % done.stderr[-2000:])
-    print("  bound_lines: %d lines (%s), %d export rows; %s" % (len(lines), kinds, len(exports),
+    print("  bound_lines: %d lines (%s), %d export rows; %s" % (len(lines), kinds, len(exported),
                                                                done.stdout.strip()))
+    return {"lines": len(lines), "export_rows": len(exported)}
+
+
+def refresh_bound_lines():
+    """The bound duty of every tariff line of bound_refresh.SCHEDULES (the WTO's Consolidated Tariff Schedules), one
+    Schedule after another; a Schedule that cannot be read is reported and keeps its stored lines (none, if it never
+    had any), and the rest are merged, then US exports by code to the places not stored yet and the Spark job."""
+    failed = {}
+    for member in bound_refresh.SCHEDULES:
+        try:
+            bound_schedule(member)
+        except http.FetchError as exc:
+            failed[member] = str(exc)
+            print("  %s not read: %s" % (member, exc))
+    merged = bound_merge()
+    bound_exports()
+    bound_rates()
+    return dict(merged, failed=failed)
 
 
 # Datasets whose refresh records the history afterwards. comtrade, notes and census have no snapshot, but the marts

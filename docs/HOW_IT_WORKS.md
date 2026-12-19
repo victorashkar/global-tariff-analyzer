@@ -3037,9 +3037,10 @@ stored row. One of the map's measures colours countries by the all-products over
 
 ### Every group, from the bound rate of every line: simple and trade-weighted
 
-The three groups above are averages someone else computed. For eight WTO Schedules (the EU's, which binds its 27
-members, and those of Japan, China, India, Canada, Mexico, Korea and Brazil: 34 places on the map) the program reads
-the bound rate of **every tariff line** and averages them itself, by the 16 WITS product groups, in two ways.
+The three groups above are averages someone else computed. For twelve WTO Schedules (the EU's, which binds its 27
+members, and those of Japan, China, India, Canada, Mexico, Korea, Brazil, Switzerland, Australia, Viet Nam and
+Chinese Taipei, which binds Taiwan: 38 places on the map) the program reads the bound rate of **every tariff line**
+and averages them itself, by the 16 WITS product groups, in two ways.
 
 - The **simple average** counts every line once. A line nobody trades counts as much as the busiest.
 - The **trade-weighted average** counts each line by what the country really buys from the US under it (US exports
@@ -3125,10 +3126,72 @@ Schedules pages (ttd.wto.org; no account), 25 lines a page, keeping every page i
 exports to the places not stored yet from UN Comtrade's public preview. The PySpark job
 `tariffatlas/spark/bound_rates.py` (the ninth task of the Databricks bundle) writes `data/wto/bound_groups.csv`. The
 dbt mart `bound_rates_by_group` computes the same columns in SQL, adds WITS's MFN averages, the gaps and the
-overhangs, and a dbt test holds it to the Spark file within 0.01 on all 578 rows. The country page has a table "By
+overhangs, and a dbt test holds it to the Spark file within 0.01 on all 646 rows. The country page has a table "By
 product group, from the bound rate of every tariff line" and, below it, the codes matched through the correlation; the map's last measure is the trade-weighted overhang over
 all products; the Tableau workbook and the Power BI model divide summed rate x dollars by summed dollars, so the EU's
 27 members together are weighted by their dollars, never averaged.
+
+### A new place in plain words: Viet Nam
+
+In December 2026 four more Schedules were read: Switzerland's, Australia's, Viet Nam's and Chinese Taipei's. Viet
+Nam shows the whole idea in one place.
+
+**Bound duty and applied duty.** When Viet Nam joined the WTO in 2007 it wrote down, for each of its 8,199 tariff
+lines, the highest duty it may ever charge on goods from other WTO members: the **bound** duty. Soya beans (1201.90)
+are bound at 5%, almonds in shell (0802.51) at 15%, shelled almonds (0802.12) at 10%. The duty its customs office
+really charges today, the **applied** (MFN) duty, may be lower, and often is. The bound duty is a ceiling; the
+applied duty is where the price tag sits under it.
+
+**The overhang** is the distance between the two: how far Viet Nam could raise its duty on US goods tomorrow without
+breaking its WTO promise. A compliance analyst asks it this way: if the US raises its tariffs on Vietnamese goods,
+how much could Viet Nam answer, legally, on what it buys from the US?
+
+**Three lines by hand** (`tests/test_bound_new_schedules.py`). What the US sold Viet Nam in 2025 under each code:
+
+| Line | What | Bound | US goods, 2025 | Bound x dollars |
+|---|---|---|---|---|
+| 1201.90.00 | Soya beans | 5% | $580,684,606 | 2,903,423,030 |
+| 0802.51.00 | Almonds, in shell | 15% | $392,072,969 | 5,881,094,535 |
+| 0802.12.00 | Almonds, shelled | 10% | $215,374,817 | 2,153,748,170 |
+| | | | $1,188,132,392 | 10,938,265,735 |
+
+- Simple average of the three bounds: (5 + 15 + 10) / 3 = **10%**.
+- Trade-weighted: 10,938,265,735 / 1,188,132,392 = **9.21%**. The soya beans, half the dollars, pull it below 10%.
+- WITS says Viet Nam's applied MFN duty on US vegetable products averages 4.54% (weighted by what it imports from the
+  US). So on these three goods Viet Nam could raise its duty by 9.21 - 4.54 = **4.67 points** on average and still
+  keep its promise.
+- Against WITS's simple MFN average for the group, 14.54%, the simple bound average of the three is lower (10 - 14.54
+  is negative). That is not a broken promise: the 14.54% is over all of Viet Nam's vegetable lines, not these three.
+  Negative gaps are never called room.
+
+The Spark job and the dbt mart give the same 10%, 9.21% and 4.67 points from the same three lines.
+
+**All of Viet Nam.** Over every line, Viet Nam's bindings average 14.11% simple and 5.53% on what it buys from the US
+(the US sells it mostly goods with low bindings, such as chips and cotton at 0%), against WITS's applied 3.05% on US
+goods: **2.48 points** of room, the figure on the map. Only 20 of its 8,199 lines are bound per unit and none is
+unbound, so the figure stands.
+
+**The other three, and the UK.**
+
+- **Australia** (6,119 lines, HS2012): bindings average 6.08% on what it buys from the US against WITS's applied
+  2.30% on US goods, **3.78 points**. 216 lines are unbound (no ceiling at all), so the page marks it "partly bound": the 3.78 points are
+  the room on the bound lines.
+- **Switzerland** (8,476 lines, HS2007): it binds 6,963 lines per 100 kg gross ("320.00 Fr./100 kg brut" for
+  semi-manufactured gold), and every line it binds as a percentage is bound at 0%. 35.86% of what it buys from the
+  US is on per-kilo lines, which have no rate to average, so no room is given; the page says why.
+- **Taiwan** (Chinese Taipei's Schedule, 9,145 lines, HS2017): bindings average 6.67% simple and 1.95% on US goods,
+  but WITS publishes no MFN average for Taiwan, so there is nothing to subtract and no overhang. 1.48% of its US goods
+  stay unmatched, nearly all $739 million of 8541.59 (semiconductor devices), a code HS2022 created whose source the
+  WCO's table names only in words.
+- **The United Kingdom** has had its own Schedule since leaving the EU, but the WTO's consolidated pages print none
+  of its lines yet (its certification is "under reservations"), so the map leaves it blank and says so.
+
+**How the Schedules are read now.** Each Schedule takes about an hour of polite, paced requests (25 lines a call).
+The Airflow refresh reads each one in its own task, one at a time through a pool with one slot, and writes it to a
+side folder first. A last step then writes the stored files: each Schedule from this run if it was read, from the
+stored files if not. So if the UK's pages are empty or Australia's site times out, the other Schedules are still
+updated, and what was stored for the failed one stays exactly as it was. A test runs this in Airflow with one
+Schedule read, one refused three times and one empty, and checks the files byte for byte.
 
 ### Old code books: matching a Schedule printed in an older HS edition
 
@@ -3138,8 +3201,9 @@ important enough to count apart, codes are merged when their trade dwindles, and
 heading moves. The editions in force since 2002 are HS2002, HS2007, HS2012, HS2017 and HS2022.
 
 A WTO Schedule is printed in the edition its country last converted to, and the CTS page of each says which: the
-EU's, Japan's and China's are in HS2002, India's, Mexico's and Brazil's in HS2007, Canada's and Korea's in HS2012
-(`data/wto/bound_editions.csv`, each with the sentence quoted). The US trade of 2025 is in HS2022. Matching the two
+EU's, Japan's and China's are in HS2002, India's, Mexico's, Brazil's and Switzerland's in HS2007, Canada's, Korea's
+and Australia's in HS2012, Viet Nam's and Chinese Taipei's in HS2017 (`data/wto/bound_editions.csv`, each with the
+sentence quoted). The US trade of 2025 is in HS2022. Matching the two
 code for code left a sixth of the dollars on no line: 11.28% of what Mexico buys from the US, 34.13% of what China
 buys, under codes the Schedule does not print.
 
