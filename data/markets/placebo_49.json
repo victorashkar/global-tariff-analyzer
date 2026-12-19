@@ -6566,13 +6566,19 @@
     "ease": 18.0,
     "raise": 51.0
    },
+   "shifted_forward": null,
    "volatility_matched": {
     "ease": 2.002,
     "raise": 9.556
    }
   },
   "shifted": {
-   "design": "the whole set of real windows moved together by one random offset of trading days, drawn from every offset that keeps each moved window a candidate window, so the moved windows share days exactly as the real ones do",
+   "beyond": {
+    "averages": 98,
+    "mean_share": 0.2427,
+    "under_2_5_percent": 4
+   },
+   "design": "the whole set of real windows moved together by one random offset of trading days, back, to the years before the actions, drawn from every offset of that side that keeps each moved window a candidate window, so the moved windows share days exactly as the real ones do",
    "directions": {
     "ease": {
      "Aero": {
@@ -6589,7 +6595,8 @@
       ],
       "real": 1.5413,
       "real_t": 2.3596,
-      "share_below": 0.899
+      "share_below": 0.899,
+      "share_beyond": 0.101
      },
      "Agric": {
       "p": 0.807,
@@ -6605,7 +6612,8 @@
       ],
       "real": 0.2146,
       "real_t": 0.1207,
-      "share_below": 0.5965
+      "share_below": 0.5965,
+      "share_beyond": 0.4035
      },
      "Autos": {
       "p": 0.37,
@@ -6621,7 +6629,8 @@
       ],
       "real": -1.6173,
       "real_t": -0.9609,
-      "share_below": 0.185
+      "share_below": 0.185,
+      "share_beyond": 0.185
      },
      "Banks": {
       "p": 0.766,
@@ -6637,7 +6646,8 @@
       ],
       "real": -0.2226,
       "real_t": -0.3057,
-      "share_below": 0.383
+      "share_below": 0.383,
+      "share_beyond": 0.383
      },
      "Beer": {
       "p": 0.685,
@@ -6653,7 +6663,8 @@
       ],
       "real": -0.4843,
       "real_t": -0.3614,
-      "share_below": 0.3425
+      "share_below": 0.3425,
+      "share_beyond": 0.3425
      },
      "BldMt": {
       "p": 0.815,
@@ -6669,7 +6680,8 @@
       ],
       "real": 0.2201,
       "real_t": 0.3671,
-      "share_below": 0.5925
+      "share_below": 0.5925,
+      "share_beyond": 0.4075
      },
      "Books": {
       "p": 0.519,
@@ -6685,7 +6697,8 @@
       ],
       "real": 0.7958,
       "real_t": 0.832,
-      "share_below": 0.7405
+      "share_below": 0.7405,
+      "share_beyond": 0.2595
      },
      "Boxes": {
       "p": 0.561,
@@ -6701,7 +6714,8 @@
       ],
       "real": 0.4458,
       "real_t": 0.445,
-      "share_below": 0.7195
+      "share_below": 0.7195,
+      "share_beyond": 0.2805
      },
      "BusSv": {
       "p": 0.917,
@@ -6717,7 +6731,8 @@
       ],
       "real": 0.0686,
       "real_t": 0.068,
-      "share_below": 0.5415
+      "share_below": 0.5415,
+      "share_beyond": 0.4585
      },
      "Chems": {
       "p": 0.245,
@@ -6733,7 +6748,8 @@
       ],
       "real": 0.9739,
       "real_t": 0.9984,
-      "share_below": 0.8775
+      "share_below": 0.8775,
+      "share_beyond": 0.1225
      },
      "Chips": {
       "p": 0.55,
@@ -6749,7 +6765,8 @@
       ],
       "real": -0.5932,
       "real_t": -0.6138,
-      "share_below": 0.275
+      "share_below": 0.275,
+      "share_beyond": 0.275
      },
      "Clths": {
       "p": 0.025,
@@ -6765,7 +6782,8 @@
       ],
       "real": 2.5705,
       "real_t": 1.5323,
-      "share_below": 0.9875
+      "share_below": 0.9875,
+      "share_beyond": 0.0125
      },
      "Cnstr": {
       "p": 0.743,
@@ -6781,7 +6799,8 @@
       ],
       "real": 0.4596,
       "real_t": 0.3215,
-      "share_below": 0.6285
+      "share_below": 0.6285,
+      "share_beyond": 0.3715
      },
      "Coal": {
       "p": 0.624,
@@ -6797,7 +6816,8 @@
       ],
       "real": 1.2208,
       "real_t": 0.3804,
-      "share_below": 0.688
+      "share_below": 0.688,
+      "share_beyond": 0.312
      },
      "Drugs": {
       "p": 0.01,
@@ -6813,7 +6833,8 @@
       ],
       "real": 2.247,
       "real_t": 1.14,
-      "share_below": 0.995
+      "share_below": 0.995,
+      "share_beyond": 0.005
      },
      "ElcEq": {
       "p": 0.249,
@@ -6829,7 +6850,8 @@
       ],
       "real": -1.1472,
       "real_t": -0.6191,
-      "share_below": 0.1245
+      "share_below": 0.1245,
+      "share_beyond": 0.1245
      },
      "FabPr": {
       "p": 0.934,
@@ -6845,7 +6867,8 @@
       ],
       "real": 0.0099,
       "real_t": 0.0068,
-      "share_below": 0.533
+      "share_below": 0.533,
+      "share_beyond": 0.467
      },
      "Fin": {
       "p": 0.759,
@@ -6861,7 +6884,8 @@
       ],
       "real": -0.2385,
       "real_t": -0.3558,
-      "share_below": 0.3795
+      "share_below": 0.3795,
+      "share_beyond": 0.3795
      },
      "Food": {
       "p": 0.917,
@@ -6877,7 +6901,8 @@
       ],
       "real": -0.2069,
       "real_t": -0.2039,
-      "share_below": 0.4585
+      "share_below": 0.4585,
+      "share_beyond": 0.4585
      },
      "Fun": {
       "p": 0.638,
@@ -6893,7 +6918,8 @@
       ],
       "real": 0.6336,
       "real_t": 0.344,
-      "share_below": 0.681
+      "share_below": 0.681,
+      "share_beyond": 0.319
      },
      "Gold": {
       "p": 0.131,
@@ -6909,7 +6935,8 @@
       ],
       "real": -4.3236,
       "real_t": -1.8773,
-      "share_below": 0.0655
+      "share_below": 0.0655,
+      "share_beyond": 0.0655
      },
      "Guns": {
       "p": 0.133,
@@ -6925,7 +6952,8 @@
       ],
       "real": -2.1192,
       "real_t": -0.983,
-      "share_below": 0.0665
+      "share_below": 0.0665,
+      "share_beyond": 0.0665
      },
      "Hardw": {
       "p": 0.265,
@@ -6941,7 +6969,8 @@
       ],
       "real": 1.2124,
       "real_t": 1.0931,
-      "share_below": 0.8675
+      "share_below": 0.8675,
+      "share_beyond": 0.1325
      },
      "Hlth": {
       "p": 0.453,
@@ -6957,7 +6986,8 @@
       ],
       "real": -0.7258,
       "real_t": -0.643,
-      "share_below": 0.2265
+      "share_below": 0.2265,
+      "share_beyond": 0.2265
      },
      "Hshld": {
       "p": 0.899,
@@ -6973,7 +7003,8 @@
       ],
       "real": -0.1798,
       "real_t": -0.2242,
-      "share_below": 0.4495
+      "share_below": 0.4495,
+      "share_beyond": 0.4495
      },
      "Insur": {
       "p": 0.071,
@@ -6989,7 +7020,8 @@
       ],
       "real": -1.4631,
       "real_t": -0.9072,
-      "share_below": 0.0355
+      "share_below": 0.0355,
+      "share_beyond": 0.0355
      },
      "LabEq": {
       "p": 0.527,
@@ -7005,7 +7037,8 @@
       ],
       "real": 0.5661,
       "real_t": 0.8065,
-      "share_below": 0.7365
+      "share_below": 0.7365,
+      "share_beyond": 0.2635
      },
      "Mach": {
       "p": 0.801,
@@ -7021,7 +7054,8 @@
       ],
       "real": -0.1245,
       "real_t": -0.1401,
-      "share_below": 0.4005
+      "share_below": 0.4005,
+      "share_beyond": 0.4005
      },
      "Meals": {
       "p": 0.641,
@@ -7037,7 +7071,8 @@
       ],
       "real": 0.3415,
       "real_t": 0.4735,
-      "share_below": 0.6795
+      "share_below": 0.6795,
+      "share_beyond": 0.3205
      },
      "MedEq": {
       "p": 0.065,
@@ -7053,7 +7088,8 @@
       ],
       "real": 1.5788,
       "real_t": 1.7893,
-      "share_below": 0.9675
+      "share_below": 0.9675,
+      "share_beyond": 0.0325
      },
      "Mines": {
       "p": 0.677,
@@ -7069,7 +7105,8 @@
       ],
       "real": -0.5286,
       "real_t": -0.6279,
-      "share_below": 0.3385
+      "share_below": 0.3385,
+      "share_beyond": 0.3385
      },
      "Oil": {
       "p": 0.729,
@@ -7085,7 +7122,8 @@
       ],
       "real": -0.6042,
       "real_t": -0.475,
-      "share_below": 0.3645
+      "share_below": 0.3645,
+      "share_beyond": 0.3645
      },
      "Other": {
       "p": 0.806,
@@ -7101,7 +7139,8 @@
       ],
       "real": 0.181,
       "real_t": 0.1415,
-      "share_below": 0.597
+      "share_below": 0.597,
+      "share_beyond": 0.403
      },
      "Paper": {
       "p": 0.476,
@@ -7117,7 +7156,8 @@
       ],
       "real": -0.6291,
       "real_t": -0.7469,
-      "share_below": 0.238
+      "share_below": 0.238,
+      "share_beyond": 0.238
      },
      "PerSv": {
       "p": 0.612,
@@ -7133,7 +7173,8 @@
       ],
       "real": -0.3815,
       "real_t": -0.3909,
-      "share_below": 0.306
+      "share_below": 0.306,
+      "share_beyond": 0.306
      },
      "RlEst": {
       "p": 0.556,
@@ -7149,7 +7190,8 @@
       ],
       "real": 0.6611,
       "real_t": 0.7922,
-      "share_below": 0.722
+      "share_below": 0.722,
+      "share_beyond": 0.278
      },
      "Rtail": {
       "p": 0.171,
@@ -7165,7 +7207,8 @@
       ],
       "real": -1.1001,
       "real_t": -1.2815,
-      "share_below": 0.0855
+      "share_below": 0.0855,
+      "share_beyond": 0.0855
      },
      "Rubbr": {
       "p": 0.144,
@@ -7181,7 +7224,8 @@
       ],
       "real": 1.4752,
       "real_t": 1.6719,
-      "share_below": 0.928
+      "share_below": 0.928,
+      "share_beyond": 0.072
      },
      "Ships": {
       "p": 0.752,
@@ -7197,7 +7241,8 @@
       ],
       "real": -0.2784,
       "real_t": -0.2668,
-      "share_below": 0.376
+      "share_below": 0.376,
+      "share_beyond": 0.376
      },
      "Smoke": {
       "p": 0.703,
@@ -7213,7 +7258,8 @@
       ],
       "real": -0.6273,
       "real_t": -0.3912,
-      "share_below": 0.3515
+      "share_below": 0.3515,
+      "share_beyond": 0.3515
      },
      "Soda": {
       "p": 0.536,
@@ -7229,7 +7275,8 @@
       ],
       "real": -0.6074,
       "real_t": -0.8215,
-      "share_below": 0.268
+      "share_below": 0.268,
+      "share_beyond": 0.268
      },
      "Softw": {
       "p": 0.353,
@@ -7245,7 +7292,8 @@
       ],
       "real": 0.6106,
       "real_t": 0.6856,
-      "share_below": 0.8235
+      "share_below": 0.8235,
+      "share_beyond": 0.1765
      },
      "Steel": {
       "p": 0.157,
@@ -7261,7 +7309,8 @@
       ],
       "real": 2.5071,
       "real_t": 3.4485,
-      "share_below": 0.9215
+      "share_below": 0.9215,
+      "share_beyond": 0.0785
      },
      "Telcm": {
       "p": 0.874,
@@ -7277,7 +7326,8 @@
       ],
       "real": 0.0618,
       "real_t": 0.0815,
-      "share_below": 0.563
+      "share_below": 0.563,
+      "share_beyond": 0.437
      },
      "Toys": {
       "p": 0.221,
@@ -7293,7 +7343,8 @@
       ],
       "real": 2.1657,
       "real_t": 1.732,
-      "share_below": 0.8895
+      "share_below": 0.8895,
+      "share_beyond": 0.1105
      },
      "Trans": {
       "p": 0.618,
@@ -7309,7 +7360,8 @@
       ],
       "real": 0.4776,
       "real_t": 0.6501,
-      "share_below": 0.691
+      "share_below": 0.691,
+      "share_beyond": 0.309
      },
      "Txtls": {
       "p": 0.332,
@@ -7325,7 +7377,8 @@
       ],
       "real": -1.6781,
       "real_t": -1.1387,
-      "share_below": 0.166
+      "share_below": 0.166,
+      "share_beyond": 0.166
      },
      "Util": {
       "p": 0.566,
@@ -7341,7 +7394,8 @@
       ],
       "real": -0.6801,
       "real_t": -0.9796,
-      "share_below": 0.283
+      "share_below": 0.283,
+      "share_beyond": 0.283
      },
      "Whlsl": {
       "p": 0.955,
@@ -7357,7 +7411,8 @@
       ],
       "real": 0.0249,
       "real_t": 0.0682,
-      "share_below": 0.5225
+      "share_below": 0.5225,
+      "share_beyond": 0.4775
      }
     },
     "raise": {
@@ -7375,7 +7430,8 @@
       ],
       "real": 0.4683,
       "real_t": 0.5772,
-      "share_below": 0.7265
+      "share_below": 0.7265,
+      "share_beyond": 0.2735
      },
      "Agric": {
       "p": 0.011,
@@ -7391,7 +7447,8 @@
       ],
       "real": -2.5943,
       "real_t": -1.8834,
-      "share_below": 0.0055
+      "share_below": 0.0055,
+      "share_beyond": 0.0055
      },
      "Autos": {
       "p": 0.924,
@@ -7407,7 +7464,8 @@
       ],
       "real": -0.0247,
       "real_t": -0.0136,
-      "share_below": 0.462
+      "share_below": 0.462,
+      "share_beyond": 0.462
      },
      "Banks": {
       "p": 0.808,
@@ -7423,7 +7481,8 @@
       ],
       "real": 0.1272,
       "real_t": 0.2568,
-      "share_below": 0.596
+      "share_below": 0.596,
+      "share_beyond": 0.404
      },
      "Beer": {
       "p": 0.905,
@@ -7439,7 +7498,8 @@
       ],
       "real": -0.0428,
       "real_t": -0.047,
-      "share_below": 0.5475
+      "share_below": 0.5475,
+      "share_beyond": 0.5475
      },
      "BldMt": {
       "p": 0.307,
@@ -7455,7 +7515,8 @@
       ],
       "real": 0.7812,
       "real_t": 1.2229,
-      "share_below": 0.8465
+      "share_below": 0.8465,
+      "share_beyond": 0.1535
      },
      "Books": {
       "p": 0.392,
@@ -7471,7 +7532,8 @@
       ],
       "real": -0.6629,
       "real_t": -0.8261,
-      "share_below": 0.196
+      "share_below": 0.196,
+      "share_beyond": 0.196
      },
      "Boxes": {
       "p": 0.099,
@@ -7487,7 +7549,8 @@
       ],
       "real": -1.3251,
       "real_t": -1.7803,
-      "share_below": 0.0495
+      "share_below": 0.0495,
+      "share_beyond": 0.0495
      },
      "BusSv": {
       "p": 0.618,
@@ -7503,7 +7566,8 @@
       ],
       "real": 0.2046,
       "real_t": 0.4031,
-      "share_below": 0.691
+      "share_below": 0.691,
+      "share_beyond": 0.309
      },
      "Chems": {
       "p": 0.159,
@@ -7519,7 +7583,8 @@
       ],
       "real": -0.9213,
       "real_t": -1.1884,
-      "share_below": 0.0795
+      "share_below": 0.0795,
+      "share_beyond": 0.0795
      },
      "Chips": {
       "p": 0.158,
@@ -7535,7 +7600,8 @@
       ],
       "real": -1.0605,
       "real_t": -1.8077,
-      "share_below": 0.079
+      "share_below": 0.079,
+      "share_beyond": 0.079
      },
      "Clths": {
       "p": 0.223,
@@ -7551,7 +7617,8 @@
       ],
       "real": -1.123,
       "real_t": -1.0267,
-      "share_below": 0.1115
+      "share_below": 0.1115,
+      "share_beyond": 0.1115
      },
      "Cnstr": {
       "p": 0.911,
@@ -7567,7 +7634,8 @@
       ],
       "real": 0.0425,
       "real_t": 0.0429,
-      "share_below": 0.5445
+      "share_below": 0.5445,
+      "share_beyond": 0.4555
      },
      "Coal": {
       "p": 0.162,
@@ -7583,7 +7651,8 @@
       ],
       "real": 3.2762,
       "real_t": 1.4128,
-      "share_below": 0.919
+      "share_below": 0.919,
+      "share_beyond": 0.081
      },
      "Drugs": {
       "p": 0.814,
@@ -7599,7 +7668,8 @@
       ],
       "real": -0.1771,
       "real_t": -0.2296,
-      "share_below": 0.407
+      "share_below": 0.407,
+      "share_beyond": 0.407
      },
      "ElcEq": {
       "p": 0.815,
@@ -7615,7 +7685,8 @@
       ],
       "real": 0.1214,
       "real_t": 0.1092,
-      "share_below": 0.5925
+      "share_below": 0.5925,
+      "share_beyond": 0.4075
      },
      "FabPr": {
       "p": 0.534,
@@ -7631,7 +7702,8 @@
       ],
       "real": 0.909,
       "real_t": 0.708,
-      "share_below": 0.733
+      "share_below": 0.733,
+      "share_beyond": 0.267
      },
      "Fin": {
       "p": 0.81,
@@ -7647,7 +7719,8 @@
       ],
       "real": 0.1437,
       "real_t": 0.3679,
-      "share_below": 0.595
+      "share_below": 0.595,
+      "share_beyond": 0.405
      },
      "Food": {
       "p": 0.928,
@@ -7663,7 +7736,8 @@
       ],
       "real": 0.0185,
       "real_t": 0.0369,
-      "share_below": 0.536
+      "share_below": 0.536,
+      "share_beyond": 0.464
      },
      "Fun": {
       "p": 0.268,
@@ -7679,7 +7753,8 @@
       ],
       "real": -1.1318,
       "real_t": -1.0945,
-      "share_below": 0.134
+      "share_below": 0.134,
+      "share_beyond": 0.134
      },
      "Gold": {
       "p": 0.024,
@@ -7695,7 +7770,8 @@
       ],
       "real": 4.4153,
       "real_t": 3.4082,
-      "share_below": 0.988
+      "share_below": 0.988,
+      "share_beyond": 0.012
      },
      "Guns": {
       "p": 0.566,
@@ -7711,7 +7787,8 @@
       ],
       "real": -0.678,
       "real_t": -0.3693,
-      "share_below": 0.283
+      "share_below": 0.283,
+      "share_beyond": 0.283
      },
      "Hardw": {
       "p": 0.411,
@@ -7727,7 +7804,8 @@
       ],
       "real": 0.6379,
       "real_t": 0.4854,
-      "share_below": 0.7945
+      "share_below": 0.7945,
+      "share_beyond": 0.2055
      },
      "Hlth": {
       "p": 0.86,
@@ -7743,7 +7821,8 @@
       ],
       "real": -0.1257,
       "real_t": -0.164,
-      "share_below": 0.43
+      "share_below": 0.43,
+      "share_beyond": 0.43
      },
      "Hshld": {
       "p": 0.346,
@@ -7759,7 +7838,8 @@
       ],
       "real": -0.647,
       "real_t": -1.1625,
-      "share_below": 0.173
+      "share_below": 0.173,
+      "share_beyond": 0.173
      },
      "Insur": {
       "p": 0.416,
@@ -7775,7 +7855,8 @@
       ],
       "real": -0.5284,
       "real_t": -1.0034,
-      "share_below": 0.208
+      "share_below": 0.208,
+      "share_beyond": 0.208
      },
      "LabEq": {
       "p": 0.065,
@@ -7791,7 +7872,8 @@
       ],
       "real": 1.1121,
       "real_t": 1.2611,
-      "share_below": 0.9675
+      "share_below": 0.9675,
+      "share_beyond": 0.0325
      },
      "Mach": {
       "p": 0.432,
@@ -7807,7 +7889,8 @@
       ],
       "real": -0.5594,
       "real_t": -0.6927,
-      "share_below": 0.216
+      "share_below": 0.216,
+      "share_beyond": 0.216
      },
      "Meals": {
       "p": 0.411,
@@ -7823,7 +7906,8 @@
       ],
       "real": -0.5068,
       "real_t": -0.6934,
-      "share_below": 0.2055
+      "share_below": 0.2055,
+      "share_beyond": 0.2055
      },
      "MedEq": {
       "p": 0.899,
@@ -7839,7 +7923,8 @@
       ],
       "real": -0.0679,
       "real_t": -0.1021,
-      "share_below": 0.4495
+      "share_below": 0.4495,
+      "share_beyond": 0.4495
      },
      "Mines": {
       "p": 0.39,
@@ -7855,7 +7940,8 @@
       ],
       "real": 1.0717,
       "real_t": 0.8399,
-      "share_below": 0.805
+      "share_below": 0.805,
+      "share_beyond": 0.195
      },
      "Oil": {
       "p": 0.934,
@@ -7871,7 +7957,8 @@
       ],
       "real": -0.1869,
       "real_t": -0.1532,
-      "share_below": 0.467
+      "share_below": 0.467,
+      "share_beyond": 0.467
      },
      "Other": {
       "p": 0.807,
@@ -7887,7 +7974,8 @@
       ],
       "real": -0.1405,
       "real_t": -0.3033,
-      "share_below": 0.4035
+      "share_below": 0.4035,
+      "share_beyond": 0.4035
      },
      "Paper": {
       "p": 0.699,
@@ -7903,7 +7991,8 @@
       ],
       "real": -0.2311,
       "real_t": -0.3779,
-      "share_below": 0.3495
+      "share_below": 0.3495,
+      "share_beyond": 0.3495
      },
      "PerSv": {
       "p": 0.151,
@@ -7919,7 +8008,8 @@
       ],
       "real": 0.8471,
       "real_t": 1.0585,
-      "share_below": 0.9245
+      "share_below": 0.9245,
+      "share_beyond": 0.0755
      },
      "RlEst": {
       "p": 0.138,
@@ -7935,7 +8025,8 @@
       ],
       "real": 1.4933,
       "real_t": 1.4616,
-      "share_below": 0.931
+      "share_below": 0.931,
+      "share_beyond": 0.069
      },
      "Rtail": {
       "p": 0.315,
@@ -7951,7 +8042,8 @@
       ],
       "real": 0.5897,
       "real_t": 0.6814,
-      "share_below": 0.8425
+      "share_below": 0.8425,
+      "share_beyond": 0.1575
      },
      "Rubbr": {
       "p": 0.851,
@@ -7967,7 +8059,8 @@
       ],
       "real": -0.1474,
       "real_t": -0.1982,
-      "share_below": 0.4255
+      "share_below": 0.4255,
+      "share_beyond": 0.425
      },
      "Ships": {
       "p": 0.13,
@@ -7983,7 +8076,8 @@
       ],
       "real": -1.3997,
       "real_t": -1.4838,
-      "share_below": 0.065
+      "share_below": 0.065,
+      "share_beyond": 0.065
      },
      "Smoke": {
       "p": 0.061,
@@ -7999,7 +8093,8 @@
       ],
       "real": -1.9924,
       "real_t": -1.4635,
-      "share_below": 0.0305
+      "share_below": 0.0305,
+      "share_beyond": 0.0305
      },
      "Soda": {
       "p": 0.44,
@@ -8015,7 +8110,8 @@
       ],
       "real": -0.6331,
       "real_t": -0.964,
-      "share_below": 0.22
+      "share_below": 0.22,
+      "share_beyond": 0.22
      },
      "Softw": {
       "p": 0.094,
@@ -8031,7 +8127,8 @@
       ],
       "real": 0.9874,
       "real_t": 1.61,
-      "share_below": 0.953
+      "share_below": 0.953,
+      "share_beyond": 0.047
      },
      "Steel": {
       "p": 0.236,
@@ -8047,7 +8144,8 @@
       ],
       "real": 1.6194,
       "real_t": 1.2672,
-      "share_below": 0.882
+      "share_below": 0.882,
+      "share_beyond": 0.118
      },
      "Telcm": {
       "p": 0.231,
@@ -8063,7 +8161,8 @@
       ],
       "real": -0.7583,
       "real_t": -0.6047,
-      "share_below": 0.1155
+      "share_below": 0.1155,
+      "share_beyond": 0.1155
      },
      "Toys": {
       "p": 0.116,
@@ -8079,7 +8178,8 @@
       ],
       "real": -2.0096,
       "real_t": -1.9203,
-      "share_below": 0.058
+      "share_below": 0.058,
+      "share_beyond": 0.058
      },
      "Trans": {
       "p": 0.109,
@@ -8095,7 +8195,8 @@
       ],
       "real": -0.943,
       "real_t": -1.8778,
-      "share_below": 0.0545
+      "share_below": 0.0545,
+      "share_beyond": 0.0545
      },
      "Txtls": {
       "p": 0.172,
@@ -8111,7 +8212,8 @@
       ],
       "real": 2.0534,
       "real_t": 1.8386,
-      "share_below": 0.914
+      "share_below": 0.914,
+      "share_beyond": 0.086
      },
      "Util": {
       "p": 0.418,
@@ -8127,7 +8229,8 @@
       ],
       "real": -0.7099,
       "real_t": -1.239,
-      "share_below": 0.209
+      "share_below": 0.209,
+      "share_beyond": 0.209
      },
      "Whlsl": {
       "p": 0.713,
@@ -8143,10 +8246,13 @@
       ],
       "real": 0.1789,
       "real_t": 0.3791,
-      "share_below": 0.6435
+      "share_below": 0.6435,
+      "share_beyond": 0.3565
      }
     }
    },
+   "draws": 2000,
+   "moved_days_checked_sql_and_numpy": 1892,
    "offset_range": [
     -2284,
     -393
@@ -8192,7 +8298,26 @@
    "shared_days_every_draw": {
     "ease": 18,
     "raise": 51
-   }
+   },
+   "side": "before",
+   "trading_days_after_last_window": 56
+  },
+  "shifted_draws": {
+   "after": 0,
+   "before": 2000
+  },
+  "shifted_forward": {
+   "closest": {
+    "fit_in_data": 55,
+    "offset": 38,
+    "windows": 27,
+    "windows_off": 19
+   },
+   "design": "the whole set of real windows moved together by one random offset of trading days, on, to the months after the actions, drawn from every offset of that side that keeps each moved window a candidate window, so the moved windows share days exactly as the real ones do",
+   "draws": 0,
+   "offsets_allowed": 0,
+   "side": "after",
+   "trading_days_after_last_window": 56
   },
   "start": "2016-01-01",
   "volatility_matched": {

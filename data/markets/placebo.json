@@ -1785,13 +1785,19 @@
     "ease": 18.0,
     "raise": 51.0
    },
+   "shifted_forward": null,
    "volatility_matched": {
     "ease": 1.739,
     "raise": 8.507
    }
   },
   "shifted": {
-   "design": "the whole set of real windows moved together by one random offset of trading days, drawn from every offset that keeps each moved window a candidate window, so the moved windows share days exactly as the real ones do",
+   "beyond": {
+    "averages": 24,
+    "mean_share": 0.2954,
+    "under_2_5_percent": 1
+   },
+   "design": "the whole set of real windows moved together by one random offset of trading days, back, to the years before the actions, drawn from every offset of that side that keeps each moved window a candidate window, so the moved windows share days exactly as the real ones do",
    "directions": {
     "ease": {
      "BusEq": {
@@ -1808,7 +1814,8 @@
       ],
       "real": 0.0708,
       "real_t": 0.1119,
-      "share_below": 0.504
+      "share_below": 0.504,
+      "share_beyond": 0.496
      },
      "Chems": {
       "p": 0.65,
@@ -1824,7 +1831,8 @@
       ],
       "real": 0.2321,
       "real_t": 0.3251,
-      "share_below": 0.675
+      "share_below": 0.675,
+      "share_beyond": 0.325
      },
      "Durbl": {
       "p": 0.316,
@@ -1840,7 +1848,8 @@
       ],
       "real": -1.5479,
       "real_t": -0.9716,
-      "share_below": 0.158
+      "share_below": 0.158,
+      "share_beyond": 0.158
      },
      "Enrgy": {
       "p": 0.747,
@@ -1856,7 +1865,8 @@
       ],
       "real": -0.5573,
       "real_t": -0.4463,
-      "share_below": 0.3735
+      "share_below": 0.3735,
+      "share_beyond": 0.3735
      },
      "Hlth": {
       "p": 0.013,
@@ -1872,7 +1882,8 @@
       ],
       "real": 1.8751,
       "real_t": 1.3037,
-      "share_below": 0.9935
+      "share_below": 0.9935,
+      "share_beyond": 0.0065
      },
      "Manuf": {
       "p": 0.56,
@@ -1888,7 +1899,8 @@
       ],
       "real": 0.3849,
       "real_t": 0.7724,
-      "share_below": 0.72
+      "share_below": 0.72,
+      "share_beyond": 0.28
      },
      "Money": {
       "p": 0.469,
@@ -1904,7 +1916,8 @@
       ],
       "real": -0.5465,
       "real_t": -0.8595,
-      "share_below": 0.2345
+      "share_below": 0.2345,
+      "share_beyond": 0.2345
      },
      "NoDur": {
       "p": 0.811,
@@ -1920,7 +1933,8 @@
       ],
       "real": -0.2204,
       "real_t": -0.2918,
-      "share_below": 0.4055
+      "share_below": 0.4055,
+      "share_beyond": 0.4055
      },
      "Other": {
       "p": 0.677,
@@ -1936,7 +1950,8 @@
       ],
       "real": 0.1779,
       "real_t": 0.2204,
-      "share_below": 0.6615
+      "share_below": 0.6615,
+      "share_beyond": 0.3385
      },
      "Shops": {
       "p": 0.143,
@@ -1952,7 +1967,8 @@
       ],
       "real": -0.887,
       "real_t": -1.225,
-      "share_below": 0.0715
+      "share_below": 0.0715,
+      "share_beyond": 0.0715
      },
      "Telcm": {
       "p": 0.874,
@@ -1968,7 +1984,8 @@
       ],
       "real": 0.0618,
       "real_t": 0.0815,
-      "share_below": 0.563
+      "share_below": 0.563,
+      "share_beyond": 0.437
      },
      "Utils": {
       "p": 0.566,
@@ -1984,7 +2001,8 @@
       ],
       "real": -0.6801,
       "real_t": -0.9796,
-      "share_below": 0.283
+      "share_below": 0.283,
+      "share_beyond": 0.283
      }
     },
     "raise": {
@@ -2002,7 +2020,8 @@
       ],
       "real": 0.0357,
       "real_t": 0.122,
-      "share_below": 0.4635
+      "share_below": 0.4635,
+      "share_beyond": 0.5365
      },
      "Chems": {
       "p": 0.161,
@@ -2018,7 +2037,8 @@
       ],
       "real": -0.7179,
       "real_t": -1.2479,
-      "share_below": 0.0805
+      "share_below": 0.0805,
+      "share_beyond": 0.0805
      },
      "Durbl": {
       "p": 0.918,
@@ -2034,7 +2054,8 @@
       ],
       "real": -0.0357,
       "real_t": -0.0206,
-      "share_below": 0.459
+      "share_below": 0.459,
+      "share_beyond": 0.459
      },
      "Enrgy": {
       "p": 0.955,
@@ -2050,7 +2071,8 @@
       ],
       "real": -0.1543,
       "real_t": -0.1284,
-      "share_below": 0.4775
+      "share_below": 0.4775,
+      "share_beyond": 0.4775
      },
      "Hlth": {
       "p": 0.802,
@@ -2066,7 +2088,8 @@
       ],
       "real": -0.1646,
       "real_t": -0.3014,
-      "share_below": 0.401
+      "share_below": 0.401,
+      "share_beyond": 0.401
      },
      "Manuf": {
       "p": 0.734,
@@ -2082,7 +2105,8 @@
       ],
       "real": -0.1828,
       "real_t": -0.303,
-      "share_below": 0.367
+      "share_below": 0.367,
+      "share_beyond": 0.367
      },
      "Money": {
       "p": 0.889,
@@ -2098,7 +2122,8 @@
       ],
       "real": 0.0426,
       "real_t": 0.1127,
-      "share_below": 0.5555
+      "share_below": 0.5555,
+      "share_beyond": 0.4445
      },
      "NoDur": {
       "p": 0.219,
@@ -2114,7 +2139,8 @@
       ],
       "real": -0.7598,
       "real_t": -1.3558,
-      "share_below": 0.1095
+      "share_below": 0.1095,
+      "share_beyond": 0.1095
      },
      "Other": {
       "p": 0.658,
@@ -2130,7 +2156,8 @@
       ],
       "real": -0.1393,
       "real_t": -0.4098,
-      "share_below": 0.329
+      "share_below": 0.329,
+      "share_beyond": 0.329
      },
      "Shops": {
       "p": 0.301,
@@ -2146,7 +2173,8 @@
       ],
       "real": 0.4605,
       "real_t": 0.6067,
-      "share_below": 0.8495
+      "share_below": 0.8495,
+      "share_beyond": 0.1505
      },
      "Telcm": {
       "p": 0.231,
@@ -2162,7 +2190,8 @@
       ],
       "real": -0.7583,
       "real_t": -0.6047,
-      "share_below": 0.1155
+      "share_below": 0.1155,
+      "share_beyond": 0.1155
      },
      "Utils": {
       "p": 0.418,
@@ -2178,10 +2207,13 @@
       ],
       "real": -0.7099,
       "real_t": -1.239,
-      "share_below": 0.209
+      "share_below": 0.209,
+      "share_beyond": 0.209
      }
     }
    },
+   "draws": 2000,
+   "moved_days_checked_sql_and_numpy": 1892,
    "offset_range": [
     -2284,
     -393
@@ -2210,7 +2242,26 @@
    "shared_days_every_draw": {
     "ease": 18,
     "raise": 51
-   }
+   },
+   "side": "before",
+   "trading_days_after_last_window": 56
+  },
+  "shifted_draws": {
+   "after": 0,
+   "before": 2000
+  },
+  "shifted_forward": {
+   "closest": {
+    "fit_in_data": 55,
+    "offset": 38,
+    "windows": 27,
+    "windows_off": 19
+   },
+   "design": "the whole set of real windows moved together by one random offset of trading days, on, to the months after the actions, drawn from every offset of that side that keeps each moved window a candidate window, so the moved windows share days exactly as the real ones do",
+   "draws": 0,
+   "offsets_allowed": 0,
+   "side": "after",
+   "trading_days_after_last_window": 56
   },
   "start": "2016-01-01",
   "volatility_matched": {

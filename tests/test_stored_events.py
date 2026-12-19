@@ -62,7 +62,8 @@ def test_placebo_file_holds_a_distribution_and_no_return_series(results, placebo
             "draw", "percentiles", "directions", "passed", "matched", "volatility_matched", "separate_windows"}
     assert set(placebo_results) == keys | {"pre_event"} and placebo_results["separate_windows"]
     pre = placebo_results["pre_event"]
-    assert set(pre) == keys | {"shared_days", "shifted"} and not pre["separate_windows"]
+    assert set(pre) == keys | {"shared_days", "shifted", "shifted_forward", "shifted_draws"} and \
+        not pre["separate_windows"]
     assert pre["window"] == results["pre_event"]["window"]
     assert pre["draw"] == {d: len(b["used_days"]) for d, b in results["pre_event"]["directions"].items()}
     assert pre["shared_days"]["real"] == {d: b["overlap"]["shared_days"]
@@ -129,8 +130,11 @@ def test_shifted_design_of_the_pre_event_window_keeps_the_real_shared_days(name)
     stored = json.loads((DATA / "markets" / name).read_text())
     study = json.loads((DATA / "markets" / name.replace("placebo", "event_study")).read_text())
     pre, block = stored["pre_event"], stored["pre_event"]["shifted"]
-    assert set(block) == {"design", "offsets_allowed", "offset_range", "offsets_drawn", "shared_days_every_draw",
-                          "offsets_checked_sql_and_numpy", "directions", "passed"}
+    assert set(block) == {"design", "side", "trading_days_after_last_window", "offsets_allowed", "offset_range",
+                          "draws", "offsets_drawn", "shared_days_every_draw", "offsets_checked_sql_and_numpy",
+                          "moved_days_checked_sql_and_numpy", "directions", "passed", "beyond"}
+    assert block["side"] == "before" and block["draws"] == 2000
+    assert block["moved_days_checked_sql_and_numpy"] == block["offsets_allowed"]
     real = {d: b["overlap"]["shared_days"] for d, b in study["pre_event"]["directions"].items()}
     assert real == {"raise": 51, "ease": 18}
     assert block["shared_days_every_draw"] == real and pre["shared_days"]["shifted"] == {d: float(n) for d, n in real.items()}
@@ -145,6 +149,30 @@ def test_shifted_design_of_the_pre_event_window_keeps_the_real_shared_days(name)
             assert 0 <= row["p"] <= 1 and 0 <= row["p_t"] <= 1 and row["percentiles"] == sorted(row["percentiles"])
     # Keeping the shared days, more runs pass 5% by the t test than with windows drawn one by one.
     assert block["passed"]["mean"] > pre["passed"]["mean"]
+    # The share of placebo averages beyond each real one: under 2.5% exactly where the empirical p is under 5%.
+    shares = [row["share_beyond"] for rows in block["directions"].values() for row in rows.values()]
+    assert block["beyond"]["averages"] == len(shares) == 2 * len(study["pre_event"]["directions"]["raise"]["industries"])
+    assert block["beyond"]["mean_share"] == pytest.approx(sum(shares) / len(shares), abs=1e-4)
+    assert block["beyond"]["under_2_5_percent"] == sum(
+        row["p"] < 0.05 for rows in block["directions"].values() for row in rows.values())
+
+
+@pytest.mark.parametrize("name", ["placebo.json", "placebo_49.json"])
+def test_no_forward_offset_fits_the_stored_data_and_the_closest_is_recorded(name):
+    """The last real pre-event window ends on 12 August 2026 (the day before the action of 13 August) and the returns
+    on 30 October 2026: 56 trading days later. Moved on by 1 to 55 days the set stays in the data, but always lands
+    windows on other real ones, so the forward side drew no runs; at its closest (38 days on) 19 of 27 windows are off
+    the candidate days."""
+    stored = json.loads((DATA / "markets" / name).read_text())
+    study = json.loads((DATA / "markets" / name.replace("placebo", "event_study")).read_text())
+    pre, forward = stored["pre_event"], stored["pre_event"]["shifted_forward"]
+    assert max(d for b in study["pre_event"]["directions"].values() for d in b["used_days"]) == 20260813
+    assert study["data_through"] == 20261030
+    assert forward == {"design": forward["design"], "side": "after", "trading_days_after_last_window": 56,
+                       "offsets_allowed": 0, "draws": 0,
+                       "closest": {"offset": 38, "windows_off": 19, "windows": 27, "fit_in_data": 55}}
+    assert pre["shifted_draws"] == {"before": 2000, "after": 0}
+    assert pre["shared_days"]["shifted_forward"] is None
 
 
 def test_a_refresh_on_the_cached_returns_gives_the_stored_file(placebo_results):
