@@ -281,3 +281,35 @@ def test_markets_page_and_both_csvs_show_the_shifted_design_of_the_pre_event_win
     assert len(pre) == 98 and all(r["shifted"] for r in pre)
     smallest = min(pre, key=lambda r: float(r["shifted"]))
     assert float(smallest["shifted_holm"]) == pytest.approx(min(1, 98 * float(smallest["shifted"])))
+
+
+def test_markets_page_shows_both_sides_of_the_shifted_design(browser):
+    """The stored study's forward side drew no runs (no offset fits after the last action); the page says so beside
+    the backward side's runs and share of placebo averages beyond the real ones, and the CSVs carry the columns."""
+    for size, query in ((12, ""), (49, "?industries=49")):
+        stored = json.loads((DATA / "markets" / ("placebo.json" if size == 12 else "placebo_49.json")).read_text())
+        pre = stored["pre_event"]
+        back, forward = pre["shifted"], pre["shifted_forward"]
+        assert pre["shifted_draws"] == {"before": back["draws"], "after": forward["draws"]}
+        assert back["side"] == "before" and forward["side"] == "after" and back["offset_range"][1] < 0
+        html = browser.text("/markets" + query)
+        assert "Both sides: moved back and moved on" in html and "moved_window_days.sql" in html
+        assert "Moved back, before the actions" in html and "Moved on, after the actions" in html
+        mean = sum(r["share_beyond"] for block in back["directions"].values() for r in block.values()) / \
+            back["beyond"]["averages"]
+        assert back["beyond"]["mean_share"] == pytest.approx(mean, abs=1e-4)
+        assert ("%.1f%%" % (100 * back["beyond"]["mean_share"])) in html
+        tests = browser.rows("/export/event-tests.csv" + query)
+        if forward["draws"]:
+            assert all(r["shifted_forward"] for r in tests if r["window"] == "pre")
+        else:
+            assert "no runs: no offset fits" in html
+            assert "%d trading days follow the last one" % forward["trading_days_after_last_window"] in html
+            assert "puts %d of the %d windows" % (forward["closest"]["windows_off"], forward["closest"]["windows"]) \
+                in html
+            assert all(r["shifted_forward"] == "" for r in tests)
+        spread = [r for r in browser.rows("/export/event-placebo.csv" + query)
+                  if r["design"] == "the real windows shifted together by one offset"]
+        # Rows in the stored order, direction by direction, industry by industry.
+        assert [float(r["share_of_placebo_averages_beyond_real"]) for r in spread] == [
+            r["share_beyond"] for block in back["directions"].values() for r in block.values()]

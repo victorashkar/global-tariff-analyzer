@@ -93,7 +93,8 @@
     python scripts/refresh.py placebo      the same study on random days outside every event window, any such day,
                                            days matched to the market move and days matched to each industry's own
                                            prior volatility, and for the pre-event window the real windows
-                                           shifted together by one offset, from that cache, for both sets
+                                           shifted together by one offset, back before the actions and on after
+                                           them, from that cache, for both sets
     python scripts/refresh.py history      only record the stored data in data/history/ (dbt, DuckDB) and write the
                                            Tableau extract data/tableau/tariff_history.hyper from it
     python scripts/refresh.py tableau      the same step under the name of what it leaves for Tableau users
@@ -110,8 +111,9 @@ scripts/tableau_extract.py). That step needs `pip install -r warehouse/requireme
 `comtrade` runs the steps of tariffatlas/trade_refresh.py in order: each partner with its own retries, then
 the merge, the manifest entry and the history. airflow/dags/refresh_trade.py runs the same steps as one
 Airflow task per partner; see the README. `events placebo` runs the steps of tariffatlas/market_refresh.py in
-order: fetch, events, the four placebo designs, then the check of shared days in SQL and numpy that writes the
-placebo files; airflow/dags/refresh_markets.py runs the same steps with the four designs in parallel.
+order: fetch, events, the four placebo designs (the fourth once per side, back and on), then the check of shared
+days in SQL and numpy that writes the placebo files; airflow/dags/refresh_markets.py runs the same steps with the
+five design tasks in parallel.
 """
 import csv
 import datetime
@@ -1100,9 +1102,9 @@ def refresh_events():
 def refresh_placebo():
     """The event study on random days outside every event window, drawn from any such day, matched to
     the market move, matched to each industry's own prior volatility and (pre-event window) the real windows shifted
-    together by one offset, for both sets of industries. Reads the returns the events step cached (downloading them
-    if the cache is empty). The four designs run one after the
-    other, then the check of shared days in SQL and numpy, and only then are the files written: the steps of the
+    together by one offset, back and on, for both sets of industries. Reads the returns the events step cached
+    (downloading them if the cache is empty). The five design tasks (shifted back and shifted on are two) run one
+    after the other, then the check of shared days in SQL and numpy, and only then are the files written: the steps of the
     Airflow DAG without Airflow."""
     if french.cached(FRENCH_CACHE) is None:
         market_refresh.fetch(FRENCH_CACHE)
@@ -1126,12 +1128,24 @@ def refresh_placebo():
               "as many or more in %.1f%% of runs" % (pre["runs"], pre["candidate_days"], pre["passed"]["real"],
                                                      pre["passed"]["tested"],
                                                      100 * pre["passed"]["share_at_least_real"]))
-        shifted = pre["shifted"]
-        print("    pre-event window shifted together: %d offsets allowed (%d to %d trading days), shared days of every "
-              "draw %s; at least one average below 5%% in %.1f%% of runs"
-              % (shifted["offsets_allowed"], shifted["offset_range"][0], shifted["offset_range"][1],
-                 shifted["shared_days_every_draw"],
-                 100 * (1 - shifted["passed"]["runs_by_count"].get("0", 0) / pre["runs"])))
+        print("    pre-event window shifted together, draws by side: %s" % pre["shifted_draws"])
+        for key, side in market_refresh.placebo.SIDES.items():
+            shifted = pre[key]
+            if not shifted["draws"]:
+                closest = shifted["closest"]
+                print("      %s: no offset fits (%d trading days follow the last real window); the closest, %+d, "
+                      "moves %d of %d windows off the candidate days"
+                      % (side, shifted["trading_days_after_last_window"], closest["offset"], closest["windows_off"],
+                         closest["windows"]))
+                continue
+            print("      %s: %d offsets allowed (%d to %d trading days), shared days of every draw %s; at least one "
+                  "average below 5%% in %.1f%% of runs; mean share of placebo averages beyond the real one %.3f, "
+                  "%d of %d averages with under 2.5%% beyond"
+                  % (side, shifted["offsets_allowed"], shifted["offset_range"][0], shifted["offset_range"][1],
+                     shifted["shared_days_every_draw"],
+                     100 * (1 - shifted["passed"]["runs_by_count"].get("0", 0) / pre["runs"]),
+                     shifted["beyond"]["mean_share"], shifted["beyond"]["under_2_5_percent"],
+                     shifted["beyond"]["averages"]))
 
 
 def refresh_history():

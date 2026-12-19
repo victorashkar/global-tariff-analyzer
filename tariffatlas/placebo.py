@@ -49,6 +49,15 @@ real window). Two real windows k days apart are still k days apart after the mov
 the days the real set shares. The shared days of every allowed offset are counted with numpy and with
 tariffatlas/sql/shared_event_days.sql; the run refuses to go on unless the two agree and equal the real count.
 
+Offsets run both ways. Moved back (`shifted`), the set lands in the years before the actions; moved on
+(`shifted_forward`), it lands after them, in the same market regime, wherever the whole moved set still fits: every
+moved window ends on or before the data's last day and touches no blocked day. The two sides are run apart, each
+from its own generator, as two parallel tasks; each stores how many offsets its side allows and how many runs it
+drew, and for each real average the share of its placebo averages at or beyond it on its own side. For every
+offset of a side, tariffatlas/sql/moved_window_days.sql counts the moved days that fall on a blocked day or past
+the data's end, beside numpy; both must find none. A side no offset fits stores no runs, and says which offset came
+closest (the fewest moved windows off the candidate days) instead.
+
 Each design starts its own random generator from the seed, so the designs can run apart (the Airflow DAG
 airflow/dags/refresh_markets.py runs them as parallel tasks) and give the figures they give together: `prepare`
 finds the candidate days and their abnormal returns, `run_design` runs one design, `assemble` puts the stored
@@ -72,6 +81,7 @@ PERCENTILES = (2.5, 5, 25, 50, 75, 95, 97.5)
 LEVEL = 0.05
 VOLATILITY_DAYS = 60
 VOLATILITY_SQL = Path(__file__).resolve().parent / "sql" / "pre_event_volatility.sql"
+MOVED_SQL = Path(__file__).resolve().parent / "sql" / "moved_window_days.sql"
 SQL_TOLERANCE = 1e-9
 
 
@@ -413,9 +423,12 @@ def by_direction(wanted, sizes):
 
 # The three designs of both windows, by the key each is stored under ("any" is stored at the top level of the file).
 DESIGN_KEYS = ("any", "matched", "volatility_matched")
-# The design of the pre-event window only, where the real windows share days: the real set moved together.
+# The designs of the pre-event window only, where the real windows share days: the real set moved together, back
+# (to the years before the actions) and on (to the months after them).
 SHIFTED = "shifted"
-PRE_EVENT_KEYS = DESIGN_KEYS + (SHIFTED,)
+SHIFTED_FORWARD = "shifted_forward"
+SIDES = {SHIFTED: "before", SHIFTED_FORWARD: "after"}
+PRE_EVENT_KEYS = DESIGN_KEYS + (SHIFTED, SHIFTED_FORWARD)
 
 
 def keys_for(separate):
@@ -431,22 +444,114 @@ def real_positions(dates, market):
                      for day in block["used_days"]], dtype=int)
 
 
-def allowed_offsets(real, pool):
+def allowed_offsets(real, pool, side=None):
     """Every offset k (in trading days) such that each real position moved by k is a candidate day of the pool,
-    ascending. A candidate window touches no blocked day, so no moved window shares a day with a real window, and
+    ascending; with `side` "before" only k < 0, with "after" only k > 0. A candidate window touches no blocked day
+    and ends inside the data, so no moved window shares a day with a real window or runs past the last day, and
     k = 0 is never allowed."""
     real = np.asarray(real, dtype=int)
     pool = np.asarray(pool, dtype=int)
-    if not real.size:
+    if not real.size or not pool.size:
         return np.array([], dtype=int)
     inside = np.zeros(int(pool.max()) + 1, dtype=bool)
     inside[pool] = True
     out = []
     for k in pool - real.min():
+        if (side == "before" and k >= 0) or (side == "after" and k <= 0):
+            continue
         moved = real + k
         if moved.min() >= 0 and moved.max() < len(inside) and inside[moved].all():
             out.append(int(k))
     return np.array(sorted(out), dtype=int)
+
+
+def closest_offset(real, pool, days, window, side):
+    """Where no offset of a side fits: {"offset", "windows_off", "windows", "fit_in_data"}, the offset of that side
+    that keeps every moved window inside the `days` trading days of the data and moves the fewest windows off the
+    candidate days (the nearest such offset on a tie), and how many offsets keep the set inside the data at all.
+    None when no offset of the side keeps it inside."""
+    real = np.asarray(real, dtype=int)
+    inside = np.zeros(days, dtype=bool)
+    inside[np.asarray(pool, dtype=int)] = True
+    if side == "after":
+        offsets = range(1, days - max(window[1], 0) - int(real.max()))
+    else:
+        offsets = range(-1, -int(real.min()) - window[0] - 1, -1)
+    best, fit = None, 0
+    for k in offsets:
+        fit += 1
+        off = int((~inside[real + k]).sum())
+        if best is None or off < best["windows_off"]:
+            best = {"offset": int(k), "windows_off": off}
+    if best is None:
+        return None
+    return dict(best, windows=int(real.size), fit_in_data=fit)
+
+
+def moved_days_sql(rows, blocked, last):
+    """Run sql/moved_window_days.sql: `rows` (offset, direction, event, position) of every moved window day,
+    `blocked` the positions no window may touch, `last` the data's last position. Returns {(offset, direction):
+    {"event_days", "on_blocked", "past_end"}}."""
+    connection = sqlite3.connect(":memory:")
+    try:
+        connection.execute("CREATE TABLE moved_window (offset_days INTEGER, direction TEXT, event INTEGER, "
+                           "position INTEGER)")
+        connection.execute("CREATE TABLE blocked_day (position INTEGER PRIMARY KEY)")
+        connection.execute("CREATE TABLE data_end (last_position INTEGER)")
+        connection.executemany("INSERT INTO moved_window VALUES (?, ?, ?, ?)", rows)
+        connection.executemany("INSERT INTO blocked_day VALUES (?)", ((int(b),) for b in sorted(set(blocked))))
+        connection.execute("INSERT INTO data_end VALUES (?)", (int(last),))
+        cursor = connection.execute(MOVED_SQL.read_text(encoding="utf-8"))
+        return {(r[0], r[1]): {"event_days": r[2], "on_blocked": r[3], "past_end": r[4]} for r in cursor.fetchall()}
+    finally:
+        connection.close()
+
+
+def moved_days(real, sizes, offset, window, blocked, last):
+    """numpy's count of what moved_days_sql gives for one offset: {direction: {"event_days", "on_blocked",
+    "past_end"}}."""
+    blocked = np.array(sorted(set(blocked)), dtype=int)
+    out, start = {}, 0
+    for direction, size in sizes.items():
+        days = (np.asarray(real[start:start + size], dtype=int)[:, None] + offset
+                + np.arange(window[0], window[1] + 1)[None, :]).ravel()
+        out[direction] = {"event_days": int(days.size), "on_blocked": int(np.isin(days, blocked).sum()),
+                          "past_end": int((days > last).sum())}
+        start += size
+    return out
+
+
+def check_moved_days(real, sizes, offsets, window, blocked, last):
+    """For every offset: the moved windows' days on a blocked day and past the data's last position, counted by
+    sql/moved_window_days.sql and by numpy. Raises ValueError unless the two agree and both find none. Returns how
+    many offsets were checked."""
+    rows, by_numpy = [], {}
+    for k in offsets:
+        k = int(k)
+        for direction, found in moved_days(real, sizes, k, window, blocked, last).items():
+            by_numpy[(k, direction)] = found
+        start = 0
+        for direction, size in sizes.items():
+            rows += [(k, direction, int(i), int(i) + k + d) for i in real[start:start + size]
+                     for d in range(window[0], window[1] + 1)]
+            start += size
+    by_sql = moved_days_sql(rows, blocked, last)
+    for key, expected in by_numpy.items():
+        got = by_sql.get(key)
+        if got != expected:
+            raise ValueError("offset %d, %s: the SQL query and numpy disagree on moved days: %s vs %s"
+                             % (key[0], key[1], got, expected))
+        if expected["on_blocked"] or expected["past_end"]:
+            raise ValueError("offset %d, %s: %d moved days fall on a real window and %d past the data's end"
+                             % (key[0], key[1], expected["on_blocked"], expected["past_end"]))
+    return len(offsets)
+
+
+def share_beyond(real, values):
+    """Share of placebo values at or beyond the real one on its own side: at or above a real value of zero or more,
+    at or below a negative one."""
+    values = np.asarray(values, dtype=float)
+    return float((values >= real).mean() if real >= 0 else (values <= real).mean())
 
 
 def shifted_windows(dates, real, sizes, offset, window):
@@ -481,15 +586,25 @@ def check_shifted_shared(dates, real, sizes, offsets, window):
     return {"real": real_counts, "offsets_checked": len(offsets)}
 
 
-def simulate_shifted(dates, market, table, pool, sizes, runs=RUNS, seed=SEED, window=events.WINDOW):
-    """Runs of the shifted design: each run draws one allowed offset and moves every real window by it. Same shape as
-    simulate, with "offsets" (the allowed offsets), "drawn" (the offset of each run) and "check" (see
-    check_shifted_shared) added."""
+def real_window_days(real, window):
+    """Positions of every day of the real windows."""
+    return sorted({int(i) + d for i in real for d in range(window[0], window[1] + 1)})
+
+
+def simulate_shifted(dates, market, table, pool, sizes, runs=RUNS, seed=SEED, window=events.WINDOW, side=None,
+                     blocked_days=None):
+    """Runs of the shifted design: each run draws one allowed offset (of `side`, "before" or "after", or either when
+    None) and moves every real window by it. Same shape as simulate, with "offsets" (the allowed offsets), "drawn"
+    (the offset of each run), "check" (see check_shifted_shared) and "moved_checked" (offsets whose moved days
+    sql/moved_window_days.sql and numpy both found clear of `blocked_days`, by default the real windows' days, and
+    of the data's end) added."""
     real = real_positions(dates, market)
-    offsets = allowed_offsets(real, pool)
+    offsets = allowed_offsets(real, pool, side)
     if not offsets.size:
         raise ValueError("no offset moves every real window into the candidate days")
     check = check_shifted_shared(dates, real, sizes, offsets, window)
+    blocked = real_window_days(real, window) if blocked_days is None else blocked_days
+    moved_checked = check_moved_days(real, sizes, offsets, window, blocked, len(dates) - 1)
     drawn = []
 
     def picker(rng):
@@ -498,7 +613,7 @@ def simulate_shifted(dates, market, table, pool, sizes, runs=RUNS, seed=SEED, wi
         return np.searchsorted(pool, real + k)
 
     simulated = simulate(table, pool, sizes, runs, seed, window, picker=picker)
-    simulated.update(offsets=offsets, drawn=np.array(drawn, dtype=int), check=check)
+    simulated.update(offsets=offsets, drawn=np.array(drawn, dtype=int), check=check, moved_checked=moved_checked)
     return simulated
 
 
@@ -511,7 +626,43 @@ def prepare(dates, industries, market_returns, market, blocked_dates, blocked_da
     pool = candidates(dates, event_indices(dates, blocked_dates), window=window, blocked_days=blocked_days)
     pool, names, table = car_table(dates, industries, market_returns, pool, window)
     sizes = {d: len(block["used_days"]) for d, block in market["directions"].items()}
-    return {"window": window, "pool": pool, "names": names, "table": table, "sizes": sizes}
+    return {"window": window, "pool": pool, "names": names, "table": table, "sizes": sizes,
+            "blocked_days": None if blocked_days is None else sorted(int(b) for b in blocked_days)}
+
+
+SIDE_TEXT = {"before": "back, to the years before the actions", "after": "on, to the months after the actions"}
+
+
+def shifted_block(dates, market, prepared, runs, seed, side):
+    """The stored block of one side of the shifted design and its simulated runs (None when no offset fits)."""
+    window, pool, names, table, sizes = (prepared[k] for k in ("window", "pool", "names", "table", "sizes"))
+    real = real_positions(dates, market)
+    block = {"design": "the whole set of real windows moved together by one random offset of trading days, %s, "
+                       "drawn from every offset of that side that keeps each moved window a candidate window, so the "
+                       "moved windows share days exactly as the real ones do" % SIDE_TEXT[side],
+             "side": side, "trading_days_after_last_window": int(len(dates) - 1 - (real.max() + window[1]))}
+    if not allowed_offsets(real, pool, side).size:
+        block.update(offsets_allowed=0, draws=0,
+                     closest=closest_offset(real, pool, len(dates), window, side))
+        return block, None
+    simulated = simulate_shifted(dates, market, table, pool, sizes, runs, seed, window, side,
+                                 prepared.get("blocked_days"))
+    offsets, drawn = simulated["offsets"], simulated["drawn"]
+    block.update({"offsets_allowed": int(offsets.size), "offset_range": [int(offsets[0]), int(offsets[-1])],
+                  "draws": int(drawn.size), "offsets_drawn": int(np.unique(drawn).size),
+                  "shared_days_every_draw": simulated["check"]["real"],
+                  "offsets_checked_sql_and_numpy": simulated["check"]["offsets_checked"],
+                  "moved_days_checked_sql_and_numpy": simulated["moved_checked"]})
+    block.update(compare(market, names, simulated))
+    beyond = []
+    for direction, by_industry in block["directions"].items():
+        for k, name in enumerate(names):
+            found = by_industry[name]
+            found["share_beyond"] = round(share_beyond(found["real"], simulated["means"][direction][:, k]), 4)
+            beyond.append(found["share_beyond"])
+    block["beyond"] = {"averages": len(beyond), "mean_share": round(float(np.mean(beyond)), 4),
+                       "under_2_5_percent": int(sum(b < 0.025 for b in beyond))}
+    return block, simulated
 
 
 def run_design(key, dates, industries, market_returns, market, prepared, runs=RUNS, seed=SEED, separate=True):
@@ -544,19 +695,12 @@ def run_design(key, dates, industries, market_returns, market, prepared, runs=RU
                                        "events_by_decile": by_direction(f["wanted"], sizes)}
                                 for name, f in by_industry.items()}}
         block.update(compare(market, names, simulated))
-    elif key == SHIFTED:
+    elif key in SIDES:
         if separate:
             raise ValueError("the shifted design is for windows that share days (the pre-event window)")
-        simulated = simulate_shifted(dates, market, table, pool, sizes, runs, seed, window)
-        offsets, drawn = simulated["offsets"], simulated["drawn"]
-        block = {"design": "the whole set of real windows moved together by one random offset of trading days, "
-                           "drawn from every offset that keeps each moved window a candidate window, so the moved "
-                           "windows share days exactly as the real ones do",
-                 "offsets_allowed": int(offsets.size), "offset_range": [int(offsets[0]), int(offsets[-1])],
-                 "offsets_drawn": int(np.unique(drawn).size),
-                 "shared_days_every_draw": simulated["check"]["real"],
-                 "offsets_checked_sql_and_numpy": simulated["check"]["offsets_checked"]}
-        block.update(compare(market, names, simulated))
+        block, simulated = shifted_block(dates, market, prepared, runs, seed, SIDES[key])
+        if simulated is None:
+            return {"block": block, "shared": None}
     else:
         raise ValueError("unknown placebo design %r; choose from %s" % (key, ", ".join(PRE_EVENT_KEYS)))
     return {"block": block, "shared": None if separate else shared_in_runs(simulated["draws"], pool, sizes, window)}
@@ -574,9 +718,13 @@ def assemble(market, pool_days, sizes, parts, runs=RUNS, seed=SEED, separate=Tru
         out["shared_days"] = {"real": {d: b["overlap"]["shared_days"] for d, b in market["directions"].items()},
                               "placebo": parts["any"]["shared"], "matched": parts["matched"]["shared"],
                               "volatility_matched": parts["volatility_matched"]["shared"]}
-        if SHIFTED in parts:
-            out[SHIFTED] = parts[SHIFTED]["block"]
-            out["shared_days"][SHIFTED] = parts[SHIFTED]["shared"]
+        for key in SIDES:
+            if key in parts:
+                out[key] = parts[key]["block"]
+                out["shared_days"][key] = parts[key]["shared"]
+        if all(key in parts for key in SIDES):
+            # How many runs each side drew: a side no offset fits draws none.
+            out["shifted_draws"] = {side: parts[key]["block"]["draws"] for key, side in SIDES.items()}
     return out
 
 

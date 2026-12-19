@@ -155,6 +155,22 @@ def event_section(size=12):
                   "BH %.3f), p t %.3f" % (r["industry"], r["direction"], spread["percentiles"][0],
                                           spread["percentiles"][-1], r["shifted"], r["shifted_holm"], r["shifted_bh"],
                                           r["shifted_t"]))
+    if "shifted_draws" in pre:
+        print("   Shifted draws by side: %s" % pre["shifted_draws"])
+        for key in ("shifted", "shifted_forward"):
+            side = pre[key]
+            if side["draws"]:
+                print("     %s: %d offsets (%d to %d), %d of %d averages below 5%% (Holm %d, BH %d); mean share of "
+                      "placebo averages beyond the real one %.3f, %d averages with under 2.5%% beyond" % (
+                          side["side"], side["offsets_allowed"], side["offset_range"][0], side["offset_range"][1],
+                          below[key], side["beyond"]["averages"], below[key + "_holm"], below[key + "_bh"],
+                          side["beyond"]["mean_share"], side["beyond"]["under_2_5_percent"]))
+            else:
+                closest = side["closest"]
+                print("     %s: no offset fits; %d trading days follow the last real window, and the closest of the %d "
+                      "offsets that keep the set in the data (%+d) moves %d of %d windows off the candidate days" % (
+                          side["side"], side["trading_days_after_last_window"], closest["fit_in_data"],
+                          closest["offset"], closest["windows_off"], closest["windows"]))
 
 
 CODE_KEYS = ("cover_high", "cover_low", "code_trade", "code_year", "claimed_share", "claimed_usd",
