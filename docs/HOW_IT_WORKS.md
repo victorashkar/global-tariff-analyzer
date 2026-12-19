@@ -3364,6 +3364,83 @@ and `RAW.CENSUS_EXPORTS_HS6` (written, never applied). The map's measure "rate o
 show the sum with its notices; Tableau and Power BI carry the notice as a dimension, and a Python test follows the
 Power BI measure to the app's figure within 0.01 points for every partner and group.
 
+### Notified against enacted: what the EU's own regulations say
+
+A notice to the WTO says what a member may do. What its customs will charge is set by its own law. For the EU that
+law is a Commission Implementing Regulation under Regulation (EU) No 654/2014, the EU's law for enforcing its trade
+rights: it lists the goods by 8-digit CN code (the EU's Combined Nomenclature: the 6-digit HS code plus two EU
+digits), gives each an extra duty, and says from which day each annex applies. The Commission can then suspend it,
+which it has done each time while it negotiated with the US. So a line can be in one of three states on a day:
+
+- **notified only**: on a notice, on no regulation in force that day;
+- **enacted, pending**: on a regulation in force that day, but its annex does not apply yet, or the regulation is
+  suspended;
+- **in force**: on a regulation in force, its annex applies, and nothing suspends it. Only then is the duty due.
+
+**What is stored.** `scripts/refresh.py enacted` reads seven acts whole from the Publications Office (the same text
+as EUR-Lex): the measures 2025/778 and 2025/1564 and the five suspensions 2025/786, 2025/1446, 2025/1727, 2026/295 and
+2026/1893 (see DATA.md). From each measure it keeps the article that says when each annex applies, and from each annex
+every line with its rate: 8,138 lines in 17 annexes. From each suspension it keeps the sentence that suspends and the
+dates. `tests/test_enacted_measures.py` reads a stored excerpt of 2025/1564 and checks three lines by hand against
+the printed annexes: soya beans 1201 90 00 in Annex V at 25% from 1 December 2025; frozen Alaska pollock fillets 0304 94 10 in
+Annex IX at 14.2% from 7 September 2025; and the aircraft line 8802 40 00 31 in Annex XI at 30% from 7 September 2025.
+
+**The rule, in order.** For a line and a day:
+
+1. If the act is not yet in force that day, or has been repealed from an earlier day, the line is not enacted by it.
+2. If a suspension covers the day, the line is enacted, pending, with the reason "suspended by" that act.
+3. If the day is before the date its annex applies from, it is enacted, pending, with "applies from" that date.
+4. Otherwise it is in force.
+
+A code on two acts (2025/778 was repealed and replaced by 2025/1564) takes the best status of the two and then the
+newer act; a code in two annexes of one act adds their rates, as the annexes say they are charged together (playing
+cards, 9504 40 00, are at 10% in Annex I and 4% in Annex II, so 14%).
+
+**Soya beans, worked by hand.** CN 1201 90 00 is on the EU's notice G/L/1237/Suppl.2, circulated 16 April 2025, at
+25%. It is also in Annex IV of 2025/778 and Annex V of 2025/1564, each at 25% from 1 December 2025.
+
+| Days | Act in force | What applies | Status | Why |
+|---|---|---|---|---|
+| 15 April 2025 | 2025/778 (from 15 April) | suspended by 2025/786 (15 April to 14 July) | enacted, pending | rule 2; not yet on a notice, circulated the next day |
+| 16 April to 14 July 2025 | 2025/778 | suspended by 2025/786 | enacted, pending | rule 2 |
+| 15 July to 24 July 2025 | 2025/778 | suspended by 2025/1446 (15 July to 6 August) | enacted, pending | rule 2 |
+| 25 July to 5 August 2025 | 2025/1564 (from 25 July; 2025/778 repealed) | nothing suspends it, but Annex V applies from 1 December | enacted, pending | rule 3: "applies from 2025-12-01" |
+| 6 August 2025 to 6 February 2026 | 2025/1564 | suspended by 2025/1727 ("for six months, as from 6 August 2025") | enacted, pending | rule 2 |
+| 7 February to 6 August 2026 | 2025/1564 | suspended by 2026/295 | enacted, pending | rule 2 |
+| from 7 August 2026 | 2025/1564 | suspended by 2026/1893, with no end | enacted, pending | rule 2 |
+
+1 December 2025, the day Annex V was to apply, falls inside the suspension by 2025/1727, so soya beans have never
+paid the extra 25%. The country page for any EU member, asked for 1201 90 00 on 19 December 2026, answers "Enacted
+rate: CN 1201 90 00, 25% under Implementing Regulation (EU) 2025/1564, Annex V, from 2025-12-01; on 2026-12-19
+pending (suspended by 2026/1893); notified at 25% in G/L/1237/Suppl.2." A code on a notice but on no annex, such as
+0510 00 00 (ambergris and other animal matter) on G/L/1574, is answered with its "Notified rate" label instead.
+
+**What it shows over all.** On 19 December 2026 the EU has notified or enacted 6,616 codes against US goods: 6,458
+enacted and pending, 158 notified only (on G/L/1574, left out of 2025/1564), and none in force: every annex was
+suspended from the day it was to apply, or repealed first. 707 enacted lines are on no stored notice: 700 come from
+the EU's 2018 list (G/L/1237) and 3 from its 2020 list (G/L/1356), both notified before 2025, and four live-horse lines
+(0101 29 10, 0101 29 90, 0101 30 00, 0101 90 00) are in Annex IX but not printed in G/L/1574. They are listed with
+that reason in the seed `enacted_lines_new.csv`. 89 codes are enacted below the rate notified: 88 lines of Annex IV
+of 2025/1564 at 0% that Suppl.2 notified at 25%, and copper ore (2603 00 00), at 0% in Annex III against 25% in
+Suppl.1 (2025/778 had it at 25%). Two places where
+the annex and the article disagree are kept as printed: Annex II prints 9504 40 00 at 4% where Article 2 says 4.4%,
+and Annex VI prints three computer lines (8471 60 60, 8471 60 70, 8471 90 00) at 0% where the article names 25% or
+30%; a test lists them.
+
+**How it is built.** dbt reads the stored files in `stg_enacted_acts`, `stg_enacted_suspensions` and
+`stg_enacted_lines`; `int_enacted_periods` cuts each line's days at every date that can change its state (an act in
+force or repealed, a suspension starting or ending, an annex applying) and applies the rule above to each piece,
+joining equal pieces; the mart `partner_measure_lines` sets them beside the notices' lines, code by code, with the
+notified rate and the gap. Two dbt tests check that every enacted line matches a notified one or is listed as new,
+and that no line is in force before the day its annex applies. `int_partner_measure_status` takes each code's
+status on the day the acts were read, and the snapshot `partner_measure_lines_history` keeps it, so when a day
+passes that changes a status (an annex starting to apply, a suspension ending) the next refresh starts a new period;
+a test builds two refreshes of a hand-made line and sees it go from "enacted, pending" to "in force". A Python test
+holds the app's rule to the mart on all 35,446 periods. Tableau gets the mart as a tenth fact and a Gantt sheet,
+"Notified against enacted over time"; Power BI a page "Notified against enacted", with a date slicer and the codes by
+status on that day, held by a Python test to the country page's counts on six days (both written by hand, never
+opened in either program).
+
 ## 17. Taiwan's own ordinary rate: simple and trade-weighted averages
 
 Taiwan has no US trade agreement, so its goods pay the US **ordinary rate** (column 1 general, the MFN rate), set
