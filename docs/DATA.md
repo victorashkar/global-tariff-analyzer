@@ -456,6 +456,15 @@ The nine fetched first:
   split. The dbt model `int_note52_code_shares` gives the same line shares from the same files (the dbt test
   `covered_share_codes_match_the_dbt_lines`, within a cent); on Snowflake the file would land in
   `RAW.COVERED_SHARE_CODES` (infra/snowflake.tf, never applied).
+- `data/census/usmca_claims_hts10_all.csv` is computed by `tariffatlas/spark/usmca_claims_hts10.py` (written on
+  2026-12-18) from `data/census/usmca_monthly_hts10_all/`: Canada's and Mexico's imports summed by year, month,
+  partner and 10-digit line in every chapter, 176,391 rows over November 2025 to October 2026 (12 MB). Columns: year,
+  month, partner, hts10, hs6, imports_usd, claimed_usd (program S or S+ on a rate provision that is not dutiable),
+  claimed_dutiable_usd (S or S+, dutiable), program_free_usd (rate provision kind `program`), dutiable_usd, in dollars
+  with cents (all whole here). $743,909,852,529 claimed free of $995,478,566,781. The dbt model
+  `usmca_claims_monthly_hts10_all` sums the same files (the dbt test `usmca_claims_hts10_all_match_the_spark_job`,
+  within a cent on every row; `tests/test_usmca_claims_all_chapters.py` repeats the sums in plain Python); on Snowflake
+  the file would land in `RAW.USMCA_CLAIMS_HTS10_SPARK` (infra/snowflake.tf, never applied).
 - `data/comtrade/ordinary_rates.csv` and `data/comtrade/non_ad_valorem.csv` are computed by the second job, from
   the trade by code and the ordinary (column 1 general) rates of HTS chapters 1 to 97, written on 2026-12-12. One row
   per partner and product group (2,802 rows, 217 partners): imports_usd, ad_valorem_usd (on subheadings whose rate is Free or a plain
@@ -533,7 +542,10 @@ the window is deleted at the next refresh. Every month's lines add up to its 6-d
 code, program and rate provision, to the dollar (the dbt test `hts10_all_lines_add_up_to_census_hs6`, and
 `tests/test_note52_lines_all_chapters.py` in plain Python over the 12 months); in the 13 claim chapters they are
 the rows of `usmca_monthly_hts10/` exactly. 96 chapters have a line (77 is reserved). On Snowflake the files would
-land in `RAW.CENSUS_MONTHLY_HTS10_ALL` (infra/snowflake.tf, never applied).
+land in `RAW.CENSUS_MONTHLY_HTS10_ALL` (infra/snowflake.tf, never applied). The claims of every chapter are read
+from these files by line too (the incremental dbt model `usmca_claims_monthly_hts10_all` and the Spark job
+`usmca_claims_hts10`, whose sums each month hold to the 6-digit claims code by code to the dollar, the dbt test
+`usmca_claims_hts10_all_add_up_to_hs6`).
 
 Why April: in January and February 2025 no Canadian or Mexican line had rate provision 19; in March, when Executive
 Orders 14231 and 14232 freed goods entered free under USMCA from the duty of heading 9903.01.10 (from March 7),
