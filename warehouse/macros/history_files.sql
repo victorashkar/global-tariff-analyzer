@@ -28,7 +28,12 @@
                         'mfn_simple': 'double', 'mfn_weighted': 'double',
                         'mfn_duty_free_share': 'double', 'ahs_duty_free_share': 'double',
                         'bound_year': 'integer', 'bound_simple': 'double', 'bound_lines_share': 'double',
-                        'bound_mfn_simple': 'double'}}
+                        'bound_mfn_simple': 'double'}},
+        'partner_measure_lines_history': {
+            'file': 'partner_measure_lines.csv', 'key': 'line_key', 'dataset': 'partner_measures',
+            'columns': ['line_key', 'member', 'code', 'valid_from', 'valid_to', 'status', 'act', 'annexes',
+                        'enacted_rate', 'applies_from', 'reason', 'notices', 'notified_rate'],
+            'numbers': {'enacted_rate': 'double', 'notified_rate': 'double'}}
     }) }}
 {% endmacro %}
 

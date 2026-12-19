@@ -630,6 +630,29 @@ models:
                          'chapter_99_low_value', 'chapter_99_other', 'unexplained_remainder']
       - name: usd
         data_tests: [not_null]
+  - name: partner_measure_lines
+    description: >
+      Each CN code a partner has notified to the WTO against US goods (stg_wto_notice_lines) or enacted against them
+      (stg_enacted_lines, the EU's implementing regulations), period by period: 'notified only', 'enacted, pending'
+      (with the reason: suspended by an act, or the date its annex applies from) or 'in force', with the enacted rate,
+      act and annexes beside the notified rate and notices, and the gap between the two rates. The test
+      no_line_in_force_before_its_date holds every 'in force' period to its act's and annex's dates and to the
+      suspensions; tests/test_enacted_measures.py holds it to the app's rule (tariffatlas/enacted.py) on the first day
+      of every period.
+    data_tests:
+      - unique_together: {arguments: {columns: [member, code, period_from]}}
+    columns:
+      - name: code
+        data_tests: [not_null]
+      - name: period_from
+        data_tests: [not_null]
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['notified only', 'enacted, pending', 'in force']}}
+      - name: act
+        data_tests:
+          - relationships: {arguments: {to: ref('stg_enacted_acts'), field: act}}
   - name: partner_measures_on_us
     description: >
       Per partner, WTO notice of proposed suspension of concessions against US goods and WITS product group (and

@@ -74,6 +74,7 @@ def write_refresh(folder):
     manifest["wto_notifications"] = {"files": [], "retrieved": DAY}
     manifest["us_exports"] = {"files": [], "retrieved": DAY}
     manifest["eurostat_cn8"] = {"files": [], "retrieved": DAY}
+    manifest["enacted"] = {"files": [], "retrieved": DAY}
     manifest["census_exports_sb8"] = {"files": [], "retrieved": DAY}
     manifest["bound_lines"] = {"files": [], "retrieved": DAY}
     manifest["hs_correlation"] = {"files": [], "retrieved": DAY}

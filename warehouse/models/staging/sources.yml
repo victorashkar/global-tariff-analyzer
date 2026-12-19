@@ -281,6 +281,36 @@ sources:
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/wto/notice_lines.csv', header = true, all_varchar = true)
+      - name: enacted_acts
+        description: >
+          data/enacted/acts.csv (scripts/refresh.py enacted, tariffatlas/sources/eu_acts.py): each EU implementing
+          regulation of measures against US goods or suspending them, the day it was published in the Official
+          Journal, the day it entered into force (the day after) and, for a repealed act, the act repealing it, the
+          day that act entered into force and the sentence that repeals it.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/enacted/acts.csv', header = true, all_varchar = true)
+      - name: enacted_annexes
+        description: >
+          data/enacted/annexes.csv, each annex of a measures act with the date its Article 2 says the duty applies
+          from, the rates that point names and the point quoted.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/enacted/annexes.csv', header = true, all_varchar = true)
+      - name: enacted_lines
+        description: >
+          data/enacted/lines.csv, one row per line of an annex: the CN code of 8 digits, the TARIC code of 10 where
+          the annex prints one (aircraft), the 6-digit HS code, the duty cell as printed and the duty in percent.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/enacted/lines.csv', header = true, all_varchar = true)
+      - name: enacted_suspensions
+        description: >
+          data/enacted/suspensions.csv, each period an act suspends a measures act: first and last day ('' when
+          open), the sentence that suspends and the sentence the last day is read from, with the act that says it.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/enacted/suspensions.csv', header = true, all_varchar = true)
       - name: us_exports
         description: >
           data/wto/us_exports_hs6.csv, US exports (FOB, UN Comtrade, flow X) by partner, year and 6-digit HS code to

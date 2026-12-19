@@ -7,18 +7,18 @@ notices against US goods with their headers only: with no notice the mart partne
 And the quota's monthly Census lines with their header only: with no month the mart quota_fill_monthly is built
 empty. And the Spark step covered_shares_hts10's code shares with their header only: with no code the test that holds
 them to int_note52_code_shares has nothing to compare. And Eurostat's CN lines with their header only: with no line,
-every listed code is counted whole (basis '6-digit upper bound'). And the WTO Schedules' HS editions with their header
+every listed code is counted whole (basis '6-digit upper bound'). And the EU's enacted acts with their headers only. And the WTO Schedules' HS editions with their header
 only, beside the stored code lists of the HS editions and the WCO's tables. And the Spark job usmca_claims_hts10's sums
 by 10-digit line with their header only: with no row the test that holds them to usmca_claims_monthly_hts10_all checks
 nothing."""
 
 import shutil
 
-from tariffatlas import wto_refresh
+from tariffatlas import enacted, wto_refresh
 from tariffatlas.paths import DATA
 from tariffatlas.spark import usmca_claims_hts10
 from tariffatlas.spark.covered_shares_hts10 import CODE_FIELDS
-from tariffatlas.sources import census, census_exports, cts, eurostat, hs_correlation, wto
+from tariffatlas.sources import census, census_exports, cts, eu_acts, eurostat, hs_correlation, wto
 
 
 def write_empty(folder):
@@ -67,6 +67,14 @@ def write_empty(folder):
                          ("us_exports_hs6.csv", wto_refresh.EXPORT_FIELDS)):
         if not (notices / name).exists():
             (notices / name).write_text(",".join(fields) + "\n")
+    # The EU's enacted acts, annexes, lines and suspensions with their headers only: with no act the mart
+    # partner_measure_lines holds the notified lines alone.
+    enacted_folder = folder / "enacted"
+    enacted_folder.mkdir(parents=True, exist_ok=True)
+    for name, fields in ((enacted.ACTS, eu_acts.ACT_FIELDS), (enacted.ANNEXES, eu_acts.ANNEX_FIELDS),
+                         (enacted.LINES, eu_acts.LINE_FIELDS), (enacted.SUSPENSIONS, eu_acts.SUSPENSION_FIELDS)):
+        if not (enacted_folder / name).exists():
+            (enacted_folder / name).write_text(",".join(fields) + "\n")
     # The HS editions' codes and the WCO's tables are the stored ones: the seed hs_correlations is read from them and
     # its tests find every row on its page.
     (folder / "hs").mkdir(parents=True, exist_ok=True)

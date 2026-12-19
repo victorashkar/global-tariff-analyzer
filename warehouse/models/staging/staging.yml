@@ -451,6 +451,46 @@ models:
         description: The one rate the form sentence names, in percent; null when it names none.
         data_tests:
           - within_range: {arguments: {low: 0, high: 1000}}
+  - name: stg_enacted_acts
+    description: >
+      The EU's implementing regulations of measures against US goods and of their suspensions, with the day each
+      entered into force and, for 2025/778, the day 2025/1564 repealed it.
+    columns:
+      - name: act
+        data_tests: [unique, not_null]
+      - name: in_force_from
+        data_tests: [not_null]
+      - name: kind
+        data_tests:
+          - accepted_values: {arguments: {values: ['measures', 'suspension']}}
+  - name: stg_enacted_suspensions
+    description: Each period an act suspends a measures act; suspended_until null where it names no end.
+    columns:
+      - name: suspending_act
+        data_tests:
+          - unique
+          - not_null
+          - relationships: {arguments: {to: ref('stg_enacted_acts'), field: act}}
+      - name: act
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_enacted_acts'), field: act}}
+  - name: stg_enacted_lines
+    description: >
+      One row per line of an annex of the EU's measures acts against US goods, with the date its annex applies from.
+      tests/test_enacted_measures.py checks three lines of 2025/1564 by hand on a stored excerpt of the act.
+    data_tests:
+      - unique_together: {arguments: {columns: [act, annex, line]}}
+    columns:
+      - name: code
+        description: Eight digits, as the Combined Nomenclature prints them.
+        data_tests: [not_null]
+      - name: applies_from
+        data_tests: [not_null]
+      - name: extra_rate
+        data_tests:
+          - not_null
+          - within_range: {arguments: {low: 0, high: 100}}
   - name: stg_wto_notice_lines
     description: >
       One row per product line of those notices, with its 6-digit HS code and extra rate. The test

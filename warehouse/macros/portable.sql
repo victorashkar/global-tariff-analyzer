@@ -120,6 +120,19 @@
 {% macro snowflake__far_future() -%}to_timestamp_ntz('9999-12-31'){%- endmacro %}
 
 
+{#- The day after and the day before a date, as a date. -#}
+{% macro next_day(day) -%}
+    {{ return(adapter.dispatch('next_day', 'tariff_history')(day)) }}
+{%- endmacro %}
+{% macro duckdb__next_day(day) -%}cast({{ day }} + interval 1 day as date){%- endmacro %}
+{% macro snowflake__next_day(day) -%}dateadd(day, 1, {{ day }}){%- endmacro %}
+{% macro day_before(day) -%}
+    {{ return(adapter.dispatch('day_before', 'tariff_history')(day)) }}
+{%- endmacro %}
+{% macro duckdb__day_before(day) -%}cast({{ day }} - interval 1 day as date){%- endmacro %}
+{% macro snowflake__day_before(day) -%}dateadd(day, -1, {{ day }}){%- endmacro %}
+
+
 {#- One row per day from first_day to last_day (both dates, both kept), the day in a column named `alias`. -#}
 {% macro day_series(first_day, last_day, alias) -%}
     {{ return(adapter.dispatch('day_series', 'tariff_history')(first_day, last_day, alias)) }}
