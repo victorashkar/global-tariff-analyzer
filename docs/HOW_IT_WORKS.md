@@ -1969,7 +1969,7 @@ the moved windows hold none of it.
 placebo above: from 2016 on, with the 120 trading days of the market-model fit before it, returns for every industry, and touching no
 day from ten days before any listed or left-out action's announcement or signing to the day after its signing (so
 no moved window touches a real one). In the stored data that leaves 1,892 offsets, from 393 to 2,284 trading days
-back; none moves forward, because the real actions run to August 2026 and the data end in October 2026. Each run
+back; none moves forward (see "Moving the windows on" below). Each run
 draws one with the same seed as the other designs; 1,216 different offsets came up in the 2,000 runs. For every
 allowed offset the refresh counts the shared days of the moved windows twice, with numpy and with
 `tariffatlas/sql/shared_event_days.sql` (one window name per offset), and stops unless both give the real count.
@@ -2019,6 +2019,68 @@ designs in the pre-event tables, and both CSV files carry them (`shifted`, `shif
 A limit: there are only 1,892 different moved sets, and neighbouring offsets overlap almost entirely, so the 2,000
 runs hold less independent information than 2,000 random draws would. The finest p-value step is still 0.001, but
 nearby runs agree with one another, which a reader should keep in mind for p-values near 0.05.
+
+### Moving the windows on: placebo weeks after the actions
+
+**A placebo test in plain words.** Suppose a coin landed heads 8 times in 10 and you want to know whether it is
+bent. You could look up a formula, or you could toss a coin you know is fair, ten times, again and again, and see how
+often it lands heads 8 times or more. A placebo test does the second. The "fair coin" is the same study run on weeks
+with no tariff news: if averages as large as the real ones turn up often there, the real ones prove nothing. The
+test is only as good as its fair coin, so the placebo weeks must be like the real ones in every way except the news.
+
+Moving the real windows back keeps their bunching, but puts every placebo week in the years before the actions,
+from December 2015 to January 2025, when the market had no tariff war to price and may have moved differently. Moving them on, into the
+months after the actions, would compare the real weeks with ordinary weeks of the same market. So the shifted design
+now has two sides, each with the same rule (every moved window a candidate window: inside the data and clear of
+every real one):
+
+- moved back (`shifted`, k below 0), the design above;
+- moved on (`shifted_forward`, k above 0), where the whole moved set still fits: the last moved window must end on
+  or before the last day of the returns.
+
+Each side is its own Airflow task (`placebo_shifted` and `placebo_shifted_forward`) with its own 2,000 runs from the
+same seed, and the stored file says how many runs came from each side (`shifted_draws`). A side no offset fits
+draws no runs and says which offset came closest.
+
+**Checked in SQL as well.** For every offset of a side, `tariffatlas/sql/moved_window_days.sql` takes a table of the
+moved windows' days, a table of the blocked days and the position of the data's last day, and counts the moved days
+that fall on a blocked day and those past the end. numpy counts the same; the refresh stops unless the two agree
+and both are 0. The shared days of every forward offset are counted by `sql/shared_event_days.sql` and numpy as for
+the backward ones.
+
+**The three-event example again, moved on** (`tests/test_placebo.py`). The real windows are {8, 9}, {9, 10} and
+{12, 13}, and the data end on day 22.
+
+| Offset k | Moved windows | Day on a real window | Day past 22 | Allowed |
+|---|---|---|---|---|
+| 5 | {13, 14}, {14, 15}, {17, 18} | 1 (day 13) | 0 | no |
+| 6 | {14, 15}, {15, 16}, {18, 19} | 0 | 0 | yes |
+| 7 | {15, 16}, {16, 17}, {19, 20} | 0 | 0 | yes |
+| 8 | {16, 17}, {17, 18}, {20, 21} | 0 | 0 | yes |
+| 9 | {17, 18}, {18, 19}, {21, 22} | 0 | 0 | no: the last event would be day 23, which the data do not have |
+| 10 | {18, 19}, {19, 20}, {22, 23} | 0 | 1 (day 23) | no |
+
+So only k = 6, 7 and 8 move on, the SQL query and numpy give the same counts for k = 1 to 10, and the moved windows of
+6, 7 and 8 still share one day, as the real ones do. Their averages are 0.4, 0.3 and 0.5.
+
+**Placebo averages beyond the real one.** For each real average the page shows, per side, the share of that side's
+placebo averages at least as far from zero on the same side: at or above a real rise, at or below a real fall. In
+the example the real 0.45 has one of the three forward averages beyond it (0.5): one third. Moved back (0.0, 0.1
+and 0.2) none is. With no effect, a real average is just another draw; where the placebo averages center on zero its
+share is spread evenly from 0% to about 50% (it is counted on its own side only), so the mean over many averages is
+about 25%, and about one average in 40 has under 2.5% beyond it by chance.
+
+**What it found.** Moved back, the mean share of placebo averages beyond the real one is 29.5% over the 12's 24
+pre-event averages and 24.3% over the 49's 98, close to the 25% that chance gives. 1 of the 24 and 4 of the 98 have
+under 2.5% beyond them, against about 0.6 and 2.5 by chance; these are the averages below 5% in the table above.
+Moved on, no offset fits yet. The real windows end the day before actions or announcements dated from 3 February
+2025 to 13 August 2026, and only 56 trading days of returns follow the last window (to 30 October 2026). Moving 27
+windows that are spread over a year and a half by 1 to 55 days lands many of them on other real windows: the best of
+those 55 offsets (38 days on) still puts 19 of the 27 windows on or next to a real one. So the forward task draws no
+runs on the stored data, for both sets, and the page says so; its draws will start once the returns run far enough
+past the last action with no new action in between, which, since the whole set must fit, takes more than the span of
+the actions themselves (383 trading days from the first to the last). Until then the averages are compared only
+with weeks of December 2015 to January 2025.
 
 ### Twelve industries or 49, and why more industries means stricter corrections
 
@@ -2078,18 +2140,20 @@ large enough to clear a bar 196 tests high.
 
 `airflow/dags/refresh_markets.py` runs the refresh of both sets in the Airflow image of part 13:
 
-    fetch -> events -> placebo_any, placebo_matched, placebo_volatility_matched, placebo_shifted (at once) -> check
+    fetch -> events -> placebo_any, placebo_matched, placebo_volatility_matched, placebo_shifted,
+                       placebo_shifted_forward (at once) -> check
 
 - `fetch` downloads the factors file and both industry files into the cache (`.cache/french`, a named volume in
   docker compose). It is the only task that calls the library, so it alone retries (3 times, waiting 1, 2 and 4
   minutes) and it runs in a one-slot pool, `french`, so two runs never download at once.
 - `events` computes both event studies from the cache.
-- The four placebo designs run as parallel tasks. They can, because each starts its own random generator from the
-  same seed, so run apart or one after another they give the same figures; a test checks this. Each keeps its part
-  in the cache. The fourth, `placebo_shifted`, runs on the pre-event window only and stops unless numpy and the SQL
-  query give every allowed offset the real shared-day count.
+- The four placebo designs run as five parallel tasks, the fourth once per side. They can, because each starts its
+  own random generator from the same seed, so run apart or one after another they give the same figures; a test
+  checks this. Each keeps its part in the cache. The fourth, `placebo_shifted` (moved back) and
+  `placebo_shifted_forward` (moved on), runs on the pre-event window only and stops unless numpy and the SQL queries
+  give every allowed offset of its side the real shared-day count and no moved day on a real window or past the end.
 - `check` counts the shared days of every stored window of both sets with `tariffatlas/sql/shared_event_days.sql`
-  and with numpy. Only if the two agree exactly does it write `placebo.json` and `placebo_49.json` from the four
+  and with numpy. Only if the two agree exactly does it write `placebo.json` and `placebo_49.json` from the five
   parts.
 
 `python scripts/refresh.py events placebo` runs the same steps of `tariffatlas/market_refresh.py` in order without

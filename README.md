@@ -215,8 +215,10 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   averages at once (over all 48 averages of the 12, or all 196 of the 49), and the same study on 2,000 sets of random placebo dates to show what luck looks like, once on any
   ordinary days, once on days matched to the market move of the tariff days and once, for each industry, on days
   after weeks as stormy for that industry as those before the tariff days; for the 10 days before signing also on the
-  real calendar of windows moved back together by one random offset, so the placebo windows share days as the real
-  ones do.
+  real calendar of windows moved together by one random offset, so the placebo windows share days as the real
+  ones do, back before the actions and, where the whole moved set fits in the data, on after them (none fits yet:
+  only 56 trading days of returns follow the last real window), with the share of placebo averages beyond each real
+  one on each side.
 - **Ask:** a question box that answers only from the stored sources and cites each line. It uses lookups and BM25 search.
   There is no language model. An optional one is planned, would be off by default, and is not built.
 - **News:** live headlines from the Federal Register, USTR and WTO, with separate live, cached, stale and error states.
@@ -1091,8 +1093,9 @@ own covered shares (86 partners, was 84); no partner with trade lacks a WITS tab
 **The event study with Airflow (`airflow/dags/refresh_markets.py`).** The markets refresh has a DAG of its own in
 the same image: `fetch` (the French factors and the 12- and 49-industry daily files, into the `french-cache`
 volume; 3 retries waiting 1, 2 and 4 minutes, in the one-slot pool `french`, which the image creates beside
-`comtrade`), `events` (both event studies), then the four placebo designs as parallel tasks (`placebo_any`,
-`placebo_matched`, `placebo_volatility_matched`, and `placebo_shifted` for the pre-event window), then `check`, which counts the shared days of every stored window
+`comtrade`), `events` (both event studies), then the four placebo designs as five parallel tasks (`placebo_any`,
+`placebo_matched`, `placebo_volatility_matched`, and for the pre-event window `placebo_shifted`, the real windows
+moved back, and `placebo_shifted_forward`, moved on), then `check`, which counts the shared days of every stored window
 again with `sql/shared_event_days.sql` and numpy and writes `placebo.json` and `placebo_49.json` only if they agree.
 The steps are `tariffatlas/market_refresh.py`; `python scripts/refresh.py events placebo` runs them in order without
 Airflow. `MARKETS_RUNS` sets the placebo runs per design (2,000 when blank).
@@ -1111,7 +1114,10 @@ seconds, `events` took under a second, the three placebo tasks started within 0.
 `market_refresh.py` wrote without Airflow from the local cache of 10 and 12 December (the library's files are still the CRSP 202610 vintage); only the
 manifest's dates changed. That docker run had three placebo tasks; the fourth, `placebo_shifted`, was added later
 and has been run here by `python scripts/refresh.py placebo` (87 seconds for all four designs and both sets) and by
-`tests/test_markets_dag.py` under Airflow 3.0.6 over made-up returns, not yet in the docker image.
+`tests/test_markets_dag.py` under Airflow 3.0.6 over made-up returns, not yet in the docker image. The same holds
+for the fifth task, `placebo_shifted_forward`, added on 19 December 2026: `python scripts/refresh.py placebo` ran all
+five tasks for both sets in 90 seconds, and the DAG test runs it under Airflow 3.0.6; it has not been run in the
+docker image.
 
 CI builds both images (no push), checks `docker compose config`, starts the app container and runs the smoke test
 against it.
@@ -1422,7 +1428,7 @@ flowchart LR
   D --> SP["spark/covered_shares.py<br>spark/covered_shares_hts10.py<br>spark/ordinary_rates.py<br>spark/unit_values.py<br>spark/unit_values_hts8.py<br>PySpark, local mode or a Databricks bundle<br>covered share, ordinary rate and AVE by group"]
   SP --> D
   R --> AF
-  K --> AM["airflow/dags/refresh_markets.py<br>market_refresh.py<br>fetch, events, four placebo designs in parallel, check"]
+  K --> AM["airflow/dags/refresh_markets.py<br>market_refresh.py<br>fetch, events, five placebo tasks in parallel, check"]
   AM --> E
   R --> E["events.py<br>event study, 12 and 49 industries"]
   E --> PL["placebo.py<br>placebo dates"]
@@ -1479,7 +1485,7 @@ under Results.
 | `../powerbi/` | the Power BI project: the model in TMDL with its DAX measures and M queries (CSV or Snowflake), and a report of five pages (never opened in Power BI) |
 | `binding.py` | the binding overhang and its flags, the same rules as the dbt mart |
 | `events.py`, `sql/shared_event_days.sql` | event study over two windows (signing day and next; 10 days before signing or a dated announcement), with the t test, a calendar-time portfolio and a t test adjusted for shared days; numpy and the SQL query must count shared days the same |
-| `placebo.py` | the same study on random days outside every event window, any such day, days matched to the decile of the market move, and per industry days matched to the decile of its own volatility over the 60 days ending 11 before the window (numpy, checked against `sql/pre_event_volatility.sql` in SQLite to 1e-9), and for the pre-event window the real windows moved together by one random offset (shared days of every offset counted by numpy and `sql/shared_event_days.sql`): percentiles and empirical p-values |
+| `placebo.py` | the same study on random days outside every event window, any such day, days matched to the decile of the market move, and per industry days matched to the decile of its own volatility over the 60 days ending 11 before the window (numpy, checked against `sql/pre_event_volatility.sql` in SQLite to 1e-9), and for the pre-event window the real windows moved together by one random offset, back and on as two designs (shared days of every offset counted by numpy and `sql/shared_event_days.sql`, moved days on a real window or past the data's end by numpy and `sql/moved_window_days.sql`): percentiles, empirical p-values and the share of placebo averages beyond the real one |
 | `significance.py`, `market_tests.py` | p-values, rank tests, corrections; the stored study put through them, corrected over all averages of the set of industries chosen |
 | `market_refresh.py` | the steps of the markets refresh for the 12 and the 49 industries (fetch, events, one placebo design, the check of shared days that writes the placebo files), run by `scripts/refresh.py` and `airflow/dags/refresh_markets.py` |
 | `retrieval.py`, `question.py`, `answers.py`, `chat.py` | BM25 search; reading a question; the cited answer lines; the question box, which picks the first rule that answers |
@@ -1796,7 +1802,13 @@ shares exactly the real 51 and 18 days, checked by numpy and `sql/shared_event_d
 80.2% of runs have at least one pre-event average below 5% by the t test (64.4% with days drawn one by one), and
 health and drugs' placebo p is 0.013 (0.312 after Holm or Benjamini-Hochberg over the 24 pre-event averages). Below
 5% against the placebo averages before correction: 1 of the 12's 24 pre-event averages in both designs, 4 of the
-49's 98 against 7.
+49's 98 against 7. The shifted design now runs both ways, as two tasks: moved back as above, and moved on into
+the months after the actions wherever the whole moved set fits. Rerun on 19 December 2026, the backward side gave
+the same figures; the mean share of its placebo averages beyond the real one is 29.5% (12) and 24.3% (49), about
+the 25% chance gives, and 1 of 24 and 4 of 98 have under 2.5% beyond them (the averages below 5% above). Moved on,
+no offset fits for either set: only 56 trading days of returns follow the last real window, and the closest of the
+55 offsets that keep the set in the data (38 days on) still puts 19 of the 27 windows on or next to a real one, so
+that side drew 0 runs and the page says so.
 Command: `.venv/bin/python scripts/results.py` (section 3).
 
 **The 49 industries.** The same study on the 49-industry file (same actions, days, market and fitting period) tests
@@ -2010,7 +2022,9 @@ images in `docs/screenshots`, each in the light and the dark theme (pass `--chro
   Leaks and announcements that no stored document dates are caught only if they fall in the 10 trading days before
   signing, and other news fell on the same days. The first three pre-event placebo designs share fewer days than the
   real windows, so their p-values for that window are too small; the shifted design keeps the shared days, but has
-  only 1,892 different moved sets, all before the real actions, and neighbouring ones overlap almost entirely.
+  only 1,892 different moved sets, all before the real actions, and neighbouring ones overlap almost entirely. Its
+  forward side, which would compare the real weeks with ordinary weeks after the actions, draws nothing until the
+  returns run more than 383 trading days past the last action with no new one.
 - The mapping from product groups to industries, and the direction of each event, were set by hand.
 - The dated history starts with the stored data: headings and WITS averages on 2026-12-01, ordinary lines on
   2026-12-09. Until a later refresh is recorded, the What changed page has nothing to list. Its dates are the days the
