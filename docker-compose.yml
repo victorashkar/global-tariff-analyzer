@@ -9,7 +9,9 @@
 #          docker compose run --rm browser-tests. They reach the app as http://atlas:5000 on the network `tests`,
 #          which is internal: no way to the internet from the test container.
 # airflow  Airflow standalone on http://127.0.0.1:8080 running airflow/dags/refresh_trade.py: one task per
-#          partner, then merge, manifest, history and the Spark job, and airflow/dags/refresh_markets.py: the
+#          partner, then merge, manifest, history and the Spark job (with the Census tasks before history, among
+#          them census_claims_all, which sums the USMCA claims of every chapter by 10-digit line in Spark and in dbt
+#          and holds the two together), and airflow/dags/refresh_markets.py: the
 #          French returns, the event study of 12 and 49 industries, three placebo designs in parallel and the
 #          check of shared days. Both write into ./data.
 # comtrade-cache keeps every Comtrade answer, so a container that stops mid-run asks again only for what is

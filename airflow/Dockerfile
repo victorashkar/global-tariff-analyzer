@@ -26,6 +26,8 @@ COPY spark/requirements.txt spark/requirements.txt
 RUN pip install -r requirements.txt -r warehouse/requirements.txt -r airflow/requirements.txt \
     -r spark/requirements.txt
 
+# The package with its Spark jobs (tariffatlas/spark/, usmca_claims_hts10 among them), the refresh scripts, the dbt
+# project (the incremental model usmca_claims_monthly_hts10_all and its tests among them) and the DAGs.
 COPY tariffatlas/ tariffatlas/
 COPY scripts/ scripts/
 COPY warehouse/ warehouse/

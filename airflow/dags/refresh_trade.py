@@ -6,7 +6,7 @@
     census_totals ----------------------------------------------------------------------> reconcile
     census_hts10 ----------------------------------------------------------------------> history
     census_claims ---------------------------------------------------------------------> history
-    census_hts10_all ------------------------------------------------------------------> history
+    census_hts10_all, census_claims --> census_claims_all ------------------------------------> history
     census_charges --------------------------------------------------------------------> history
     census_quota_monthly --------------------------------------------------------------> history
     census_quota_year -----------------------------------------------------------------> history
@@ -88,6 +88,14 @@ records it. `shares` then runs the Spark step covered_shares_hts10 on the same f
 covered shares line by line in every chapter. The zips sit in .cache/census, a named volume of its own in docker
 compose (census-cache), so a rerun or a restarted container reads them from there instead of downloading 300 MB a
 month again. It steps aside for a TRADE_DATA_DIR copy like census_hts10.
+
+`census_claims_all` runs after `census_hts10_all` and `census_claims`: the Spark job usmca_claims_hts10 sums the same
+files by month and 10-digit line (data/census/usmca_claims_hts10_all.csv), then a dbt build of the two USMCA claims
+marts with everything upstream, the incremental model usmca_claims_monthly_hts10_all among them, and the Spark file's
+staging model, in a scratch database. A month whose lines do not add up to the 6-digit claims to the dollar
+(usmca_claims_hts10_all_add_up_to_hs6), or a line where Spark and dbt differ by more than a cent
+(usmca_claims_hts10_all_match_the_spark_job), fails here, before `history` records it. It needs Java 17 or 21, as
+`shares` does, and steps aside for a TRADE_DATA_DIR copy like census_hts10.
 
 `wto_notifications` reads the notices partners have filed with the WTO since 2025 proposing to suspend concessions
 against US goods (Article 12.5 of the Agreement on Safeguards), each from its PDF on docs.wto.org, and asks Comtrade
@@ -295,6 +303,29 @@ def census_hts10_all():
         "+note52_covered_shares hts10_all_lines_add_up_to_census_hs6")}
 
 
+# The dbt selection census_claims_all builds: both claims marts with everything upstream (the incremental model of
+# every chapter's lines among them) and the Spark file's staging model, so that the tests holding the lines to the
+# 6-digit claims and to the Spark sums run with them.
+CLAIMS_ALL_SELECTOR = "+usmca_claimed_share +usmca_claimed_share_recent stg_usmca_claims_hts10_spark"
+
+
+def census_claims_all():
+    """The Spark job usmca_claims_hts10 over the latest 12 months of every chapter by 10-digit line, then a dbt build
+    of the USMCA claims marts, the incremental model of those lines and the tests that hold them to the 6-digit claims
+    and to the Spark sums."""
+    if DATA.resolve() != (ROOT / "data").resolve():
+        raise AirflowSkipException("the Spark job reads %s, not TRADE_DATA_DIR" % (ROOT / "data"))
+    import warehouse
+    from tariffatlas.spark import covered_shares, usmca_claims_hts10
+    from tariffatlas.store import Store
+    spark = covered_shares.session("usmca_claims_hts10")
+    try:
+        summed = usmca_claims_hts10.run(spark, Store(), ROOT / "data")
+    finally:
+        spark.stop()
+    return {"spark": summed, "built": warehouse.build_models(CLAIMS_ALL_SELECTOR)}
+
+
 def wto_notifications():
     """The WTO notices against US goods and US exports by code to the places they tax, then a dbt build of the mart
     partner_measures_on_us and every model and test upstream of it."""
@@ -424,6 +455,8 @@ with DAG(
     # The same monthly zips, every chapter: outside the comtrade pool and last in line, like census_hts10.
     census_all_lines = PythonOperator(task_id="census_hts10_all", python_callable=census_hts10_all, priority_weight=0,
                                       weight_rule="absolute")
+    # Spark and dbt on the files census_hts10_all and census_claims have just written; no download, so no pool.
+    claims_all = PythonOperator(task_id="census_claims_all", python_callable=census_claims_all)
     # The December files come from census.gov too: outside the comtrade pool and last in line, like census_hts10.
     census_freight = PythonOperator(task_id="census_charges", python_callable=census_charges, priority_weight=0,
                                     weight_rule="absolute")
@@ -500,7 +533,7 @@ with DAG(
     census_whole >> bridged
     census_lines >> dated
     census_claims_task >> dated
-    census_all_lines >> dated
+    [census_all_lines, census_claims_task] >> claims_all >> dated
     census_freight >> dated
     census_quota >> dated
     census_quota_now >> dated
