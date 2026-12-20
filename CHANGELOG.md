@@ -13,7 +13,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   is refused with a plain message. The old benchmark questions are frozen in
   `benchmarks/questions_frozen_2026-12-20.json` (a test checks the file byte for byte) and the new questions are a
   separate set, so `benchmarks/RESULTS.md` shows the old score on the old questions (37 of 39) and the new score on
-  the new ones (12 of 12 with both sides right, 2 of 2 refused).
+  the new ones (12 of 12 with both sides right, 2 of 2 refused). ([#196])
 
 - The event study has a fifth placebo design for the pre-event window: the real windows are split into the groups
   that share days (14 groups of 1 to 4 windows), and each group is moved on, after the actions, by its own random
