@@ -94,7 +94,8 @@
                                            days matched to the market move and days matched to each industry's own
                                            prior volatility, and for the pre-event window the real windows
                                            shifted together by one offset, back before the actions and on after
-                                           them, from that cache, for both sets
+                                           them, and moved on group by group (each group of windows that share
+                                           days by its own offset), from that cache, for both sets
     python scripts/refresh.py history      only record the stored data in data/history/ (dbt, DuckDB) and write the
                                            Tableau extract data/tableau/tariff_history.hyper from it
     python scripts/refresh.py tableau      the same step under the name of what it leaves for Tableau users
@@ -1102,8 +1103,9 @@ def refresh_events():
 def refresh_placebo():
     """The event study on random days outside every event window, drawn from any such day, matched to
     the market move, matched to each industry's own prior volatility and (pre-event window) the real windows shifted
-    together by one offset, back and on, for both sets of industries. Reads the returns the events step cached
-    (downloading them if the cache is empty). The five design tasks (shifted back and shifted on are two) run one
+    together by one offset, back and on, and moved on group by group, for both sets of industries. Reads the returns
+    the events step cached (downloading them if the cache is empty). The six design tasks (shifted back, shifted on
+    and moved on group by group are three) run one
     after the other, then the check of shared days in SQL and numpy, and only then are the files written: the steps of the
     Airflow DAG without Airflow."""
     if french.cached(FRENCH_CACHE) is None:
@@ -1146,6 +1148,27 @@ def refresh_placebo():
                      100 * (1 - shifted["passed"]["runs_by_count"].get("0", 0) / pre["runs"]),
                      shifted["beyond"]["mean_share"], shifted["beyond"]["under_2_5_percent"],
                      shifted["beyond"]["averages"]))
+        print_grouped(pre)
+
+
+def print_grouped(pre):
+    """One line on the design that moves each group of pre-event windows on by its own offset."""
+    grouped = pre[market_refresh.placebo.GROUPED]
+    head = ("      on, group by group: %d groups of %s windows, offsets per group %s; the groups need %d days, %d are "
+            "free" % (grouped["groups"], grouped["windows_by_group"], grouped["offsets_by_group"],
+                      grouped["room"]["days_needed"], grouped["room"]["days_free"]))
+    if grouped["draws"]:
+        print(head + "; %d runs (%d combinations, %d tries), shared days of every draw %s; mean share of placebo "
+              "averages beyond the real one %.3f, %d of %d averages with under 2.5%% beyond"
+              % (grouped["draws"], grouped["combinations_drawn"], grouped["tries"], grouped["shared_days_every_draw"],
+                 grouped["beyond"]["mean_share"], grouped["beyond"]["under_2_5_percent"],
+                 grouped["beyond"]["averages"]))
+    elif grouped.get("closest"):
+        print(head + "; no draw fits: the closest of %d tries, offsets %s, leaves %d of %d groups sharing a day"
+              % (grouped["closest"]["tries"], grouped["closest"]["offsets"], grouped["closest"]["groups_clashing"],
+                 grouped["groups"]))
+    else:
+        print(head + "; no draw fits: %d groups have no offset" % grouped["groups_without_offset"])
 
 
 def refresh_history():

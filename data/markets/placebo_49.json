@@ -4854,6 +4854,73 @@
    "raise": 18
   },
   "first_day": 20160104,
+  "grouped_forward": {
+   "closest": {
+    "groups": 14,
+    "groups_clashing": 8,
+    "offsets": [
+     433,
+     260,
+     384,
+     367,
+     239,
+     303,
+     143,
+     239,
+     24,
+     14,
+     138,
+     83,
+     64,
+     19
+    ],
+    "tries": 10000
+   },
+   "design": "each group of real windows that share days moved on, after the actions, by its own random offset of trading days, drawn from the offsets that keep each of its windows a candidate window; a draw is kept only if the moved groups share no day with one another, so the moved windows share days exactly as the real ones do",
+   "draws": 0,
+   "groups": 14,
+   "groups_without_offset": 0,
+   "moved_days_checked_sql_and_numpy": 871,
+   "offsets_by_group": [
+    66,
+    93,
+    51,
+    51,
+    93,
+    45,
+    90,
+    51,
+    70,
+    75,
+    63,
+    40,
+    44,
+    39
+   ],
+   "room": {
+    "days_free": 147,
+    "days_needed": 196
+   },
+   "side": "after",
+   "trading_days_after_last_window": 56,
+   "tries": 10000,
+   "windows_by_group": [
+    2,
+    1,
+    3,
+    3,
+    1,
+    4,
+    1,
+    2,
+    2,
+    1,
+    1,
+    3,
+    1,
+    2
+   ]
+  },
   "last_day": 20261030,
   "level": 0.05,
   "matched": {
@@ -6550,6 +6617,7 @@
   "seed": 20250402,
   "separate_windows": false,
   "shared_days": {
+   "grouped_forward": null,
    "matched": {
     "ease": 1.293,
     "raise": 5.538
@@ -8304,6 +8372,7 @@
   },
   "shifted_draws": {
    "after": 0,
+   "after_by_group": 0,
    "before": 2000
   },
   "shifted_forward": {

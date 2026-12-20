@@ -81,6 +81,20 @@ def market_pages(store):
                                  below=below[key], mean_beyond=side["beyond"]["mean_share"],
                                  under=side["beyond"]["under_2_5_percent"])
                 luck["pre"]["sides"].append(found)
+            grouped = pre.get("grouped_forward")
+            if grouped is not None:
+                found = {"label": "Moved on group by group, after the actions", "draws": grouped["draws"],
+                         "offsets": "%d groups, %d to %d each" % (grouped["groups"], min(grouped["offsets_by_group"]),
+                                                                  max(grouped["offsets_by_group"]))
+                         if grouped["offsets_by_group"] else "no groups"}
+                if grouped["draws"]:
+                    found.update(at_least_one=1 - grouped["passed"]["runs_by_count"].get("0", 0) / grouped["draws"],
+                                 below=below["grouped_forward"], mean_beyond=grouped["beyond"]["mean_share"],
+                                 under=grouped["beyond"]["under_2_5_percent"])
+                else:
+                    found["why"] = "no draw fits" if grouped["room"]["days_needed"] <= grouped["room"]["days_free"] \
+                        else "no draw fits: the groups need more days than are free"
+                luck["pre"]["sides"].append(found)
         luck["through"] = day_text(market["data_through"])
         used = sorted(d for block in market["pre_event"]["directions"].values() for d in block["used_days"])
         luck["pre"]["real_first"], luck["pre"]["real_last"] = day_text(used[0]), day_text(used[-1])
@@ -115,7 +129,8 @@ def market_pages(store):
                   "calendar_bh", "calendar_holm", "adjusted_t", "adjusted_p", "adjusted_bh", "adjusted_holm",
                   "placebo", "placebo_t", "placebo_holm", "matched", "matched_t", "matched_holm",
                   "volatility", "volatility_t", "volatility_holm", "shifted", "shifted_t", "shifted_holm",
-                  "shifted_bh", "shifted_forward", "shifted_forward_t", "shifted_forward_holm", "shifted_forward_bh"]
+                  "shifted_bh", "shifted_forward", "shifted_forward_t", "shifted_forward_holm", "shifted_forward_bh",
+                  "grouped_forward", "grouped_forward_t", "grouped_forward_holm", "grouped_forward_bh"]
         tests = [dict(r, events_sharing_days=r["shared"]) for r in market_tests.tabulate(market, placebo)]
         tests = [dict({name: None for name in header}, **r) for r in tests]
         return csv_response("event_tests.csv" if size == 12 else "event_tests_%d.csv" % size, header,
@@ -129,7 +144,8 @@ def market_pages(store):
         header += ["share_of_placebo_averages_below_real", "empirical_p_average", "real_t", "empirical_p_t",
                    "share_of_placebo_averages_beyond_real"]
         shifted = (("shifted", "the real windows shifted together by one offset"),
-                   ("shifted_forward", "the real windows shifted together by one offset on, after the actions"))
+                   ("shifted_forward", "the real windows shifted together by one offset on, after the actions"),
+                   ("grouped_forward", "each group of real windows that share days shifted on by its own offset"))
         rows = [[window, design, direction, names[code], r["real"]] + r["percentiles"]
                 + [r["share_below"], r["p"], r["real_t"], r["p_t"], r.get("share_beyond")]
                 for window, study in (("signing", placebo), ("pre", placebo["pre_event"]))
