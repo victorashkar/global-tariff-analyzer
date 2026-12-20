@@ -8,9 +8,11 @@ from datetime import date
 from flask import Blueprint, Response, render_template, request
 
 from .. import charts
-from ..customs import automotive, korus_textiles, origin_deck, origin_workbook, tariff_shift, yarn_suppliers
+from ..customs import (automotive, korus_textiles, origin_deck, origin_workbook, supplier_costs, tariff_shift,
+                       yarn_suppliers)
 from ..customs.workbook import MIMETYPE
 from ..customs.regional_value import AGREEMENTS, METHODS, ContentError, Costs, qualify
+from ..sources import usmca
 from .csvfile import csv_response
 from .inputs import read_number
 
@@ -24,6 +26,20 @@ FIGURES = {"value": "Value of the good (adjusted or transaction value)",
 # An invented good, worked by hand in docs/HOW_IT_WORKS.md: a boiler part of 8402.90 made in Mexico.
 SHIFT_EXAMPLE = {"agreement": "USMCA", "hts": "8402.90", "value": "10000", "total_cost": "9000", "excluded_costs": "1000",
                  "materials": "7308.90, 3000, steel structure\n8402.90, 900, boiler part"}
+# An invented boiler part of 8402.90 made in Mexico with a shell machined by a Mexican supplier, worked by hand in
+# docs/HOW_IT_WORKS.md (USMCA Article 4.11.3). The shell, $4,500, stays in heading 84.02, so it fails way 1 (a change
+# of heading) and is more than de minimis forgives ($1,000). Way 2 asks 60% by transaction value or 50% by net cost.
+# Without the supplier's figures VNM is 2,000 + 4,500 = 6,500: (10,000 - 6,500) / 10,000 = 35.00% and
+# (8,000 - 6,500) / 8,000 = 18.75%, so the good fails. The supplier used $1,500 of imported steel in the shell, so the
+# $3,000 of work done in Mexico leaves VNM: 2,000 + 1,500 = 3,500, 65.00% and 56.25%, and the good meets way 2.
+SUPPLIER_EXAMPLE = {"agreement": "USMCA", "hts": "8402.90", "value": "10000", "total_cost": "9000",
+                    "excluded_costs": "1000",
+                    "materials": "7308.90, 2000, steel frame from China\n"
+                                 "8402.90, 4500, machined boiler shell, supplier Mexico 1500"}
+# The same shell machined by a supplier in China: Article 4.11.3 does not reach it, and nothing changes.
+SUPPLIER_OUTSIDE_EXAMPLE = dict(SUPPLIER_EXAMPLE, materials=SUPPLIER_EXAMPLE["materials"].replace(
+    "supplier Mexico", "supplier China"))
+SUPPLIER_EXAMPLES = (SUPPLIER_EXAMPLE, SUPPLIER_OUTSIDE_EXAMPLE)
 # An invented good under a Party-specific tariff item, worked by hand in docs/HOW_IT_WORKS.md: an electric rider-type
 # fork-lift truck of US line 8427.10.40 (tariff item 8427.10.aa) made in Mexico, with a mast made in the United States.
 ITEM_EXAMPLE = {"agreement": "USMCA", "hts": "8427.10.40", "value": "30000", "total_cost": "27000",
@@ -181,7 +197,9 @@ def read(args):
     When materials are listed with their codes, the non-originating materials (VNM) default to their sum; a
     larger VNM leaves the difference without a code, a smaller one is refused. With accumulation (USMCA Article
     4.11, the box `accumulate`), a material marked CA, MX or US counts as originating: its value leaves VNM and
-    joins VOM, and it is not tested for the change of classification."""
+    joins VOM, and it is not tested for the change of classification. Under USMCA a material whose supplier's figures
+    are given and who produced it in Canada, Mexico or the United States counts only the supplier's own non-originating
+    materials in VNM (Article 4.11.3, customs/supplier_costs.py); it stays non-originating and is still tested."""
     code = args.get("agreement", "")
     if code not in AGREEMENTS:
         raise ValueError("Choose one of the agreements: %s." % ", ".join(AGREEMENTS))
@@ -200,7 +218,8 @@ def read(args):
     unlisted = max(vnm - listed, 0.0)
     accumulated = [m for m in materials if m.party] if code == "USMCA" and accumulating(args) else []
     moved = sum(m.value for m in accumulated)
-    costs = Costs(amounts["value"], vnm - moved, (amounts["originating"] or 0.0) + moved,
+    worked = supplier_costs.moved(supplier_costs.works(code, [m for m in materials if m not in accumulated]))
+    costs = Costs(amounts["value"], round(vnm - moved - worked, 6), (amounts["originating"] or 0.0) + moved,
                   amounts["total_cost"], amounts["excluded_costs"] or 0.0)
     thresholds = {method: read_number(args.get(field_name(method)), "%s threshold" % method, 0, 100, default)
                   for method, default in AGREEMENTS[code].thresholds.items()}
@@ -293,6 +312,16 @@ def assess(args, store=None):
     """Everything the page and the export show, or {"problem": message}."""
     try:
         code, costs, thresholds, materials, unlisted, accumulated = read(args)
+        worked = supplier_costs.works(code, materials)
+        # VNM as it would be without Article 4.11.3, for the before-and-after on the page, the brief and SharePoint.
+        before = replace(costs, non_originating=round(costs.non_originating + supplier_costs.moved(worked), 6)) \
+            if worked else None
+        supplier_figures = [m for m in materials if m.supplier_vnm is not None]
+        work_note = ""
+        if supplier_figures and not worked:
+            work_note = ("Article 4.11.3 (production in the region on a non-originating material) is USMCA's; under %s "
+                         "the supplier's figures on %s are not used." % (code, ", ".join(m.label for m in
+                                                                                         supplier_figures)))
         materials, costs, bought, supplier_note = read_bought_in(args, code, materials, costs, store)
         shift, shift_note = None, ""
         entered = read_entry_date(args)
@@ -323,7 +352,12 @@ def assess(args, store=None):
     except (ValueError, ContentError) as exc:
         return {"problem": str(exc)}
     tests, skipped = qualify(costs, thresholds)
+    tests_before = qualify(before, thresholds)[0] if before is not None else []
+    articles = getattr(store, "usmca_articles", "") if store is not None else ""
     return {"problem": None, "code": code, "agreement": AGREEMENTS[code], "costs": costs, "tests": tests,
+            "supplier_work": worked, "costs_before_4_11_3": before, "tests_before_4_11_3": tests_before,
+            "work_note": work_note,
+            "article_4_11_3": usmca.article_paragraph(articles, "4.11", 3) if worked and articles else "",
             "skipped": skipped, "passing": [t.score.method for t in tests if t.passes], "shift": shift,
             "shift_note": shift_note, "materials": materials, "unlisted": unlisted, "accumulated": accumulated,
             "accumulate": accumulating(args), "marked": [m for m in materials if m.party], "vehicle": vehicle,
@@ -374,7 +408,7 @@ def origin_pages(store=None):
         given = request.args.to_dict()
         given.pop("accumulate", None)
         compare = [dict(e) for e in (SHIFT_EXAMPLE, ITEM_EXAMPLE, RENUMBERED_EXAMPLE, TEXTILE_EXAMPLE) + AUTO_EXAMPLES
-                   + FTA_EXAMPLES]
+                   + FTA_EXAMPLES + SUPPLIER_EXAMPLES]
         for e in compare:
             for box in ("assembled", "short_supply"):
                 e.pop(box, None)
@@ -391,7 +425,8 @@ def origin_pages(store=None):
                                shirt_examples=KOREA_SHIRT_EXAMPLES,
                                short_supply_examples=(KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, KOREA_SHIRT_UNTICKED_EXAMPLE),
                                set_examples=KOREA_SET_EXAMPLES, traced_set_examples=TRACED_SET_EXAMPLES,
-                               yarn_examples=YARN_EXAMPLES, cupro_examples=CUPRO_EXAMPLES, bought_parties=yarn_suppliers.PARTIES,
+                               yarn_examples=YARN_EXAMPLES, cupro_examples=CUPRO_EXAMPLES, supplier_examples=SUPPLIER_EXAMPLES,
+                               bought_parties=yarn_suppliers.PARTIES,
                                vehicles=automotive.VEHICLES, vehicle_rows=automotive.rows,
                                core_parts=store.book.core_parts() if store else [],
                                appendix_source=store.appendix_citation() if store else None,

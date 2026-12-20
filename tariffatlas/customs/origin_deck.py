@@ -36,6 +36,11 @@ Drawn from the same result as the origin page (web.origin_pages.assess), so its 
                         each bought-in yarn, where it was spun, its fibers formed outside the Parties, the rule of its
                         own code, how its origin was found (its supplier, or the user's mark) and the origin counted;
                         the notes quote each yarn's rule
+    supplier costs      USMCA goods with a material bought from a supplier with the supplier's figures (Article
+                        4.11.3): a table of each such material, where its supplier produced it, its value, the
+                        supplier's non-originating materials and what VNM counts of it before and after, then VNM and
+                        the regional value content by transaction value and by net cost before and after; the notes
+                        quote the article
     value content       the regional value content by each method at the agreement's usual thresholds, and the
                         product-specific rule's verdict when the code has one
 
@@ -54,7 +59,8 @@ __all__ = ["MIMETYPE", "origin_deck"]
 VERDICTS = {"meets": "meets", "fails": "does not meet", "unchecked": "meets, if its conditions hold,",
             "unread": "cannot be decided here for", "depends": "may or may not meet"}
 NOT_A_RULING = ("A learning tool, not a ruling or a certification of origin. The figures are the producer's own as "
-                "typed into the page; the program does not trace suppliers' certificates.")
+                "typed into the page, and a supplier's figures are the supplier's; the program does not trace suppliers' "
+                "certificates.")
 
 
 def _chart_rows(vehicle):
@@ -383,6 +389,37 @@ def _yarn_slide(deck, result):
               size=12)
 
 
+def _supplier_slide(deck, result):
+    """USMCA Article 4.11.3: VNM before and after the supplier's figures, and the value content both ways."""
+    found, before, after = result["supplier_work"], result["costs_before_4_11_3"], result["costs"]
+    rows = [(w.material.label, w.supplier_words, tariff_shift.figure(w.before),
+             tariff_shift.figure(w.material.supplier_vnm), tariff_shift.figure(w.before), tariff_shift.figure(w.after))
+            for w in found]
+    rows.append(("VNM of the good", "", "", "", tariff_shift.figure(before.non_originating),
+                 tariff_shift.figure(after.non_originating)))
+    notes = []
+    if result.get("article_4_11_3"):
+        notes.append("Article 4.11.3: “%s”" % result["article_4_11_3"])
+    notes += [w.why for w in found]
+    notes.append("The supplier's figures are as typed on the page; keep the supplier's statement of them with the claim. "
+                 "The material is still non-originating: the change of tariff classification and de minimis take it at "
+                 "its full value.")
+    moved = before.non_originating - after.non_originating
+    slide = _blank(deck, "Production in the region, Article 4.11.3: VNM %s to %s" % (
+        tariff_shift.figure(before.non_originating), tariff_shift.figure(after.non_originating)), "\n".join(notes))
+    _table(slide, Inches(0.5), Inches(1.3), WIDE - Inches(1),
+           ("Material", "Supplier produced it in", "Value", "Supplier's non-originating", "In VNM before",
+            "In VNM after"), rows, (3.73, 2.2, 1.6, 2.1, 1.6, 1.6), 11, numeric=(2, 3, 4, 5))
+    lines = []
+    for b, a in zip(result["tests_before_4_11_3"], result["tests"]):
+        lines.append("%s: %s before, %s after (threshold %g%%)" % (
+            a.score.method.capitalize(), "%.2f%%" % b.score.content, "%.2f%%" % a.score.content, a.threshold))
+    lines.append("%s of production in the region moved out of VNM." % ("$" + tariff_shift.figure(moved)) if moved
+                 else "No supplier produced in Canada, Mexico or the United States: nothing moves.")
+    _text_box(slide, Inches(0.5), Inches(1.7) + Inches(0.4) * (len(rows) + 1), WIDE - Inches(1), Inches(2.5), lines,
+              size=14)
+
+
 def _value_slide(deck, result):
     shift = result["shift"]
     rows = [(t.score.method, t.score.formula, "%.2f%%" % t.score.content, "%g%%" % t.threshold,
@@ -456,5 +493,7 @@ def origin_deck(store, result):
         _yarn_slide(deck, result)
     if result.get("set") is not None:
         _set_slide(deck, result)
+    if result.get("supplier_work"):
+        _supplier_slide(deck, result)
     _value_slide(deck, result)
     return _save(deck)
