@@ -254,6 +254,31 @@ def test_an_origin_check_resting_on_a_suppliers_figures_says_so_in_its_own_colum
         assert written[0]["SupplierCosts"] in sharepoint.CHOICES["SupplierCosts"]
 
 
+def test_an_origin_check_counting_materials_by_cumulation_lists_them_in_its_own_column(store):
+    """The trousers and the cable of docs/HOW_IT_WORKS.md: with accumulation ticked, the Honduran denim (CAFTA-DR Article
+    4.5.1), the Mexican denim (Appendix 4.1-B) and the Korean connectors (KORUS Article 6.5.1) are each a line of the
+    'Cumulation' column on both files; unticked, nothing is counted and the column is blank."""
+    from urllib.parse import urlencode
+    from tariffatlas.web.origin_pages import (HONDURAN_DENIM_CUMULATED_EXAMPLE, HONDURAN_DENIM_EXAMPLE,
+                                              KOREAN_CABLE_CUMULATED_EXAMPLE, MEXICAN_DENIM_EXAMPLE)
+    for example, lines in (
+            (HONDURAN_DENIM_CUMULATED_EXAMPLE,
+             "cotton denim woven in Honduras (5209.42.00), $6.00: originating in Honduras, CAFTA-DR Article 4.5.1"),
+            (MEXICAN_DENIM_EXAMPLE, "cotton denim woven in Mexico (5209.42.00), $6.00: originating in Mexico, CAFTA-DR "
+                                    "Appendix 4.1-B, paragraph 1"),
+            (KOREAN_CABLE_CUMULATED_EXAMPLE, "connectors made by another producer in Korea (8536.69.40), $25.00: "
+                                             "originating in Korea, KORUS Article 6.5.1"),
+            (HONDURAN_DENIM_EXAMPLE, "")):
+        graph = FakeGraph()
+        version = sharepoint.OriginVersion(urlencode(example), datetime.date(2026, 12, 20))
+        published = library(graph).publish_origin(store, version, datetime.date(2026, 12, 20))
+        assert [name for name, _ in published] == ["%s-origin-%s-%s" % (example["agreement"], version.id, document)
+                                                   for document in ("workbook.xlsx", "brief.pptx")]
+        written = [r.json() for r in graph.sent("PATCH")]
+        assert [w["Cumulation"] for w in written] == [lines, lines]
+        assert [w["SupplierCosts"] for w in written] == ["No", "No"]
+
+
 # Reading the library back -----------------------------------------------------------------------------------------
 
 HEADINGS = """htsno,valid_from,valid_to,rate_text,rate_kind,points,countries,status,status_basis,program_id,program_name,documents,description
@@ -306,7 +331,7 @@ def test_a_version_kept_before_a_stored_heading_change_is_flagged_changed(made_s
     assert [r.url for r in lists] == [
         GRAPH + "/drives/drive-1/list/items?$expand=fields($select=EntryDate,Origin,HTSCode,TotalDuty,ScheduleDate,"
         "KeptVersionId,KeptLink,Document,ChangedSinceKept,ChangeNote,DepositCompany,DrawbackRule,DepositRate,"
-        "SetOrigin,SetGoods,SupplierCosts,FileLeafRef)&$top=200",
+        "SetOrigin,SetGoods,SupplierCosts,Cumulation,FileLeafRef)&$top=200",
         GRAPH + "/drives/drive-1/list/items?$skiptoken=2"]
     assert [(r.url.split("/items/")[1].split("/")[0], r.json()) for r in graph.sent("PATCH")] == [
         ("item-1", {"ChangedSinceKept": "Changed", "ChangeNote": "Recorded since 2026-01-05: 9903.05.30 new status."}),
@@ -443,14 +468,14 @@ def test_a_version_worked_out_on_the_all_others_rate_is_flagged_where_the_compan
 # The library's template and column formatting ---------------------------------------------------------------------
 
 PNP = "{http://schemas.dev.office.com/PnP/2022/09/ProvisioningSchema}"
-ORIGIN_ONLY = {"SetOrigin", "SetGoods", "SupplierCosts"}
+ORIGIN_ONLY = {"SetOrigin", "SetGoods", "SupplierCosts", "Cumulation"}
 TEMPLATE = ROOT / "sharepoint" / "provisioning.xml"
 FORMAT = ROOT / "sharepoint" / "changed-since-kept.column-format.json"
 
 
 def test_the_provisioning_template_has_exactly_the_columns_the_code_writes(store):
-    """Sixteen columns, the last three written only for an origin check (the set's two, and whether a supplier's figures
-    were used under USMCA Article 4.11.3): the exporter and producer chosen (a Text column of at most 255 characters, so that a view
+    """Seventeen columns, the last four written only for an origin check (the set's two, whether a supplier's figures
+    were used under USMCA Article 4.11.3, and the materials counted by cumulation): the exporter and producer chosen (a Text column of at most 255 characters, so that a view
     can filter on it), the drawback rule and conditions and the deposit rates used (Note columns), each in both
     views."""
     template = ET.parse(TEMPLATE).getroot()
@@ -470,7 +495,7 @@ def test_the_provisioning_template_has_exactly_the_columns_the_code_writes(store
         assert {r.get("Name") for r in view.find("ViewFields")} - {"DocIcon", "LinkFilename"} <= names
         assert {"DepositCompany", "DrawbackRule", "DepositRate"} <= {r.get("Name") for r in view.find("ViewFields")}
     company = [f for f in fields if f.get("Name") == "DepositCompany"][0]
-    assert (len(fields), company.get("MaxLength")) == (16, str(sharepoint.TEXT_LIMIT))
+    assert (len(fields), company.get("MaxLength")) == (17, str(sharepoint.TEXT_LIMIT))
     rule = [f for f in fields if f.get("Name") == "DrawbackRule"][0]
     assert rule.get("UnlimitedLengthInDocumentLibrary") == "TRUE" and "DrawbackRule" in written
 

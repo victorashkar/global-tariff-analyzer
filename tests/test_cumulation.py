@@ -221,3 +221,41 @@ def test_the_sources_sheet_quotes_appendix_4_1_b_for_a_good_of_chapter_62(store)
     way = book["Way 1"]
     row = next(r for r in range(4, 12) if way["A%d" % r].value == "Condition holds (1 or 0)")
     assert way["B%d" % row].value == 1 and "Appendix 4.1-B" in way["C%d" % row].value
+
+
+# The PowerPoint brief ---------------------------------------------------------------------------------------------
+
+def cumulation_slides(store, example):
+    import io
+    from pptx import Presentation
+    from tariffatlas.customs import origin_deck
+    deck = Presentation(io.BytesIO(origin_deck.origin_deck(store, origin_pages.assess(example, store))))
+    out = []
+    for slide in deck.slides:
+        if slide.shapes.title is None or "cumulation" not in slide.shapes.title.text_frame.text:
+            continue
+        table, = [s.table for s in slide.shapes if s.has_table]
+        texts = [s.text_frame.text for s in slide.shapes if s.has_text_frame and s != slide.shapes.title]
+        out.append((slide.shapes.title.text_frame.text, [[c.text for c in row.cells] for row in table.rows], texts,
+                    slide.notes_slide.notes_text_frame.text))
+    return out
+
+
+def test_the_brief_shows_which_materials_were_counted_by_cumulation(store):
+    (title, table, texts, notes), = cumulation_slides(store, HONDURAN_DENIM_CUMULATED_EXAMPLE)
+    assert title == "Counted by cumulation: 1 material, VNM 6.70 to 0.70"
+    assert table == [["Material", "Value", "Originating in", "Counted by"],
+                     ["cotton denim woven in Honduras (5209.42.00)", "6", "Honduras", "CAFTA-DR Article 4.5.1"]]
+    assert texts[-1].splitlines() == ["Build-down: 52.14% without, 95.00% with (threshold 35%)",
+                                      "Build-up: 10.71% without, 53.57% with (threshold 30%)",
+                                      "With them counted, the good meets the rule of 6203.42.40."]
+    assert "CAFTA-DR Article 4.5.1: “%s”" % ARTICLE_4_5_1 in notes
+    (title, table, texts, notes), = cumulation_slides(store, KOREAN_CABLE_CUMULATED_EXAMPLE)
+    assert title == "Counted by cumulation: 1 material, VNM 60 to 35"
+    assert table[1] == ["connectors made by another producer in Korea (8536.69.40)", "25", "Korea", "KORUS Article 6.5.1"]
+    assert texts[-1].splitlines()[0] == "Build-down: 40.00% without, 65.00% with (threshold 45%)"
+    (title, table, texts, notes), = cumulation_slides(store, MEXICAN_DENIM_EXAMPLE)
+    assert table[1][3] == "CAFTA-DR Appendix 4.1-B, paragraph 1"
+    assert texts[-1].splitlines()[-1] == "With them counted, the good meets, if its conditions hold, the rule of 6203.42.40."
+    assert "Appendix 4.1-B, footnote 1, for materials of Mexico: “This Rule shall enter into force" in notes
+    assert cumulation_slides(store, HONDURAN_DENIM_EXAMPLE) == []

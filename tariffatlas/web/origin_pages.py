@@ -385,6 +385,10 @@ def assess(args, store=None):
         return {"problem": str(exc)}
     tests, skipped = qualify(costs, thresholds)
     tests_before = qualify(before, thresholds)[0] if before is not None else []
+    # VNM and VOM as they would be with the accumulation box unticked, for the brief's slide on cumulation.
+    moved = round(sum(m.value for m in accumulated), 6)
+    uncounted = replace(costs, non_originating=round(costs.non_originating + moved, 6),
+                        originating=round(costs.originating - moved, 6)) if accumulated else None
     articles = getattr(store, "usmca_articles", "") if store is not None else ""
     good = shift.good if shift is not None else tariff_shift.digits(args.get("hts", "") or "")
     cumulated = [(m, tariff_shift.cumulation_for(code, good, m.party)) for m in accumulated]
@@ -397,7 +401,8 @@ def assess(args, store=None):
             "article_4_11_3": usmca.article_paragraph(articles, "4.11", 3) if worked and articles else "",
             "skipped": skipped, "passing": [t.score.method for t in tests if t.passes], "shift": shift,
             "shift_note": shift_note, "materials": materials, "unlisted": unlisted, "accumulated": accumulated,
-            "cumulated": cumulated, "cumulation": tariff_shift.CUMULATION[code],
+            "cumulated": cumulated, "cumulation": tariff_shift.CUMULATION[code], "costs_without_cumulation": uncounted,
+            "tests_without_cumulation": qualify(uncounted, thresholds)[0] if uncounted is not None else [],
             "accumulate": accumulating(args), "marked": [m for m in materials if m.party], "vehicle": vehicle,
             "bought_in": bought, "supplier_note": supplier_note,
             "vehicle_note": vehicle_note, "set": set_result, "set_note": set_note, "ticked": ticked(args),

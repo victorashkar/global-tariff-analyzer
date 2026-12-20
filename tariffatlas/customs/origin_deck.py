@@ -41,6 +41,11 @@ Drawn from the same result as the origin page (web.origin_pages.assess), so its 
                         supplier's non-originating materials and what VNM counts of it before and after, then VNM and
                         the regional value content by transaction value and by net cost before and after; the notes
                         quote the article
+    cumulation          a good with materials counted as originating by accumulation or cumulation (USMCA Article
+                        4.11.2, KORUS Article 6.5.1, CAFTA-DR Article 4.5.1 or Appendix 4.1-B): a table of each such
+                        material, its value, the Party it originates in and the article that counts it, then VNM and
+                        each method's regional value content without and with them and the rule's verdict; the notes
+                        quote each article, and for Appendix 4.1-B the dates of its footnote 1
     value content       the regional value content by each method at the agreement's usual thresholds, and the
                         product-specific rule's verdict when the code has one
 
@@ -420,6 +425,41 @@ def _supplier_slide(deck, result):
               size=14)
 
 
+def _cumulation_slide(deck, store, result):
+    """The materials counted as originating by accumulation or cumulation, the article that counts each, and VNM and
+    the value content without and with them."""
+    rows_in = result["cumulated"]
+    without, after = result["costs_without_cumulation"], result["costs"]
+    rows = [(c["material"].label, tariff_shift.figure(c["material"].value), c["country"],
+             "%s %s" % (result["code"], c["cumulation"].article)) for c in rows_in]
+    notes, quoted = [], set()
+    for c in rows_in:
+        if c["cumulation"].article not in quoted and c["quote"]:
+            quoted.add(c["cumulation"].article)
+            notes.append("%s %s: “%s”" % (result["code"], c["cumulation"].article, c["quote"]))
+    appendix = sorted({c["material"].party for c in rows_in if c["cumulation"] is tariff_shift.APPENDIX_4_1_B})
+    for name, words in tariff_shift.appendix_4_1_b_dates(store.book, appendix).items():
+        notes.append("Appendix 4.1-B, footnote 1, for materials of %s: “%s” The program holds no record that those "
+                     "conditions are met, nor of the limits in square meter equivalents of paragraphs 2 and 3." % (
+                         name, words))
+    notes.append("The Party each material originates in is the user's, from its producer's certification, as typed on "
+                 "the page; the material is not tested for the change of classification.")
+    slide = _blank(deck, "Counted by cumulation: %d material%s, VNM %s to %s" % (
+        len(rows), "" if len(rows) == 1 else "s", tariff_shift.figure(without.non_originating),
+        tariff_shift.figure(after.non_originating)), "\n".join(notes))
+    _table(slide, Inches(0.5), Inches(1.3), WIDE - Inches(1), ("Material", "Value", "Originating in", "Counted by"),
+           rows, (5.33, 1.6, 2.2, 3.2), 11, numeric=(1,))
+    lines = ["%s: %.2f%% without, %.2f%% with (threshold %g%%)" % (a.score.method.capitalize(), b.score.content,
+                                                                   a.score.content, a.threshold)
+             for b, a in zip(result["tests_without_cumulation"], result["tests"])]
+    shift = result["shift"]
+    if shift is not None and shift.rules:
+        lines.append("With them counted, the good %s the rule of %s." % (VERDICTS.get(shift.verdict, shift.verdict),
+                                                                        tariff_shift.dotted(shift.good)))
+    _text_box(slide, Inches(0.5), Inches(1.7) + Inches(0.4) * (len(rows) + 1), WIDE - Inches(1), Inches(2.5), lines,
+              size=14)
+
+
 def _value_slide(deck, result):
     shift = result["shift"]
     rows = [(t.score.method, t.score.formula, "%.2f%%" % t.score.content, "%g%%" % t.threshold,
@@ -495,5 +535,7 @@ def origin_deck(store, result):
         _set_slide(deck, result)
     if result.get("supplier_work"):
         _supplier_slide(deck, result)
+    if result.get("cumulated"):
+        _cumulation_slide(deck, store, result)
     _value_slide(deck, result)
     return _save(deck)
