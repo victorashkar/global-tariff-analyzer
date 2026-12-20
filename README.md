@@ -165,8 +165,16 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   build-up and build-down methods (or net cost, for the few KORUS rules that allow it). Two examples are linked on
   the page: a Korean electric range whose heating elements stay in heading 85.16 but are 4.5% of its value, so de
   minimis saves it, and a Guatemalan cotton T-shirt knit from non-originating jersey fabric, which fails the
-  yarn-forward rule of 61.09. The workbook of such a check has the same formulas (tariff shift, de minimis by
-  value or weight, build-up and build-down) and a Sources sheet quoting the rule and the articles, and for a textile
+  yarn-forward rule of 61.09. Accumulation and cumulation: a material marked as originating in a Party (KORUS
+  Article 6.5.1: Korea, the United States; CAFTA-DR Article 4.5.1: the United States and the six Central American
+  and Caribbean Parties) counts as originating when the box is ticked, with the article quoted on its row; under
+  CAFTA-DR Canadian and Mexican materials count only in a good of chapter 62 (Appendix 4.1-B), and the verdict is
+  left "meets, if the conditions hold" because the Appendix's footnote dates are not on record; any other country is
+  refused with a message naming the Parties. Linked: cotton trousers of 6203.42 sewn in Guatemala that fail with
+  Honduran denim uncounted (91.67% of the shell's weight) and meet with it counted, and a Korean cable of 8544.42
+  whose build-down content goes from 40.00% to 65.00% (45% asked) when its Korean connectors are marked. The workbook of such a check has the same formulas (tariff shift, de minimis by
+  value or weight, build-up and build-down), a live Accumulation switch with a Party column held to the agreement's
+  Parties by a list validation, and a Sources sheet quoting the rule and the articles, and for a textile
   good a De minimis sheet whose per-line weight shares, their sum and the test are formulas; the brief gets a slide
   per rule, each material against each way, and for a textile good a slide of the failing fibers and yarns with
   their weights, shares and the de minimis result. KORUS short supply (Section XI's Rules 1 to 3 of Annex 4-A): a
@@ -1410,7 +1418,9 @@ workbook and brief in the same library (*Document* "Origin workbook" or "Origin 
 fills two more columns: *Set origin* (a Choice: every good traced, some goods typed, every good typed) and *Set goods*
 (a Note, one line per good with its value, origin and how it was found, then the set's verdict); every origin check
 also gets *Supplier costs used* (a Choice, Yes or No: whether a supplier's figures moved work done in the region out
-of VNM under USMCA Article 4.11.3), so a team can filter the checks that rest on a supplier's statement. Like the
+of VNM under USMCA Article 4.11.3), so a team can filter the checks that rest on a supplier's statement, and
+*Cumulation* (a Note, one line per material counted as originating by accumulation or cumulation, with its Party and
+the article that counts it; blank when none was). Like the
 other columns it is in `sharepoint/provisioning.xml` and was tested only against the fake transport, never on a
 tenant. `scripts/sharepoint_library.py changed`
 reads the library back page by page, works every kept version out again on today's stored data and marks it

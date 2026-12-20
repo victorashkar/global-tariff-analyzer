@@ -1280,6 +1280,99 @@ build-up 1.20 / 6.00 = 20.00%): the rule of 61.09 asks for no value test, only t
 to shape ... and sewn" is quoted, not checked. Article 3.25.7 speaks of fibers and yarns; the page weighs whatever
 material fails, so a light non-originating fabric could be forgiven where the article would not forgive it.
 
+### Accumulation and cumulation under KORUS and CAFTA-DR (Article 6.5, Article 4.5, Appendix 4.1-B)
+
+**The idea in plain words.** A rule of origin tests only the materials that are not originating. A material made in
+another country of the same agreement, and originating there, is treated as if it had been made in the country that
+uses it: KORUS Article 6.5.1, "originating goods or materials of one Party, incorporated into a good in the territory
+of the other Party, shall be considered to originate in the territory of the other Party", and CAFTA-DR Article
+4.5.1, the same words for "one or more of the Parties". The agreements call it accumulation; people in the clothing
+trade say cumulation. It matters most for clothes from Central America: the fabric is often woven in one country (a
+Honduran mill) and the garment cut and sewn in another (a Guatemalan factory). Without cumulation the Honduran fabric
+would count as foreign in Guatemala, and most regional garments would fail their yarn-forward rule.
+
+**What you type.** End a material's line with the country it originates in (its name or code) and tick
+"Accumulation". The Parties are each agreement's own: under KORUS Korea (KR) and the United States (US); under
+CAFTA-DR the United States, Costa Rica (CR), the Dominican Republic (DO), El Salvador (SV), Guatemala (GT), Honduras
+(HN) and Nicaragua (NI). A material marked with any other country, such as Mexico under KORUS or `originating in
+China`, is refused with a message that names the Parties, ticked or not: a Chinese material is simply
+non-originating, and the line should say so by leaving the mark off. As under USMCA, the mark rests on the producer's
+certification of origin, which the page does not check. A counted material takes no tariff-shift test and its value
+moves from non-originating (VNM) to originating (VOM); the page lists each one with the article that counts it and
+the article's words, quoted from the stored text.
+
+**Mexico and Canada in Central American clothes (Appendix 4.1-B).** The issue that asked for this work named Article
+3.25 for the cumulation of Mexican or Canadian inputs; Article 3.25 as USTR prints it names neither country. The rule
+is in Appendix 4.1-B of Annex 4.1, to which Chapter Rule 5 of chapter 62 points: "For purposes of determining whether
+a good of chapter 62 of the Harmonized System is originating, materials used in the production of such a good that
+are produced in Canada or Mexico and that would be originating under this Agreement if produced in the territory of a
+Party shall be considered as having been produced in the territory of a Party." So the page counts a Mexican or
+Canadian material only in a good of chapter 62 (woven clothes), and refuses it for anything else, a knitted T-shirt
+of chapter 61 included, saying why. Even in chapter 62 the Appendix's footnote 1 says the rule enters into force for
+Mexican materials, and separately for Canadian ones, only on the date several things have happened (exchanges of
+notifications, amended agreements between Mexico or Canada and the Central American Parties, a US agreement on
+textile verifications), and its paragraphs 2 and 3 cap the goods that can use it in square meter equivalents. The
+program has no record of either, so a garment that meets its rule only thanks to a Mexican or Canadian material is
+shown as "meets, if the conditions below hold", with the footnote quoted.
+
+**Worked by hand: cotton trousers sewn in Guatemala from Honduran denim, 6203.42.40.** Invented figures; the page
+opens the case from the links under "Cumulation". The trousers' adjusted value is $14.00, of which $1.50 is
+originating (thread and labels bought in Guatemala). The shell fabric, the component that determines the
+classification, weighs 0.6 kg. The materials:
+
+| Material | Code | US dollars | Weight | Origin |
+|---|---|---|---|---|
+| cotton denim | 5209.42.00 | 6.00 | 0.55 kg | woven in Honduras from yarn spun there, with the mill's certification |
+| metal buttons | 9606.22.00 | 0.30 | | China |
+| zipper | 9607.11.00 | 0.40 | | China |
+
+The rule of 6203.41 through 6203.49: "A change to subheading 6203.41 through 6203.49 from any other chapter, except
+from heading 51.11 through 51.13, 52.04 through 52.12, 53.10 through 53.11, chapter 54, heading 55.08 through 55.16,
+58.01 through 58.02, or 60.01 through 60.06, provided that the good is cut or knit to shape, or both, and sewn or
+otherwise assembled in the territory of one or more of the Parties." Denim of 52.09 is one of the excepted fabrics.
+
+| | Denim | Buttons and zipper | De minimis by weight | Verdict | Build-down | Build-up |
+|---|---|---|---|---|---|---|
+| Without cumulation (VNM $6.70) | excepted (52.04 to 52.12): fails | chapter 96, not excepted: pass | 0.55 / 0.6 = 91.67%, over 10% (Article 3.25.7) | does not meet | (14 - 6.70) / 14 = 52.14% | 1.50 / 14 = 10.71% |
+| Denim counted as Honduran (VNM $0.70) | originating (Article 4.5.1): not tested | pass | nothing fails | meets | (14 - 0.70) / 14 = 95.00% | 7.50 / 14 = 53.57% |
+| Denim from Mexico instead | counted only under Appendix 4.1-B | pass | nothing fails | meets, if footnote 1's conditions hold | 95.00% | 53.57% |
+
+The rule of 62.03 asks no value content; the percentages are shown because the page always scores them. The
+cut-and-sewn condition is settled by the box "it was cut ... and sewn ... in the territory of the Parties". Mark the
+same Mexican denim in a knitted shirt of 6109.10 and the page refuses it: "Appendix 4.1-B counts materials produced in
+Canada or Mexico only for a good of chapter 62, and 6109.10.00 is of chapter 61."
+
+**Worked by hand: a cable with connectors assembled in Korea, 8544.42.90.** Invented figures. The cable's adjusted
+value is $100; $5 of originating packaging is typed as other originating materials. Its materials: insulated copper
+wire of 8544.49.30 bought in China ($30), connectors of 8536.69.40 made by another producer in Korea and originating
+there ($25), and plastic cable ties of 3926.90.99 from China ($5). KORUS Annex 6-A gives 8544.30 through 8544.49 two
+ways: a change from any other heading, or a change from any other subheading with regional value content of 35% by
+build-up or 45% by build-down.
+
+| | Way 1: change of heading | Way 2: build-down | Way 2: build-up | Verdict |
+|---|---|---|---|---|
+| Connectors listed as non-originating (VNM $60) | the wire stays in 85.44: $30, 30% of $100, over the $10 Article 6.6.1 forgives | (100 - 60) / 100 = 40.00% < 45% | 5 / 100 = 5.00% < 35% | does not meet |
+| Connectors marked Korean (VNM $35) | the wire still fails: not met | (100 - 35) / 100 = 65.00% >= 45% | 30 / 100 = 30.00% < 35% | meets by way 2 |
+
+One method is enough, so the cable meets way 2 on build-down alone. The connectors here are Korean in a Korean
+cable: Article 6.5.2 lets a good be produced "by one or more producers", so a part bought from another originating
+producer counts as the producer's own originating material once its origin is certified; the same mark of US
+connectors (US) would count by Article 6.5.1.
+
+**In the workbook, the brief and SharePoint.** The KORUS and CAFTA-DR origin workbook used to fix its Accumulation
+switch at 0. It is now an input like USMCA's: each material's column D holds the code of the Party it originates in,
+typed from the list of the agreement's Parties in column N (a list validation refuses any other code), and *Counted as
+originating* is `IF(AND(Accumulation=1, D<>"", COUNTIF(Cumulation_parties, D)>0), 1, 0)`, with Canada and Mexico
+counted only when `LEFT(Good_code,2)="62"` (Appendix 4.1-B). Column M names the article that counted the material.
+Set the switch to 0 and the trousers' workbook reads "does not meet", VNM 6.70 and 52.14%; set it to 1 and it reads
+"meets", VNM 0.70 and 95.00%, the page's figures both ways (the cable: 40.00% and 65.00%). The Sources sheet quotes
+the article, and for a good of chapter 62 Appendix 4.1-B and the opening words of its footnote 1. The PowerPoint brief
+gets a slide *Counted by cumulation* with each counted material, its value, Party and article, VNM without and with
+them, and each method's content both ways; its notes quote the articles. Each published origin file in the
+SharePoint library gets a *Cumulation* column (a multi-line text column) with one line per counted material, such as
+"cotton denim woven in Honduras (5209.42.00), $6.00: originating in Honduras, CAFTA-DR Article 4.5.1", blank when
+none was. `tests/test_cumulation.py` works all of the above, and `tests/test_sharepoint.py` checks the column.
+
 ### KORUS textiles: the yarn-forward rule and 7% de minimis (Annex 4-A, Article 4.2.7)
 
 **Why clothes have their own rules.** Apparel and fabrics are where origin is most often refused, because a garment
