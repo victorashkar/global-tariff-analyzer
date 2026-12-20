@@ -2062,10 +2062,10 @@ def test_the_trade_weighted_overhang_divides_sums_in_dax(model):
 
 
 def test_the_bound_measures_give_the_marts_figures_for_every_place_and_group(bound_rules, store):
-    """For each of the 578 rows of the newest date, one place and one group in view: the measures are the mart's
+    """For each of the 646 rows of the newest date, one place and one group in view: the measures are the mart's
     columns, and the app's country table (store.bound_by_line) shows the same within 0.01."""
     newest = [r for r in bound_rules.rows if r["as_of"] == bound_rules.date()]
-    assert len(newest) == 578
+    assert len(newest) == 646
     for row in newest:
         view = [row]
         for got, want in ((bound_rules.bound_weighted(view), row["bound_weighted"]),
@@ -2122,7 +2122,7 @@ def test_the_matched_shares_follow_the_apps_sqlite_walk_within_a_hundredth(model
         for got, column in zip(shares, ("direct_usd", "correlated_usd", "unmatched_usd")):
             assert got == pytest.approx(100 * mine[column] / mine["exports_usd"], abs=0.01), (row["place"], column)
         compared += 1
-    assert compared == len(newest) == 577
+    assert compared == len(newest) == 645
     eu = [r for r in bound_rules.rows if r["schedule"] == "EUN" and r["as_of"] == bound_rules.date()
           and r["product_group"] == "All Products"]
     want = 100 * sum(app[r["place"], "All Products"]["unmatched_usd"] for r in eu) / \

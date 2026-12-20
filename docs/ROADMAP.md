@@ -6,9 +6,10 @@ its tests and its part of HOW_IT_WORKS.md.
 ## 1. Data the results wait for
 - The product lists of the 38 proclamations whose annexes are printed only as page images (read from the PDF's
   images, then matched to the US notes the lists now come from).
-- Bound rates by line for the Schedules not read yet (the UK, Switzerland, Australia, Vietnam, Taiwan and the other
-  WTO members on the map): `tariffatlas/bound_refresh.SCHEDULES` takes one line each, at about an hour of paced calls
-  per Schedule; each new Schedule also needs its HS edition, which the CTS page gives.
+- Bound rates by line for the Schedules not read yet (the other WTO members on the map; the UK once its Schedule has
+  rows in the CTS): one line each in `tariffatlas/bound_refresh.SCHEDULES`, read as one more mapped Airflow task.
+  Lines bound per unit (most of Switzerland's) need ad valorem equivalents before they can be averaged, and Taiwan
+  needs an applied rate from outside WITS before it can have an overhang.
 - Partner measures against the US, what is left: the measures as enacted, not only as notified: the EU's
   implementing regulations and the UK's, India's and Japan's own lists once they publish them, with the date each
   applies from.
@@ -54,6 +55,15 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+Bound rates by line of Switzerland, Australia, Viet Nam and Taiwan, one paced Airflow task per Schedule (20 December
+2026): `bound_refresh.SCHEDULES` holds twelve Schedules (101,312 lines, 38 places), each with the HS edition its CTS
+page names (Switzerland HS2007, Australia HS2012, Viet Nam and Taiwan HS2017), and US exports of 2025 by code to the
+four. `refresh_trade` reads each Schedule in its own mapped task `bound_schedule` (pool `cts`, its own pause, six
+retries with a doubling wait, staged so a rerun asks only for those missing), and `bound_merge` writes
+`bound_lines.csv` only when all came in, listing any missing one with its reason in `bound_gaps.csv`. The map gives
+Australia 3.78 and Viet Nam 2.48 points of room on US goods; Switzerland (36% of its US goods on lines bound per
+100 kg) and Taiwan (no applied rate in WITS) get the reason instead, and the UK's page says its Schedule has no rows
+in the CTS.
 Forward placebo draws that move each group of overlapping windows by its own offset (19 December 2026): a fifth
 design of `tariffatlas/placebo.py`, `grouped_forward`, splits the 27 real pre-event windows into the 14 groups that
 share days, moves each on by its own offset drawn with the seed (39 to 93 allowed per group) and keeps a draw only if

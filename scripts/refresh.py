@@ -79,11 +79,14 @@
                                            .cache/census), and the dbt seed schedule_b_cn_lines matching Schedule B's
                                            lines to the CN lines (labels from Eurostat's CN codelist), so that the
                                            EU's lists are also measured on the US side
-    python scripts/refresh.py bound_lines  the final bound duty of every tariff line of eight WTO Schedules (the EU,
-                                           Japan, China, India, Canada, Mexico, Korea, Brazil) from the WTO's
-                                           Consolidated Tariff Schedules (slow: about 4,150 pages of 25 rows), US
-                                           exports by 6-digit code (Comtrade, 2025) to the places not stored yet,
-                                           and the PySpark job bound_rates, which averages them by product group
+    python scripts/refresh.py bound_lines  the final bound duty of every tariff line of twelve WTO Schedules (the
+                                           EU, Japan, China, India, Canada, Mexico, Korea, Brazil, Switzerland,
+                                           Australia, Viet Nam, Taiwan) from the WTO's Consolidated Tariff
+                                           Schedules (slow: about 6,170 pages of 25 rows; each Schedule staged in
+                                           .cache/bound_schedules, and bound_lines.csv written only when all twelve
+                                           came in, else data/wto/bound_gaps.csv says which did not and why), US
+                                           exports by 6-digit code (Comtrade, 2025) to the places they bind, and
+                                           the PySpark job bound_rates, which averages them by product group
     python scripts/refresh.py hs_correlation  the WCO's Table II correlating each HS edition to the next (2002 to
                                            2022, four PDFs, stored as text by page), the pairs of 6-digit codes read
                                            from them as the dbt seed hs_correlations, and each edition's codes from
@@ -1346,12 +1349,26 @@ def refresh_hs_correlation():
 
 
 def refresh_bound_lines():
-    """The bound duty of every tariff line of bound_refresh.SCHEDULES (the WTO's Consolidated Tariff Schedules) and
-    US exports by code to the places those Schedules bind that are not stored yet, then the PySpark job bound_rates
-    (Java 17 or 21), whose file the history's test holds the mart bound_rates_by_group to."""
+    """The bound duty of every tariff line of bound_refresh.SCHEDULES (the WTO's Consolidated Tariff Schedules), each
+    Schedule staged in .cache/bound_schedules and merged into data/wto/bound_lines.csv only when all came in (else
+    bound_refresh.Incomplete, a FetchError, keeps the stored files), then refresh_bound_rates."""
+    bound_refresh.lines(DATA, CACHE / "bound_schedules", cache=CACHE / "cts")
+    refresh_bound_rates()
+
+
+def _stored_rows(path):
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+def refresh_bound_rates():
+    """On the merged data/wto/bound_lines.csv and bound_editions.csv: US exports by code to the places the Schedules
+    bind that us_exports_hs6.csv does not hold, the manifest entry, then the PySpark job bound_rates (Java 17 or 21),
+    whose file the history's test holds the mart bound_rates_by_group to. The Airflow task bound_lines runs this after
+    bound_merge."""
     import subprocess
-    lines = bound_refresh.lines(DATA, cache=CACHE / "cts")
-    editions = bound_refresh.editions(DATA)
+    lines = _stored_rows(DATA / "wto" / bound_refresh.LINES)
+    editions = _stored_rows(DATA / "wto" / bound_refresh.EDITIONS)
     exports = bound_refresh.exports(DATA, cache=trade_refresh.settings(os.environ, ROOT)["cache"])
     kinds = {k: sum(r["kind"] == k for r in lines) for k in ("ad valorem", "non ad valorem", "unbound")}
     record("bound_lines",
@@ -1361,7 +1378,7 @@ def refresh_bound_lines():
                   "API, flow X, FOB)",
            url=cts.PAGE % ("{member}", "{part}"),
            files=["data/wto/bound_lines.csv", "data/wto/bound_places.csv", "data/wto/" + bound_refresh.EDITIONS,
-                  "data/wto/" + bound_refresh.EXPORTS],
+                  "data/wto/" + bound_refresh.EXPORTS, "data/wto/" + bound_refresh.GAPS],
            records=len(lines), kinds=kinds, editions={r["schedule"]: r["hs_edition"] for r in editions}, schedules={m: code for m, (code, _) in bound_refresh.SCHEDULES.items()},
            export_rows=len(exports), year=wto_refresh.EXPORT_YEAR,
            licence="WTO data, public; UN Comtrade terms of use; cite the WTO and UN Comtrade")

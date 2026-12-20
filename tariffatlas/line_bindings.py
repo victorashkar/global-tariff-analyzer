@@ -8,7 +8,7 @@ each, with the unbound and non ad valorem lines counted and kept out of the aver
 """
 import csv
 
-from .bound_refresh import SCHEDULES
+from .bound_refresh import NOT_READ, SCHEDULES
 
 ALL = "All Products"
 NUMBERS = ("bound_simple", "exports_usd", "matched_usd", "weighted_usd", "unbound_usd", "non_ad_valorem_usd",
@@ -17,7 +17,8 @@ NUMBERS = ("bound_simple", "exports_usd", "matched_usd", "weighted_usd", "unboun
            "direct_share", "correlated_share", "unmatched_share", "bound_weighted_direct")
 COUNTS = ("lines", "ad_valorem_lines", "non_ad_valorem_lines", "unbound_lines")
 SCHEDULE_NAMES = {"EUN": "the European Union", "JPN": "Japan", "CHN": "China", "IND": "India", "CAN": "Canada",
-                  "MEX": "Mexico", "KOR": "Korea", "BRA": "Brazil"}
+                  "MEX": "Mexico", "KOR": "Korea", "BRA": "Brazil", "CHE": "Switzerland", "AUS": "Australia",
+                  "VNM": "Viet Nam", "TWN": "the Separate Customs Territory of Taiwan, Penghu, Kinmen and Matsu"}
 
 WHY_NOT = {
     "unbound": "no line of the group is bound at an ad valorem rate",
@@ -106,10 +107,12 @@ class LineBindings:
         return self.conversion.converted(iso3)
 
     def missing(self, iso3, name):
-        """Why a place has no row: not a WTO member, or a Schedule not read yet."""
-        read = ", ".join(SCHEDULE_NAMES[code] for code, _ in SCHEDULES.values())
-        return ("%s's Schedule has not been read line by line; the Schedules read so far are those of %s"
-                % (name, read))
+        """Why a place has no row: a Schedule not read yet, and why where NOT_READ says (the United Kingdom's)."""
+        read = [SCHEDULE_NAMES[code] for code, _ in SCHEDULES.values()]
+        read = ", ".join(read[:-1]) + " and " + read[-1]
+        why = (": %s" % NOT_READ[iso3]) if iso3 in NOT_READ else ""
+        return ("%s's Schedule has not been read line by line%s; the Schedules read so far are those of %s"
+                % (name, why, read))
 
     def citation(self):
         return {"source": "WTO Consolidated Tariff Schedules (final bound duty of every tariff line, read from "

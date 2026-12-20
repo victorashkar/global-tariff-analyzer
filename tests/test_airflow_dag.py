@@ -103,8 +103,11 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     assert sb_lines.upstream_task_ids == {"wto_notifications", "eurostat_cn8"}
     assert sb_lines.downstream_task_ids == {"history"} and sb_lines.trigger_rule == "all_done"
     assert sb_lines.pool != "comtrade" and sb_lines.priority_weight == 0 and sb_lines.retries == 2
-    # The bound lines come from ttd.wto.org and their weights from Comtrade: in the pool, before the history.
-    assert dag.get_task("bound_lines").upstream_task_ids == set()
+    # The bound lines come from ttd.wto.org, one mapped task per Schedule, merged, then weighted by Comtrade's
+    # exports in the comtrade pool, before the history.
+    assert dag.get_task("bound_schedule").upstream_task_ids == set()
+    assert dag.get_task("bound_schedule").downstream_task_ids == {"bound_merge"}
+    assert dag.get_task("bound_merge").downstream_task_ids == {"bound_lines"}
     assert dag.get_task("bound_lines").downstream_task_ids == {"history"}
     assert dag.get_task("bound_lines").pool == "comtrade" and dag.get_task("bound_lines").retries >= 1
     assert dag.get_task("history").downstream_task_ids == {"shares"}
@@ -273,19 +276,137 @@ def test_the_wto_notifications_task_reads_the_notices_then_builds_the_measures_m
     assert done == ["wto_notifications", "+partner_measures_on_us"]
 
 
-def test_the_bound_lines_task_reads_the_schedules_then_builds_the_bound_rates_mart(monkeypatch):
-    """bound_lines runs the refresh step (the CTS lines, the US exports and the Spark job bound_rates), then a dbt
-    build of bound_rates_by_group with everything upstream; both are replaced by recorders here, as the parser is
-    tested in test_bound_rates.py on a stored page and the build there too."""
+def test_the_bound_lines_task_weights_the_merged_schedules_then_builds_the_bound_rates_mart(monkeypatch):
+    """bound_lines runs the step after the merge (the US exports and the Spark job bound_rates), then a dbt build of
+    bound_rates_by_group with everything upstream; both are replaced by recorders here, as the parser is tested in
+    test_bound_rates.py on stored pages and the build there too."""
     import refresh
     import warehouse
     monkeypatch.delenv("TRADE_DATA_DIR", raising=False)
     dag = load()
     done = []
-    monkeypatch.setattr(refresh, "refresh_bound_lines", lambda: done.append("bound_lines"))
+    monkeypatch.setattr(refresh, "refresh_bound_rates", lambda: done.append("bound_rates"))
     monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 7)
     assert dag.get_task("bound_lines").python_callable() == {"built": 7}
-    assert done == ["bound_lines", "+bound_rates_by_group"]
+    assert done == ["bound_rates", "+bound_rates_by_group"]
+
+
+def test_each_schedule_is_one_mapped_task_with_its_own_pause_and_the_doubling_retries(monkeypatch):
+    """bound_schedule is expanded over the twelve Schedules of bound_refresh.SCHEDULES, one task instance each,
+    labelled by the member's name; each pauses CTS_PAUSE seconds between its own calls (1 unless set), retries six
+    times waiting 2, 4, 8, 16, 30 and 30 minutes as the fetch tasks do, and all go through the one-slot pool cts, so
+    ttd.wto.org has one caller at a time. bound_merge runs whatever became of them; bound_lines, which asks Comtrade,
+    stays in the comtrade pool."""
+    from tariffatlas import bound_refresh
+    for name in TRADE_VARIABLES + ("CTS_PAUSE",):
+        monkeypatch.setenv(name, "")
+    dag = load()
+    task = dag.get_task("bound_schedule")
+    assert type(task).__name__ == "MappedOperator"
+    expanded = task.expand_input.value["op_kwargs"]
+    assert [kwargs["member"] for kwargs in expanded] == list(bound_refresh.SCHEDULES) and len(expanded) == 12
+    assert {"switzerland", "australia", "viet-nam", "chinese-taipei"} <= {k["member"] for k in expanded}
+    assert "united-kingdom" not in {k["member"] for k in expanded}
+    assert all(kwargs["pause"] == 1.0 for kwargs in expanded)
+    assert task.map_index_template == "{{ task.op_kwargs['member'] }}"
+    assert (task.retries, task.retry_delay, task.retry_exponential_backoff, task.max_retry_delay) == \
+        (6, datetime.timedelta(minutes=2), True, datetime.timedelta(minutes=30))
+    assert trade_refresh.waits() == [120, 240, 480, 960, 1800, 1800]
+    assert task.pool == "cts" and task.priority_weight == 0
+    assert dag.get_task("bound_merge").trigger_rule == "all_done"
+    assert dag.get_task("bound_lines").pool == "comtrade"
+    monkeypatch.setenv("CTS_PAUSE", "3")
+    assert all(k["pause"] == 3.0 for k in load().get_task("bound_schedule").expand_input.value["op_kwargs"])
+    # The Docker image creates the pool before Airflow starts.
+    assert "airflow pools set cts 1" in (ROOT / "airflow" / "Dockerfile").read_text()
+
+
+# A Schedule's lines as the fake CTS gives them: one line of 10% for each part.
+def fake_part(member, code, part, pause=1.0, log=print, cache=None):
+    return [{"schedule": code, "part": part, "line": "84011000", "hs6": "840110", "description": member,
+             "bound_text": "10%", "kind": "ad valorem", "bound_rate": 10.0}]
+
+
+def fake_edition(member, code, pause=1.0):
+    return {"schedule": code, "hs_edition": "HS2017", "quote": "Harmonized System version HS 2017",
+            "url": "https://ttd.wto.org/en/data/cts/%s/part1-section2" % member}
+
+
+def fake_cts(monkeypatch, refused=None, empty=()):
+    """The CTS replaced by fake_part and fake_edition: a member in `refused` is refused (HTTP 429) that many times
+    (99: every time), one in `empty` answers with no line. Returns the members asked, call by call."""
+    from tariffatlas.sources import cts
+    asked, refused = [], dict(refused or {})
+
+    def part(member, code, part, pause=1.0, log=print, cache=None):
+        asked.append(member)
+        if refused.get(member):
+            refused[member] -= 1
+            raise http.FetchError("https://ttd.wto.org/en/livewire/update could not be read (HTTPError: HTTP Error "
+                                  "429: Too Many Requests)")
+        return [] if member in empty else fake_part(member, code, part)
+    monkeypatch.setattr(cts, "fetch_part", part)
+    monkeypatch.setattr(cts, "fetch_edition", fake_edition)
+    return asked
+
+
+def run_schedules(monkeypatch, tmp_path, data):
+    """The DAG cut to bound_schedule and bound_merge, run by Airflow on a copy of data/ with no wait between retries;
+    {(task, member or None): (state, tries)}."""
+    monkeypatch.setenv("TRADE_RETRY_DELAY", "0")
+    monkeypatch.setenv("TRADE_MAX_RETRY_DELAY", "0")
+    monkeypatch.setenv("CTS_PAUSE", "0")
+    monkeypatch.setenv("BOUND_CACHE_DIR", str(tmp_path / "cache"))
+    dag = load(monkeypatch, data).partial_subset(["bound_schedule", "bound_merge"], include_upstream=True,
+                                                  include_downstream=False)
+    members = list(__import__("tariffatlas.bound_refresh", fromlist=["SCHEDULES"]).SCHEDULES)
+    run = dag.test()
+    return {(ti.task_id, members[ti.map_index] if ti.map_index >= 0 else None): (ti.state, ti.try_number)
+            for ti in run.get_task_instances()}
+
+
+def schedule_data(tmp_path):
+    data = tmp_path / "data"
+    (data / "wto").mkdir(parents=True)
+    (data / "comtrade").mkdir()
+    (data / "comtrade" / "partner_codes.csv").write_text("iso3,partner_code,comtrade_name\nCAN,124,Canada\n")
+    for name in ("bound_lines.csv", "bound_editions.csv", "bound_places.csv"):
+        (data / "wto" / name).write_text("the stored %s\n" % name)
+    return data
+
+
+def test_a_failed_schedule_leaves_bound_lines_untouched_and_is_listed_with_its_reason(database, tmp_path,
+                                                                                       monkeypatch):
+    """Australia refused once, then answered: 2 tries. Viet Nam refused every time: 1 try + 6 retries = 7 tries. The
+    CTS gives Taiwan's pages with no line: it fails at once, 1 try, since waiting will not change that. The other
+    nine come in at the first try. bound_merge then runs (all_done), lists Viet Nam and Taiwan in bound_gaps.csv
+    with their reasons, fails without a retry, and leaves the three stored files exactly as they were."""
+    data = schedule_data(tmp_path)
+    asked = fake_cts(monkeypatch, refused={"australia": 1, "viet-nam": 99}, empty=("chinese-taipei",))
+    tries = run_schedules(monkeypatch, tmp_path, data)
+    assert tries.pop(("bound_schedule", "australia")) == ("success", 2)
+    assert tries.pop(("bound_schedule", "viet-nam")) == ("failed", 7)
+    assert tries.pop(("bound_schedule", "chinese-taipei")) == ("failed", 1)
+    assert tries.pop(("bound_merge", None)) == ("failed", 1)
+    assert set(tries.values()) == {("success", 1)} and len(tries) == 9
+    # Australia: one refused call, then its two parts; Viet Nam: one refused call a try; Taiwan: its two empty parts.
+    assert asked.count("australia") == 3 and asked.count("viet-nam") == 7 and asked.count("chinese-taipei") == 2
+    for name in ("bound_lines.csv", "bound_editions.csv", "bound_places.csv"):
+        assert (data / "wto" / name).read_text() == "the stored %s\n" % name
+    assert rows(data / "wto" / "bound_gaps.csv") == [
+        {"schedule": "VNM", "member": "viet-nam", "reason": "https://ttd.wto.org/en/livewire/update could not be read "
+                                                            "(HTTPError: HTTP Error 429: Too Many Requests)"},
+        {"schedule": "TWN", "member": "chinese-taipei", "reason": "no tariff lines read from the CTS of chinese-taipei"}]
+    # A rerun asks only for the two Schedules missing; with both answering now, the merge writes all twelve.
+    asked = fake_cts(monkeypatch)
+    tries = run_schedules(monkeypatch, tmp_path, data)
+    assert set(tries.values()) == {("success", 1)} and len(tries) == 13
+    assert sorted(asked) == ["chinese-taipei", "chinese-taipei", "viet-nam", "viet-nam"]
+    merged = rows(data / "wto" / "bound_lines.csv")
+    assert len(merged) == 24 and [r["schedule"] for r in merged[::2]] == [
+        code for code, _ in __import__("tariffatlas.bound_refresh", fromlist=["SCHEDULES"]).SCHEDULES.values()]
+    assert rows(data / "wto" / "bound_gaps.csv") == []
+    assert {r["schedule"]: r["hs_edition"] for r in rows(data / "wto" / "bound_editions.csv")}["TWN"] == "HS2017"
 
 
 def test_the_eurostat_task_reads_the_cn_lines_then_builds_the_measures_mart(monkeypatch):
@@ -437,6 +558,10 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
         return CHAPTER99 if code == "99" else ANSWER
 
     monkeypatch.setattr(http, "get_text", comtrade)
+    # The twelve Schedules from the fake CTS, staged in this test's own folder; the merge writes the copy's files.
+    fake_cts(monkeypatch)
+    monkeypatch.setenv("BOUND_CACHE_DIR", str(tmp_path / "bound_cache"))
+    monkeypatch.setenv("CTS_PAUSE", "0")
     dag = load(monkeypatch, data)
     histories = []
     for task in dag.tasks:
@@ -459,11 +584,15 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
                      "census_claims_all": ("skipped", 0),
                      "census_charges": ("skipped", 1), "census_quota_monthly": ("skipped", 1),
                      "census_quota_year": ("skipped", 1),
-                     "wto_notifications": ("skipped", 1), "eurostat_cn8": ("skipped", 1), "bound_lines": ("skipped", 1),
+                     "wto_notifications": ("skipped", 1), "eurostat_cn8": ("skipped", 1),
+                     # The twelve Schedules (one entry here for the twelve mapped instances) and their merge work on
+                     # the copy; the Spark job and the mart after them step aside like the Census tasks.
+                     "bound_schedule": ("success", 1), "bound_merge": ("success", 1), "bound_lines": ("skipped", 1),
                      "census_exports_sb8": ("skipped", 1),
                      "totals": ("success", 1), "census_totals": ("skipped", 1),
                      "reconcile": ("skipped", 1)}
     assert len(calls) == 12 and histories == ["ran"]
+    assert len(rows(data / "wto" / "bound_lines.csv")) == 24 and rows(data / "wto" / "bound_gaps.csv") == []
     # Of the five areas in the answer, the copy's partner list names Canada; code 0 is the world.
     assert rows(data / "comtrade" / "totals.csv") == [
         {"partner": "CAN", "partner_code": "124", "year": "2023", "cif_usd": "429604898391", "fob_usd": "419506270922"},

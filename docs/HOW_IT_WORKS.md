@@ -26,7 +26,7 @@ Written so that a business student can explain every part.
 | Rates by product group | World Bank WITS | One or more years old; no chapter 99 duties |
 | Share of duty-free lines by product group | World Bank WITS, same tables | Counts lines, not trade |
 | Bound rates and the share of lines bound | World Bank indicators computed with WITS from the WTO's databases | Three groups only; simple averages only |
-| Bound rates by the 16 product groups, simple and trade-weighted | The bound rate of every tariff line of eight WTO Schedules (WTO Consolidated Tariff Schedules), weighted by US exports by code (section 16) | 34 places so far; lines bound per unit are counted, not averaged |
+| Bound rates by the 16 product groups, simple and trade-weighted | The bound rate of every tariff line of twelve WTO Schedules (WTO Consolidated Tariff Schedules), weighted by US exports by code (section 16) | 38 places so far (not the UK, whose Schedule has no rows in the CTS yet); lines bound per unit are counted, not averaged |
 | Ordinary US rate of a good | USITC HTS, chapters 1 to 97 | 229 of 11,414 rates are written as sentences the program does not compute |
 | Extra US duties | USITC HTS, headings 9903 | Ended duties stay printed |
 | Goods kept out of the country-wide duties | USITC HTS, chapter 99 PDF, US notes 50 and 52 | Some lists hold only under a condition no code shows |
@@ -3186,8 +3186,9 @@ stored row. One of the map's measures colours countries by the all-products over
 
 ### Every group, from the bound rate of every line: simple and trade-weighted
 
-The three groups above are averages someone else computed. For eight WTO Schedules (the EU's, which binds its 27
-members, and those of Japan, China, India, Canada, Mexico, Korea and Brazil: 34 places on the map) the program reads
+The three groups above are averages someone else computed. For twelve WTO Schedules (the EU's, which binds its 27
+members, and those of Japan, China, India, Canada, Mexico, Korea, Brazil, Switzerland, Australia, Viet Nam and the
+Separate Customs Territory of Taiwan, Penghu, Kinmen and Matsu: 38 places on the map) the program reads
 the bound rate of **every tariff line** and averages them itself, by the 16 WITS product groups, in two ways.
 
 - The **simple average** counts every line once. A line nobody trades counts as much as the busiest.
@@ -3269,12 +3270,56 @@ spends on US goods is on those lines, so the trade-weighted gap stands: 3.14 - 2
 neither: its bound rates on what it buys from the US average 2.32%, below WITS's 4.53%, so the page says the
 averages are not taken alike.
 
+### Four more Schedules: Switzerland, Australia, Viet Nam and Taiwan
+
+**In plain words.** A bound rate is a ceiling a country has signed at the WTO: "on this product we will never charge
+more than 15%". The rate it really charges (the applied rate) is usually lower. The gap, the **binding overhang**, is
+the room it has to raise the duty tomorrow without breaking its word. For an American exporter that is the risk on
+the goods it sells: a country with 30 points of room can answer a US duty overnight and lawfully; one with no room
+would have to break a promise first. Reading every line of a Schedule, and weighting each by what the country
+really buys from the US, gives that room on the exporter's own goods instead of on an average line nobody trades.
+
+**A real average from three lines, worked on paper** (`test_three_lines_of_viet_nam_worked_on_paper_from_the_stored_lines_and_exports`).
+Three lines of Viet Nam's Schedule, each the only line of its 6-digit code, all in the Vegetable group, with what
+the US sold Viet Nam under each in 2025:
+
+| Line | Goods | Bound | US goods, 2025 | Bound x dollars |
+|---|---|---|---|---|
+| 1201.90.00 | Soya beans, other | 5% | $580,684,606 | 2,903,423,030 |
+| 0802.51.00 | Pistachios in shell | 15% | $392,072,969 | 5,881,094,535 |
+| 0808.10.00 | Apples | 10% | $52,884,912 | 528,849,120 |
+| | | | **$1,025,642,487** | **9,313,366,685** |
+
+- Simple: (5 + 15 + 10) / 3 = **10%**.
+- Trade-weighted: 9,313,366,685 / 1,025,642,487 = **9.08%**. Soya beans, the cheapest binding, is what the US sells
+  most of, so the weighted figure is below the simple one. The PySpark job gives the same on these three lines.
+
+**What the four show.** Over all products, weighted by what each buys from the US in 2025:
+
+- **Australia**: bound 6.08% against an applied 2.30% on US goods: **3.78 points** of room ($30.2 billion of US goods;
+  216 lines unbound, so the group is partly bound and the room is on its bound lines).
+- **Viet Nam**: bound 5.53% against 3.05%: **2.48 points** (simple averages 14.11% and 9.68%, 4.43 points). Its
+  Schedule is printed in the codes of 2017; 4.62% of the dollars are matched through the WCO's tables.
+- **Switzerland**: no figure, and the page says why. Its Schedule binds 6,963 of 8,476 lines in francs per 100 kg
+  (semi-manufactured gold at "320.00 Fr./100 kg brut", $6.35 billion of US goods); its 1,432 lines with a rate are
+  all 0%, unwrought gold among them ($38.93 billion). 36% of the dollars are on lines with no rate to average, more
+  than the 1 in 10 the rule allows, so a bound average of 0% says nothing about the room on them.
+- **Taiwan** (the WTO's "Separate Customs Territory of Taiwan, Penghu, Kinmen and Matsu"): bound 6.67% simple and
+  1.95% trade-weighted, but no overhang, because WITS, where the applied rates come from, has none for Taiwan.
+
+The UK has its own Schedule since leaving the EU, but its pages in the WTO's Consolidated Tariff Schedules list no
+lines yet ("No results found"), so there is nothing to read; its country page and the map say so.
+
 **How it is built.** `scripts/refresh.py bound_lines` reads the Schedules from the WTO's public Consolidated Tariff
 Schedules pages (ttd.wto.org; no account), 25 lines a page, keeping every page in `.cache/cts`, and fetches the US
-exports to the places not stored yet from UN Comtrade's public preview. The PySpark job
+exports to the places not stored yet from UN Comtrade's public preview. In Airflow each Schedule is a task of its
+own (`bound_schedule`, mapped over the twelve), paced and retried with a doubling wait; a Schedule already read is
+not asked for again, and `bound_merge` writes `data/wto/bound_lines.csv` only when all twelve came in. If one failed,
+the stored file is kept as it was and `data/wto/bound_gaps.csv` names the Schedule and the reason, so the averages
+are never taken over some Schedules of today and some of last month. The PySpark job
 `tariffatlas/spark/bound_rates.py` (the ninth task of the Databricks bundle) writes `data/wto/bound_groups.csv`. The
 dbt mart `bound_rates_by_group` computes the same columns in SQL, adds WITS's MFN averages, the gaps and the
-overhangs, and a dbt test holds it to the Spark file within 0.01 on all 578 rows. The country page has a table "By
+overhangs, and a dbt test holds it to the Spark file within 0.01 on all 646 rows. The country page has a table "By
 product group, from the bound rate of every tariff line" and, below it, the codes matched through the correlation; the map's last measure is the trade-weighted overhang over
 all products; the Tableau workbook and the Power BI model divide summed rate x dollars by summed dollars, so the EU's
 27 members together are weighted by their dollars, never averaged.
