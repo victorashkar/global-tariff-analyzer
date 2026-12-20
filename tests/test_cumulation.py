@@ -147,3 +147,77 @@ def test_the_page_lists_each_counted_material_with_the_article_quoted_on_its_row
     page = browser.text("/origin?" + urlencode(MEXICAN_DENIM_EXAMPLE))
     assert "Accumulation (CAFTA-DR Appendix 4.1-B, paragraph 1): cotton denim woven in Mexico" in page
     assert "<q>%s</q> Only for a good of chapter 62" % APPENDIX_4_1_B_1 in page
+
+
+# The origin workbook ----------------------------------------------------------------------------------------------
+
+def workbook_for(store, example):
+    import io
+    from openpyxl import load_workbook
+    from tariffatlas.customs import origin_workbook
+    result = origin_pages.assess(example, store)
+    return result, load_workbook(io.BytesIO(origin_workbook.origin_workbook(store, result)))
+
+
+def evaluated(book, switch):
+    from formula_evaluator import Evaluator
+    calc = Evaluator(book)
+    calc.set_name("Accumulation", switch)
+    return calc
+
+
+@pytest.mark.parametrize("unticked, ticked", [(HONDURAN_DENIM_EXAMPLE, HONDURAN_DENIM_CUMULATED_EXAMPLE),
+                                              (KOREAN_CABLE_EXAMPLE, KOREAN_CABLE_CUMULATED_EXAMPLE)])
+def test_the_workbook_reaches_the_pages_result_with_the_switch_at_0_and_at_1(store, unticked, ticked):
+    """Whichever page the workbook was exported from, setting its Accumulation switch to 0 gives the page without the
+    box ticked, and 1 the page with it: the verdict, VNM and both percentages."""
+    pages = {0: origin_pages.assess(unticked, store), 1: origin_pages.assess(ticked, store)}
+    for example in (unticked, ticked):
+        result, book = workbook_for(store, example)
+        sheet, ref = next(iter(book.defined_names["Accumulation"].destinations))
+        assert book[sheet][ref.replace("$", "")].value == (1 if example is ticked else 0)
+        for switch, page in pages.items():
+            calc = evaluated(book, switch)
+            assert calc.name("Verdict") == {"fails": "does not meet", "meets": "meets"}[page["shift"].verdict]
+            assert calc.name("Non_originating_total") == pytest.approx(page["costs"].non_originating)
+            scores = contents(page)
+            assert round(100 * calc.name("RVC_build_down"), 2) == scores["build-down"]
+            assert round(100 * calc.name("RVC_build_up"), 2) == scores["build-up"]
+
+
+def test_the_party_column_is_held_to_the_agreements_parties_and_names_the_article(store):
+    _, book = workbook_for(store, HONDURAN_DENIM_CUMULATED_EXAMPLE)
+    check = book["Origin check"]
+    assert [check["N%d" % r].value for r in range(4, 13)] == ["US", "CR", "DO", "SV", "GT", "HN", "NI", "CA", "MX"]
+    assert check["O12"].value == "Mexico (Appendix 4.1-B, paragraph 1, a good of chapter 62 only)"
+    rule, = check.data_validations.dataValidation
+    assert (rule.type, rule.formula1, rule.showErrorMessage) == ("list", "$N$4:$N$12", True)
+    denim = next(r for r in range(16, 20) if check["A%d" % r].value == "cotton denim woven in Honduras")
+    assert check["D%d" % denim].value == "HN" and "D%d" % denim in str(rule.sqref)
+    calc = evaluated(book, 1)
+    assert (calc.value("Origin check", "E%d" % denim), calc.value("Origin check", "M%d" % denim)) == (1, "Article 4.5.1")
+    # Mexican denim counts only for chapter 62: as a knitted shirt of 6109.10 the same row counts for nothing.
+    calc.set("Origin check", "D%d" % denim, "MX")
+    assert (calc.value("Origin check", "M%d" % denim), calc.name("Verdict")) == ("Appendix 4.1-B, paragraph 1", "meets")
+    calc.set_name("Good_code", "6109100000")
+    assert (calc.value("Origin check", "E%d" % denim), calc.value("Origin check", "M%d" % denim)) == (
+        0, "not counted: not a Party for this good")
+    calc.set("Origin check", "D%d" % denim, "CN")
+    assert calc.value("Origin check", "E%d" % denim) == 0
+    _, book = workbook_for(store, KOREAN_CABLE_EXAMPLE)
+    assert [book["Origin check"]["N%d" % r].value for r in range(4, 7)] == ["KR", "US", None]
+    sources = {row[0].value: row[1].value for row in book["Sources"].iter_rows(min_row=3) if row[0].value}
+    assert sources["Article 6.5.1 (Accumulation)"] == ARTICLE_6_5_1
+
+
+def test_the_sources_sheet_quotes_appendix_4_1_b_for_a_good_of_chapter_62(store):
+    _, book = workbook_for(store, MEXICAN_DENIM_EXAMPLE)
+    sources = {row[0].value: row[1].value for row in book["Sources"].iter_rows(min_row=3) if row[0].value}
+    assert sources["Article 4.5.1 (Accumulation)"] == ARTICLE_4_5_1
+    assert sources["Appendix 4.1-B, paragraph 1 (Cumulation in Chapter 62)"] == APPENDIX_4_1_B_1
+    assert sources["  footnote 1, Mexico"].startswith("This Rule shall enter into force for materials described in "
+                                                      "paragraph 1 produced in Mexico on the date on which:")
+    # The page's "met, if the condition holds" is the way sheet's condition input, with the footnote in its note.
+    way = book["Way 1"]
+    row = next(r for r in range(4, 12) if way["A%d" % r].value == "Condition holds (1 or 0)")
+    assert way["B%d" % row].value == 1 and "Appendix 4.1-B" in way["C%d" % row].value
