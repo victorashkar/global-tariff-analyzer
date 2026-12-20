@@ -2334,6 +2334,57 @@ In the code, step 2 is `question.py`, step 3 builds its lines in `answers.py`, a
 fixed order (drawback, proposals, rates, a named tariff action) before falling back to the search. A question with
 "proposed" in it never gets a rate answer: if no proposal names the country, the search looks only at proposals.
 
+### How the box reads a question, and two countries at once
+
+The box reads a question in five steps, without any language model:
+
+1. **Find every country named.** It knows each country's stored name, the schedule's other names ("Korea",
+   "Türkiye", "Burma") and the adjectives ("Japanese", "Swiss"). Longer names are tried first, so "South Korea" is
+   one country and "Hong Kong, China" is Hong Kong, not also China. A country named twice ("Chinese steel ... China")
+   counts once. The United States is never one of them: every question is about trade with it.
+2. **Count them.** None or one: the box works as it always has. Two: each gets an answer of its own. Three or more:
+   it refuses and says why ("This question names 3 countries: Japan, South Korea and Germany. The question box
+   compares two countries at most."). Three columns would not fit a phone, and a long list is better asked as several
+   questions.
+3. **Cut the question into one part per country,** at "versus", "vs", "and", "or", "than", "compared with" and
+   punctuation, but never inside a country's name: "Trinidad and Tobago" stays whole.
+4. **Find the side of each country** in its own part. There are two sides, and a buyer must not mix them up:
+   - *US duty on its goods* (what an American importer pays on goods from Japan): "US tariff on Vietnam", "goods
+     from India", "on Japanese cars".
+   - *Its duty on US goods* (what an American exporter's customer pays there): "What does Canada charge on US
+     goods", "Japan's tariff on US food", "tariffs by Mexico".
+   A part that says nothing about sides ("... versus Mexico?") takes the side of the other part. So "What does
+   Canada charge on US goods versus Mexico?" is Canada's duty on US goods and Mexico's duty on US goods, while "What
+   does the US charge on Vietnamese shoes, and what does Australia charge on US shoes?" is one of each.
+5. **Answer each country with its own sources,** by the same rules as a one-country question (drawback, proposals,
+   rates), and show the two answers side by side, each titled with its country and side. For the US side the first
+   line is the chapter 99 heading that names the country (for Japan 9903.05.49, a 12.5% total) and then the WITS
+   average; for the other side it is that country's WITS average on US goods. If either country has no such answer
+   (for example "agreement with Japan and the UK"), the question goes on as before, to a named tariff action or the
+   search.
+
+Worked by hand: "Compare US duty on steel from Japan and Korea". Step 1 finds Japan and Korea (South Korea). Step 3
+cuts at "and": "Compare US duty on steel from Japan" and "Korea". Step 4: the first part says "from Japan", the US
+side; the second says nothing, so it takes the US side too. Step 5 answers each: Japan's heading 9903.05.49 and South
+Korea's 9903.05.71, both 12.5% in total, with the steel headings of the metals action under each.
+
+What it still gets wrong: the side is read from word patterns. "Germany or Italy: what tariff does the US put on
+their goods?" puts "the US" after "tariff" in Italy's part, and the pattern reads that as Italy's tariff on US goods;
+Germany, whose part says nothing, follows Italy, so both sides come out the wrong way round.
+
+### Why the old questions are frozen
+
+The box is scored on questions written in advance (`benchmarks/`). If a miss is fixed by changing the program, and
+the same question then counts as a hit, the score measures how well the program was fitted to its own test, not how
+well it answers new questions. So before the two-country change, the 50 questions of the first run were moved,
+unchanged, to `benchmarks/questions_frozen_2026-12-20.json`. `benchmarks/run.py` reads that file and never writes it,
+and a test checks its size (3,702 bytes) and its SHA-256 fingerprint: change one space and the test fails. The
+two-country questions went into a separate file, `benchmarks/questions_two_countries.json`, written with their
+expected countries, sides and headings before the reader was. `benchmarks/RESULTS.md` reports the old score on the
+old questions (37 of 39 answered from an expected source, 9 of 11 refusals right, the same four misses as before) and
+the new score on the new ones (12 of 12 questions with both sides right, 2 of 2 three-country questions refused). A
+later fix of an old miss will show up as a higher old score, and anyone can check that the questions did not move.
+
 ### Annexes: the part of a proclamation after the signature
 
 **What an annex is.** A proclamation or a USTR notice has two parts. The body is the legal text: why the action is
