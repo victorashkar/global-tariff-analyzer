@@ -2,9 +2,9 @@ import math
 
 import pytest
 
-from tariffatlas.terms_of_trade import (INFINITE, Side, TermsError, free_trade_patience, highest_discount_rate,
-                                        optimal_tariff, outcome, patience_for_free_trade, supply_from_pass_through,
-                                        trade_war)
+from tariffatlas.terms_of_trade import (INFINITE, Partner, Side, TermsError, discounted_years, free_trade_patience,
+                                        highest_discount_rate, optimal_tariff, outcome, patience_for_free_trade,
+                                        punishment_tariff, supply_from_pass_through, trade_war, yearly_game)
 
 
 def test_a_case_by_hand():
@@ -110,3 +110,116 @@ def test_a_partner_with_no_tariff_to_answer_with_cannot_hold_free_trade_by_threa
     """A small partner (infinite supply of your goods) has optimal tariff 0: cheating costs home nothing later."""
     home, partner = Side(2.0, 4.0, 100.0), Side(2.0, INFINITE, 100.0)
     assert free_trade_patience(home, partner) == (INFINITE, 0.0)
+
+
+# The yearly game with chosen punishments and several partners. The cases below share eta = 2 and eps = 4 on both
+# sides (optimal tariff 25%), where, per dollar of imports, the national gain at 25% is G = 0.034129 and the foreign
+# loss F(25%) = 0.062116 (test_symmetric_patience_is_the_national_gain_over_the_foreign_loss).
+EQUAL = Side(demand=2.0, supply=4.0, imports=100.0)
+
+
+def test_one_partner_at_the_optimal_tariff_is_unchanged():
+    """T = 100 G = 3.4129, W = 100 (G - F) = -2.7988: d = T / (T - W) = 3.4129 / 6.2116 = 0.5494, as before."""
+    assert free_trade_patience(EQUAL, EQUAL, multiple=1, years=INFINITE) == free_trade_patience(EQUAL, EQUAL)
+    game = yearly_game(2.0, [Partner("A", 4.0, 100.0, 100.0)], 2.0, 4.0)
+    assert game.cheat_gain == pytest.approx(3.4129, abs=1e-4) and game.war_gain == pytest.approx(-2.7988, abs=1e-4)
+    assert game.your_patience == pytest.approx(0.5494, abs=1e-4)
+    assert game.your_patience == pytest.approx(game.cheat_gain / (game.cheat_gain - game.war_gain))
+    assert game.rows[0].its_patience == pytest.approx(game.your_patience)
+
+
+def test_a_punishment_at_twice_the_optimal_tariff_by_hand():
+    """The punisher sets 2 x 25% = 50%. Sellers' price p = 1.5^(-2/6) = 0.873580, p^5 = 1.5^(-5/3) = 0.508762, so the
+    punished country loses F(50%) = (1 - 0.508762) / 5 = 0.098248 per dollar. T = G = 0.034129 as before, W = G - F(50%)
+    = -0.064119, and d = 0.034129 / (0.034129 + 0.064119) = 0.034129 / 0.098248 = 0.3474: rates up to 187.9% a year."""
+    assert punishment_tariff(4.0, 2) == 0.5
+    punished = outcome(0.5, 2.0, 4.0)
+    assert punished.seller_price == pytest.approx(0.873580, abs=1e-6)
+    assert punished.foreign_loss == pytest.approx(0.098248, abs=1e-6)
+    d = free_trade_patience(EQUAL, EQUAL, multiple=2)
+    assert d[0] == pytest.approx(0.3474, abs=1e-4) and d[0] == pytest.approx(0.034129 / 0.098248, abs=1e-5)
+    assert highest_discount_rate(d[0]) == pytest.approx(1.879, abs=1e-3)
+    game = yearly_game(2.0, [Partner("A", 4.0, 100.0, 100.0)], 2.0, 4.0, multiple=2)
+    assert game.your_patience == pytest.approx(d[0]) and game.rows[0].it_punishes_at == 0.5
+    # punishing above the optimal tariff costs the punisher: at 50% it gains 0.017524 a dollar a year, not 0.034129
+    assert game.rows[0].its_gain_punishing == pytest.approx(1.7524, abs=1e-4)
+    assert game.rows[0].its_gain_punishing < game.rows[0].its_gain
+
+
+def test_a_three_year_punishment_by_hand():
+    """Cheat once for T = 0.034129, then three years at W = -0.027988, then free trade again. Cheating is worth
+    T + W (d + d^2 + d^3), so free trade holds when d + d^2 + d^3 >= T / -W = 0.034129 / 0.027988 = 1.21942.
+    At d = 0.6131: 0.6131 + 0.3759 + 0.2305 = 1.2195. A punishment for ever needed only 0.5494."""
+    d = free_trade_patience(EQUAL, EQUAL, years=3)[0]
+    assert d == pytest.approx(0.6131, abs=1e-4)
+    assert d + d ** 2 + d ** 3 == pytest.approx(0.034129 / 0.027988, abs=1e-4)
+    assert discounted_years(d, 3) == pytest.approx(1.21942, abs=1e-4)
+    assert yearly_game(2.0, [Partner("A", 4.0, 100.0, 100.0)], 2.0, 4.0, years=3).your_patience == pytest.approx(d)
+
+
+def test_patience_with_a_limited_punishment_by_hand():
+    """One year: d >= T / -W, so 3 against 4 needs 0.75. Two years: d + d^2 = 3/4 at d = 0.5. Three years:
+    d + d^2 + d^3 = 7/8 at d = 0.5. When T / -W is at least the number of years, no d below 1 is enough."""
+    assert patience_for_free_trade(3.0, -4.0, years=1) == pytest.approx(0.75)
+    assert patience_for_free_trade(3.0, -4.0, years=2) == pytest.approx(0.5)
+    assert patience_for_free_trade(7.0, -8.0, years=3) == pytest.approx(0.5)
+    assert patience_for_free_trade(3.0, -1.0, years=3) == INFINITE
+    assert patience_for_free_trade(3.0, -1.0, years=4) < 1
+    with pytest.raises(TermsError):
+        patience_for_free_trade(3.0, -1.0, years=2.5)
+
+
+def test_two_partners_by_hand():
+    """You (eta = 2) buy 60 from A (eps 4, your optimal tariff 25%) and 40 from B (eps 2, 50%), and sell them 60 and
+    40; both buy your goods at eta = 2 and eps = 4. At 50% on B: p = 1.5^(-2/4) = 0.816497, Q = 1.224745^-2 = 0.666667,
+    G_B = 0.088662 per dollar. Cheating on both: T = 60 x 0.034129 + 40 x 0.088662 = 2.0477 + 3.5465 = 5.5942.
+    Both punish at 25%: you lose 100 x 0.062116 = 6.2116 a year, so W = 5.5942 - 6.2116 = -0.6174 and
+    d = 5.5942 / 6.2116 = 0.9006. If B answered alone it could not hold you: its 6.2116 x 0.4 = 2.4846 is less
+    than the 3.5465 your tariff on it gains you. A alone needs 0.5494, as one partner does."""
+    a, b = Partner("A", 4.0, 60.0, 60.0), Partner("B", 2.0, 40.0, 40.0)
+    assert outcome(0.5, 2.0, 2.0).national_gain == pytest.approx(0.088662, abs=1e-6)
+    game = yearly_game(2.0, [a, b], 2.0, 4.0)
+    assert game.cheat_gain == pytest.approx(5.5942, abs=1e-4) and game.war_gain == pytest.approx(-0.6174, abs=1e-4)
+    assert game.your_patience == pytest.approx(0.9006, abs=1e-4)
+    assert [r.your_tariff for r in game.rows] == [0.25, 0.5]
+    assert game.rows[0].your_patience_alone == pytest.approx(0.5494, abs=1e-4)
+    assert game.rows[1].your_patience_alone == INFINITE and game.your_patience_each_alone == INFINITE
+    # each partner cheating on you alone: B gains 40 G = 1.3651 and your 50% punishment costs it 40 x F_B(50%)
+    f_b = outcome(0.5, 2.0, 2.0).foreign_loss
+    assert game.rows[1].its_patience == pytest.approx(0.034129 / (0.034129 - (0.034129 - f_b)), abs=1e-5)
+
+
+def test_splitting_a_partner_in_two_changes_nothing():
+    whole = yearly_game(2.53, [Partner("A", 5.0, 100.0, 80.0)], 1.04, 3.12, multiple=1.5, years=4)
+    split = yearly_game(2.53, [Partner("A1", 5.0, 30.0, 24.0), Partner("A2", 5.0, 70.0, 56.0)], 1.04, 3.12,
+                        multiple=1.5, years=4)
+    assert split.your_patience == pytest.approx(whole.your_patience)
+
+
+@pytest.mark.parametrize("years", [1, 3, 10, INFINITE])
+def test_a_milder_punishment_raises_the_patience_free_trade_needs(years):
+    """Each step down from 3 times the optimal tariff to a quarter of it raises the threshold, for any length;
+    a longer punishment lowers it. At the optimal tariff for ever: half of it needs 0.9574, not 0.5494."""
+    needed = [free_trade_patience(EQUAL, EQUAL, multiple=m, years=years)[0] for m in (3, 2, 1, 0.75, 0.5, 0.25)]
+    finite = [d for d in needed if d != INFINITE]
+    assert finite == sorted(finite) and len(set(finite)) == len(finite)
+    assert needed.index(finite[-1]) == len(finite) - 1         # once no d holds, a milder one holds none either
+    assert free_trade_patience(EQUAL, EQUAL, multiple=0.5)[0] == pytest.approx(0.9574, abs=1e-4)
+    lengths = [free_trade_patience(EQUAL, EQUAL, multiple=2, years=n)[0] for n in (1, 2, 3, 5, 10, INFINITE)]
+    assert lengths == sorted(lengths, reverse=True)
+
+
+def test_at_the_threshold_a_limited_punishment_makes_cheating_worth_nothing():
+    game = yearly_game(2.53, [Partner("A", 5.0, 100.0, 80.0), Partner("B", 9.0, 50.0, 70.0)], 1.04, 3.12,
+                       multiple=1.5, years=4)
+    d = game.your_patience
+    assert 0 < d < 1
+    assert game.cheat_gain + game.war_gain * discounted_years(d, 4) == pytest.approx(0.0, abs=1e-9)
+
+
+def test_a_game_without_partners_or_with_a_wrong_punishment_is_refused():
+    for call in (lambda: yearly_game(2.0, [], 2.0, 4.0), lambda: punishment_tariff(4.0, -1),
+                 lambda: yearly_game(2.0, [Partner("A", 4.0, 0.0, 0.0)], 2.0, 4.0),
+                 lambda: yearly_game(2.0, [Partner("A", 4.0, 1.0, 1.0)], 2.0, 4.0, years=0)):
+        with pytest.raises(TermsError):
+            call()
