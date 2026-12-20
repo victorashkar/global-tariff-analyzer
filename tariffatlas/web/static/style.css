@@ -199,7 +199,22 @@ caption { text-align: left; font-weight: 600; padding: var(--space-2) var(--spac
 .chart .s-grid { stroke: var(--line); }
 .chart .s-muted { stroke: var(--muted); }
 .chart .s-series-1 { stroke: var(--chart-1); }
+.chart .s-series-2 { stroke: var(--chart-2); }
 .chart .s-surface { stroke: var(--surface); }
+
+/* The yearly tariff game (terms.js): sliders, the partners table and the threshold chart, redrawn as they move */
+input[type="range"] { accent-color: var(--accent); padding: 0; border: 0; background: none; min-width: 14rem; }
+.game-controls output { color: var(--ink); font-variant-numeric: tabular-nums; }
+.partners-table input { width: 7rem; text-align: right; }
+.partners-table td:first-child input { width: 10rem; text-align: left; }
+.threshold { font-size: var(--text-l); margin: var(--space-3) 0; }
+.threshold strong { font-variant-numeric: tabular-nums; }
+#game-results { transition: opacity var(--duration) var(--ease); }
+#game-results.is-stale { opacity: .6; }
+.game-chart circle { transition: cx var(--duration) var(--ease), cy var(--duration) var(--ease); }
+.legend .key { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--chart-1); vertical-align: middle; margin: 0 var(--space-1) 0 var(--space-2); }
+.legend .key-2 { border-top: 3px dashed var(--chart-2); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Focus, skip link and motion */
 .skip { position: absolute; left: -9999px; }
@@ -228,6 +243,9 @@ a, button, select, input, textarea, summary, nav a {
   .controls > * { width: 100%; }
   fieldset { grid-template-columns: 1fr; }
   select, input:not([type="checkbox"]):not([type="radio"]) { width: 100%; }
+  input[type="range"] { min-width: 0; }
+  .threshold { font-size: var(--text-m); }
+  .game-chart text { font-size: 18px; }       /* the chart shrinks to about half its width: keep its labels legible */
   /* the sticky first column keeps to about a third of a phone's width, so the columns it covers stay readable */
   .table-scroll tr > :first-child { width: 8.5rem; min-width: 8.5rem; max-width: 8.5rem; }
   h1 { font-size: var(--text-xl); }
