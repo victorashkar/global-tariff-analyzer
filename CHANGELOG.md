@@ -14,7 +14,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   UK's page now says why its Schedule is still out: its CTS pages have no rows yet. In Airflow each Schedule is its
   own mapped task `bound_schedule`, paced in a one-slot pool `cts` and retried with a doubling wait, and a rerun asks
   only for the Schedules missing; `bound_merge` writes `data/wto/bound_lines.csv` only when all came in and otherwise
-  lists the missing ones with their reason in `data/wto/bound_gaps.csv`, leaving the stored lines untouched.
+  lists the missing ones with their reason in `data/wto/bound_gaps.csv`, leaving the stored lines untouched. ([#203])
 
 - The event study has a fifth placebo design for the pre-event window: the real windows are split into the groups
   that share days (14 groups of 1 to 4 windows), and each group is moved on, after the actions, by its own random
