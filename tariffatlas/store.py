@@ -13,7 +13,7 @@ from .line_bindings import LineBindings
 from .measures import PartnerMeasures
 from .paths import (AUTOMOTIVE_CORE_PARTS, AUTOMOTIVE_THRESHOLDS, DATA, FTA_ORIGIN_RULES, FTA_RULE_AMENDMENT_QUOTES,
                     FTA_RULE_AMENDMENTS, KORUS_SHORT_SUPPLY, KORUS_TEXTILE_PROVISIONS, SECTION_C_CONCORDANCE,
-                    SECTION_C_SUPPLEMENT, STACKING_RULES)
+                    SECTION_C_SUPPLEMENT, STACKING_RULES, USMCA_CHAPTER_NOTES)
 from .customs import rule_amendments
 from .sources import adcvd, census, comtrade, deposit_rates, fedreg, fta_rules, notes, usmca, wits
 
@@ -105,6 +105,8 @@ class Store:
         annexes = data / "usmca" / "chapter4_annexes.txt"
         if annexes.exists():
             self.book.add_origin_rules(usmca.parse(annexes.read_text(encoding="utf-8")))
+            if USMCA_CHAPTER_NOTES.exists():
+                self.book.add_chapter_notes(_csv(USMCA_CHAPTER_NOTES))
         section_c = data / "usmca" / "annex_4b_section_c.txt"
         if section_c.exists():
             self.book.add_origin_items(usmca.parse_section_c(section_c.read_text(encoding="utf-8")))

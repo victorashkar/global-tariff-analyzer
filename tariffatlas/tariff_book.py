@@ -312,6 +312,29 @@ class Threshold:
     quote: str
 
 
+@dataclass(frozen=True)
+class ChapterNote:
+    """One chapter note of USMCA Annex 4-B for chapters 61 to 63 that a good's code is under (chapter_notes_for_code.sql),
+    with its words as stored."""
+    key: str
+    chapter: str
+    note: str                   # 'Note 3', 'Note 5, second paragraph', 'Note to 6205.20-6205.30'
+    position: int
+    kind: str                   # component, fabric, sewing_thread, pocket_bag, listed_fabrics
+    asks_for: str               # the material it names, in words
+    needs: str                  # formed, formed_and_yarn, base_fabric, none
+    months_after: int
+    effective_from: str         # YYYY-MM-DD
+    denim: str                  # 'yes', 'no' or ''
+    unless_words: str
+    passage: str
+    source_url: str
+    quote: str
+    material_codes: str         # digits, space-separated; '' for any material
+    not_for: int                # 1: the note says it does not apply to goods of this code
+    not_for_unless: int         # 1: it applies to goods of this code only when unless_words hold
+
+
 class TariffBook:
     """Lines of the schedule and their special-program rates, with the release they came from."""
 
@@ -322,7 +345,8 @@ class TariffBook:
         self.connection = sqlite3.connect(":memory:", check_same_thread=False)
         self.lock = threading.Lock()
         self.connection.executescript(query("schema.sql") + query("programs.sql") + query("usmca_de_minimis.sql")
-                                      + query("fta_de_minimis.sql") + query("automotive.sql"))
+                                      + query("fta_de_minimis.sql") + query("automotive.sql")
+                                      + query("chapter_notes.sql"))
         lines = joined_lines(rows)
         with self.connection:
             self.connection.executemany(
@@ -587,6 +611,25 @@ class TariffBook:
                 "INSERT INTO automotive_threshold VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [(r["test"], r["measure"], r["vehicle"], r["bound"], float(r["value"]), r["unit"], r["provision"],
                   r["quote"]) for r in thresholds])
+
+    def add_chapter_notes(self, rows):
+        """rows of warehouse/seeds/usmca_chapter_notes.csv: the chapter notes of USMCA Annex 4-B for chapters 61 to 63."""
+        fields = ("key", "chapter", "note", "position", "kind", "asks_for", "needs", "months_after", "effective_from",
+                  "denim", "unless_words", "passage", "source_url", "quote")
+        roles = {"applies_to": "good", "codes": "material", "not_for": "not_for", "not_for_unless": "not_for_unless"}
+        with self.lock, self.connection:
+            self.connection.executemany(
+                "INSERT INTO usmca_chapter_note VALUES (%s)" % ", ".join("?" * len(fields)),
+                [tuple(int(r[f]) if f in ("position", "months_after") else r[f] for f in fields) for r in rows])
+            self.connection.executemany(
+                "INSERT INTO usmca_chapter_note_code VALUES (?, ?, ?)",
+                [(r["key"], role, digits(code)) for r in rows for column, role in roles.items()
+                 for code in r[column].split()])
+
+    def chapter_notes(self, code):
+        """[ChapterNote] of USMCA Annex 4-B the good of `code` is under, in the order printed; [] outside chapters 61
+        to 63 or when the seed is not loaded."""
+        return [ChapterNote(*row) for row in self._rows("chapter_notes_for_code.sql", code=digits(code))]
 
     def core_part(self, code):
         """The CorePart of Table A.1 a part's code falls in (by its first six digits), or None."""
