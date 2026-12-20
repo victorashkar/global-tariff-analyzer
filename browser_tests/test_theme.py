@@ -91,6 +91,31 @@ def test_every_page_renders_in_both_themes(open_page, app_url, scheme, expected)
         assert surface == ("rgb(255, 255, 255)" if scheme == "light" else "rgb(23, 32, 42)"), path
 
 
+# The two-country answer: --surface is #ffffff / #17202a and --accent #1f5fa8 / #7cb4f0 in the light / dark theme.
+COMPARE = "/ask?q=Compare+US+duty+on+steel+from+Japan+and+Korea"
+SIDE_COLOURS = {"light": ["rgb(255, 255, 255)", "rgb(31, 95, 168)"], "dark": ["rgb(23, 32, 42)", "rgb(124, 180, 240)"]}
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_two_countries_are_answered_side_by_side_in_both_themes(open_page, app_url, scheme):
+    page = open_page(color_scheme=scheme)
+    page.goto(app_url + COMPARE)
+    sides = page.locator(".side")
+    expect(sides).to_have_count(2)
+    expect(sides.nth(0).locator("h3")).to_have_text("US duty on goods of Japan")
+    expect(sides.nth(1).locator("h3")).to_have_text("US duty on goods of South Korea")
+    expect(sides.nth(0).locator("li").first).to_contain_text("9903.05.49")
+    expect(sides.nth(1).locator("li").first).to_contain_text("9903.05.71")
+    left, right = sides.nth(0).bounding_box(), sides.nth(1).bounding_box()
+    assert abs(left["y"] - right["y"]) < 1 and left["x"] + left["width"] < right["x"]      # one row, two columns
+    for i in range(2):
+        colours = sides.nth(i).evaluate("s => [getComputedStyle(s).backgroundColor, getComputedStyle(s).borderTopColor]")
+        assert colours == SIDE_COLOURS[scheme]
+    page.set_viewport_size({"width": 390, "height": 844})                                 # a phone: one above the other
+    left, right = sides.nth(0).bounding_box(), sides.nth(1).bounding_box()
+    assert abs(left["x"] - right["x"]) < 1 and right["y"] >= left["y"] + left["height"]
+
+
 def test_a_phone_scrolls_the_shipment_table_inside_its_box_not_the_page(open_page, app_url):
     page = open_page(viewport={"width": 390, "height": 844})
     page.goto(app_url + SHIPMENT)
