@@ -42,6 +42,12 @@
           </CHOICES>
         </Field>
         <Field ID="{2c456d91-3467-4880-a4a3-7a5bac2ddba3}" Name="SetGoods" StaticName="SetGoods" DisplayName="Set goods" Type="Note" NumLines="4" RichText="FALSE" UnlimitedLengthInDocumentLibrary="TRUE" Group="Kept shipment versions" Description="For an origin check of a set: one line per good with its value, its origin and whether its own rule found it (traced) or it was typed, then the set's verdict." />
+        <Field ID="{37fd474a-a2b0-404e-8f75-d32de3a24471}" Name="SupplierCosts" StaticName="SupplierCosts" DisplayName="Supplier costs used" Type="Choice" FillInChoice="FALSE" Group="Kept shipment versions" Description="For an origin check: Yes when a supplier's own figures (the non-originating materials it used, and that it produced in Canada, Mexico or the United States) moved production in the region out of the good's non-originating materials under USMCA Article 4.11.3; No otherwise. Filter here for the checks that rest on a supplier's statement. Blank for a shipment.">
+          <CHOICES>
+            <CHOICE>Yes</CHOICE>
+            <CHOICE>No</CHOICE>
+          </CHOICES>
+        </Field>
       </pnp:SiteFields>
       <pnp:Lists>
         <pnp:ListInstance Title="Kept shipment versions" Description="Excel workbooks and PowerPoint briefs of kept shipment versions, with the stored schedule each was worked out on." TemplateType="101" Url="KeptShipmentVersions" EnableVersioning="true" MaxVersionLimit="50" OnQuickLaunch="true" RemoveExistingContentTypes="false">
@@ -61,6 +67,7 @@
                 <FieldRef Name="DepositRate" />
                 <FieldRef Name="Document" />
                 <FieldRef Name="SetOrigin" />
+                <FieldRef Name="SupplierCosts" />
                 <FieldRef Name="ChangeNote" />
               </ViewFields>
               <Query><OrderBy><FieldRef Name="ScheduleDate" Ascending="FALSE" /></OrderBy></Query>
@@ -81,6 +88,7 @@
                 <FieldRef Name="DepositRate" />
                 <FieldRef Name="Document" />
                 <FieldRef Name="SetOrigin" />
+                <FieldRef Name="SupplierCosts" />
                 <FieldRef Name="ChangeNote" />
               </ViewFields>
               <Query><Where><Eq><FieldRef Name="ChangedSinceKept" /><Value Type="Choice">Changed</Value></Eq></Where><OrderBy><FieldRef Name="ScheduleDate" /></OrderBy></Query>
@@ -103,6 +111,7 @@
             <pnp:FieldRef ID="2edef4af-0a05-465c-8762-8e4a41209eb4" Name="DepositRate" />
             <pnp:FieldRef ID="f1db9568-dfcb-4d38-b483-7e4f2c3a09b9" Name="SetOrigin" />
             <pnp:FieldRef ID="2c456d91-3467-4880-a4a3-7a5bac2ddba3" Name="SetGoods" />
+            <pnp:FieldRef ID="37fd474a-a2b0-404e-8f75-d32de3a24471" Name="SupplierCosts" />
           </pnp:FieldRefs>
         </pnp:ListInstance>
       </pnp:Lists>
