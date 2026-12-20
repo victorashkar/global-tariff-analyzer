@@ -13,7 +13,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   a phone. With equal sides (elasticities 2 and 4) free trade needs 0.549 against the optimal tariff for ever (as
   before), 0.347 at twice it, 0.613 for three years and 0.957 at half of it; two partners punishing together can hold
   free trade where one alone cannot (0.901 against none below 1). The page says what a harsh punishment costs the
-  punisher. HOW_IT_WORKS walks through one cheat-or-cooperate decision with these numbers.
+  punisher. HOW_IT_WORKS walks through one cheat-or-cooperate decision with these numbers. ([#195])
 
 - The event study has a fifth placebo design for the pre-event window: the real windows are split into the groups
   that share days (14 groups of 1 to 4 windows), and each group is moved on, after the actions, by its own random
