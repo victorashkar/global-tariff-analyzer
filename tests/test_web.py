@@ -290,7 +290,8 @@ def test_markets_page_shows_both_sides_of_the_shifted_design(browser):
         stored = json.loads((DATA / "markets" / ("placebo.json" if size == 12 else "placebo_49.json")).read_text())
         pre = stored["pre_event"]
         back, forward = pre["shifted"], pre["shifted_forward"]
-        assert pre["shifted_draws"] == {"before": back["draws"], "after": forward["draws"]}
+        assert pre["shifted_draws"] == {"before": back["draws"], "after": forward["draws"],
+                                        "after_by_group": pre["grouped_forward"]["draws"]}
         assert back["side"] == "before" and forward["side"] == "after" and back["offset_range"][1] < 0
         html = browser.text("/markets" + query)
         assert "Both sides: moved back and moved on" in html and "moved_window_days.sql" in html
@@ -313,3 +314,28 @@ def test_markets_page_shows_both_sides_of_the_shifted_design(browser):
         # Rows in the stored order, direction by direction, industry by industry.
         assert [float(r["share_of_placebo_averages_beyond_real"]) for r in spread] == [
             r["share_beyond"] for block in back["directions"].values() for r in block.values()]
+
+
+def test_markets_page_and_both_csvs_show_the_groups_moved_on_apart(browser):
+    """The design that moves each group of pre-event windows on by its own offset sits in the table beside the two
+    sides of the shifted design, with how many offsets each group allows; on the stored data no draw fits, and the
+    page gives the room the groups need against the room free and the closest draw. The CSV columns are there and
+    empty."""
+    for size, query in ((12, ""), (49, "?industries=49")):
+        stored = json.loads((DATA / "markets" / ("placebo.json" if size == 12 else "placebo_49.json")).read_text())
+        grouped = stored["pre_event"]["grouped_forward"]
+        html = browser.text("/markets" + query)
+        assert "Moved on group by group" in html and "Moved on group by group, after the actions" in html
+        assert "%d groups, %d to %d each" % (grouped["groups"], min(grouped["offsets_by_group"]),
+                                             max(grouped["offsets_by_group"])) in html
+        assert "The 27 real windows split into 14 groups" in html
+        assert "The moved groups cover 196 trading days between them" in html and "can cover 147" in html
+        assert "no runs: no draw fits: the groups need more days than are free" in html
+        assert "the groups need 49 days more than are free" in html
+        assert "still had %d of the 14 groups sharing a day" % grouped["closest"]["groups_clashing"] in html
+        assert "p, grouped on (average)" not in html
+        tests = browser.rows("/export/event-tests.csv" + query)
+        assert {"grouped_forward", "grouped_forward_t", "grouped_forward_holm", "grouped_forward_bh"} <= set(tests[0])
+        assert all(r["grouped_forward"] == "" for r in tests)
+        spread = browser.rows("/export/event-placebo.csv" + query)
+        assert not [r for r in spread if "its own offset" in r["design"]]

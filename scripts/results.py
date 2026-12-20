@@ -171,6 +171,18 @@ def event_section(size=12):
                       "offsets that keep the set in the data (%+d) moves %d of %d windows off the candidate days" % (
                           side["side"], side["trading_days_after_last_window"], closest["fit_in_data"],
                           closest["offset"], closest["windows_off"], closest["windows"]))
+        grouped = pre.get("grouped_forward")
+        if grouped and grouped["draws"]:
+            print("     after, group by group: %d groups, %d runs, %d of %d averages below 5%% (Holm %d, BH %d); mean "
+                  "share of placebo averages beyond the real one %.3f" % (
+                      grouped["groups"], grouped["draws"], below["grouped_forward"], grouped["beyond"]["averages"],
+                      below["grouped_forward_holm"], below["grouped_forward_bh"], grouped["beyond"]["mean_share"]))
+        elif grouped:
+            print("     after, group by group: no draw fits; %d groups need %d trading days, %d are free%s" % (
+                grouped["groups"], grouped["room"]["days_needed"], grouped["room"]["days_free"],
+                "; the closest of %d tries leaves %d groups sharing a day" % (
+                    grouped["closest"]["tries"], grouped["closest"]["groups_clashing"])
+                if grouped.get("closest") else ""))
 
 
 CODE_KEYS = ("cover_high", "cover_low", "code_trade", "code_year", "claimed_share", "claimed_usd",

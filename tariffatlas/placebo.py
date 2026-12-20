@@ -58,14 +58,28 @@ offset of a side, tariffatlas/sql/moved_window_days.sql counts the moved days th
 the data's end, beside numpy; both must find none. A side no offset fits stores no runs, and says which offset came
 closest (the fewest moved windows off the candidate days) instead.
 
+Moved on whole, the set needs as many trading days after the actions as the actions themselves spanned, and the
+returns may not run that far for a long time. A fifth design (`grouped_forward`) keeps the bunching in less room.
+The real windows split into groups that share days: windows that share a day, directly or through a chain of windows
+each sharing a day with the next, are one group, so windows of different groups share none. Each group moves on by
+its own offset, drawn with the seed from the offsets that keep each of its windows a candidate window, and a draw is
+kept only if the moved groups share no day with one another (otherwise it is thrown away whole and drawn again, so
+every allowed combination is equally likely). Inside a group the windows keep their spacing, so a draw shares within
+its groups exactly the days the real set shares, and nothing between them. sql/moved_window_days.sql counts, by group
+and offset, the moved days on a blocked day or past the data's end, and sql/shared_event_days.sql the shared days of
+every kept draw within and between groups, beside numpy; the run stops unless they agree. The stored block says how
+many offsets each group allows, how many days the moved groups need against the days candidate windows can cover,
+and how many runs fit; where none does, which of the tries came closest (the fewest groups sharing a day).
+
 Each design starts its own random generator from the seed, so the designs can run apart (the Airflow DAG
 airflow/dags/refresh_markets.py runs them as parallel tasks) and give the figures they give together: `prepare`
 finds the candidate days and their abnormal returns, `run_design` runs one design, `assemble` puts the stored
-block together, and `run` does them all in turn (the fourth only where windows may share days).
+block together, and `run` does them all in turn (the fourth and fifth only where windows may share days).
 
 Only the distribution is stored: percentiles, the empirical p-values, and how many of the
 averages passed 5% in each run, for each design. The raw returns stay in the ignored cache.
 """
+import itertools
 import math
 import sqlite3
 from pathlib import Path
@@ -424,15 +438,18 @@ def by_direction(wanted, sizes):
 # The three designs of both windows, by the key each is stored under ("any" is stored at the top level of the file).
 DESIGN_KEYS = ("any", "matched", "volatility_matched")
 # The designs of the pre-event window only, where the real windows share days: the real set moved together, back
-# (to the years before the actions) and on (to the months after them).
+# (to the years before the actions) and on (to the months after them), and each group moved on by its own offset.
 SHIFTED = "shifted"
 SHIFTED_FORWARD = "shifted_forward"
 SIDES = {SHIFTED: "before", SHIFTED_FORWARD: "after"}
-PRE_EVENT_KEYS = DESIGN_KEYS + (SHIFTED, SHIFTED_FORWARD)
+# The fifth design, also of the pre-event window only: each group of real windows that share days moved on by its
+# own offset.
+GROUPED = "grouped_forward"
+PRE_EVENT_KEYS = DESIGN_KEYS + (SHIFTED, SHIFTED_FORWARD, GROUPED)
 
 
 def keys_for(separate):
-    """The designs of a window: the three of DESIGN_KEYS where windows never overlap, all four where they may."""
+    """The designs of a window: the three of DESIGN_KEYS where windows never overlap, all five where they may."""
     return DESIGN_KEYS if separate else PRE_EVENT_KEYS
 
 
@@ -488,21 +505,24 @@ def closest_offset(real, pool, days, window, side):
     return dict(best, windows=int(real.size), fit_in_data=fit)
 
 
-def moved_days_sql(rows, blocked, last):
-    """Run sql/moved_window_days.sql: `rows` (offset, direction, event, position) of every moved window day,
-    `blocked` the positions no window may touch, `last` the data's last position. Returns {(offset, direction):
-    {"event_days", "on_blocked", "past_end"}}."""
+def moved_days_sql(rows, blocked, last, by_group=False):
+    """Run sql/moved_window_days.sql: `rows` (offset, direction, event, position) of every moved window day, or with
+    `by_group` (group, offset, direction, event, position); `blocked` the positions no window may touch, `last` the
+    data's last position. Returns {(offset, direction): {"event_days", "on_blocked", "past_end"}}, keyed
+    (group, offset, direction) with `by_group`."""
     connection = sqlite3.connect(":memory:")
     try:
-        connection.execute("CREATE TABLE moved_window (offset_days INTEGER, direction TEXT, event INTEGER, "
-                           "position INTEGER)")
+        connection.execute("CREATE TABLE moved_window (move_group INTEGER, offset_days INTEGER, direction TEXT, "
+                           "event INTEGER, position INTEGER)")
         connection.execute("CREATE TABLE blocked_day (position INTEGER PRIMARY KEY)")
         connection.execute("CREATE TABLE data_end (last_position INTEGER)")
-        connection.executemany("INSERT INTO moved_window VALUES (?, ?, ?, ?)", rows)
+        connection.executemany("INSERT INTO moved_window VALUES (?, ?, ?, ?, ?)",
+                               (tuple(r) if by_group else (0,) + tuple(r) for r in rows))
         connection.executemany("INSERT INTO blocked_day VALUES (?)", ((int(b),) for b in sorted(set(blocked))))
         connection.execute("INSERT INTO data_end VALUES (?)", (int(last),))
         cursor = connection.execute(MOVED_SQL.read_text(encoding="utf-8"))
-        return {(r[0], r[1]): {"event_days": r[2], "on_blocked": r[3], "past_end": r[4]} for r in cursor.fetchall()}
+        return {(r[0], r[1], r[2]) if by_group else (r[1], r[2]):
+                {"event_days": r[3], "on_blocked": r[4], "past_end": r[5]} for r in cursor.fetchall()}
     finally:
         connection.close()
 
@@ -617,6 +637,244 @@ def simulate_shifted(dates, market, table, pool, sizes, runs=RUNS, seed=SEED, wi
     return simulated
 
 
+# The fifth design: each group of real windows that share days moved on by its own offset.
+
+GROUP_TRIES = 10000
+
+
+def window_groups(real, window):
+    """The real windows split into groups that share days: a list of arrays of indices into `real`, in order of
+    position, the groups in order of their first window. Two windows are in one group when a chain of windows, each
+    sharing a day with the next, joins them, whatever their direction; windows of different groups share no day."""
+    real = np.asarray(real, dtype=int)
+    length = window[1] - window[0] + 1
+    groups = []
+    for idx in np.argsort(real, kind="stable"):
+        if groups and real[idx] - real[groups[-1][-1]] < length:
+            groups[-1].append(int(idx))
+        else:
+            groups.append([int(idx)])
+    return [np.array(g, dtype=int) for g in groups]
+
+
+def group_offsets(real, groups, pool):
+    """For each group, every offset k > 0 that makes each of its moved positions a candidate day of the pool (so
+    each moved window touches no blocked day and ends inside the data), ascending."""
+    real = np.asarray(real, dtype=int)
+    return [allowed_offsets(real[g], pool, "after") for g in groups]
+
+
+def group_spans(real, groups, offsets, window):
+    """(first day, last day) of the moved windows of each group, as positions: the windows of a group form one run
+    of days, since each shares a day with the next."""
+    real = np.asarray(real, dtype=int)
+    return [(int(real[g].min()) + int(k) + window[0], int(real[g].max()) + int(k) + window[1])
+            for g, k in zip(groups, offsets)]
+
+
+def clashing(spans):
+    """Which groups share a day with another group, from their spans: a boolean per group."""
+    spans = np.asarray(spans, dtype=int).reshape(-1, 2)
+    first, last = spans[:, 0], spans[:, 1]
+    meets = (first[:, None] <= last[None, :]) & (first[None, :] <= last[:, None])
+    np.fill_diagonal(meets, False)
+    return meets.any(axis=1)
+
+
+def allowed_group_offsets(real, groups, pool, window):
+    """Every allowed combination of offsets, one per group (each from group_offsets), whose moved groups share no
+    day with one another, in order. Lists them all, so it is for small calendars; the runs draw instead."""
+    out = []
+    for offsets in itertools.product(*group_offsets(real, groups, pool)):
+        if not clashing(group_spans(real, groups, offsets, window)).any():
+            out.append(tuple(int(k) for k in offsets))
+    return out
+
+
+def room(real, groups, pool, window):
+    """{"days_needed", "days_free"}: the days the moved groups cover between them (each group's span, first day to
+    last day of its windows), and the days candidate windows can cover after the first real window's position
+    (each run of consecutive candidate positions a to b covers b - a + window length days). Moved groups share no
+    day, so where more days are needed than are free no draw can fit."""
+    real = np.asarray(real, dtype=int)
+    length = window[1] - window[0] + 1
+    needed = sum(int(real[g].max() - real[g].min()) + length for g in groups)
+    after = np.asarray(pool, dtype=int)
+    after = after[after > real.min()]
+    free = 0
+    if after.size:
+        breaks = np.flatnonzero(np.diff(after) > 1)
+        starts = np.concatenate([[after[0]], after[breaks + 1]])
+        ends = np.concatenate([after[breaks], [after[-1]]])
+        free = int((ends - starts + length).sum())
+    return {"days_needed": needed, "days_free": free}
+
+
+def draw_grouped(rng, choices, real, groups, window, tries=GROUP_TRIES):
+    """One combination of offsets, each group's drawn from its own allowed offsets (`choices`), kept only if the
+    moved groups share no day with one another; a combination that breaks the rule is thrown away whole and drawn
+    again, so every allowed combination is equally likely. Returns (offsets or None after `tries`, tries used,
+    the closest combination seen: {"offsets", "groups_clashing"})."""
+    sizes = np.array([len(c) for c in choices])
+    closest = None
+    for attempt in range(1, tries + 1):
+        picked = rng.integers(0, sizes)
+        offsets = [int(c[i]) for c, i in zip(choices, picked)]
+        clash = int(clashing(group_spans(real, groups, offsets, window)).sum())
+        if closest is None or clash < closest["groups_clashing"]:
+            closest = {"offsets": offsets, "groups_clashing": clash}
+        if not clash:
+            return offsets, attempt, closest
+    return None, tries, closest
+
+
+def directions_of(sizes):
+    """The direction of each real position, in direction order."""
+    return [direction for direction, size in sizes.items() for _ in range(size)]
+
+
+def moved_group_days(real, directions, members, offset, window, blocked, last):
+    """numpy's count of what moved_days_sql gives for one group (`members`: its indices into `real`) moved by
+    `offset`: {direction: {"event_days", "on_blocked", "past_end"}} for the directions the group has."""
+    blocked = np.array(sorted(set(blocked)), dtype=int)
+    out = {}
+    for direction in sorted({directions[i] for i in members}):
+        mine = np.array([real[i] for i in members if directions[i] == direction], dtype=int)
+        days = (mine[:, None] + offset + np.arange(window[0], window[1] + 1)[None, :]).ravel()
+        out[direction] = {"event_days": int(days.size), "on_blocked": int(np.isin(days, blocked).sum()),
+                          "past_end": int((days > last).sum())}
+    return out
+
+
+def check_moved_groups(real, sizes, groups, choices, window, blocked, last):
+    """For every group and every offset it allows: its moved windows' days on a blocked day and past the data's last
+    position, counted by sql/moved_window_days.sql (by group) and by numpy. Raises ValueError unless the two agree
+    and both find none. Returns how many (group, offset) pairs were checked."""
+    directions = directions_of(sizes)
+    rows, by_numpy = [], {}
+    for g, (members, offsets) in enumerate(zip(groups, choices)):
+        for k in offsets:
+            k = int(k)
+            for direction, found in moved_group_days(real, directions, members, k, window, blocked, last).items():
+                by_numpy[(g, k, direction)] = found
+            rows += [(g, k, directions[i], int(real[i]), int(real[i]) + k + d) for i in members
+                     for d in range(window[0], window[1] + 1)]
+    by_sql = moved_days_sql(rows, blocked, last, by_group=True)
+    if set(by_sql) != set(by_numpy):
+        raise ValueError("the SQL query and numpy count moved days for different groups and offsets")
+    for key, expected in by_numpy.items():
+        if by_sql[key] != expected:
+            raise ValueError("group %d, offset %d, %s: the SQL query and numpy disagree on moved days: %s vs %s"
+                             % (key + (by_sql[key], expected)))
+        if expected["on_blocked"] or expected["past_end"]:
+            raise ValueError("group %d, offset %d, %s: %d moved days fall on a real window and %d past the data's "
+                             "end" % (key + (expected["on_blocked"], expected["past_end"])))
+    return sum(len(c) for c in choices)
+
+
+def check_grouped_shared(real, sizes, groups, drawn, window):
+    """Count the shared days of every drawn combination's moved windows by group, with numpy
+    (events.overlap_by_group) and with sql/shared_event_days.sql, one window_name per draw, days as positions.
+    Raises ValueError unless the two agree and, direction by direction, every draw shares within its groups exactly
+    the days the real set shares and nothing between groups. Returns {"real": {direction: shared days},
+    "draws_checked": how many}."""
+    real = np.asarray(real, dtype=int)
+    directions = directions_of(sizes)
+    label = np.empty(len(real), dtype=int)
+    for g, members in enumerate(groups):
+        label[members] = g
+
+    def windows(offsets):
+        moved = real + np.asarray(offsets, dtype=int)[label]
+        return {d: [(i, label[i], list(range(int(moved[i]) + window[0], int(moved[i]) + window[1] + 1)))
+                    for i in range(len(real)) if directions[i] == d] for d in sizes}
+
+    real_counts = {d: events.overlap([w for _, _, w in found])["shared_days"]
+                   for d, found in windows(np.zeros(len(groups), dtype=int)).items()}
+    rows, by_numpy = [], {}
+    for run, offsets in enumerate(drawn):
+        for direction, found in windows(offsets).items():
+            by_numpy[(str(run), direction)] = events.overlap_by_group([w for _, _, w in found],
+                                                                      [g for _, g, _ in found])
+            rows += [(str(run), direction, i, day, int(g)) for i, g, w in found for day in w]
+    by_sql = events.overlap_sql(rows, by_group=True)
+    for key, expected in by_numpy.items():
+        got = by_sql.get(key)
+        if got != expected:
+            raise ValueError("draw %s, %s: the SQL query and numpy disagree on shared days by group: %s vs %s"
+                             % (key[0], key[1], got, expected))
+        if expected["shared_days_between_groups"] or expected["shared_days_within_groups"] != real_counts[key[1]]:
+            raise ValueError("draw %s, %s: the moved groups share %d days within and %d between them, the real "
+                             "windows %d" % (key[0], key[1], expected["shared_days_within_groups"],
+                                             expected["shared_days_between_groups"], real_counts[key[1]]))
+    return {"real": real_counts, "draws_checked": len(drawn)}
+
+
+def simulate_grouped(dates, market, table, pool, sizes, runs=RUNS, seed=SEED, window=events.PRE_WINDOW,
+                     blocked_days=None, tries=GROUP_TRIES):
+    """Runs of the grouped design: each run draws one allowed combination of offsets (draw_grouped) and moves every
+    group of real windows on by its own. {"groups", "choices" (the offsets each group allows), "moved_checked"
+    (see check_moved_groups), "tries": tries used in all, "closest"} and, when every run found a combination within
+    `tries`, the shape of simulate with "drawn" (the offsets of each run, one per group) and "check" (see
+    check_grouped_shared); otherwise no runs ("drawn" empty) and "closest" the combination with the fewest groups
+    sharing a day with another among the tries of the run that found none."""
+    real = real_positions(dates, market)
+    groups = window_groups(real, window)
+    choices = group_offsets(real, groups, pool)
+    blocked = real_window_days(real, window) if blocked_days is None else blocked_days
+    out = {"groups": groups, "choices": choices, "tries": 0, "closest": None, "drawn": []}
+    if any(not c.size for c in choices):
+        out["moved_checked"] = 0
+        return out
+    out["moved_checked"] = check_moved_groups(real, sizes, groups, choices, window, blocked, len(dates) - 1)
+    rng = np.random.default_rng(seed)
+    drawn = []
+    for _ in range(runs):
+        offsets, used, closest = draw_grouped(rng, choices, real, groups, window, tries)
+        out["tries"] += used
+        if offsets is None:
+            out["closest"] = closest
+            return out
+        drawn.append(offsets)
+    label = np.empty(len(real), dtype=int)
+    for g, members in enumerate(groups):
+        label[members] = g
+    check = check_grouped_shared(real, sizes, groups, drawn, window)
+    moves = iter(drawn)
+    simulated = simulate(table, pool, sizes, runs, seed, window,
+                         picker=lambda rng: np.searchsorted(pool, real + np.asarray(next(moves))[label]))
+    out.update(simulated, drawn=drawn, check=check)
+    return out
+
+
+def grouped_block(dates, market, prepared, runs, seed):
+    """The stored block of the grouped design and its simulated runs (None when no run fits)."""
+    window, pool, names, table, sizes = (prepared[k] for k in ("window", "pool", "names", "table", "sizes"))
+    real = real_positions(dates, market)
+    simulated = simulate_grouped(dates, market, table, pool, sizes, runs, seed, window, prepared.get("blocked_days"))
+    groups, choices = simulated["groups"], simulated["choices"]
+    block = {"design": "each group of real windows that share days moved on, after the actions, by its own random "
+                       "offset of trading days, drawn from the offsets that keep each of its windows a candidate "
+                       "window; a draw is kept only if the moved groups share no day with one another, so the moved "
+                       "windows share days exactly as the real ones do",
+             "side": "after", "groups": len(groups), "windows_by_group": [int(len(g)) for g in groups],
+             "offsets_by_group": [int(len(c)) for c in choices],
+             "room": room(real, groups, pool, window),
+             "trading_days_after_last_window": int(len(dates) - 1 - (real.max() + window[1])),
+             "moved_days_checked_sql_and_numpy": simulated["moved_checked"], "tries": simulated["tries"]}
+    if not simulated["drawn"]:
+        closest = simulated["closest"]
+        block.update(draws=0, closest=closest and dict(closest, groups=len(groups), tries=simulated["tries"]),
+                     groups_without_offset=int(sum(not c.size for c in choices)))
+        return block, None
+    drawn = simulated["drawn"]
+    block.update({"draws": len(drawn), "combinations_drawn": len(set(map(tuple, drawn))),
+                  "shared_days_every_draw": simulated["check"]["real"],
+                  "draws_checked_sql_and_numpy": simulated["check"]["draws_checked"]})
+    compare_beyond(block, market, names, simulated)
+    return block, simulated
+
+
 def prepare(dates, industries, market_returns, market, blocked_dates, blocked_days=None):
     """What every design of one window shares: {"window", "pool" (positions of the candidate days), "names",
     "table" (industries x candidate days of abnormal returns), "sizes" (days drawn per direction)}.
@@ -653,6 +911,13 @@ def shifted_block(dates, market, prepared, runs, seed, side):
                   "shared_days_every_draw": simulated["check"]["real"],
                   "offsets_checked_sql_and_numpy": simulated["check"]["offsets_checked"],
                   "moved_days_checked_sql_and_numpy": simulated["moved_checked"]})
+    compare_beyond(block, market, names, simulated)
+    return block, simulated
+
+
+def compare_beyond(block, market, names, simulated):
+    """Add to a block of a shifted design its comparison (see compare) and, for each real average, the share of its
+    placebo averages beyond it on its own side, with their summary under "beyond"."""
     block.update(compare(market, names, simulated))
     beyond = []
     for direction, by_industry in block["directions"].items():
@@ -662,7 +927,7 @@ def shifted_block(dates, market, prepared, runs, seed, side):
             beyond.append(found["share_beyond"])
     block["beyond"] = {"averages": len(beyond), "mean_share": round(float(np.mean(beyond)), 4),
                        "under_2_5_percent": int(sum(b < 0.025 for b in beyond))}
-    return block, simulated
+    return block
 
 
 def run_design(key, dates, industries, market_returns, market, prepared, runs=RUNS, seed=SEED, separate=True):
@@ -701,6 +966,12 @@ def run_design(key, dates, industries, market_returns, market, prepared, runs=RU
         block, simulated = shifted_block(dates, market, prepared, runs, seed, SIDES[key])
         if simulated is None:
             return {"block": block, "shared": None}
+    elif key == GROUPED:
+        if separate:
+            raise ValueError("the grouped design is for windows that share days (the pre-event window)")
+        block, simulated = grouped_block(dates, market, prepared, runs, seed)
+        if simulated is None:
+            return {"block": block, "shared": None}
     else:
         raise ValueError("unknown placebo design %r; choose from %s" % (key, ", ".join(PRE_EVENT_KEYS)))
     return {"block": block, "shared": None if separate else shared_in_runs(simulated["draws"], pool, sizes, window)}
@@ -708,7 +979,8 @@ def run_design(key, dates, industries, market_returns, market, prepared, runs=RU
 
 def assemble(market, pool_days, sizes, parts, runs=RUNS, seed=SEED, separate=True):
     """The stored placebo study of one window from its designs (`parts`: key -> run_design result; the shifted
-    design, when given and the windows may share days, is stored under "shifted").
+    designs, when given and the windows may share days, are stored under their keys, "shifted", "shifted_forward" and
+    "grouped_forward").
     `pool_days`: the candidate days (YYYYMMDD) and `sizes` the days drawn per direction, as `prepare` gave them."""
     out = summarize(market, runs, sizes, seed, pool_days, parts["any"]["block"],
                     parts["matched"]["block"], parts["volatility_matched"]["block"])
@@ -722,9 +994,14 @@ def assemble(market, pool_days, sizes, parts, runs=RUNS, seed=SEED, separate=Tru
             if key in parts:
                 out[key] = parts[key]["block"]
                 out["shared_days"][key] = parts[key]["shared"]
+        if GROUPED in parts:
+            out[GROUPED] = parts[GROUPED]["block"]
+            out["shared_days"][GROUPED] = parts[GROUPED]["shared"]
         if all(key in parts for key in SIDES):
             # How many runs each side drew: a side no offset fits draws none.
             out["shifted_draws"] = {side: parts[key]["block"]["draws"] for key, side in SIDES.items()}
+            if GROUPED in parts:
+                out["shifted_draws"]["after_by_group"] = parts[GROUPED]["block"]["draws"]
     return out
 
 

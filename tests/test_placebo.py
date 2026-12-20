@@ -517,10 +517,12 @@ def test_the_shifted_design_runs_only_where_windows_may_share_days():
         placebo.run_design(placebo.SHIFTED, dates, series, market, study, prepared, runs=10)
     with pytest.raises(ValueError, match="pre-event window"):
         placebo.run_design(placebo.SHIFTED_FORWARD, dates, series, market, study, prepared, runs=10)
+    with pytest.raises(ValueError, match="pre-event window"):
+        placebo.run_design(placebo.GROUPED, dates, series, market, study, prepared, runs=10)
     assert placebo.keys_for(True) == placebo.DESIGN_KEYS
-    assert placebo.keys_for(False)[-2:] == (placebo.SHIFTED, placebo.SHIFTED_FORWARD)
+    assert placebo.keys_for(False)[-3:] == (placebo.SHIFTED, placebo.SHIFTED_FORWARD, placebo.GROUPED)
     out = placebo.run(dates, series, market, study, event_dates, runs=20)
-    assert "shifted" not in out and "shifted_forward" not in out and "shifted_draws" not in out
+    assert not {"shifted", "shifted_forward", "grouped_forward", "shifted_draws"} & set(out)
 
 
 def test_a_pre_event_run_on_bunched_synthetic_events_stores_the_shifted_design():
@@ -546,7 +548,7 @@ def test_a_pre_event_run_on_bunched_synthetic_events_stores_the_shifted_design()
     forward = out["shifted_forward"]
     assert forward["side"] == "after" and out["shifted"]["side"] == "before"
     assert forward["trading_days_after_last_window"] == 1499 - 1202
-    assert out["shifted_draws"] == {"before": 200, "after": 200}
+    assert out["shifted_draws"] == {"before": 200, "after": 200, "after_by_group": 200}
     assert 0 < forward["offset_range"][0] <= forward["offset_range"][1] <= 296
     assert out["shifted"]["offset_range"][1] < 0
     assert forward["shared_days_every_draw"] == {"raise": real} and out["shared_days"]["shifted_forward"] == {
@@ -554,6 +556,15 @@ def test_a_pre_event_run_on_bunched_synthetic_events_stores_the_shifted_design()
     assert forward["offsets_checked_sql_and_numpy"] == forward["moved_days_checked_sql_and_numpy"] == \
         forward["offsets_allowed"]
     assert forward["beyond"]["averages"] == 2 and 0 <= forward["beyond"]["mean_share"] <= 1
+    # Group by group: the six pairs are six groups (pairs 40 or more days apart share nothing), each moved on alone.
+    grouped = out["grouped_forward"]
+    assert grouped["groups"] == 6 and grouped["windows_by_group"] == [2] * 6 and grouped["draws"] == 200
+    assert grouped["shared_days_every_draw"] == {"raise": real} and out["shared_days"]["grouped_forward"] == {
+        "raise": float(real)}
+    assert grouped["draws_checked_sql_and_numpy"] == 200
+    assert grouped["moved_days_checked_sql_and_numpy"] == sum(grouped["offsets_by_group"])
+    # Each pair spans its two windows: 3 + 10, 2 + 10, 5 + 10, 2 + 10, 4 + 10 and 3 + 10 days.
+    assert grouped["room"]["days_needed"] == 79 and grouped["room"]["days_needed"] < grouped["room"]["days_free"]
 
 
 # Both sides of the shifted design: offsets back and on.
@@ -660,3 +671,165 @@ def test_forward_draws_of_bunched_events_share_the_real_days_and_stay_in_the_dat
     for k in simulated["drawn"]:
         moved = {int(i) + int(k) + d for i in real for d in range(window[0], window[1] + 1)}
         assert k > 0 and real_days.isdisjoint(moved) and max(moved) <= len(dates) - 1
+
+
+# The fifth design: each group of windows that share days moved on by its own offset.
+
+def test_every_allowed_pair_of_group_offsets_on_the_three_event_toy_by_hand():
+    """The three-event toy: real windows {8, 9}, {9, 10} and {12, 13}. The first two share day 9, so they are group
+    A (events 10 and 11); the third shares no day, so it is group B (event 14) on its own.
+    Moved on by its own k > 0, each group must land on candidate days (16 to 22 after the real windows):
+        A: 10 + kA >= 16 and 11 + kA <= 22, so kA = 6 to 11 (six offsets)
+        B: 14 + kB >= 16 and 14 + kB <= 22, so kB = 2 to 8 (seven offsets)
+    That is 42 pairs. Moved, A covers days 8 + kA to 10 + kA and B days 12 + kB to 13 + kB. They share no day when B
+    ends before A starts (13 + kB < 8 + kA, kB <= kA - 6) or A ends before B starts (10 + kA < 12 + kB,
+    kB >= kA - 1), so a pair clashes exactly when kA - 5 <= kB <= kA - 2:
+        kA = 6:  kB 2, 3, 4 clash;     allowed kB = 5, 6, 7, 8
+        kA = 7:  kB 2 to 5 clash;      allowed kB = 6, 7, 8
+        kA = 8:  kB 3 to 6 clash;      allowed kB = 2, 7, 8
+        kA = 9:  kB 4 to 7 clash;      allowed kB = 2, 3, 8
+        kA = 10: kB 5 to 8 clash;      allowed kB = 2, 3, 4
+        kA = 11: kB 6 to 8 clash;      allowed kB = 2, 3, 4, 5
+    20 allowed pairs. Under (8, 2), B lands on 16 (window {14, 15}) and A on 18 and 19 (windows {16, 17} and
+    {17, 18}): the groups swap places, share no day, and A's windows still share one day. Average
+    (0.6 - 0.5 + 0.3) / 3 = 0.4 / 3. Under (6, 5): A on 16 and 17, B on 19: (0.6 + 0.5 + 0.3) / 3 = 1.4 / 3."""
+    dates, pool, cars, market, window = three_event_toy()
+    real = placebo.real_positions(dates, market)
+    groups = placebo.window_groups(real, window)
+    assert [list(g) for g in groups] == [[0, 1], [2]]
+    choices = placebo.group_offsets(real, groups, pool)
+    assert [list(c) for c in choices] == [[6, 7, 8, 9, 10, 11], [2, 3, 4, 5, 6, 7, 8]]
+    by_hand = {6: [5, 6, 7, 8], 7: [6, 7, 8], 8: [2, 7, 8], 9: [2, 3, 8], 10: [2, 3, 4], 11: [2, 3, 4, 5]}
+    pairs = [(a, b) for a, bs in by_hand.items() for b in bs]
+    assert len(pairs) == 20
+    assert placebo.allowed_group_offsets(real, groups, pool, window) == pairs
+    assert placebo.group_spans(real, groups, (8, 2), window) == [(16, 18), (14, 15)]
+    assert list(placebo.clashing([(16, 18), (14, 15)])) == [False, False]
+    assert list(placebo.clashing(placebo.group_spans(real, groups, (8, 3), window))) == [True, True]
+    # The groups cover 3 + 2 = 5 days; candidate windows after the first real one cover days 14 to 22, 9 - 1 = 8
+    # (positions 16 to 22, 22 - 16 + 2).
+    assert placebo.room(real, groups, pool, window) == {"days_needed": 5, "days_free": 8}
+
+    # Drawn at random: only the 20 pairs come up, each about a twentieth of the time, each run's average is its pair's.
+    simulated = placebo.simulate_grouped(dates, market, cars, pool, {"raise": 3}, runs=4000, seed=3, window=window)
+    drawn = [tuple(d) for d in simulated["drawn"]]
+    assert set(drawn) == set(pairs) and all(abs(drawn.count(p) / 4000 - 1 / 20) < 0.015 for p in pairs)
+    for (a, b), mean in zip(drawn, simulated["means"]["raise"][:, 0]):
+        assert mean == pytest.approx(cars[0, np.searchsorted(pool, real + np.array([a, a, b]))].mean())
+    assert simulated["means"]["raise"][drawn.index((8, 2)), 0] == pytest.approx(0.4 / 3)
+    assert simulated["means"]["raise"][drawn.index((6, 5)), 0] == pytest.approx(1.4 / 3)
+    # 6 + 7 offsets checked for blocked days and the data's end; every draw checked for shared days.
+    assert simulated["moved_checked"] == 13 and simulated["check"] == {"real": {"raise": 1}, "draws_checked": 4000}
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_grouped_draws_keep_every_shared_day_and_no_two_moved_groups_overlap(seed):
+    """Real events bunched as tariff actions were, in a long run of days with room after them: every draw shares, in
+    each direction, exactly the real days, its moved groups share no day with one another, no moved window touches a
+    real one or leaves the data, and every group moves on."""
+    rng = np.random.default_rng(seed)
+    dates = 100 + np.arange(1400)
+    raise_days = np.sort(rng.choice(np.arange(700, 800), size=8, replace=False))
+    ease_days = np.sort(rng.choice(np.arange(720, 790), size=4, replace=False))
+    window = events.PRE_WINDOW
+    real_days = {int(i) + d for i in np.concatenate([raise_days, ease_days]) for d in range(window[0], window[1] + 1)}
+    pool = np.array([i for i in range(140, 1400) if not real_days & set(range(i + window[0], i + window[1] + 1))])
+    market = {"directions": {"raise": {"used_days": [int(dates[i]) for i in raise_days]},
+                             "ease": {"used_days": [int(dates[i]) for i in ease_days]}}}
+    sizes = {"raise": 8, "ease": 4}
+    table = rng.normal(size=(2, len(pool)))
+    simulated = placebo.simulate_grouped(dates, market, table, pool, sizes, runs=200, seed=seed, window=window)
+    real = placebo.real_positions(dates, market)
+    groups = simulated["groups"]
+    assert len(simulated["drawn"]) == 200
+    real_windows = placebo.shifted_windows(dates, real, sizes, 0, window)
+    shared = {d: events.overlap(w)["shared_days"] for d, w in real_windows.items()}
+    assert shared["raise"] > 0
+    label = np.empty(len(real), dtype=int)
+    for g, members in enumerate(groups):
+        label[members] = g
+    for offsets, picked in zip(simulated["drawn"], simulated["draws"]):
+        moved = real + np.asarray(offsets)[label]
+        assert min(offsets) > 0 and list(pool[picked]) == list(moved)
+        assert placebo.shared_in_runs([picked], pool, sizes, window) == {d: float(n) for d, n in shared.items()}
+        days = [set(range(int(moved[members].min()) + window[0], int(moved[members].max()) + window[1] + 1))
+                for members in groups]
+        for a in range(len(days)):
+            assert real_days.isdisjoint(days[a]) and max(days[a]) <= len(dates) - 1
+            for b in range(a + 1, len(days)):
+                assert days[a].isdisjoint(days[b])
+
+
+def test_sql_and_numpy_count_moved_groups_and_their_shared_days_alike():
+    """On the toy, by group: sql/moved_window_days.sql and numpy count the same moved days for every group and every
+    offset 1 to 10, and of those only A's 6 to 10 and B's 2 to 8 are clear. For a draw,
+    sql/shared_event_days.sql and numpy count 1 shared day within the groups and none between; a draw whose groups
+    clash, (8, 3), shares B's window day 16 with A's first window, so 1 more day, between the groups."""
+    dates, pool, cars, market, window = three_event_toy()
+    real = placebo.real_positions(dates, market)
+    groups = placebo.window_groups(real, window)
+    blocked, last = placebo.real_window_days(real, window), len(dates) - 1
+    directions = ["raise"] * 3
+    rows = [(g, k, "raise", int(real[i]), int(real[i]) + k + d) for g, members in enumerate(groups)
+            for k in range(1, 11) for i in members for d in (-2, -1)]
+    by_sql = placebo.moved_days_sql(rows, blocked, last, by_group=True)
+    for g, members in enumerate(groups):
+        for k in range(1, 11):
+            by_numpy = placebo.moved_group_days(real, directions, members, k, window, blocked, last)["raise"]
+            assert by_sql[(g, k, "raise")] == by_numpy
+            clear = not by_numpy["on_blocked"] and not by_numpy["past_end"] and int(real[members].max()) + k <= last
+            assert clear == (k in (range(6, 11) if g == 0 else range(2, 9)))
+    # Group A moved 2: windows {10, 11} and {11, 12}; days 10 and 12 are real window days (11 is not).
+    assert placebo.moved_group_days(real, directions, groups[0], 2, window, blocked, last) == {
+        "raise": {"event_days": 4, "on_blocked": 2, "past_end": 0}}
+    choices = placebo.group_offsets(real, groups, pool)
+    assert placebo.check_moved_groups(real, {"raise": 3}, groups, choices, window, blocked, last) == 13
+    with pytest.raises(ValueError, match="fall on a real window"):
+        placebo.check_moved_groups(real, {"raise": 3}, groups, [np.array([2]), np.array([2])], window, blocked, last)
+
+    rows = [("0", "raise", 18, 16, 0), ("0", "raise", 18, 17, 0), ("0", "raise", 19, 17, 0), ("0", "raise", 19, 18, 0),
+            ("0", "raise", 16, 14, 1), ("0", "raise", 16, 15, 1)]
+    counts = events.overlap_sql(rows, by_group=True)[("0", "raise")]
+    assert counts == events.overlap_by_group([[16, 17], [17, 18], [14, 15]], [0, 0, 1])
+    assert (counts["shared_days"], counts["shared_days_within_groups"], counts["shared_days_between_groups"],
+            counts["event_groups"]) == (1, 1, 0, 2)
+    assert placebo.check_grouped_shared(real, {"raise": 3}, groups, [(8, 2), (6, 5)], window) == {
+        "real": {"raise": 1}, "draws_checked": 2}
+    with pytest.raises(ValueError, match="1 days within and 1 between"):
+        placebo.check_grouped_shared(real, {"raise": 3}, groups, [(8, 3)], window)
+    # Without groups, the query gives the counts it always gave.
+    assert events.overlap_sql([r[:4] for r in rows]) == {("0", "raise"): events.overlap([[16, 17], [17, 18], [14, 15]])}
+
+
+def test_grouped_draws_stop_when_the_sql_query_and_numpy_disagree(monkeypatch):
+    dates, pool, cars, market, window = three_event_toy()
+    real = events.overlap_sql
+    monkeypatch.setattr(events, "overlap_sql", lambda rows, by_group=False: {
+        k: dict(v, shared_days_between_groups=v["shared_days_between_groups"] + 1)
+        for k, v in real(rows, by_group).items()})
+    with pytest.raises(ValueError, match="disagree on shared days by group"):
+        placebo.simulate_grouped(dates, market, cars, pool, {"raise": 3}, runs=10, window=window)
+
+
+def test_where_no_grouped_draw_fits_the_closest_is_stored():
+    """The toy cut at position 18: after the real windows only 16, 17 and 18 are candidates, so A may move 6 or 7 and
+    B 2, 3 or 4. Candidate windows there cover days 14 to 17, 18 - 16 + 2 = 4 days, and the groups need 3 + 2 = 5:
+    no draw can fit. Indeed every one of the 6 pairs clashes (A covers 14 to 16 or 15 to 17, B 14 to 15, 15 to 16 or
+    16 to 17), so the closest still has both groups sharing a day."""
+    dates, pool, cars, market, window = three_event_toy()
+    dates, keep = dates[:19], pool <= 18
+    pool, cars = pool[keep], cars[:, keep]
+    real = placebo.real_positions(dates, market)
+    groups = placebo.window_groups(real, window)
+    assert [list(c) for c in placebo.group_offsets(real, groups, pool)] == [[6, 7], [2, 3, 4]]
+    assert placebo.allowed_group_offsets(real, groups, pool, window) == []
+    prepared = {"window": window, "pool": pool, "names": ["X"], "table": cars, "sizes": {"raise": 3},
+                "blocked_days": None}
+    block, simulated = placebo.grouped_block(dates, market, prepared, 50, 1)
+    assert simulated is None and "directions" not in block
+    assert block["room"] == {"days_needed": 5, "days_free": 4}
+    assert (block["draws"], block["groups"], block["windows_by_group"], block["offsets_by_group"]) == (0, 2, [2, 1],
+                                                                                                         [2, 3])
+    assert block["closest"]["groups_clashing"] == 2 and block["closest"]["tries"] == placebo.GROUP_TRIES
+    assert block["closest"]["offsets"][0] in (6, 7) and block["closest"]["offsets"][1] in (2, 3, 4)
+    assert block["moved_days_checked_sql_and_numpy"] == 5 and block["groups_without_offset"] == 0

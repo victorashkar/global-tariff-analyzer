@@ -26,10 +26,12 @@ def event_values(market, direction, industry, window="signing"):
 # The matched placebo designs: column name in the rows, key in the stored placebo file.
 DESIGNS = (("matched", "matched"), ("volatility", "volatility_matched"))
 # The design of the pre-event window only: the real windows shifted together by one offset (placebo.py), moved
-# back ("shifted") and moved on ("shifted_forward"). Each is a column where its side drew runs.
+# back ("shifted") and moved on ("shifted_forward"), and each group of windows that share days moved on by its own
+# offset ("grouped_forward"). Each is a column where its design drew runs.
 SHIFTED = "shifted"
 SHIFTED_FORWARD = "shifted_forward"
-SHIFTED_KEYS = (SHIFTED, SHIFTED_FORWARD)
+GROUPED_FORWARD = "grouped_forward"
+SHIFTED_KEYS = (SHIFTED, SHIFTED_FORWARD, GROUPED_FORWARD)
 
 
 def tabulate(market, placebo=None):
@@ -41,7 +43,8 @@ def tabulate(market, placebo=None):
     "placebo" against any ordinary days, "matched" against days matched to the market move of the event days,
     "volatility" against days matched to each industry's own volatility before the event. Pre-event rows also get
     "shifted", against the real set of pre-event windows moved together by one offset back before the actions, and
-    "shifted_forward", moved on after them (where any offset of that side fits), with Holm's and Benjamini-Hochberg's
+    "shifted_forward", moved on after them (where any offset of that side fits), and "grouped_forward", each group of
+    windows that share days moved on by its own offset (where any draw fits), with Holm's and Benjamini-Hochberg's
     corrections over the pre-event rows (the set they were run on); signing rows have None there."""
     rows = []
     for window, _ in WINDOWS:

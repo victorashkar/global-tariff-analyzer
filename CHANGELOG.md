@@ -6,6 +6,16 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ### Added
 
+- The event study has a fifth placebo design for the pre-event window: the real windows are split into the groups
+  that share days (14 groups of 1 to 4 windows), and each group is moved on, after the actions, by its own random
+  offset, keeping a draw only if no two moved groups share a day. Every draw keeps the real shared days, so it is as
+  fair a comparison as moving the whole set, in far less room. It runs as one more parallel Airflow task
+  (`placebo_grouped_forward`) and step of `scripts/refresh.py placebo`, and `sql/moved_window_days.sql` and
+  `sql/shared_event_days.sql` now count by group, beside numpy. The US stocks page shows it beside the two sides of
+  the shifted design, with how many offsets each group allows, and both CSVs carry its columns. On the returns to 30
+  October 2026 no draw fits yet: the groups need 196 trading days and 147 are free, and the page says so, with the
+  closest of 10,000 tries (8 of 14 groups still sharing a day). ([#194])
+
 - Biodiesel from Indonesia (C-560-831) and fine denier polyester staple fiber from China (C-570-061) now have
   countervailing deposit rates, read from the order notices already stored. Neither notice prints the country over
   its rows (biodiesel's rows run on under a head naming Argentina; both fiber tables say "from China"), so the rows are

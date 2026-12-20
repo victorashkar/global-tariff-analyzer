@@ -62,7 +62,7 @@ def test_placebo_file_holds_a_distribution_and_no_return_series(results, placebo
             "draw", "percentiles", "directions", "passed", "matched", "volatility_matched", "separate_windows"}
     assert set(placebo_results) == keys | {"pre_event"} and placebo_results["separate_windows"]
     pre = placebo_results["pre_event"]
-    assert set(pre) == keys | {"shared_days", "shifted", "shifted_forward", "shifted_draws"} and \
+    assert set(pre) == keys | {"shared_days", "shifted", "shifted_forward", "grouped_forward", "shifted_draws"} and \
         not pre["separate_windows"]
     assert pre["window"] == results["pre_event"]["window"]
     assert pre["draw"] == {d: len(b["used_days"]) for d, b in results["pre_event"]["directions"].items()}
@@ -171,8 +171,37 @@ def test_no_forward_offset_fits_the_stored_data_and_the_closest_is_recorded(name
     assert forward == {"design": forward["design"], "side": "after", "trading_days_after_last_window": 56,
                        "offsets_allowed": 0, "draws": 0,
                        "closest": {"offset": 38, "windows_off": 19, "windows": 27, "fit_in_data": 55}}
-    assert pre["shifted_draws"] == {"before": 2000, "after": 0}
+    assert pre["shifted_draws"] == {"before": 2000, "after": 0, "after_by_group": 0}
     assert pre["shared_days"]["shifted_forward"] is None
+
+
+@pytest.mark.parametrize("name", ["placebo.json", "placebo_49.json"])
+def test_no_grouped_draw_fits_the_stored_data_either_and_the_room_says_why(name):
+    """The 27 real pre-event windows (18 raise, 9 ease) form 14 groups that share days. Moved apart, the groups cover
+    the days the real windows cover, 196, since groups share no day; after the first real window, candidate windows
+    can cover only 147 (12 + 24 + 13 + 17 + 28 days between real windows and 53 after the last one, its window
+    ending the day before 30 October 2026). So no draw fits; the closest of the 10,000 tries is stored."""
+    stored = json.loads((DATA / "markets" / name).read_text())
+    study = json.loads((DATA / "markets" / name.replace("placebo", "event_study")).read_text())
+    pre, grouped = stored["pre_event"], stored["pre_event"]["grouped_forward"]
+    windows = [days for b in study["pre_event"]["directions"].values() for days in b["windows"].values()]
+    assert len(windows) == 27
+    # Groups by hand from the stored windows: join every two that share a day, whatever their direction.
+    groups = []
+    for days in windows:
+        touching = [g for g in groups if g & set(days)]
+        merged = set(days).union(*touching)
+        groups = [g for g in groups if g not in touching] + [merged]
+    assert grouped["groups"] == len(groups) == 14 and sum(grouped["windows_by_group"]) == 27
+    assert grouped["room"] == {"days_needed": sum(len(g) for g in groups), "days_free": 147}
+    assert grouped["room"]["days_needed"] == len({d for days in windows for d in days}) == 196
+    assert grouped["offsets_by_group"] == [66, 93, 51, 51, 93, 45, 90, 51, 70, 75, 63, 40, 44, 39]
+    assert grouped["moved_days_checked_sql_and_numpy"] == sum(grouped["offsets_by_group"]) == 871
+    assert grouped["draws"] == 0 and "directions" not in grouped and grouped["groups_without_offset"] == 0
+    assert grouped["closest"] == {"offsets": grouped["closest"]["offsets"], "groups_clashing": 8, "groups": 14,
+                                  "tries": 10000}
+    assert len(grouped["closest"]["offsets"]) == 14 and min(grouped["closest"]["offsets"]) > 0
+    assert grouped["trading_days_after_last_window"] == 56 and pre["shared_days"]["grouped_forward"] is None
 
 
 def test_a_refresh_on_the_cached_returns_gives_the_stored_file(placebo_results):
