@@ -6,6 +6,18 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ### Added
 
+- The origin page applies USMCA Article 4.11.3: a non-originating material bought from a supplier can end its line
+  with the supplier's figures, such as `supplier Mexico 1500` (where the supplier made it, and what its own
+  non-originating materials were worth). For a supplier in Canada, Mexico or the United States the work done there
+  leaves VNM and only the supplier's non-originating materials stay; a supplier elsewhere changes nothing. The page
+  shows each such material's value in VNM before and after, quotes the article on the rows it changes and gives the
+  regional value content both ways; the material still takes the tariff-shift test and de minimis at its full value.
+  The origin workbook gets a supplier column per material with live formulas that move the value out of VNM, the
+  origin brief a slide of VNM before and after with the article in its notes, and the SharePoint library a *Supplier
+  costs used* column (Yes or No) to filter the checks that rest on a supplier's figures. A new worked example, a
+  boiler part with a shell machined in Mexico, goes from 35.00% (transaction value) and 18.75% (net cost) to 65.00%
+  and 56.25%, and meets its rule. ([#204])
+
 - The bound rates by line now cover Switzerland, Australia, Viet Nam and Taiwan (the WTO's Separate Customs
   Territory of Taiwan, Penghu, Kinmen and Matsu): twelve Schedules, 101,312 lines, 38 places, each with the HS
   edition its CTS page names. The map's room on US goods gives Australia 3.78 points and Viet Nam 2.48; Switzerland,

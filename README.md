@@ -135,7 +135,10 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   The 33 US lines of the table no longer in the schedule are followed to today's lines through the stored USITC
   change records (a dbt seed of 49 steps, each quoting its record), so a good on a renumbered line such as
   2202.99.10 (once 2202.90.10) takes the item's rule, and the page shows the path. A
-  material marked CA, MX or US counts as originating when accumulation (Article 4.11.2) is ticked. Exports a CSV,
+  material marked CA, MX or US counts as originating when accumulation (Article 4.11.2) is ticked, and a
+  non-originating material whose line gives its supplier's figures (`supplier Mexico 1500`) counts only the
+  supplier's own non-originating materials in VNM when the supplier produced it in Canada, Mexico or the United States
+  (Article 4.11.3; value content only, the material still takes the tariff-shift test). Exports a CSV,
   or an Excel workbook of the origin check in which each material's tariff-shift test, de minimis and regional
   value content by both methods are formulas over named inputs, with an Accumulation switch, a Concordance sheet
   that the rule applied is looked up in, named weight inputs and a formula weight test for textile goods, and a
@@ -1405,7 +1408,11 @@ A kept link that carries a share exported publishes the workbook and the brief w
 `scripts/sharepoint_library.py publish-origin "<origin page link>" --entry-date YYYY-MM-DD` puts an origin check's
 workbook and brief in the same library (*Document* "Origin workbook" or "Origin brief"), and for goods put up in a set
 fills two more columns: *Set origin* (a Choice: every good traced, some goods typed, every good typed) and *Set goods*
-(a Note, one line per good with its value, origin and how it was found, then the set's verdict). `scripts/sharepoint_library.py changed`
+(a Note, one line per good with its value, origin and how it was found, then the set's verdict); every origin check
+also gets *Supplier costs used* (a Choice, Yes or No: whether a supplier's figures moved work done in the region out
+of VNM under USMCA Article 4.11.3), so a team can filter the checks that rest on a supplier's statement. Like the
+other columns it is in `sharepoint/provisioning.xml` and was tested only against the fake transport, never on a
+tenant. `scripts/sharepoint_library.py changed`
 reads the library back page by page, works every kept version out again on today's stored data and marks it
 *Changed* when its total differs or when the stored history records a change since its schedule date that can move
 it (the same check as the shipment page's) or when the drawback rule or conditions in data/programs.json are no
@@ -1513,7 +1520,7 @@ under Results.
 | `unit_rates.py` | the parts of a rate per unit (amount per kg, item, dozen or liter and a percentage) and which Comtrade unit may measure each |
 | `../databricks.yml`, `../resources/`, `../spark/jobs/` | the Databricks asset bundle: the ten jobs as one job of ten tasks on a job cluster (never deployed) |
 | `../infra/` | Terraform: the Snowflake database, schemas, warehouse, resource monitor, stage and roles, and the Databricks job (validated, never applied) |
-| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, the SharePoint library of kept versions (`sharepoint.py`), regional value content, the USMCA tariff shift with de minimis, Party-specific items and accumulation, its Excel workbook (`origin_workbook.py`), the automotive Appendix's four tests (`automotive.py`) and the origin brief (`origin_deck.py`), which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
+| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, the SharePoint library of kept versions (`sharepoint.py`), regional value content, the USMCA tariff shift with de minimis, Party-specific items and accumulation, production in the region from a supplier's costs (`supplier_costs.py`, Article 4.11.3), its Excel workbook (`origin_workbook.py`), the automotive Appendix's four tests (`automotive.py`) and the origin brief (`origin_deck.py`), which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
 | `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff |
 | `structure.py`, `ranking.py` | what an average hides; all countries under one question |
@@ -1551,6 +1558,10 @@ The origin workbook of the electric fork-lift truck in [docs/HOW_IT_WORKS.md](do
 8427.10.40, Party-specific item 8427.10.aa) reaches the page's verdict by its formulas: does not meet, at 56.00% by
 transaction value and 48.24% by net cost, and meets with its Accumulation switch at 1 (66.00% and 60.00%)
 (`tests/test_origin_workbook.py`, through the same evaluator).
+The boiler part of 8402.90 with a shell machined by a Mexican supplier (Article 4.11.3, in
+[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)) scores 65.00% by transaction value and 56.25% by net cost (VNM 3,500,
+was 6,500 at 35.00% and 18.75%) on the page, by the workbook's formulas and on the brief's slide, and the same shell
+from a Chinese supplier changes nothing (`tests/test_supplier_costs.py`).
 The PowerPoint brief of each worked example in [docs/WORKED_EXAMPLE_SHIPMENT.md](docs/WORKED_EXAMPLE_SHIPMENT.md)
 (cases A, B, C, D, F and G) carries the same amounts to the cent in its chart and its table, and the brief of the 60
 synthetic shipments sums to the same $433,722.28 (`tests/test_deck.py`, which opens each file with python-pptx and

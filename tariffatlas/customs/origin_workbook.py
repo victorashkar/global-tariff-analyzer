@@ -9,7 +9,12 @@ blue type):
                     value and the country it originates in, if any. A material marked CA, MX or US
                     counts as originating when Accumulation is 1 (Article 4.11.2):
                         originating = IF(AND(Accumulation=1, party<>""), 1, 0)
-                    VNM = the materials not counted as originating, plus any value given no code;
+                    A material bought from a supplier carries the supplier's figures (Article 4.11.3):
+                        in region  = IF(OR(supplier="CA", supplier="MX", supplier="US"), 1, 0)
+                        moved      = IF(AND(originating=0, in region=1, ISNUMBER(supplier's VNM)),
+                                        MAX(value - supplier's VNM, 0), 0)
+                    VNM = the materials not counted as originating, plus any value given no code, less
+                    the production moved (Supplier_production_moved);
                     RVC by transaction value (TV - VNM) / TV and by net cost (NC - VNM) / NC, with
                     NC = total cost - excluded costs; de minimis limit = 10% x MAX(TV, total cost).
     Way 1, Way 2    one sheet per way the rule offers ("; or" in the annex). Per material:
@@ -279,10 +284,14 @@ def origin_workbook(store, result):
 
     header = ("Material", "Code (digits)", "Value, US dollars", "Originates in (CA, MX, US)",
               "Counted as originating", "Non-originating value", "Originating value", "Annex 4-A excludes (1 or 0)",
-              "Annex 4-A's words", "Weight, kg (textile goods)", "Elastomeric (1 or 0)")
+              "Annex 4-A's words", "Weight, kg (textile goods)", "Elastomeric (1 or 0)",
+              "Supplier produced it in (CA, MX, US or another country)", "Supplier's non-originating materials, US dollars",
+              "Supplier in the region (1 or 0)", "Moved out of VNM (Article 4.11.3)", "Non-originating value after 4.11.3")
     row = FIRST_MATERIAL_ROW - 1
     for col, text in enumerate(header, 1):
         check.cell(row, col, text).font = BOLD
+    for col in "LMNOP":
+        check.column_dimensions[col].width = 20
     first = FIRST_MATERIAL_ROW
     for index, m in enumerate(materials):
         r = first + index
@@ -299,11 +308,24 @@ def origin_workbook(store, result):
               or "not excluded").font = PLAIN
         _input(check.cell(r, 10), m.weight, KG)
         _input(check.cell(r, 11), 1 if m.elastomeric else 0)
+        # Article 4.11.3: a supplier in the region with its own figures leaves only its non-originating materials in VNM.
+        _input(check.cell(r, 12), m.supplier)
+        _input(check.cell(r, 13), m.supplier_vnm, MONEY)
+        _formula(check.cell(r, 14), '=IF(OR(L{0}="CA",L{0}="MX",L{0}="US"),1,0)'.format(r))
+        _formula(check.cell(r, 15), "=IF(AND(E{0}=0,N{0}=1,ISNUMBER(M{0})),MAX(C{0}-M{0},0),0)".format(r), MONEY)
+        _formula(check.cell(r, 16), "=F%d-O%d" % (r, r), MONEY)
     last = first + max(len(materials), 1) - 1
     row = last + 2
     totals = [
-        ("Non_originating_total", "Non-originating materials (VNM)", "=SUM(F%d:F%d)+Unlisted_non_originating" % (first, last),
-         MONEY, "materials counted as originating are left out"),
+        ("Non_originating_before_4_11_3", "Non-originating materials before Article 4.11.3",
+         "=SUM(F%d:F%d)+Unlisted_non_originating" % (first, last), MONEY,
+         "every non-originating material at its full value"),
+        ("Supplier_production_moved", "Production in the region moved out of VNM (Article 4.11.3)",
+         "=SUM(O%d:O%d)" % (first, last), MONEY,
+         "a material's value less its supplier's non-originating materials, for a supplier in CA, MX or US"),
+        ("Non_originating_total", "Non-originating materials (VNM)",
+         "=Non_originating_before_4_11_3-Supplier_production_moved", MONEY,
+         "materials counted as originating are left out; the shift test still takes each material at its full value"),
         ("Originating_total", "Originating materials (VOM)", "=Originating_other+SUM(G%d:G%d)" % (first, last), MONEY, ""),
         ("Net_cost", "Net cost (NC)", "=IF(Total_cost>0,Total_cost-Excluded_costs,0)", MONEY, "total cost less excluded costs"),
         ("De_minimis_limit", "De minimis limit, US dollars", "=De_minimis_percent*MAX(Transaction_value,Total_cost)", MONEY,
@@ -1456,6 +1478,8 @@ def _sources_sheet(sheet, store, shift, materials):
     articles = getattr(store, "usmca_articles", "")
     if articles:
         for article, number, label in (("4.11", 2, "Article 4.11.2 (Accumulation)"),
+                                       ("4.11", 3, "Article 4.11.3 (production in the region on a non-originating "
+                                                   "material)"),
                                        ("4.12", 1, "Article 4.12.1 (De Minimis)"),
                                        ("4.12", 3, "Article 4.12.3"), ("4.12", 4, "Article 4.12.4")):
             rows.append((label, usmca.article_paragraph(articles, article, number)))

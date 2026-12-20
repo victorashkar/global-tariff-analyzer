@@ -236,6 +236,24 @@ def test_the_command_publishes_a_link_and_prints_where_the_files_went(store):
         "  CHN-%s-brief.pptx  %s/CHN-%s-brief.pptx" % (version_id, LIBRARY, version_id)]
 
 
+def test_an_origin_check_resting_on_a_suppliers_figures_says_so_in_its_own_column(store):
+    """The boiler part of docs/HOW_IT_WORKS.md: the shell machined in Mexico moves $3,000 out of VNM under USMCA Article
+    4.11.3, so both files get 'Supplier costs used' Yes; the same shell from a supplier in China moves nothing (No),
+    and so does a check with no supplier's figures at all. The fake transport records the PATCH of each file."""
+    from urllib.parse import urlencode
+    from tariffatlas.web.origin_pages import SHIFT_EXAMPLE, SUPPLIER_EXAMPLE, SUPPLIER_OUTSIDE_EXAMPLE
+    for example, used in ((SUPPLIER_EXAMPLE, "Yes"), (SUPPLIER_OUTSIDE_EXAMPLE, "No"), (SHIFT_EXAMPLE, "No")):
+        graph = FakeGraph()
+        version = sharepoint.OriginVersion(urlencode(example), datetime.date(2026, 12, 19))
+        published = library(graph).publish_origin(store, version, datetime.date(2026, 12, 20))
+        assert [name for name, _ in published] == ["USMCA-origin-%s-workbook.xlsx" % version.id,
+                                                   "USMCA-origin-%s-brief.pptx" % version.id]
+        written = [r.json() for r in graph.sent("PATCH")]
+        assert [w["SupplierCosts"] for w in written] == [used, used]
+        assert [w["Document"] for w in written] == ["Origin workbook", "Origin brief"]
+        assert written[0]["SupplierCosts"] in sharepoint.CHOICES["SupplierCosts"]
+
+
 # Reading the library back -----------------------------------------------------------------------------------------
 
 HEADINGS = """htsno,valid_from,valid_to,rate_text,rate_kind,points,countries,status,status_basis,program_id,program_name,documents,description
@@ -288,7 +306,7 @@ def test_a_version_kept_before_a_stored_heading_change_is_flagged_changed(made_s
     assert [r.url for r in lists] == [
         GRAPH + "/drives/drive-1/list/items?$expand=fields($select=EntryDate,Origin,HTSCode,TotalDuty,ScheduleDate,"
         "KeptVersionId,KeptLink,Document,ChangedSinceKept,ChangeNote,DepositCompany,DrawbackRule,DepositRate,"
-        "SetOrigin,SetGoods,FileLeafRef)&$top=200",
+        "SetOrigin,SetGoods,SupplierCosts,FileLeafRef)&$top=200",
         GRAPH + "/drives/drive-1/list/items?$skiptoken=2"]
     assert [(r.url.split("/items/")[1].split("/")[0], r.json()) for r in graph.sent("PATCH")] == [
         ("item-1", {"ChangedSinceKept": "Changed", "ChangeNote": "Recorded since 2026-01-05: 9903.05.30 new status."}),
@@ -425,13 +443,14 @@ def test_a_version_worked_out_on_the_all_others_rate_is_flagged_where_the_compan
 # The library's template and column formatting ---------------------------------------------------------------------
 
 PNP = "{http://schemas.dev.office.com/PnP/2022/09/ProvisioningSchema}"
-ORIGIN_ONLY = {"SetOrigin", "SetGoods"}
+ORIGIN_ONLY = {"SetOrigin", "SetGoods", "SupplierCosts"}
 TEMPLATE = ROOT / "sharepoint" / "provisioning.xml"
 FORMAT = ROOT / "sharepoint" / "changed-since-kept.column-format.json"
 
 
 def test_the_provisioning_template_has_exactly_the_columns_the_code_writes(store):
-    """Fifteen columns, the last two written only for an origin check of a set: the exporter and producer chosen (a Text column of at most 255 characters, so that a view
+    """Sixteen columns, the last three written only for an origin check (the set's two, and whether a supplier's figures
+    were used under USMCA Article 4.11.3): the exporter and producer chosen (a Text column of at most 255 characters, so that a view
     can filter on it), the drawback rule and conditions and the deposit rates used (Note columns), each in both
     views."""
     template = ET.parse(TEMPLATE).getroot()
@@ -451,7 +470,7 @@ def test_the_provisioning_template_has_exactly_the_columns_the_code_writes(store
         assert {r.get("Name") for r in view.find("ViewFields")} - {"DocIcon", "LinkFilename"} <= names
         assert {"DepositCompany", "DrawbackRule", "DepositRate"} <= {r.get("Name") for r in view.find("ViewFields")}
     company = [f for f in fields if f.get("Name") == "DepositCompany"][0]
-    assert (len(fields), company.get("MaxLength")) == (15, str(sharepoint.TEXT_LIMIT))
+    assert (len(fields), company.get("MaxLength")) == (16, str(sharepoint.TEXT_LIMIT))
     rule = [f for f in fields if f.get("Name") == "DrawbackRule"][0]
     assert rule.get("UnlimitedLengthInDocumentLibrary") == "TRUE" and "DrawbackRule" in written
 

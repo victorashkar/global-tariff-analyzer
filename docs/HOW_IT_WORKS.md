@@ -1055,8 +1055,8 @@ the production of a good in the territory of another Party". A mast made in Ohio
 counts as originating in a Mexican fork-lift truck, exactly as a Mexican-made mast would. In practice the producer
 can rely on it only with the supplier's certification of origin, so the page makes it a choice: mark a material with
 CA, MX or US as the last field of its line and tick "Accumulation". The material then takes no tariff-shift test,
-and its value moves from non-originating (VNM) to originating (VOM). Article 4.11.3 goes further (work done in the
-region on non-originating materials can count), which needs the supplier's own cost records and is not applied.
+and its value moves from non-originating (VNM) to originating (VOM). Article 4.11.3 goes further: work done in the
+region on a material that is still non-originating can count too (see "Production in the region" below).
 
 **Worked by hand: an electric fork-lift truck made in Mexico.** The figures are invented; the page opens this case
 from the link "one under a Party-specific tariff item". The truck is US line 8427.10.40, sold for $30,000 (the
@@ -1086,6 +1086,54 @@ Without accumulation the truck does not originate; with it, it does, by either w
 truck of the other US line, 8427.10.80, keeps the rule of subheading 8427.10, which excepts only 8431.20. There the
 motor passes, the mast alone fails at $3,000, exactly 10%, which de minimis forgives, and the truck originates even
 without accumulation. `tests/test_usmca_section_c.py` runs these cases through the page, `tests/test_origin_workbook.py` through the workbook below.
+
+**Production in the region on non-originating materials (Article 4.11.3).** Accumulation as above helps only when a
+material is itself originating. Many are not: a Mexican machine shop buys steel from China, machines it into a part,
+and the part still sits in the same tariff heading as the steel it was cut from, or fails its own rule some other
+way. Without more, the producer who buys that part must count its whole price as non-originating, although most of
+what it paid was for work done in Mexico. Article 4.11.3 says that work counts: "production undertaken on a
+non-originating material in the territory of one or more of the Parties may contribute toward the originating status
+of a good, regardless of whether that production was sufficient to confer originating status to the material
+itself." To use it the producer needs figures only the supplier has: what the supplier's own non-originating
+materials in the part were worth, and that the supplier made it in Canada, Mexico or the United States. Then only
+the supplier's non-originating materials stay in VNM, and the rest of the part's price leaves it.
+
+On the page, end the material's line with `supplier Mexico 1500`: the country where the supplier made it and the US
+dollars of non-originating materials the supplier used. A supplier anywhere else changes nothing, because the article
+counts only production inside the three countries. Only VNM moves, so only the regional value content moves; the
+part is still a non-originating material, so it still takes the change of tariff classification and still counts at
+its full price in de minimis (the cautious reading: the page does not check whether the supplier's own materials
+would have made the change). The figures are the supplier's, as typed; a broker keeps the supplier's statement of
+them with the claim.
+
+**Worked by hand: a boiler part with a shell machined in Mexico.** Invented figures; the page opens this case from the
+link "in Mexico, whose work counts under Article 4.11.3". A boiler part of 8402.90 made in Mexico sells for $10,000
+(transaction value); the producer's total cost is $9,000, of which $1,000 is excluded (promotion, royalties,
+shipping), so the net cost is $8,000. Two non-originating materials:
+
+| Material | Code | US dollars | Supplier's figures |
+|---|---|---|---|
+| steel frame from China | 7308.90 | 2,000 | none |
+| machined boiler shell | 8402.90 | 4,500 | made in Mexico; its imported steel was worth $1,500 |
+
+The rule of 8402.90 has two ways: a change from any other heading, or no change at all with regional value content
+of 60% by transaction value or 50% by net cost. The shell stays in heading 84.02, so it fails way 1, and at $4,500 it
+is far over the $1,000 de minimis forgives (10% of the higher of $10,000 and $9,000). Everything rests on way 2.
+
+| | VNM | Transaction value | Net cost | Way 2 |
+|---|---|---|---|---|
+| Without the supplier's figures | 2,000 + 4,500 = 6,500 | (10,000 - 6,500) / 10,000 = 35.00% | (8,000 - 6,500) / 8,000 = 18.75% | not met |
+| With them (Article 4.11.3) | 2,000 + 1,500 = 3,500 | (10,000 - 3,500) / 10,000 = 65.00% | (8,000 - 3,500) / 8,000 = 56.25% | met |
+| Shell machined in China instead | 2,000 + 4,500 = 6,500 | 35.00% | 18.75% | not met |
+
+The $3,000 the shell cost above its imported steel was work done in Mexico, and the article lets it count. Without
+it, a good that qualifies would be reported as failing. The page shows each such material's value in VNM before and
+after, quotes the article on the rows it changes and gives the content both ways; the origin workbook does the same
+by formulas (below); the PowerPoint brief has a slide with VNM before and after, the content by both methods and the
+article in its notes. `tests/test_supplier_costs.py` works the three rows on the page, in the workbook and on the
+slide, and `tests/test_sharepoint.py` checks that the published check is marked *Supplier costs used*: Yes (No for
+the Chinese shell). If the shell's line also ended in MX and accumulation were ticked, the shell would be originating
+under Article 4.11.2 and leave VNM whole; its supplier's figures are then not counted a second time.
 
 **De minimis by weight: clothes and textiles.** For most goods the 10% slip is counted in dollars. For a textile or
 apparel good (chapters 50 to 63, and heading 96.19) Article 4.12.4 sends the reader to Chapter 6, where it is counted
@@ -1135,12 +1183,19 @@ flag (1 or 0). Each way sheet adds up the weight and the elastomeric weight that
 switches to the weight test when `Textile_good` is 1: `ROUND(weight that fails, 9) <= ROUND(10% x Component_weight,
 9)` and the same for 7%. The Sources sheet then quotes Article 6.1.2 and 6.1.3. Type 0.024 for the nylon's weight in
 the shirt's workbook and the verdict turns from "meets" to "does not meet". Set Accumulation to 0 in the fork-lift
-workbook and the verdict turns from "meets" to "does not meet", with 56.00% and 48.24%, the figures above. What no
+workbook and the verdict turns from "meets" to "does not meet", with 56.00% and 48.24%, the figures above. Each
+material row also carries its supplier's country and non-originating materials (Article 4.11.3) as inputs, a formula
+for "supplier in the region" (`IF(OR(L16="CA",L16="MX",L16="US"),1,0)`) and one for the value moved out of VNM
+(`IF(AND(E16=0,N16=1,ISNUMBER(M16)),MAX(C16-M16,0),0)`, nothing when the material is already counted as originating);
+VNM is `Non_originating_before_4_11_3 - Supplier_production_moved`. In the boiler part's workbook VNM is 6,500 - 3,000
+= 3,500 and the content 65.00% and 56.25%; type CN for the supplier and they go back to 35.00% and 18.75%, and the
+verdict to "does not meet". What no
 formula can decide is an input the app filled in and labelled: whether Annex 4-A excludes a material, whether a
 condition in words holds, and a way the program could not read.
 
-**What the page does not do.** It trusts the code and the origin you give for each material. It does not apply
-accumulation (materials from Canada, Mexico or the US count as originating, so list only materials from outside),
+**What the page does not do.** It trusts the code and the origin you give for each material, and a supplier's figures
+as typed. It does not trace a supplier's own materials through the rule of the good (Article 4.11.3 is applied to
+value content only), nor apply
 the automotive Appendix for vehicle parts (the page says when a rule's footnote sends a part there; a whole passenger
 vehicle or light truck is tested below), the chapter notes of
 chapters 61 to 63 (for example Chapter 61's rules on sewing thread and pocket bags), conditions in words such as "at

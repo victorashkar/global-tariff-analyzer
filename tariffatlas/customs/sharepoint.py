@@ -13,7 +13,10 @@ An origin check (the origin page's inputs, `OriginVersion`) can be kept in the s
 uploads its origin workbook and brief with the Document column 'Origin workbook' or 'Origin brief', and for goods put up
 in a set (KORUS Article 4.2.8, CAFTA-DR Article 3.25.9) the 'Set origin' column says whether every good's origin was
 traced through its own rule, some were typed or all were typed, and 'Set goods' gives each good's origin and how it
-was found, so a team can filter the sets whose origin rests on a typed origin. The review leaves origin files alone.
+was found, so a team can filter the sets whose origin rests on a typed origin. The 'Supplier costs used' column is Yes
+when the check took a supplier's own figures to count production in the region toward value content (USMCA Article
+4.11.3, customs/supplier_costs.py), so a team can filter the checks that rest on a supplier's statement; No otherwise.
+The review leaves origin files alone.
 
 Nothing here runs unless the four settings below are all set in the environment: the app signs in as an Entra ID
 app registration with a certificate (client credentials), never as a person, and no secret is ever written to a
@@ -48,6 +51,7 @@ CHUNK = 10 * 320 * 1024
 CHANGED, NOT_CHANGED = "Changed", "Not changed"
 DOCUMENTS = {"xlsx": "Excel workbook", "pptx": "PowerPoint brief"}
 ORIGIN_DOCUMENTS = {"xlsx": "Origin workbook", "pptx": "Origin brief"}
+SUPPLIER_COSTS = ("Yes", "No")
 SET_BASES = {"every good traced": "Every good traced", "some goods typed": "Some goods typed",
              "every good typed": "Every good typed"}
 # (internal name, title, SharePoint field type): the library's columns, the same as sharepoint/provisioning.xml.
@@ -67,10 +71,12 @@ COLUMNS = (
     ("DepositRate", "Deposit rate", "Note"),
     ("SetOrigin", "Set origin", "Choice"),
     ("SetGoods", "Set goods", "Note"),
+    ("SupplierCosts", "Supplier costs used", "Choice"),
 )
 TEXT_LIMIT = 255            # a SharePoint Text column holds at most 255 characters
 CHOICES = {"Document": tuple(DOCUMENTS.values()) + tuple(ORIGIN_DOCUMENTS.values()),
-           "ChangedSinceKept": (NOT_CHANGED, CHANGED), "SetOrigin": tuple(SET_BASES.values())}
+           "ChangedSinceKept": (NOT_CHANGED, CHANGED), "SetOrigin": tuple(SET_BASES.values()),
+           "SupplierCosts": SUPPLIER_COSTS}
 
 
 class SettingsError(ValueError):
@@ -263,7 +269,13 @@ def origin_column_values(version, result, entry_date, document):
               "KeptVersionId": version.id, "KeptLink": version.query, "Document": document,
               "ChangedSinceKept": NOT_CHANGED, "ChangeNote": ""}
     values.update(set_columns(result.get("set")))
+    values["SupplierCosts"] = supplier_costs_used(result)
     return values
+
+
+def supplier_costs_used(result):
+    """'Yes' when a supplier's figures moved production in the region out of VNM (USMCA Article 4.11.3), else 'No'."""
+    return "Yes" if any(w.moved for w in result.get("supplier_work") or ()) else "No"
 
 
 def origin_file_names(version, result):
