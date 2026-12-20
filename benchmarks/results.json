@@ -3,14 +3,14 @@
   "questions": 50,
   "answerable": 39,
   "answered_from_expected_source": 37,
-  "expected_source_first": 35,
+  "expected_source_first": 36,
   "refused_wrongly": 2,
   "unanswerable": 11,
   "refused_rightly": 9,
   "lines_without_citation": 0,
-  "median_ms": 0.3113335000000106,
-  "p95_ms": 1.1882910000000635,
-  "passages": 3504,
+  "median_ms": 0.32979199999960684,
+  "p95_ms": 1.5145829999996252,
+  "passages": 4486,
   "misses": [
    {
     "q": "What did the President decide about polysilicon?",
@@ -50,6 +50,17 @@
     ]
    }
   ]
+ },
+ "chat_two_countries": {
+  "questions": 14,
+  "two_country": 12,
+  "both_sides_right": 12,
+  "sides": 24,
+  "sides_right": 24,
+  "refused_wrongly": 0,
+  "three_countries": 2,
+  "refused_rightly": 2,
+  "misses": []
  },
  "event_study": {
   "trials": 200,
@@ -99,15 +110,15 @@
  "speed": {
   "scenarios": 217,
   "draws_per_side": 4000,
-  "ms_per_scenario": 2.9407415483870962,
-  "load_data_ms": 1568.5078339999995,
-  "build_search_index_ms": 199.38074999999955,
-  "ms_per_map_measure": 2.440888999999983
+  "ms_per_scenario": 3.4311102119815695,
+  "load_data_ms": 6015.059958,
+  "build_search_index_ms": 299.41112500000065,
+  "ms_per_map_measure": 2.2255572500000653
  },
  "machine": {
   "python": "3.9.6",
   "system": "Darwin",
   "processor": "arm64",
-  "date": "2026-12-10"
+  "date": "2026-12-20"
  }
 }
