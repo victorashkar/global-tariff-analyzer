@@ -5,6 +5,7 @@
                     -> placebo_volatility_matched -->
                     -> placebo_shifted            -->
                     -> placebo_shifted_forward    -->
+                    -> placebo_grouped_forward    -->
 
 `fetch` downloads the Kenneth French files (the factors and the 12- and 49-industry daily returns) into the
 answer cache, MARKETS_CACHE_DIR (.cache/french; a named volume in docker compose), which is the only place the raw
@@ -14,16 +15,19 @@ the same files at the same time. `events` computes both event studies from the c
 data/markets/event_study.json and event_study_49.json; it stops if the SQL query and numpy count shared days
 differently.
 
-The four placebo designs (any ordinary day, matched to the market move, matched to each industry's own
-volatility, and the real set of pre-event windows shifted together by one random offset) do not depend on one
-another, and the fourth runs as two tasks, one per side: `placebo_shifted` moves the set back, to the years before
-the actions, and `placebo_shifted_forward` moves it on, to the months after them, wherever the whole moved set
-still fits in the data. Each task starts its own random generator from the same seed, so they run in parallel and
-give the figures they give in one loop. Each writes its part (both windows, both sets; the shifted sides the
-pre-event window only, after the shared days and the moved days of every offset of their side are counted alike by
-SQL and numpy) into the cache. A side no offset fits writes a part with no runs that names the closest offset. `check` counts the shared days of every stored window of both sets again with
+The five placebo designs (any ordinary day, matched to the market move, matched to each industry's own
+volatility, the real set of pre-event windows shifted together by one random offset, and each group of pre-event
+windows that share days moved on by its own offset) do not depend on one another, and the fourth runs as two
+tasks, one per side: `placebo_shifted` moves the set back, to the years before the actions, and
+`placebo_shifted_forward` moves it on, to the months after them, wherever the whole moved set still fits in the
+data. `placebo_grouped_forward` moves the groups on apart, keeping a draw only if no two moved groups share a day,
+so it needs far less room than the whole set. Each task starts its own random generator from the same seed, so
+they run in parallel and give the figures they give in one loop. Each writes its part (both windows, both sets; the
+shifted and grouped designs the pre-event window only, after the shared days and the moved days are counted alike
+by SQL and numpy, by offset or by group) into the cache. A side or design no draw fits writes a part with no runs
+that names the closest offset or draw. `check` counts the shared days of every stored window of both sets again with
 tariffatlas/sql/shared_event_days.sql and with numpy, fails unless they agree exactly, and only then writes
-data/markets/placebo.json and placebo_49.json from the five parts and records both steps in data/manifest.json.
+data/markets/placebo.json and placebo_49.json from the six parts and records both steps in data/manifest.json.
 
 The steps are plain Python in tariffatlas/market_refresh.py; `python scripts/refresh.py events placebo` runs them
 in order without Airflow. Environment variables, read when the DAG is parsed: MARKETS_DATA_DIR points at a copy of
@@ -72,11 +76,11 @@ def check():
 
 with DAG(
     dag_id="refresh_markets",
-    description="Event study of 12 and 49 US industries around tariff actions, and its four placebo designs",
+    description="Event study of 12 and 49 US industries around tariff actions, and its five placebo designs",
     schedule=None,
     start_date=datetime.datetime(2026, 12, 1),
     catchup=False,
-    # The five placebo tasks at once; nothing else in this DAG runs beside another task.
+    # The six placebo tasks at once; nothing else in this DAG runs beside another task.
     max_active_tasks=len(market_refresh.DESIGNS),
     max_active_runs=1,
     default_args={"retries": 0},

@@ -5,12 +5,13 @@
                    each stops if the SQL query and numpy count shared days differently
     run_design     one placebo design (any day, matched to the market move, matched to each industry's own
                    volatility) for both windows of both sets, or one side of the fourth (the real set of pre-event
-                   windows shifted together by one offset, back before the actions or on after them) for the
-                   pre-event window of both sets, kept in the cache as a part
+                   windows shifted together by one offset, back before the actions or on after them), or the fifth
+                   (each group of pre-event windows that share days moved on by its own offset) for the pre-event
+                   window of both sets, kept in the cache as a part
     check          shared days of every stored window of both sets counted again by sql/shared_event_days.sql and
                    by numpy; only when they agree are placebo.json and placebo_49.json written from the parts
 
-airflow/dags/refresh_markets.py runs them as tasks (the five design tasks in parallel); `python scripts/refresh.py
+airflow/dags/refresh_markets.py runs them as tasks (the six design tasks in parallel); `python scripts/refresh.py
 events placebo` runs the same steps in order without Airflow. The steps know nothing of a scheduler: they take
 the data folder and the cache folder, and write only there.
 
@@ -27,8 +28,8 @@ from . import events, placebo
 from .sources import french, http
 
 SIZES = tuple(french.SETS)
-# The placebo designs, run apart (the Airflow DAG runs them as parallel tasks). The last two, the shifted set of
-# windows moved back and moved on, are run on the pre-event window only.
+# The placebo designs, run apart (the Airflow DAG runs them as parallel tasks). The last three, the shifted set of
+# windows moved back and moved on and the groups of windows moved on apart, are run on the pre-event window only.
 DESIGNS = placebo.PRE_EVENT_KEYS
 LICENCE = "Returns copyright E. F. Fama and K. R. French; only computed results are stored"
 
@@ -143,8 +144,8 @@ def placebo_inputs(returns, data, study):
 
 
 def compute_design(returns, data, study, key, runs=placebo.RUNS, seed=placebo.SEED):
-    """One placebo design for the windows it applies to of one set: {"signing": part, "pre": part} (the shifted designs
-    only "pre"), each part holding the design's block, the days its runs shared, the candidate days and the days
+    """One placebo design for the windows it applies to of one set: {"signing": part, "pre": part} (the shifted and
+    grouped designs only "pre"), each part holding the design's block, the days its runs shared, the candidate days and the days
     drawn per direction."""
     returns, blocked, taken, pre = placebo_inputs(returns, data, study)
     out = {}
@@ -170,7 +171,7 @@ def assemble(study, parts, runs=placebo.RUNS, seed=placebo.SEED):
 
 
 def compute_placebo(returns, data, runs=placebo.RUNS, seed=placebo.SEED):
-    """The four placebo designs on one set's returns (the fourth, both sides, on the pre-event window only), against
+    """The five placebo designs on one set's returns (the fourth, both sides, and the fifth on the pre-event window only), against
     the set's stored study."""
     study = read_json(study_file(data, len(returns[1])))
     return assemble(study, {key: compute_design(returns, data, study, key, runs, seed) for key in DESIGNS}, runs, seed)
@@ -246,7 +247,7 @@ def check_shared_days(data, sizes=SIZES):
 
 def check(data, cache, runs=placebo.RUNS, seed=placebo.SEED, today=None):
     """Check shared days in SQL and numpy over both sets' stored windows, then write each set's placebo file from
-    the five parts. Nothing is written if the counts disagree or a part is missing."""
+    the six parts. Nothing is written if the counts disagree or a part is missing."""
     counted = check_shared_days(data)
     files = {}
     for size in SIZES:

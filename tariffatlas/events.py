@@ -128,16 +128,37 @@ def overlap(windows):
             "events_sharing": int((shared > 0).any(axis=1).sum())}
 
 
-def overlap_sql(rows):
-    """Run shared_event_days.sql over a window table. `rows`: (window_name, direction, event, day) tuples.
-    Returns {(window_name, direction): the same dict as `overlap`}."""
+GROUP_COLUMNS = ("event_groups", "shared_days_within_groups", "shared_days_between_groups")
+
+
+def overlap_by_group(windows, groups):
+    """`overlap` with the counts by group that shared_event_days.sql adds: "event_groups" (distinct groups),
+    "shared_days_within_groups" and "shared_days_between_groups" (shared days of pairs in the same group and in
+    different groups). `groups`: the group of each window."""
+    shared = np.triu(shared_matrix(windows), 1) if windows else np.zeros((0, 0), dtype=int)
+    groups = np.asarray(groups)
+    same = groups[:, None] == groups[None, :] if len(groups) else np.zeros((0, 0), dtype=bool)
+    return dict(overlap(windows), event_groups=len(set(groups.tolist())),
+                shared_days_within_groups=int(shared[same].sum()),
+                shared_days_between_groups=int(shared[~same].sum()))
+
+
+def overlap_sql(rows, by_group=False):
+    """Run shared_event_days.sql over a window table. `rows`: (window_name, direction, event, day) tuples, or with
+    `by_group` (window_name, direction, event, day, group). Returns {(window_name, direction): the same dict as
+    `overlap`, or with `by_group` as `overlap_by_group`}."""
     connection = sqlite3.connect(":memory:")
     try:
-        connection.execute("CREATE TABLE event_window (window_name TEXT, direction TEXT, event INTEGER, day INTEGER)")
-        connection.executemany("INSERT INTO event_window VALUES (?, ?, ?, ?)", rows)
+        connection.execute("CREATE TABLE event_window (window_name TEXT, direction TEXT, event INTEGER, day INTEGER, "
+                           "event_group INTEGER)")
+        connection.executemany("INSERT INTO event_window VALUES (?, ?, ?, ?, ?)",
+                               (tuple(r) if by_group else tuple(r) + (0,) for r in rows))
         cursor = connection.execute(SHARED_SQL.read_text(encoding="utf-8"))
         names = [c[0] for c in cursor.description]
-        return {(r[0], r[1]): dict(zip(names[2:], r[2:])) for r in cursor.fetchall()}
+        out = {(r[0], r[1]): dict(zip(names[2:], r[2:])) for r in cursor.fetchall()}
+        if not by_group:
+            out = {key: {k: v for k, v in found.items() if k not in GROUP_COLUMNS} for key, found in out.items()}
+        return out
     finally:
         connection.close()
 
