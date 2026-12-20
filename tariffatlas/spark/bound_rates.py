@@ -277,6 +277,10 @@ def main(argv=()):
     from ..store import Store
     from .covered_shares import session
     (base, partners), store, spark = arguments(argv), Store(), session("bound_rates")
+    # Only the joins hinted with F.broadcast (places, editions, groups, the WCO tables: a few hundred rows) are
+    # broadcast. Left to Spark, the walk's repeated joins over twelve Schedules' lines were estimated small enough to
+    # broadcast and did not fit in the driver's default memory.
+    spark.conf.set("spark.sql.autoBroadcastJoinThreshold", "-1")
     try:
         print(run(spark, store, base, partners))
     finally:

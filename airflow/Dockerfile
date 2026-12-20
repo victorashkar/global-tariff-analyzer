@@ -55,4 +55,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=5 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/v2/monitor/health', timeout=8).close()"]
 # The fetch tasks run in the pools `comtrade` and `french` (one slot each), which must exist before the scheduler
 # will queue them: set up the database, create or reset the pools, then start Airflow.
-CMD ["sh", "-c", "airflow db migrate >/dev/null && airflow pools set comtrade 1 'One caller of the Comtrade preview at a time' && airflow pools set french 1 'One download of the French library at a time' && exec airflow standalone"]
+CMD ["sh", "-c", "airflow db migrate >/dev/null && airflow pools set comtrade 1 'One caller of the Comtrade preview at a time' && airflow pools set cts 1 'One caller of the WTO CTS pages at a time' && airflow pools set french 1 'One download of the French library at a time' && exec airflow standalone"]
