@@ -107,6 +107,110 @@ def test_each_way_a_bound_duty_is_printed_is_read_as_its_kind(printed, kind, rat
     assert cts.bound_duty(printed) == (kind, rate)
 
 
+# The four Schedules added in issue 197, two lines of each checked by hand against a stored page of its CTS: the
+# line as the page prints it, what the parser reads from it and the row of data/wto/bound_lines.csv.
+#
+#   Switzerland, Section II page 194 (French, duties in francs per 100 kg gross): 7108.12.00 gold in other unwrought
+#     forms, "0%"; 7108.13.00 gold in semi-manufactured forms, "320.00 Fr./100 kg brut", a duty per unit, so no rate.
+#   Australia, Section II page 211: 8407.90.02 other engines of a kind used with vehicles of 8701.20 or 8702 to 8705,
+#     "15%"; 8408.90 other engines, "Unbound".
+#   Viet Nam, Section I-A page 19: 0802.51.00 pistachios in shell, "15%"; 0802.32.00 shelled walnuts, "30%".
+#   Taiwan, Penghu, Kinmen and Matsu, Section II page 226: 5209.11.00 plain-weave cotton fabric of 85% cotton or more,
+#     unbleached, over 200 g/m2, "7.5%"; 5209.31.00 the same dyed, "10%".
+NEW_PAGES = [
+    ("cts_switzerland_part1-section2_page194.html", "CHE", "part1-section2", 9336,
+     {"71081200": ("- - sous autres formes brutes", "0%", "ad valorem", 0.0),
+      "71081300": ("- - sous autres formes mi -ouvrées", "320.00 Fr./100 kg brut", "non ad valorem", None)}),
+    ("cts_australia_part1-section2_page211.html", "AUS", "part1-section2", 7565,
+     {"84079002": (None, "15%", "ad valorem", 15.0), "840890": ("- Other engines", "Unbound", "unbound", None)}),
+    ("cts_viet-nam_part1-section1a_page19.html", "VNM", "part1-section1a", 1578,
+     {"08025100": ("- - In shell", "15%", "ad valorem", 15.0), "08023200": ("- - Shelled", "30%", "ad valorem", 30.0)}),
+    ("cts_chinese-taipei_part1-section2_page226.html", "TWN", "part1-section2", 14213,
+     {"52091100": (None, "7.5%", "ad valorem", 7.5), "52093100": (None, "10%", "ad valorem", 10.0)}),
+]
+
+
+@pytest.mark.parametrize("page, schedule, part, total, wanted", NEW_PAGES, ids=[p[1] for p in NEW_PAGES])
+def test_two_lines_of_each_new_schedule_checked_by_hand_against_its_cts_page(page, schedule, part, total, wanted):
+    text = (ROOT / "tests" / "data" / "wto" / page).read_text(encoding="utf-8")
+    assert cts.total_rows(text) == total
+    found = {r["line"]: r for r in cts.parse(text, schedule, part)}
+    stored = {r["line"]: r for r in read(WTO / "bound_lines.csv") if r["schedule"] == schedule and r["line"] in wanted}
+    for line, (description, printed, kind, rate) in wanted.items():
+        row = found[line]
+        assert (row["bound_text"], row["kind"], row["bound_rate"], row["hs6"]) == (printed, kind, rate, line[:6])
+        assert description is None or row["description"] == description
+        assert printed in text
+        kept = stored[line]
+        assert (kept["part"], kept["bound_text"], kept["kind"], kept["bound_rate"]) == \
+            (part, printed, kind, "" if rate is None else str(rate))
+
+
+def test_the_four_new_schedules_are_stored_with_their_editions_and_places():
+    """Each Schedule with the HS edition the head of its CTS page names, and the place on the map it binds."""
+    editions = {r["schedule"]: r for r in read(WTO / "bound_editions.csv")}
+    assert {s: editions[s]["hs_edition"] for s in ("CHE", "AUS", "VNM", "TWN")} == {
+        "CHE": "HS2007", "AUS": "HS2012", "VNM": "HS2017", "TWN": "HS2017"}
+    assert editions["TWN"]["url"] == "https://ttd.wto.org/en/data/cts/chinese-taipei/part1-section2"
+    assert editions["VNM"]["quote"] == "Harmonized System version HS 2017"
+    assert {(r["schedule"], r["place"]) for r in read(WTO / "bound_places.csv")} >= {
+        ("CHE", "CHE"), ("AUS", "AUS"), ("VNM", "VNM"), ("TWN", "TWN")}
+    assert "GBR" not in {r["place"] for r in read(WTO / "bound_places.csv")}
+    counts = Counter((r["schedule"], r["kind"]) for r in read(WTO / "bound_lines.csv"))
+    assert {s: sum(n for (c, _), n in counts.items() if c == s) for s in ("CHE", "AUS", "VNM", "TWN")} == {
+        "CHE": 8476, "AUS": 6119, "VNM": 8199, "TWN": 9145}
+    # Switzerland binds most of its lines in francs per 100 kg: 6,963 of 8,476 lines carry no rate to average.
+    assert (counts["CHE", "ad valorem"], counts["CHE", "non ad valorem"], counts["CHE", "unbound"]) == (1432, 6963, 81)
+    assert read(WTO / "bound_gaps.csv") == []
+    exports = Counter(r["partner"] for r in read(WTO / "us_exports_bound_hs6.csv"))
+    assert {p: exports[p] for p in ("CHE", "AUS", "VNM", "TWN")} == {"CHE": 2577, "AUS": 3749, "VNM": 2700,
+                                                                    "TWN": 3252}
+
+
+# Viet Nam's trade-weighted bound worked on paper from three of its lines, each the only line of its code, with what
+# the US sold Viet Nam under each in 2025 (all three in the Vegetable group, HS chapters 6 to 15):
+#
+#   line        goods                   bound    US exports 2025    bound x exports
+#   1201.90.00  soya beans, other        5%      $580,684,606       2,903,423,030
+#   0802.51.00  pistachios in shell     15%      $392,072,969       5,881,094,535
+#   0808.10.00  apples                  10%       $52,884,912         528,849,120
+#                                                $1,025,642,487     9,313,366,685
+#
+#   trade-weighted  9,313,366,685 / 1,025,642,487 = 9.0805%      simple  (5 + 15 + 10) / 3 = 10%
+#
+# Soya beans weigh most, so the weighted bound is below the simple one.
+VNM_THREE = {"12019000": ("120190", 5.0, 580684606), "08025100": ("080251", 15.0, 392072969),
+             "08081000": ("080810", 10.0, 52884912)}
+
+
+def test_three_lines_of_viet_nam_worked_on_paper_from_the_stored_lines_and_exports():
+    lines = {r["line"]: r for r in read(WTO / "bound_lines.csv") if r["schedule"] == "VNM"}
+    exports = {r["hs6"]: int(r["value_usd"]) for r in read(WTO / "us_exports_bound_hs6.csv") if r["partner"] == "VNM"}
+    for line, (hs6, rate, usd) in VNM_THREE.items():
+        assert (lines[line]["hs6"], lines[line]["kind"], float(lines[line]["bound_rate"])) == (hs6, "ad valorem", rate)
+        assert exports[hs6] == usd and sum(r["hs6"] == hs6 for r in lines.values()) == 1
+    total = 580684606 + 392072969 + 52884912
+    weighted = (580684606 * 5 + 392072969 * 15 + 52884912 * 10) / total
+    assert total == 1025642487 and 580684606 * 5 + 392072969 * 15 + 52884912 * 10 == 9313366685
+    assert round(weighted, 4) == 9.0805
+
+
+def test_the_spark_job_gives_viet_nams_three_lines_as_worked_on_paper(spark, store):
+    """The Spark job on the three stored lines and their stored exports alone (Viet Nam's Schedule is HS2017, but
+    all three codes are the same in HS2022, so all is matched directly)."""
+    from tariffatlas.spark import bound_rates as job
+    lines, places, exports, groups, editions, chained = job.inputs(spark, store, DATA, ["VNM"])
+    three = lines.where(lines.line.isin(list(VNM_THREE)))
+    bought = exports.where(exports.hs6.isin([hs6 for hs6, _, _ in VNM_THREE.values()]))
+    rows = {r.product_group: r for r in job.bound_groups(three, places, bought, groups, editions, chained).collect()}
+    assert set(rows) == {"Vegetable", "All Products"}
+    for row in rows.values():
+        assert (row.lines, row.ad_valorem_lines, row.bound_simple) == (3, 3, pytest.approx(10.0))
+        assert row.bound_weighted == pytest.approx(9313366685 / 1025642487, abs=1e-9)
+        assert (row.exports_usd, row.direct_usd, row.correlated_usd, row.unmatched_usd) == \
+            (1025642487.0, 1025642487.0, 0.0, 0.0)
+
+
 # The group of four lines, by hand and through the Spark job and the dbt mart.
 
 def test_a_group_of_four_lines_one_unbound_worked_by_hand():
@@ -368,7 +472,8 @@ def test_the_mart_holds_the_spark_job_and_its_rules_on_the_stored_data():
     history = read(DATA / "history" / "bound_rates_by_group.csv")
     newest = {(r["place"], r["product_group"]): r for r in history if r["as_of"] == max(h["as_of"] for h in history)}
     spark_rows = {(r["place"], r["product_group"]): r for r in read(WTO / "bound_groups.csv")}
-    assert set(newest) == set(spark_rows) and len(newest) == 578
+    assert set(newest) == set(spark_rows) and len(newest) == 646
+    assert {p for p, _ in newest} >= {"CHE", "AUS", "VNM", "TWN"}
     for key, row in newest.items():
         other = spark_rows[key]
         assert [row[f] for f in ("lines", "unbound_lines")] == [other[f] for f in ("lines", "unbound_lines")]
@@ -406,8 +511,35 @@ def test_the_country_page_shows_every_group_worked_from_the_lines(browser, store
     whole = store.bound_by_line("JPN")[0]
     assert whole["overhang_weighted"] is None and "2.21 points below the applied one" in whole["why_weighted"]
     assert "No trade-weighted overhang over all products: the bound average is 2.21 points below" in japan
-    # A place whose Schedule has not been read says so, and names the Schedules read.
-    assert "Schedule has not been read line by line" in browser.text("/country/GBR")
+    # A place whose Schedule has not been read says so, and names the Schedules read; the UK's page says why.
+    britain = browser.text("/country/GBR")
+    assert "Schedule has not been read line by line" in britain
+    assert "own WTO Schedule has no rows in the Consolidated Tariff Schedules yet" in britain
+    assert "Viet Nam and the Separate Customs Territory of Taiwan, Penghu, Kinmen and Matsu" in britain
+
+
+@pytest.mark.parametrize("iso3, lines, schedule", [
+    ("CHE", 8476, "Switzerland"), ("AUS", 6119, "Australia"), ("VNM", 8199, "Viet Nam"),
+    ("TWN", 9145, "the Separate Customs Territory of Taiwan, Penghu, Kinmen and Matsu")])
+def test_the_four_new_places_have_their_table_instead_of_not_read(browser, store, iso3, lines, schedule):
+    html = browser.text("/country/%s" % iso3)
+    assert "By product group, from the bound rate of every tariff line" in html
+    assert "Schedule has not been read line by line" not in html
+    assert ("WTO Schedule: %d tariff lines" % lines) in html and schedule in html
+    assert len(store.bound_by_line(iso3)) == 17
+
+
+def test_the_map_gives_the_four_new_places_a_figure_or_the_reason_for_none(client):
+    """Australia and Viet Nam get the trade-weighted overhang. Switzerland binds most of what it buys from the US per
+    unit (36% of the dollars, semi-manufactured gold at 320 francs per 100 kg among them), so it gets the reason
+    instead; Taiwan has no MFN average in WITS, so there is nothing to take the bound from."""
+    data = {c["iso3"]: c for c in client.get("/api/map?metric=overhang_us").get_json()["countries"].values()}
+    assert data["AUS"]["value"] == 3.78 and data["AUS"]["period"] == "WTO Schedule of Australia, US exports 2025"
+    assert data["VNM"]["value"] == 2.48 and "bound 5.53% trade-weighted, MFN 3.05% on US goods" in data["VNM"]["note"]
+    assert data["CHE"]["value"] is None and data["CHE"]["why"].startswith("36% of the dollars are on lines bound per unit")
+    assert data["TWN"]["value"] is None and data["TWN"]["why"] == "WITS has no MFN average of the group"
+    assert "not been read" not in " ".join(data[p].get("why") or "" for p in ("CHE", "AUS", "VNM", "TWN"))
+    assert "No results found" in data["GBR"]["why"]
 
 
 def test_the_map_measure_is_the_trade_weighted_overhang_with_a_reason_where_there_is_none(client, store):
