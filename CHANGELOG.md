@@ -14,7 +14,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   `sql/shared_event_days.sql` now count by group, beside numpy. The US stocks page shows it beside the two sides of
   the shifted design, with how many offsets each group allows, and both CSVs carry its columns. On the returns to 30
   October 2026 no draw fits yet: the groups need 196 trading days and 147 are free, and the page says so, with the
-  closest of 10,000 tries (8 of 14 groups still sharing a day).
+  closest of 10,000 tries (8 of 14 groups still sharing a day). ([#194])
 
 - Biodiesel from Indonesia (C-560-831) and fine denier polyester staple fiber from China (C-570-061) now have
   countervailing deposit rates, read from the order notices already stored. Neither notice prints the country over
