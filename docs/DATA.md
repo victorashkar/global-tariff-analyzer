@@ -200,6 +200,13 @@ and stores that excerpt (309 KB). At start `tariffatlas/sources/usmca.py` reads 
   and holds three rows of Table A.1 to words typed by hand from the PDF; the dbt model
   `stg_automotive_requirements` sets the thresholds out one row per vehicle and its test holds the three parts of
   labor value content adding up to the whole. The store loads both seeds into SQLite (`tariffatlas/sql/automotive.sql`).
+- The chapter notes of Annex 4-B for chapters 61 to 63 are cut from the same stored `data/usmca/chapter4_annexes.txt`
+  into the dbt seed `warehouse/seeds/usmca_chapter_notes.csv` (14 rows: the notes of chapters 61, 62 and 63, Chapter
+  62 Note 5 one row per paragraph, and the notes printed under 6205.20-6205.30 and 6207.11), each note's words on one
+  line as stored, the PDF's broken words ("s ewing", "w holly") kept. The dates each note takes effect are entry into
+  force, July 1, 2020 (stated in the stored Proclamation 10053), plus its own months. `tests/test_chapter_notes.py`
+  finds every quote in the stored text; the dbt test `usmca_chapter_notes_name_their_chapter_and_source` holds each
+  row to its chapter, the PDF and its date. The stored text prints no visible-lining rule.
 - Annex 4-A (materials de minimis cannot save) is typed in by hand as code ranges in
   `tariffatlas/sql/usmca_de_minimis.sql`; a test checks that each quote is in the stored excerpt word for word.
 

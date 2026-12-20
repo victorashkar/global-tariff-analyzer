@@ -434,3 +434,46 @@ seeds:
               arguments:
                 values: ['agreement', 'supersedes', 'agreed', 'proclaimed', 'proclaimed_date', 'rule_text',
                          'effective_when', 'effective_date', 'schedule_today']
+  - name: usmca_chapter_notes
+    description: >
+      The chapter notes of USMCA Annex 4-B, Section B, for chapters 61 to 63, one row per note (Chapter 62 Note 5 one
+      row per paragraph: blue denim and all other apparel), each quoting its words from the stored Chapter 4 text
+      (data/usmca/chapter4_annexes.txt, from USTR's PDF at source_url): the component rule (kind component), the
+      sewing-thread rule of heading 52.04, 54.01 or 55.08 or yarn of 54.02 used as sewing thread (sewing_thread), the
+      pocket-bag rule (pocket_bag), the fabrics of 5806.20 or 60.02, and of 59.03 in chapter 63, that must be formed
+      in the region (fabric), and the outer-shell fabrics of Chapter 62 Note 1 and the notes of 6205.20-6205.30 and
+      6207.11 that lift Notes 3 through 5 (listed_fabrics). codes are the materials a note names, applies_to the goods a
+      note printed under a subheading is for, not_for the goods it does not reach and not_for_unless those it
+      reaches only when unless_words hold; effective_from is entry into force (July 1, 2020, as Proclamation 10053
+      states) plus months_after. Annex 4-B sets no visible-lining rule for USMCA, so none is stored.
+      tariff_book.py loads the file into SQLite and tariffatlas/sql/chapter_notes_for_code.sql reads a code's notes
+      for the origin page, its workbook and its brief; the test usmca_chapter_notes_name_their_chapter_and_source
+      holds every row to its chapter, passage and source, and tests/test_chapter_notes.py finds every quote in the
+      stored text.
+    config:
+      column_types: {key: varchar, chapter: varchar, note: varchar, position: integer, kind: varchar,
+                     applies_to: varchar, asks_for: varchar, codes: varchar, needs: varchar, months_after: integer,
+                     effective_from: date, denim: varchar, not_for: varchar, not_for_unless: varchar,
+                     unless_words: varchar, passage: varchar, source_url: varchar, quote: varchar}
+    data_tests:
+      - unique_together: {arguments: {columns: [chapter, note]}}
+    columns:
+      - name: key
+        data_tests: [unique, not_null]
+      - name: chapter
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['61', '62', '63']
+      - name: kind
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['component', 'fabric', 'sewing_thread', 'pocket_bag', 'listed_fabrics']
+      - name: needs
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['formed', 'formed_and_yarn', 'base_fabric', 'none']
+      - name: quote
+        data_tests: [not_null]

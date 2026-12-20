@@ -23,8 +23,9 @@ its tests and its part of HOW_IT_WORKS.md.
 - Drawback conditions the stored text does not hold: the annexes (13)(a) of 2026-06960 points to (page images), and polysilicon's paragraph (8) of 2026-16400, whose headings are not in
   the stored schedule yet.
 - USMCA rules of origin, what is left: the 178 ways to qualify kept as text, whether a supplier's own non-originating
-  materials make the good's change of classification (Article 4.11.3 is applied to value content only), the chapter notes of chapters 61 to 63 (sewing
-  thread, pocket bags, fabrics that must be formed in the region), Canada's and Mexico's lines for the three items
+  materials make the good's change of classification (Article 4.11.3 is applied to value content only), the thread's
+  and the pocket bag yarn's own fiber behind the chapter notes of chapters 61 to 63 (where each was formed is taken
+  as typed), Canada's and Mexico's lines for the three items
   Section C leaves out (only the US text prints lines for them), and of the automotive Appendix the change of heading
   of its Article 2, the parts of Tables B to G, heavy trucks and the averaging periods.
 - KORUS and CAFTA-DR rules of origin, what is left: the 112 and 129 ways kept as text and the 8 of KORUS Annex 4-A
@@ -55,6 +56,16 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+USMCA chapter notes of chapters 61 to 63 (20 December 2026): the dbt seed `usmca_chapter_notes` holds the 14 notes of
+Annex 4-B for chapters 61 to 63, each quoting the stored annex with its chapter, source and the date it took effect
+(entry into force, July 1, 2020, plus 12, 18 or 30 months), and one SQL query reads a code's notes for the page, the
+workbook and the brief. The page asks for the sewing thread, the pocket bag fabric and its yarn, the narrow fabrics
+of 5806.20 and 60.02 and the fabrics a coated fabric of 59.03 is made from, with where each was formed, and fails the
+good with the note quoted when one was formed outside the region, before the rule of the code. A shirt of 6205.20
+sewn with Chinese thread fails Chapter 62 Note 4 though de minimis forgives the thread under the rule (1.20% of the
+shell's weight); trousers of 6203.42 with pocket bags woven from Chinese yarn fail Note 5; a tarpaulin of 6306.12 is
+not reached by Chapter 63 Note 2. The workbook's *Chapter notes* sheet feeds the verdict by an IF formula per row; the
+brief has a chapter-notes slide. Annex 4-B prints no visible-lining rule for USMCA, so none is stored.
 USMCA Article 4.11.3 from the supplier's costs (20 December 2026): a non-originating material bought from a supplier
 can carry the supplier's figures on its line (`supplier Mexico 1500`), and when the supplier produced it in Canada,
 Mexico or the United States only the supplier's own non-originating materials stay in VNM. The page shows each such

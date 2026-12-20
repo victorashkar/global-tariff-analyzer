@@ -28,6 +28,8 @@ COPY warehouse/seeds/section_c_supplement.csv warehouse/seeds/section_c_suppleme
 # passenger vehicle or light truck with them.
 COPY warehouse/seeds/automotive_core_parts.csv warehouse/seeds/automotive_core_parts.csv
 COPY warehouse/seeds/automotive_thresholds.csv warehouse/seeds/automotive_thresholds.csv
+# The chapter notes of USMCA Annex 4-B for chapters 61 to 63 (a dbt seed): the origin page applies them to garments.
+COPY warehouse/seeds/usmca_chapter_notes.csv warehouse/seeds/usmca_chapter_notes.csv
 # The product-specific rules of origin of KORUS Annex 6-A and CAFTA-DR Annex 4.1 (dbt seed): the origin page applies
 # the rule of the good's code under those agreements.
 COPY warehouse/seeds/fta_origin_rules.csv warehouse/seeds/fta_origin_rules.csv

@@ -41,7 +41,10 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    automotive Appendix to Annex 4-B comes from two seeds quoting its stored text, `automotive_core_parts` (Table A.1)
    and `automotive_thresholds` (Articles 3, 6 and 7), into the tables of `sql/automotive.sql`, which
    `customs/automotive.py` reads by SQL for the four tests of a passenger vehicle or light truck (the dbt model
-   `stg_automotive_requirements` sets the same thresholds out one row per vehicle). The product-specific rules of KORUS
+   `stg_automotive_requirements` sets the same thresholds out one row per vehicle). The chapter notes of Annex 4-B for
+   chapters 61 to 63 come from the seed `usmca_chapter_notes` into the tables of `sql/chapter_notes.sql`; the query
+   `sql/chapter_notes_for_code.sql` gives a code's notes, which `customs/chapter_notes.py` applies before the rule of
+   the code and the page, the origin workbook's Chapter notes sheet and the brief's slide all read. The product-specific rules of KORUS
    Annex 6-A, KORUS Annex 4-A (Section XI, chapters 50 to 63, put in Annex 6-A's layout by `textile_layout` first)
    and CAFTA-DR Annex 4.1 come from the seed `fta_origin_rules` (read by `sources/fta_rules.py` with the USMCA
    reader, each row naming its passage and, for chapters 50 to 63, the fiber, yarn or fabric stage its way starts

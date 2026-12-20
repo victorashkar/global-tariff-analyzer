@@ -138,15 +138,25 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   material marked CA, MX or US counts as originating when accumulation (Article 4.11.2) is ticked, and a
   non-originating material whose line gives its supplier's figures (`supplier Mexico 1500`) counts only the
   supplier's own non-originating materials in VNM when the supplier produced it in Canada, Mexico or the United States
-  (Article 4.11.3; value content only, the material still takes the tariff-shift test). Exports a CSV,
+  (Article 4.11.3; value content only, the material still takes the tariff-shift test). A garment or made-up
+  article of chapters 61 to 63 is held first to the chapter notes of Annex 4-B (a dbt seed of 14 notes, each quoting
+  the stored text, read for a code through SQL): sewing thread of 52.04, 54.01 or 55.08 or yarn of 54.02, the pocket
+  bag fabric and its yarn, the narrow fabrics of 5806.20 and 60.02, and in chapter 63 the fabrics a coated fabric of
+  59.03 is made from must be formed in the region, from the date each note took effect. The page asks where each was
+  formed and fails the good, quoting the note, when one was formed outside the region, whatever the rule of the code
+  says: a cotton shirt of 6205.20 sewn in Mexico with Chinese thread (1.20% of the shell's weight, which de minimis
+  would forgive) fails Chapter 62 Note 4, trousers of 6203.42 with pocket bags woven from Chinese yarn fail Note 5,
+  and a tarpaulin of 6306.12 is one Chapter 63 Note 2 says it does not reach. Annex 4-B prints no visible-lining rule
+  for USMCA. Exports a CSV,
   or an Excel workbook of the origin check in which each material's tariff-shift test, de minimis and regional
   value content by both methods are formulas over named inputs, with an Accumulation switch, a Concordance sheet
   that the rule applied is looked up in, named weight inputs and a formula weight test for textile goods, and a
   Sources sheet quoting the rule, the item's row (or General Note 11's passage) and Articles 4.11, 4.12 and, for a
   textile good, 6.1; for a vehicle, an Automotive sheet whose four tests are formulas over named inputs (the
-  thresholds that differ for a light truck switch on `Vehicle_type`). A PowerPoint brief of the check (python-pptx)
-  draws the four tests as a native bar chart PowerPoint can edit, with a table of the figures, the result and the
-  article behind each.
+  thresholds that differ for a light truck switch on `Vehicle_type`); for a good of chapters 61 to 63, a Chapter
+  notes sheet with one row per note and an IF formula per row that feeds the verdict. A PowerPoint brief of the check
+  (python-pptx) draws the four tests as a native bar chart PowerPoint can edit, with a table of the figures, the
+  result and the article behind each, and has a chapter-notes slide for a garment.
   Under KORUS and CAFTA-DR the page applies the product-specific rule of the good's code the same way, from KORUS
   Annex 6-A (665 rules, 858 ways to qualify) and CAFTA-DR Annex 4.1 (1,017 rules, 1,190 ways), read from USTR's
   PDFs into a dbt seed whose test finds every rule's words in the stored text. De minimis is each agreement's own:
@@ -277,6 +287,7 @@ take theirs from the same tokens, so a figure reads the same way on both backgro
 | KORUS rule changes USTR's annex does not print yet (heading 54.08, from August 1, 2024): Proclamation 10053 and USTR's notice of its date page by page, Annex VI of USITC Publication 5060, the page of HTSUS General Note 33 printing the rule today, KORUS Article 4.2.3 to 4.2.5 | Federal Register API, USITC, USTR | `data/fta_origin/amendments.jsonl`, `warehouse/seeds/fta_rule_amendments.csv`, `warehouse/seeds/fta_rule_amendment_quotes.csv` |
 | USMCA product-specific rules of origin (Annex 4-B, 1,037 rules), the exceptions to de minimis (Annex 4-A), the table of Party-specific tariff items (Annex 4-B Section C, 140 items) and Articles 4.11 and 4.12 | USTR, USMCA Chapter 4 PDF | `data/usmca/chapter4_annexes.txt`, `data/usmca/annex_4b_section_c.txt`, `data/usmca/articles_4_11_4_12.txt` |
 | The US lines of the three Party-specific items Section C leaves out (three passages of General Note 11) | USITC, HTSUS General Notes PDF | `data/usmca/general_note_11_items.txt`, `warehouse/seeds/section_c_supplement.csv` |
+| The chapter notes of Annex 4-B for chapters 61 to 63 (sewing thread, pocket bags, fabrics that must be formed in the region, the listed outer-shell fabrics; 14 rows) | USTR, USMCA Chapter 4 PDF | `data/usmca/chapter4_annexes.txt`, `warehouse/seeds/usmca_chapter_notes.csv` |
 | De minimis by weight for textile and apparel goods (Article 6.1, paragraphs 1 to 3) | USTR, USMCA Chapter 6 PDF | `data/usmca/chapter6_article_6_1.txt` |
 | The automotive Appendix to Annex 4-B (Articles 1, 3, 6 and 7, Table A.1 of 17 core parts, Table A.2) and its thresholds | USTR, USMCA Chapter 4 PDF | `data/usmca/appendix_automotive.txt`, `warehouse/seeds/automotive_core_parts.csv`, `warehouse/seeds/automotive_thresholds.csv` |
 | US imports by 6-digit code from 233 partners (217 with trade), the 40 largest among them, 2023 (154,337 codes), each partner's chapter 99 total, and Comtrade's code for each of 234 partners | UN Comtrade | `data/comtrade` |
@@ -2072,9 +2083,9 @@ images in `docs/screenshots`, each in the light and the dark theme (pass `--chro
   (General Note 11 is the US text); General Note 11 gives 8702.90.bb both lines of 8702.90, buses of 16 or more
   persons included, where Section C gives its pair 8702.10.bb only the line for 15 or fewer. Annex 4-A's exclusions
   are matched by code, not by their descriptions ("containing over 10 percent by dry weight of milk solids"). The
-  automotive Appendix (regional value content of vehicles and parts, steel and aluminum, labour value) and the
-  chapter notes of chapters 61 to 63 (sewing thread, pocket bags) are not applied. The materials' codes, origins and
-  weights are taken as given.
+  automotive Appendix is applied to whole passenger vehicles and light trucks only, not to parts. The chapter notes of
+  chapters 61 to 63 are checked only for the materials given for them, and where each was formed is taken on the
+  user's word. The materials' codes, origins and weights are taken as given.
 - The optimal-tariff page is a one-product textbook model with constant elasticities. The partner answers with its own
   optimal tariff; in the yearly game the threat of a war for ever is assumed to be believed, and harsher punishments,
   other partners and exchange rates are left out.
