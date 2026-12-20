@@ -2150,6 +2150,84 @@ past the last action with no new action in between, which, since the whole set m
 the actions themselves (383 trading days from the first to the last). Until then the averages are compared only
 with weeks of December 2015 to January 2025.
 
+### Moving the groups on apart (`grouped_forward`)
+
+The whole set needs 383 trading days after the actions to move on, but it does not have to move as one piece to keep
+its bunching. What makes the shifted design fair is that its windows share exactly the days the real ones share; the
+weeks or months between windows that share nothing do not matter. So a fifth design cuts the real windows into
+**groups**: windows that share a day, directly or through a chain of windows each sharing a day with the next, are one
+group, whatever their direction. Windows of different groups share no day. Each group then moves on by its own number
+of trading days, drawn with the seed from the offsets that keep every one of its windows a candidate window (clear of
+every real window and inside the data), and a draw is kept only if no two moved groups share a day. A draw that
+breaks the rule is thrown away whole and drawn again, so every allowed combination is equally likely.
+
+**The three-event example, group by group** (`tests/test_placebo.py`). The real windows are {8, 9}, {9, 10} and
+{12, 13} in days 0 to 22, and the candidate positions after them are 16 to 22. The first two windows share day 9, so
+they are group A (events on days 10 and 11); the third shares nothing, so it is group B (event on day 14).
+
+- A moved by kA needs 10 + kA and 11 + kA among 16 to 22: kA = 6 to 11.
+- B moved by kB needs 14 + kB among 16 to 22: kB = 2 to 8.
+
+That makes 6 x 7 = 42 pairs. Moved, A covers days 8 + kA to 10 + kA and B days 12 + kB to 13 + kB, so they share a day
+exactly when kA - 5 <= kB <= kA - 2. Taking those out:
+
+| kA | kB that clash | kB allowed |
+|---|---|---|
+| 6 | 2, 3, 4 | 5, 6, 7, 8 |
+| 7 | 2 to 5 | 6, 7, 8 |
+| 8 | 3 to 6 | 2, 7, 8 |
+| 9 | 4 to 7 | 2, 3, 8 |
+| 10 | 5 to 8 | 2, 3, 4 |
+| 11 | 6, 7, 8 | 2, 3, 4, 5 |
+
+20 pairs, and the code lists the same 20. The whole set moved together allowed only 3 offsets on (6, 7 and 8, the
+pairs where kA = kB); moving the groups apart allows 20, because the groups can fill the room separately. In the pair
+(8, 2) the groups even swap places: B lands on 16 (window {14, 15}) and A on 18 and 19 (windows {16, 17} and
+{17, 18}), still sharing one day between them. The pair (8, 3) is refused: B's window {15, 16} would share day 16 with
+A's first window.
+
+**Why this is still a fair comparison.** The spread of an average of event windows depends on two things: how many
+windows it averages and how many days they share. With the adjusted t of the event study (each day's abnormal return
+has variance s^2 / L, here L = 2 days, and two windows that share a day share that day's return):
+
+    var(average of 3 windows) = s^2 / 9 x (3 + 2 x shared days / 2)
+
+| How the placebo windows are drawn | Shared days | Variance of the average |
+|---|---|---|
+| The real windows | 1 | 4/9 s^2 |
+| Whole set moved by one offset | 1 | 4/9 s^2 |
+| Each group moved by its own offset, groups apart | 1 | 4/9 s^2 |
+| Each window drawn one by one (they rarely touch) | usually 0 | 3/9 s^2: too narrow, p-values too small |
+| Groups moved with no rule, as in the refused (8, 3) | 2 | 5/9 s^2: too wide, p-values too large |
+
+So keeping the groups apart is exactly what keeps the comparison fair: every kept draw has the real 1 shared day,
+no more and no fewer. What is given up is only the spacing between groups (in the example, B was 3 days after A and
+may land before it), and windows that share no day carry no shared return whatever the gap between them. The
+caveat is the one every placebo design carries: the weeks the groups land on must be ordinary apart from the news.
+
+**Checked in SQL by group.** `sql/moved_window_days.sql` now has a column for the group: for every group and every
+offset it allows, it counts the moved days that fall on a real window or past the data's end, and numpy counts the
+same (both must find none). `sql/shared_event_days.sql` now counts, beside the total, the shared days within groups and
+between groups; for every kept draw the two must agree with numpy, the days within groups must equal the real count
+and the days between groups must be 0, or the refresh stops. In the example, the 6 + 7 = 13 group offsets and every
+kept draw pass; the refused (8, 3) would show 1 day within and 1 between.
+
+**Room.** Since moved groups share no day, the draw needs at least as many free days as the groups cover between them
+(each group from the first day of its first window to the last day of its last). In the example the groups cover
+3 + 2 = 5 days, and the candidate windows after the real ones (events on days 16 to 22) cover days 14 to 21, 8 days:
+room enough. Cut the example's data at day 18 and only days 14 to 17 are free, 4 days for 5 needed: no draw fits,
+and indeed all 6 pairs left (kA 6 or 7, kB 2, 3 or 4) clash.
+
+**What it found.** The 27 real pre-event windows (18 "raise", 9 "ease") form 14 groups of 1 to 4 windows, which allow
+39 to 93 offsets each. Moved apart, they cover 196 trading days between them (the days the real windows cover). After
+the first real window, candidate windows can cover only 147: stretches of 12, 24, 13, 17 and 28 days between real
+windows, and 53 after the last one (to 29 October 2026, the window of an event on the last day of the returns, 30
+October, ending the day before). So no draw fits yet, for either set: the groups need 49 days more than are free.
+The task still runs on every refresh and stores the closest of its 10,000 tries, which leaves 8 of the 14 groups
+sharing a day with another. More returns help: each trading day after 30 October 2026 with no new action adds one
+free day, so draws can fit after about 49 more trading days (if the groups then pack into the stretches, which the
+tries will show), against more than 327 more for the whole set.
+
 ### Twelve industries or 49, and why more industries means stricter corrections
 
 The French library sorts the same US firms, by their SIC code, into 12 broad industries or 49 narrow ones. The 12
@@ -2209,19 +2287,22 @@ large enough to clear a bar 196 tests high.
 `airflow/dags/refresh_markets.py` runs the refresh of both sets in the Airflow image of part 13:
 
     fetch -> events -> placebo_any, placebo_matched, placebo_volatility_matched, placebo_shifted,
-                       placebo_shifted_forward (at once) -> check
+                       placebo_shifted_forward, placebo_grouped_forward (at once) -> check
 
 - `fetch` downloads the factors file and both industry files into the cache (`.cache/french`, a named volume in
   docker compose). It is the only task that calls the library, so it alone retries (3 times, waiting 1, 2 and 4
   minutes) and it runs in a one-slot pool, `french`, so two runs never download at once.
 - `events` computes both event studies from the cache.
-- The four placebo designs run as five parallel tasks, the fourth once per side. They can, because each starts its
+- The five placebo designs run as six parallel tasks, the fourth once per side. They can, because each starts its
   own random generator from the same seed, so run apart or one after another they give the same figures; a test
   checks this. Each keeps its part in the cache. The fourth, `placebo_shifted` (moved back) and
   `placebo_shifted_forward` (moved on), runs on the pre-event window only and stops unless numpy and the SQL queries
   give every allowed offset of its side the real shared-day count and no moved day on a real window or past the end.
+  The fifth, `placebo_grouped_forward` (each group of windows that share days moved on by its own offset), also runs
+  on the pre-event window only and stops unless numpy and the SQL queries agree on the moved days of every group and
+  offset and on the shared days within and between groups of every kept draw.
 - `check` counts the shared days of every stored window of both sets with `tariffatlas/sql/shared_event_days.sql`
-  and with numpy. Only if the two agree exactly does it write `placebo.json` and `placebo_49.json` from the five
+  and with numpy. Only if the two agree exactly does it write `placebo.json` and `placebo_49.json` from the six
   parts.
 
 `python scripts/refresh.py events placebo` runs the same steps of `tariffatlas/market_refresh.py` in order without

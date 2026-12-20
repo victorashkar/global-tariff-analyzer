@@ -1093,9 +1093,10 @@ own covered shares (86 partners, was 84); no partner with trade lacks a WITS tab
 **The event study with Airflow (`airflow/dags/refresh_markets.py`).** The markets refresh has a DAG of its own in
 the same image: `fetch` (the French factors and the 12- and 49-industry daily files, into the `french-cache`
 volume; 3 retries waiting 1, 2 and 4 minutes, in the one-slot pool `french`, which the image creates beside
-`comtrade`), `events` (both event studies), then the four placebo designs as five parallel tasks (`placebo_any`,
+`comtrade`), `events` (both event studies), then the five placebo designs as six parallel tasks (`placebo_any`,
 `placebo_matched`, `placebo_volatility_matched`, and for the pre-event window `placebo_shifted`, the real windows
-moved back, and `placebo_shifted_forward`, moved on), then `check`, which counts the shared days of every stored window
+moved back, `placebo_shifted_forward`, moved on, and `placebo_grouped_forward`, each group of windows that share
+days moved on by its own offset), then `check`, which counts the shared days of every stored window
 again with `sql/shared_event_days.sql` and numpy and writes `placebo.json` and `placebo_49.json` only if they agree.
 The steps are `tariffatlas/market_refresh.py`; `python scripts/refresh.py events placebo` runs them in order without
 Airflow. `MARKETS_RUNS` sets the placebo runs per design (2,000 when blank).
@@ -1117,7 +1118,9 @@ and has been run here by `python scripts/refresh.py placebo` (87 seconds for all
 `tests/test_markets_dag.py` under Airflow 3.0.6 over made-up returns, not yet in the docker image. The same holds
 for the fifth task, `placebo_shifted_forward`, added on 19 December 2026: `python scripts/refresh.py placebo` ran all
 five tasks for both sets in 90 seconds, and the DAG test runs it under Airflow 3.0.6; it has not been run in the
-docker image.
+docker image. The same again for the sixth, `placebo_grouped_forward`, added later on 19 December 2026: `python
+scripts/refresh.py placebo` ran all six tasks for both sets in 96 seconds, and `tests/test_markets_dag.py` passed
+under Airflow 3.0.6 on Python 3.12 with the six tasks run by `dag.test()`; not run in the docker image.
 
 CI builds both images (no push), checks `docker compose config`, starts the app container and runs the smoke test
 against it.
@@ -1814,7 +1817,13 @@ the same figures; the mean share of its placebo averages beyond the real one is 
 the 25% chance gives, and 1 of 24 and 4 of 98 have under 2.5% beyond them (the averages below 5% above). Moved on,
 no offset fits for either set: only 56 trading days of returns follow the last real window, and the closest of the
 55 offsets that keep the set in the data (38 days on) still puts 19 of the 27 windows on or next to a real one, so
-that side drew 0 runs and the page says so.
+that side drew 0 runs and the page says so. A fifth design moves the windows on in pieces: the 27 windows form 14
+groups that share days (1 to 4 windows each), each group moves on by its own offset (39 to 93 allowed per group), and
+a draw is kept only if the moved groups share no day, so every draw keeps the real 51 and 18 shared days. It too
+draws nothing yet: the groups cover 196 trading days between them and candidate windows after the first real one can
+cover 147 (49 fewer; the whole set needs more than 327 more days of returns); the closest of 10,000 tries still left 8
+of the 14 groups sharing a day. `sql/moved_window_days.sql` (by group and offset, 871 pairs) and
+`sql/shared_event_days.sql` (within and between groups) check it beside numpy.
 Command: `.venv/bin/python scripts/results.py` (section 3).
 
 **The 49 industries.** The same study on the 49-industry file (same actions, days, market and fitting period) tests
@@ -2030,7 +2039,9 @@ images in `docs/screenshots`, each in the light and the dark theme (pass `--chro
   real windows, so their p-values for that window are too small; the shifted design keeps the shared days, but has
   only 1,892 different moved sets, all before the real actions, and neighbouring ones overlap almost entirely. Its
   forward side, which would compare the real weeks with ordinary weeks after the actions, draws nothing until the
-  returns run more than 383 trading days past the last action with no new one.
+  returns run more than 383 trading days past the last action with no new one. Moving the 14 groups of windows on
+  apart needs far less room, but still 49 trading days more than the returns to 30 October 2026 leave, so it draws
+  nothing yet either.
 - The mapping from product groups to industries, and the direction of each event, were set by hand.
 - The dated history starts with the stored data: headings and WITS averages on 2026-12-01, ordinary lines on
   2026-12-09. Until a later refresh is recorded, the What changed page has nothing to list. Its dates are the days the

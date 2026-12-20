@@ -45,15 +45,23 @@ its tests and its part of HOW_IT_WORKS.md.
   chapter keep the latest 12 months only), for the windows of every month and weighted.
 
 ## 4. Event study
-- Forward placebo draws before the returns run 383 trading days past the last action. The forward side of the
-  shifted design moves the whole set at once and fits nowhere today (56 trading days follow the last window). Moving
-  each group of windows that share days by its own offset would keep the shared days and fit sooner, if the moved
-  groups are kept from sharing days with one another.
+- Forward placebo draws on the returns after 30 October 2026. The design that moves each group of windows on by its
+  own offset is built and runs on every refresh, but the 14 groups cover 196 trading days and only 147 are free;
+  once about 49 more trading days of returns arrive with no new action, check whether its tries find draws, and read
+  its p-values beside the backward side.
 
 ## 5. Question box and map
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+Forward placebo draws that move each group of overlapping windows by its own offset (19 December 2026): a fifth
+design of `tariffatlas/placebo.py`, `grouped_forward`, splits the 27 real pre-event windows into the 14 groups that
+share days, moves each on by its own offset drawn with the seed (39 to 93 allowed per group) and keeps a draw only if
+the moved groups share no day, touch no blocked day and end inside the data. `sql/moved_window_days.sql` counts by
+group and offset (871 pairs) and `sql/shared_event_days.sql` within and between groups, beside numpy, before a run
+goes on. It runs as the parallel Airflow task `placebo_grouped_forward`, and the US stocks page and both CSVs show it
+beside the backward and whole-set forward sides. On the stored data no draw fits: the groups need 196 days, 147 are
+free; the closest of 10,000 tries left 8 of 14 groups sharing a day.
 Placebo windows after the real actions as well as before (19 December 2026): the shifted design of
 `tariffatlas/placebo.py` takes offsets on both sides, as two parallel tasks of `airflow/dags/refresh_markets.py`
 (`placebo_shifted`, moved back, and `placebo_shifted_forward`, moved on) and two steps of `scripts/refresh.py
