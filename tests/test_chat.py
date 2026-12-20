@@ -119,3 +119,60 @@ def test_proposed_with_no_titled_proposal_searches_proposals_only(bot):
     answer = bot.ask("What tariff is proposed for Switzerland?")
     assert answer["intent"] == "search"
     assert {line["stage"] for line in answer["lines"]} == {"proposed or under review"}
+
+
+# The first source of each side, written by hand: the live country-wide chapter 99 heading naming the country
+# (USITC HTS 2026 as stored) for the US side, the WITS average for the other. Jamaica has no such heading, so its
+# first line says so ("hts").
+TWO_COUNTRY_ANSWERS = [
+    ("US duty on Chinese and Indian electronics", [("CHN", "us", "9903.05.31"), ("IND", "us", "9903.05.44")]),
+    ("What does Brazil charge on US goods versus Argentina?", [("BRA", "theirs", "wits"), ("ARG", "theirs", "wits")]),
+    ("tariff on goods from Thailand vs goods from Vietnam", [("THA", "us", "9903.05.77"), ("VNM", "us", "9903.05.84")]),
+    ("Do Canada and Mexico tax American steel?", [("CAN", "theirs", "wits"), ("MEX", "theirs", "wits")]),
+    ("Is Japan's tariff on US food higher than Korea's?", [("JPN", "theirs", "wits"), ("KOR", "theirs", "wits")]),
+    ("US tariff on Switzerland compared with the UK", [("CHE", "us", "9903.05.74"), ("GBR", "us", "9903.05.81")]),
+    ("What does the US charge on Turkish goods and what does India charge on US goods?",
+     [("TUR", "us", "9903.05.79"), ("IND", "theirs", "wits")]),
+    ("India's duty on US machinery or the US duty on Vietnamese machinery",
+     [("IND", "theirs", "wits"), ("VNM", "us", "9903.05.84")]),
+    ("Trinidad and Tobago or Jamaica: US tariff", [("TTO", "us", "9903.05.78"), ("JAM", "us", "hts")]),
+    ("Hong Kong, China versus Taiwan: what is the US tariff?", [("HKG", "us", "9903.05.43"), ("TWN", "us", "9903.05.76")])]
+
+
+@pytest.mark.parametrize("question,expected", TWO_COUNTRY_ANSWERS)
+def test_two_countries_are_answered_side_by_side(bot, question, expected):
+    answer = bot.ask(question)
+    assert answer["intent"] == "compare" and not answer["refused"]
+    assert [(s["iso"], s["side"], s["lines"][0]["document"]) for s in answer["sides"]] == expected
+    assert answer["lines"] == answer["sides"][0]["lines"] + answer["sides"][1]["lines"]
+    for side in answer["sides"]:
+        assert all(line["citation"]["url"] for line in side["lines"])
+
+
+def test_each_side_is_built_from_its_own_country(bot, store):
+    canada, mexico = bot.ask("Do Canada and Mexico tax American steel?")["sides"]
+    assert canada["title"] == "Canada's duty on US goods" and mexico["title"] == "Mexico's duty on US goods"
+    value = store.table("MEX", "USA").rows["Metals"]["ahs_weighted"]
+    assert mexico["lines"][0]["text"].startswith("Mexico tariff on goods from") and "%.2f%%" % value in mexico["lines"][0]["text"]
+    assert not any("Mexico" in line["text"] for line in canada["lines"])
+    japan, korea = bot.ask("Compare US duty on steel from Japan and Korea")["sides"]
+    assert (japan["title"], korea["title"]) == ("US duty on goods of Japan", "US duty on goods of South Korea")
+    assert "12.5% in total" in japan["lines"][0]["text"]                 # 9903.05.49 sets a 12.5% total
+
+
+@pytest.mark.parametrize("question", ["What is the US tariff on China?", "What does Mexico charge on US goods?",
+                                      "What is proposed for Vietnam?", "copper duty"])
+def test_a_question_naming_one_country_or_none_has_no_sides(bot, question):
+    assert "sides" not in bot.ask(question)
+
+
+def test_three_countries_are_refused_with_a_plain_message(bot):
+    answer = bot.ask("Compare US duty on steel from Japan, Korea and Germany")
+    assert answer["refused"] and answer["message"] == (
+        "This question names 3 countries: Japan, South Korea and Germany. The question box compares two countries "
+        "at most. Ask about two of them, or one at a time.")
+
+
+def test_two_countries_with_no_rule_for_them_go_on_to_the_search(bot):
+    # "agreement" is neither a rate, a proposal nor drawback, so neither side has a lookup; the stored texts are searched.
+    assert bot.ask("agreement with Japan and the UK")["intent"] == "search"

@@ -210,6 +210,13 @@ a, button, select, input, textarea, summary, nav a {
   transition: color var(--duration-fast) var(--ease), background-color var(--duration-fast) var(--ease),
     border-color var(--duration-fast) var(--ease), text-decoration-thickness var(--duration-fast) var(--ease); }
 
+/* Two countries in one question: one column each, side by side, one above the other on a phone */
+.sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.side { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--accent);
+  border-radius: var(--radius-m); padding: var(--space-3) var(--space-4); box-shadow: var(--shadow-1); }
+.side h3 { margin-top: 0; font-size: var(--text-l); }
+.side ol { padding-left: var(--space-5); }
+
 /* Narrow screens */
 @media (max-width: 860px) {
   .map-layout { grid-template-columns: 1fr; }
@@ -224,6 +231,7 @@ a, button, select, input, textarea, summary, nav a {
   .js header nav a[aria-current] { border-bottom-color: var(--accent); }
 }
 @media (max-width: 640px) {
+  .sides { grid-template-columns: 1fr; }
   .controls { flex-direction: column; align-items: stretch; }
   .controls > * { width: 100%; }
   fieldset { grid-template-columns: 1fr; }

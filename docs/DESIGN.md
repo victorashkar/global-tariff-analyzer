@@ -91,8 +91,8 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    no moved day lands on a real window or past the data's end), both run on the 12 and on the 49 French industries
    (`market_refresh.py`), and `significance.py`, `recorded.py` (IMF imports
    by partner) and `model_check.py` (the diversion model against them), `retrieval.py`, and the
-   chatbot in three parts: `question.py` (what a question names), `answers.py` (cited lines from the store) and `chat.py`
-   (which rule answers).
+   chatbot in three parts: `question.py` (what a question names, up to two countries and the side of each), `answers.py` (cited
+   lines from the store) and `chat.py` (which rule answers, once per country when two are named).
 4. `warehouse/`: a dbt project on DuckDB, run by `scripts/refresh.py`, that keeps dated snapshots of the
    headings, ordinary rates and WITS averages in `data/history/` as CSV; `history.py` reads them for the app. Its
    mart `scenario_list_coverage` gives the share of each partner's trade by group on each product list (US notes

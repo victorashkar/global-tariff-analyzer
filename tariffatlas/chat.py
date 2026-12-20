@@ -4,10 +4,13 @@ There is no language model here. A question is either a lookup (a country, perha
 product group and a direction), answered from the tables, or a search over the stored
 texts, answered with quoted sentences. If the sources do not cover enough of the
 question, the answer is that they do not.
+
+A question naming two countries gets one answer per country, side by side, each from its own sources. A question
+naming three or more is refused: two columns are what the page can compare.
 """
 from . import answers, corpus, retrieval
-from .question import (ADVICE, DRAWBACK, PROPOSED, RATE_QUESTION, CountryNames, partner_charges_us, product_group,
-                       program_id)
+from .question import (ADVICE, DRAWBACK, MOST_COUNTRIES, PROPOSED, RATE_QUESTION, THEIR_SIDE, US_SIDE, CountryNames,
+                       partner_charges_us, product_group, program_id, sides)
 
 MIN_COVERAGE = 0.55         # share of the question's weighted words a passage must contain
 
@@ -15,9 +18,12 @@ MIN_COVERAGE = 0.55         # share of the question's weighted words a passage m
 class Asked:
     """What a question names: its text, a tariff action, a country and the words used for it."""
 
-    def __init__(self, text, program, iso, name):
+    def __init__(self, text, program, iso, name, side=None):
         self.text, self.program, self.iso, self.name = text, program, iso, name
         self.proposed = bool(PROPOSED.search(text))
+        if side is None:
+            side = THEIR_SIDE if iso and partner_charges_us(text, name) else US_SIDE
+        self.theirs = side == THEIR_SIDE
 
 
 class Chatbot:
@@ -47,12 +53,40 @@ class Chatbot:
         if ADVICE.search(question):
             return self._refuse("This tool does not give investment advice or predict prices. Ask about "
                                 "tariff rates, tariff actions or proposals.")
-        asked = Asked(question, self.program(question), *self.country(question))
+        found = self.countries.find_all(question)
+        if len(found) > MOST_COUNTRIES:
+            named = [self.store.name(iso) for iso, *_ in found]
+            return self._refuse("This question names %d countries: %s and %s. The question box compares two "
+                                "countries at most. Ask about two of them, or one at a time."
+                                % (len(named), ", ".join(named[:-1]), named[-1]))
+        program = self.program(question)
+        if len(found) == MOST_COUNTRIES:
+            answer = self._two_countries(question, program, found)
+            if answer:
+                return answer
+        asked = Asked(question, program, *self.country(question))
         for rule in (self._drawback, self._proposals, self._rates, self._program):
             answer = rule(asked)
             if answer:
                 return answer
         return self._search(question)
+
+    def _two_countries(self, question, program, found):
+        """One answer per country, from the rules that answer about a country. None when either side has none, so
+        that the question goes on as a one-country question (a search, or a named tariff action)."""
+        answered = []
+        for (iso, name, _, _), side in zip(found, sides(question, found, self.countries)):
+            asked = Asked(question, program, iso, name, side)
+            answer = self._drawback(asked) or self._proposals(asked) or self._rates(asked)
+            if not answer:
+                return None
+            title = {"drawback": "Drawback on duties on goods of %s", "proposals": "Proposals naming %s"}.get(
+                answer["intent"], "%s's duty on US goods" if asked.theirs else "US duty on goods of %s")
+            answered.append({"iso": iso, "country": self.store.name(iso), "side": side,
+                             "title": title % self.store.name(iso), "intent": answer["intent"],
+                             "lines": answer["lines"]})
+        return {"refused": False, "intent": "compare", "sides": answered,
+                "lines": [line for side in answered for line in side["lines"]]}
 
     # Each rule returns an answer, or None to let the next rule try.
     def _drawback(self, asked):
@@ -74,7 +108,7 @@ class Chatbot:
         if not (asked.iso and not asked.proposed and RATE_QUESTION.search(asked.text)):
             return None
         group = product_group(asked.text)
-        if partner_charges_us(asked.text, asked.name):
+        if asked.theirs:
             return self._answer("rates", answers.their_rates(self.store, asked.iso, group))
         named = answers.program_lines(self.store, asked.program, asked.iso) if asked.program else []
         return self._answer("rates", answers.us_rates(self.store, asked.iso, group) + named)

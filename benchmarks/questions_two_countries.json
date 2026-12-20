@@ -1,0 +1,28 @@
+[
+ {"q": "Compare US duty on steel from Japan and Korea", "sides": [
+  {"iso": "JPN", "side": "us", "expect": ["9903.05.49"]}, {"iso": "KOR", "side": "us", "expect": ["9903.05.71"]}]},
+ {"q": "What does Canada charge on US goods versus Mexico?", "sides": [
+  {"iso": "CAN", "side": "theirs", "expect": ["wits"]}, {"iso": "MEX", "side": "theirs", "expect": ["wits"]}]},
+ {"q": "US tariff on Vietnam vs Thailand", "sides": [
+  {"iso": "VNM", "side": "us", "expect": ["9903.05.84"]}, {"iso": "THA", "side": "us", "expect": ["9903.05.77"]}]},
+ {"q": "Is the US duty higher on goods from India or from Brazil?", "sides": [
+  {"iso": "IND", "side": "us", "expect": ["9903.05.44"]}, {"iso": "BRA", "side": "us", "expect": ["9903.05.01", "9903.05.27"]}]},
+ {"q": "Tariffs on Swiss and German goods entering the US", "sides": [
+  {"iso": "CHE", "side": "us", "expect": ["9903.05.74"]}, {"iso": "DEU", "side": "us", "expect": ["9903.05.39"]}]},
+ {"q": "What do Japan and South Korea charge on American cars?", "sides": [
+  {"iso": "JPN", "side": "theirs", "expect": ["wits"]}, {"iso": "KOR", "side": "theirs", "expect": ["wits"]}]},
+ {"q": "Should I source furniture from Vietnam or Mexico, given the duties?", "sides": [
+  {"iso": "VNM", "side": "us", "expect": ["9903.05.84"]}, {"iso": "MEX", "side": "us", "expect": ["9903.05.55"]}]},
+ {"q": "China's tariff on US soybeans compared with India's", "sides": [
+  {"iso": "CHN", "side": "theirs", "expect": ["wits"]}, {"iso": "IND", "side": "theirs", "expect": ["wits"]}]},
+ {"q": "What does the US charge on Vietnamese shoes, and what does Australia charge on US shoes?", "sides": [
+  {"iso": "VNM", "side": "us", "expect": ["9903.05.84"]}, {"iso": "AUS", "side": "theirs", "expect": ["wits"]}]},
+ {"q": "How does the duty on UK cars compare with the duty on Japanese cars?", "sides": [
+  {"iso": "GBR", "side": "us", "expect": ["9903.05.81"]}, {"iso": "JPN", "side": "us", "expect": ["9903.05.49"]}]},
+ {"q": "Argentina vs Australia: US duty on beef", "sides": [
+  {"iso": "ARG", "side": "us", "expect": ["9903.05.22"]}, {"iso": "AUS", "side": "us", "expect": ["9903.05.23"]}]},
+ {"q": "Turkish or Italian textiles: which pays less US tariff?", "sides": [
+  {"iso": "TUR", "side": "us", "expect": ["9903.05.79"]}, {"iso": "ITA", "side": "us", "expect": ["9903.05.39"]}]},
+ {"q": "Compare US duty on steel from Japan, Korea and Germany", "expect": ["REFUSE"]},
+ {"q": "What do Canada, Mexico and China charge on US goods?", "expect": ["REFUSE"]}
+]

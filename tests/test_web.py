@@ -104,6 +104,14 @@ def test_ask_page_answers_with_links_and_refuses(browser):
     assert "investment advice" in browser.text("/ask?q=should+i+buy+ford")
 
 
+def test_ask_page_puts_two_countries_side_by_side(browser):
+    html = browser.text("/ask?q=What+does+Canada+charge+on+US+goods+versus+Mexico%3F")
+    assert html.count('<section class="side"') == 2
+    assert 'data-iso="CAN" data-side="theirs"' in html and 'data-iso="MEX" data-side="theirs"' in html
+    assert "Canada&#39;s duty on US goods" in html and "What Mexico charges on goods from the United States." in html
+    assert "compares two countries at most" in browser.text("/ask?q=What+do+Canada%2C+Mexico+and+China+charge+on+US+goods")
+
+
 def test_question_text_is_escaped(browser):
     assert "<script>alert" not in browser.text("/ask?q=<script>alert(1)</script>")
 

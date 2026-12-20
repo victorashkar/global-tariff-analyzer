@@ -51,9 +51,19 @@ its tests and its part of HOW_IT_WORKS.md.
   its p-values beside the backward side.
 
 ## 5. Question box and map
-- Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
+- The four recorded misses of the frozen question set (two wrong refusals, two off-topic answers), each fix scored
+  on new questions, with the frozen set's score reported beside it.
+- A side stated after the country's name in a part of its own ("Germany or Italy: what tariff does the US put on
+  their goods?" is read as their duty on US goods).
 
 ## Done
+Two countries in one question, and a frozen question set (20 December 2026): `tariffatlas/question.py` finds every
+country a question names, cuts the question into one part per country and reads each part's side (the US duty on its
+goods, or its duty on US goods), a part with none taking the other's; `chat.py` answers each country with its own
+rules and sources, and the question page shows the two side by side. Three countries are refused with the reason.
+The 50 old questions moved unchanged to `benchmarks/questions_frozen_2026-12-20.json` (a test checks its SHA-256),
+and 14 new ones to `benchmarks/questions_two_countries.json`; on this run the old set scores 37 of 39 with the same
+four misses, the new one 12 of 12 with both sides right and 2 of 2 three-country questions refused.
 Forward placebo draws that move each group of overlapping windows by its own offset (19 December 2026): a fifth
 design of `tariffatlas/placebo.py`, `grouped_forward`, splits the 27 real pre-event windows into the 14 groups that
 share days, moves each on by its own offset drawn with the seed (39 to 93 allowed per group) and keeps a draw only if

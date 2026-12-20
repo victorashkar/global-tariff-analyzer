@@ -6,6 +6,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ### Added
 
+- The question box reads two countries in one question. "Compare US duty on steel from Japan and Korea" or "What
+  does Canada charge on US goods versus Mexico?" now gets two answers side by side, each from its own sources and
+  titled with its side (the US duty on that country's goods, or its duty on US goods), in both themes and stacked on
+  a phone; before, the box answered for the first country and dropped the other. A question naming three countries
+  is refused with a plain message. The old benchmark questions are frozen in
+  `benchmarks/questions_frozen_2026-12-20.json` (a test checks the file byte for byte) and the new questions are a
+  separate set, so `benchmarks/RESULTS.md` shows the old score on the old questions (37 of 39) and the new score on
+  the new ones (12 of 12 with both sides right, 2 of 2 refused). ([#196])
+
 - The event study has a fifth placebo design for the pre-event window: the real windows are split into the groups
   that share days (14 groups of 1 to 4 windows), and each group is moved on, after the actions, by its own random
   offset, keeping a draw only if no two moved groups share a day. Every draw keeps the real shared days, so it is as

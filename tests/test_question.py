@@ -63,3 +63,41 @@ def test_intent_patterns():
 def test_direction_needs_the_other_country_doing_the_charging():
     assert question.partner_charges_us("Tariffs on US exports by Japan", "Japan")
     assert not question.partner_charges_us("What duty applies to goods from Vietnam?", "Vietnam")
+
+
+# Two countries in one question. Each country, its side (US duty on its goods, "us", or its duty on US goods,
+# "theirs") and the order were read off the question by hand.
+TWO_COUNTRIES = [
+    ("US duty on Chinese and Indian electronics", [("CHN", "us"), ("IND", "us")]),
+    ("What does Brazil charge on US goods versus Argentina?", [("BRA", "theirs"), ("ARG", "theirs")]),
+    ("tariff on goods from Thailand vs goods from Vietnam", [("THA", "us"), ("VNM", "us")]),
+    ("Do Canada and Mexico tax American steel?", [("CAN", "theirs"), ("MEX", "theirs")]),
+    ("Is Japan's tariff on US food higher than Korea's?", [("JPN", "theirs"), ("KOR", "theirs")]),
+    ("US tariff on Switzerland compared with the UK", [("CHE", "us"), ("GBR", "us")]),
+    ("What does the US charge on Turkish goods and what does India charge on US goods?", [("TUR", "us"), ("IND", "theirs")]),
+    ("India's duty on US machinery or the US duty on Vietnamese machinery", [("IND", "theirs"), ("VNM", "us")]),
+    ("Trinidad and Tobago or Jamaica: US tariff", [("TTO", "us"), ("JAM", "us")]),      # "and" inside a name
+    ("Hong Kong, China versus Taiwan: what is the US tariff?", [("HKG", "us"), ("TWN", "us")])]   # a comma too
+
+
+@pytest.mark.parametrize("text,expected", TWO_COUNTRIES)
+def test_two_countries_and_the_side_of_each(names, text, expected):
+    found = names.find_all(text)
+    assert [(iso, side) for (iso, *_), side in zip(found, question.sides(text, found, names))] == expected
+
+
+def test_a_country_named_twice_is_one_country(names):
+    assert [f[0] for f in names.find_all("Chinese steel: what does China charge on US steel?")] == ["CHN"]
+
+
+def test_the_part_of_the_question_that_belongs_to_each_country(names):
+    text = "What does Canada charge on US goods versus Mexico?"
+    (_, canada, *span_c), (_, mexico, *span_m) = names.find_all(text)
+    assert question.part_of(text, *span_c, names) == "What does Canada charge on US goods"
+    assert question.part_of(text, *span_m, names) == "Mexico?"
+    assert question.stated_side("Mexico?", mexico) is None              # so Mexico takes Canada's side
+
+
+def test_three_countries_are_all_found(names):
+    found = names.find_all("Compare US duty on steel from Japan, Korea and Germany")
+    assert [f[0] for f in found] == ["JPN", "KOR", "DEU"] and len(found) > question.MOST_COUNTRIES
