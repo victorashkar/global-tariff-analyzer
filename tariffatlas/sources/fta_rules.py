@@ -56,7 +56,8 @@ SPLIT_WORDS = {"ch ange": "change", "ch apter": "chapter", "chapte r": "chapter"
                "terr itory": "territory", "territo ry": "territory", "th e": "the", "Di stillation": "Distillation",
                "anal ytical": "analytical", "cont rolled": "controlled", "im ported": "imported", "pe rformed": "performed",
                "separa tion": "separation", "elimin ation": "elimination", "eliminati on": "elimination",
-               "notchi ng": "notching", "at tachments": "attachments"}
+               "notchi ng": "notching", "at tachments": "attachments", "Unite d": "United", "ag reement": "agreement",
+               "Mexi co": "Mexico", "Cana da": "Canada"}
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,7 @@ CHAPTER_URLS = {
                        "Annex_4-B_Fibers_Yarns_and_Fabrics_Not_Available_in_Commercial_Quantities.pdf",
     "KORUS Appendix 4-B-1": "https://ustr.gov/sites/default/files/"
                             "Annex_4-B-1_Fibers_Yarns_and_Fabrics_Not_Available_in_Commercial_Quantities.pdf",
+    "CAFTA-DR Annex 4.1": "https://ustr.gov/sites/default/files/uploads/agreements/cafta/asset_upload_file23_3943.pdf",
 }
 PASSAGES = (
     ("KORUS", "Article 6.6", "KORUS", "ARTICLE 6.6: DE MINIMIS", "ARTICLE 6.7"),
@@ -108,6 +110,12 @@ PASSAGES = (
     ("KORUS", "Article 4.2.8", "KORUS Chapter 4", "Treatment of Sets", "ARTICLE 4.3"),
     ("KORUS", "Annex 4-B", "KORUS Annex 4-B", "Annex 4-B", ""),
     ("KORUS", "Appendix 4-B-1", "KORUS Appendix 4-B-1", "Appendix 4-B-1", "1 For greater certainty"),
+    # Accumulation and cumulation: KORUS Article 6.5, CAFTA-DR Article 4.5, and CAFTA-DR Appendix 4.1-B (Cumulation in
+    # Chapter 62, which Chapter Rule 5 of chapter 62 sends to), its paragraph 1 with footnote 1(a) and (b), the dates
+    # on which it enters into force for materials produced in Mexico and in Canada.
+    ("KORUS", "Article 6.5", "KORUS", "ARTICLE 6.5: ACCUMULATION", "ARTICLE 6.6"),
+    ("CAFTA-DR", "Article 4.5", "CAFTA-DR", "Article 4.5: Accumulation", "Article 4.6"),
+    ("CAFTA-DR", "Appendix 4.1-B", "CAFTA-DR Annex 4.1", "Appendix 4.1-B", "(c) For purposes of this Rule"),
 )
 
 # The Office of Textiles and Apparel (ITA) on what became of Annex 4-B: its page for Korea says when it ceased to apply.
@@ -164,9 +172,9 @@ def excerpt(text, agreement):
 
 def passage(text, start, end):
     """A passage of a chapter's or annex's text, from its first line to the line before `end`, without page
-    numbers ("6-5", "4-19", "3-21") and footnotes. A line the PDF breaks after the hyphen of "non-" (CAFTA-DR Article
+    numbers ("6-5", "4-19", "3-21", "Annex 4.1-138") and footnotes. A line the PDF breaks after the hyphen of "non-" (CAFTA-DR Article
     3.25.9: "the non-" / "originating goods") is joined to the next, so the word reads as printed."""
-    return _lines(text, start, end, r"^\d-\d+$").replace(" non-\n", " non-")
+    return _lines(text, start, end, r"^(?:\d-\d+|Annex 4\.1-\d+)$").replace(" non-\n", " non-")
 
 
 def ita_paragraph(html):

@@ -427,7 +427,8 @@ def refresh_fta_origin():
     rules of chapters 50 to 63), the de minimis article of each (KORUS 6.6, CAFTA-DR 4.6) with its exceptions (Annex
     6-B, Annex 4.6), and the de minimis by weight of a textile or apparel good (CAFTA-DR Article 3.25.7 and 3.25.8,
     KORUS Article 4.2.7), CAFTA-DR Article 3.25.9 on sets, and for KORUS's short supply and sets Annex 4-B, Appendix 4-B-1, Article 4.2.8 and ITA's
-    statement that Annex 4-B has ceased to apply, stored in data/fta_origin/texts.jsonl; then the rules read from
+    statement that Annex 4-B has ceased to apply, and the accumulation articles (KORUS 6.5, CAFTA-DR 4.5) with CAFTA-DR
+    Appendix 4.1-B (cumulation with Canadian and Mexican materials in chapter 62), stored in data/fta_origin/texts.jsonl; then the rules read from
     the stored text, one row per way to qualify, as the dbt seed warehouse/seeds/fta_origin_rules.csv, Appendix
     4-B-1's lists as the seed korus_short_supply and the provisions quoted as the seed korus_textile_provisions."""
     texts = {key: fta_rules.pdf_text(fta_rules.fetch(url)) for key, url in fta_rules.CHAPTER_URLS.items()}
@@ -467,9 +468,9 @@ def refresh_fta_origin():
     write_csv(ROOT / "warehouse" / "seeds" / "fta_origin_rules.csv", rows, fta_rules.SEED_FIELDS)
     record("fta_origin", source="KORUS Annex 6-A (Specific Rules of Origin) Part II, Annex 4-A (Specific Rules of "
                                 "Origin for Textile or Apparel Goods) Section XI, Article 4.2.7, Article 4.2.8, Annex 4-B, "
-                                "Appendix 4-B-1, Article 6.6 and Annex 6-B; "
-                                "CAFTA-DR Annex 4.1 (Specific Rules of Origin) Part II, Article 4.6, Annex 4.6 and "
-                                "Article 3.25.7, 3.25.8 and 3.25.9, USTR",
+                                "Appendix 4-B-1, Article 6.5, Article 6.6 and Annex 6-B; "
+                                "CAFTA-DR Annex 4.1 (Specific Rules of Origin) Part II and Appendix 4.1-B, Article 4.5, "
+                                "Article 4.6, Annex 4.6 and Article 3.25.7, 3.25.8 and 3.25.9, USTR",
            url=fta_rules.ANNEXES["KORUS"].url, urls=[annex.url for annex in fta_rules.ANNEXES.values()]
            + [fta_rules.TEXTILE_ANNEX.url] + sorted(fta_rules.CHAPTER_URLS.values()) + [fta_rules.ITA_KOREA[2]],
            files=["data/fta_origin/texts.jsonl", "warehouse/seeds/fta_origin_rules.csv",
