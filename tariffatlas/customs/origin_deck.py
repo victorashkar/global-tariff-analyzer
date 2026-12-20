@@ -41,6 +41,10 @@ Drawn from the same result as the origin page (web.origin_pages.assess), so its 
                         supplier's non-originating materials and what VNM counts of it before and after, then VNM and
                         the regional value content by transaction value and by net cost before and after; the notes
                         quote the article
+    chapter notes       USMCA goods of chapters 61 to 63: a table of each material a chapter note of Annex 4-B names
+                        (sewing thread, pocket bag fabric, narrow or coated fabrics), where it was formed, the note and
+                        its result, from the same rows of the dbt seed usmca_chapter_notes the page and the workbook
+                        read; the notes quote every note that fails the good
     value content       the regional value content by each method at the agreement's usual thresholds, and the
                         product-specific rule's verdict when the code has one
 
@@ -51,7 +55,7 @@ from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
 from pptx.util import Inches, Pt
 
-from . import automotive, korus_textiles, tariff_shift
+from . import automotive, chapter_notes, korus_textiles, tariff_shift
 from .deck import MIMETYPE, WIDE, BLUE, _blank, _new_deck, _save, _table, _text_box, _title_slide
 
 GREY = RGBColor(0xA0, 0xA8, 0xB2)
@@ -420,6 +424,46 @@ def _supplier_slide(deck, result):
               size=14)
 
 
+NOTE_RESULTS = {"met": "met", "fails": "fails the good", "depends": "fails it only for some goods of the code",
+                "not given": "not checked: not given", "not reached": "does not reach the good",
+                "not in force": "not in force on the date of entry", "lifted": "lifted by Note 1 or its subheading's note"}
+
+
+def _notes_slide(deck, result):
+    """USMCA chapters 61 to 63: each material a chapter note names, where it was formed and the note's result."""
+    shift = result["shift"]
+    notes = shift.notes
+    rows = []
+    for c in notes.rows:
+        m = c.material
+        formed = ""
+        if m is not None:
+            formed = chapter_notes.place(m.formed_in)
+            if c.second_place:
+                formed += "; its %s formed in %s" % ("yarn" if c.note.needs == "formed_and_yarn" else "base fabric",
+                                                     chapter_notes.place(c.second_place))
+        rows.append(("Chapter %s %s" % (c.note.chapter, c.note.note), c.note.asks_for, m.label if m else "", formed,
+                     NOTE_RESULTS.get(c.status, c.status)))
+    if notes.failing:
+        title = "Chapter notes: %s fails the good" % " and ".join(
+            "Chapter %s %s" % (c.note.chapter, c.note.note) for c in notes.failing)
+    elif notes.depending:
+        title = "Chapter notes: met only if the good is not one of the %s" % notes.depending[0].note.unless_words
+    else:
+        title = "Chapter notes of chapter %s: none fails the good" % notes.chapter
+    quoted = notes.failing + notes.depending
+    lines = ["%s %s: “%s”" % ("Chapter " + c.note.chapter, c.note.note, c.note.quote) for c in quoted]
+    lines.append("The notes come before the rule of the code: a material a note reaches that was formed outside Canada, "
+                 "Mexico and the United States fails the good whatever the rule says. On the rule of %s alone the "
+                 "good %s it. Where each material was formed is as typed; keep the supplier's statement of it with the "
+                 "claim. Source: %s (%s)." % (tariff_shift.dotted(shift.good), VERDICTS.get(shift.rule_verdict,
+                                                                                         shift.rule_verdict),
+                                              notes.rows[0].note.passage, notes.rows[0].note.source_url))
+    slide = _blank(deck, title, "\n".join(lines))
+    _table(slide, Inches(0.5), Inches(1.3), WIDE - Inches(1),
+           ("Note", "What it names", "Material given", "Formed in", "Result"), rows, (2.4, 3.3, 2.4, 2.4, 1.83), 11)
+
+
 def _value_slide(deck, result):
     shift = result["shift"]
     rows = [(t.score.method, t.score.formula, "%.2f%%" % t.score.content, "%g%%" % t.threshold,
@@ -495,5 +539,7 @@ def origin_deck(store, result):
         _set_slide(deck, result)
     if result.get("supplier_work"):
         _supplier_slide(deck, result)
+    if shift is not None and shift.notes is not None and shift.notes.rows:
+        _notes_slide(deck, result)
     _value_slide(deck, result)
     return _save(deck)

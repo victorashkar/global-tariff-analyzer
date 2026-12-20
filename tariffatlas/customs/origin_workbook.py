@@ -56,6 +56,16 @@ blue type):
                     (Material_points + MIN(technology share, 10%) + assembly credit >= LVC_threshold, with
                     Material_points >= LVC_material_threshold, purchases counted only from plants paying at least
                     High_wage_rate); the thresholds that differ for a light truck are IF formulas on Vehicle_type.
+    Chapter notes   for a good of chapters 61 to 63, one row per material a chapter note of Annex 4-B names (sewing
+                    thread, pocket bag fabric, narrow fabrics of 5806.20 or 60.02, the fabrics of a coated fabric of
+                    59.03), or per note when none was given, from the same rows of the dbt seed
+                    usmca_chapter_notes the page reads (customs/chapter_notes.py). Per row:
+                        in the Parties = IF(AND(OR(tests formed=0, formed in is CA, MX or US),
+                                                OR(tests second place=0, yarn or base fabric in CA, MX or US)), 1, 0)
+                        met            = IF(reaches=0, 1, IF(code="", 1, IF(in the Parties=1, 1,
+                                            IF(only some goods of the code=1, 0.5, 0))))
+                    Chapter_notes_met = MIN of the rows feeds the Verdict: 0 is "does not meet" whatever the ways
+                    say, 0.5 "may or may not meet", 1 leaves the ways to decide.
     Sources         the rule's words, Section A(a) and (c) of the annex when an item's rule applies, the
                     item's row of Section C (or, for the three items Section C leaves out, the passage of
                     General Note 11 that gives their lines), Articles 4.11 and 4.12, Articles 6.1.2 and 6.1.3
@@ -109,6 +119,8 @@ CHECK = "Origin check"
 ITEMS = "Items"
 CONCORDANCE = "Concordance"
 SOURCES = "Sources"
+CHAPTER_NOTES = "Chapter notes"
+PARTY_TEST = 'OR({0}="CA",{0}="MX",{0}="US")'
 FIRST_MATERIAL_ROW = 16
 SECTION_A = ("(a) the tariff items referred to in this Annex, shown generically in this Annex by eight-digit numbers "
              "comprised of six numeric and two alpha characters, refer to the Party-specific tariff items shown in "
@@ -370,6 +382,16 @@ def origin_workbook(store, result):
     _name(book, "Way_sheets_fit", check, match.coordinate)
     row += 1
 
+    # The chapter notes of chapters 61 to 63 come before the rule: their sheet's result feeds every verdict below.
+    notes_met = None
+    if shift.notes is not None and shift.notes.rows:
+        notes_met = _chapter_notes_sheet(book, book.create_sheet(CHAPTER_NOTES), shift.notes)
+        row += 1
+        _formula(_row(check, row, "Chapter notes met (1, 0.5 or 0)",
+                      "from the Chapter notes sheet: 0 when a material a note reaches was formed outside the Parties"),
+                 "=%s" % notes_met)
+        row += 1
+
     # One sheet per way, then the verdict of each rule on the first sheet.
     row += 1
     check.cell(row, 1, "Ways to qualify (any one is enough)").font = BOLD
@@ -393,9 +415,14 @@ def origin_workbook(store, result):
         fallback = ("cannot be decided here: read way %s by hand" % ", ".join(map(str, unread))) if unread \
             else "does not meet"
         condition = met_names[0] + "=1" if len(met_names) == 1 else "OR(%s)" % ",".join(n + "=1" for n in met_names)
+        formula = '=IF(%s,"meets",%s)' % (condition, _quoted(fallback))
+        if notes_met:
+            formula = '=IF({0}=0,"does not meet",IF({1},IF({0}<1,"may or may not meet","meets"),{2}))'.format(
+                notes_met, condition, _quoted(fallback))
         verdict = _formula(_row(check, row, "Verdict%s" % (" (%s)" % rule_result.rule.scope if rule_result.rule.scope else ""),
-                                "the good meets the product-specific rule %s if any way is met" % rule_result.rule.printed),
-                           '=IF(%s,"meets",%s)' % (condition, _quoted(fallback)))
+                                "the good meets the product-specific rule %s if any way is met%s" % (
+                                    rule_result.rule.printed, ", and no chapter note fails it" if notes_met else "")),
+                           formula)
         verdict.font = BOLD
         name = "Verdict" if not several else "Verdict_rule_%d" % rule_number
         _name(book, name, check, verdict.coordinate)
@@ -414,9 +441,65 @@ def origin_workbook(store, result):
         _text(sources.cell(row, 2), "data/usmca/appendix_automotive.txt (Articles 1, 3, 6 and 7 and Tables A.1 and A.2 "
                                     "of the Appendix to Annex 4-B), from %s; the thresholds are the dbt seed "
                                     "warehouse/seeds/automotive_thresholds.csv" % usmca.PDF_URL).font = PLAIN
-    order = {CHECK: 0, AUTOMOTIVE: 0.5, ITEMS: 2, CONCORDANCE: 3, SOURCES: 4}
+    order = {CHECK: 0, AUTOMOTIVE: 0.5, CHAPTER_NOTES: 0.7, ITEMS: 2, CONCORDANCE: 3, SOURCES: 4}
     book._sheets.sort(key=lambda ws: order.get(ws.title, 1))
     return _save(book)
+
+
+def _chapter_notes_sheet(book, sheet, notes):
+    """The chapter notes of USMCA Annex 4-B for a good of chapters 61 to 63 (customs/chapter_notes.NotesResult), one
+    row per material a note names, or per note when none was given; returns the defined name of the cell that feeds
+    the Verdict (Chapter_notes_met: 1 met, 0.5 met only for some goods of the code, 0 failed)."""
+    widths = {"A": 26, "B": 34, "C": 26, "D": 12, "E": 12, "F": 18, "G": 18, "H": 12, "I": 12, "J": 12, "K": 12,
+              "L": 10, "M": 60, "N": 110}
+    for col, width in widths.items():
+        sheet.column_dimensions[col].width = width
+    sheet["A1"] = "USMCA Annex 4-B: chapter notes of chapter %s, applied before the rule of the code" % notes.chapter
+    sheet["A1"].font = TITLE
+    sheet["A2"] = INPUT_LEGEND
+    sheet["A2"].font = PLAIN
+    sheet["A3"] = ("Date of entry %s. A material a note reaches must be formed (and finished) in Canada, Mexico or the "
+                   "United States (CA, MX, US); type another country to see the verdict change." % notes.entered.isoformat())
+    sheet["A3"].font = PLAIN
+    header = ("Note", "What it names", "Material given", "Code (digits)", "Reaches the good (1 or 0)",
+              "Formed and finished in", "Yarn or base fabric formed in", "Tests where formed (1 or 0)",
+              "Tests yarn or base fabric (1 or 0)", "Only some goods of the code (1 or 0)", "In the Parties", "Met",
+              "Why (as found by the app)", "The note's words")
+    for col, text in enumerate(header, 1):
+        sheet.cell(5, col, text).font = BOLD
+    first = 6
+    for index, c in enumerate(notes.rows):
+        r = first + index
+        note, m = c.note, c.material
+        _text(sheet.cell(r, 1), "Chapter %s %s" % (note.chapter, note.note)).font = PLAIN
+        _text(sheet.cell(r, 2), note.asks_for).font = PLAIN
+        _text(sheet.cell(r, 3), m.label if m else "").font = PLAIN
+        _input(sheet.cell(r, 4), m.code if m else "")
+        _input(sheet.cell(r, 5), c.reaches)
+        _input(sheet.cell(r, 6), m.formed_in if m else "")
+        _input(sheet.cell(r, 7), c.second_place)
+        _input(sheet.cell(r, 8), 0 if note.needs == "base_fabric" else 1)
+        _input(sheet.cell(r, 9), 1 if note.needs in ("formed_and_yarn", "base_fabric") else 0)
+        _input(sheet.cell(r, 10), 1 if note.not_for_unless else 0)
+        _formula(sheet.cell(r, 11), "=IF(AND(OR(H{0}=0,{1}),OR(I{0}=0,{2})),1,0)".format(
+            r, PARTY_TEST.format("F%d" % r), PARTY_TEST.format("G%d" % r)))
+        _formula(sheet.cell(r, 12), '=IF(E{0}=0,1,IF(D{0}="",1,IF(K{0}=1,1,IF(J{0}=1,0.5,0))))'.format(r))
+        _text(sheet.cell(r, 13), "%s: %s" % (c.status, c.why)).font = PLAIN
+        _text(sheet.cell(r, 14), note.quote).font = PLAIN
+        sheet.cell(r, 14).alignment = Alignment(wrap_text=False)
+    last = first + len(notes.rows) - 1
+    row = last + 2
+    met = _formula(_row(sheet, row, "Chapter notes met",
+                        "the lowest Met above: 0 fails the good, 0.5 fails it only for some goods of the code"),
+                   "=MIN(L%d:L%d)" % (first, last))
+    met.font = BOLD
+    _name(book, "Chapter_notes_met", sheet, met.coordinate)
+    row += 2
+    sheet.cell(row, 1, "Source").font = BOLD
+    _text(sheet.cell(row, 2), "%s, %s; the rows are the dbt seed warehouse/seeds/usmca_chapter_notes.csv, each note "
+                              "quoted from data/usmca/chapter4_annexes.txt" % (
+                                  notes.rows[0].note.passage, notes.rows[0].note.source_url)).font = PLAIN
+    return "Chapter_notes_met"
 
 
 def _rule_words(shift):

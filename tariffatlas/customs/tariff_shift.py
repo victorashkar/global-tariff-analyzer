@@ -85,6 +85,9 @@ UNLISTED = "materials without a code"
 CUT_AND_SEWN = re.compile(r"^provided that the good is (?:both )?cut(?: \(or knit to shape\))?(?: or knit to shape)?"
                           r"(?:, or both,)? and sewn or otherwise assembled in the territory of one or (?:both|more) of "
                           r"the Parties$")
+# The same words with the spaces taken out: the PDF's text breaks some words ("otherwise ass embled" in the rule of
+# 62.01-62.04), which must not keep the box from settling the condition.
+CUT_AND_SEWN_JOINED = re.compile(CUT_AND_SEWN.pattern.replace(" ", ""))
 FORWARD_WORDS = {
     "fiber": "Fiber forward: this way refuses some non-originating fibers, so even the fibers of the component must be "
              "formed in the territory of the Parties.",
@@ -215,6 +218,7 @@ class Assessment:
     agreement: str = "USMCA"
     assembled: bool = False     # the user states the good was cut (or knit to shape) and sewn in the Parties
     short_supply: list = field(default_factory=list)   # [korus_textiles.ShortSupply] of the materials marked so
+    notes: object = None        # chapter_notes.NotesResult of a USMCA good of chapters 61 to 63, set by the page
 
     @property
     def terms(self):
@@ -250,13 +254,25 @@ class Assessment:
         return [s for key, s in self.paths if key == item]
 
     @property
-    def verdict(self):
+    def rule_verdict(self):
+        """The verdict of the rule of the good's code alone."""
         verdicts = {r.verdict for r in self.rules}
         if not self.rules:
             return "no rule"
         if len(verdicts) == 1:
             return verdicts.pop()
         return "depends"
+
+    @property
+    def verdict(self):
+        """The rule's verdict, after the chapter notes of USMCA chapters 61 to 63: a material a note reaches that was
+        formed outside the Parties fails the good whatever the rule says (chapter_notes.py)."""
+        verdict = self.rule_verdict
+        if self.notes is not None and self.notes.verdict == "fails":
+            return "fails"
+        if self.notes is not None and self.notes.verdict == "depends" and verdict in ("meets", "unchecked"):
+            return "depends"
+        return verdict
 
 
 def dotted(code):
@@ -499,7 +515,8 @@ def assess_alternative(book, rule, alternative, good, materials, unlisted, costs
             lines += ["Regional value content by %s: not scored (%s)" % (method, reason.rstrip(".")) for method, reason in skipped]
             if not any(t.passes for t in result.tests):
                 return result
-    if alternative.condition and assembled and CUT_AND_SEWN.match(alternative.condition):
+    if alternative.condition and assembled and (CUT_AND_SEWN.match(alternative.condition) or
+                                                CUT_AND_SEWN_JOINED.match(alternative.condition.replace(" ", ""))):
         result.stated.append(alternative.condition)
         lines.append("Stated by the user: the good was cut (or knit to shape) and sewn or otherwise assembled in the "
                      "territory of the Parties, as the rule asks: “%s”." % alternative.condition)

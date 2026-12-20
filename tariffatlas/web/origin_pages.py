@@ -8,8 +8,8 @@ from datetime import date
 from flask import Blueprint, Response, render_template, request
 
 from .. import charts
-from ..customs import (automotive, korus_textiles, origin_deck, origin_workbook, supplier_costs, tariff_shift,
-                       yarn_suppliers)
+from ..customs import (automotive, chapter_notes, korus_textiles, origin_deck, origin_workbook, supplier_costs,
+                       tariff_shift, yarn_suppliers)
 from ..customs.workbook import MIMETYPE
 from ..customs.regional_value import AGREEMENTS, METHODS, ContentError, Costs, qualify
 from ..sources import usmca
@@ -59,6 +59,38 @@ RENUMBERED_EXAMPLE = {"agreement": "USMCA", "hts": "2202.99.10", "value": "10000
 TEXTILE_EXAMPLE = {"agreement": "USMCA", "hts": "6105.10.00", "value": "12", "total_cost": "10", "excluded_costs": "0.5",
                    "weight": "0.2",
                    "materials": "5402.45.00, 0.40, nylon filament yarn, 0.016 kg\n9606.21.40, 0.30, plastic buttons"}
+# Invented garments made in Mexico under the chapter notes of USMCA Annex 4-B, worked by hand in docs/HOW_IT_WORKS.md.
+# A men's woven cotton shirt of 6205.20.20: its shell fabric is woven in Mexico from US yarn (originating, in VOM), its
+# plastic buttons come from China (chapter 96 to chapter 62, a change of chapter) and it is sewn with polyester thread
+# of 55.08 formed and finished in Mexico, so Chapter 62 Note 4 is met and the rule of 6205.20-6205.30 is met.
+SHIRT_NOTES_EXAMPLE = {"agreement": "USMCA", "hts": "6205.20.20", "value": "14", "originating": "4", "total_cost": "12",
+                       "excluded_costs": "0.5", "weight": "0.25", "assembled": "1",
+                       "materials": "9606.21.40, 0.30, plastic buttons from China",
+                       "note_materials": "sewing thread, 5508.10, Mexico"}
+# The same shirt sewn with thread bought in China: the thread (0.003 kg) is excepted by the rule (55.08) but is 1.20% of
+# the 0.25 kg shell, within the 10% of Article 6.1.3, so the rule alone is met; Chapter 62 Note 4 fails the good.
+SHIRT_THREAD_EXAMPLE = dict(SHIRT_NOTES_EXAMPLE, materials=SHIRT_NOTES_EXAMPLE["materials"] +
+                            "\n5508.10.00, 0.10, polyester sewing thread from China, 0.003 kg",
+                            note_materials="sewing thread, 5508.10, China")
+# Men's cotton trousers of 6203.42.45 (not denim): zipper and button from China, cotton thread of 52.04 formed in
+# Mexico, and pocket bags of polyester-cotton fabric (5513.11) woven in Mexico from yarn spun in China. Chapter 62 Note 5
+# asks for pocket bag fabric "formed and finished in the territory of one or more of the Parties from yarn wholly formed
+# in one or more of the Parties": the yarn is not, so the trousers fail; with US yarn they would originate.
+TROUSERS_EXAMPLE = {"agreement": "USMCA", "hts": "6203.42.45", "value": "22", "originating": "7", "total_cost": "19",
+                    "excluded_costs": "1", "weight": "0.6", "assembled": "1",
+                    "materials": "9607.11.00, 0.40, zipper from China\n9606.21.40, 0.10, button from China",
+                    "note_materials": "sewing thread, 5204.11, Mexico\npocket bag, 5513.11, Mexico, yarn China"}
+TROUSERS_US_YARN_EXAMPLE = dict(TROUSERS_EXAMPLE, note_materials=TROUSERS_EXAMPLE["note_materials"].replace(
+    "yarn China", "yarn United States"))
+# A tarpaulin of 6306.12 sewn in Mexico from PVC-coated fabric of 59.03 made there on polyester fabric woven in China.
+# Chapter 63 Note 2 asks that the fabrics used to make a fabric of 59.03 be formed in the Parties, but "This note shall
+# not apply to ... goods of subheading 6306.12": the note does not reach the tarpaulin, and only the rule of its code
+# decides it.
+TARPAULIN_EXAMPLE = {"agreement": "USMCA", "hts": "6306.12.00", "value": "40", "originating": "6", "weight": "2.5",
+                     "assembled": "1", "materials": "5903.10.25, 18, PVC-coated polyester fabric, 2.4 kg",
+                     "note_materials": "fabric, 5903.10, Mexico, base fabric China"}
+NOTES_EXAMPLES = (SHIRT_NOTES_EXAMPLE, SHIRT_THREAD_EXAMPLE, TROUSERS_EXAMPLE, TROUSERS_US_YARN_EXAMPLE,
+                  TARPAULIN_EXAMPLE)
 # An invented passenger vehicle of 8703.23.01 made in Mexico, worked by hand in docs/HOW_IT_WORKS.md: regional value
 # content (30,000 - 2,000 - 7,000) / 28,000 = 75% exactly; four core parts, the gear box below 75% alone but the
 # super-core at 78%; 72% originating steel and 75% aluminum; labor value content 27 + 9 + 5 = 41.
@@ -298,6 +330,28 @@ def read_bought_in(args, code, materials, costs, store):
     return bought.tested, costs, bought, note
 
 
+def read_notes(args, code, shift, store, entered):
+    """(chapter_notes.NotesResult or None, note) of the chapter notes of USMCA Annex 4-B for a good of chapters 61 to
+    63, from the materials they name (the field `note_materials`) and the boxes `denim` and `listed_shell`. ValueError
+    carries a message for the page."""
+    materials = chapter_notes.read_note_materials(args.get("note_materials", ""))
+    if code != "USMCA":
+        return None, ("The chapter notes stored are those of USMCA Annex 4-B; under %s the materials they name are not "
+                      "tested." % code) if materials else ""
+    if shift is None or store is None:
+        return None, ""
+    found = chapter_notes.assess(store.book, shift.good, materials, entered, ticked_box(args, "denim"),
+                                 ticked_box(args, "listed_shell"))
+    if found is None and materials:
+        return None, ("Only the chapter notes of chapters 61 to 63 are stored; %s is of chapter %s, so the materials "
+                      "they name are not tested." % (tariff_shift.dotted(shift.good), shift.good[:2]))
+    return found, ""
+
+
+def ticked_box(args, name):
+    return args.get(name, "") in ("1", "on", "yes")
+
+
 def accumulating(args):
     return args.get("accumulate", "") in ("1", "on", "yes")
 
@@ -323,7 +377,7 @@ def assess(args, store=None):
                          "the supplier's figures on %s are not used." % (code, ", ".join(m.label for m in
                                                                                          supplier_figures)))
         materials, costs, bought, supplier_note = read_bought_in(args, code, materials, costs, store)
-        shift, shift_note = None, ""
+        shift, shift_note, notes_note = None, "", ""
         entered = read_entry_date(args)
         set_result, set_note = read_set(args, code, store)
         if set_result is not None and not materials:
@@ -341,6 +395,9 @@ def assess(args, store=None):
                 shift = tariff_shift.assess(store.book, args["hts"], materials, costs, unlisted, accumulated,
                                             read_weight(args), agreement=code, assembled=assembled(args),
                                             ticked=ticked(args), entered=entered)
+                # The chapter notes of chapters 61 to 63 come before the rule of the code: a material they reach
+                # formed outside the Parties fails the good (customs/chapter_notes.py).
+                shift.notes, notes_note = read_notes(args, code, shift, store, entered)
         elif materials:
             shift_note = "Enter the good's HTS code to test the materials against the rule of origin of that code."
         vehicle, vehicle_note = None, ""
@@ -356,7 +413,7 @@ def assess(args, store=None):
     articles = getattr(store, "usmca_articles", "") if store is not None else ""
     return {"problem": None, "code": code, "agreement": AGREEMENTS[code], "costs": costs, "tests": tests,
             "supplier_work": worked, "costs_before_4_11_3": before, "tests_before_4_11_3": tests_before,
-            "work_note": work_note,
+            "work_note": work_note, "notes_note": notes_note,
             "article_4_11_3": usmca.article_paragraph(articles, "4.11", 3) if worked and articles else "",
             "skipped": skipped, "passing": [t.score.method for t in tests if t.passes], "shift": shift,
             "shift_note": shift_note, "materials": materials, "unlisted": unlisted, "accumulated": accumulated,
@@ -408,11 +465,12 @@ def origin_pages(store=None):
         given = request.args.to_dict()
         given.pop("accumulate", None)
         compare = [dict(e) for e in (SHIFT_EXAMPLE, ITEM_EXAMPLE, RENUMBERED_EXAMPLE, TEXTILE_EXAMPLE) + AUTO_EXAMPLES
-                   + FTA_EXAMPLES + SUPPLIER_EXAMPLES]
+                   + FTA_EXAMPLES + SUPPLIER_EXAMPLES + NOTES_EXAMPLES]
+        boxes = ("assembled", "short_supply", "denim", "listed_shell")
         for e in compare:
-            for box in ("assembled", "short_supply"):
+            for box in boxes:
                 e.pop(box, None)
-        for box in ("assembled", "short_supply"):
+        for box in boxes:
             given.pop(box, None)
         invented = example or given in compare
         return render_template("origin.html", result=result, args=args, example=invented, agreements=AGREEMENTS,
@@ -426,6 +484,8 @@ def origin_pages(store=None):
                                short_supply_examples=(KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, KOREA_SHIRT_UNTICKED_EXAMPLE),
                                set_examples=KOREA_SET_EXAMPLES, traced_set_examples=TRACED_SET_EXAMPLES,
                                yarn_examples=YARN_EXAMPLES, cupro_examples=CUPRO_EXAMPLES, supplier_examples=SUPPLIER_EXAMPLES,
+                               notes_examples=NOTES_EXAMPLES, kind_words=chapter_notes.KIND_WORDS,
+                               place=chapter_notes.place,
                                bought_parties=yarn_suppliers.PARTIES,
                                vehicles=automotive.VEHICLES, vehicle_rows=automotive.rows,
                                core_parts=store.book.core_parts() if store else [],
