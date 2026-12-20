@@ -148,7 +148,47 @@ national gain 0.0341 and W is 0.0341 - 0.0621 = -0.0280 per dollar of imports, s
 = 0.549: free trade holds for anyone who discounts the future at less than 1 / 0.549 - 1 = 82% a year. With the
 project's assumptions it cannot be held: the US threat of 2% costs the partner less than its own 32% tariff gains
 it, so the war is no punishment. This is the reasoning behind trade agreements that allow retaliation (Bagwell and
-Staiger); the page assumes the threat is believed and the punishment is the optimal tariff, not something harsher.
+Staiger); the page assumes the threat is believed.
+
+**How hard, and for how long.** Real retaliation is set by politics, often above the optimal tariff, and it usually
+ends after a few years. The page has two sliders for it: the punishment as a multiple of the punisher's optimal tariff
+(a quarter to four times), and its length (1 to 10 years, or for ever). A punishment of L years makes cheating worth
+T + W x (d + d² + ... + d^L), so free trade needs d + ... + d^L at least T / -W. The cheater keeps its own tariff while
+punished, since it is its best whatever the others do (each market is separate in this model, so no answer changes
+anyone's best tariff, and the extension needs nothing outside the model).
+
+*One cheat-or-cooperate decision, with numbers.* Two equal countries each buy $1 billion from the other; both import
+demand elasticities are 2 and both supply elasticities 4, so each one's optimal tariff is 1 / 4 = 25%. A government
+that discounts the future at 25% a year has d = 1 / 1.25 = 0.8. It asks: should we put 25% on our imports this year?
+
+1. This year's gain from cheating, T: the national gain of a 25% tariff, $34.13 million.
+2. Each punishment year, W: we keep our $34.13 million but lose $62.12 million on what we sell (the partner's 25% makes
+   our sellers cut their price and sell less), so W = 34.13 - 62.12 = -$27.99 million.
+3. What next year's dollars are worth today: 0.8 for one year, 0.8 + 0.64 + 0.512 = 1.952 for three years, 0.8 / 0.2 = 4
+   for ever.
+4. Weigh them. Punished for ever: 34.13 - 27.99 x 4 = -$77.82 million, so cooperate. Punished for one year only:
+   34.13 - 27.99 x 0.8 = +$11.74 million, so cheat: one year of punishment is too short. Punished for three years:
+   34.13 - 27.99 x 1.952 = -$20.50 million, so cooperate. Punished one year at twice the optimal tariff (50%), which
+   costs us $98.25 million in sales a year and makes W = -$64.12 million: 34.13 - 64.12 x 0.8 = -$17.17 million,
+   cooperate again. A short, harsh punishment can do the work of a long, mild one.
+5. The thresholds behind these answers: 0.549 for ever, 0.613 for three years, 0.532 for one harsh year, and none below
+   1 for one year at 25% (T / -W = 1.22 is more than one year's 1 can reach). A milder punishment, half the optimal
+   tariff (12.5%) for ever, costs us only $1.52 million a year beyond our own gain and needs d of 0.957: a government
+   must value next year's dollar at 96 cents to resist.
+
+Harsh punishment has a price for the punisher too: at 50% the partner gains $17.52 million a year from its own tariff,
+against $34.13 million at 25%. A threat that hurts the one who makes it must be believed before it works; the page says
+what it costs, and assumes it is carried out.
+
+**Several partners.** A country trades with many partners, each with its own supply elasticity and share of its imports
+and exports. The partners table takes up to eight. Cheating means its optimal tariff on each one (1 / that partner's
+supply elasticity), and if all partners punish a tariff on any of them together, T and W are the sums over partners.
+By hand: buy $600 million from A (elasticity 4, optimal tariff 25%) and $400 million from B (elasticity 2, 50%), and
+sell them the same. Cheating gains $20.48 + $35.46 = $55.94 million; both partners punishing at 25% cost $62.12 million
+a year, so W = -$6.17 million and d must be at least 55.94 / 62.12 = 0.901. If each partner answered only for its own
+goods, you could cheat on one at a time: on B you gain $35.46 million a year and lose only $24.85 million, so no
+discount factor below 1 stops it. Partners who punish together hold free trade where each alone cannot. The page
+shows both, and each partner's own threshold for cheating on you.
 
 ## 7. What an average hides
 

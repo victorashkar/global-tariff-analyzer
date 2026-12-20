@@ -238,6 +238,11 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    (`web/flowdata.py`), which calls `recorded.shift`, the function behind the US imports page, and computes each
    line's width and change class on the server, so the figures a reader hovers are those a Python test checks by
    hand. The browser draws them as great circles on the canvas and keeps them as `Path2D` objects for the hover.
+   The terms-of-trade page's yearly game works the same way: as its punishment sliders and partners table move,
+   `terms.js` asks `/api/terms-of-trade/game` (`web/terms_pages.py`, over `terms_of_trade.yearly_game`) for the
+   threshold, the table, the verdict and the chart's points, already written as text, and eases the lines from the
+   old points to the new (at once under reduced motion). The first page and every update come from the same Python,
+   and without the script the Calculate button gives the same page.
    Pinch zoom keeps the two pointers of a touch screen in a map and zooms by the change in their distance, holding
    the point between them still. `browser_tests/` drives the page in Chromium with Playwright from its own image,
    pinned by digest, on an internal compose network with the app container. A kept version lives in the page's link; for a team,

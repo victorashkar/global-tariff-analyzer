@@ -34,9 +34,10 @@ its tests and its part of HOW_IT_WORKS.md.
   and accumulation and cumulation with the other Parties' materials.
 
 ## 3. Models
-- More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
-  optimal tariff as the threat). In this model one more round of answers changes nothing, since each country's best
-  tariff does not depend on the other's; a model where it does needs general equilibrium.
+- A yearly game where each country's best tariff depends on the others' (the punishment and partners extension stays in
+  a model where it does not, since each market is separate); that needs general equilibrium. And partners that differ
+  as buyers of your goods (now all buy them with the same elasticities), and a punisher's own choice whether to carry
+  out a punishment that costs it.
 - The UK's car quota: the order of entry within a month (entries by date, which Census does not publish), now valued
   at the month's average; and the November and December 2026 files when Census publishes them, which replace 2025's
   stand-ins on the next refresh.
@@ -732,5 +733,7 @@ Belarus. Recorded US imports by partner, 2022 to 2025, from the IMF. Shipment wo
 countervailing deposits, informal entries with the fiscal 2027 fees, first-sale value, and drawback following each
 proclamation's quoted rule. Regional value content by four methods under USMCA, KORUS and CAFTA-DR, with a worked
 example. Diversion with a duty on the other origins, and every origin under its own duty at once. The optimal tariff,
-the terms-of-trade gain, the two-country tariff game and the patience free trade needs when it repeats every year. CES and SMART diversion. Tariff structure, escalation and
+the terms-of-trade gain, the two-country tariff game and the patience free trade needs when it repeats every year,
+with a punishment harsher or milder than the optimal tariff, lasting a chosen number of years, and up to eight partners
+(each country's best tariff does not depend on the others', so the extension stays within the model). CES and SMART diversion. Tariff structure, escalation and
 effective protection. Exact p-values, rank tests and corrections. Ranking and two-country pages. Map keys.

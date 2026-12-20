@@ -205,7 +205,13 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   where its trade by code is stored. Taiwan starts from the ordinary rate of its own goods (below).
 - **Optimal tariff:** the terms-of-trade gain and the deadweight loss of a tariff for a large importer, the tariff
   that maximises their difference, read from the measured pass-through, what happens when the partner answers, and
-  how patient both must be for free trade to hold when they meet every year.
+  how patient each must be for free trade to hold when they meet every year: the smallest discount factor, redrawn
+  as you move two sliders (the punishment as a multiple of the punisher's optimal tariff, a quarter to four times,
+  and its length, 1 to 10 years or for ever) or edit a table of up to eight partners (each with its own supply
+  elasticity and share of your imports and exports). With equal sides (elasticities 2 and 4) free trade needs d of
+  0.549 against a punishment at the optimal tariff for ever, 0.347 at twice it, 0.613 for three years and 0.957 at
+  half of it; with the project's US assumptions the partner cannot be held to free trade even by four times the US
+  optimal tariff (8.32%), since it costs the partner less than its own 32.05% tariff gains it.
 - **Tariff structure:** spread, peaks, a restrictiveness index, escalation, and an effective-protection calculator.
 - **Ranking and two countries:** every country under its own duty or a shared one, and any two side by side.
 - **US stocks:** an event study of 12 or 49 US industry portfolios (the user picks) around 27 signed tariff
@@ -1484,7 +1490,7 @@ under Results.
 | `../infra/` | Terraform: the Snowflake database, schemas, warehouse, resource monitor, stage and roles, and the Databricks job (validated, never applied) |
 | `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, the SharePoint library of kept versions (`sharepoint.py`), regional value content, the USMCA tariff shift with de minimis, Party-specific items and accumulation, its Excel workbook (`origin_workbook.py`), the automotive Appendix's four tests (`automotive.py`) and the origin brief (`origin_deck.py`), which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
-| `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff |
+| `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff; the yearly game with a chosen punishment, its length and several partners |
 | `structure.py`, `ranking.py` | what an average hides; all countries under one question |
 | `recorded.py` | recorded US imports by partner: change and share between two years |
 | `model_check.py` | the every-origin model against recorded imports: rank correlation and direction |
@@ -1895,7 +1901,10 @@ clicks the theme button and checks that the choice survives a reload and is on t
 that with nothing stored the background follows the emulated system setting (and changes with it), that each page
 renders in both themes, that at 390 pixels wide the shipment table scrolls inside its box while the page does not
 (the first column staying put), that forms stack and the menu opens and closes, and that reduced motion sets every
-transition to 0s. The test container
+transition to 0s. `browser_tests/test_terms.py` moves the punishment sliders on the terms-of-trade page (by mouse
+value and by the Home and End keys) and types two partners into its table, reading the new threshold each time
+(0.549, 0.347, 0.358, none below 1, 0.901) and the chart's line against the game's JSON, in both themes, at 390
+pixels wide and under reduced motion. The test container
 is only on the compose network `tests`, which is internal: it reaches the app as `http://atlas:5000` and nothing
 else, and one test checks that it cannot open a connection to the internet. (Not `http://app:5000`: Chromium sends
 any host named `app` to HTTPS, since `.app` is a top-level domain on the HSTS preload list.) CI builds both images
@@ -2030,9 +2039,11 @@ images in `docs/screenshots`, each in the light and the dark theme (pass `--chro
   automotive Appendix (regional value content of vehicles and parts, steel and aluminum, labour value) and the
   chapter notes of chapters 61 to 63 (sewing thread, pocket bags) are not applied. The materials' codes, origins and
   weights are taken as given.
-- The optimal-tariff page is a one-product textbook model with constant elasticities. The partner answers with its own
-  optimal tariff; in the yearly game the threat of a war for ever is assumed to be believed, and harsher punishments,
-  other partners and exchange rates are left out.
+- The optimal-tariff page is a one-product textbook model with constant elasticities. In the two-country table the
+  partner answers with its own optimal tariff. In the yearly game the punishment chosen is assumed to be believed and
+  carried out, even where it costs the punisher (the page says how much); every partner buys your goods with the same
+  elasticities; all partners punish a tariff on any of them together (the page also gives the threshold if each
+  answers only for its own goods); and exchange rates are left out.
 - Signing dates, and for five actions the date of an announcement a stored document gives, are used as event dates.
   Leaks and announcements that no stored document dates are caught only if they fall in the 10 trading days before
   signing, and other news fell on the same days. The first three pre-event placebo designs share fewer days than the
