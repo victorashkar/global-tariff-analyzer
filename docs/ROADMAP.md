@@ -22,8 +22,8 @@ its tests and its part of HOW_IT_WORKS.md.
   scopes of orders whose notices predate the Federal Register's online text.
 - Drawback conditions the stored text does not hold: the annexes (13)(a) of 2026-06960 points to (page images), and polysilicon's paragraph (8) of 2026-16400, whose headings are not in
   the stored schedule yet.
-- USMCA rules of origin, what is left: the 178 ways to qualify kept as text, production on non-originating materials
-  in the region (Article 4.11.3, which needs the supplier's costs), the chapter notes of chapters 61 to 63 (sewing
+- USMCA rules of origin, what is left: the 178 ways to qualify kept as text, whether a supplier's own non-originating
+  materials make the good's change of classification (Article 4.11.3 is applied to value content only), the chapter notes of chapters 61 to 63 (sewing
   thread, pocket bags, fabrics that must be formed in the region), Canada's and Mexico's lines for the three items
   Section C leaves out (only the US text prints lines for them), and of the automotive Appendix the change of heading
   of its Article 2, the parts of Tables B to G, heavy trucks and the averaging periods.
@@ -55,6 +55,14 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+USMCA Article 4.11.3 from the supplier's costs (20 December 2026): a non-originating material bought from a supplier
+can carry the supplier's figures on its line (`supplier Mexico 1500`), and when the supplier produced it in Canada,
+Mexico or the United States only the supplier's own non-originating materials stay in VNM. The page shows each such
+material before and after and quotes the article on the rows it changes; the origin workbook moves the value out of
+VNM by formulas over a supplier column per material; the brief has a slide of VNM before and after; and SharePoint's
+*Supplier costs used* column marks the checks that rest on a supplier's figures. A boiler part of 8402.90 with a
+shell machined in Mexico goes from 35.00% and 18.75% to 65.00% and 56.25% and meets its rule, on the page, in the
+workbook's formulas and on the slide; the same shell from China changes nothing.
 Bound rates by line of Switzerland, Australia, Viet Nam and Taiwan, one paced Airflow task per Schedule (20 December
 2026): `bound_refresh.SCHEDULES` holds twelve Schedules (101,312 lines, 38 places), each with the HS edition its CTS
 page names (Switzerland HS2007, Australia HS2012, Viet Nam and Taiwan HS2017), and US exports of 2025 by code to the
