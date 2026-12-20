@@ -16,7 +16,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   agreement's Parties by a list validation; the origin brief gets a slide of the materials counted by cumulation;
   the SharePoint library gets a *Cumulation* column. New worked examples: cotton trousers sewn in Guatemala that fail
   with their Honduran denim uncounted and meet with it counted, and a Korean cable whose build-down content goes from
-  40.00% to 65.00%.
+  40.00% to 65.00%. ([#206])
 
 - The origin page applies USMCA Article 4.11.3: a non-originating material bought from a supplier can end its line
   with the supplier's figures, such as `supplier Mexico 1500` (where the supplier made it, and what its own
