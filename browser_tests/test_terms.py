@@ -62,10 +62,13 @@ def test_partners_typed_into_the_table_redraw_the_threshold(page, app_url):
     first.locator("[name=partner_name]").fill("A")
     first.locator("[name=partner_imports]").fill("60")
     first.locator("[name=partner_exports]").fill("60")
-    blank.locator("[name=partner_name]").fill("B")
+    # B's shares before its name: a named partner with no shares yet is refused (400, "Each partner needs imports or
+    # exports above zero"), and whether the page asks in that moment depends on the machine's speed (one question an
+    # animation frame), so with the name first the number of 400s in the console varied from run to run.
     blank.locator("[name=partner_imports]").fill("40")
     blank.locator("[name=partner_exports]").fill("40")
     blank.locator("[name=partner_supply]").fill("2")
+    blank.locator("[name=partner_name]").fill("B")
     expect(page.locator("#game-you")).to_have_text("0.901")
     expect(page.locator("#game-table th")).to_have_text(["You, against every partner", "A", "B"])
     expect(page.locator("#game-verdict")).to_contain_text("against 0.901 when they answer together")
@@ -78,15 +81,20 @@ def test_partners_typed_into_the_table_redraw_the_threshold(page, app_url):
     expect(page.locator("#game-you")).to_have_text("0.549")
     expect(page.locator("#game-scaled")).to_contain_text("scaled by their sum")
 
-    first.locator("[name=partner_imports]").fill("0")
-    first.locator("[name=partner_exports]").fill("0")
-    expect(page.locator("#game-problem")).to_be_visible()
-    expect(page.locator("#game-problem")).to_contain_text("above zero")
-    first.locator("[name=partner_imports]").fill("100")
-    first.locator("[name=partner_exports]").fill("100")
-    expect(page.locator("#game-problem")).to_be_hidden()
-    # the one console message expected: the game's answer to the shares of zero, 400 on purpose
-    assert page.errors == ["Failed to load resource: the server responded with a status of 400 (BAD REQUEST)"]
+    # One field at a time, each answer awaited before the next change: two fills in a row can land in one animation
+    # frame (one question) or in two (two questions, and two 400s in the console), depending on the machine's speed.
+    # Chromium logs the 400 apart from the page's script, sometimes after the page already shows the problem, so the
+    # test waits for that console message too.
+    problem = page.locator("#game-problem")
+    for field in ("partner_imports", "partner_exports"):
+        with page.expect_console_message(lambda m: m.type == "error"):
+            first.locator("[name=%s]" % field).fill("0")
+        expect(problem).to_be_visible()
+        expect(problem).to_contain_text("above zero")
+        first.locator("[name=%s]" % field).fill("100")
+        expect(problem).to_be_hidden()
+    # the console messages expected: the game's two answers to a share of zero, 400 on purpose
+    assert page.errors == ["Failed to load resource: the server responded with a status of 400 (BAD REQUEST)"] * 2
     page.errors.clear()
 
 
