@@ -22,7 +22,7 @@ It is not a classification tool, a filing tool or a forecast.
 ## Data
 
 Real public data only, listed with links, licences and dates in [DATA.md](DATA.md): World Bank WITS tariff tables
-and the bound rates WITS computes (published as World Bank indicators), the bound duty of every tariff line of eight WTO Schedules (the WTO's Consolidated Tariff Schedules, read from its public pages) with UN Comtrade's US exports by code to the places they bind,
+and the bound rates WITS computes (published as World Bank indicators), the bound duty of every tariff line of twelve WTO Schedules (the WTO's Consolidated Tariff Schedules, read from its public pages) with UN Comtrade's US exports by code to the places they bind,
 the USITC tariff schedule (chapters 1 to 97 and headings 9903), the Federal Register API, World Bank indicators, IMF trade by partner (US imports for 2022 to 2025), US Census Bureau imports from Canada and Mexico by code and special program claimed, and from every country by 10-digit number in chapters 44, 87 and 94 (from Canada and Mexico by month in the 13 chapters where a section 232 list names lines of 8 and 10 digits),
 the WTO's notices of proposed suspension of concessions against US goods (Article 12.5 of the Agreement on Safeguards, docs.wto.org) with UN Comtrade's US exports by code to the members they tax and Eurostat's Comext imports of each EU member from the US by 8-digit CN line, which the EU's lists are matched to line by line,
 and the Kenneth R. French industry returns. A small synthetic sample of shipments is made by a script and labelled synthetic wherever it shows.
@@ -184,7 +184,11 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    lines and builds the models that read them before the history is recorded, and a task `census_claims` that fetches
    the new months of USMCA claims by code and by 10-digit number and builds the two claims marts with their tests, and
    a task `census_claims_all` after it and `census_hts10_all` that runs the Spark job `usmca_claims_hts10` and builds the
-   claims with the model of every chapter's lines and the tests holding it to the 6-digit claims and to Spark; the steps are plain Python in `trade_refresh.py`, which
+   claims with the model of every chapter's lines and the tests holding it to the 6-digit claims and to Spark, and a
+   task `bound_schedule` mapped over the WTO Schedules of `bound_refresh.SCHEDULES` (one paced, retried instance per
+   Schedule, in a one-slot pool `cts`, each staged in `.cache/bound_schedules`), whose `bound_merge` writes
+   `data/wto/bound_lines.csv` only when every Schedule came in and otherwise lists the missing ones in
+   `bound_gaps.csv`, before `bound_lines` weights them by US exports and builds the mart; the steps are plain Python in `trade_refresh.py`, which
    `scripts/refresh.py` also runs without Airflow. The tasks are weighted by each partner's 2025 US imports (IMF),
    largest first, share a one-slot pool `comtrade`, and are chosen with `TRADE_PARTNERS` and `TRADE_TOP_N`; a
    `report` task checks each partner's codes against its IMF total (`coverage_report.csv`), after a `reconcile` task

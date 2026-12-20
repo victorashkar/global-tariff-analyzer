@@ -47,7 +47,7 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
 - **Map:** eight measures: MFN rate, applied rate, rate on US goods, rate on US goods plus the extra duty the partner
   has notified to the WTO against them, ordinary US rate, extra US country-wide duty, the room a country has
   under its WTO bindings (bound minus applied MFN average), and the same room on what it buys from the US
-  (trade-weighted, from the bound rate of every tariff line; 34 places so far). Countries without a figure are
+  (trade-weighted, from the bound rate of every tariff line; 38 places so far). Countries without a figure are
   hatched, with the reason on hover. A "Trade flows to the US" button (or the F key) draws a line from each partner
   to the US from the IMF's recorded imports, the same figures as the US imports page: a line's width is the partner's
   imports in the chosen year (Mexico, the largest in 2025, 14 pixels; a partner with half its imports, 7), and its
@@ -299,8 +299,8 @@ take theirs from the same tokens, so a figure reads the same way on both backgro
 | Event-study and placebo-date results | computed from the Kenneth R. French data library | `data/markets` |
 | Code lists of 31 product-list headings (US notes 16, 20, 31, 33, 37 to 40 and 43 to chapter 99, 11,366 codes), each note's narrowing sentence, the headings its goods are not subject to, and for five of them the condition a user must state | USITC chapter 99 PDF | `data/hts/lists.csv`, `list_codes.csv` |
 | Stacking rules a proclamation sets beyond the schedule's text, each with its quoted Federal Register sentence (8 pairs, one of them a cap applied before an addition) | Federal Register documents stored in `data/federal_register/documents.jsonl` | `warehouse/seeds/stacking_rules.csv` |
-| The bound duty of every tariff line of eight WTO Schedules (the EU's, Japan's, China's, India's, Canada's, Mexico's, Korea's and Brazil's; 69,373 lines), the 34 places they bind, and US exports of 2025 by 6-digit code to the seven places not already stored | WTO Consolidated Tariff Schedules (public pages of ttd.wto.org; no account) and UN Comtrade | `data/wto/bound_lines.csv`, `bound_places.csv`, `us_exports_bound_hs6.csv` |
-| The HS edition each of the eight Schedules is printed in, quoted from its CTS page | WTO Consolidated Tariff Schedules | `data/wto/bound_editions.csv` |
+| The bound duty of every tariff line of twelve WTO Schedules (the EU's, Japan's, China's, India's, Canada's, Mexico's, Korea's, Brazil's, Switzerland's, Australia's, Viet Nam's and Taiwan's; 101,312 lines), the 38 places they bind, US exports of 2025 by 6-digit code to the eleven places not already stored, and the Schedules that did not come in at the last refresh, with the reason (none) | WTO Consolidated Tariff Schedules (public pages of ttd.wto.org; no account) and UN Comtrade | `data/wto/bound_lines.csv`, `bound_places.csv`, `us_exports_bound_hs6.csv`, `bound_gaps.csv` |
+| The HS edition each of the twelve Schedules is printed in, quoted from its CTS page | WTO Consolidated Tariff Schedules | `data/wto/bound_editions.csv` |
 | The WCO's correlation tables (Table II) from HS2002 to HS2007, 2007 to 2012, 2012 to 2017 and 2017 to 2022, page by page as text, and the 6-digit codes of each edition from HS2002 to HS2022 | World Customs Organization (wcoomd.org) and UN Comtrade's code lists | `data/hs/wco_table_ii.jsonl`, `hs6_codes.csv` |
 | One row per pair of old and new 6-digit codes of those tables (3,244 rows), with its relation (1:1, 1:n, n:1, n:n), the codes as printed and the page | read from the stored tables by `tariffatlas/sources/hs_correlation.py` | `warehouse/seeds/hs_correlations.csv` |
 | Bound rates by place and WITS group, simple and trade-weighted, with the lines and dollars of each kind and the US dollars matched directly, through the correlation and not at all | computed by the PySpark job `bound_rates.py` | `data/wto/bound_groups.csv` |
@@ -324,7 +324,7 @@ Download everything again (the WITS part takes a while because requests are spac
 .venv/bin/python scripts/refresh.py hts fedreg     # only some
 .venv/bin/python scripts/refresh.py fedreg_texts   # read again whole any Federal Register text stored cut short, and split each into body and annexes
 .venv/bin/python scripts/refresh.py bound          # bound rates and binding coverage (9 World Bank series)
-.venv/bin/python scripts/refresh.py bound_lines    # the bound duty of every line of eight WTO Schedules (about 4,150 pages, an hour or more), their HS editions and US exports to those places, then the Spark job
+.venv/bin/python scripts/refresh.py bound_lines    # the bound duty of every line of twelve WTO Schedules (about 6,170 pages, several hours the first time), their HS editions and US exports to those places, then the Spark job
 .venv/bin/python scripts/refresh.py hs_correlation # the WCO's four correlation tables and the code lists of HS2002 to HS2022, then the seed
 .venv/bin/python scripts/refresh.py chapters       # HTS chapters 1 to 97, about 5 MB
 .venv/bin/python scripts/refresh.py notes          # US notes 50 and 52, from a 14 MB PDF (needs pypdf)
@@ -749,15 +749,17 @@ mart after `eurostat_cn8`. The Tableau fact and the Power BI table carry the new
 Power BI).
 
 **Bound rates by the 16 groups, from the bound duty of every tariff line.** The World Bank's bound averages cover
-three groups and are simple. `scripts/refresh.py bound_lines` reads the final bound duty of every line of eight WTO
-Schedules (the EU's, which binds its 27 members, Japan's, China's, India's, Canada's, Mexico's, Korea's and
-Brazil's: 69,373 lines, 34 places on the map) from the WTO's Consolidated Tariff Schedules pages on ttd.wto.org,
+three groups and are simple. `scripts/refresh.py bound_lines` reads the final bound duty of every line of twelve WTO
+Schedules (the EU's, which binds its 27 members, Japan's, China's, India's, Canada's, Mexico's, Korea's, Brazil's,
+Switzerland's, Australia's, Viet Nam's and that of the Separate Customs Territory of Taiwan, Penghu, Kinmen and
+Matsu: 101,312 lines, 38 places on the map) from the WTO's Consolidated Tariff Schedules pages on ttd.wto.org,
 which need no account (`tariffatlas/sources/cts.py`; the WTO's bulk download asks for an e-mail address and a
 captcha, so it is not used). The pages send their table 25 lines at a time through Livewire, so the reader asks for
 each page in turn and caches the answers. Each line is read as ad valorem (a rate), per unit or compound (a ceiling
 with no rate) or unbound; a test reads a stored page of Japan's Schedule (16 lines). The step also fetches US exports
-of 2025 by 6-digit code to the seven places not stored yet, and the HS edition each Schedule is printed in (HS2002 for
-the EU, Japan and China, HS2007 for India, Mexico and Brazil, HS2012 for Canada and Korea). `scripts/refresh.py
+of 2025 by 6-digit code to the eleven places not stored yet, and the HS edition each Schedule is printed in (HS2002 for
+the EU, Japan and China, HS2007 for India, Mexico, Brazil and Switzerland, HS2012 for Canada, Korea and Australia,
+HS2017 for Viet Nam and Taiwan). `scripts/refresh.py
 hs_correlation` stores the WCO's four correlation tables from HS2002 to HS2022 (Table II, from wcoomd.org; the WTO's
 docs.wto.org was down for maintenance) and the code lists of each edition, and reads the tables into the dbt seed
 `hs_correlations` (3,244 pairs of old and new codes, each with its relation and the page it is printed on). Each
@@ -767,7 +769,7 @@ is flagged "merged, bounds differ". The PySpark job `bound_rates` averages the a
 group, simple and weighted by US exports (each code's dollars shared evenly among its lines), counts the other two
 kinds and their dollars, and splits the dollars into matched directly, through the correlation and unmatched; the dbt mart `bound_rates_by_group` computes the same in SQL, adds
 WITS's MFN simple average and MFN average on US goods, the gaps and the overhangs, and a dbt test holds it to the
-Spark file within 0.01 on all 578 rows; the same walk in the app's SQLite (`tariffatlas/sql/bound_chain_walk.sql`)
+Spark file within 0.01 on all 646 rows; the same walk in the app's SQLite (`tariffatlas/sql/bound_chain_walk.sql`)
 agrees with Spark within 0.01 points on every place's weighted bound. An overhang is given for a group with lines bound at a rate where the gap is
 not negative and at most 1 line (or, for the trade-weighted one, 1 dollar) in 10 is bound per unit. The country page
 shows the table for all 16 groups, the map gains the trade-weighted overhang over all products, the Tableau extract
@@ -782,8 +784,37 @@ taken at 35%, and a renumbering); `tests/test_hs_correlation.py` checks the seed
 DAX measures in Python on every row and on the EU's 27 members together. Neither Tableau Desktop nor Power BI was
 used: both files were written by hand and never opened in those programs. The job is the ninth task of the
 Databricks bundle and the Terraform job (never deployed); on Snowflake the files, with the editions, the code lists
-and the stored tables, load into schema `raw` with the others (written and compiled, never run against Snowflake); the Airflow task `bound_lines` of `refresh_trade`
-fetches the Schedules and builds the mart with its tests before the history.
+and the stored tables, load into schema `raw` with the others (written and compiled, never run against Snowflake); in
+`refresh_trade` the Schedules are fetched and the mart built with its tests before the history (below).
+
+The four Schedules added last (Switzerland's, Australia's, Viet Nam's and Taiwan's) give the map Australia's 3.78 and
+Viet Nam's 2.48 points of trade-weighted room on US goods. Switzerland gets the reason instead of a figure: 6,963 of
+its 8,476 lines are bound in francs per 100 kg, and 36% of what it buys from the US (semi-manufactured gold among it)
+is on them; its 1,432 lines with a rate are all 0%. Taiwan's bound averages are shown (6.67% simple, 1.95%
+trade-weighted) but WITS has no applied rate for it, so no overhang. The UK stays out: both its CTS pages answer
+"No results found", and its page says so. `tests/test_bound_rates.py` checks two lines of each new Schedule by hand
+against a stored page of its CTS (Swiss unwrought gold "0%" and semi-manufactured gold "320.00 Fr./100 kg brut",
+Australia's 8407.90.02 at 15% and 8408.90 unbound, Viet Nam's pistachios at 15% and shelled walnuts at 30%, Taiwan's
+two cotton fabrics at 7.5% and 10%) and works Viet Nam's trade-weighted bound from three lines on paper (9.08%, through
+the Spark job too); the SQLite walk agrees with the Spark job within 0.01 on all 68 rows of the four places, and the
+dbt mart on all 646. No Snowflake object was added: the files load into the same RAW tables as before, so
+`infra/snowflake.tf` is unchanged (still never applied).
+
+**One Airflow task per Schedule.** Reading the twelve Schedules is about 6,170 calls to ttd.wto.org. In
+`refresh_trade` each Schedule is one instance of the mapped task `bound_schedule` (Airflow's `expand()` over
+`bound_refresh.SCHEDULES`, labelled by the member's name in the CTS address), in a one-slot pool `cts` that the
+Airflow image creates, so ttd.wto.org has one caller at a time, each pausing `CTS_PAUSE` seconds (1) between calls.
+A refused or broken call fails the try, and Airflow retries that Schedule alone six times, waiting 2, 4, 8, 16, 30 and
+30 minutes as for Comtrade; a Schedule the CTS gives no line for fails at once. Each Schedule is staged in
+`.cache/bound_schedules` (the pages in `.cache/cts`, both under `BOUND_CACHE_DIR`), so a retry or a rerun asks only for
+the Schedules, and the pages, still missing. `bound_merge` runs whatever became of them and writes
+`data/wto/bound_lines.csv` only when every Schedule came in; otherwise `data/wto/bound_gaps.csv` lists each missing
+one with its reason, the stored files stay as they were and the task fails, so `bound_lines` (the US exports, in the
+`comtrade` pool, the Spark job and the dbt build) and the history do not run on a half-read set.
+`tests/test_airflow_dag.py` checks the twelve mapped instances, their pause, pool and retries, and runs the two
+steps through Airflow with a fake CTS: Australia refused once (2 tries), Viet Nam every time (7 tries), Taiwan empty
+(1 try); the merge fails, the stored files are byte for byte the same, and the rerun asks only for Viet Nam and
+Taiwan.
 
 **The same dbt project on Snowflake (written and compiled, never run against Snowflake).** `warehouse/profiles.yml`
 has a second output, `snowflake`, whose account, user, password, role, warehouse and database are read from the
@@ -973,7 +1004,7 @@ largest partners first: each fetch task's `priority_weight` is its partner's pla
 (`data/imf/us_imports.csv`), Mexico highest, and a run that stops has already fetched the partners that matter
 most. `TRADE_TOP_N=40` limits a run to the 40 largest, `TRADE_PARTNERS=GBR,FRA` to those named (both: the union;
 neither: every partner, as before). The fetch tasks run in an Airflow pool, `comtrade`, of one slot, which the
-Airflow image creates before it starts (`airflow pools set comtrade 1 ...`), so no two tasks call the Comtrade
+Airflow image creates before it starts (`airflow pools set comtrade 1 ...`, and `cts` for the WTO Schedules), so no two tasks call the Comtrade
 address at once even across runs; `max_active_tasks=1` stays as a second guard. After `shares`, a `report` task
 writes `data/comtrade/coverage_report.csv`: each partner's codes added up and divided by the IMF's figure for US
 imports from it in 2023, flagged when they differ by more than 5%. Before it, `totals` asks Comtrade once for every
@@ -1764,16 +1795,19 @@ bound rate in the source. Over all 160 reporters with bound rates: 64 fully boun
 `tests/test_binding.py` check Mexico, Brazil and China by hand.
 
 **The same room from every tariff line, weighted by what each country buys from the US.** From the bound duty of
-every line of eight WTO Schedules, all products, after matching their older HS editions to the 2025 trade through
+every line of twelve WTO Schedules, all products, after matching their older HS editions to the 2025 trade through
 the WCO's correlation tables: Mexico's bindings average 34.51% simple and 35.25% on what it buys from the US
 (35.10% on direct matches alone), against WITS's MFN rate on US goods of 5.51%, so 29.74 points of room; Brazil
 23.36 points, India 31.28 (but 1,383 of its 5,368 lines are unbound), Korea 14.69, China 2.48, Germany 1.11 and
 Canada 0.69. Korea's trade-weighted bound (28.29%) is well above its simple one (16.30%) because $1.86 billion of
 US maize meets bindings of 328% and 630%. Japan's bound rates on what it buys from the US (2.32%) are below WITS's
 4.53%, so no room is given. The US goods under codes no Schedule line could be found for fell from 5.26% (India) to
-34.13% (China) of a place's purchases to at most 0.11% (Japan). India's fuels are worked by hand in
+34.13% (China) of a place's purchases to at most 0.11% (Japan) for the first eight Schedules; of the four added
+later, Taiwan's 1.48% is left (8541.59, other semiconductor devices, which the WCO's table gives only in words).
+Australia has 3.78 points of room on US goods and Viet Nam 2.48; Switzerland, bound mostly per 100 kg, and Taiwan,
+with no applied rate in WITS, have none to give. India's fuels are worked by hand in
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) (section 16): 31.25% simple, 37.50% trade-weighted, on 4 bound lines
-out of 44. Tests: `tests/test_bound_rates.py`.
+out of 44, and three of Viet Nam's lines to 9.08% trade-weighted. Tests: `tests/test_bound_rates.py`.
 
 **US industry stocks.** The event study on real returns (French data through 2026-10-30) found no reliable pattern.
 It now has two windows: the signing day and the next, and the 10 trading days before signing or, for five actions,
@@ -1911,8 +1945,8 @@ images in `docs/screenshots`, each in the light and the dark theme (pass `--chro
 - WITS averages are from 2023 for most countries and older for some. They leave out chapter 99 duties and later retaliation.
 - Averages hide peaks inside a product group.
 - The World Bank's bound rates are simple averages for three groups only (all, manufactured, primary products). The
-  16 groups and the trade-weighted averages come from the bound duty of every line of eight WTO Schedules (34
-  places); the others are not read yet. They are read from the WTO's public tariff pages, 25 lines a call, because
+  16 groups and the trade-weighted averages come from the bound duty of every line of twelve WTO Schedules (38
+  places); the others are not read yet, and the UK's own Schedule has no rows in the WTO's pages yet. They are read from the WTO's public tariff pages, 25 lines a call, because
   the WTO's bulk download asks for an e-mail address and a captcha. Lines bound per unit have no rate and are left
   out of those averages; each 6-digit code's US dollars are shared evenly among its lines; the Schedules use older
   HS editions than the 2025 trade, so codes are matched through the WCO's correlation tables, and where codes bound

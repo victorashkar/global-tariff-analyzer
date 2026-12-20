@@ -52,10 +52,10 @@ stored copies are committed, so the tests and the app run offline.
 | UN Comtrade, public preview API (no key): US exports in 2025 by 6-digit HS code to each of the 27 EU members (the places a notice with a product list taxes), FOB | https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=842&period=2025&flowCode=X | UN Comtrade terms of use; cite UN Comtrade | 2026-12-14 | 50,236 | `data/wto/us_exports_hs6.csv` |
 | Eurostat, Comext dataset DS-045409 (EU trade since 1988 by HS2-4-6 and CN8), public SDMX 2.1 API (no key): each of the 27 EU members' imports from the United States in 2025 by 8-digit Combined Nomenclature line, in euros (see "WTO notices against US goods" below) | https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-045409/A.{reporter}.US..1.VALUE_IN_EUROS?startPeriod=2025&endPeriod=2025&format=SDMX-CSV (one call a member; Greece is GR) | Eurostat copyright notice: reuse authorised, source acknowledged | 2026-12-16 | 112,285 lines | `data/eurostat/imports_from_us_cn8.csv` |
 | US Census Bureau, U.S. Exports of Domestic and Foreign Merchandise (EXDB), December 2025 file (free, no key): US exports in 2025 to each of the 27 EU members, domestic and foreign, by 10-digit Schedule B number, year to date, summed to 8-digit lines and 6-digit codes, with Schedule B's descriptions from its CONCORD.TXT; and the CN lines' labels from Eurostat's codelist CXT_NC | https://www.census.gov/trade/downloads/2025/Merch/ex_m/EXDB2512.ZIP (layout: https://www.census.gov/foreign-trade/reference/products/layouts/exdb.html); https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/dataflow/ESTAT/DS-045409/latest?references=descendants&detail=referencepartial | US government work; Eurostat copyright notice: reuse authorised, source acknowledged | 2026-12-17 | 60,974 lines, 50,346 codes, 557 seed rows | `data/census/exports_sb8.csv`, `data/census/exports_hs6.csv`, `warehouse/seeds/schedule_b_cn_lines.csv` |
-| WTO Tariff & Trade Data, Consolidated Tariff Schedules (CTS): the final bound duty of every tariff line of Part I, Section I-A (agricultural products) and Section II (other products), of eight Schedules: the EU's (EUN, which binds its 27 members), Japan's, China's, India's, Canada's, Mexico's, Korea's and Brazil's, read from the public pages, 25 lines a page (see "Bound rates by tariff line" below) | https://ttd.wto.org/en/data/cts/{member}/{part} | WTO data, public; cite the WTO | 2026-12-16 | 69,373 lines (64,258 ad valorem, 2,531 per unit or compound, 2,584 unbound); 34 places | `data/wto/bound_lines.csv`, `data/wto/bound_places.csv` |
-| UN Comtrade, public preview API (no key): US exports in 2025 by 6-digit HS code to the seven places with a Schedule read and no row in `us_exports_hs6.csv` (Japan, China, India, Canada, Mexico, Korea, Brazil), FOB | https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=842&period=2025&flowCode=X | UN Comtrade terms of use; cite UN Comtrade | 2026-12-16 | 28,791 | `data/wto/us_exports_bound_hs6.csv` |
+| WTO Tariff & Trade Data, Consolidated Tariff Schedules (CTS): the final bound duty of every tariff line of Part I, Section I-A (agricultural products) and Section II (other products), of twelve Schedules: the EU's (EUN, which binds its 27 members), Japan's, China's, India's, Canada's, Mexico's, Korea's, Brazil's, Switzerland's (CHE), Australia's (AUS), Viet Nam's (VNM) and that of the Separate Customs Territory of Taiwan, Penghu, Kinmen and Matsu (TWN; `chinese-taipei` in the CTS's addresses), read from the public pages, 25 lines a page (see "Bound rates by tariff line" below) | https://ttd.wto.org/en/data/cts/{member}/{part} | WTO data, public; cite the WTO | 2026-12-16 (the first eight), 2026-12-19 (the four added in issue 197); merged 2026-12-20 | 101,312 lines (88,688 ad valorem, 9,743 per unit or compound, 2,881 unbound); 38 places | `data/wto/bound_lines.csv`, `data/wto/bound_places.csv` |
+| UN Comtrade, public preview API (no key): US exports in 2025 by 6-digit HS code to the eleven places with a Schedule read and no row in `us_exports_hs6.csv` (Japan, China, India, Canada, Mexico, Korea, Brazil, Switzerland, Australia, Viet Nam, and Taiwan as Comtrade's partner 490, "Other Asia, nes"), FOB | https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=842&period=2025&flowCode=X | UN Comtrade terms of use; cite UN Comtrade | 2026-12-16 (the first seven), 2026-12-19 (the four added) | 41,069 | `data/wto/us_exports_bound_hs6.csv` |
 | World Customs Organization, Correlation Tables, Table II (HS2002 to HS2007 rev. 4 with its corrigendum, HS2007 to HS2012 rev. 3, HS2012 to HS2017 rev. 1, HS2017 to HS2022), page by page as text; and the 6-digit codes of each edition, from UN Comtrade's classification references H2 to H6 (see "HS editions and the correlation tables" below) | https://www.wcoomd.org/-/media/wco/public/global/pdf/topics/nomenclature/instruments-and-tools/hs-nomenclature-2022/table-ii_en.pdf (and the three older tables); https://comtradeapi.un.org/files/v1/app/reference/H6.json (and H2 to H5) | WCO correlation tables, quoted with the source; UN Comtrade terms of use | 2026-12-17 | 100 pages; 26,485 codes (HS2002 5,225, HS2007 5,053, HS2012 5,206, HS2017 5,388, HS2022 5,613); 3,244 pairs in the seed | `data/hs/wco_table_ii.jsonl`, `data/hs/hs6_codes.csv`, `warehouse/seeds/hs_correlations.csv` |
-| WTO Consolidated Tariff Schedules: the HS edition each of the eight Schedules is printed in, quoted from its page ("Harmonized System version HS 2007") | https://ttd.wto.org/en/data/cts/{member}/{part} | WTO data, public; cite the WTO | 2026-12-17 | 8 | `data/wto/bound_editions.csv` |
+| WTO Consolidated Tariff Schedules: the HS edition each of the twelve Schedules is printed in, quoted from its page ("Harmonized System version HS 2007") | https://ttd.wto.org/en/data/cts/{member}/{part} | WTO data, public; cite the WTO | 2026-12-20 | 12 | `data/wto/bound_editions.csv` |
 | FDA prior notice deadlines by mode of arrival (21 CFR 1.279(a), typed in by hand; no fee) | https://www.ecfr.gov/current/title-21/section-1.279 | US government work | 2026-12-09 | 4 deadlines | `tariffatlas/customs/fees.py` |
 
 ## Federal Register documents and their annexes
@@ -731,13 +731,23 @@ the EU), G/L/1583 (the UK on Türkiye), G/L/1586 and G/L/1624 (the UK on Canada)
 
 ## Bound rates by tariff line
 
-`python scripts/refresh.py bound_lines` (and the Airflow task of the same name) reads each Schedule of
-`tariffatlas/bound_refresh.py` from the WTO's Consolidated Tariff Schedules pages on ttd.wto.org. The WTO's bulk
+`python scripts/refresh.py bound_lines` (and the Airflow tasks `bound_schedule`, `bound_merge` and `bound_lines`) reads
+each Schedule of `tariffatlas/bound_refresh.py` from the WTO's Consolidated Tariff Schedules pages on ttd.wto.org. The WTO's bulk
 download of the same data asks for an e-mail address and a captcha, so it is not used; the pages need no account.
 They load their table through Livewire, so `tariffatlas/sources/cts.py` reads the page, then asks
 `/en/livewire/update` for each page of 25 lines in turn, about one call a second, and keeps every answer in
-`.cache/cts` (4,149 pages). A tariff line is a row with line details; subheadings ("----- Other:") are skipped. The
+`.cache/cts` (6,168 pages for the twelve Schedules). A tariff line is a row with line details; subheadings ("----- Other:") are skipped. The
 line number is the code plus the suffix column (Japan prints 2710.11 and suffix 04 for 27101104).
+
+Each Schedule is fetched on its own (`bound_refresh.fetch_schedule`): its lines and the HS edition its page names are
+staged in `.cache/bound_schedules` (`<code>.csv`, `<code>.edition.json`), a failure leaves `<code>.failed.txt` with
+its reason, and a Schedule already staged is not asked for again. `bound_refresh.merge` then writes
+`bound_lines.csv`, `bound_editions.csv` and `bound_places.csv` only when every Schedule asked for is staged;
+otherwise it writes `data/wto/bound_gaps.csv` (`schedule`, `member`, `reason`, one row per Schedule missing, as
+`data/comtrade/gaps.csv` for Comtrade) and keeps the three files as they were, so the averages never mix Schedules of
+two refreshes. The file is empty (a header) after the refresh of 20 December 2026. To read the Schedules afresh,
+delete `.cache/bound_schedules` and `.cache/cts`. The United Kingdom's own Schedule is not read: both its CTS pages
+answer "No results found" (19 December 2026), and the country page and the map say so.
 
 - `data/wto/bound_lines.csv`: one row per line (`schedule`, `part`, `line`, `hs6`, `description`, `bound_text` as
   printed, `kind`, `bound_rate`). "Free" reads as 0 and "12,5%" as 12.5; "Unbound", "U" or nothing as unbound; any
@@ -753,16 +763,28 @@ line number is the code plus the suffix column (Japan prints 2710.11 and suffix 
   | JPN | 7,678 | 7,146 | 471 | 61 | 5,224 |
   | KOR | 12,343 | 11,112 | 118 | 1,113 | 5,205 |
   | MEX | 6,251 | 6,174 | 77 | 0 | 5,051 |
+  | CHE | 8,476 | 1,432 | 6,963 | 81 | 5,052 |
+  | AUS | 6,119 | 5,848 | 55 | 216 | 5,204 |
+  | VNM | 8,199 | 8,179 | 20 | 0 | 5,388 |
+  | TWN | 9,145 | 8,971 | 174 | 0 | 5,387 |
 
-- `data/wto/bound_places.csv`: the 34 places on the map each Schedule binds (EUN to the 27 EU members).
-- `data/wto/us_exports_bound_hs6.csv`: US exports in 2025 by 6-digit code to the seven places not already in
+  Switzerland's Schedule (LIX, authentic in French) binds most lines in francs per 100 kg gross ("320.00 Fr./100 kg
+  brut" for semi-manufactured gold); its 1,432 ad valorem lines are all "0%". A zero duty per unit ("0.00 Fr./100 kg
+  brut", 328 Swiss lines, 15 of the EU's and 15 of Canada's) is read as per unit like any other, so it is not
+  averaged. Schedule LIX binds Liechtenstein as well, which is not placed: WITS gives it no applied rates and its US
+  exports are not stored.
+
+- `data/wto/bound_places.csv`: the 38 places on the map each Schedule binds (EUN to the 27 EU members).
+- `data/wto/us_exports_bound_hs6.csv`: US exports in 2025 by 6-digit code to the eleven places not already in
   `us_exports_hs6.csv` (`partner`, `year`, `hs6`, `value_usd`), asked like the EU's: Canada $305.1 billion, Mexico
-  $320.3 billion, China $88.5 billion, Japan $75.0 billion, Korea $63.8 billion, Brazil $42.5 billion, India $42.3
-  billion.
+  $320.3 billion, China $88.5 billion, Japan $75.0 billion, Switzerland $68.7 billion, Korea $63.8 billion, Taiwan
+  $50.4 billion, Brazil $42.5 billion, India $42.3 billion, Australia $30.2 billion, Viet Nam $15.0 billion.
+  Comtrade has Taiwan as partner 490, "Other Asia, nes", as for US imports.
 - `data/wto/bound_editions.csv`: the HS edition of each Schedule (`schedule`, `hs_edition`, `quote`, `url`): HS2002
-  for EUN, JPN and CHN, HS2007 for IND, MEX and BRA, HS2012 for CAN and KOR.
+  for EUN, JPN and CHN, HS2007 for IND, MEX, BRA and CHE, HS2012 for CAN, KOR and AUS, HS2017 for VNM and TWN.
+- `data/wto/bound_gaps.csv`: the Schedules that did not come in at the last merge, with the reason (none now).
 - `data/wto/bound_groups.csv`, written by the PySpark job `bound_rates` from the files above and the correlation
-  seed: per place and WITS product group (and All Products; 578 rows) the lines of each kind, the simple bound
+  seed: per place and WITS product group (and All Products; 646 rows) the lines of each kind, the simple bound
   average, the US exports, the dollars put on a line of the Schedule (each code's shared evenly among its lines), split
   into those under a code it prints (`direct_usd`) and those reached through the correlation (`correlated_usd`, of
   which `merged_usd` under a code merged from codes bound differently), the dollars on no line (`unmatched_usd`),
@@ -778,7 +800,8 @@ line number is the code plus the suffix column (Japan prints 2710.11 and suffix 
 
 The Schedules are kept in older editions of the HS than the 2025 trade (HS2022), so some traded codes are not
 printed: matched code for code, Japan's 20.90% of US goods, China's 34.13%, the EU's 21.93%, Brazil's 14.85%,
-Mexico's 11.28%, Canada's 7.93%, Korea's 6.10% and India's 5.26% fell on no line. `python scripts/refresh.py
+Mexico's 11.28%, Canada's 7.93%, Korea's 6.10% and India's 5.26% fell on no line (and of the four added later,
+Australia's 12.54%, Switzerland's 6.81%, Viet Nam's 4.66% and Taiwan's 4.23%). `python scripts/refresh.py
 hs_correlation` fetches the WCO's four Table II PDFs from wcoomd.org (the WTO's docs.wto.org, which links the same
 tables, was down for maintenance) and keeps each page's layout text in `data/hs/wco_table_ii.jsonl` (100 pages, with
 the table, the page and the URL), and the codes of each edition in `data/hs/hs6_codes.csv`.
@@ -790,7 +813,9 @@ the page, the file and a `note`. The tables print two codes wrongly ("28933.34" 
 ...") are not made pairs: 16 in the 2017-2022 table and 5 in the 2012-2017 one. A dbt test checks that both codes of
 every row are printed on its page (the old one on it or an earlier page of the same table), and every walk ends on a
 live HS2022 code except for five codes the tables give no successor by number (3002.19, 8541.50, 4823.12, 4823.19,
-2916.36). After the walk, at most 0.11% of any Schedule's US goods are on no line. Canada's lines in
+2916.36). After the walk, at most 0.11% of any of the first eight Schedules' US goods are on no line; Taiwan's
+1.48% ($744.5 million) is the most of the twelve, nearly all of it 8541.59 ($739.3 million, other semiconductor
+devices), which HS2017's 8541.50 went to by one of the rows in words. Canada's lines in
 chapters 98 and 99 (special classifications) are in no WITS group and are left out of the groups.
 
 ## Typed by hand
@@ -919,7 +944,7 @@ in force (`data/programs.json`):
 
 | File | What it holds |
 |---|---|
-| `data/tableau/tariff_history.hyper` | Tableau extract, schema `Extract`, seven tables. `rates` (fact): one row per refresh date, reporter, partner and WITS product group, with the WITS averages, duty-free shares, bound year, bound average, MFN average of the bound year, share of lines bound, binding flag and overhang of the `data/history/wits_rates.csv` period that held that day (35,349 rows). `countries`: each code the fact uses, with its name from `data/countries.csv` and WLD as World (220). `product_groups`: each group with its kind and HS chapters (23). `refreshes`: each date the history starts or ends a period, with the headings and ordinary lines in the schedule, added and ended (3). `list_coverage` (second fact): the dbt mart `scenario_list_coverage` of the build, one row per list heading, partner and group of the newest coverage date (42,254). `usmca_claims` (third fact): US imports from Canada and Mexico by month (first of the month), partner, scope (`all`, or `note52` for the trade off note 52's unconditional lists) and WITS product group, with the dollars entered free under USMCA and their share, from the 19 stored Census months (1,178). `partner_measures` (seventh fact): the mart `partner_measures_on_us` of the build, per partner, WTO notice and group (1,374). `wto_notices`: one row per notice against US goods, with its member, date, status and status sentence, rate, form sentence and whether it lists products (18). `lists`: one row per product-list heading, with its note, legal basis, program, status, rate kind and points, countries named, number of codes, condition and the headings its goods are not subject to (29). `bound_groups` (ninth fact): the mart `bound_rates_by_group` of the build, per place whose WTO Schedule was read line by line and group, with `bound_rated_usd` (trade-weighted bound rate times its dollars) and `mfn_rated_kusd` and `mfn_weight_kusd` (WITS's MFN rate on US goods times the imports it rests on, and those imports), so a set of rows divides sums (578) |
+| `data/tableau/tariff_history.hyper` | Tableau extract, schema `Extract`, seven tables. `rates` (fact): one row per refresh date, reporter, partner and WITS product group, with the WITS averages, duty-free shares, bound year, bound average, MFN average of the bound year, share of lines bound, binding flag and overhang of the `data/history/wits_rates.csv` period that held that day (35,349 rows). `countries`: each code the fact uses, with its name from `data/countries.csv` and WLD as World (220). `product_groups`: each group with its kind and HS chapters (23). `refreshes`: each date the history starts or ends a period, with the headings and ordinary lines in the schedule, added and ended (3). `list_coverage` (second fact): the dbt mart `scenario_list_coverage` of the build, one row per list heading, partner and group of the newest coverage date (42,254). `usmca_claims` (third fact): US imports from Canada and Mexico by month (first of the month), partner, scope (`all`, or `note52` for the trade off note 52's unconditional lists) and WITS product group, with the dollars entered free under USMCA and their share, from the 19 stored Census months (1,178). `partner_measures` (seventh fact): the mart `partner_measures_on_us` of the build, per partner, WTO notice and group (1,374). `wto_notices`: one row per notice against US goods, with its member, date, status and status sentence, rate, form sentence and whether it lists products (18). `lists`: one row per product-list heading, with its note, legal basis, program, status, rate kind and points, countries named, number of codes, condition and the headings its goods are not subject to (29). `bound_groups` (ninth fact): the mart `bound_rates_by_group` of the build, per place whose WTO Schedule was read line by line and group, with `bound_rated_usd` (trade-weighted bound rate times its dollars) and `mfn_rated_kusd` and `mfn_weight_kusd` (WITS's MFN rate on US goods times the imports it rests on, and those imports), so a set of rows divides sums (646) |
 | `data/tableau/tariff_history.twb` | Tableau workbook written by hand, reading the extract beside it: overhang by country and group, applied against bound over time, headings added or ended per refresh, (from a second data source) the share of each partner's imports on each product list in force, and (from a third) Canada's and Mexico's USMCA claimed share by month, summed claimed dollars over summed imports, and (from a seventh) the share of US goods each WTO notice lists and the points it would add, by country and group, one notice a page, and (from a ninth) the trade-weighted room under the bindings on US goods by country and group. Never opened in Tableau Desktop |
 
 The refresh dates are those of the history (2026-12-01, 2026-12-09 and 2026-12-10 today). Bound rates were first
@@ -961,9 +986,11 @@ publishes single importers' entries, and the benchmark needs returns with a know
 - Bound rates: 75 of 235 places have no bound average in the World Bank's series (not WTO members, or no schedule
   in the WTO's databases; Taiwan is a member but is left out of the series). Groups of all, manufactured and primary
   products only, simple averages only.
-- Bound rates by tariff line: eight Schedules read (34 places); the others are not read yet. Lines bound per unit
-  have no rate and are left out of the averages, and the Schedules' older HS editions leave 5% to 34% of a place's US
-  goods under codes they do not print (see above).
+- Bound rates by tariff line: twelve Schedules read (38 places); the others are not read yet, and the United
+  Kingdom's has no rows in the CTS. Lines bound per unit have no rate and are left out of the averages (so
+  Switzerland, 36% of whose US goods are on such lines, gets no overhang), and the Schedules' older HS editions leave
+  4% to 34% of a place's US goods under codes they do not print, of which the correlation leaves at most 1.48%
+  (Taiwan) on no line (see above). WITS has no applied rates for Taiwan, so its bound averages have no overhang.
 - HTS chapters 1 to 97: 229 of 11,414 general rates are not computed (see above); their lines are still found.
 - HTS: the rate text of 65 of 637 chapter 99 headings could not be read into a number; they are listed, not used.
 - Federal Register: the annexes of 38 presidential documents are printed only as page images (one image a page, at

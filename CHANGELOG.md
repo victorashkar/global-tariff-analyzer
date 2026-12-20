@@ -6,6 +6,16 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ### Added
 
+- The bound rates by line now cover Switzerland, Australia, Viet Nam and Taiwan (the WTO's Separate Customs
+  Territory of Taiwan, Penghu, Kinmen and Matsu): twelve Schedules, 101,312 lines, 38 places, each with the HS
+  edition its CTS page names. The map's room on US goods gives Australia 3.78 points and Viet Nam 2.48; Switzerland,
+  which binds 6,963 of its 8,476 lines in francs per 100 kg (36% of what it buys from the US), and Taiwan, which has
+  no applied rate in WITS, show their bound averages and say why there is no room figure instead of "not read". The
+  UK's page now says why its Schedule is still out: its CTS pages have no rows yet. In Airflow each Schedule is its
+  own mapped task `bound_schedule`, paced in a one-slot pool `cts` and retried with a doubling wait, and a rerun asks
+  only for the Schedules missing; `bound_merge` writes `data/wto/bound_lines.csv` only when all came in and otherwise
+  lists the missing ones with their reason in `data/wto/bound_gaps.csv`, leaving the stored lines untouched.
+
 - The event study has a fifth placebo design for the pre-event window: the real windows are split into the groups
   that share days (14 groups of 1 to 4 windows), and each group is moved on, after the actions, by its own random
   offset, keeping a draw only if no two moved groups share a day. Every draw keeps the real shared days, so it is as
