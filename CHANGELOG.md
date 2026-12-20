@@ -17,7 +17,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   *Chapter notes* sheet of the origin workbook (an IF formula per row feeding the verdict) and a new slide of the
   origin brief share. Worked examples: a cotton shirt of 6205.20 that originates, the same shirt sewn with Chinese
   thread (Note 4 fails it, though de minimis would forgive the 1.20% of weight), trousers of 6203.42 with pocket bags
-  woven from Chinese yarn (Note 5 fails them) and a tarpaulin of 6306.12 that Chapter 63 Note 2 does not reach.
+  woven from Chinese yarn (Note 5 fails them) and a tarpaulin of 6306.12 that Chapter 63 Note 2 does not reach. ([#205])
 
 - The origin page applies USMCA Article 4.11.3: a non-originating material bought from a supplier can end its line
   with the supplier's figures, such as `supplier Mexico 1500` (where the supplier made it, and what its own
