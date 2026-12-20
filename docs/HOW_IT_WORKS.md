@@ -1197,9 +1197,98 @@ condition in words holds, and a way the program could not read.
 as typed. It does not trace a supplier's own materials through the rule of the good (Article 4.11.3 is applied to
 value content only), nor apply
 the automotive Appendix for vehicle parts (the page says when a rule's footnote sends a part there; a whole passenger
-vehicle or light truck is tested below), the chapter notes of
-chapters 61 to 63 (for example Chapter 61's rules on sewing thread and pocket bags), conditions in words such as "at
-least 70 percent by weight" (quoted as conditions). De minimis by weight trusts the weights given.
+vehicle or light truck is tested below), conditions in words such as "at least 70 percent by weight" (quoted as
+conditions). De minimis by weight trusts the weights given, and the chapter notes below trust where each thread and
+fabric was formed, as typed.
+
+### USMCA garments: yarn forward and the chapter notes of chapters 61 to 63
+
+**Yarn forward, in plain words.** A garment is made in stages: fiber is spun into yarn, yarn is woven or knit into
+fabric, fabric is cut and sewn into the garment. USMCA's rule for most clothes asks that the garment change chapter
+from its materials "except from" the headings of yarns and fabrics (51.06 to 51.13, 52.04 to 52.12, chapter 54,
+55.08 to 55.16, 58.01 to 58.02, 60.01 to 60.06). Fibers are not on that list, so imported cotton fiber is fine, but
+an imported yarn or fabric is not: the yarn must be spun in Canada, Mexico or the United States and every later step
+done there too. That is "yarn forward". A Mexican factory that sews a shirt from fabric woven in China does not get
+USMCA's rate.
+
+**Why the rule alone is not enough.** Two parts of the agreement loosen that rule for a garment. Chapter 62 Note 2
+(Note 1 of chapters 61 and 63) says the rule "shall only apply to the component that determines the tariff
+classification of the good": for a shirt, its outer shell fabric, not its thread or pocket lining. And de minimis by
+weight (Article 6.1.3) forgives non-originating yarn up to 10% of that component's weight. Sewing thread weighs a few
+grams, so without anything else a shirt sewn in Mexico with Chinese thread would pass. The chapter notes close that
+gap: they name a few materials that must come from the region "notwithstanding" the component rule.
+
+| Note (Annex 4-B) | What it names | What it asks | In effect from |
+|---|---|---|---|
+| 61 Note 3, 62 Note 4 | sewing thread of 52.04, 54.01 or 55.08, or yarn of 54.02 used as sewing thread | formed and finished in the Parties | July 1, 2021 |
+| 61 Note 4, 62 Note 5 | the pocket bag fabric, if the garment has pockets | formed and finished in the Parties, from yarn wholly formed there | January 1, 2022 (blue denim: January 1, 2023) |
+| 61 Note 2, 62 Note 3 | narrow elastic fabrics of 5806.20 and knit fabrics of 60.02 | formed from yarn and finished in the Parties | January 1, 2022 |
+| 63 Note 2 | the fabrics a coated fabric of 59.03 is made from | formed and finished in the Parties; not for 63.05, 6306.12, 6306.22, or 6307.90 other than surgical drapes and national flags | January 1, 2022 |
+
+The dates are the notes' own "Effective 12 months" (18, 30) counted from entry into force, July 1, 2020, which the
+stored Proclamation 10053 states. Chapter 62 Note 1 and the notes printed under 6205.20-6205.30 and 6207.11 list some
+fine fabrics (velveteen, Harris Tweed, very fine cotton shirtings) whose garments "shall not be subject to Notes 3
+through 5"; the page has a box to say the outer shell is wholly of one. USMCA's Annex 4-B prints no visible-lining
+rule (NAFTA's did): the word "lining" is not in the stored text, and a test checks that.
+
+**Where the notes are kept.** Each note is a row of the dbt seed `warehouse/seeds/usmca_chapter_notes.csv` (14 rows:
+the component rules, the three kinds above and the listed-fabric notes), quoting its words exactly as stored in
+`data/usmca/chapter4_annexes.txt` with the PDF's link. A dbt test checks that every row names its chapter and source
+and that its date is entry into force plus its months; a Python test finds every quote in the stored text. The SQL
+query `tariffatlas/sql/chapter_notes_for_code.sql` picks the notes of a good's code (its chapter, less a note printed
+for other subheadings, with the goods a note says it does not reach), and the page, the workbook and the brief all
+read those rows.
+
+**How the page checks them.** For a USMCA good of chapters 61 to 63 the page asks for the materials the notes name,
+one per line: `sewing thread, 5508.10, China`; `pocket bag, 5513.11, Mexico, yarn China`; `fabric, 5903.10, Mexico,
+base fabric China`. It checks the notes first. If a material a note reaches was formed outside Canada, Mexico and the
+United States, the good does not originate, the note is quoted, and the page still shows what the rule of the code
+alone would have said. A note whose material is not given is listed as "not checked", so the reader sees what was
+not asked about.
+
+**Four invented goods, by hand** (all linked from the page; the trousers have a fifth link with US yarn):
+
+*A men's woven cotton shirt of 6205.20.20 made in Mexico.* The shell fabric is woven in Mexico from US yarn
+(originating). The buttons come from China (9606.21, chapter 96 to chapter 62: a change of chapter, not excepted).
+The thread is polyester sewing thread of 55.08 formed and finished in Mexico. Rule of 6205.20-6205.30: met. Note 4:
+the thread was formed in a Party: met. **The shirt originates.**
+
+*The same shirt sewn with Chinese thread (0.003 kg).* The rule excepts 55.08, so the thread fails the change of
+classification. But the shell weighs 0.25 kg and 0.003 / 0.25 = 1.20%, under the 10% of Article 6.1.3 (0.025 kg), so
+de minimis forgives it: the rule alone is met. Note 4 is not forgiving: "shall be considered originating only if
+such sewing thread is both formed and finished in the territory of one or more of the Parties". China is not a Party.
+**The shirt does not originate**, and the page says Chapter 62 Note 4 fails it.
+
+*Men's cotton trousers of 6203.42.45 made in Mexico.* Zipper and button from China pass the rule (chapter 96). The
+cotton thread of 52.04 was formed in Mexico: Note 4 met. The pocket bags are woven in Mexico from yarn spun in China.
+Note 5 (second paragraph, not denim) asks for pocket bag fabric "formed and finished in the territory of one or more
+of the Parties from yarn wholly formed in one or more of the Parties": the weaving passes, the yarn does not. **The
+trousers do not originate.** With yarn spun in the United States they do.
+
+*A tarpaulin of 6306.12 sewn in Mexico from PVC-coated fabric (59.03) whose base fabric was woven in China.* Chapter
+63 Note 2 would fail it, but the note ends "This note shall not apply to ... goods of subheading 6306.12". The page
+lists the note as "does not reach the good", and only the rule of 63.04-63.10 decides. That rule's words end "or other
+made-up textile articles of heading 96.19", a description the reader does not turn into a test, so the page quotes
+it and leaves it to the reader. The same fabric in bed linen of 6302 fails the note; in a cover of 6307.90 it fails
+only if the cover is a surgical drape or a national flag, and the page says the good "may or may not" originate.
+
+**In the workbook and the brief.** The origin workbook gets a *Chapter notes* sheet with one row per material a note
+names (or per note when none was given). Each row has the note's words, whether it reaches the good (filled in by the
+app from the code, the date of entry and the boxes), where the material was formed and where its yarn or base fabric
+was formed, and two formulas:
+
+    In the Parties = IF(AND(OR(tests formed=0, OR(F="CA",F="MX",F="US")), OR(tests yarn=0, OR(G="CA",G="MX",G="US"))),1,0)
+    Met            = IF(reaches=0, 1, IF(code="", 1, IF(In the Parties=1, 1, IF(only some goods=1, 0.5, 0))))
+
+`Chapter_notes_met` is the lowest Met, and the Verdict on the first sheet reads it before the ways: 0 gives "does not
+meet". Type MX for the Chinese thread and the shirt's verdict turns to "meets". The brief gets a *Chapter notes* slide:
+a table of each note, the material, where it was formed and the result, with the failing note quoted in the speaker
+notes. `tests/test_chapter_notes.py` works the four goods on the page, in the workbook and in the brief.
+
+**What it does not do.** It takes where each thread and fabric was formed on the user's word; it does not trace the
+thread's own fiber. It does not decide whether a garment has pockets, or whether an outer shell is of a listed fabric:
+the user says so. The 6307.90 exception for surgical drapes and national flags is described in words, so the page
+gives "may or may not" rather than guess.
 
 ### Rules of origin by code under KORUS and CAFTA-DR
 

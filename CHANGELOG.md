@@ -6,6 +6,19 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ### Added
 
+- The origin page applies the chapter notes of USMCA Annex 4-B for chapters 61 to 63 before the rule of a garment's
+  code: sewing thread of 52.04, 54.01 or 55.08 (or yarn of 54.02 used as thread), the pocket bag fabric and its
+  yarn, narrow fabrics of 5806.20 and 60.02, and in chapter 63 the fabrics a coated fabric of 59.03 is made from
+  must be formed in Canada, Mexico or the United States, each from the date its note took effect. A new field takes
+  those materials and where each was formed (`sewing thread, 5508.10, China`; `pocket bag, 5513.11, Mexico, yarn
+  China`), with boxes for blue denim and for an outer shell of a fabric Chapter 62 Note 1 lists. A material formed
+  outside the region fails the good with the note quoted, and the page still says what the rule alone found. The
+  notes are a dbt seed of 14 rows quoting the stored annex, read for a code by one SQL query that the page, a new
+  *Chapter notes* sheet of the origin workbook (an IF formula per row feeding the verdict) and a new slide of the
+  origin brief share. Worked examples: a cotton shirt of 6205.20 that originates, the same shirt sewn with Chinese
+  thread (Note 4 fails it, though de minimis would forgive the 1.20% of weight), trousers of 6203.42 with pocket bags
+  woven from Chinese yarn (Note 5 fails them) and a tarpaulin of 6306.12 that Chapter 63 Note 2 does not reach.
+
 - The origin page applies USMCA Article 4.11.3: a non-originating material bought from a supplier can end its line
   with the supplier's figures, such as `supplier Mexico 1500` (where the supplier made it, and what its own
   non-originating materials were worth). For a supplier in Canada, Mexico or the United States the work done there
@@ -765,6 +778,12 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   used to give a server error.
 - Empty unnamed columns at the end of each line, as a spreadsheet often saves them, no longer refuse the whole file
   with "The column '' appears twice". A row with a value under a column with no name is listed as not assessed.
+
+### Fixed
+
+- The box that a textile good was cut and sewn in the region now settles the condition of the USMCA rule of 62.01
+  to 62.04, whose text in the PDF breaks the word "assembled"; such trousers and coats were left as "meets, if the
+  conditions below hold".
 
 ## [1.0.0] - 2026-12-03
 
