@@ -150,9 +150,10 @@ def intervals(title, rows, unit=""):
     return _frame(title, bottom + 22, body)
 
 
-def lines(title, xs, series, x_unit="", y_range=(0.0, 1.0), band=None, marker=None):
+def lines(title, xs, series, x_unit="", y_range=(0.0, 1.0), band=None, marker=None, guides=()):
     """Lines over shared xs. series: [(name, [y or None])]; a None leaves a gap, never a zero. band: (from x, to x,
-    words) shaded behind the lines. marker: the x of a vertical line with a dot on each series, which a script can
+    words) shaded behind the lines. guides: [(x, words)], a dashed upright line at each x with its words beside it,
+    the lowest first. marker: the x of a vertical line with a dot on each series, which a script can
     move: the svg's data-plot gives the plot box and the ranges (left right top bottom x-low x-high y-low y-high)."""
     if not xs or not series:
         return ""
@@ -179,6 +180,13 @@ def lines(title, xs, series, x_unit="", y_range=(0.0, 1.0), band=None, marker=No
         body.append(_text(x(t), bottom + 16, "%g%s" % (t, x_unit), "middle", 11, MUTED))
     body.append('<line x1="%d" x2="%d" y1="%d" y2="%d" stroke="%s"%s/>' % (left, right, bottom, bottom, MUTED,
                                                                          paint("s", MUTED)))
+    for i, (at, words) in enumerate(guides):
+        body.append('<line class="guide s-muted" x1="%.1f" x2="%.1f" y1="%d" y2="%d" stroke="%s" stroke-width="1" '
+                    'stroke-dasharray="3 3"/>' % (x(at), x(at), top, bottom, MUTED))
+        # Labels climb from the axis so that two guides close together do not write over each other.
+        right_of = x(at) < (left + right) / 2
+        body.append(_text(x(at) + (4 if right_of else -4), bottom - 8 - 14 * i, words, "start" if right_of else "end",
+                          11, MUTED))
     for i, (name, values) in enumerate(series):
         runs, run = [], []
         for xv, yv in zip(xs, values):

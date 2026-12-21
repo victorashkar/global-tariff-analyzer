@@ -154,6 +154,22 @@ tr.is-current > * { font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); 
 .slider { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin: var(--space-3) 0; }
 .slider label { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-s); color: var(--muted); }
 .slider output { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 5ch; }
+/* The curve-shape switch: two radio buttons drawn as one segmented control. Switching fades the section out, swaps in
+   the server's redrawn chart and table, and fades it back (punishment.js); no fade under reduced motion. */
+.shape-switch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-3) 0 0; }
+fieldset.segmented { display: inline-flex; gap: 0; padding: 0; margin: 0; border: 0; background: none; }
+.segmented legend { font-size: var(--text-s); color: var(--muted); font-weight: 400; margin-bottom: var(--space-1); padding: 0; }
+.segmented label { position: relative; display: inline-flex; align-items: center; gap: var(--space-1); padding: 6px 12px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease); }
+.segmented label:first-of-type { border-radius: var(--radius-s) 0 0 var(--radius-s); }
+.segmented label:last-of-type { border-radius: 0 var(--radius-s) var(--radius-s) 0; border-left: 0; }
+.segmented label:has(input:checked) { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.segmented label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.segmented input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }  /* still focusable */
+#punishment-section { transition: opacity var(--duration) var(--ease), transform var(--duration) var(--ease); }
+#punishment-section.is-swapping { opacity: 0; transform: translateY(4px); }
+.chart .guide { pointer-events: none; }
 
 /* Disclosure blocks */
 details { margin: var(--space-2) 0; }
