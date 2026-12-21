@@ -119,3 +119,46 @@ def test_proposed_with_no_titled_proposal_searches_proposals_only(bot):
     answer = bot.ask("What tariff is proposed for Switzerland?")
     assert answer["intent"] == "search"
     assert {line["stage"] for line in answer["lines"]} == {"proposed or under review"}
+
+
+def rows(answer, column):
+    return [row["cells"][column]["text"] for row in answer["comparison"]["rows"]]
+
+
+def test_two_countries_are_answered_side_by_side(bot):
+    answer = bot.ask("Is the US tariff on steel higher for China or Vietnam?")
+    assert answer["intent"] == "compare" and not answer["refused"]
+    table = answer["comparison"]
+    assert [c["name"] for c in table["countries"]] == ["China", "Vietnam"] and table["group"] == "Metals"
+    assert rows(answer, 0)[2] == "2.48%" and rows(answer, 1)[2] == "2.08%"   # data/wits/tariffs.csv, Metals 2023
+    assert {"9903.05.31", "9903.05.84", "9903.82.02"} <= set(documents(answer))
+
+
+def test_a_comparison_needs_no_rate_word(bot):
+    # "Compare Canadian and Mexican autos" names no rate; one country and these words went to the autos action.
+    answer = bot.ask("Compare Canadian and Mexican autos")
+    assert answer["intent"] == "compare"
+    assert answer["comparison"]["rows"][1]["measure"] == "US Passenger vehicles, light trucks and parts"
+    assert rows(answer, 0)[3] == "4.32%" and rows(answer, 1)[3] == "8.06%"     # USA,CAN and USA,MEX MFN, 2023
+
+
+def test_their_tariffs_when_either_country_does_the_charging(bot):
+    answer = bot.ask("What do Canada and Mexico charge on US goods?")
+    assert answer["comparison"]["direction"] == "theirs"
+    assert rows(answer, 0)[0] == "3.10%" and rows(answer, 1)[0] == "0.01%"     # CAN,USA and MEX,USA applied
+
+
+def test_the_country_with_no_stored_figure_is_named(bot):
+    answer = bot.ask("US tariff on Taiwan or Japan")
+    assert answer["comparison"]["missing"] == ["Taiwan"]
+    assert "no figure" in " ".join(line["text"] for line in answer["lines"])
+
+
+def test_one_country_under_two_names_is_answered_as_one(bot):
+    assert bot.ask("US tariff on the UK and Britain")["intent"] == "rates"
+
+
+def test_proposals_and_drawback_with_two_countries_keep_to_the_first(bot):
+    assert bot.ask("What is proposed for Brazil and India?")["intent"] == "proposals"
+    answer = bot.ask("Drawback on duties on Brazilian or Indian goods?")
+    assert answer["intent"] == "drawback" and "comparison" not in answer

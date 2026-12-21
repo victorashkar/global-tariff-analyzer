@@ -63,3 +63,32 @@ def test_intent_patterns():
 def test_direction_needs_the_other_country_doing_the_charging():
     assert question.partner_charges_us("Tariffs on US exports by Japan", "Japan")
     assert not question.partner_charges_us("What duty applies to goods from Vietnam?", "Vietnam")
+
+
+@pytest.mark.parametrize("text,pair", [
+    ("Is the US tariff on steel higher for China or Vietnam?", [("CHN", "China"), ("VNM", "Vietnam")]),
+    ("Compare Canadian and Mexican autos", [("CAN", "Canadian"), ("MEX", "Mexican")]),
+    ("Compare Mexican and Canadian autos", [("MEX", "Mexican"), ("CAN", "Canadian")]),     # the order is kept
+    ("Swiss and UK machinery", [("CHE", "Swiss"), ("GBR", "UK")]),                        # a demonym and a code
+    ("South Korea or North Korea", [("KOR", "South Korea"), ("PRK", "North Korea")]),
+    ("China, Vietnam and Thailand", [("CHN", "China"), ("VNM", "Vietnam")])])             # the first two only
+def test_two_countries_in_the_order_named(names, text, pair):
+    assert names.two(text) == pair
+
+
+@pytest.mark.parametrize("text", ["US tariff on the UK and Britain",     # one country under two names
+                                  "What is the US tariff on China?", "What duty applies to steel?",
+                                  "What does the United States charge on Turkish goods?"])
+def test_one_country_or_none_is_not_a_pair(names, text):
+    assert names.two(text) is None
+
+
+def test_every_country_named_each_once(names):
+    assert names.find_all("UK, Britain, Swiss, Switzerland and the UK") == [("GBR", "UK"), ("CHE", "Swiss")]
+
+
+def test_compare_words():
+    for text in ("Compare Canadian and Mexican autos", "Is it higher for China or Vietnam?", "Vietnam versus Bangladesh",
+                 "difference between Swiss and UK tariffs", "Which is lower?"):
+        assert question.COMPARE.search(text), text
+    assert not question.COMPARE.search("What is the US tariff on China?")

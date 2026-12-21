@@ -128,3 +128,105 @@ def proposals(store, pattern):
                                         " Comments close %s." % closes if closes else ""),
                           fedreg_citation(store, document), PROPOSED_STAGE, document["document_number"]))
     return lines[:MOST_PROPOSALS]
+
+
+# -- two countries side by side ---------------------------------------------
+def cell(text, citation, value=None, kind=None):
+    """One country's figure on one row of a comparison: its words, its citation, and the number compared (if any)."""
+    return {"text": text, "citation": citation, "value": value, "kind": kind}
+
+
+def higher(store, isos, cells):
+    """The name of the country with the higher figure, "same", or None when the two are not one measure."""
+    first, second = cells
+    if first["value"] is None or second["value"] is None or first["kind"] != second["kind"]:
+        return None
+    if first["value"] == second["value"]:
+        return "same"
+    return store.name(isos[0] if first["value"] > second["value"] else isos[1])
+
+
+def wide_cell(store, iso):
+    """The live country-wide chapter 99 heading on one country's goods (the first, as us_rates gives it)."""
+    wide = store.country_wide(iso)
+    if not wide:
+        line_ = us_rates(store, iso, None)[0]
+        return cell("None in the stored schedule", line_["citation"], 0.0, "additive")
+    h = wide[0]
+    text = ("+%g points (%s)" % (h["points"], h["htsno"]) if h["kind"] == "additive"
+            else "%g%% in total (%s)" % (h["points"], h["htsno"]))
+    return cell(text, store.heading_citation(h), h["points"], h["kind"])
+
+
+def program_cell(store, program, iso):
+    """The live rated headings of one tariff action that name the country; else those for any origin."""
+    rated = [h for h in store.headings if h["program"]["id"] == program["id"] and h["kind"] in ("additive", "total")
+             and h["program"]["status"] == "in force"]
+    own = [h for h in rated if store.applies_to(h, iso)]
+    chosen = own or [h for h in rated if h["countries"] in ([], ["*"])]
+    if not chosen:
+        return cell("No live rated heading", fedreg_citation(
+            store, store.documents[program["evidence"][0]["document"]]), None, None)
+    shown = ", ".join("%s %s" % (h["htsno"], "+%g" % h["points"] if h["kind"] == "additive" else "%g%%" % h["points"])
+                      for h in chosen[:MOST_HEADINGS])
+    more = " and %d more" % (len(chosen) - MOST_HEADINGS) if len(chosen) > MOST_HEADINGS else ""
+    text = ("%s%s (headings naming %s)" % (shown, more, store.name(iso)) if own
+            else "%s%s (headings for any origin; none names %s)" % (shown, more, store.name(iso)))
+    # Two countries under the same headings for any origin pay the same; headings of their own are not one number.
+    return cell(text, store.heading_citation(chosen[0]), None if own else shown, None if own else "any origin")
+
+
+def wits_cells(store, reporter, partner, group):
+    """The applied and MFN trade-weighted averages from the WITS line, or the line's reason for no figure."""
+    line_ = wits_line(store, reporter, partner, group)
+    if line_["stage"] == "gap":
+        reason = line_["text"].split(": no figure. ", 1)[1]
+        return [cell("No figure: " + reason, line_["citation"])] * 2, line_
+    row = store.table(reporter, partner).rows[group or "All Products"]
+    out = []
+    for field in ("ahs_weighted", "mfn_weighted"):
+        value = row[field]
+        out.append(cell("%.2f%%" % value, line_["citation"], value, "percent") if value is not None
+                   else cell("No figure: WITS gives no %s average" % field.split("_")[0].upper(), line_["citation"]))
+    return out, line_
+
+
+def comparison(store, pair, group, program=None, theirs=False):
+    """Two countries side by side, in the order the question named them, from the same stored figures and lines
+    the one-country answer uses.
+
+    Returns (lines, table): the answer lines of each country in turn (every one cited), and a table of rows
+    {"measure", "cells": [first, second], "higher"} with "missing", the names of the countries with no stored
+    figure on a row. Nothing is filled in for a missing figure; the cell says why it is missing.
+    """
+    isos = [iso for iso, _ in pair]
+    wanted = group or "All Products"
+    rows, lines = [], []
+    if theirs:
+        for iso in isos:
+            lines += their_rates(store, iso, group)
+        specs = [("Tariff on US goods, %s, applied (trade-weighted)" % wanted, US, 0),
+                 ("Tariff on US goods, %s, MFN (trade-weighted)" % wanted, US, 1),
+                 ("Tariff on goods from the world, %s, applied (trade-weighted)" % wanted, WORLD, 0)]
+        for measure, partner, which in specs:
+            cells = [wits_cells(store, iso, partner, group)[0][which] for iso in isos]
+            rows.append({"measure": measure, "cells": cells})
+    else:
+        for iso in isos:
+            lines += us_rates(store, iso, group)
+            if program:
+                lines += program_lines(store, program, iso)
+        rows.append({"measure": "US country-wide chapter 99 duty", "cells": [wide_cell(store, iso) for iso in isos]})
+        if program:
+            rows.append({"measure": "US %s" % program["name"],
+                         "cells": [program_cell(store, program, iso) for iso in isos]})
+        for which, label in ((0, "applied"), (1, "MFN")):
+            rows.append({"measure": "US ordinary rate, %s, %s (trade-weighted)" % (wanted, label),
+                         "cells": [wits_cells(store, US, iso, group)[0][which] for iso in isos]})
+    for row in rows:
+        row["higher"] = higher(store, isos, row["cells"])
+        row["missing"] = [store.name(iso) for iso, c in zip(isos, row["cells"]) if c["text"].startswith("No figure")]
+    table = {"countries": [{"iso": iso, "name": store.name(iso), "words": words} for iso, words in pair],
+             "direction": "theirs" if theirs else "us", "group": wanted, "rows": rows,
+             "missing": sorted({name for row in rows for name in row["missing"]}, key=[store.name(i) for i in isos].index)}
+    return lines, table

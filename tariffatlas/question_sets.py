@@ -44,3 +44,21 @@ def recorded_reading(bot, question):
             "direction": ("theirs" if partner_charges_us(question, words) else "us") if iso else "",
             "intent": answer["intent"], "sources": "|".join(line["document"] for line in answer["lines"]),
             "key_figures": key_figures(answer)}
+
+
+TWO_COUNTRY_FIELDS = ("question", "first", "first_words", "second", "second_words", "group", "program", "direction",
+                      "first_figures", "second_figures", "higher", "missing", "checked_against")
+
+
+def two_country_reading(bot, question):
+    """One row of questions_two_countries.csv as the reader and the comparison give it now (all but the column
+    saying where each figure was checked by hand)."""
+    pair = bot.countries.two(question) or [("", ""), ("", "")]
+    answer = bot.ask(question)
+    table = answer.get("comparison") or {"rows": [], "direction": "", "group": "", "missing": []}
+    return {"question": question, "first": pair[0][0], "first_words": pair[0][1], "second": pair[1][0],
+            "second_words": pair[1][1], "group": product_group(question) or "", "program": program_id(question) or "",
+            "direction": table["direction"],
+            "first_figures": " | ".join(row["cells"][0]["text"] for row in table["rows"]),
+            "second_figures": " | ".join(row["cells"][1]["text"] for row in table["rows"]),
+            "higher": " | ".join(row["higher"] or "" for row in table["rows"]), "missing": "|".join(table["missing"])}
