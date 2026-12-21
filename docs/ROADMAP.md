@@ -30,8 +30,8 @@ its tests and its part of HOW_IT_WORKS.md.
 - KORUS and CAFTA-DR rules of origin, what is left: the 112 and 129 ways kept as text and the 8 of KORUS Annex 4-A
   (10-digit tariff items, "from: (a) ... or (b)"), the visible lining rules of chapters 61 and 62 and the Annex 4-A
   rules of 42.02, 70.19 and 94.04; the triacetate filament yarn rule change requested under KORUS Article 4.2.3
-  (pending on ITA's page), once proclaimed; a bought-in fabric traced to its yarns (the supplier block takes yarns only), a fiber traced to
-  its own rule in turn, and supplier blocks for the goods of a set; the chapter and section notes of both annexes;
+  (pending on ITA's page), once proclaimed; a fiber traced to its own rule in turn; the Suppliers and Fabric suppliers
+  sheets for the goods of a set in the set's workbook; the chapter and section notes of both annexes;
   and of cumulation, whether CAFTA-DR Appendix 4.1-B is in force for Mexican or Canadian materials (its footnote 1)
   and the square meter limits of its paragraphs 2 and 3, which no stored record holds.
 
@@ -138,6 +138,15 @@ cotton is not; the T-shirt of 61.09 knit from each meets and fails its rule (95.
 Indian-cotton yarn at 8.00% of the body fail KORUS's 7% and pass CAFTA-DR's 10%. The workbook's Suppliers sheet
 decides each yarn by formula and feeds the Origin check, the brief has a *Bought-in yarns* slide, and the seed
 `yarn_supplier_traces` with its dbt test holds the six yarn rules used to stored rule rows.
+A bought-in fabric traced to its yarns, and supplier blocks for the goods of a set (21 December 2026): a fabric's
+block gives where it was woven or knit and its yarns, each typed with its origin or traced to its fibers; the
+fabric's own rule, read from the stored rules by SQL (KORUS rule 673, 52.08-52.12, yarn forward; CAFTA-DR rule 424,
+60.03-60.06, fiber forward), is applied to the yarns found non-originating. A men's woven shirt sewn in Korea from
+shirting woven there from yarn spun there meets its rule from US cotton and fails from Indian cotton; the goods of a
+set carry their own blocks, so a Guatemalan gift box whose gloves were typed originating is found with every good
+traced, and fails at 14.00% when the gloves' fabric is of Indian cotton. The workbook's Fabric suppliers sheet
+decides each fabric by formula over the Suppliers sheet, the brief has a *Bought-in fabrics* slide, SharePoint a
+*Fabric traced* column, and the seed `yarn_supplier_traces` (14 rows) holds the fabric rules used by its dbt test.
 KORUS and CAFTA-DR sets traced good by good (18 December 2026): CAFTA-DR Article 3.25.9 (Treatment of Sets) stored
 from USTR's Chapter Three and quoted in `korus_textile_provisions` (agreement CAFTA-DR, found in its passage by the
 dbt test); each good of a set given with its materials is run through the rule of its own code (Annex 4-A or 6-A,

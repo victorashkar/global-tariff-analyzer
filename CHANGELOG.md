@@ -6,6 +6,16 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ### Added
 
+- The origin page traces a bought-in fabric under KORUS and CAFTA-DR: in the supplier field, a fabric's code and where
+  it was woven or knit, with its yarns under it, each typed originating or non-originating or traced to its fibers.
+  The fabric's own rule decides whether it is originating, in place of an `originating` mark. A men's woven cotton
+  shirt sewn in Korea from shirting woven there from Korean-spun yarn meets its rule with US cotton and fails with
+  Indian cotton. The goods of a set can carry their own supplier blocks (lines starting with `>`), so a Guatemalan gift
+  box whose gloves were typed originating is found with every good traced, and fails at 14.00% when the gloves'
+  fabric is of Indian cotton. The origin workbook gets a Fabric suppliers sheet of formulas, the brief a *Bought-in
+  fabrics* slide, the SharePoint library a *Fabric traced* column, and the dbt seed `yarn_supplier_traces` the fabric
+  rules used, held to the stored rules by its dbt test.
+
 - The punishment slider of the optimal-tariff page can use straight-line demand and supply instead of constant
   elasticities (a switch, or `shape=lines` in the address without JavaScript). The slider then ends at the
   prohibitive tariff, where trade stops; the chart, redrawn with a short fade (none under reduced motion), marks the

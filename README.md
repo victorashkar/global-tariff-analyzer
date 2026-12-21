@@ -204,7 +204,15 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   word. A cotton yarn spun in Korea from US cotton is originating and the T-shirt knit from it meets the rule of
   61.09; from Indian cotton it is not, and the shirt fails (95.00% of the body); stripes of such yarn at 8.00% of the
   body fail KORUS's 7% and pass CAFTA-DR's 10%. The workbook gains a Suppliers sheet of formulas the Origin check
-  counts each yarn from, and the brief a *Bought-in yarns* slide. The date of entry picks the rule in force: KORUS's
+  counts each yarn from, and the brief a *Bought-in yarns* slide. A bought-in fabric is traced one level higher: its
+  block gives where it was woven or knit and its yarns, each typed with its origin or traced to its fibers, and the
+  fabric's own rule (52.08 through 52.12 yarn forward, 60.01 through 60.06 fiber forward, read by SQL) decides it from
+  the yarns found non-originating. A men's woven shirt of 6205.20.20 sewn in Korea from shirting woven there from yarn
+  spun there meets its rule when the cotton is from the US and fails when it is from India (100.00% of the 0.25 kg
+  body at each level). The goods of a set can carry their own supplier blocks (lines starting with `>`), so a
+  Guatemalan gift box whose gloves were typed originating is found with every good traced through the gloves' fabric,
+  and fails at 14.00% when that fabric's cotton is Indian. The workbook gains a Fabric suppliers sheet of formulas over
+  the Suppliers sheet, the brief a *Bought-in fabrics* slide, and SharePoint a *Fabric traced* column. The date of entry picks the rule in force: KORUS's
   rule of 54.08, which USTR's Annex 4-A still prints without cuprammonium rayon yarn, was changed by Proclamation 10053
   (Annex VI of USITC Publication 5060) from August 1, 2024 (USTR's notice, 89 FR 54950). A dyed cupro fabric woven in
   Korea from Japanese cupro yarn entered on 31 July 2024 fails the printed rule (100.00% of its weight over 7%) and
@@ -576,10 +584,13 @@ row per entry, or the list's own words when it prints none: two rows, no entry) 
 provisions quoted: Rules 1 to 3, Annex 4-B paragraphs 1, 5(b) and 13, the Appendix's Note, ITA's sentence, Article
 4.2.8, and CAFTA-DR's Article 3.25.9 under its own agreement). The dbt test `korus_textile_provisions_quote_the_text` finds every quote of both in its stored passage, and a
 Python test counts the Appendix's entries against the stored text. The yarn rules the origin page's worked supplier
-traces use are the seed `yarn_supplier_traces` (six rows, written by `scripts/yarn_traces.py` from the app's own
-finding: rule 672 of KORUS and rule 401 of CAFTA-DR); the dbt test `yarn_supplier_traces_hold_to_stored_rules` finds
-each in `fta_origin_rules` with the same number, way, range and words, and checks that it holds the yarn's code, that
-no narrower stored rule does and that it is a yarn rule (chapters 50 to 55) read into a test. `scripts/refresh.py
+traces use, and the fabric rules of its worked fabric traces, are the seed `yarn_supplier_traces` (14 rows, written by
+`scripts/yarn_traces.py` from the app's own finding: yarns under rule 672 of KORUS and rule 401 of CAFTA-DR, fabrics
+under KORUS rule 673, 52.08-52.12, and CAFTA-DR rule 424, 60.03-60.06); the dbt test
+`yarn_supplier_traces_hold_to_stored_rules` finds each in `fta_origin_rules` with the same number, way, range and
+words, and checks that it holds the code, that no narrower stored rule does, that it is a yarn rule (chapters 50 to
+55) or a fabric rule (chapters 50 to 60) read into a test, and that each yarn traced under a fabric sits beside that
+fabric's row. `scripts/refresh.py
 fta_amendments` stores the documents that changed KORUS's rule of 54.08 after USTR printed Annex 4-A (Proclamation
 10053 and USTR's notice 2024-14094 from the Federal Register API, one record per printed page; the page of USITC
 Publication 5060 that prints Annex VI; the page of HTSUS General Note 33 printing the rule today; KORUS Article 4.2.3
@@ -1424,7 +1435,9 @@ fills two more columns: *Set origin* (a Choice: every good traced, some goods ty
 also gets *Supplier costs used* (a Choice, Yes or No: whether a supplier's figures moved work done in the region out
 of VNM under USMCA Article 4.11.3), so a team can filter the checks that rest on a supplier's statement, and
 *Cumulation* (a Note, one line per material counted as originating by accumulation or cumulation, with its Party and
-the article that counts it; blank when none was). Like the
+the article that counts it; blank when none was), and *Fabric traced* (a Choice: Yes when every bought-in fabric of
+the good or of a good of the set was traced through its own rule from yarns traced to their fibers, Yarns typed when
+a yarn of one was taken as typed, No when the rule of one could not decide; blank without a bought-in fabric). Like the
 other columns it is in `sharepoint/provisioning.xml` and was tested only against the fake transport, never on a
 tenant. `scripts/sharepoint_library.py changed`
 reads the library back page by page, works every kept version out again on today's stored data and marks it
@@ -2084,8 +2097,9 @@ images in `docs/screenshots`, each in the light and the dark theme (pass `--chro
   rayon yarn change of 54.08, from August 1, 2024, is applied by date of entry; a 5403.39 yarn counts as cupro only
   when its name says cuprammonium) and Annex 4-B's yearly cap of 100 million square meter equivalents are not read. A set's good given without
   its materials keeps the origin typed for it. A bought-in yarn is traced one step only: a fiber formed in a Party
-  is taken as originating, without its own rule; the supplier block is for yarns (not fabrics), is not read for the
-  goods of a set, and is not applied under USMCA; KORUS's rule for the yarns of 55.08 to 55.11 is kept as text, so
+  is taken as originating, without its own rule; a yarn of a bought-in fabric typed with its origin is taken as
+  typed; the supplier block is not applied under USMCA, and the set's workbook does not repeat the Suppliers and
+  Fabric suppliers sheets for the goods of a set (their findings are its inputs); KORUS's rule for the yarns of 55.08 to 55.11 is kept as text, so
   there the user's mark decides. De minimis by weight counts every failing
   material, where Article 4.2.7 speaks of fibers and yarns. The chapter and section notes of both annexes are quoted with a rule, not
   applied, and the exclusions of Annex 6-B and Annex 4.6 are matched by code. Of USMCA's 1,417 ways to qualify, 178 use words the

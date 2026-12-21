@@ -268,12 +268,16 @@ in and, for chapters 50 to 63, the stage of production it makes the good start f
   seeds in its passage, and `tests/test_korus_short_supply.py` counts the Appendix's entries against the stored text;
   `tests/test_fta_rules.py` checks the seed is what the reader gives on the stored text.
 - `warehouse/seeds/yarn_supplier_traces.csv` is not read from a source: `scripts/yarn_traces.py` writes it from what
-  the origin page finds for its four worked supplier cases (the KORUS T-shirt of yarn spun in Korea from US and from
-  Indian cotton, the striped shirt under KORUS, and the same shirt under CAFTA-DR): six yarns, each with where it was
-  spun, its fibers formed outside the Parties, the rule of its own code (KORUS rule 672 or CAFTA-DR rule 401, both
-  52.01-52.07, way 1, fiber forward) and whether it was found originating (three yes, three no). The dbt test
-  `yarn_supplier_traces_hold_to_stored_rules` holds each row to its row of `fta_origin_rules`;
-  `tests/test_yarn_suppliers.py` checks the file is what the app finds on the stored rules.
+  the origin page finds for its eight worked supplier cases (the KORUS T-shirt of yarn spun in Korea from US and from
+  Indian cotton, the striped shirt under KORUS, the same shirt under CAFTA-DR, the Korean woven shirt of shirting from
+  US and from Indian cotton, and the Guatemalan gift box whose gloves are traced through their fabric to US and to
+  Indian cotton): 14 rows, one per yarn or fabric traced through a rule (stage yarn or fabric; of_fabric, the fabric a
+  yarn was traced under), each with where it was made, its non-originating materials (code:country), the rule of its
+  own code (yarns: KORUS rule 672 or CAFTA-DR rule 401, 52.01-52.07, fiber forward; fabrics: KORUS rule 673,
+  52.08-52.12, yarn forward, or CAFTA-DR rule 424, 60.03-60.06, fiber forward) and whether it was found originating
+  (seven yes, seven no). The dbt test `yarn_supplier_traces_hold_to_stored_rules` holds each row to its row of
+  `fta_origin_rules`; `tests/test_yarn_suppliers.py` and `tests/test_fabric_suppliers.py` check the file is what the
+  app finds on the stored rules.
 
 ## KORUS rule changes after the annex (Proclamation 10053)
 
