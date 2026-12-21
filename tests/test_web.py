@@ -104,6 +104,20 @@ def test_ask_page_answers_with_links_and_refuses(browser):
     assert "investment advice" in browser.text("/ask?q=should+i+buy+ford")
 
 
+def test_ask_page_sets_two_countries_side_by_side(browser):
+    html = browser.text("/ask?q=Is+the+US+tariff+on+steel+higher+for+China+or+Vietnam%3F")
+    table = html[html.index('<table id="comparison"'):html.index("</table>")]
+    assert re.findall(r'<th scope="col" data-country="(\w+)">', table) == ["CHN", "VNM"]
+    assert ">2.48%</span>" in table and ">2.08%</span>" in table and "hts.usitc.gov" in table
+    assert 'class="is-missing"' not in table and "comparison-missing" not in html
+
+
+def test_ask_page_names_the_country_with_no_figure(browser):
+    html = browser.text("/ask?q=US+tariff+on+Taiwan+or+Japan")
+    assert html.count('class="is-missing"') == 2
+    assert "No stored figure for Taiwan on 2 of the 3 rows" in html
+
+
 def test_question_text_is_escaped(browser):
     assert "<script>alert" not in browser.text("/ask?q=<script>alert(1)</script>")
 

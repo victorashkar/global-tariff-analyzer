@@ -201,6 +201,17 @@ tr:last-child > td { border-bottom: 0; }
 .total td { font-weight: 600; border-top: 2px solid var(--line-strong); }
 caption { text-align: left; font-weight: 600; padding: var(--space-2) var(--space-3); }
 
+/* The question box's comparison of two countries: one row per measure, a column per country, the source under
+   each figure, a missing figure on the sunken colour. It scrolls sideways on a phone with the measure kept in view. */
+.comparison { animation: reveal var(--duration) var(--ease); }
+.comparison table { min-width: 36rem; }
+.comparison tbody th { font-weight: 600; }
+.comparison td .figure { display: block; font-variant-numeric: tabular-nums; font-weight: 600; }
+.comparison td .cite { display: block; }
+.comparison td.is-missing .figure { font-weight: 400; font-style: italic; color: var(--muted); }
+.comparison tbody tr > td.is-missing { background: var(--missing-bg); }
+.comparison .higher { white-space: nowrap; }
+
 /* SVG charts (tariffatlas/charts.py): each mark carries a class naming its token */
 .chart { width: 100%; max-width: 820px; height: auto; display: block; }
 .chart .f-ink { fill: var(--ink); }
