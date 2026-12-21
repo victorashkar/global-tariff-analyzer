@@ -39,7 +39,24 @@ SUPPLIER_EXAMPLE = {"agreement": "USMCA", "hts": "8402.90", "value": "10000", "t
 # The same shell machined by a supplier in China: Article 4.11.3 does not reach it, and nothing changes.
 SUPPLIER_OUTSIDE_EXAMPLE = dict(SUPPLIER_EXAMPLE, materials=SUPPLIER_EXAMPLE["materials"].replace(
     "supplier Mexico", "supplier China"))
-SUPPLIER_EXAMPLES = (SUPPLIER_EXAMPLE, SUPPLIER_OUTSIDE_EXAMPLE)
+# The shell again, worked by hand in docs/HOW_IT_WORKS.md, now with a costlier supplier's block listing its own
+# non-originating materials (Article 4.11.3 applied to the change of classification): the Mexican supplier used $3,000
+# of Chinese materials, steel plate of 7208.51 ($2,400) and boiler fittings of 8402.90 ($600). Taken whole, the shell
+# stays in heading 84.02 and its $4,500 is more than the $1,000 de minimis forgives, so way 1 fails; tested through its
+# supplier's materials, the plate changes heading and the fittings ($600, 6% of $10,000) are within de minimis, so way 1
+# is met. Way 2 is not: VNM = 2,000 + 3,000 = 5,000, (10,000 - 5,000) / 10,000 = 50.00% and (8,000 - 5,000) / 8,000 =
+# 37.50%, under 60% and 50%. So the good meets its rule only by the change of heading of its supplier's materials.
+SUPPLIER_INPUTS_EXAMPLE = {"agreement": "USMCA", "hts": "8402.90", "value": "10000", "total_cost": "9000",
+                           "excluded_costs": "1000",
+                           "materials": "7308.90, 2000, steel frame from China\n"
+                                        "8402.90, 4500, machined boiler shell, supplier Mexico 3000\n"
+                                        "- 7208.51, 2400, steel plate from China\n"
+                                        "- 8402.90, 600, boiler fittings from China"}
+# The same shell and block from a supplier in China: the shell is tested whole, and the good fails both ways.
+SUPPLIER_INPUTS_OUTSIDE_EXAMPLE = dict(SUPPLIER_INPUTS_EXAMPLE, materials=SUPPLIER_INPUTS_EXAMPLE["materials"].replace(
+    "supplier Mexico", "supplier China"))
+SUPPLIER_EXAMPLES = (SUPPLIER_EXAMPLE, SUPPLIER_OUTSIDE_EXAMPLE, SUPPLIER_INPUTS_EXAMPLE,
+                     SUPPLIER_INPUTS_OUTSIDE_EXAMPLE)
 # An invented good under a Party-specific tariff item, worked by hand in docs/HOW_IT_WORKS.md: an electric rider-type
 # fork-lift truck of US line 8427.10.40 (tariff item 8427.10.aa) made in Mexico, with a mast made in the United States.
 ITEM_EXAMPLE = {"agreement": "USMCA", "hts": "8427.10.40", "value": "30000", "total_cost": "27000",
@@ -212,6 +229,7 @@ CUMULATION_EXAMPLES = (HONDURAN_DENIM_EXAMPLE, HONDURAN_DENIM_CUMULATED_EXAMPLE,
 MAX_WEIGHT = 1e6                # kg
 VERDICTS = {"meets": "meets", "fails": "does not meet", "unchecked": "meets, if the conditions below hold,",
             "unread": "cannot be decided here for", "depends": "may or may not meet, depending on which goods of the code it is,"}
+STATUSES = {"meets": "met", "fails": "not met", "unchecked": "met, if the condition holds", "unread": "read by hand"}
 
 
 def field_name(method):
@@ -229,7 +247,9 @@ def read(args):
     joins VOM, and it is not tested for the change of classification. A material marked with a country that is not a
     Party is refused, ticked or not (tariff_shift.check_parties). Under USMCA a material whose supplier's figures
     are given and who produced it in Canada, Mexico or the United States counts only the supplier's own non-originating
-    materials in VNM (Article 4.11.3, customs/supplier_costs.py); it stays non-originating and is still tested."""
+    materials in VNM (Article 4.11.3, customs/supplier_costs.py); it stays non-originating, and is tested for the
+    change of classification through the supplier's own materials when they are listed under it
+    (tariff_shift.through_suppliers), whole when they are not."""
     code = args.get("agreement", "")
     if code not in AGREEMENTS:
         raise ValueError("Choose one of the agreements: %s." % ", ".join(AGREEMENTS))
@@ -381,6 +401,13 @@ def assess(args, store=None):
                 vehicle_note = "The automotive Appendix is part of USMCA; choose USMCA to run its tests."
             elif store is not None:
                 vehicle = automotive.assess(args, costs, store.book, tariff_shift.digits(args.get("hts", "")))
+        # The same rule with every bought material tested whole, as without Article 4.11.3, for the before-and-after
+        # of the materials tested on the page, the brief and SharePoint.
+        shift_before = None
+        if shift is not None and shift.swapped:
+            shift_before = tariff_shift.assess(store.book, args["hts"], materials, costs, unlisted, accumulated,
+                                               read_weight(args), agreement=code, assembled=assembled(args),
+                                               ticked=ticked(args), entered=entered, suppliers=False)
     except (ValueError, ContentError) as exc:
         return {"problem": str(exc)}
     tests, skipped = qualify(costs, thresholds)
@@ -398,7 +425,9 @@ def assess(args, store=None):
     return {"problem": None, "code": code, "agreement": AGREEMENTS[code], "costs": costs, "tests": tests,
             "supplier_work": worked, "costs_before_4_11_3": before, "tests_before_4_11_3": tests_before,
             "work_note": work_note,
-            "article_4_11_3": usmca.article_paragraph(articles, "4.11", 3) if worked and articles else "",
+            "article_4_11_3": usmca.article_paragraph(articles, "4.11", 3) if (worked or shift_before is not None)
+            and articles else "",
+            "shift_before_4_11_3": shift_before, "ways_before_after": ways_before_after(shift_before, shift),
             "skipped": skipped, "passing": [t.score.method for t in tests if t.passes], "shift": shift,
             "shift_note": shift_note, "materials": materials, "unlisted": unlisted, "accumulated": accumulated,
             "cumulated": cumulated, "cumulation": tariff_shift.CUMULATION[code], "costs_without_cumulation": uncounted,
@@ -410,6 +439,15 @@ def assess(args, store=None):
             "short_supply_terms": korus_textiles.provisions(store.book) if store is not None and code == "KORUS" else {},
             "textile_terms": tariff_shift.korus_textile_terms(store.book, shift.good)
             if shift is not None and code == "KORUS" else {}}
+
+
+def ways_before_after(before, after):
+    """[(rule as printed, way number, status with every material taken whole, status through the suppliers' own
+    materials)] of each way of the good's rule, when Article 4.11.3 replaced a material by its supplier's materials."""
+    if before is None or after is None:
+        return []
+    return [(b.rule.printed, wb.alternative.position, wb.status, wa.status)
+            for b, a in zip(before.rules, after.rules) for wb, wa in zip(b.results, a.results)]
 
 
 def shift_rows(result):
@@ -474,7 +512,7 @@ def origin_pages(store=None):
                                core_parts=store.book.core_parts() if store else [],
                                appendix_source=store.appendix_citation() if store else None,
                                parties=tariff_shift.COUNTRIES, cumulation_examples=CUMULATION_EXAMPLES,
-                               verdicts=VERDICTS, dotted=tariff_shift.dotted,
+                               verdicts=VERDICTS, statuses=STATUSES, dotted=tariff_shift.dotted,
                                rules_source=store.origin_rules_citation() if store else None,
                                sources={code: store.origin_rules_citation(code) for code in AGREEMENTS} if store else {},
                                terms=tariff_shift.TERMS)

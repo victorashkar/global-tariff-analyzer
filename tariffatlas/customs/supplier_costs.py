@@ -13,10 +13,13 @@ the $3,000 of work done in Mexico counts toward the good's regional value conten
     in VNM after = the material's value                           (supplier anywhere else: nothing changes)
     moved out    = the material's value - in VNM after
 
-Only VNM changes, so only the value content moves: (TV - VNM) / TV and (NC - VNM) / NC. The material is still
-non-originating, so it still takes the change of tariff classification and still counts at its full value in de
-minimis (Article 4.12.1), which is the cautious reading; this module does not decide whether the supplier's
-materials would themselves have made the change. The figures are the supplier's, as typed: a broker keeps the
+Here only VNM changes, so the value content moves: (TV - VNM) / TV and (NC - VNM) / NC. The material is still
+non-originating. When the supplier's block lists only the figure, the material takes the change of tariff
+classification whole and counts at its full value in de minimis (Article 4.12.1), the cautious reading. When the block
+also lists the supplier's own non-originating materials with their codes, tariff_shift.through_suppliers tests those
+materials in its place for the change of classification and de minimis: the same article, read for the shift as for
+the value content, since the production in the region "may contribute toward the originating status of a good". The
+figures are the supplier's, as typed: a broker keeps the
 supplier's statement of them (the page cannot check it). The article is USMCA's; KORUS and CAFTA-DR have no such
 paragraph, so there the figures are not used.
 """
@@ -60,7 +63,9 @@ class SupplierWork:
                     "only the supplier's own non-originating materials stay in VNM." % (
                         self.supplier_words, _dollars(self.moved)))
         return ("Made by a supplier in %s, outside Canada, Mexico and the United States: Article 4.11.3 does not "
-                "reach it, so the whole value stays in VNM." % self.supplier_words)
+                "reach it, so the whole value stays in VNM%s." % (
+                    self.supplier_words, ", and the material is tested whole for the change of classification: the "
+                    "supplier's materials listed under it are not used" if self.material.inputs else ""))
 
 
 def works(agreement, materials):

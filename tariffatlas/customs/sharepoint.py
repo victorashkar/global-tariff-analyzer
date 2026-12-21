@@ -18,6 +18,10 @@ when the check took a supplier's own figures to count production in the region t
 4.11.3, customs/supplier_costs.py), so a team can filter the checks that rest on a supplier's statement; No otherwise.
 The 'Cumulation' column (a Note) lists each material the check counted as originating by accumulation or cumulation,
 with the Party and the article (USMCA Article 4.11.2, KORUS Article 6.5.1, CAFTA-DR Article 4.5.1 or Appendix 4.1-B).
+The 'Tariff shift from supplier inputs' column (a Note) lists each material bought from a supplier in the region whose
+own non-originating materials, listed with their codes, took the change of classification and de minimis in its place
+(USMCA Article 4.11.3, tariff_shift.through_suppliers), and each way of the rule taken whole and through them; blank
+when none did.
 The review leaves origin files alone.
 
 Nothing here runs unless the four settings below are all set in the environment: the app signs in as an Entra ID
@@ -35,7 +39,7 @@ import uuid
 from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit
 
-from . import batch, deck, drawback, versions, workbook
+from . import batch, deck, drawback, tariff_shift, versions, workbook
 from .reading import ReadingError
 
 GRAPH = "https://graph.microsoft.com/v1.0"
@@ -75,6 +79,7 @@ COLUMNS = (
     ("SetGoods", "Set goods", "Note"),
     ("SupplierCosts", "Supplier costs used", "Choice"),
     ("Cumulation", "Cumulation", "Note"),
+    ("SupplierInputShift", "Tariff shift from supplier inputs", "Note"),
 )
 TEXT_LIMIT = 255            # a SharePoint Text column holds at most 255 characters
 CHOICES = {"Document": tuple(DOCUMENTS.values()) + tuple(ORIGIN_DOCUMENTS.values()),
@@ -274,7 +279,26 @@ def origin_column_values(version, result, entry_date, document):
     values.update(set_columns(result.get("set")))
     values["SupplierCosts"] = supplier_costs_used(result)
     values["Cumulation"] = cumulation_lines(result)
+    values["SupplierInputShift"] = supplier_input_lines(result)
     return values
+
+
+def supplier_input_lines(result):
+    """One line per material bought from a supplier in the region whose own non-originating materials took the change
+    of classification in its place (USMCA Article 4.11.3, tariff_shift.through_suppliers), then each way of the rule
+    taken whole and through them; '' when no material was tested that way."""
+    shift = result.get("shift")
+    if shift is None or result.get("shift_before_4_11_3") is None:
+        return ""
+    lines = ["%s, $%.2f, supplier in %s: tested through %s" % (
+        m.label, m.value, tariff_shift.PARTIES[m.supplier], "; ".join("%s $%.2f" % (i.label, i.value) for i in m.inputs))
+        for m in shift.swapped]
+    lines += ["Way %d of %s: %s taken whole, %s through the supplier's materials (Article 4.11.3)" % (
+        way, rule, STATUS_WORDS[before], STATUS_WORDS[after]) for rule, way, before, after in result["ways_before_after"]]
+    return "\n".join(lines)
+
+
+STATUS_WORDS = {"meets": "met", "fails": "not met", "unchecked": "met, if the condition holds", "unread": "read by hand"}
 
 
 def cumulation_lines(result):

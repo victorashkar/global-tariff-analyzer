@@ -1146,11 +1146,11 @@ the supplier's non-originating materials stay in VNM, and the rest of the part's
 
 On the page, end the material's line with `supplier Mexico 1500`: the country where the supplier made it and the US
 dollars of non-originating materials the supplier used. A supplier anywhere else changes nothing, because the article
-counts only production inside the three countries. Only VNM moves, so only the regional value content moves; the
-part is still a non-originating material, so it still takes the change of tariff classification and still counts at
-its full price in de minimis (the cautious reading: the page does not check whether the supplier's own materials
-would have made the change). The figures are the supplier's, as typed; a broker keeps the supplier's statement of
-them with the claim.
+counts only production inside the three countries. With only that figure, only VNM moves, so only the regional value
+content moves; the part is still a non-originating material, so it still takes the change of tariff classification
+and still counts at its full price in de minimis (the cautious reading). The supplier can also tell you what its own
+non-originating materials were, with their codes; then the same article reaches the tariff shift too (below). The
+figures are the supplier's, as typed; a broker keeps the supplier's statement of them with the claim.
 
 **Worked by hand: a boiler part with a shell machined in Mexico.** Invented figures; the page opens this case from the
 link "in Mexico, whose work counts under Article 4.11.3". A boiler part of 8402.90 made in Mexico sells for $10,000
@@ -1180,6 +1180,56 @@ article in its notes. `tests/test_supplier_costs.py` works the three rows on the
 slide, and `tests/test_sharepoint.py` checks that the published check is marked *Supplier costs used*: Yes (No for
 the Chinese shell). If the shell's line also ended in MX and accumulation were ticked, the shell would be originating
 under Article 4.11.2 and leave VNM whole; its supplier's figures are then not counted a second time.
+
+**Article 4.11.3 and the change of classification.** The article does not say "value content": it says production in
+the region "may contribute toward the originating status of a good", and a good's status also depends on its tariff
+shift. Think of what the Mexican machine shop did: it bought Chinese steel plate (heading 72.08) and turned it into a
+boiler shell (heading 84.02). If the producer had bought the plate and machined the shell itself, the plate would be
+the material tested, and plate changes heading on its way into a boiler part. Buying the shell from a Mexican shop
+instead should not make the good worse off, and Article 4.11.3 is what says so. So when the supplier's block lists the
+supplier's own non-originating materials with their codes, and the supplier made the part in Canada, Mexico or the
+United States, the page tests those materials, not the shell as a whole, against the good's rule and de minimis. On
+the page they go on lines starting with `-` under the shell's line, and they must add up to the supplier's figure:
+
+```
+8402.90, 4500, machined boiler shell, supplier Mexico 3000
+- 7208.51, 2400, steel plate from China
+- 8402.90, 600, boiler fittings from China
+```
+
+**Worked by hand: the shell tested through its supplier's materials.** Invented figures; the page opens this case from
+the link "tested for the change of heading in the shell's place". The same boiler part (transaction value $10,000,
+total cost $9,000, net cost $8,000, de minimis $1,000), the same frame from China, but a shell whose Mexican supplier
+used $3,000 of Chinese materials: steel plate of 7208.51 ($2,400) and boiler fittings of 8402.90 ($600).
+
+| Way 1: a change from any other heading | Material tested | Heading | Result |
+|---|---|---|---|
+| Shell taken whole | steel frame, $2,000 | 73.08 | makes the change |
+| | machined boiler shell, $4,500 | 84.02, the good's own | fails; $4,500 is over $1,000: way 1 not met |
+| Through its supplier's materials | steel frame, $2,000 | 73.08 | makes the change |
+| | steel plate, $2,400 | 72.08 | makes the change |
+| | boiler fittings, $600 | 84.02, the good's own | fails; $600 is 6.00% of $10,000, within de minimis: way 1 met |
+
+Way 2 cannot save this good either way. VNM is 2,000 + 3,000 = 5,000 with the supplier's figure (6,500 without it):
+(10,000 - 5,000) / 10,000 = 50.00% by transaction value and (8,000 - 5,000) / 8,000 = 37.50% by net cost, under the 60%
+and 50% the rule asks. So the good meets its rule only because its supplier's plate makes the change of heading. Had
+the page kept testing the shell whole, a good that qualifies would be reported as failing. The same shell and the same
+list from a supplier in China changes nothing: the shell is tested whole, VNM stays 6,500 (35.00% and 18.75%), and
+both ways fail.
+
+The page shows a table of the materials tested before (the shell) and after (the plate and the fittings), each way's
+result both ways, and quotes Article 4.11.3 on the row it changes; each finding of the plate and the fittings says it
+was tested in the shell's place. The origin workbook gets a *Supplier inputs* sheet, one row per supplier's material
+with its code and value. A column Q on the Origin check says whether the shell is tested through them:
+`IF(AND(E17=0,N17=1),1,0)` (not counted as originating, and its supplier in CA, MX or US). On each way sheet the
+supplier's materials follow the materials bought, and a column P keeps out of the failing value whichever rows are not
+tested: the shell while Q is 1, its supplier's materials while Q is 0. In the workbook the way 1 failing value is 600
+and the verdict "meets"; type CN for the supplier and it goes back to 4,500 and "does not meet" (and the other way round
+in the Chinese shell's workbook). The brief has a slide titled "Article 4.11.3 and the tariff shift: the good meets its
+rule, does not meet taken whole", with the same table and each way both ways, and the SharePoint library a *Tariff
+shift from supplier inputs* column (a Note) listing the shell, its supplier's materials and each way both ways.
+`tests/test_supplier_inputs.py` works the case on the page, in the workbook's formulas and on the slide, and
+`tests/test_sharepoint.py` checks the column on both files published through the fake transport.
 
 **De minimis by weight: clothes and textiles.** For most goods the 10% slip is counted in dollars. For a textile or
 apparel good (chapters 50 to 63, and heading 96.19) Article 4.12.4 sends the reader to Chapter 6, where it is counted
@@ -1240,8 +1290,8 @@ formula can decide is an input the app filled in and labelled: whether Annex 4-A
 condition in words holds, and a way the program could not read.
 
 **What the page does not do.** It trusts the code and the origin you give for each material, and a supplier's figures
-as typed. It does not trace a supplier's own materials through the rule of the good (Article 4.11.3 is applied to
-value content only), nor apply
+as typed, and the codes of a supplier's own materials as the supplier gave them. It does not trace those materials
+any further back (a supplier's material is taken as non-originating, never traced to its own supplier), nor apply
 the automotive Appendix for vehicle parts (the page says when a rule's footnote sends a part there; a whole passenger
 vehicle or light truck is tested below), the chapter notes of
 chapters 61 to 63 (for example Chapter 61's rules on sewing thread and pocket bags), conditions in words such as "at

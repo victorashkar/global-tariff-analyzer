@@ -138,7 +138,9 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   material marked CA, MX or US counts as originating when accumulation (Article 4.11.2) is ticked, and a
   non-originating material whose line gives its supplier's figures (`supplier Mexico 1500`) counts only the
   supplier's own non-originating materials in VNM when the supplier produced it in Canada, Mexico or the United States
-  (Article 4.11.3; value content only, the material still takes the tariff-shift test). Exports a CSV,
+  (Article 4.11.3). Lines starting with `-` under that material may list the supplier's own non-originating
+  materials with their codes; for a supplier in the region those materials, not the material as a whole, take the
+  tariff-shift test and de minimis, and the page shows the materials tested before and after. Exports a CSV,
   or an Excel workbook of the origin check in which each material's tariff-shift test, de minimis and regional
   value content by both methods are formulas over named inputs, with an Accumulation switch, a Concordance sheet
   that the rule applied is looked up in, named weight inputs and a formula weight test for textile goods, and a
@@ -1424,7 +1426,9 @@ fills two more columns: *Set origin* (a Choice: every good traced, some goods ty
 also gets *Supplier costs used* (a Choice, Yes or No: whether a supplier's figures moved work done in the region out
 of VNM under USMCA Article 4.11.3), so a team can filter the checks that rest on a supplier's statement, and
 *Cumulation* (a Note, one line per material counted as originating by accumulation or cumulation, with its Party and
-the article that counts it; blank when none was). Like the
+the article that counts it; blank when none was), and *Tariff shift from supplier inputs* (a Note, one line per
+material whose supplier's own materials took the change of classification in its place under Article 4.11.3, then
+each way of the rule taken whole and through them; blank when none did). Like the
 other columns it is in `sharepoint/provisioning.xml` and was tested only against the fake transport, never on a
 tenant. `scripts/sharepoint_library.py changed`
 reads the library back page by page, works every kept version out again on today's stored data and marks it
@@ -1534,7 +1538,7 @@ under Results.
 | `unit_rates.py` | the parts of a rate per unit (amount per kg, item, dozen or liter and a percentage) and which Comtrade unit may measure each |
 | `../databricks.yml`, `../resources/`, `../spark/jobs/` | the Databricks asset bundle: the ten jobs as one job of ten tasks on a job cluster (never deployed) |
 | `../infra/` | Terraform: the Snowflake database, schemas, warehouse, resource monitor, stage and roles, and the Databricks job (validated, never applied) |
-| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, the SharePoint library of kept versions (`sharepoint.py`), regional value content, the USMCA tariff shift with de minimis, Party-specific items and accumulation, production in the region from a supplier's costs (`supplier_costs.py`, Article 4.11.3), its Excel workbook (`origin_workbook.py`), the automotive Appendix's four tests (`automotive.py`) and the origin brief (`origin_deck.py`), which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
+| `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, the SharePoint library of kept versions (`sharepoint.py`), regional value content, the USMCA tariff shift with de minimis, Party-specific items and accumulation, production in the region from a supplier's costs (`supplier_costs.py`, Article 4.11.3, with the supplier's own materials tested for the tariff shift by `tariff_shift.through_suppliers`), its Excel workbook (`origin_workbook.py`), the automotive Appendix's four tests (`automotive.py`) and the origin brief (`origin_deck.py`), which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
 | `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff, the trade war, and the patience free trade needs under any punishment, with constant elasticities or straight lines |
 | `terms_workbook.py` | the punishment table as an Excel workbook: live formulas over named inputs with straight lines, the page's values with constant elasticities |
@@ -1581,6 +1585,12 @@ The boiler part of 8402.90 with a shell machined by a Mexican supplier (Article 
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)) scores 65.00% by transaction value and 56.25% by net cost (VNM 3,500,
 was 6,500 at 35.00% and 18.75%) on the page, by the workbook's formulas and on the brief's slide, and the same shell
 from a Chinese supplier changes nothing (`tests/test_supplier_costs.py`).
+The same boiler part whose Mexican supplier lists its Chinese steel plate (7208.51, $2,400) and fittings (8402.90,
+$600) fails the change of heading with the shell taken whole ($4,500 over the $1,000 of de minimis) and meets it
+through the supplier's materials (only the $600 of fittings fails, 6.00%), while its value content, 50.00% and 37.50%,
+is short of way 2; it meets its rule on the page, by the workbook's formulas (the way 1 failing value 600, back to
+4,500 when the supplier's country is typed CN) and on the brief's slide, and the same shell from China changes
+nothing (`tests/test_supplier_inputs.py`).
 The PowerPoint brief of each worked example in [docs/WORKED_EXAMPLE_SHIPMENT.md](docs/WORKED_EXAMPLE_SHIPMENT.md)
 (cases A, B, C, D, F and G) carries the same amounts to the cent in its chart and its table, and the brief of the 60
 synthetic shipments sums to the same $433,722.28 (`tests/test_deck.py`, which opens each file with python-pptx and

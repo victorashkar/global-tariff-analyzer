@@ -41,6 +41,10 @@ Drawn from the same result as the origin page (web.origin_pages.assess), so its 
                         supplier's non-originating materials and what VNM counts of it before and after, then VNM and
                         the regional value content by transaction value and by net cost before and after; the notes
                         quote the article
+    supplier inputs     the same, where the supplier's block lists its own non-originating materials and the supplier
+                        is in the region: a table of the materials tested for the change of classification before (the
+                        material bought, whole) and after (its supplier's materials), each way's result both ways and
+                        the rule's verdict in the title; the notes quote the article and each way's findings
     cumulation          a good with materials counted as originating by accumulation or cumulation (USMCA Article
                         4.11.2, KORUS Article 6.5.1, CAFTA-DR Article 4.5.1 or Appendix 4.1-B): a table of each such
                         material, its value, the Party it originates in and the article that counts it, then VNM and
@@ -408,7 +412,7 @@ def _supplier_slide(deck, result):
     notes += [w.why for w in found]
     notes.append("The supplier's figures are as typed on the page; keep the supplier's statement of them with the claim. "
                  "The material is still non-originating: the change of tariff classification and de minimis take it at "
-                 "its full value.")
+                 "its full value, unless the supplier's own non-originating materials are listed under it (next slide).")
     moved = before.non_originating - after.non_originating
     slide = _blank(deck, "Production in the region, Article 4.11.3: VNM %s to %s" % (
         tariff_shift.figure(before.non_originating), tariff_shift.figure(after.non_originating)), "\n".join(notes))
@@ -423,6 +427,40 @@ def _supplier_slide(deck, result):
                  else "No supplier produced in Canada, Mexico or the United States: nothing moves.")
     _text_box(slide, Inches(0.5), Inches(1.7) + Inches(0.4) * (len(rows) + 1), WIDE - Inches(1), Inches(2.5), lines,
               size=14)
+
+
+def _supplier_inputs_slide(deck, result):
+    """USMCA Article 4.11.3 for the change of classification: each material bought from a supplier in the region,
+    tested whole before, and its supplier's own non-originating materials tested in its place after, with each way's
+    result both ways."""
+    shift, before = result["shift"], result["shift_before_4_11_3"]
+    rows = []
+    for m in shift.swapped:
+        rows.append((m.label, tariff_shift.PARTIES[m.supplier], "%s, %s" % (m.label, tariff_shift.figure(m.value)),
+                     "; ".join("%s, %s" % (i.label, tariff_shift.figure(i.value)) for i in m.inputs)))
+    notes = []
+    if result.get("article_4_11_3"):
+        notes.append("Article 4.11.3: “%s”" % result["article_4_11_3"])
+    notes.append("The supplier's materials are as typed on the page, from the supplier's own figures; keep its statement "
+                 "of them, with their codes, with the claim. A supplier outside Canada, Mexico and the United States "
+                 "changes nothing: its material is tested whole.")
+    for rule_result in shift.rules:
+        for r in rule_result.results:
+            notes.append("Way %d, through the suppliers' materials: %s" % (r.alternative.position, " ".join(r.lines)))
+    slide = _blank(deck, "Article 4.11.3 and the tariff shift: the good %s its rule, %s taken whole" % (
+        VERDICT_WORDS[shift.verdict], VERDICT_WORDS[before.verdict]), "\n".join(notes))
+    _table(slide, Inches(0.5), Inches(1.3), WIDE - Inches(1),
+           ("Material bought", "Supplier produced it in", "Tested before", "Tested after"), rows,
+           (2.8, 2.0, 2.8, 5.23), 11)
+    statuses = {"meets": "met", "fails": "not met", "unchecked": "met, if the condition holds", "unread": "read by hand"}
+    lines = ["Way %d of %s: %s taken whole, %s through the suppliers' materials" % (
+        way, rule, statuses[b], statuses[a]) for rule, way, b, a in result["ways_before_after"]]
+    _text_box(slide, Inches(0.5), Inches(1.7) + Inches(0.5) * (len(rows) + 1), WIDE - Inches(1), Inches(2.5), lines,
+              size=14)
+
+
+VERDICT_WORDS = {"meets": "meets", "fails": "does not meet", "unchecked": "meets, if a condition holds,",
+                 "unread": "is not decided for", "depends": "may meet"}
 
 
 def _cumulation_slide(deck, store, result):
@@ -535,6 +573,8 @@ def origin_deck(store, result):
         _set_slide(deck, result)
     if result.get("supplier_work"):
         _supplier_slide(deck, result)
+    if result.get("shift_before_4_11_3") is not None:
+        _supplier_inputs_slide(deck, result)
     if result.get("cumulated"):
         _cumulation_slide(deck, store, result)
     _value_slide(deck, result)
