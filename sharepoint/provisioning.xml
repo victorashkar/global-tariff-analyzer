@@ -49,6 +49,7 @@
           </CHOICES>
         </Field>
         <Field ID="{b3468206-4ed5-4abc-98ad-50907d3b5fe0}" Name="Cumulation" StaticName="Cumulation" DisplayName="Cumulation" Type="Note" NumLines="3" RichText="FALSE" UnlimitedLengthInDocumentLibrary="TRUE" Group="Kept shipment versions" Description="For an origin check: one line per material counted as originating by accumulation or cumulation, with its value, the Party it originates in and the article that counts it (USMCA Article 4.11.2, KORUS Article 6.5.1, CAFTA-DR Article 4.5.1 or Appendix 4.1-B). Blank when none was, and for a shipment." />
+        <Field ID="{a89998b1-a081-44b9-8c8e-2b892fda13f5}" Name="SupplierInputShift" StaticName="SupplierInputShift" DisplayName="Tariff shift from supplier inputs" Type="Note" NumLines="3" RichText="FALSE" UnlimitedLengthInDocumentLibrary="TRUE" Group="Kept shipment versions" Description="For an origin check: one line per material bought from a supplier in Canada, Mexico or the United States whose own non-originating materials, listed with their codes, were tested for the change of tariff classification and de minimis in its place under USMCA Article 4.11.3, then each way of the rule taken whole and through those materials. Blank when none was, and for a shipment." />
       </pnp:SiteFields>
       <pnp:Lists>
         <pnp:ListInstance Title="Kept shipment versions" Description="Excel workbooks and PowerPoint briefs of kept shipment versions, with the stored schedule each was worked out on." TemplateType="101" Url="KeptShipmentVersions" EnableVersioning="true" MaxVersionLimit="50" OnQuickLaunch="true" RemoveExistingContentTypes="false">
@@ -70,6 +71,7 @@
                 <FieldRef Name="SetOrigin" />
                 <FieldRef Name="SupplierCosts" />
                 <FieldRef Name="Cumulation" />
+                <FieldRef Name="SupplierInputShift" />
                 <FieldRef Name="ChangeNote" />
               </ViewFields>
               <Query><OrderBy><FieldRef Name="ScheduleDate" Ascending="FALSE" /></OrderBy></Query>
@@ -92,6 +94,7 @@
                 <FieldRef Name="SetOrigin" />
                 <FieldRef Name="SupplierCosts" />
                 <FieldRef Name="Cumulation" />
+                <FieldRef Name="SupplierInputShift" />
                 <FieldRef Name="ChangeNote" />
               </ViewFields>
               <Query><Where><Eq><FieldRef Name="ChangedSinceKept" /><Value Type="Choice">Changed</Value></Eq></Where><OrderBy><FieldRef Name="ScheduleDate" /></OrderBy></Query>
@@ -116,6 +119,7 @@
             <pnp:FieldRef ID="2c456d91-3467-4880-a4a3-7a5bac2ddba3" Name="SetGoods" />
             <pnp:FieldRef ID="37fd474a-a2b0-404e-8f75-d32de3a24471" Name="SupplierCosts" />
             <pnp:FieldRef ID="b3468206-4ed5-4abc-98ad-50907d3b5fe0" Name="Cumulation" />
+            <pnp:FieldRef ID="a89998b1-a081-44b9-8c8e-2b892fda13f5" Name="SupplierInputShift" />
           </pnp:FieldRefs>
         </pnp:ListInstance>
       </pnp:Lists>
