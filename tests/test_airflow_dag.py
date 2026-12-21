@@ -107,7 +107,13 @@ def test_every_partner_is_one_fetch_task_before_merge_manifest_history_shares_ch
     # exports in the comtrade pool, before the history.
     assert dag.get_task("bound_schedule").upstream_task_ids == set()
     assert dag.get_task("bound_schedule").downstream_task_ids == {"bound_merge"}
-    assert dag.get_task("bound_merge").downstream_task_ids == {"bound_lines"}
+    assert dag.get_task("bound_merge").downstream_task_ids == {"bound_unit_aves"}
+    # The ad valorem equivalents of the duties per 100 kg come right after the merge and before the bound rates'
+    # mart, which counts them; the weights come from Comtrade, so the task is in the comtrade pool.
+    assert dag.get_task("bound_unit_aves").upstream_task_ids == {"bound_merge"}
+    assert dag.get_task("bound_unit_aves").downstream_task_ids == {"bound_lines"}
+    assert dag.get_task("bound_unit_aves").pool == "comtrade" and dag.get_task("bound_unit_aves").retries >= 1
+    assert dag.get_task("bound_lines").upstream_task_ids == {"bound_unit_aves"}
     assert dag.get_task("bound_lines").downstream_task_ids == {"history"}
     assert dag.get_task("bound_lines").pool == "comtrade" and dag.get_task("bound_lines").retries >= 1
     assert dag.get_task("history").downstream_task_ids == {"shares"}
@@ -289,6 +295,26 @@ def test_the_bound_lines_task_weights_the_merged_schedules_then_builds_the_bound
     monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 7)
     assert dag.get_task("bound_lines").python_callable() == {"built": 7}
     assert done == ["bound_rates", "+bound_rates_by_group"]
+
+
+def test_the_bound_unit_aves_task_converts_the_duties_per_100kg_then_builds_and_tests_the_model(monkeypatch):
+    """bound_unit_aves runs the step after the merge (the weights, the exchange rate and the Spark job
+    bound_unit_aves), then a dbt build of int_bound_unit_aves with everything upstream and the Spark file's staging
+    model, so the tests that hold the two together and to the stored CTS rows run; both are recorders here (the
+    rules are tested in test_bound_unit_aves.py), and the task comes in order: after bound_merge, before bound_lines
+    and the history."""
+    import refresh
+    import warehouse
+    monkeypatch.delenv("TRADE_DATA_DIR", raising=False)
+    dag = load()
+    done = []
+    monkeypatch.setattr(refresh, "refresh_bound_unit_aves", lambda: done.append("bound_unit_aves"))
+    monkeypatch.setattr(warehouse, "build_models", lambda selector: done.append(selector) or 11)
+    assert dag.get_task("bound_unit_aves").python_callable() == {"built": 11}
+    assert done == ["bound_unit_aves", "+int_bound_unit_aves stg_bound_unit_aves_spark"]
+    order = [t.task_id for t in dag.topological_sort()]
+    assert order.index("bound_merge") < order.index("bound_unit_aves") < order.index("bound_lines") < \
+        order.index("history")
 
 
 def test_each_schedule_is_one_mapped_task_with_its_own_pause_and_the_doubling_retries(monkeypatch):
@@ -587,7 +613,8 @@ def test_a_run_retries_a_refused_partner_and_lists_one_that_never_came_as_a_gap(
                      "wto_notifications": ("skipped", 1), "eurostat_cn8": ("skipped", 1),
                      # The twelve Schedules (one entry here for the twelve mapped instances) and their merge work on
                      # the copy; the Spark job and the mart after them step aside like the Census tasks.
-                     "bound_schedule": ("success", 1), "bound_merge": ("success", 1), "bound_lines": ("skipped", 1),
+                     "bound_schedule": ("success", 1), "bound_merge": ("success", 1),
+                     "bound_unit_aves": ("skipped", 1), "bound_lines": ("skipped", 0),
                      "census_exports_sb8": ("skipped", 1),
                      "totals": ("success", 1), "census_totals": ("skipped", 1),
                      "reconcile": ("skipped", 1)}

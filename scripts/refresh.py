@@ -87,6 +87,10 @@
                                            came in, else data/wto/bound_gaps.csv says which did not and why), US
                                            exports by 6-digit code (Comtrade, 2025) to the places they bind, and
                                            the PySpark job bound_rates, which averages them by product group
+    python scripts/refresh.py bound_unit_aves  ad valorem equivalents of Switzerland's bound duties per 100 kg: US
+                                           exports by code with their net weights (Comtrade, the bound_lines calls,
+                                           cached), the IMF's franc per dollar of 2025 and the PySpark job
+                                           bound_unit_aves (bound_lines runs it too)
     python scripts/refresh.py hs_correlation  the WCO's Table II correlating each HS edition to the next (2002 to
                                            2022, four PDFs, stored as text by page), the pairs of 6-digit codes read
                                            from them as the dbt seed hs_correlations, and each edition's codes from
@@ -129,7 +133,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tariffatlas import bound_refresh, countries, market_refresh, trade_refresh, wto_refresh  # noqa: E402
+from tariffatlas import bound_refresh, bound_unit_aves, countries, market_refresh, trade_refresh, wto_refresh  # noqa: E402
 from tariffatlas.customs import rates                                   # noqa: E402
 from tariffatlas.paths import CACHE, DATA, ROOT                          # noqa: E402
 from tariffatlas.tariff_book import company_key                           # noqa: E402
@@ -1354,7 +1358,42 @@ def refresh_bound_lines():
     Schedule staged in .cache/bound_schedules and merged into data/wto/bound_lines.csv only when all came in (else
     bound_refresh.Incomplete, a FetchError, keeps the stored files), then refresh_bound_rates."""
     bound_refresh.lines(DATA, CACHE / "bound_schedules", cache=CACHE / "cts")
+    refresh_bound_unit_aves()
     refresh_bound_rates()
+
+
+def refresh_bound_unit_aves():
+    """On the merged data/wto/bound_lines.csv: US exports by code with their net weights to the places whose Schedule
+    has lines bound per 100 kg (Switzerland; the Comtrade calls bound_lines makes, so a cached refresh asks for
+    nothing new), the IMF's exchange rate of the export year, the manifest entry, then the PySpark job
+    bound_unit_aves (Java 17 or 21), whose file the history's test holds the model int_bound_unit_aves to. The
+    Airflow task bound_unit_aves runs this after bound_merge."""
+    import subprocess
+    year = wto_refresh.EXPORT_YEAR
+    settings = trade_refresh.settings(os.environ, ROOT)
+    weights = bound_unit_aves.fetch_weights(DATA, trade_refresh.codes_asked(DATA), dict(trade_refresh.partners(DATA)),
+                                            year, comtrade.fetch_records, cache=settings["cache"],
+                                            pause=settings["pause"])
+    rates = bound_unit_aves.fetch_rates(DATA, year, lambda places, first: imf.fetch_exchange_rates(places, first))
+    record("bound_unit_aves",
+           source="US exports by 6-digit HS code with their net weight and Comtrade's flag for an estimated weight "
+                  "(UN Comtrade, public preview API, flow X, FOB); national currency per US dollar, annual period "
+                  "average (IMF, Exchange Rates, IMF.STA:ER, XDC_USD, PA_RT); the method of the WTO's draft "
+                  "guidelines TN/MA/20 (16 January 2007)",
+           url=imf.EXCHANGE_DATASET_URL,
+           guidelines="WTO, TN/MA/20 (16 January 2007), Draft guidelines for the conversion of non-ad valorem duties "
+                      "of non-agricultural products into ad valorem equivalents: paragraphs 6, 12, 13(b), 18 and 19",
+           files=["data/wto/" + bound_unit_aves.WEIGHTS, "data/wto/" + bound_unit_aves.RATES,
+                  "data/wto/" + bound_unit_aves.OUTPUT],
+           places=bound_unit_aves.unit_places(DATA), weight_rows=len(weights), year=year,
+           rates={r["place"]: {"currency": r["currency"], "national_per_usd": float(r["national_per_usd"])}
+                  for r in rates},
+           licence="UN Comtrade terms of use; IMF data, public; cite UN Comtrade and the IMF")
+    done = subprocess.run([sys.executable, "-m", "tariffatlas.spark.bound_unit_aves"], cwd=ROOT, capture_output=True,
+                          text=True)
+    if done.returncode:
+        raise SystemExit("the Spark job bound_unit_aves failed: %s" % done.stderr[-2000:])
+    print("  bound_unit_aves: %d weight rows; %s" % (len(weights), done.stdout.strip()))
 
 
 def _stored_rows(path):
@@ -1396,7 +1435,7 @@ def refresh_bound_rates():
 SNAPSHOTTED = {"hts", "fedreg", "chapters", "wits", "bound", "comtrade", "notes", "census", "census_hts10",
                "census_monthly_hts10", "census_hts10_all", "census_quota", "census_quota_monthly", "census_quota_year", "wto_notifications", "eurostat_cn8",
                "census_exports_sb8",
-               "bound_lines", "hs_correlation"}
+               "bound_lines", "bound_unit_aves", "hs_correlation"}
 
 STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_bound, "hts": refresh_hts, "chapters": refresh_chapters,
          "notes": refresh_notes, "partners": refresh_partners, "comtrade": refresh_comtrade, "census": refresh_census, "census_units": refresh_census_units,
@@ -1409,7 +1448,7 @@ STEPS = {"countries": refresh_countries, "wits": refresh_wits, "bound": refresh_
          "usmca_appendix": refresh_usmca_appendix, "fta_origin": refresh_fta_origin, "fta_amendments": refresh_fta_amendments, "hts_changes": refresh_hts_changes,
          "wto_notifications": refresh_wto_notifications, "eurostat_cn8": refresh_eurostat_cn8,
          "census_exports_sb8": refresh_census_exports_sb8,
-         "bound_lines": refresh_bound_lines, "hs_correlation": refresh_hs_correlation,
+         "bound_lines": refresh_bound_lines, "bound_unit_aves": refresh_bound_unit_aves, "hs_correlation": refresh_hs_correlation,
          "fedreg": refresh_fedreg, "fedreg_texts": refresh_fedreg_texts, "worldbank": refresh_worldbank, "imf": refresh_imf, "events": refresh_events,
          "placebo": refresh_placebo, "history": refresh_history, "tableau": refresh_history}
 
