@@ -131,6 +131,7 @@ select, input, button, textarea { font: inherit; color: var(--ink); padding: .35
   border-radius: var(--radius-s); background: var(--surface); max-width: 100%; }
 textarea { font: 13px/1.4 var(--font-mono); width: 100%; padding: var(--space-2); }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+input[type="range"] { accent-color: var(--accent); padding: 0; border: 0; background: none; min-width: 16rem; cursor: pointer; }
 button { cursor: pointer; }
 button:hover, select:hover, input:hover, textarea:hover { border-color: var(--accent); }
 button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -143,6 +144,16 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-m); margin
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-3) var(--space-4); background: var(--surface); }
 legend { padding: 0 var(--space-1); font-weight: 600; }
 .wide { grid-column: 1 / -1; }
+
+/* A chart with its table beside it (the punishment chart of the terms-of-trade page); one above the other on a
+   narrow screen. The current row is the one the slider points at. */
+.chart-with-table { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-4); align-items: start; }
+.chart-with-table .table-scroll { max-height: 24rem; margin-top: 0; }
+tr.is-current > * { font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.chart .marker, .chart .marker circle { transition: transform var(--duration) var(--ease); }
+.slider { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin: var(--space-3) 0; }
+.slider label { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-s); color: var(--muted); }
+.slider output { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 5ch; }
 
 /* Disclosure blocks */
 details { margin: var(--space-2) 0; }
@@ -199,6 +210,9 @@ caption { text-align: left; font-weight: 600; padding: var(--space-2) var(--spac
 .chart .s-grid { stroke: var(--line); }
 .chart .s-muted { stroke: var(--muted); }
 .chart .s-series-1 { stroke: var(--chart-1); }
+.chart .s-series-2 { stroke: var(--chart-2); }
+.chart .s-ink { stroke: var(--ink); }
+.chart .f-grid { fill: var(--line); }
 .chart .s-surface { stroke: var(--surface); }
 
 /* Focus, skip link and motion */
@@ -212,7 +226,7 @@ a, button, select, input, textarea, summary, nav a {
 
 /* Narrow screens */
 @media (max-width: 860px) {
-  .map-layout { grid-template-columns: 1fr; }
+  .map-layout, .chart-with-table { grid-template-columns: 1fr; }
   canvas { height: 360px; }
   main { padding: var(--space-3) var(--space-4) var(--space-6); }
   header { padding: var(--space-2) var(--space-4); }

@@ -70,3 +70,57 @@ def test_the_default_explains_why_free_trade_cannot_be_held_by_threat(browser):
 
 def test_with_full_pass_through_on_both_sides_no_threat_is_needed(browser):
     assert "free trade needs no threat" in browser.text("/terms-of-trade?pass_through=100&partner_pass_through=100")
+
+
+SYMMETRIC = "/terms-of-trade?supply=4&demand=2&partner_demand=2&partner_pass_through=66.6667"
+
+
+def test_the_punishment_section_starts_at_the_optimal_tariff_and_repeats_todays_patience(browser):
+    """At 100% each side faces the other's 25% optimal tariff and needs d >= 0.549, as in the table above it."""
+    html = browser.text(SYMMETRIC)
+    assert 'type="range" id="punishment" name="punishment" min="0" max="300" step="5" value="100"' in html
+    assert '<output id="punishment-value" for="punishment">100%</output>' in html
+    assert html.count('<td class="num" data-cell="1">25.00%</td><td class="num" data-cell="2">0.549</td>') == 2
+    assert "its best answer whatever the other does, so the threat is credible" in html
+
+
+def test_twice_the_optimal_tariff_lowers_the_patience_and_is_not_credible(browser):
+    """Equal sides, punishment 50%: p = 1.5^(-1/3) = 0.873580, F = (1 - p^5) / 5 = 0.098250, d = 0.034129 / 0.098250
+    = 0.347, so yearly rates up to 1 / 0.347 - 1 = 187.9%."""
+    html = browser.text(SYMMETRIC + "&punishment=200")
+    assert html.count('<td class="num" data-cell="1">50.00%</td><td class="num" data-cell="2">0.347</td>'
+                      '<td class="num" data-cell="3">187.9%</td><td data-cell="4">no</td>') == 2
+    assert "not a best response, so the threat is not subgame perfect" in html
+    assert '<tr data-share="200" class="is-current">' in html
+
+
+def test_no_punishment_holds_nothing(browser):
+    html = browser.text(SYMMETRIC + "&punishment=0")
+    assert "neither side can be held to free trade, however patient" in html
+    assert html.count('<td class="num" data-cell="2">none below 1</td>') == 2
+
+
+def test_the_punishment_chart_has_its_table_and_its_credible_part(browser):
+    """Free trade needs F(s) above T = 0.034129. At 45% (s = 11.25%) p = 1.1125^(-1/3) = 0.96506 and
+    F = (1 - p^5) / 5 = 0.03256, too little; at 50% (s = 12.5%) p = 0.96150, F = 0.035648, so d = 0.957."""
+    html = browser.text(SYMMETRIC)
+    chart = html[html.index('<div id="punishment-chart">'):html.index('<table id="punishment-table">')]
+    assert 'role="img"' in chart and 'data-plot="56 696 34 254 0 300 0 1"' in chart and "not credible" in chart
+    assert html.count('<tr data-share=') == 61                     # 0%, 5%, ..., 300%
+    assert "Which part of the curve is credible: from 0% to 100%" in html
+    assert "You can be held to free trade from a punishment of 50% of the partner's optimal tariff" in html
+    assert '<tr data-share="45"><td class="num">45%</td><td class="num">none below 1</td>' in html
+    assert '<tr data-share="50"><td class="num">50%</td><td class="num">0.957</td>' in html
+    assert '<script type="application/json" id="punishment-data">' in html
+    assert "punishment.js" in html
+
+
+@pytest.mark.parametrize("value,message", [("abc", "as a number"), ("301", "between 0 and 300"), ("-5", "between 0")])
+def test_a_wrong_punishment_is_explained(browser, value, message):
+    html = browser.text("/terms-of-trade?punishment=" + value)
+    assert 'role="alert"' in html and message in html
+
+
+def test_the_page_states_the_models_limits(browser):
+    html = browser.text("/terms-of-trade")
+    assert "one partner and one product in partial equilibrium" in html and "general-equilibrium" in html

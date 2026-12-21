@@ -136,7 +136,7 @@ def test_no_template_writes_a_colour(path):
     assert FUNCTION_COLOUR.findall(html) == []
 
 
-@pytest.mark.parametrize("name", ["map.js", "theme.js", "news.js"])
+@pytest.mark.parametrize("name", ["map.js", "theme.js", "news.js", "punishment.js"])
 def test_the_scripts_read_colours_from_the_tokens(name):
     script = (STATIC / name).read_text()
     assert HEX.findall(script) == []
@@ -170,10 +170,12 @@ def test_the_theme_is_set_before_the_stylesheet_and_without_inline_script():
 def test_the_charts_name_a_token_for_every_colour_they_draw():
     from tariffatlas import charts
     svg = charts.paired_bars("t", [("Wood", 4.0, 2.0)], ("Applied", "MFN")) + charts.intervals("t", [("a", -1, 0, 1)])
+    svg += charts.lines("t", [0, 1], [("a", [0.5, 0.4]), ("b", [0.6, None])], band=(0, 1, "x"), marker=(0, [0.5, 0.6]))
     for colour in set(re.findall(r'(?:fill|stroke)="(#\w+)"', svg)):
         assert colour in charts.TOKEN
     painted = set(re.findall(r'class="([fs]-[\w-]+)', svg) + re.findall(r'class="[fs]-[\w-]+ ([fs]-[\w-]+)', svg))
-    assert painted >= {"f-ink", "f-muted", "f-series-1", "f-series-2", "s-grid", "s-muted", "s-series-1", "s-surface"}
+    assert painted >= {"f-ink", "f-muted", "f-series-1", "f-series-2", "s-grid", "s-muted", "s-series-1", "s-surface",
+                       "s-series-2", "s-ink", "f-grid"}
     for name in painted:
         assert re.search(r"\.chart \.%s \{ (?:fill|stroke): var\(--[\w-]+\); \}" % name, CSS), name
 
