@@ -12,7 +12,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   optimal and prohibitive tariffs, and the page explains why a punishment above the prohibitive tariff changes
   nothing. An Excel export of the table works each row out with live formulas over named inputs. With every
   elasticity 1 and a punishment of twice the optimal tariff, free trade needs d = 0.375, by hand, on the page and in
-  the workbook.
+  the workbook. ([#215])
 
 - The repeated tariff game on the optimal-tariff page takes any punishment from 0% to 300% of the punisher's optimal
   tariff: a slider (keyboard accessible, and a plain form without JavaScript) redraws the smallest discount factor at
