@@ -394,6 +394,39 @@ def _yarn_slide(deck, result):
               size=12)
 
 
+def _fabric_slide(deck, result):
+    """Bought-in fabrics traced to their supplier's yarns (fabric_suppliers): each fabric's origin, each of its yarns'
+    origin and how it was found."""
+    bought = result["bought_in"]
+    fabrics = bought.fabrics
+    counted = [f for f in fabrics if f.originating]
+    notes = ["A fabric is originating only if it meets the rule of its own code; its yarns found non-originating are "
+             "its non-originating materials, and a yarn is originating only if it meets the rule of its own code from "
+             "its fibers. Where each fabric was woven or knit, each yarn spun and each fiber formed are the supplier's, "
+             "as typed; a yarn typed with its origin is taken as typed."]
+    for f in fabrics:
+        for label, t in [(f.material.label, f)] + [(y.supplier.label, y) for y in f.yarns]:
+            if t.rule is not None:
+                notes.append("%s: rule of %s (%s %s): “%s”" % (label, t.rule.printed, result["code"],
+                                                               t.trace.terms.annex, t.rule.text))
+    slide = _blank(deck, "Bought-in fabrics: %d of %d counted as originating" % (len(counted), len(fabrics)),
+                   "\n".join(notes))
+    rows = [(f.material.label, f.supplier.made_in,
+             "; ".join("%s, spun in %s: %s (%s)" % (y.supplier.label, y.supplier.spun_in, y.origin_words,
+                                                    "its fibers" if y.traced else "typed") for y in f.yarns),
+             f.rule.printed if f.rule else "", "its supplier" if f.traced else "the mark" if f.basis == "typed" else
+             "nothing", f.origin_words) for f in fabrics]
+    _table(slide, Inches(0.5), Inches(1.3), WIDE - Inches(1), ("Bought-in fabric", "Woven or knit in", "Its yarns",
+                                                               "Its rule", "Found by", "Counted as"),
+           rows, (3.0, 1.3, 3.8, 1.2, 1.2, 1.83), 11)
+    lines = ["%s: %s." % (f.material.label, f.why) for f in fabrics]
+    shift = result["shift"]
+    lines.append("With these fabrics, the good %s the rule of %s." % (VERDICTS.get(shift.verdict, shift.verdict),
+                                                                      tariff_shift.dotted(shift.good)))
+    _text_box(slide, Inches(0.5), Inches(1.7) + Inches(0.5) * (len(rows) + 1), WIDE - Inches(1), Inches(3.5), lines,
+              size=12)
+
+
 def _supplier_slide(deck, result):
     """USMCA Article 4.11.3: VNM before and after the supplier's figures, and the value content both ways."""
     found, before, after = result["supplier_work"], result["costs_before_4_11_3"], result["costs"]
@@ -531,6 +564,8 @@ def origin_deck(store, result):
         _short_supply_slide(deck, store, result)
     if shift is not None and result.get("bought_in") is not None and result["bought_in"].found:
         _yarn_slide(deck, result)
+    if shift is not None and result.get("bought_in") is not None and result["bought_in"].fabrics:
+        _fabric_slide(deck, result)
     if result.get("set") is not None:
         _set_slide(deck, result)
     if result.get("supplier_work"):

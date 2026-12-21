@@ -295,3 +295,113 @@ def test_the_seed_holds_the_fabric_rules_used_each_a_stored_rule_row(store):
         assert (rule["first"], rule["last"], rule["rule_text"], rule["forward"]) == (
             row["rule_first"], row["rule_last"], row["rule_text"], row["forward"])
         assert "50" <= rule["chapter"] <= ("60" if row["stage"] == "fabric" else "55")
+
+
+# -- The workbook: a Fabric suppliers sheet of formulas over the Suppliers sheet ----------------------------------------
+
+def workbook(store, example, **changes):
+    import io
+    from openpyxl import load_workbook
+    from tariffatlas.customs import origin_workbook
+    return load_workbook(io.BytesIO(origin_workbook.origin_workbook(store, page(store, example, **changes))))
+
+
+def test_the_fabric_suppliers_sheet_gives_the_page_s_verdicts_by_formula(store):
+    from formula_evaluator import Evaluator
+    from tariffatlas.web.origin_pages import FABRIC_EXAMPLES
+    # (verdict, fabrics counted as originating, VNM, VOM) of each worked shirt.
+    for example, (verdict, counted, vnm, vom) in zip(FABRIC_EXAMPLES, [("meets", 1, 0.0, 7.0),
+                                                                       ("does not meet", 0, 4.5, 2.5)]):
+        book = workbook(store, example)
+        assert book.sheetnames[-3:] == ["Suppliers", "Fabric suppliers", "Sources"]
+        calc = Evaluator(book)
+        assert (calc.name("Verdict"), calc.name("Fabrics_originating"), calc.name("Suppliers_originating")) == (
+            verdict, counted, 0)
+        assert (calc.name("Non_originating_total"), calc.name("Originating_total")) == (
+            pytest.approx(vnm), pytest.approx(vom))
+        assert calc.name("Fabric_weight_percent") == pytest.approx(0.07)
+    # Indian cotton: the yarn is row 8 of the Suppliers sheet, its fiber row 12; the fabric row 8 of the Fabric
+    # suppliers sheet, its yarn row 12, read from the Suppliers sheet's row 8.
+    calc = Evaluator(workbook(store, FABRIC_EXAMPLES[1]))
+    assert [calc.value("Suppliers", "%s8" % c) for c in "CDEFJKMOP"] == ["52052600", 1, "Korea", 1, 1,
+                                                                         pytest.approx(0.25), 0, "traced", 0]
+    assert [calc.value("Fabric suppliers", "%s8" % c) for c in "DEFHIJKLNO"] == [
+        "Korea", 1, 0.25, 1, 1, pytest.approx(0.25), 0, 0, "traced", 0]
+    assert [calc.value("Fabric suppliers", "%s12" % c) for c in "ACDEFGHIJ"] == [1, "52052600", 8, 0, 0.25, 0, 1,
+                                                                                 pytest.approx(0.25), 0]
+
+
+def test_a_reviewer_who_changes_where_the_cotton_was_grown_changes_the_yarn_the_fabric_and_the_shirt(store):
+    from formula_evaluator import Evaluator
+    from tariffatlas.web.origin_pages import FABRIC_EXAMPLES
+    calc = Evaluator(workbook(store, FABRIC_EXAMPLES[1]))
+    assert calc.value("Suppliers", "D12") == "India"
+    calc.set("Suppliers", "D12", "United States")
+    assert (calc.value("Suppliers", "P8"), calc.value("Fabric suppliers", "O8"), calc.value("Origin check", "E16"),
+            calc.name("Verdict")) == (1, 1, 1, "meets")
+    # Woven in Viet Nam: not originating whatever its yarns.
+    calc = Evaluator(workbook(store, FABRIC_EXAMPLES[0]))
+    calc.set("Fabric suppliers", "D8", "Viet Nam")
+    assert (calc.value("Fabric suppliers", "O8"), calc.name("Verdict")) == (0, "does not meet")
+    # A second yarn's weight: 0.0175 kg of the 0.25 kg fabric failing is 7.00%, within KORUS's 7% exactly.
+    calc = Evaluator(workbook(store, FABRIC_EXAMPLES[1]))
+    calc.set("Suppliers", "G8", 0.0175)
+    assert (calc.value("Fabric suppliers", "J8"), calc.value("Fabric suppliers", "O8")) == (pytest.approx(0.0175), 1)
+    calc.set("Suppliers", "G8", 0.018)
+    assert calc.value("Fabric suppliers", "O8") == 0
+
+
+def test_a_typed_yarn_of_a_fabric_is_typed_on_the_suppliers_sheet_and_the_sources_quote_both_rules(store):
+    from formula_evaluator import Evaluator
+    from tariffatlas.web.origin_pages import KOREA_FABRIC_EXAMPLE
+    typed = KOREA_FABRIC_EXAMPLE["suppliers"].split("\n- ")[0] + "\n- 5205.26.00, Korea, combed cotton yarn, 0.25 kg, " \
+                                                                 "originating"
+    calc = Evaluator(workbook(store, KOREA_FABRIC_EXAMPLE, suppliers=typed))
+    assert [calc.value("Suppliers", "%s8" % c) for c in "DMNOP"] == [0, "", 1, "typed", 1]
+    assert (calc.value("Fabric suppliers", "O8"), calc.name("Verdict")) == (1, "meets")
+    book = workbook(store, KOREA_FABRIC_EXAMPLE)
+    sources = {row[0].value: row[1].value for row in book["Sources"].iter_rows(min_row=3) if row[0].value}
+    assert sources["Rule of the fabric bleached cotton shirting from a Korean mill (5208.21.40)"].startswith(
+        "Annex 4-A, rule of 52.08-52.12, way 1: “A change to heading 52.08 through 52.12 from any heading outside")
+    assert sources["  rule of its yarn combed cotton yarn (5205.26.00)"].startswith(
+        "Annex 4-A, rule of 52.01-52.07, way 1: “A change to heading 52.01 through 52.07 from any other chapter")
+
+
+def test_the_set_workbook_counts_the_gloves_as_their_fabric_trace_finds_them(store):
+    from formula_evaluator import Evaluator
+    from tariffatlas.web.origin_pages import FABRIC_SET_EXAMPLES
+    for example, verdict in zip(FABRIC_SET_EXAMPLES, ("originates", "originates", "does not originate")):
+        calc = Evaluator(workbook(store, example))
+        assert calc.name("Set_verdict") == verdict
+
+
+# -- The brief: a slide of the bought-in fabrics ------------------------------------------------------------------------
+
+def fabric_slide(browser, example):
+    import io
+    from urllib.parse import urlencode
+    from pptx import Presentation
+    response = browser.client.get("/export/origin.pptx?" + urlencode(example))
+    assert response.status_code == 200
+    for slide in Presentation(io.BytesIO(response.data)).slides:
+        if slide.shapes.title is not None and slide.shapes.title.text.startswith("Bought-in fabrics"):
+            (table,) = [[[c.text for c in row.cells] for row in s.table.rows] for s in slide.shapes if s.has_table]
+            text = " ".join(s.text_frame.text for s in slide.shapes if s.has_text_frame)
+            return slide.shapes.title.text, table, text, slide.notes_slide.notes_text_frame.text
+    return None
+
+
+def test_the_brief_has_a_slide_of_the_bought_in_fabrics(browser):
+    from tariffatlas.web.origin_pages import KOREA_FABRIC_EXAMPLE, KOREA_FABRIC_INDIA_EXAMPLE, KOREA_YARN_EXAMPLE
+    title, table, text, notes = fabric_slide(browser, KOREA_FABRIC_INDIA_EXAMPLE)
+    assert title == "Bought-in fabrics: 0 of 1 counted as originating"
+    assert table[0] == ["Bought-in fabric", "Woven or knit in", "Its yarns", "Its rule", "Found by", "Counted as"]
+    assert table[1] == ["bleached cotton shirting from a Korean mill (5208.21.40)", "Korea",
+                        "combed cotton yarn (5205.26.00), spun in Korea: non-originating (its fibers)", "52.08-52.12",
+                        "its supplier", "non-originating"]
+    assert "With these fabrics, the good does not meet the rule of 6205.20.20." in text
+    assert "combed cotton yarn (5205.26.00): rule of 52.01-52.07 (KORUS Annex 4-A)" in notes
+    title, _, text, _ = fabric_slide(browser, KOREA_FABRIC_EXAMPLE)
+    assert title == "Bought-in fabrics: 1 of 1 counted as originating"
+    assert "With these fabrics, the good meets the rule of 6205.20.20." in text
+    assert fabric_slide(browser, KOREA_YARN_EXAMPLE) is None

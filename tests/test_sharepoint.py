@@ -331,7 +331,7 @@ def test_a_version_kept_before_a_stored_heading_change_is_flagged_changed(made_s
     assert [r.url for r in lists] == [
         GRAPH + "/drives/drive-1/list/items?$expand=fields($select=EntryDate,Origin,HTSCode,TotalDuty,ScheduleDate,"
         "KeptVersionId,KeptLink,Document,ChangedSinceKept,ChangeNote,DepositCompany,DrawbackRule,DepositRate,"
-        "SetOrigin,SetGoods,SupplierCosts,Cumulation,FileLeafRef)&$top=200",
+        "SetOrigin,SetGoods,SupplierCosts,Cumulation,FabricTraced,FileLeafRef)&$top=200",
         GRAPH + "/drives/drive-1/list/items?$skiptoken=2"]
     assert [(r.url.split("/items/")[1].split("/")[0], r.json()) for r in graph.sent("PATCH")] == [
         ("item-1", {"ChangedSinceKept": "Changed", "ChangeNote": "Recorded since 2026-01-05: 9903.05.30 new status."}),
@@ -468,14 +468,14 @@ def test_a_version_worked_out_on_the_all_others_rate_is_flagged_where_the_compan
 # The library's template and column formatting ---------------------------------------------------------------------
 
 PNP = "{http://schemas.dev.office.com/PnP/2022/09/ProvisioningSchema}"
-ORIGIN_ONLY = {"SetOrigin", "SetGoods", "SupplierCosts", "Cumulation"}
+ORIGIN_ONLY = {"SetOrigin", "SetGoods", "SupplierCosts", "Cumulation", "FabricTraced"}
 TEMPLATE = ROOT / "sharepoint" / "provisioning.xml"
 FORMAT = ROOT / "sharepoint" / "changed-since-kept.column-format.json"
 
 
 def test_the_provisioning_template_has_exactly_the_columns_the_code_writes(store):
-    """Seventeen columns, the last four written only for an origin check (the set's two, whether a supplier's figures
-    were used under USMCA Article 4.11.3, and the materials counted by cumulation): the exporter and producer chosen (a Text column of at most 255 characters, so that a view
+    """Eighteen columns, the last five written only for an origin check (the set's two, whether a supplier's figures
+    were used under USMCA Article 4.11.3, the materials counted by cumulation and how the bought-in fabrics were found): the exporter and producer chosen (a Text column of at most 255 characters, so that a view
     can filter on it), the drawback rule and conditions and the deposit rates used (Note columns), each in both
     views."""
     template = ET.parse(TEMPLATE).getroot()
@@ -495,7 +495,7 @@ def test_the_provisioning_template_has_exactly_the_columns_the_code_writes(store
         assert {r.get("Name") for r in view.find("ViewFields")} - {"DocIcon", "LinkFilename"} <= names
         assert {"DepositCompany", "DrawbackRule", "DepositRate"} <= {r.get("Name") for r in view.find("ViewFields")}
     company = [f for f in fields if f.get("Name") == "DepositCompany"][0]
-    assert (len(fields), company.get("MaxLength")) == (17, str(sharepoint.TEXT_LIMIT))
+    assert (len(fields), company.get("MaxLength")) == (18, str(sharepoint.TEXT_LIMIT))
     rule = [f for f in fields if f.get("Name") == "DrawbackRule"][0]
     assert rule.get("UnlimitedLengthInDocumentLibrary") == "TRUE" and "DrawbackRule" in written
 
@@ -561,3 +561,22 @@ def test_the_shipment_page_shows_the_library_only_when_its_address_is_set(browse
     html = app.test_client().get("/shipment").get_data(as_text=True)
     assert '<a href="%s" rel="noopener">SharePoint library</a>' % LIBRARY in html
     assert "SharePoint library" not in browser.text("/shipment")
+
+
+def test_an_origin_check_with_a_bought_in_fabric_says_how_it_was_found_in_its_own_column(store):
+    """The Korean shirt and the Guatemalan set of docs/HOW_IT_WORKS.md: a fabric traced through its own rule from a
+    yarn traced to its cotton is 'Fabric traced' Yes whatever its origin; a yarn of it typed makes it Yarns typed; a
+    check with no bought-in fabric (the gloves typed originating) leaves the column blank."""
+    from urllib.parse import urlencode
+    from tariffatlas.web.origin_pages import (GUATEMALA_SET_INDIA_EXAMPLE, GUATEMALA_SET_TYPED_EXAMPLE,
+                                              KOREA_FABRIC_EXAMPLE, KOREA_FABRIC_INDIA_EXAMPLE)
+    typed = dict(KOREA_FABRIC_EXAMPLE, suppliers=KOREA_FABRIC_EXAMPLE["suppliers"].split("\n- ")[0] +
+                 "\n- 5205.26.00, Korea, combed cotton yarn, 0.25 kg, originating")
+    for example, traced in ((KOREA_FABRIC_EXAMPLE, "Yes"), (KOREA_FABRIC_INDIA_EXAMPLE, "Yes"), (typed, "Yarns typed"),
+                            (GUATEMALA_SET_INDIA_EXAMPLE, "Yes"), (GUATEMALA_SET_TYPED_EXAMPLE, None)):
+        graph = FakeGraph()
+        version = sharepoint.OriginVersion(urlencode(example), datetime.date(2026, 12, 21))
+        library(graph).publish_origin(store, version, datetime.date(2026, 12, 21))
+        written = [r.json() for r in graph.sent("PATCH")]
+        assert [w["FabricTraced"] for w in written] == [traced, traced]
+    assert sharepoint.CHOICES["FabricTraced"] == ("Yes", "Yarns typed", "No")
