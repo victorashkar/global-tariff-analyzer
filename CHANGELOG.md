@@ -14,7 +14,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   the world), each figure with its source and date. A "Higher" column names the dearer country only when the two
   figures are one kind of measure (12.5% in total against 10 points on top is not), and a country with no stored
   figure (Taiwan, which has no WITS averages) is named under the table instead of being guessed. Questions about
-  proposals or drawback still keep to the first country.
+  proposals or drawback still keep to the first country. ([#208])
 - Two fixed question sets in `tests/data`: the 50 questions the box was scored on, frozen before the change with how
   each was read and the figures it printed (`questions_recorded.csv`, now also the benchmark's question list in place
   of `benchmarks/questions.json`), and 13 new two-country questions checked by hand against the stored data
