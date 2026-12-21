@@ -53,7 +53,7 @@ def test_a_supplier_block_reads_the_yarn_where_it_was_spun_and_its_fibers():
 
 
 @pytest.mark.parametrize("text, message", [
-    ("5208.11.20, Korea, cotton fabric", "5208.11.20 is a fabric, not a yarn"),
+    ("5201.00.18, Korea, raw cotton", "5201.00.18 is a fiber, not a yarn or a fabric"),
     ("- 5201.00.18, India", "must follow the yarn it is of"),
     ("5205.12.10, 0.19", "the second field is the country where the yarn was spun"),
     ("5205.12.10", "write the code and the country"),
@@ -209,12 +209,13 @@ def test_notes_for_a_supplier_no_material_matches_and_for_usmca(store):
                                               "spinner (5205.13.10)")
     assert result["shift"].verdict == "fails"
     result = page(store, KOREA_YARN_EXAMPLE, agreement="USMCA", total_cost="7")
-    assert result["supplier_note"].startswith("A bought-in yarn is traced to its supplier's fibers under KORUS and "
-                                              "CAFTA-DR; under USMCA")
+    assert result["supplier_note"].startswith("A bought-in yarn or fabric is traced to its supplier's yarns and fibers "
+                                              "under KORUS and CAFTA-DR; under USMCA")
     from tariffatlas.web import origin_pages
-    assert origin_pages.assess(dict(KOREA_YARN_EXAMPLE, suppliers="5208.11.20, Korea, fabric"), store)["problem"] == (
-        "Supplier line 1: 5208.11.20 is a fabric, not a yarn; the supplier block is for yarns (headings 50.04-50.06, "
-        "51.06-51.10, 52.04-52.07, 53.06-53.08, 54.01-54.06, 55.08-55.11).")
+    assert origin_pages.assess(dict(KOREA_YARN_EXAMPLE, suppliers="5201.00.18, Korea, cotton"), store)["problem"] == (
+        "Supplier line 1: 5201.00.18 is a fiber, not a yarn or a fabric; a supplier block is for yarns (headings "
+        "50.04-50.06, 51.06-51.10, 52.04-52.07, 53.06-53.08, 54.01-54.06, 55.08-55.11) and fabrics (50.07, 51.11-51.13, "
+        "52.08-52.12, 53.09-53.11, 54.07-54.08, 55.12-55.16, 58.01-58.02, 60.01-60.06).")
 
 
 def test_the_page_shows_each_yarn_its_supplier_and_its_rule(browser):
@@ -242,14 +243,15 @@ def test_the_seed_of_yarn_rules_used_is_what_the_app_finds_and_each_is_a_stored_
     with open(yarn_traces.SEED, newline="", encoding="utf-8") as handle:
         committed = list(csv.DictReader(handle))
     assert committed == [{k: str(v) for k, v in row.items()} for row in yarn_traces.rows(store)]
-    assert [(r["trace_case"], r["yarn_code"], r["agreement"], r["rule"], r["originating"]) for r in committed] == [
+    yarns = [r for r in committed if r["stage"] == "yarn" and not r["of_fabric"]]
+    assert [(r["trace_case"], r["code"], r["agreement"], r["rule"], r["originating"]) for r in yarns] == [
         ("korea_us_cotton", "52051210", "KORUS", "672", "1"), ("korea_indian_cotton", "52051210", "KORUS", "672", "0"),
         ("korea_stripes", "52051210", "KORUS", "672", "1"), ("korea_stripes", "52052200", "KORUS", "672", "0"),
         ("honduras_stripes", "52051210", "CAFTA-DR", "401", "1"),
         ("honduras_stripes", "52052200", "CAFTA-DR", "401", "0")]
     with open(yarn_traces.SEEDS / "fta_origin_rules.csv", newline="", encoding="utf-8") as handle:
         stored = {(r["agreement"], r["rule"], r["way"]): r for r in csv.DictReader(handle)}
-    for row in committed:
+    for row in yarns:
         rule = stored[(row["agreement"], row["rule"], row["way"])]
         assert (rule["first"], rule["last"], rule["rule_text"], rule["forward"]) == (
             row["rule_first"], row["rule_last"], row["rule_text"], row["forward"])

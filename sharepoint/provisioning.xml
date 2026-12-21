@@ -49,6 +49,13 @@
           </CHOICES>
         </Field>
         <Field ID="{b3468206-4ed5-4abc-98ad-50907d3b5fe0}" Name="Cumulation" StaticName="Cumulation" DisplayName="Cumulation" Type="Note" NumLines="3" RichText="FALSE" UnlimitedLengthInDocumentLibrary="TRUE" Group="Kept shipment versions" Description="For an origin check: one line per material counted as originating by accumulation or cumulation, with its value, the Party it originates in and the article that counts it (USMCA Article 4.11.2, KORUS Article 6.5.1, CAFTA-DR Article 4.5.1 or Appendix 4.1-B). Blank when none was, and for a shipment." />
+        <Field ID="{024079d4-171a-4b3e-9965-e870969c7fd4}" Name="FabricTraced" StaticName="FabricTraced" DisplayName="Fabric traced" Type="Choice" FillInChoice="FALSE" Group="Kept shipment versions" Description="For an origin check under KORUS or CAFTA-DR: Yes when every bought-in fabric of the good (or of a good of the set) was traced through its own rule from its supplier's yarns, each yarn traced to its fibers; Yarns typed when a yarn of one was taken as typed; No when the rule of one could not decide and the mark on the material stood. Blank when there is no bought-in fabric, and for a shipment.">
+          <CHOICES>
+            <CHOICE>Yes</CHOICE>
+            <CHOICE>Yarns typed</CHOICE>
+            <CHOICE>No</CHOICE>
+          </CHOICES>
+        </Field>
       </pnp:SiteFields>
       <pnp:Lists>
         <pnp:ListInstance Title="Kept shipment versions" Description="Excel workbooks and PowerPoint briefs of kept shipment versions, with the stored schedule each was worked out on." TemplateType="101" Url="KeptShipmentVersions" EnableVersioning="true" MaxVersionLimit="50" OnQuickLaunch="true" RemoveExistingContentTypes="false">
@@ -70,6 +77,7 @@
                 <FieldRef Name="SetOrigin" />
                 <FieldRef Name="SupplierCosts" />
                 <FieldRef Name="Cumulation" />
+                <FieldRef Name="FabricTraced" />
                 <FieldRef Name="ChangeNote" />
               </ViewFields>
               <Query><OrderBy><FieldRef Name="ScheduleDate" Ascending="FALSE" /></OrderBy></Query>
@@ -92,6 +100,7 @@
                 <FieldRef Name="SetOrigin" />
                 <FieldRef Name="SupplierCosts" />
                 <FieldRef Name="Cumulation" />
+                <FieldRef Name="FabricTraced" />
                 <FieldRef Name="ChangeNote" />
               </ViewFields>
               <Query><Where><Eq><FieldRef Name="ChangedSinceKept" /><Value Type="Choice">Changed</Value></Eq></Where><OrderBy><FieldRef Name="ScheduleDate" /></OrderBy></Query>
@@ -116,6 +125,7 @@
             <pnp:FieldRef ID="2c456d91-3467-4880-a4a3-7a5bac2ddba3" Name="SetGoods" />
             <pnp:FieldRef ID="37fd474a-a2b0-404e-8f75-d32de3a24471" Name="SupplierCosts" />
             <pnp:FieldRef ID="b3468206-4ed5-4abc-98ad-50907d3b5fe0" Name="Cumulation" />
+            <pnp:FieldRef ID="024079d4-171a-4b3e-9965-e870969c7fd4" Name="FabricTraced" />
           </pnp:FieldRefs>
         </pnp:ListInstance>
       </pnp:Lists>

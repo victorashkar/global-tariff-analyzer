@@ -166,6 +166,44 @@ HONDURAS_STRIPES_EXAMPLE = dict(KOREA_STRIPES_EXAMPLE, agreement="CAFTA-DR", sup
     "5205.12.10, Honduras, cotton yarn for the body, 0.184 kg\n- 5201.00.18, United States, raw cotton, 0.184 kg\n"
     "5205.22.00, Guatemala, combed cotton yarn for the stripes, 0.016 kg\n- 5201.00.18, India, raw cotton, 0.016 kg"))
 YARN_EXAMPLES = (KOREA_YARN_EXAMPLE, KOREA_YARN_INDIA_EXAMPLE, KOREA_STRIPES_EXAMPLE, HONDURAS_STRIPES_EXAMPLE)
+# An invented men's woven cotton shirt of 6205.20.20 cut and sewn in Korea from bleached cotton shirting (5208.21.40,
+# 0.25 kg of the body) bought from a Korean mill that wove it from combed cotton yarn (5205.26.00) spun in Korea, worked
+# by hand in docs/HOW_IT_WORKS.md. KORUS Annex 4-A's rule of 6205.20 through 6205.30 excepts the fabrics of 52.08
+# through 52.12; the rule of the fabric, 52.08 through 52.12, excepts the yarns of 52.05 through 52.06; the rule of the
+# yarn, 52.01 through 52.07, wants the change from any other chapter, which raw cotton of 52.01 does not make. Spun from
+# US cotton, the yarn is originating, so the fabric is, so the shirt meets its rule; spun from Indian cotton, the yarn
+# fails (0.25 kg of 0.25 kg, 100%, over the 7% of Article 4.2.7), so the fabric fails (100%), so the shirt fails (0.25
+# kg of the 0.25 kg body, 100%).
+KOREA_FABRIC_EXAMPLE = {"agreement": "KORUS", "hts": "6205.20.20", "value": "15", "originating": "2.5", "weight": "0.25",
+                        "assembled": "1",
+                        "materials": "5208.21.40, 4.50, bleached cotton shirting from a Korean mill, 0.25 kg",
+                        "suppliers": "5208.21.40, Korea, bleached cotton shirting from a Korean mill, 0.25 kg\n"
+                                     "- 5205.26.00, Korea, combed cotton yarn, 0.25 kg\n"
+                                     "-- 5201.00.18, United States, raw cotton, 0.25 kg"}
+KOREA_FABRIC_INDIA_EXAMPLE = dict(KOREA_FABRIC_EXAMPLE, suppliers=KOREA_FABRIC_EXAMPLE["suppliers"].replace(
+    "United States", "India"))
+FABRIC_EXAMPLES = (KOREA_FABRIC_EXAMPLE, KOREA_FABRIC_INDIA_EXAMPLE)
+# An invented gift box from Guatemala under CAFTA-DR (Article 3.25.9), worked by hand in docs/HOW_IT_WORKS.md: a
+# knitted cotton scarf traced as in the Honduran box, and knitted cotton gloves of 6116.92.64 ("made from a
+# pre-existing machine knit fabric") typed originating. Every good counts as originating, so the set does, but the
+# gloves' origin rests on the word typed. Traced through their fabric (6006.21.90, 0.045 kg of the gloves' 0.05 kg) from
+# a Guatemalan mill that knit it from yarn spun in Guatemala: from US cotton the yarn, the fabric (Annex 4.1's rule of
+# 60.03 through 60.06 excepts all of chapter 52, fiber forward) and the gloves (the rule of 61.13 through 61.17 excepts
+# 60.01 through 60.06) are originating, and every good of the set is traced; from Indian cotton none of them is: the
+# gloves' fabric is 90.00% of their weight, over the 10% of Article 3.25.7, and the gloves' $1.40 of the set's $10 is
+# 14.00%, over the 10% of Article 3.25.9, so the set does not originate.
+GUATEMALA_SET_TYPED_EXAMPLE = {"agreement": "CAFTA-DR", "hts": "6117.10.60", "value": "10", "assembled": "1",
+                               "set_goods": "6117.10.60, 8.60, knitted cotton scarf, 0.1 kg\n"
+                                            "- 5201.00.18, 0.55, raw cotton from India\n"
+                                            "6116.92.64, 1.40, knitted cotton gloves, 0.05 kg, originating"}
+GUATEMALA_SET_TRACED_EXAMPLE = dict(GUATEMALA_SET_TYPED_EXAMPLE, set_goods=GUATEMALA_SET_TYPED_EXAMPLE["set_goods"] + (
+    "\n- 6006.21.90, 0.70, knitted cotton fabric from a Guatemalan mill, 0.045 kg"
+    "\n> 6006.21.90, Guatemala, knitted cotton fabric from a Guatemalan mill, 0.045 kg"
+    "\n> - 5205.12.10, Guatemala, cotton yarn, 0.045 kg"
+    "\n> -- 5201.00.18, United States, raw cotton, 0.045 kg"))
+GUATEMALA_SET_INDIA_EXAMPLE = dict(GUATEMALA_SET_TRACED_EXAMPLE, set_goods=GUATEMALA_SET_TRACED_EXAMPLE[
+    "set_goods"].replace("United States, raw cotton", "India, raw cotton"))
+FABRIC_SET_EXAMPLES = (GUATEMALA_SET_TYPED_EXAMPLE, GUATEMALA_SET_TRACED_EXAMPLE, GUATEMALA_SET_INDIA_EXAMPLE)
 # An invented roll of dyed woven fabric of cuprammonium rayon (5408.22.10, 10 kg, adjusted value $1,200) woven and dyed
 # in Korea from cuprammonium rayon filament yarn bought in Japan (5403.39.90, 10 kg, $520), worked by hand in
 # docs/HOW_IT_WORKS.md. USTR's Annex 4-A prints the rule of 54.08 without that yarn: 5403.39 is in the fabric's own
@@ -180,7 +218,7 @@ KOREA_CUPRO_AMENDED_EXAMPLE = dict(KOREA_CUPRO_EXAMPLE, entry_date="2024-08-01")
 CUPRO_EXAMPLES = (KOREA_CUPRO_EXAMPLE, KOREA_CUPRO_AMENDED_EXAMPLE)
 FTA_EXAMPLES = (KOREA_EXAMPLE, GUATEMALA_EXAMPLE) + KOREA_SHIRT_EXAMPLES + (
     KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, KOREA_SHIRT_UNTICKED_EXAMPLE) + KOREA_SET_EXAMPLES + TRACED_SET_EXAMPLES + \
-    YARN_EXAMPLES + CUPRO_EXAMPLES
+    YARN_EXAMPLES + FABRIC_EXAMPLES + FABRIC_SET_EXAMPLES + CUPRO_EXAMPLES
 # Invented cotton trousers of 6203.42.40 cut and sewn in Guatemala from denim woven in Honduras, worked by hand in
 # docs/HOW_IT_WORKS.md. CAFTA-DR Annex 4.1's rule of 6203.41 through 6203.49 excepts woven cotton fabric of 52.08 through
 # 52.12 (yarn forward), so denim of 5209.42 that does not originate fails it, and at 0.55 kg of the 0.6 kg shell, the
@@ -314,15 +352,15 @@ def read_bought_in(args, code, materials, costs, store):
     suppliers = yarn_suppliers.read_suppliers(args.get("suppliers", ""))
     note = ""
     if suppliers and code not in yarn_suppliers.PARTIES:
-        note = ("A bought-in yarn is traced to its supplier's fibers under KORUS and CAFTA-DR; under %s the supplier "
-                "block is not applied (mark a material CA, MX or US and tick accumulation instead)." % code)
+        note = ("A bought-in yarn or fabric is traced to its supplier's yarns and fibers under KORUS and CAFTA-DR; under "
+                "%s the supplier block is not applied (mark a material CA, MX or US and tick accumulation instead)." % code)
         suppliers = []
     if not suppliers and not any(m.ticked_originating for m in materials):
         return materials, costs, None, note
     bought = yarn_suppliers.apply(store.book if store is not None else None, materials, suppliers, code)
     if bought.unmatched:
-        note = ("No material of the good has the code of %s, so %s not used: give the yarn's code on its material "
-                "line too." % ("; ".join(s.label for s in bought.unmatched),
+        note = ("No material of the good has the code of %s, so %s not used: give the yarn's or fabric's code on its "
+                "material line too." % ("; ".join(s.label for s in bought.unmatched),
                                "it is" if len(bought.unmatched) == 1 else "they are"))
     moved = bought.moved
     costs = replace(costs, non_originating=round(max(costs.non_originating - moved, 0.0), 6),
@@ -468,7 +506,8 @@ def origin_pages(store=None):
                                shirt_examples=KOREA_SHIRT_EXAMPLES,
                                short_supply_examples=(KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, KOREA_SHIRT_UNTICKED_EXAMPLE),
                                set_examples=KOREA_SET_EXAMPLES, traced_set_examples=TRACED_SET_EXAMPLES,
-                               yarn_examples=YARN_EXAMPLES, cupro_examples=CUPRO_EXAMPLES, supplier_examples=SUPPLIER_EXAMPLES,
+                               yarn_examples=YARN_EXAMPLES, fabric_examples=FABRIC_EXAMPLES,
+                               fabric_set_examples=FABRIC_SET_EXAMPLES, cupro_examples=CUPRO_EXAMPLES, supplier_examples=SUPPLIER_EXAMPLES,
                                bought_parties=yarn_suppliers.PARTIES,
                                vehicles=automotive.VEHICLES, vehicle_rows=automotive.rows,
                                core_parts=store.book.core_parts() if store else [],

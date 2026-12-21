@@ -70,6 +70,14 @@ and the Kenneth R. French industry returns. A small synthetic sample of shipment
    "counted as originating" is a formula over the Suppliers sheet, so a reviewer can undo the trace by changing a
    fiber's country. The seed `yarn_supplier_traces` records the yarn rules the worked cases used, written from the
    app's own finding, and a dbt test holds each to its row of `fta_origin_rules`.
+   A bought-in fabric (`customs/fabric_suppliers.py`) is the same step one level up, written in the same supplier field
+   (yarns under it on `-` lines, their fibers on `--` lines) so that one reader and one `apply` decide every bought-in
+   material: each yarn is found first (`yarn_suppliers.trace`, or as typed), the yarns found non-originating are run
+   through `tariff_shift.assess` on the fabric's own code, and the fabric is counted in the good's rule as found. The
+   good's yarns and the fabrics' yarns share the Suppliers sheet, so the Fabric suppliers sheet reads each yarn's
+   origin from the same formula a reviewer changes. A good of a set carries its own supplier blocks (`>` lines) and
+   `korus_textiles.trace` runs them through the same `apply` before the good's rule, so a set's share rests on goods
+   traced down to their cotton.
    A rule changed after USTR printed its annex is not written into `fta_origin_rules`, which stays what the annex
    prints (its dbt test finds every row's words there). The change is a seed of its own, `fta_rule_amendments`, read by
    `customs/rule_amendments.py`, and `tariff_shift.assess` passes the book's rules for the good's code through

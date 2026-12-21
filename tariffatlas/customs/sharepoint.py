@@ -18,6 +18,10 @@ when the check took a supplier's own figures to count production in the region t
 4.11.3, customs/supplier_costs.py), so a team can filter the checks that rest on a supplier's statement; No otherwise.
 The 'Cumulation' column (a Note) lists each material the check counted as originating by accumulation or cumulation,
 with the Party and the article (USMCA Article 4.11.2, KORUS Article 6.5.1, CAFTA-DR Article 4.5.1 or Appendix 4.1-B).
+The 'Fabric traced' column (a Choice) says how the bought-in fabrics of the good, or of the goods of a set, were found
+(customs/fabric_suppliers.py): Yes when each was traced through its own rule from yarns each traced to its fibers, Yarns
+typed when a yarn of one was taken as typed, No when the rule of one could not decide and the mark stood; blank when
+the check has no bought-in fabric.
 The review leaves origin files alone.
 
 Nothing here runs unless the four settings below are all set in the environment: the app signs in as an Entra ID
@@ -54,6 +58,7 @@ CHANGED, NOT_CHANGED = "Changed", "Not changed"
 DOCUMENTS = {"xlsx": "Excel workbook", "pptx": "PowerPoint brief"}
 ORIGIN_DOCUMENTS = {"xlsx": "Origin workbook", "pptx": "Origin brief"}
 SUPPLIER_COSTS = ("Yes", "No")
+FABRIC_TRACED = ("Yes", "Yarns typed", "No")
 SET_BASES = {"every good traced": "Every good traced", "some goods typed": "Some goods typed",
              "every good typed": "Every good typed"}
 # (internal name, title, SharePoint field type): the library's columns, the same as sharepoint/provisioning.xml.
@@ -75,11 +80,12 @@ COLUMNS = (
     ("SetGoods", "Set goods", "Note"),
     ("SupplierCosts", "Supplier costs used", "Choice"),
     ("Cumulation", "Cumulation", "Note"),
+    ("FabricTraced", "Fabric traced", "Choice"),
 )
 TEXT_LIMIT = 255            # a SharePoint Text column holds at most 255 characters
 CHOICES = {"Document": tuple(DOCUMENTS.values()) + tuple(ORIGIN_DOCUMENTS.values()),
            "ChangedSinceKept": (NOT_CHANGED, CHANGED), "SetOrigin": tuple(SET_BASES.values()),
-           "SupplierCosts": SUPPLIER_COSTS}
+           "SupplierCosts": SUPPLIER_COSTS, "FabricTraced": FABRIC_TRACED}
 
 
 class SettingsError(ValueError):
@@ -274,7 +280,20 @@ def origin_column_values(version, result, entry_date, document):
     values.update(set_columns(result.get("set")))
     values["SupplierCosts"] = supplier_costs_used(result)
     values["Cumulation"] = cumulation_lines(result)
+    values["FabricTraced"] = fabric_traced(result)
     return values
+
+
+def fabric_traced(result):
+    """'Yes', 'Yarns typed' or 'No' (FABRIC_TRACED): how the bought-in fabrics of the good and of the goods of a set were
+    found; None when there is none."""
+    bought = [result.get("bought_in")] + [g.bought for g in (result["set"].goods if result.get("set") else ())]
+    fabrics = [f for b in bought if b is not None for f in b.fabrics]
+    if not fabrics:
+        return None
+    if not all(f.traced for f in fabrics):
+        return "No"
+    return "Yarns typed" if any(f.typed_yarns for f in fabrics) else "Yes"
 
 
 def cumulation_lines(result):

@@ -42,6 +42,17 @@ by weight or by value, short supply where KORUS allows it), and the rule's verdi
     does not meet               non-originating
     cannot be decided here      the origin typed for it, marked typed (a good with no typed origin is refused)
 
+A material of a good may carry its supplier's block on lines starting with ">" under the good, written as on the
+suppliers field (customs/yarn_suppliers.py for a yarn, customs/fabric_suppliers.py for a fabric): the material is
+then counted as its supplier's yarns and fibers find it, in place of any "originating" mark, before the good's own
+rule is applied, so the set's share rests on goods traced down to where their yarn was spun and their cotton grown:
+
+    6116.92.64, 1.40, knitted cotton gloves, 0.05 kg
+    - 6006.21.90, 0.70, knitted cotton fabric from a Guatemalan mill, 0.045 kg
+    > 6006.21.90, Guatemala, knitted cotton fabric, 0.045 kg
+    > - 5205.12.10, Guatemala, cotton yarn, 0.045 kg
+    > -- 5201.00.18, United States, raw cotton, 0.045 kg
+
 A good given with no materials cannot be traced (nothing says what it is made of) and keeps the origin typed for it,
 marked typed. A typed origin given beside materials is shown, but the rule's finding is the one counted. Then
 `assess_set` adds the non-originating goods' values and compares their share with 10%:
@@ -224,6 +235,8 @@ class SetGood:
     way: object = None          # tariff_shift.AlternativeResult the verdict rests on, when traced
     why: str = ""               # one line: how its origin was found
     conditions: list = field(default_factory=list)  # what the rule leaves to the reader, when counted as meeting it
+    suppliers: tuple = ()       # yarn_suppliers.Supplier or fabric_suppliers.Fabric of its bought-in materials
+    bought: object = None       # yarn_suppliers.BoughtIn once its materials were traced to their suppliers
 
     def __post_init__(self):
         if self.originating is None and self.typed is not None:
@@ -311,11 +324,19 @@ def read_set(text):
     its non-originating materials on lines starting with "-", written as on the materials field ("- 5205.12.10, 0.60,
     cotton yarn from China, 0.045 kg"); a good line may give the weight of its component that determines
     classification ("0.05 kg") before the origin. A good with materials needs no origin typed (its rule decides); a
-    good without them must end with one. SetError names the first bad line."""
+    good without them must end with one. Lines starting with ">" under a good are the supplier blocks of its bought-in
+    materials (yarn_suppliers.read_suppliers). SetError names the first bad line."""
     from .tariff_shift import ShiftError, read_code, read_materials
-    goods = []
+    from .yarn_suppliers import SupplierError, read_suppliers
+    goods, blocks = [], {}
     for number, line in enumerate((text or "").splitlines(), 1):
         if not line.strip():
+            continue
+        if line.strip().startswith(">"):
+            if not goods:
+                raise SetError("Set line %d: a supplier line (starting with >) must follow the good whose material it "
+                               "traces." % number)
+            blocks.setdefault(len(goods) - 1, []).append((number, line.strip()[1:]))
             continue
         if line.strip().startswith("-"):
             if not goods:
@@ -343,6 +364,15 @@ def read_set(text):
             raise SetError("Set line %d: the value must be zero or more." % number)
         name, typed, weight = _set_fields(parts[2:])
         goods.append(SetGood(code, value, name, typed, weight=weight, line=number))
+    for index, lines in blocks.items():
+        g = goods[index]
+        if not g.materials:
+            raise SetError("Set line %d: the supplier lines under %s trace a bought-in material of it; list that "
+                           "material under the good on a line starting with - too." % (lines[0][0], g.label))
+        try:
+            g.suppliers = tuple(read_suppliers("\n".join(t for _, t in lines), [n for n, _ in lines], "Set line"))
+        except SupplierError as exc:
+            raise SetError(str(exc))
     for g in goods:
         if g.typed is None and not g.materials:
             raise SetError("Set line %d: write the code, the value, a name (optional) and originating or "
@@ -386,8 +416,22 @@ def trace(book, good, agreement="KORUS", assembled=False, ticked=False, entered=
     if listed > good.value + 0.005:
         raise SetError("Set line %d: the materials of %s add up to $%s, more than its value of $%s." % (
             good.line, good.label, figure(listed), figure(good.value)))
-    # A material marked "originating" is taken as marked (no supplier block is read for the goods of a set).
-    tested = [m for m in good.materials if not m.ticked_originating]
+    if good.suppliers:
+        # Its bought-in materials counted as their supplier blocks find them (yarn_suppliers.apply), a material
+        # marked "originating" with no supplier block as marked.
+        from .yarn_suppliers import SupplierError, apply
+        try:
+            good.bought = apply(book, list(good.materials), list(good.suppliers), agreement)
+        except SupplierError as exc:
+            raise SetError(str(exc))
+        if good.bought.unmatched:
+            raise SetError("Set line %d: no material of %s has the code of %s; give the material's code on its line "
+                           "under the good too." % (good.suppliers[0].line, good.label,
+                                                    "; ".join(s.label for s in good.bought.unmatched)))
+        tested = good.bought.tested
+    else:
+        # A material marked "originating" is taken as marked.
+        tested = [m for m in good.materials if not m.ticked_originating]
     marked = listed - sum(m.value for m in tested)
     costs = Costs(good.value, listed - marked, marked, None, 0.0)
     found = assess(book, good.code, tested, costs, 0.0, (), good.weight, agreement=agreement,
@@ -412,6 +456,11 @@ def trace(book, good, agreement="KORUS", assembled=False, ticked=False, entered=
                                                     ", if the conditions shown hold" if verdict == "unchecked" else "")
     if verdict == "unchecked" and good.way is not None:
         good.conditions = list(good.way.caveats)
+    if good.bought is not None:
+        good.why += "".join("; its fabric %s found %s by its supplier's yarns" % (f.material.label, f.origin_words)
+                            for f in good.bought.fabrics if f.traced)
+        good.why += "".join("; its yarn %s found %s by its supplier's fibers" % (f.material.label, f.origin_words)
+                            for f in good.bought.found if f.traced)
     if good.typed is not None and good.typed != good.originating:
         good.why += "; typed %s, which its rule does not bear out" % ("originating" if good.typed else
                                                                       "non-originating")

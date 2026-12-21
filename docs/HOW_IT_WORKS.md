@@ -1808,6 +1808,90 @@ both "52.01-52.07"). The dbt test `yarn_supplier_traces_hold_to_stored_rules` fi
 `fta_origin_rules` with the same number, way, range and words, checks that it holds the yarn's code, that no narrower
 stored rule does, and that it is a rule of chapters 50 to 55 read into a test.
 
+### Is a bought-in fabric originating? Tracing it to its yarns, and the goods of a set to their suppliers
+
+Many garment makers do not spin or weave: they buy fabric from a mill and cut and sew it. The rule of a men's woven
+cotton shirt (KORUS Annex 4-A, 6205.20 through 6205.30) excepts the fabrics of 52.08 through 52.12, so a shirt sewn
+from non-originating shirting fails. Before this step the page could only take the maker's word that the fabric was
+originating. Now the fabric can be traced the same way a yarn is: a fabric is originating only if it meets **its own
+rule**, and that rule asks about its yarns.
+
+> A change to heading 52.08 through 52.12 from any heading outside that group, except from heading 51.06 through 51.10,
+> 52.05 through 52.06, ... (KORUS Annex 4-A, rule 673; CAFTA-DR Annex 4.1 rule 402 is the same change with its own
+> exceptions)
+
+Cotton yarn is 52.05, which the rule excepts, so the rule of woven cotton fabric is *yarn forward*: the yarn must be
+originating. And a yarn is originating only if it meets its own rule (the section above), which is fiber forward: the
+cotton must be grown in the Parties. So one question runs down three levels: where was the cotton grown?
+
+**What you type.** In the same field as the yarns, a fabric's block: the fabric's code, the country where it was woven
+or knit, a name and its weight; under it, one line per yarn starting with `-`. A yarn either ends with `originating` or
+`non-originating` (the mill's word, taken as typed and marked so) or has its fibers under it on lines starting with
+`--`, and then its own rule decides.
+
+    5208.21.40, Korea, bleached cotton shirting from a Korean mill, 0.25 kg
+    - 5205.26.00, Korea, combed cotton yarn, 0.25 kg
+    -- 5201.00.18, India, raw cotton, 0.25 kg
+
+**What the page does with each fabric.** Woven or knit outside the Parties: non-originating. Woven or knit in a Party:
+each of its yarns is found first (traced from its fibers, or as typed; a yarn spun outside the Parties is
+non-originating whatever is typed); the yarns found non-originating are the fabric's non-originating materials; the
+rule of the fabric's own code is read from the stored rules by the same SQL and applied to them, with de minimis by
+weight of the fabric (7% under KORUS Article 4.2.7, 10% under CAFTA-DR Article 3.25.7). If the fabric meets its rule it
+leaves the materials the shirt's rule tests and its value moves from VNM to VOM, as an originating yarn does.
+
+*By hand: a Korean shirt.* A men's woven cotton shirt of 6205.20.20 ($15, VOM typed $2.50, body 0.25 kg) is cut and
+sewn in Korea from 0.25 kg of bleached shirting of 5208.21.40 ($4.50) woven by a Korean mill from 0.25 kg of combed
+cotton yarn of 5205.26.00 spun in Korea.
+
+| Cotton from | The yarn (rule 52.01-52.07) | The fabric (rule 52.08-52.12) | The shirt (rule 6205.20-6205.30) | VNM / VOM |
+|---|---|---|---|---|
+| the United States | originating: no non-originating fiber | originating: no non-originating yarn | meets: no non-originating material | $0 / $2.50 + $4.50 = $7.00 |
+| India | 52.01 is in its own chapter; 0.25 / 0.25 = 100.00%, over 7%: non-originating | 52.05 is excepted; 0.25 / 0.25 = 100.00%, over 7%: non-originating | 52.08 is excepted; 0.25 / 0.25 = 100.00%, over 7%: does not meet | $4.50 / $2.50 |
+
+A little foreign yarn is forgiven. If the mill wove the same shirting from 0.235 kg of US-cotton yarn and 0.015 kg of
+Indian-cotton yarn, the second yarn fails, but 0.015 / 0.25 = 6.00% of the fabric is within KORUS's 7%, so the fabric
+still originates. At 0.02 kg, 8.00%, it does not under KORUS, and does under CAFTA-DR's 10%.
+
+**The goods of a set carry their own suppliers.** A set's share (KORUS Article 4.2.8, CAFTA-DR Article 3.25.9) is only
+as good as each good's origin. Under a good of the set, a material may now carry its supplier block on lines starting
+with `>`, written as in the suppliers field, so the good is traced all the way down.
+
+*By hand: a Guatemalan gift box (CAFTA-DR).* A knitted cotton scarf of 6117.10.60 ($8.60) and knitted cotton gloves of
+6116.92.64 ($1.40, 0.05 kg), adjusted value $10. The scarf is knit from raw cotton bought in India, which changes
+chapter and is not excepted by the rule of 61.13-61.17, so it originates. The gloves are "made from a pre-existing
+machine knit fabric" (the HTS line's own words): 0.045 kg of knitted cotton fabric of 6006.21.90 from a Guatemalan mill.
+
+| The gloves | Their fabric (rule 60.03-60.06, except all of chapter 52) | The gloves (rule 61.13-61.17, except 60.01-60.06) | Found by | The set |
+|---|---|---|---|---|
+| typed originating, no materials | not known | originating, as typed | typed | originates (every good originating), but rests on the typed word |
+| traced: yarn spun in Guatemala from US cotton | originating: its yarn is | originating: no non-originating material | traced | originates, every good traced |
+| traced: the same yarn from Indian cotton | the yarn fails (100.00%); the fabric fails (0.045 / 0.045 = 100.00%, over 10%) | 0.045 / 0.05 = 90.00%, over 10%: non-originating | traced | $1.40 / $10 = 14.00%, over 10%: does not originate |
+
+The second row is the point of the step: the same set, the same verdict, but the result now says *every good traced*
+in place of *some goods typed*, and the third row shows what the typed word was hiding when the cotton is Indian.
+
+**In the workbook.** A *Fabric suppliers* sheet has one row per fabric and below it one row per yarn of each. The yarns
+themselves are rows of the *Suppliers* sheet, after the good's own yarns, with their fibers, so each yarn's origin is
+the same formula as before; the Fabric suppliers sheet reads it (`IF('Suppliers'!P8=1,1,0)`) and its weight. A yarn
+that is not originating and does not make the change of the fabric's rule fails; the failing weight is added up for
+its fabric with SUMIF; the fabric's traced origin is 0 when it was woven outside the Parties, 1 when no yarn fails, and
+otherwise 1 only if the failing yarns weigh no more than `Fabric_weight_percent` of the fabric. The Origin check counts
+a fabric as originating when its row does, so a reviewer who types "United States" for the cotton on the Suppliers
+sheet sees the yarn, the fabric and the shirt all change. The Sources sheet quotes the fabric's rule and its yarns'.
+
+**In the brief and in SharePoint.** A *Bought-in fabrics* slide lists each fabric, where it was woven or knit, its
+yarns with how each was found, its rule and what was counted, then whether the good meets its rule; the notes quote
+each rule. The SharePoint library has a *Fabric traced* column (Yes, Yarns typed or No; blank without a bought-in
+fabric), so a team can filter the checks that rest on a mill's word.
+
+**Held to the stored rules by dbt.** `scripts/yarn_traces.py` now also writes each fabric traced in these cases, and
+each yarn traced under a fabric, to the seed `yarn_supplier_traces` (14 rows: the six yarns of before, the Korean
+shirting under KORUS rule 673 and the Guatemalan knit fabric under CAFTA-DR rule 424, each with its yarn under rule 672
+or 401). The dbt test checks that a fabric's rule is a parsed rule of chapters 50 to 60, fiber or yarn forward, with
+the same number, way, range and words as in `fta_origin_rules`, and that every yarn traced under a fabric sits beside
+that fabric's row.
+
 ### When the rule itself changes: a proclamation and a date of entry (KORUS 54.08)
 
 A trade agreement's rules of origin are not frozen. KORUS Article 4.2.3 says "On the request of either Party, the

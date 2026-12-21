@@ -95,7 +95,15 @@ gets a Suppliers sheet: one row per yarn, its fibers below, where each was spun 
 the Parties (COUNTIF over Supplier_parties), the fibers that fail the yarn's own rule added up and weighed against
 Yarn_weight_percent (7% under KORUS Article 4.2.7, 10% under CAFTA-DR Article 3.25.7), and the yarn's origin; the
 Origin check counts a yarn as originating when its row there does, so changing a fiber's country changes the good's
-verdict. A material marked "originating" with no supplier keeps the mark (Found by: typed).
+verdict. A material marked "originating" with no supplier keeps the mark (Found by: typed). A good whose bought-in
+fabrics were traced to their supplier's yarns (customs/fabric_suppliers.py) gets a Fabric suppliers sheet too: one row
+per fabric, its yarns below, each yarn's origin read from its own row of the Suppliers sheet (where the yarns of the
+fabric follow the good's yarns, each with its fibers or its typed origin), the yarns that fail the fabric's rule added
+up and weighed against Fabric_weight_percent, and the fabric's origin, which the Origin check counts:
+    Traced origin = IF(Made in a Party = 0, 0, IF(Rule read = 0, "", IF(Yarns that fail = 0, 1,
+                    IF(AND(Fabric weight > 0, Unweighed and fail = 0,
+                           ROUND(Weight that fails / Fabric weight, 9) <= Fabric_weight_percent), 1, 0))))
+so a reviewer who changes where a fiber of a yarn of the fabric was grown sees the yarn, the fabric and the good change.
 
 What the formulas cannot decide stays an input the app filled in, and says so: whether Annex 4-A excludes
 a material, whether a condition of the rule no code can settle holds, and a way whose words the program
@@ -850,6 +858,7 @@ def _fta_workbook(store, result):
         check.cell(row, col, text).font = BOLD
     first = FIRST_MATERIAL_ROW
     traced = [f for f in (bought.found if bought else []) if f.material in materials]
+    fabrics = [f for f in (bought.fabrics if bought else []) if f.material in materials]
     for index, m in enumerate(materials):
         r = first + index
         _input(check.cell(r, 1), m.name or tariff_shift.dotted(m.code))
@@ -863,6 +872,9 @@ def _fta_workbook(store, result):
         found = bought.of(m) if bought else None
         if found is not None:       # or when its row of the Suppliers sheet finds it originating
             counted.append("'%s'!P%d=1" % (SUPPLIERS, SUPPLIERS_FIRST_ROW + traced.index(found)))
+        cloth = bought.fabric_of(m) if bought else None
+        if cloth is not None:       # or when its row of the Fabric suppliers sheet does
+            counted.append("'%s'!O%d=1" % (FABRIC_SUPPLIERS, FABRICS_FIRST_ROW + fabrics.index(cloth)))
         _formula(check.cell(r, 5), "=IF(%s,1,0)" % (counted[0] if len(counted) == 1 else "OR(%s)" % ",".join(counted)))
         _formula(check.cell(r, 6), "=C%d*(1-E%d)" % (r, r), MONEY)
         _formula(check.cell(r, 7), "=C%d*E%d" % (r, r), MONEY)
@@ -939,14 +951,20 @@ def _fta_workbook(store, result):
         _short_supply_sheet(book, book.create_sheet(SHORT_SUPPLY), store, shift, materials, first, result)
     if result.get("set") is not None:
         _sets_sheet(book, book.create_sheet(SETS), result["set"])
-    if traced:
-        _suppliers_sheet(book, book.create_sheet(SUPPLIERS), store, traced, agreement)
+    if traced or fabrics:
+        yarns = [y for f in fabrics for y in f.yarns]
+        _suppliers_sheet(book, book.create_sheet(SUPPLIERS), store, traced, agreement, yarns)
+        if fabrics:
+            _fabric_suppliers_sheet(book, book.create_sheet(FABRIC_SUPPLIERS), fabrics, agreement,
+                                    SUPPLIERS_FIRST_ROW + len(traced))
     _fta_sources_sheet(book.create_sheet(SOURCES), store, shift, materials, agreement, result)
     return _save(book)
 
 
 SUPPLIERS = "Suppliers"
 SUPPLIERS_FIRST_ROW = 8
+FABRIC_SUPPLIERS = "Fabric suppliers"
+FABRICS_FIRST_ROW = 8
 
 
 def amendment_words(choice):
@@ -981,9 +999,11 @@ def amendment_rows(choice):
     return rows
 
 
-def _suppliers_sheet(book, sheet, store, found, agreement):
+def _suppliers_sheet(book, sheet, store, found, agreement, fabric_yarns=()):
     """Each bought-in yarn traced to its supplier's fibers (yarn_suppliers), one row per material of the Origin check
-    with a supplier block or an "originating" mark, and below it one row per fiber, each test a formula:
+    with a supplier block or an "originating" mark, then one row per yarn of a bought-in fabric (fabric_suppliers: the
+    Fabric suppliers sheet reads its origin from here; Supplier given 1 when its fibers were given or it was spun
+    outside the Parties, Marked originating its typed origin), and below them one row per fiber, each test a formula:
 
         Formed in a Party   = IF(COUNTIF(Supplier_parties, Formed in) > 0, 1, 0)
         Fails               = IF(Formed in a Party = 1, 0, 1 - Makes the change)
@@ -1025,7 +1045,7 @@ def _suppliers_sheet(book, sheet, store, found, agreement):
     book.defined_names["Supplier_parties"] = DefinedName(
         "Supplier_parties", attr_text="'%s'!$T$4:$T$%d" % (sheet.title, 3 + len(parties)))
     _text(sheet.cell(5, 3), ", ".join(parties) + " (column T)").font = PLAIN
-    header = ("No.", "Yarn (a material of the Origin check)", "Code", "Supplier given (1 or 0)", "Spun in",
+    header = ("No.", "Yarn (a material of the Origin check, or of a fabric)", "Code", "Supplier given (1 or 0)", "Spun in",
               "Spun in a Party (1 or 0)", "Yarn weight, kg", "Rule of its code", "Rule read (1 or 0)",
               "Fibers that fail", "Weight that fails, kg", "Unweighed and fail", "Traced origin (1, 0 or blank)",
               "Marked originating (1 or 0)", "Found by", "Originating (1 or 0)", "", "The app's reading")
@@ -1033,6 +1053,8 @@ def _suppliers_sheet(book, sheet, store, found, agreement):
     for col, words in enumerate(header, 1):
         if words:
             sheet.cell(top - 1, col, words).font = BOLD
+    own = len(found)
+    found = list(found) + list(fabric_yarns)
     fibers_top = top + len(found) + 3
     fibers_bottom = fibers_top + max(sum(len(f.supplier.fibers) for f in found if f.supplier), 1) - 1
     where = "$A$%d:$A$%d" % (fibers_top, fibers_bottom)
@@ -1042,11 +1064,14 @@ def _suppliers_sheet(book, sheet, store, found, agreement):
     for number, f in enumerate(found, 1):
         r = top + number - 1
         given = f.supplier is not None
+        of_fabric = number > own
         rule = f.rule
+        item = f.supplier if of_fabric else f.material
         _input(sheet.cell(r, 1), number)
-        _input(sheet.cell(r, 2), f.material.name or tariff_shift.dotted(f.material.code))
-        _input(sheet.cell(r, 3), f.material.code)
-        _input(sheet.cell(r, 4), 1 if given else 0)
+        _input(sheet.cell(r, 2), item.name or tariff_shift.dotted(item.code))
+        _input(sheet.cell(r, 3), item.code)
+        _input(sheet.cell(r, 4), (1 if f.supplier.fibers or not f.spun_in_party else 0) if of_fabric else
+               (1 if given else 0))
         _input(sheet.cell(r, 5), f.supplier.spun_in if given else "")
         _formula(sheet.cell(r, 6), "=IF(COUNTIF(Supplier_parties,E%d)>0,1,0)" % r)
         _input(sheet.cell(r, 7), f.supplier.weight if given else None, KG)
@@ -1062,6 +1087,8 @@ def _suppliers_sheet(book, sheet, store, found, agreement):
         _formula(sheet.cell(r, 16), '=IF(O%d="traced",M%d,N%d)' % (r, r, r))
         _text(sheet.cell(r, 18), f.why + "".join(" " + c for c in f.conditions)).font = PLAIN
     bottom = top + len(found) - 1
+    if fabric_yarns:
+        sheet.cell(top + own, 19, "the yarns of the bought-in fabrics from here on (Fabric suppliers sheet)").font = BOLD
     sheet.cell(fibers_top - 2, 2, "The fibers of each yarn").font = BOLD
     for col, words in enumerate(("Yarn no.", "Fiber", "Code", "Formed in", "Weight, kg", "Formed in a Party (1 or 0)",
                                  "Makes the change of the yarn's rule (1 or 0)", "Fails (1 or 0)",
@@ -1091,9 +1118,115 @@ def _suppliers_sheet(book, sheet, store, found, agreement):
             _formula(sheet.cell(r, 10), '=IF(AND(H%d=1,E%d=""),1,0)' % (r, r))
             _text(sheet.cell(r, 18), check.reason if check is not None else "the rule was not read").font = PLAIN
             r += 1
-    sheet.cell(bottom + 1, 2, "Bought-in materials counted as originating").font = BOLD
-    total = _formula(sheet.cell(bottom + 1, 16), "=SUM(P%d:P%d)" % (top, bottom))
+    sheet.cell(bottom + 1, 2, "Bought-in yarns of the Origin check counted as originating").font = BOLD
+    total = _formula(sheet.cell(bottom + 1, 16), "=SUM(P%d:P%d)" % (top, top + own - 1) if own else "=0")
     _name(book, "Suppliers_originating", sheet, total.coordinate)
+
+
+def _fabric_suppliers_sheet(book, sheet, fabrics, agreement, first_yarn_row):
+    """Each bought-in fabric traced to its supplier's yarns (fabric_suppliers), one row per fabric material of the
+    Origin check, and below them one row per yarn of each, whose origin is its row of the Suppliers sheet (from row
+    first_yarn_row there, in order):
+
+        Originating         = IF(Suppliers!P = 1, 1, 0)
+        Fails               = IF(Originating = 1, 0, 1 - Makes the change)
+        Weight that fails   = IF(Weight = "", 0, Weight x Fails)
+
+    and for each fabric, its yarns added up by its number (SUMIF):
+
+        Made in a Party     = IF(COUNTIF(Supplier_parties, Woven or knit in) > 0, 1, 0)
+        Traced origin       = IF(Made in a Party = 0, 0, IF(Rule read = 0, "", IF(Yarns that fail = 0, 1,
+                              IF(AND(Fabric weight > 0, Unweighed and fail = 0,
+                              ROUND(Weight that fails / Fabric weight, 9) <= Fabric_weight_percent), 1, 0))))
+        Found by            = IF(Traced origin = "", "typed", "traced")
+        Originating         = IF(Found by = "traced", Traced origin, Marked originating)
+
+    The Origin check counts a fabric as originating when its row here does (column E there). Whether a yarn makes the
+    change of the fabric's rule is the app's reading of that rule (quoted in column Q), an input."""
+    from . import yarn_suppliers
+    from .tariff_shift import Material, check_material
+    terms = tariff_shift.TERMS[agreement]
+    sheet.column_dimensions["A"].width = 6
+    sheet.column_dimensions["B"].width = 40
+    for column in "CDEFGHIJKLMNOP":
+        sheet.column_dimensions[column].width = 13
+    sheet.column_dimensions["Q"].width = 80
+    sheet["A1"] = "Bought-in fabrics traced to their supplier's yarns: %s %s" % (agreement,
+                                                                              yarn_suppliers.ANNEX[agreement])
+    sheet["A1"].font = TITLE
+    _text(sheet["A2"], "A fabric is originating only if it meets the rule of its own code; its yarns found "
+                       "non-originating on the Suppliers sheet (each from its fibers, or as typed) are its "
+                       "non-originating materials.").font = PLAIN
+    sheet.cell(4, 2, "De minimis by weight of the fabric").font = PLAIN
+    cell = _input(sheet.cell(4, 3), terms.weight_percent / 100, PERCENT)
+    _text(sheet.cell(4, 4), "%s: of the fabric's weight" % terms.weight_article).font = PLAIN
+    _name(book, "Fabric_weight_percent", sheet, cell.coordinate)
+    sheet.cell(5, 2, "The Parties (where a fabric must be woven or knit)").font = PLAIN
+    _text(sheet.cell(5, 3), "Supplier_parties, column T of the Suppliers sheet").font = PLAIN
+    header = ("No.", "Fabric (a material of the Origin check)", "Code", "Woven or knit in", "Made in a Party (1 or 0)",
+              "Fabric weight, kg", "Rule of its code", "Rule read (1 or 0)", "Yarns that fail",
+              "Weight that fails, kg", "Unweighed and fail", "Traced origin (1, 0 or blank)",
+              "Marked originating (1 or 0)", "Found by", "Originating (1 or 0)", "", "The app's reading")
+    top = FABRICS_FIRST_ROW
+    for col, words in enumerate(header, 1):
+        if words:
+            sheet.cell(top - 1, col, words).font = BOLD
+    yarns_top = top + len(fabrics) + 3
+    yarns_bottom = yarns_top + max(sum(len(f.yarns) for f in fabrics), 1) - 1
+    where = "$A$%d:$A$%d" % (yarns_top, yarns_bottom)
+
+    def summed(column, number):
+        return "=SUMIF(%s,%d,$%s$%d:$%s$%d)" % (where, number, column, yarns_top, column, yarns_bottom)
+    for number, f in enumerate(fabrics, 1):
+        r = top + number - 1
+        rule = f.rule
+        _input(sheet.cell(r, 1), number)
+        _input(sheet.cell(r, 2), f.material.name or tariff_shift.dotted(f.material.code))
+        _input(sheet.cell(r, 3), f.material.code)
+        _input(sheet.cell(r, 4), f.supplier.made_in)
+        _formula(sheet.cell(r, 5), "=IF(COUNTIF(Supplier_parties,D%d)>0,1,0)" % r)
+        _input(sheet.cell(r, 6), f.supplier.weight, KG)
+        _input(sheet.cell(r, 7), rule.printed if rule else "")
+        _input(sheet.cell(r, 8), 1 if f.basis == yarn_suppliers.TRACED and f.trace is not None else 0)
+        _formula(sheet.cell(r, 9), summed("H", number))
+        _formula(sheet.cell(r, 10), summed("I", number), KG)
+        _formula(sheet.cell(r, 11), summed("J", number))
+        _formula(sheet.cell(r, 12), '=IF(E{r}=0,0,IF(H{r}=0,"",IF(I{r}=0,1,IF(AND(F{r}>0,K{r}=0,'
+                                    'ROUND(J{r}/F{r},9)<=Fabric_weight_percent),1,0))))'.format(r=r))
+        _input(sheet.cell(r, 13), 1 if f.ticked else 0)
+        _formula(sheet.cell(r, 14), '=IF(L%d="","typed","traced")' % r)
+        _formula(sheet.cell(r, 15), '=IF(N%d="traced",L%d,M%d)' % (r, r, r))
+        _text(sheet.cell(r, 17), f.why + "".join(" " + c for c in f.conditions)).font = PLAIN
+    sheet.cell(yarns_top - 2, 2, "The yarns of each fabric").font = BOLD
+    for col, words in enumerate(("Fabric no.", "Yarn", "Code", "Row on the Suppliers sheet", "Originating (1 or 0)",
+                                 "Weight, kg", "Makes the change of the fabric's rule (1 or 0)", "Fails (1 or 0)",
+                                 "Weight that fails, kg", "Unweighed and fails"), 1):
+        sheet.cell(yarns_top - 1, col, words).font = BOLD
+    r, source = yarns_top, first_yarn_row
+    for number, f in enumerate(fabrics, 1):
+        readable = f.way is not None and f.way.alternative.parsed and f.rule is not None
+        for y in f.yarns:
+            check = check_material(f.way.alternative, f.rule, f.supplier.code,
+                                   Material(y.supplier.code, 0.0, y.supplier.name), tariff_shift.no_items()) \
+                if readable else None
+            _input(sheet.cell(r, 1), number)
+            _input(sheet.cell(r, 2), y.supplier.name or tariff_shift.dotted(y.supplier.code))
+            _input(sheet.cell(r, 3), y.supplier.code)
+            _input(sheet.cell(r, 4), source)
+            _formula(sheet.cell(r, 5), "=IF('%s'!P%d=1,1,0)" % (SUPPLIERS, source))
+            _formula(sheet.cell(r, 6), "=IF(ISNUMBER('%s'!G%d),'%s'!G%d,\"\")" % (SUPPLIERS, source, SUPPLIERS, source),
+                     KG)
+            _input(sheet.cell(r, 7), 1 if check is not None and check.passes else 0)
+            _formula(sheet.cell(r, 8), "=IF(E%d=1,0,1-G%d)" % (r, r))
+            _formula(sheet.cell(r, 9), '=IF(F%d="",0,F%d*H%d)' % (r, r, r), KG)
+            _formula(sheet.cell(r, 10), '=IF(AND(H%d=1,F%d=""),1,0)' % (r, r))
+            _text(sheet.cell(r, 17), "%s; %s" % (y.why, check.reason if check is not None else
+                                                 "the fabric's rule was not read")).font = PLAIN
+            r += 1
+            source += 1
+    total = _formula(sheet.cell(top + len(fabrics), 15), "=SUM(O%d:O%d)" % (top, top + len(fabrics) - 1))
+    sheet.cell(top + len(fabrics), 2, "Bought-in fabrics counted as originating").font = BOLD
+    _name(book, "Fabrics_originating", sheet, total.coordinate)
 
 
 SHORT_SUPPLY = "Short supply"
@@ -1504,6 +1637,13 @@ def _fta_sources_sheet(sheet, store, shift, materials, agreement, result=None):
             rows.append(("Rule of the yarn %s" % f.material.label, "%s, rule of %s, way %d: “%s”" % (
                 f.trace.terms.annex, f.rule.printed, f.way.alternative.position if f.way else 1,
                 f.way.alternative.text if f.way else f.rule.text)))
+    for f in (bought.fabrics if bought else []):
+        for label, t in [("Rule of the fabric %s" % f.material.label, f)] + [
+                ("  rule of its yarn %s" % y.supplier.label, y) for y in f.yarns]:
+            if t.rule is not None:
+                rows.append((label, "%s, rule of %s, way %d: “%s”" % (
+                    t.trace.terms.annex, t.rule.printed, t.way.alternative.position if t.way else 1,
+                    t.way.alternative.text if t.way else t.rule.text)))
     citation = store.origin_rules_citation(agreement, textile=shift.textile) or {}
     rows.append(("Source", "%s, %s, retrieved %s" % (citation.get("source", agreement), citation.get("url", ""),
                                                      citation.get("retrieved", ""))))
