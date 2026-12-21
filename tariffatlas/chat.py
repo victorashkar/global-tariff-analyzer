@@ -6,17 +6,18 @@ texts, answered with quoted sentences. If the sources do not cover enough of the
 question, the answer is that they do not.
 """
 from . import answers, corpus, retrieval
-from .question import (ADVICE, DRAWBACK, PROPOSED, RATE_QUESTION, CountryNames, partner_charges_us, product_group,
-                       program_id)
+from .question import (ADVICE, COMPARE, DRAWBACK, PROPOSED, RATE_QUESTION, CountryNames, partner_charges_us,
+                       product_group, program_id)
 
 MIN_COVERAGE = 0.55         # share of the question's weighted words a passage must contain
 
 
 class Asked:
-    """What a question names: its text, a tariff action, a country and the words used for it."""
+    """What a question names: its text, a tariff action, a country and the words used for it, and the first two
+    countries in order when it names two."""
 
-    def __init__(self, text, program, iso, name):
-        self.text, self.program, self.iso, self.name = text, program, iso, name
+    def __init__(self, text, program, iso, name, pair=None):
+        self.text, self.program, self.iso, self.name, self.pair = text, program, iso, name, pair
         self.proposed = bool(PROPOSED.search(text))
 
 
@@ -30,6 +31,9 @@ class Chatbot:
     # -- reading the question (see question.py) -------------------------------
     def country(self, question):
         return self.countries.find(question)
+
+    def two_countries(self, question):
+        return self.countries.two(question)
 
     group = staticmethod(product_group)
     partner_charges_us = staticmethod(partner_charges_us)
@@ -47,8 +51,8 @@ class Chatbot:
         if ADVICE.search(question):
             return self._refuse("This tool does not give investment advice or predict prices. Ask about "
                                 "tariff rates, tariff actions or proposals.")
-        asked = Asked(question, self.program(question), *self.country(question))
-        for rule in (self._drawback, self._proposals, self._rates, self._program):
+        asked = Asked(question, self.program(question), *self.country(question), pair=self.two_countries(question))
+        for rule in (self._drawback, self._proposals, self._compare, self._rates, self._program):
             answer = rule(asked)
             if answer:
                 return answer
@@ -68,6 +72,18 @@ class Chatbot:
             return None
         lines = answers.proposals(self.store, self.countries.pattern_for(asked.iso, asked.name))
         return lines and self._answer("proposals", lines)
+
+    def _compare(self, asked):
+        """Two countries side by side, in the order named, when the question asks about rates, an action, a product
+        group or a comparison. Drawback and proposals keep to the first country, as before."""
+        if not (asked.pair and not asked.proposed):
+            return None
+        group = product_group(asked.text)
+        if not (RATE_QUESTION.search(asked.text) or COMPARE.search(asked.text) or asked.program or group):
+            return None
+        theirs = any(partner_charges_us(asked.text, name) for _, name in asked.pair)
+        lines, table = answers.comparison(self.store, asked.pair, group, None if theirs else asked.program, theirs)
+        return dict(self._answer("compare", lines), comparison=table)
 
     def _rates(self, asked):
         """Their duty on US goods, or the US duty on theirs plus the lines of any action named."""

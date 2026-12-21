@@ -18,7 +18,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 import numpy as np                                               # noqa: E402
 
 from make_synthetic_returns import make                          # noqa: E402
-from tariffatlas import analysis, events, significance                         # noqa: E402
+from tariffatlas import analysis, events, question_sets, significance          # noqa: E402
 from tariffatlas.chat import Chatbot                             # noqa: E402
 from tariffatlas.store import US, WORLD, Store                   # noqa: E402
 from tariffatlas.web import mapdata                              # noqa: E402
@@ -60,6 +60,23 @@ def chat_accuracy(bot, questions):
             "unanswerable": len(should_refuse), "refused_rightly": refused, "lines_without_citation": uncited,
             "median_ms": statistics.median(times), "p95_ms": sorted(times)[int(len(times) * 0.95) - 1],
             "passages": len(bot.items), "misses": misses}
+
+
+def two_country_accuracy(bot, rows):
+    """The new set of two-country questions (tests/data/questions_two_countries.csv), each checked by hand: are both
+    countries read in the order named, and is every figure of the side-by-side answer the one checked?"""
+    read = matched = 0
+    misses = []
+    for row in rows:
+        now = question_sets.two_country_reading(bot, row["question"])
+        read += (now["first"], now["second"]) == (row["first"], row["second"])
+        same = all(now[k] == row[k] for k in now)
+        matched += same
+        if not same:
+            misses.append({"q": row["question"], "expected": {k: row[k] for k in now if now[k] != row[k]},
+                           "got": {k: now[k] for k in now if now[k] != row[k]}})
+    return {"questions": len(rows), "both_countries_in_order": read, "every_figure_as_checked": matched,
+            "with_a_missing_figure": sum(bool(row["missing"]) for row in rows), "misses": misses}
 
 
 def event_study_recovery(trials=200, effect=-1.0):
@@ -126,7 +143,7 @@ def speed(store):
 
 
 def markdown(r):
-    c, e, d, s, p = r["chat"], r["event_study"], r["coverage"], r["speed"], r["power"]
+    c, e, d, s, p, t = r["chat"], r["event_study"], r["coverage"], r["speed"], r["power"], r["two_countries"]
 
     def three(name):
         return " / ".join("%.1f%%" % (100 * p[name][test]) for test in ("t", "rank", "sign"))
@@ -135,6 +152,8 @@ def markdown(r):
         ("Chatbot: expected source is the first line", "%d of %d" % (c["expected_source_first"], c["answerable"])),
         ("Chatbot: questions outside the sources that were refused", "%d of %d" % (c["refused_rightly"], c["unanswerable"])),
         ("Chatbot: answer lines without a citation", "%d" % c["lines_without_citation"]),
+        ("Chatbot, new set of two-country questions: both countries read in the order named", "%d of %d" % (t["both_countries_in_order"], t["questions"])),
+        ("Chatbot, new set of two-country questions: every figure as checked by hand", "%d of %d" % (t["every_figure_as_checked"], t["questions"])),
         ("Chatbot: time per question, median / 95th percentile", "%.1f ms / %.1f ms" % (c["median_ms"], c["p95_ms"])),
         ("Event study on synthetic data: mean estimate of a planted %.1f" % e["planted_effect"], "%.3f" % e["mean_estimate"]),
         ("Event study on synthetic data: planted effect found", "%.1f%% of %d trials" % (100 * e["detected_share"], e["trials"])),
@@ -160,8 +179,9 @@ def markdown(r):
 def main():
     store = Store()
     bot = Chatbot(store)
-    questions = json.loads((HERE / "questions.json").read_text())
-    results = {"chat": chat_accuracy(bot, questions), "event_study": event_study_recovery(), "power": power_of_tests(),
+    questions = [{"q": row["question"], "expect": row["expect"].split("|")} for row in question_sets.load(question_sets.RECORDED)]
+    results = {"chat": chat_accuracy(bot, questions),
+               "two_countries": two_country_accuracy(bot, question_sets.load(question_sets.TWO_COUNTRIES)), "event_study": event_study_recovery(), "power": power_of_tests(),
                "coverage": coverage(store), "speed": speed(store),
                "machine": {"python": platform.python_version(), "system": platform.system(),
                            "processor": platform.machine(), "date": datetime.date.today().isoformat()}}
@@ -170,7 +190,7 @@ def main():
                                      % (results["machine"]["date"], results["machine"]["python"],
                                         results["machine"]["system"], results["machine"]["processor"], markdown(results)))
     print(markdown(results))
-    for miss in results["chat"]["misses"]:
+    for miss in results["chat"]["misses"] + results["two_countries"]["misses"]:
         print("MISS", miss)
 
 

@@ -6,6 +6,23 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ### Added
 
+- The question box reads two countries in one question, in the order asked ("Is the US tariff on steel higher for
+  China or Vietnam?", "Compare Canadian and Mexican autos", "What do Canada and Mexico charge on US goods?", demonyms
+  and short names such as "Swiss" and "UK" included) and answers with a small comparison table, responsive and in
+  both themes: one column per country, a row per measure (the country-wide chapter 99 heading, the headings of a
+  named action such as steel or autos, and the WITS averages; or, for their tariffs, their rates on US goods and on
+  the world), each figure with its source and date. A "Higher" column names the dearer country only when the two
+  figures are one kind of measure (12.5% in total against 10 points on top is not), and a country with no stored
+  figure (Taiwan, which has no WITS averages) is named under the table instead of being guessed. Questions about
+  proposals or drawback still keep to the first country. ([#208])
+- Two fixed question sets in `tests/data`: the 50 questions the box was scored on, frozen before the change with how
+  each was read and the figures it printed (`questions_recorded.csv`, now also the benchmark's question list in place
+  of `benchmarks/questions.json`), and 13 new two-country questions checked by hand against the stored data
+  (`questions_two_countries.csv`). The recorded set reads and scores exactly as before the change: no question's
+  reading, sources or figures changed. Its saved benchmark moves from 35 to 36 of 39 with the expected source first
+  only because the saved run dated from 9 December; the code just before this change already gave 36. The benchmark
+  adds two rows for the new set: 13 of 13 read both countries in order and 13 of 13 match every checked figure.
+
 - The repeated tariff game on the optimal-tariff page takes any punishment from 0% to 300% of the punisher's optimal
   tariff: a slider (keyboard accessible, and a plain form without JavaScript) redraws the smallest discount factor at
   which you and the partner keep free trade, with a line chart of that patience against the size of the punishment,
