@@ -152,6 +152,110 @@ table bound_rates_by_group
 		formatString: 0.00
 		displayFolder: Bound rates
 
+	/// Of what the places in view buy from the US, the share on lines bound per 100 kg that have an ad valorem
+	/// equivalent (Switzerland's: the duty over the unit value of US exports under the code, at the IMF's exchange
+	/// rate), in percent: a sum over a sum of the rows in view.
+	measure 'US goods with an equivalent per 100 kg (%)' =
+			VAR AsOf = [Bound rates date]
+			VAR Rows =
+				FILTER (
+					bound_rates_by_group,
+					bound_rates_by_group[as_of] = AsOf
+						&& ( HASONEVALUE ( bound_rates_by_group[product_group] )
+							|| bound_rates_by_group[product_group] <> "All Products" )
+				)
+			RETURN
+				DIVIDE (
+					100 * SUMX ( Rows, bound_rates_by_group[ave_usd] ),
+					SUMX ( Rows, bound_rates_by_group[exports_usd] )
+				)
+		formatString: 0.00
+		displayFolder: Bound rates
+
+	/// Of the same, the share whose equivalent rests on a fallback weight (the 4-digit heading's unit value, TN/MA/20
+	/// paragraph 13(b), or Comtrade's estimated weight) rather than the code's own reported one, in percent.
+	measure 'US goods with an equivalent on a fallback weight (%)' =
+			VAR AsOf = [Bound rates date]
+			VAR Rows =
+				FILTER (
+					bound_rates_by_group,
+					bound_rates_by_group[as_of] = AsOf
+						&& ( HASONEVALUE ( bound_rates_by_group[product_group] )
+							|| bound_rates_by_group[product_group] <> "All Products" )
+				)
+			RETURN
+				DIVIDE (
+					100 * SUMX ( Rows, bound_rates_by_group[ave_heading_usd] + bound_rates_by_group[ave_estimated_usd] ),
+					SUMX ( Rows, bound_rates_by_group[exports_usd] )
+				)
+		formatString: 0.00
+		displayFolder: Bound rates
+
+	/// The trade-weighted bound rate with the equivalents of the duties per 100 kg counted: each row's bound rate with
+	/// equivalents times the dollars on lines bound at a rate or with an equivalent, over those dollars (a row with no
+	/// equivalent counts its bound rate on its ad valorem dollars, as 'Bound, trade-weighted (%)' does).
+	measure 'Bound with equivalents, trade-weighted (%)' =
+			VAR AsOf = [Bound rates date]
+			VAR Rows =
+				FILTER (
+					bound_rates_by_group,
+					bound_rates_by_group[as_of] = AsOf
+						&& ( HASONEVALUE ( bound_rates_by_group[product_group] )
+							|| bound_rates_by_group[product_group] <> "All Products" )
+				)
+			RETURN
+				DIVIDE (
+					SUMX (
+						Rows,
+						IF (
+							ISBLANK ( bound_rates_by_group[bound_weighted_ave] ),
+							bound_rates_by_group[bound_weighted] * bound_rates_by_group[weighted_usd],
+							bound_rates_by_group[bound_weighted_ave]
+								* ( bound_rates_by_group[weighted_usd] + bound_rates_by_group[ave_usd] )
+						)
+					),
+					SUMX ( Rows, bound_rates_by_group[weighted_usd] + bound_rates_by_group[ave_usd] )
+				)
+		formatString: 0.00
+		displayFolder: Bound rates
+
+	/// The room with the equivalents counted: the bound rate with equivalents minus WITS's MFN rate on US goods over the
+	/// rows with either bound rate, blank where it is negative or where more than 1 dollar in 10 of the matched dollars
+	/// is on lines per unit still without an equivalent. For one place and group it is the mart's
+	/// overhang_weighted_ave (Switzerland's groups: Food Products 3.85 points).
+	measure 'Overhang with equivalents, trade-weighted (points)' =
+			VAR Bound = [Bound with equivalents, trade-weighted (%)]
+			VAR AsOf = [Bound rates date]
+			VAR Rows =
+				FILTER (
+					bound_rates_by_group,
+					bound_rates_by_group[as_of] = AsOf
+						&& ( HASONEVALUE ( bound_rates_by_group[product_group] )
+							|| bound_rates_by_group[product_group] <> "All Products" )
+				)
+			VAR Priced =
+				FILTER (
+					Rows,
+					( NOT ISBLANK ( bound_rates_by_group[bound_weighted] )
+						|| NOT ISBLANK ( bound_rates_by_group[bound_weighted_ave] ) )
+						&& NOT ISBLANK ( bound_rates_by_group[mfn_weighted_us] )
+				)
+			VAR Applied =
+				DIVIDE (
+					SUMX ( Priced, bound_rates_by_group[mfn_weighted_us] * bound_rates_by_group[us_imports_kusd] ),
+					SUMX ( Priced, bound_rates_by_group[us_imports_kusd] )
+				)
+			VAR Unconverted = SUMX ( Rows, bound_rates_by_group[non_ad_valorem_usd] - bound_rates_by_group[ave_usd] )
+			VAR Matched = SUMX ( Rows, bound_rates_by_group[matched_usd] )
+			RETURN
+				IF (
+					NOT ISBLANK ( Bound ) && NOT ISBLANK ( Applied ) && Bound >= Applied
+						&& Unconverted <= 0.1 * Matched,
+					Bound - Applied
+				)
+		formatString: 0.00
+		displayFolder: Bound rates
+
 	/// Lines with no ceiling in view (the 16 groups without All Products when several are in view).
 	measure 'Unbound lines' =
 			VAR AsOf = [Bound rates date]
@@ -363,6 +467,66 @@ table bound_rates_by_group
 		summarizeBy: none
 		sourceColumn: overhang_weighted
 
+	/// Of non_ad_valorem_usd, the dollars on lines bound per 100 kg that have an ad valorem equivalent (Switzerland's).
+	column ave_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: ave_usd
+
+	/// Of ave_usd, those whose unit value is the code's own weight as Comtrade reports it.
+	column ave_reported_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: ave_reported_usd
+
+	/// Of ave_usd, those whose unit value is the 4-digit heading's (TN/MA/20 paragraph 13(b)), the code's weight being estimated or its trade under $7,500.
+	column ave_heading_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: ave_heading_usd
+
+	/// Of ave_usd, those whose unit value rests on Comtrade's estimated weight of the code, the heading having no reported one.
+	column ave_estimated_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: ave_estimated_usd
+
+	/// ave_usd in percent of exports_usd: the share of US goods with an equivalent.
+	column ave_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: ave_share
+
+	/// ave_heading_usd plus ave_estimated_usd in percent of exports_usd.
+	column ave_fallback_share
+		dataType: double
+		summarizeBy: none
+		sourceColumn: ave_fallback_share
+
+	/// The trade-weighted bound rate with the equivalents counted, over weighted_usd plus ave_usd.
+	column bound_weighted_ave
+		dataType: double
+		summarizeBy: none
+		sourceColumn: bound_weighted_ave
+
+	/// The same with only the equivalents on reported weights.
+	column bound_weighted_ave_reported
+		dataType: double
+		summarizeBy: none
+		sourceColumn: bound_weighted_ave_reported
+
+	/// bound_weighted_ave minus mfn_weighted_us, whatever its sign.
+	column gap_weighted_ave
+		dataType: double
+		summarizeBy: none
+		sourceColumn: gap_weighted_ave
+
+	/// gap_weighted_ave where it is room: not negative, some line bound, at most 1 dollar in 10 of matched_usd on lines per unit still without an equivalent.
+	column overhang_weighted_ave
+		dataType: double
+		summarizeBy: none
+		sourceColumn: overhang_weighted_ave
+
 	partition bound_rates_by_group = m
 		mode: import
 		source =
@@ -370,6 +534,6 @@ table bound_rates_by_group
 				    FromCsv = () => Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & "history\bound_rates_by_group.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = false]),
 				    FromSnowflake = () => Table.TransformColumnNames(Snowflake.Databases(SnowflakeAccount, SnowflakeWarehouse, [Role = SnowflakeRole]){[Name = SnowflakeDatabase, Kind = "Database"]}[Data]{[Name = "MARTS", Kind = "Schema"]}[Data]{[Name = "BOUND_RATES_BY_GROUP", Kind = "Table"]}[Data], Text.Lower),
 				    Raw = if DataSource = "Snowflake" then FromSnowflake() else FromCsv(),
-				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"place", type text}, {"schedule", type text}, {"year", Int64.Type}, {"product_group", type text}, {"lines", Int64.Type}, {"ad_valorem_lines", Int64.Type}, {"non_ad_valorem_lines", Int64.Type}, {"unbound_lines", Int64.Type}, {"bound_simple", type number}, {"exports_usd", type number}, {"matched_usd", type number}, {"weighted_usd", type number}, {"unbound_usd", type number}, {"non_ad_valorem_usd", type number}, {"bound_weighted", type number}, {"direct_usd", type number}, {"correlated_usd", type number}, {"unmatched_usd", type number}, {"merged_usd", type number}, {"direct_share", type number}, {"correlated_share", type number}, {"unmatched_share", type number}, {"bound_weighted_direct", type number}, {"mfn_year", Int64.Type}, {"mfn_simple", type number}, {"mfn_weighted_us", type number}, {"us_imports_kusd", type number}, {"binding", type text}, {"gap_simple", type number}, {"gap_weighted", type number}, {"overhang_simple", type number}, {"overhang_weighted", type number}}, "en-US")
+				    Typed = Table.TransformColumnTypes(Raw, {{"as_of", type date}, {"place", type text}, {"schedule", type text}, {"year", Int64.Type}, {"product_group", type text}, {"lines", Int64.Type}, {"ad_valorem_lines", Int64.Type}, {"non_ad_valorem_lines", Int64.Type}, {"unbound_lines", Int64.Type}, {"bound_simple", type number}, {"exports_usd", type number}, {"matched_usd", type number}, {"weighted_usd", type number}, {"unbound_usd", type number}, {"non_ad_valorem_usd", type number}, {"bound_weighted", type number}, {"direct_usd", type number}, {"correlated_usd", type number}, {"unmatched_usd", type number}, {"merged_usd", type number}, {"direct_share", type number}, {"correlated_share", type number}, {"unmatched_share", type number}, {"bound_weighted_direct", type number}, {"mfn_year", Int64.Type}, {"mfn_simple", type number}, {"mfn_weighted_us", type number}, {"us_imports_kusd", type number}, {"binding", type text}, {"gap_simple", type number}, {"gap_weighted", type number}, {"overhang_simple", type number}, {"overhang_weighted", type number}, {"ave_usd", type number}, {"ave_reported_usd", type number}, {"ave_heading_usd", type number}, {"ave_estimated_usd", type number}, {"ave_share", type number}, {"ave_fallback_share", type number}, {"bound_weighted_ave", type number}, {"bound_weighted_ave_reported", type number}, {"gap_weighted_ave", type number}, {"overhang_weighted_ave", type number}}, "en-US")
 				in
 				    Typed

@@ -442,6 +442,35 @@ def test_the_spark_claims_are_emptied_and_copied_in_again_with_the_columns_of_th
     assert not any(re.match(r"create or replace table \w+\.raw\.usmca_claims_hts10_spark\b", s) for s in statements)
 
 
+def test_the_spark_aves_are_emptied_and_copied_in_again_with_the_columns_of_their_header(
+        capsys, tmp_path, monkeypatch):
+    """RAW.BOUND_UNIT_AVES_SPARK is infra/'s typed table: never re-created, emptied and refilled from the one file the
+    Spark job bound_unit_aves writes whole; the weights and the exchange rate are stored files like the others."""
+    statements = show_load(capsys, tmp_path, monkeypatch)
+    at = next(n for n, s in enumerate(statements)
+              if s.startswith("truncate table ") and s.endswith(".raw.bound_unit_aves_spark;"))
+    copy = statements[at + 1]
+    with (DATA / "wto" / "bound_unit_aves.csv").open() as handle:
+        header = next(csv.reader(handle))
+    assert re.search(r"bound_unit_aves_spark \(([^)]*)\)", copy).group(1).split(", ") == header
+    assert "from @raw.tariff_files/wto/ files = ('bound_unit_aves.csv')" in copy
+    assert ".raw.tariff_bound_unit_aves_spark_csv'" in copy and "force = true" in copy
+    assert not any(re.match(r"create or replace table \w+\.raw\.bound_unit_aves_spark\b", s) for s in statements)
+    for name in ("us_exports_bound_weights", "bound_exchange_rates"):
+        assert any(re.match(r"create or replace table \w+\.raw\.%s\b" % name, s) for s in statements), name
+
+
+def test_the_unit_aves_compile_for_snowflake_and_are_checked_against_spark(compiled):
+    """int_bound_unit_aves reads the duty per 100 kg with Snowflake's REGEXP_SUBSTR, and the Spark file from its RAW
+    table, held to the model by a test."""
+    model = (compiled / "models" / "intermediate" / "int_bound_unit_aves.sql").read_text()
+    assert "regexp_substr(bound_text, $$^([0-9]+([.][0-9]+)?) Fr[.]/100 kg brut$$$, 1, 1, 'e', 1)" in model
+    staged = (compiled / "models" / "staging" / "stg_bound_unit_aves_spark.sql").read_text()
+    assert re.search(r"from dummy\.raw\.bound_unit_aves_spark\b", staged)
+    check = next(compiled.glob("tests/int_bound_unit_aves_match_the_spark_job.sql")).read_text()
+    assert "stg_bound_unit_aves_spark" in check and "int_bound_unit_aves" in check
+
+
 def test_the_line_claims_of_every_chapter_compile_as_a_merge_and_are_checked_against_spark_on_snowflake(compiled):
     """usmca_claims_monthly_hts10_all reads the RAW table of every chapter and compiles as an incremental merge on its
     key; the Spark sums are read from their RAW table and held to it by a test."""

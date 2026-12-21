@@ -723,6 +723,56 @@ def test_the_bound_sheet_gives_the_marts_overhang_for_one_row_and_sums_over_the_
     assert round(germany["bound_weighted_direct"], 2) == 1.08
 
 
+OVERHANG_AVE_FORMULA = (
+    "IF SUM([bound_ave_rated_usd]) / SUM([bound_ave_weight_usd]) >= SUM([mfn_ave_rated_kusd]) / SUM([mfn_ave_weight_kusd]) "
+    "AND SUM([unconverted_usd]) <= 0.1 * SUM([matched_usd]) "
+    "THEN SUM([bound_ave_rated_usd]) / SUM([bound_ave_weight_usd]) - SUM([mfn_ave_rated_kusd]) / SUM([mfn_ave_weight_kusd]) END")
+
+
+def tableau_overhang_ave(rows):
+    """OVERHANG_AVE_FORMULA over `rows` of the fact, in Python, with Tableau's SUM skipping nulls."""
+    def total(field):
+        return sum(r[field] for r in rows if r[field] is not None)
+    if not total("bound_ave_weight_usd") or not total("mfn_ave_weight_kusd"):
+        return None
+    bound = total("bound_ave_rated_usd") / total("bound_ave_weight_usd")
+    applied = total("mfn_ave_rated_kusd") / total("mfn_ave_weight_kusd")
+    if bound >= applied and total("unconverted_usd") <= 0.1 * total("matched_usd"):
+        return bound - applied
+    return None
+
+
+def test_the_bound_sheets_equivalents_give_switzerlands_share_and_room_as_the_mart(built):
+    """The fact's columns with the equivalents of the duties per 100 kg: the workbook's share of US goods with one
+    and its overhang with them, worked in Python, are the mart's ave_share and overhang_weighted_ave on each of
+    Switzerland's rows (31.01% over all products, no room there; Food Products 3.85 points), and a place with no
+    equivalent gets its plain trade-weighted figures back."""
+    root = ElementTree.parse(str(WORKBOOK)).getroot()
+    source = next(d for d in root.findall("datasources/datasource") if d.get("name") == "federated.bound_groups")
+    formula = source.find("column[@name='[Calculation_overhang_weighted_ave]']/calculation").get("formula")
+    assert formula == OVERHANG_AVE_FORMULA
+    assert source.find("column[@name='[Calculation_ave_share]']/calculation").get("formula") == \
+        "100 * SUM([ave_usd]) / SUM([exports_usd])"
+    mapped = {m.get("key") for m in source.findall("connection/cols/map")}
+    assert {"[ave_usd]", "[ave_fallback_usd]", "[bound_ave_rated_usd]", "[bound_ave_weight_usd]", "[unconverted_usd]",
+            "[mfn_ave_rated_kusd]", "[mfn_ave_weight_kusd]"} <= mapped
+    facts = built["tables"]["bound_groups"]
+    swiss = {f["product_group"]: f for f in facts if f["place_iso3"] == "CHE"}
+    assert len(swiss) == 17
+    for group, fact in swiss.items():
+        got, want = tableau_overhang_ave([fact]), fact["overhang_weighted_ave"]
+        assert (got is None and want is None) or got == pytest.approx(want, abs=1e-4), (group, got, want)
+        assert 100 * fact["ave_usd"] / fact["exports_usd"] == pytest.approx(fact["ave_share"], abs=1e-4)
+    whole = swiss["All Products"]
+    assert round(100 * whole["ave_usd"] / whole["exports_usd"], 2) == 31.01
+    assert round(100 * whole["ave_fallback_usd"] / whole["exports_usd"], 2) == 27.17
+    assert tableau_overhang_ave([whole]) is None
+    assert round(tableau_overhang_ave([swiss["Food Products"]]), 2) == 3.85
+    australia = next(f for f in facts if f["place_iso3"] == "AUS" and f["product_group"] == "All Products")
+    assert australia["ave_usd"] == 0.0
+    assert tableau_overhang_ave([australia]) == pytest.approx(tableau_overhang([australia]), abs=1e-4)
+
+
 def test_the_bound_sheets_shares_are_sums_over_sums_and_add_up_to_100(built):
     """The three calculated shares of the bound data source divide summed dollars, and over any set of rows (one
     place, the EU's 27 members, everything) they add up to 100: every dollar is matched directly, through the HS

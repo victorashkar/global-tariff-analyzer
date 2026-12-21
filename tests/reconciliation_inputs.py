@@ -84,10 +84,14 @@ def write_empty(folder):
         if not (folder / "census" / name).exists():
             (folder / "census" / name).write_text(",".join(fields) + "\n")
     # The bound rates by tariff line: no Schedule read, so bound_rates_by_group builds with no rows.
+    from tariffatlas import bound_unit_aves
     from tariffatlas.spark import bound_rates
     for name, fields in (("bound_lines.csv", cts.FIELDS), ("bound_places.csv", ["schedule", "place"]),
                          ("bound_editions.csv", cts.EDITION_FIELDS),
                          ("us_exports_bound_hs6.csv", ["partner", "year", "hs6", "value_usd"]),
-                         ("bound_groups.csv", bound_rates.FIELDS)):
+                         ("bound_groups.csv", bound_rates.FIELDS),
+                         (bound_unit_aves.WEIGHTS, bound_unit_aves.WEIGHT_FIELDS),
+                         (bound_unit_aves.RATES, bound_unit_aves.RATE_FIELDS),
+                         (bound_unit_aves.OUTPUT, bound_unit_aves.FIELDS)):
         if not (notices / name).exists():
             (notices / name).write_text(",".join(fields) + "\n")

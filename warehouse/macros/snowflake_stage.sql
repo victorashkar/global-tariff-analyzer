@@ -22,6 +22,7 @@
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_census_quota_year --target snowflake  the quota's own year, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_covered_share_codes --target snowflake  the Spark code shares, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_usmca_claims_hts10_spark --target snowflake  the Spark claims by line, replaced
+        SNOWFLAKE_ROLE=LOADER dbt run-operation load_bound_unit_aves_spark --target snowflake  the Spark AVEs per 100 kg, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_comtrade_totals --target snowflake  Comtrade's totals, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_wto_notice_lines --target snowflake  the WTO notices' lines, replaced
         SNOWFLAKE_ROLE=LOADER dbt run-operation load_eurostat_cn8 --target snowflake  Eurostat's CN lines, replaced
@@ -41,7 +42,8 @@
          'columns': {'hts': 'variant', 'fedreg': 'variant', 'chapters': 'variant', 'wits': 'variant',
                      'wits_bound': 'variant', 'lists': 'variant', 'comtrade': 'variant', 'census': 'variant',
                      'census_hts10': 'variant', 'wto_notifications': 'variant', 'us_exports': 'variant',
-                     'eurostat_cn8': 'variant', 'census_exports_sb8': 'variant', 'bound_lines': 'variant', 'hs_correlation': 'variant'}},
+                     'eurostat_cn8': 'variant', 'census_exports_sb8': 'variant', 'bound_lines': 'variant', 'hs_correlation': 'variant',
+                     'bound_unit_aves': 'variant'}},
         {'table': 'chapter99', 'path': 'hts/chapter99.json', 'format': 'json',
          'columns': {'release': 'variant', 'headings': 'variant'}},
         {'table': 'programs', 'path': 'programs.json', 'format': 'json',
@@ -102,6 +104,10 @@
          'columns': ['edition', 'hs6']},
         {'table': 'us_exports_bound', 'path': 'wto/us_exports_bound_hs6.csv', 'format': 'csv',
          'columns': ['partner', 'year', 'hs6', 'value_usd']},
+        {'table': 'us_exports_bound_weights', 'path': 'wto/us_exports_bound_weights.csv', 'format': 'csv',
+         'columns': ['partner', 'year', 'hs6', 'value_usd', 'net_wgt_kg', 'net_wgt_estimated']},
+        {'table': 'bound_exchange_rates', 'path': 'wto/bound_exchange_rates.csv', 'format': 'csv',
+         'columns': ['place', 'currency', 'year', 'national_per_usd', 'source']},
         {'table': 'bound_groups', 'path': 'wto/bound_groups.csv', 'format': 'csv',
          'columns': ['place', 'schedule', 'year', 'product_group', 'lines', 'ad_valorem_lines',
                      'non_ad_valorem_lines', 'unbound_lines', 'bound_simple', 'exports_usd', 'matched_usd',
@@ -410,6 +416,44 @@
 {% endmacro %}
 
 
+{#- The PySpark job bound_unit_aves' ad valorem equivalents of the bound duties per 100 kg (data/wto/bound_unit_aves.csv)
+    land in the table raw.bound_unit_aves_spark, which infra/snowflake.tf creates with typed columns and its own file
+    format (an empty field is null: a line with no weight has no unit value and no AVE). The job writes the file whole
+    on every run, so LOADER empties the table (TRUNCATE, granted on this table) and copies the file in again, with
+    force. stg_bound_unit_aves_spark reads it, and the dbt test int_bound_unit_aves_match_the_spark_job holds it to
+    int_bound_unit_aves within a cent. Its columns, in the order of the file's header (tests/test_snowflake_target.py
+    checks them against the file and infra/snowflake.tf). -#}
+{% macro snowflake_bound_unit_aves_spark_columns() %}
+    {{ return(['place', 'schedule', 'hs6', 'line', 'matched', 'bound_text', 'duty_per_100kg', 'currency', 'year',
+               'national_per_usd', 'value_usd', 'net_wgt_kg', 'net_wgt_estimated', 'basis', 'unit_value_per_100kg',
+               'ave', 'reason']) }}
+{% endmacro %}
+
+
+{% macro snowflake_bound_unit_aves_spark_load() %}
+    {%- set table = target.database ~ '.' ~ var('snowflake_raw_schema') ~ '.bound_unit_aves_spark' -%}
+    {{ return([
+        'truncate table ' ~ table,
+        'copy into ' ~ table ~ ' (' ~ snowflake_bound_unit_aves_spark_columns() | join(', ') ~ ') from '
+            ~ snowflake_stage_path('wto/') ~ " files = ('bound_unit_aves.csv')"
+            ~ " file_format = (format_name = '" ~ snowflake_file_format('bound_unit_aves_spark_csv') ~ "')"
+            ~ ' force = true on_error = abort_statement'
+    ]) }}
+{% endmacro %}
+
+
+{#- Run by LOADER after `put file://data/wto/bound_unit_aves.csv @raw.tariff_files/wto/ overwrite = true`. -#}
+{% macro load_bound_unit_aves_spark() %}
+    {%- if target.type != 'snowflake' -%}
+        {{ exceptions.raise_compiler_error('load_bound_unit_aves_spark is for the snowflake target; DuckDB reads data/ in place') }}
+    {%- endif -%}
+    {%- for sql in snowflake_bound_unit_aves_spark_load() -%}
+        {% do run_query(sql) %}
+    {%- endfor -%}
+    {{ log('replaced raw.bound_unit_aves_spark from ' ~ snowflake_stage_path('wto/bound_unit_aves.csv'), info=true) }}
+{% endmacro %}
+
+
 {#- Comtrade's totals over all goods at CIF and at FOB (data/comtrade/totals.csv) land in the table
     raw.comtrade_totals, which infra/snowflake.tf creates with typed columns and its own file format. Comtrade answers
     a whole year in one call, so a refresh replaces the file: LOADER empties the table (TRUNCATE, granted on this table
@@ -626,6 +670,7 @@
     {%- for sql in snowflake_census_quota_year_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_covered_share_codes_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_usmca_claims_hts10_spark_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
+    {%- for sql in snowflake_bound_unit_aves_spark_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_comtrade_totals_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_wto_notice_lines_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}
     {%- for sql in snowflake_eurostat_cn8_load() -%}{{ print(sql ~ ';') }}{%- endfor -%}

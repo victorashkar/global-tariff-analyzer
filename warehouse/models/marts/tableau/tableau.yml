@@ -257,6 +257,9 @@ models:
       newest date of this build), with bound_rated_usd and mfn_rated_kusd, whose sums over sums give the
       trade-weighted figures of any set of rows, and the US goods matched directly, through the correlation of HS
       editions and still unmatched.
+      Where duties per 100 kg have ad valorem equivalents (Switzerland's): the share of US goods with one (ave_usd
+      over exports_usd, ave_fallback_usd the part on a heading's or an estimated weight), and the bound rate and the
+      overhang with them counted (bound_ave_rated_usd over bound_ave_weight_usd, overhang_weighted_ave).
     data_tests:
       - unique_together: {arguments: {columns: [place_iso3, product_group]}}
     columns:
