@@ -34,8 +34,8 @@ run "defaults" {
   }
 
   assert {
-    condition     = [for t in databricks_job.trade_by_code.task : t.task_key] == ["covered_shares", "freight_by_code", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets", "covered_shares_hts10", "eu_listed_lines", "bound_rates", "usmca_claims_hts10"]
-    error_message = "Ten tasks in the bundle's order."
+    condition     = [for t in databricks_job.trade_by_code.task : t.task_key] == ["covered_shares", "freight_by_code", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets", "covered_shares_hts10", "eu_listed_lines", "bound_rates", "usmca_claims_hts10", "bound_unit_aves"]
+    error_message = "Eleven tasks in the bundle's order."
   }
 
   assert {
@@ -111,6 +111,16 @@ run "defaults" {
   assert {
     condition     = databricks_job.trade_by_code.task[9].spark_python_task[0].python_file == "spark/jobs/usmca_claims_hts10.py" && databricks_job.trade_by_code.task[9].spark_python_task[0].source == "GIT" && databricks_job.trade_by_code.task[9].job_cluster_key == "spark" && join(" ", databricks_job.trade_by_code.task[9].spark_python_task[0].parameters) == "--base /Volumes/main/tariffatlas/data --partners {{job.parameters.partners}}"
     error_message = "usmca_claims_hts10 runs its entry point from the checkout on the job cluster with the base path and the partner list."
+  }
+
+  assert {
+    condition     = length(databricks_job.trade_by_code.task[10].depends_on) == 0
+    error_message = "bound_unit_aves reads no file another task writes, so it waits for none."
+  }
+
+  assert {
+    condition     = databricks_job.trade_by_code.task[10].spark_python_task[0].python_file == "spark/jobs/bound_unit_aves.py" && databricks_job.trade_by_code.task[10].spark_python_task[0].source == "GIT" && databricks_job.trade_by_code.task[10].job_cluster_key == "spark" && join(" ", databricks_job.trade_by_code.task[10].spark_python_task[0].parameters) == "--base /Volumes/main/tariffatlas/data --partners {{job.parameters.partners}}"
+    error_message = "bound_unit_aves runs its entry point from the checkout on the job cluster with the base path and the partner list."
   }
 
   assert {
@@ -608,6 +618,52 @@ run "usmca_claims_hts10_spark" {
   assert {
     condition     = snowflake_grant_privileges_to_account_role.file_format_usage["loader_claims"].account_role_name == "LOADER" && !contains(keys(snowflake_grant_privileges_to_account_role.file_format_usage), "transformer_claims")
     error_message = "Only LOADER uses the claims file's format."
+  }
+}
+
+# The table the Spark job bound_unit_aves' AVEs land in, its own file format and the grants on it: LOADER empties and
+# refills it, TRANSFORMER (stg_bound_unit_aves_spark) only reads it.
+run "bound_unit_aves_spark" {
+  command = plan
+
+  assert {
+    condition     = snowflake_table.bound_unit_aves_spark.name == "BOUND_UNIT_AVES_SPARK" && snowflake_table.bound_unit_aves_spark.schema == "RAW"
+    error_message = "The Spark AVEs land in RAW.BOUND_UNIT_AVES_SPARK."
+  }
+
+  assert {
+    condition     = join(",", [for c in snowflake_table.bound_unit_aves_spark.column : c.name]) == "PLACE,SCHEDULE,HS6,LINE,MATCHED,BOUND_TEXT,DUTY_PER_100KG,CURRENCY,YEAR,NATIONAL_PER_USD,VALUE_USD,NET_WGT_KG,NET_WGT_ESTIMATED,BASIS,UNIT_VALUE_PER_100KG,AVE,REASON"
+    error_message = "The columns are those of data/wto/bound_unit_aves.csv, in its order (COPY INTO loads by position)."
+  }
+
+  assert {
+    condition     = join(",", [for c in snowflake_table.bound_unit_aves_spark.column : c.name if c.nullable]) == "NATIONAL_PER_USD,NET_WGT_KG,BASIS,UNIT_VALUE_PER_100KG,AVE,REASON" && snowflake_table.bound_unit_aves_spark.column[2].type == "VARCHAR(6)" && snowflake_table.bound_unit_aves_spark.column[3].type == "VARCHAR(12)"
+    error_message = "Only what a line with no weight or no rate lacks may be null, and the code and line are text so that their leading zeros stay."
+  }
+
+  assert {
+    condition     = snowflake_file_format.bound_unit_aves_spark_csv.name == "TARIFF_BOUND_UNIT_AVES_SPARK_CSV" && snowflake_file_format.bound_unit_aves_spark_csv.skip_header == 1 && snowflake_file_format.bound_unit_aves_spark_csv.error_on_column_count_mismatch == true && snowflake_file_format.bound_unit_aves_spark_csv.empty_field_as_null == true
+    error_message = "The file skips its header, a line of another layout stops the load and an empty field is null."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.loader_bound_unit_aves_spark.account_role_name == "LOADER" && toset(snowflake_grant_privileges_to_account_role.loader_bound_unit_aves_spark.privileges) == toset(["INSERT", "SELECT", "TRUNCATE"])
+    error_message = "LOADER empties and refills the AVEs and nothing more: no DELETE, UPDATE or OWNERSHIP."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_bound_unit_aves_spark.account_role_name == "TRANSFORMER" && toset(snowflake_grant_privileges_to_account_role.transformer_bound_unit_aves_spark.privileges) == toset(["SELECT"])
+    error_message = "TRANSFORMER only reads the AVEs."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.transformer_bound_unit_aves_spark.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"BOUND_UNIT_AVES_SPARK\"" && snowflake_grant_privileges_to_account_role.loader_bound_unit_aves_spark.on_schema_object[0].object_name == "\"TARIFF_HISTORY\".\"RAW\".\"BOUND_UNIT_AVES_SPARK\""
+    error_message = "Both grants name the one table."
+  }
+
+  assert {
+    condition     = snowflake_grant_privileges_to_account_role.file_format_usage["loader_aves"].account_role_name == "LOADER" && !contains(keys(snowflake_grant_privileges_to_account_role.file_format_usage), "transformer_aves")
+    error_message = "Only LOADER uses the AVE file's format."
   }
 }
 

@@ -1,4 +1,4 @@
-# Databricks asset bundle: the ten Spark jobs of tariffatlas/spark/ as one Databricks job of ten tasks on a
+# Databricks asset bundle: the eleven Spark jobs of tariffatlas/spark/ as one Databricks job of eleven tasks on a
 # job cluster (resources/trade_by_code_job.yml). Written for `databricks bundle validate` and `deploy`; it has
 # never been deployed or run against a Databricks workspace (see README). Locally the same jobs run with
 # `python -m tariffatlas.spark` in Spark's local mode, reading and writing data/.
@@ -11,7 +11,8 @@
 # eu_listed_lines only <base_path>/eurostat/imports_from_us_cn8.csv and <base_path>/wto/notice_lines.csv (writing
 # eurostat/listed_codes.csv and eurostat/listed_groups.csv), bound_rates <base_path>/wto/bound_lines.csv, bound_places.csv,
 # bound_editions.csv, the US exports of wto/, <base_path>/hs/hs6_codes.csv and the bundle's seed
-# warehouse/seeds/hs_correlations.csv (writing wto/bound_groups.csv), and list_sets
+# warehouse/seeds/hs_correlations.csv (writing wto/bound_groups.csv), bound_unit_aves the same bound lines with
+# wto/us_exports_bound_weights.csv and wto/bound_exchange_rates.csv (writing wto/bound_unit_aves.csv), and list_sets
 # reads <base_path>/list_sets/*.csv, which the dbt build writes, and writes <base_path>/list_sets/parts.csv. On Databricks base_path is a Unity Catalog volume, which the driver also sees as an
 # ordinary folder under /Volumes, so the jobs' plain file writes work there unchanged.
 bundle:
