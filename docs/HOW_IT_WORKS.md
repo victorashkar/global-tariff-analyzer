@@ -169,11 +169,32 @@ But would I carry out a punishment harsher than my optimal tariff? Every point a
 gain from the duty is 0 instead of 1/6, and at 200% it is -1/2. So, once you have cheated, punishing that hard is not
 my best answer, and a threat I would not carry out is not believable (game theorists say it is not *subgame perfect*).
 At my optimal tariff the threat is believable, because it is what I would do anyway; below it, I would gladly go at
-least that far. The page draws the patience both countries need against the size of the punishment, from 0% to 300%
-of each one's optimal tariff, with the part above 100% shaded as not credible. Its curves use constant elasticities,
-where trade never quite stops, so it has no prohibitive tariff and caps a punishment at 1000%. It stays a model of
-one partner and one product in partial equilibrium; with more partners each country's best tariff would depend on the
-others', which needs a general-equilibrium model.
+least that far. The page draws the patience both countries need against the size of the punishment, as a share of
+each one's optimal tariff, with the part above 100% shaded as not credible.
+
+**Two shapes of curve.** A switch above the slider picks how buyers and sellers react. With *constant elasticity*
+(the default) every 1% rise in price cuts the quantity by the same share however high the price goes, so trade never
+quite stops: there is no prohibitive tariff, the slider runs to 300% of the optimal tariff and a punishment is capped
+at 1000%. With *straight lines* demand and supply are the textbook's straight lines through the same starting point
+with the same elasticities there: each extra cent of duty takes away the same amount of trade, until none is left at
+the prohibitive tariff. The slider then ends where the harsher of the two punishments reaches it, and the chart marks
+the optimal tariff (100%) and the prohibitive one with dashed lines. With every elasticity 1, as above, the optimal
+duty is 2/3 and the prohibitive one 2, so the slider ends at 2 / (2/3) = 300%. Choose straight lines, set the
+elasticities to 1 (the partner's 1 comes from a pass-through of 50%: 0.5 x 1 / 0.5) and move the slider to 200%: the
+page shows d = 0.375 for both, as worked out by hand. From 300% on the patience stays at 1/3, and the page says why: a
+harsher punishment cannot stop trade that has already stopped, so it costs the cheater nothing more, costs the
+punisher nothing more to carry out, and the patience it asks for stays where it is. The punishment does not grow for
+ever, as it seems to with constant elasticities; it ends at autarky, no trade between the two.
+
+The straight-line formulas are short enough for a spreadsheet, so the page's Excel export of this table works each row
+out with live formulas over named inputs (both sides' demand and supply elasticities, imports, exports and the
+punishment): for a duty t the sellers' price falls by eta t / (eta + eps), the quantity left is 1 - eps times that
+fall, and the exporters lose fall x (1 + quantity) / 2; d is the cheater's gain T over that loss. Change an elasticity
+and the table is worked out again. With constant elasticities the formulas need powers, so that workbook holds the
+page's figures as values.
+
+It stays a model of one partner and one product in partial equilibrium; with more partners each country's best tariff
+would depend on the others', which needs a general-equilibrium model.
 
 ## 7. What an average hides
 

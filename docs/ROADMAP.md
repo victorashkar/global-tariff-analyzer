@@ -37,9 +37,7 @@ its tests and its part of HOW_IT_WORKS.md.
 
 ## 3. Models
 - More than one partner in the tariff game. In this model one more round of answers changes nothing, since each
-  country's best tariff does not depend on the other's; a model where it does needs general equilibrium. The
-  punishment slider uses constant elasticities, which have no prohibitive tariff; straight-line curves (in
-  `terms_of_trade.py`, used by the tests) could be offered on the page as well.
+  country's best tariff does not depend on the other's; a model where it does needs general equilibrium.
 - The UK's car quota: the order of entry within a month (entries by date, which Census does not publish), now valued
   at the month's average; and the November and December 2026 files when Census publishes them, which replace 2025's
   stand-ins on the next refresh.
@@ -761,5 +759,7 @@ countervailing deposits, informal entries with the fiscal 2027 fees, first-sale 
 proclamation's quoted rule. Regional value content by four methods under USMCA, KORUS and CAFTA-DR, with a worked
 example. Diversion with a duty on the other origins, and every origin under its own duty at once. The optimal tariff,
 the terms-of-trade gain, the two-country tariff game and the patience free trade needs when it repeats every year,
-under punishments harsher or milder than the optimal tariff, with which of them are credible. CES and SMART diversion. Tariff structure, escalation and
+under punishments harsher or milder than the optimal tariff, with which of them are credible, with constant
+elasticities or straight lines (the slider then ending at the prohibitive tariff, with an Excel table of live
+formulas). CES and SMART diversion. Tariff structure, escalation and
 effective protection. Exact p-values, rank tests and corrections. Ranking and two-country pages. Map keys.

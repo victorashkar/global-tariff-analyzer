@@ -6,6 +6,14 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ### Added
 
+- The punishment slider of the optimal-tariff page can use straight-line demand and supply instead of constant
+  elasticities (a switch, or `shape=lines` in the address without JavaScript). The slider then ends at the
+  prohibitive tariff, where trade stops; the chart, redrawn with a short fade (none under reduced motion), marks the
+  optimal and prohibitive tariffs, and the page explains why a punishment above the prohibitive tariff changes
+  nothing. An Excel export of the table works each row out with live formulas over named inputs. With every
+  elasticity 1 and a punishment of twice the optimal tariff, free trade needs d = 0.375, by hand, on the page and in
+  the workbook. ([#215])
+
 - The repeated tariff game on the optimal-tariff page takes any punishment from 0% to 300% of the punisher's optimal
   tariff: a slider (keyboard accessible, and a plain form without JavaScript) redraws the smallest discount factor at
   which you and the partner keep free trade, with a line chart of that patience against the size of the punishment,

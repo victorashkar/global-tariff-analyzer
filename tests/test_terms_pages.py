@@ -124,3 +124,84 @@ def test_a_wrong_punishment_is_explained(browser, value, message):
 def test_the_page_states_the_models_limits(browser):
     html = browser.text("/terms-of-trade")
     assert "one partner and one product in partial equilibrium" in html and "general-equilibrium" in html
+
+
+# Straight lines, worked on paper (docs/HOW_IT_WORKS.md, section 6): both elasticities 1 on both sides (the partner's
+# supply elasticity 1 comes from 50% pass-through with demand 1: 0.5 x 1 / 0.5), $1 billion each way. Trade stops at
+# a duty of 2 (200%), the optimal duty is 2/3, so the slider ends at 2 / (2/3) = 300%. At the optimal duty the importer
+# gains T = 1/6 of its imports. A punishment of 200% is a duty of 4/3: sellers' price falls by 2/3, a third of the
+# trade is left, and the exporters lose 2/3 x (1 + 1/3) / 2 = 4/9, so d = (1/6) / (4/9) = 3/8 = 0.375 and the
+# yearly rate may be up to 8/3 - 1 = 166.7%. At 300% trade stops, the exporters lose 1/2 and d = 1/3.
+LINES = "/terms-of-trade?demand=1&supply=1&partner_demand=1&partner_pass_through=50&shape=lines"
+
+
+def test_straight_lines_end_the_slider_at_the_prohibitive_tariff(browser):
+    html = browser.text(LINES)
+    assert 'type="range" id="punishment" name="punishment" min="0" max="300" step="5" value="100"' in html
+    assert ('trade stops at the prohibitive tariff: 200.00% on your imports (your optimal tariff is 66.67%)' in html)
+    assert '<input type="radio" name="shape" value="lines" checked>' in html
+    assert html.count('<td class="num" data-cell="1">66.67%</td><td class="num" data-cell="2">0.600</td>') == 2
+
+
+def test_the_hand_worked_straight_line_case_matches_the_page(browser):
+    html = browser.text(LINES + "&punishment=200")
+    assert html.count('<td class="num" data-cell="1">133.33%</td><td class="num" data-cell="2">0.375</td>'
+                      '<td class="num" data-cell="3">166.7%</td><td data-cell="4">no</td>') == 2
+    assert '<tr data-share="300"><td class="num">300%</td><td class="num">0.333</td>' in html
+
+
+def test_a_punishment_past_the_prohibitive_tariff_changes_nothing(browser):
+    at_end, beyond = browser.text(LINES + "&punishment=300"), browser.text(LINES + "&punishment=450")
+    words = ("From 300% of the optimal tariff on, each punishment is the prohibitive tariff, 200.00%, at which the "
+             "cheater&#39;s exports stop altogether: a harsher threat cannot stop trade that has already stopped")
+    assert words in at_end and "0.333 for you, 0.333 for the partner" in at_end
+    assert 'value="300" aria-valuetext="300% of the optimal tariff"' in beyond     # brought down to the end
+    assert words in beyond
+    assert words not in browser.text(LINES + "&punishment=295")
+
+
+def test_the_chart_marks_the_optimal_and_the_prohibitive_tariffs(browser):
+    html = browser.text(LINES)
+    chart = html[html.index('<div id="punishment-chart">'):html.index('<table id="punishment-table">')]
+    assert 'data-plot="56 696 34 254 0 300 0 1"' in chart and "straight lines" in chart
+    assert chart.count('class="guide s-muted"') == 2 and ">optimal tariff<" in chart and ">prohibitive<" in chart
+    # unequal sides: the default partner's 128.21% stops US exports at 500% of 25.64%; the US 41.61% at 2100% of 1.98%
+    html = browser.text("/terms-of-trade?shape=lines")
+    assert 'max="2100" step="10"' in html
+    assert ">prohibitive, against you<" in html and ">prohibitive, against the partner<" in html
+    assert '<tr data-share="500"><td class="num">500%</td>' in html
+    for at, reached in (("500", True), ("490", False)):
+        page = browser.text("/terms-of-trade?shape=lines&punishment=" + at)
+        credible = page[page.index('id="punishment-credible"'):]
+        assert ("your exports to it stop altogether" in credible[:credible.index("</span>")]) is reached
+
+
+def test_constant_elasticity_stays_the_default_and_has_no_prohibitive_tariff(browser):
+    for html in (browser.text(SYMMETRIC), browser.text(SYMMETRIC + "&shape=constant")):
+        assert '<input type="radio" name="shape" value="constant" checked>' in html
+        assert "there is no prohibitive tariff: the slider ends at 300%" in html
+        assert html.count('class="guide s-muted"') == 1
+
+
+def test_the_switch_works_without_javascript(browser):
+    """The switch is a form with a Redraw button; it carries the other inputs and a punishment of at most 300%."""
+    html = browser.text("/terms-of-trade?shape=lines&punishment=2000&demand=3")
+    form = html[html.index('<form method="get" class="shape-switch"'):]
+    form = form[:form.index("</form>")]
+    assert '<input type="hidden" name="demand" value="3">' in form
+    assert '<input type="hidden" name="punishment" value="300">' in form and "<button>Redraw</button>" in form
+    assert 'id="shape-kept" name="shape" value="lines"' in html
+
+
+@pytest.mark.parametrize("query,message", [("shape=round", "constant or lines"),
+                                           ("shape=lines&supply=0.5", "at least 1 and finite"),
+                                           ("shape=constant&punishment=400", "between 0 and 300")])
+def test_a_wrong_shape_is_explained(browser, query, message):
+    html = browser.text("/terms-of-trade?" + query)
+    assert 'role="alert"' in html and message in html
+    assert message in browser.text("/export/punishment.xlsx?" + query, 400)
+
+
+def test_straight_lines_that_cannot_be_drawn_leave_the_rest_of_the_page(browser):
+    html = browser.text("/terms-of-trade?shape=lines&supply=0.5")
+    assert 'id="punishment-problem"' in html and "Terms-of-trade gain and deadweight loss" in html
