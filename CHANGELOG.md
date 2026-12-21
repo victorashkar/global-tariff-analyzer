@@ -14,7 +14,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   box whose gloves were typed originating is found with every good traced, and fails at 14.00% when the gloves'
   fabric is of Indian cotton. The origin workbook gets a Fabric suppliers sheet of formulas, the brief a *Bought-in
   fabrics* slide, the SharePoint library a *Fabric traced* column, and the dbt seed `yarn_supplier_traces` the fabric
-  rules used, held to the stored rules by its dbt test.
+  rules used, held to the stored rules by its dbt test. ([#217])
 
 - The punishment slider of the optimal-tariff page can use straight-line demand and supply instead of constant
   elasticities (a switch, or `shape=lines` in the address without JavaScript). The slider then ends at the
