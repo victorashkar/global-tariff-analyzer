@@ -54,9 +54,17 @@ its tests and its part of HOW_IT_WORKS.md.
   its p-values beside the backward side.
 
 ## 5. Question box and map
-- Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
+- The four recorded misses of the question box (two wrong refusals, two off-topic questions answered), fixed against
+  a new set of questions written for them, so that the recorded set stays a fair record.
 
 ## Done
+Two countries in one question (20 December 2026): the question box reads every country a question names, in order
+and each once ("Swiss" and "UK", "Canadian" and "Mexican"), and answers two of them side by side in a small table,
+from the same stored figures and citations as the one-country answer, naming the country with no stored figure
+(Taiwan has no WITS averages) and comparing two figures only when they are one kind of measure. The 50 scored
+questions were frozen first as `tests/data/questions_recorded.csv` with their reading and figures, and still read
+and score as before (37 of 39, 36 of 39 first, 9 of 11 refused); a new set of 13 two-country questions, each checked
+by hand against `data/`, reads 13 of 13 both countries in order with every figure as checked.
 KORUS and CAFTA-DR accumulation and cumulation (20 December 2026): a material marked as originating in a Party
 counts as originating when the box is ticked (KORUS Article 6.5.1, CAFTA-DR Article 4.5.1, quoted from the stored
 text on its row), Canadian and Mexican materials count under CAFTA-DR only for a good of chapter 62 (Appendix 4.1-B,

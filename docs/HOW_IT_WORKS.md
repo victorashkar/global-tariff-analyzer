@@ -2504,8 +2504,84 @@ There is no language model. Steps:
 It quotes sentences. It can miss a question whose words differ from the documents' words.
 
 In the code, step 2 is `question.py`, step 3 builds its lines in `answers.py`, and `chat.py` tries the lookups in a
-fixed order (drawback, proposals, rates, a named tariff action) before falling back to the search. A question with
-"proposed" in it never gets a rate answer: if no proposal names the country, the search looks only at proposals.
+fixed order (drawback, proposals, two countries, rates, a named tariff action) before falling back to the search. A
+question with "proposed" in it never gets a rate answer: if no proposal names the country, the search looks only at
+proposals.
+
+### Two countries in one question
+
+A buyer choosing where to source asks about two origins at once: "Is the US tariff on steel higher for China or
+Vietnam?" Until this change the box read only the first country and answered for China alone.
+
+**How the box reads the question.** It keeps one list of every name a question may use for a country: the stored
+names ("Vietnam"), the schedule's other names ("South Korea", "Burma") and demonyms and short forms ("Swiss",
+"Canadian", "UK"). It looks for all of them as whole words, longest first, so "South Korea" is one country and not
+"Korea" plus something else, and "ukulele" is no country at all. It then lists the countries in the order the question
+names them, each once: "the UK and Britain" is one country, so it is a one-country question. When two different
+countries are named, the first two are compared, in that order; a third is left out.
+
+Two countries alone are not enough: the question must also ask about rates ("tariff", "duty"), name a tariff action
+("steel", "autos"), a product group ("machinery") or ask for a comparison ("compare", "higher", "versus",
+"between"). So "Compare Canadian and Mexican autos" is a comparison, although it names no rate. Questions about
+proposals or drawback keep to the first country, as before.
+
+**Which way the duty runs.** As for one country, "What do Canada and Mexico charge on US goods?" is about their
+tariffs on American goods; "US tariff on Swiss and UK machinery" is about the US duty on theirs. If either country
+is named as doing the charging, the question is about their tariffs.
+
+**What the answer shows.** A small table, one column per country in the order asked, one row per measure, each
+figure with its source and date under it. The figures are the same stored figures the one-country answer prints;
+nothing new is computed:
+
+| Question about | Rows |
+|---|---|
+| The US duty on their goods | the country-wide chapter 99 heading; the headings of the action named, if any; the US ordinary rate (WITS, trade-weighted), applied and MFN |
+| Their tariffs on US goods | their applied and MFN rates on US goods; their applied rate on goods from the whole world |
+
+Worked by hand for the steel question, from `data/wits/tariffs.csv` and `data/hts/chapter99.json`:
+
+| Measure | China | Vietnam | Higher |
+|---|---|---|---|
+| Country-wide heading | 9903.05.31, "+ 12.5%" | 9903.05.84, "+ 12.5%" | same |
+| Steel and aluminum (section 232) | the headings for any origin (9903.82.02 at +50 and others); none names either | the same headings | same |
+| US ordinary rate on Metals, applied | 2.48% | 2.08% | China |
+
+So on steel the two pay the same extra duties, and China's metals face a slightly higher ordinary rate on average
+(the average is weighted by what each sells, so it is a different basket of goods in each column).
+
+**"Higher" only for like with like.** The last column names the higher country only when both figures are the same
+kind: two averages, two duties added on top of the ordinary rate, or two duties "in total" that replace it. Switzerland's
+12.5% in total (9903.05.74) and the UK's 10 points on top (9903.05.81) are not one measure: which is dearer depends on
+the good's ordinary rate, so the column says "not one measure". The same applies when one country has headings of its
+own (Switzerland's patented medicines at 15%, 9903.04.62) and the other only the headings for any origin.
+
+**A missing figure is named, not guessed.** WITS publishes no tariff averages for Taiwan. For "US tariff on Taiwan or
+Japan" the Taiwan cells say "No figure: WITS publishes trade values but no tariff averages", Japan's show 1.57% and
+1.71%, the "Higher" column is left empty on those rows, and a note under the table says which country has no figure
+on how many rows.
+
+### Two question sets, and why the old one is kept
+
+The box is scored on fixed questions with known right answers. A score means something only if the questions were
+not chosen after seeing what the program gets right. So:
+
+1. **The recorded set** (`tests/data/questions_recorded.csv`) is the 50 questions the box was scored on before it
+   could read two countries: 39 it should answer, each with the sources that count as right, and 11 it should refuse.
+   For each question the file also records how the box read it then (country, words used, product group, action,
+   direction), which rule answered, the sources of its lines and the rates it printed. It was written once, before
+   the reader changed, and is never rewritten. A test reads every question again and fails if anything differs.
+2. **The new set** (`tests/data/questions_two_countries.csv`) is 13 two-country questions written for this change.
+   Every figure in it was checked by hand against the stored files, and the last column says where; it includes one
+   where Taiwan has no figure, and "Swiss and UK", a demonym and a short form.
+
+Why not just add the new questions to the old set, or fix the old misses while at it? If the program is changed
+and then scored on the questions that guided the change, the score rises whether or not the program got better for
+questions nobody has tried. Keeping the old set frozen shows whether the change broke anything that used to work; the
+new set shows whether the new feature works. A miss on either shows up as a failing test and as a line in
+`benchmarks/results.json`. The recorded set scores as before the change: 37 of 39 answered from an expected source,
+36 of 39 with it first, 9 of 11 refused. (The README said 35 of 39 first: that was the run of 9 December. Work
+merged since then, not this change, moved one question: the code just before this change, with the recorded set
+frozen from it, already gave 36.) The four old misses are still there, on purpose: they will be fixed against a new set.
 
 ### Annexes: the part of a proclamation after the signature
 
