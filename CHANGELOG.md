@@ -13,7 +13,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   punishment above the optimal tariff costs the punisher too (the page gives the dollars a year), so it is not a best
   response and not subgame perfect. With equal sides (elasticities 2 and 4) free trade needs d of 0.549 at the optimal
   tariff, 0.347 at twice it, and cannot be held below half of it. `terms_of_trade.py` also gets straight-line demand and
-  supply with a prohibitive duty, for the cases the tests work on paper.
+  supply with a prohibitive duty, for the cases the tests work on paper. ([#207])
 
 - Accumulation and cumulation under KORUS and CAFTA-DR on the origin page: end a material's line with the Party it
   originates in (Korea or the United States under KORUS; the United States, Costa Rica, the Dominican Republic, El
