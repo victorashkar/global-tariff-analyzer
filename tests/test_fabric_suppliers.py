@@ -266,3 +266,32 @@ def test_the_page_shows_the_set_good_s_fabric_trace(browser):
     assert ("knitted cotton gloves (6116.92.64): knitted cotton fabric from a Guatemalan mill (6006.21.90), "
             "non-originating by its supplier (the rule of 60.03-60.06)") in html
     assert "cotton yarn (5205.12.10), spun in Guatemala: non-originating: spun in Guatemala" in html
+
+
+# -- The dbt seed gains the fabric rules used ---------------------------------------------------------------------------
+
+def test_the_seed_holds_the_fabric_rules_used_each_a_stored_rule_row(store):
+    import csv
+    import yarn_traces
+    with open(yarn_traces.SEED, newline="", encoding="utf-8") as handle:
+        committed = list(csv.DictReader(handle))
+    assert committed == [{k: str(v) for k, v in row.items()} for row in yarn_traces.rows(store)]
+    fabrics = [(r["trace_case"], r["code"], r["agreement"], r["rule"], r["forward"], r["materials_outside"],
+                r["originating"]) for r in committed if r["stage"] == "fabric"]
+    assert fabrics == [
+        ("korea_shirting_us_cotton", "52082140", "KORUS", "673", "yarn", "", "1"),
+        ("korea_shirting_indian_cotton", "52082140", "KORUS", "673", "yarn", "52052600:Korea", "0"),
+        ("guatemala_set_us_cotton", "60062190", "CAFTA-DR", "424", "fiber", "", "1"),
+        ("guatemala_set_indian_cotton", "60062190", "CAFTA-DR", "424", "fiber", "52051210:Guatemala", "0")]
+    under = [(r["trace_case"], r["code"], r["of_fabric"], r["originating"]) for r in committed if r["of_fabric"]]
+    assert under == [("korea_shirting_us_cotton", "52052600", "52082140", "1"),
+                     ("korea_shirting_indian_cotton", "52052600", "52082140", "0"),
+                     ("guatemala_set_us_cotton", "52051210", "60062190", "1"),
+                     ("guatemala_set_indian_cotton", "52051210", "60062190", "0")]
+    with open(yarn_traces.SEEDS / "fta_origin_rules.csv", newline="", encoding="utf-8") as handle:
+        stored = {(r["agreement"], r["rule"], r["way"]): r for r in csv.DictReader(handle)}
+    for row in committed:
+        rule = stored[(row["agreement"], row["rule"], row["way"])]
+        assert (rule["first"], rule["last"], rule["rule_text"], rule["forward"]) == (
+            row["rule_first"], row["rule_last"], row["rule_text"], row["forward"])
+        assert "50" <= rule["chapter"] <= ("60" if row["stage"] == "fabric" else "55")
