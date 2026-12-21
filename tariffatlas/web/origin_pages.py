@@ -181,6 +181,34 @@ CUPRO_EXAMPLES = (KOREA_CUPRO_EXAMPLE, KOREA_CUPRO_AMENDED_EXAMPLE)
 FTA_EXAMPLES = (KOREA_EXAMPLE, GUATEMALA_EXAMPLE) + KOREA_SHIRT_EXAMPLES + (
     KOREA_SHIRT_SHORT_SUPPLY_EXAMPLE, KOREA_SHIRT_UNTICKED_EXAMPLE) + KOREA_SET_EXAMPLES + TRACED_SET_EXAMPLES + \
     YARN_EXAMPLES + CUPRO_EXAMPLES
+# Invented cotton trousers of 6203.42.40 cut and sewn in Guatemala from denim woven in Honduras, worked by hand in
+# docs/HOW_IT_WORKS.md. CAFTA-DR Annex 4.1's rule of 6203.41 through 6203.49 excepts woven cotton fabric of 52.08 through
+# 52.12 (yarn forward), so denim of 5209.42 that does not originate fails it, and at 0.55 kg of the 0.6 kg shell, the
+# component that determines the classification, 91.67%, it is far over the 10% of Article 3.25.7: the trousers fail.
+# Marked as originating in Honduras with accumulation ticked, the denim counts as originating (Article 4.5.1); the
+# buttons (96.06) and the zipper (96.07) come from another chapter and are not excepted, so the trousers meet the rule.
+HONDURAN_DENIM_EXAMPLE = {"agreement": "CAFTA-DR", "hts": "6203.42.40", "value": "14", "originating": "1.5",
+                          "weight": "0.6", "assembled": "1",
+                          "materials": "5209.42.00, 6.00, cotton denim woven in Honduras, 0.55 kg, Honduras\n"
+                                       "9606.22.00, 0.30, metal buttons from China\n9607.11.00, 0.40, zipper from China"}
+HONDURAN_DENIM_CUMULATED_EXAMPLE = dict(HONDURAN_DENIM_EXAMPLE, accumulate="1")
+# The same denim woven in Mexico: Appendix 4.1-B counts it for a good of chapter 62, from dates its footnote 1 sets.
+MEXICAN_DENIM_EXAMPLE = dict(HONDURAN_DENIM_CUMULATED_EXAMPLE, materials=HONDURAN_DENIM_EXAMPLE["materials"].replace(
+    "woven in Honduras, 0.55 kg, Honduras", "woven in Mexico, 0.55 kg, Mexico"))
+# An invented cable with connectors of 8544.42.90 assembled in Korea, worked by hand in docs/HOW_IT_WORKS.md. KORUS
+# Annex 6-A's way 1 asks a change from another heading, and the insulated wire of 8544.49 bought in China does not make
+# it ($30 of $100, over the $10 Article 6.6.1 forgives); way 2 asks a change from another subheading, which every
+# material makes, and 35% by build-up or 45% by build-down. With the connectors made by another Korean producer listed
+# as non-originating: VNM 30 + 25 + 5 = 60, build-down (100 - 60) / 100 = 40.00%, build-up 5 / 100 = 5.00%, both short.
+# Marked as originating in Korea with accumulation ticked (Article 6.5.1): VNM 35, build-down 65.00%, so the cable meets
+# way 2 (build-up 30.00% is still short of 35%).
+KOREAN_CABLE_EXAMPLE = {"agreement": "KORUS", "hts": "8544.42.90", "value": "100", "originating": "5",
+                        "materials": "8544.49.30, 30, insulated copper wire from China\n"
+                                     "8536.69.40, 25, connectors made by another producer in Korea, Korea\n"
+                                     "3926.90.99, 5, plastic cable ties from China"}
+KOREAN_CABLE_CUMULATED_EXAMPLE = dict(KOREAN_CABLE_EXAMPLE, accumulate="1")
+CUMULATION_EXAMPLES = (HONDURAN_DENIM_EXAMPLE, HONDURAN_DENIM_CUMULATED_EXAMPLE, MEXICAN_DENIM_EXAMPLE,
+                       KOREAN_CABLE_EXAMPLE, KOREAN_CABLE_CUMULATED_EXAMPLE)
 MAX_WEIGHT = 1e6                # kg
 VERDICTS = {"meets": "meets", "fails": "does not meet", "unchecked": "meets, if the conditions below hold,",
             "unread": "cannot be decided here for", "depends": "may or may not meet, depending on which goods of the code it is,"}
@@ -195,9 +223,11 @@ def read(args):
     a message for the page.
 
     When materials are listed with their codes, the non-originating materials (VNM) default to their sum; a
-    larger VNM leaves the difference without a code, a smaller one is refused. With accumulation (USMCA Article
-    4.11, the box `accumulate`), a material marked CA, MX or US counts as originating: its value leaves VNM and
-    joins VOM, and it is not tested for the change of classification. Under USMCA a material whose supplier's figures
+    larger VNM leaves the difference without a code, a smaller one is refused. With accumulation (the box
+    `accumulate`: USMCA Article 4.11.2, KORUS Article 6.5.1, CAFTA-DR Article 4.5.1 and, for a good of chapter 62,
+    Appendix 4.1-B), a material marked as originating in a Party counts as originating: its value leaves VNM and
+    joins VOM, and it is not tested for the change of classification. A material marked with a country that is not a
+    Party is refused, ticked or not (tariff_shift.check_parties). Under USMCA a material whose supplier's figures
     are given and who produced it in Canada, Mexico or the United States counts only the supplier's own non-originating
     materials in VNM (Article 4.11.3, customs/supplier_costs.py); it stays non-originating and is still tested."""
     code = args.get("agreement", "")
@@ -216,7 +246,9 @@ def read(args):
         raise ValueError("The materials listed add up to %s, more than the non-originating materials (VNM) "
                          "of %s." % (tariff_shift.figure(listed), tariff_shift.figure(vnm)))
     unlisted = max(vnm - listed, 0.0)
-    accumulated = [m for m in materials if m.party] if code == "USMCA" and accumulating(args) else []
+    good = tariff_shift.digits(args.get("hts", "") or "")
+    tariff_shift.check_parties(code, good if good.isdigit() else "", materials)
+    accumulated = [m for m in materials if m.party] if accumulating(args) else []
     moved = sum(m.value for m in accumulated)
     worked = supplier_costs.moved(supplier_costs.works(code, [m for m in materials if m not in accumulated]))
     costs = Costs(amounts["value"], round(vnm - moved - worked, 6), (amounts["originating"] or 0.0) + moved,
@@ -353,13 +385,24 @@ def assess(args, store=None):
         return {"problem": str(exc)}
     tests, skipped = qualify(costs, thresholds)
     tests_before = qualify(before, thresholds)[0] if before is not None else []
+    # VNM and VOM as they would be with the accumulation box unticked, for the brief's slide on cumulation.
+    moved = round(sum(m.value for m in accumulated), 6)
+    uncounted = replace(costs, non_originating=round(costs.non_originating + moved, 6),
+                        originating=round(costs.originating - moved, 6)) if accumulated else None
     articles = getattr(store, "usmca_articles", "") if store is not None else ""
+    good = shift.good if shift is not None else tariff_shift.digits(args.get("hts", "") or "")
+    cumulated = [(m, tariff_shift.cumulation_for(code, good, m.party)) for m in accumulated]
+    cumulated = [{"material": m, "cumulation": c, "country": tariff_shift.COUNTRIES[m.party],
+                  "quote": tariff_shift.cumulation_quote(store.book, c, articles) if store is not None else ""}
+                 for m, c in cumulated]
     return {"problem": None, "code": code, "agreement": AGREEMENTS[code], "costs": costs, "tests": tests,
             "supplier_work": worked, "costs_before_4_11_3": before, "tests_before_4_11_3": tests_before,
             "work_note": work_note,
             "article_4_11_3": usmca.article_paragraph(articles, "4.11", 3) if worked and articles else "",
             "skipped": skipped, "passing": [t.score.method for t in tests if t.passes], "shift": shift,
             "shift_note": shift_note, "materials": materials, "unlisted": unlisted, "accumulated": accumulated,
+            "cumulated": cumulated, "cumulation": tariff_shift.CUMULATION[code], "costs_without_cumulation": uncounted,
+            "tests_without_cumulation": qualify(uncounted, thresholds)[0] if uncounted is not None else [],
             "accumulate": accumulating(args), "marked": [m for m in materials if m.party], "vehicle": vehicle,
             "bought_in": bought, "supplier_note": supplier_note,
             "vehicle_note": vehicle_note, "set": set_result, "set_note": set_note, "ticked": ticked(args),
@@ -408,9 +451,9 @@ def origin_pages(store=None):
         given = request.args.to_dict()
         given.pop("accumulate", None)
         compare = [dict(e) for e in (SHIFT_EXAMPLE, ITEM_EXAMPLE, RENUMBERED_EXAMPLE, TEXTILE_EXAMPLE) + AUTO_EXAMPLES
-                   + FTA_EXAMPLES + SUPPLIER_EXAMPLES]
+                   + FTA_EXAMPLES + SUPPLIER_EXAMPLES + CUMULATION_EXAMPLES]
         for e in compare:
-            for box in ("assembled", "short_supply"):
+            for box in ("assembled", "short_supply", "accumulate"):
                 e.pop(box, None)
         for box in ("assembled", "short_supply"):
             given.pop(box, None)
@@ -430,7 +473,7 @@ def origin_pages(store=None):
                                vehicles=automotive.VEHICLES, vehicle_rows=automotive.rows,
                                core_parts=store.book.core_parts() if store else [],
                                appendix_source=store.appendix_citation() if store else None,
-                               parties=tariff_shift.PARTIES,
+                               parties=tariff_shift.COUNTRIES, cumulation_examples=CUMULATION_EXAMPLES,
                                verdicts=VERDICTS, dotted=tariff_shift.dotted,
                                rules_source=store.origin_rules_citation() if store else None,
                                sources={code: store.origin_rules_citation(code) for code in AGREEMENTS} if store else {},

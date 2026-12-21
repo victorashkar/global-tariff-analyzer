@@ -56,10 +56,16 @@ warehouse/seeds/section_c_concordance.csv follows each through the USITC change 
 (split, merged or renumbered), and a good or material on one of those lines is on the item, as if Section C printed
 it: an item's lines are those it prints and those they became.
 
-Accumulation (Article 4.11.2). A material marked as originating in one of the three countries (CA, MX or
-US) counts as originating when accumulation is applied: it takes no shift test and leaves the value of
-non-originating materials. The page moves its value from VNM to VOM before scoring; `assess` is told which
-materials those were, so the result can list them.
+Accumulation and cumulation (CUMULATION below). A material marked as originating in a Party counts as originating
+when accumulation is applied: it takes no shift test and leaves the value of non-originating materials. The page moves
+its value from VNM to VOM before scoring; `assess` is told which materials those were, so the result can list them,
+each with the article that counts it. The Parties are each agreement's own: USMCA Article 4.11.2 (Canada, Mexico, the
+United States), KORUS Article 6.5.1 (Korea, the United States) and CAFTA-DR Article 4.5.1 (the United States, Costa
+Rica, the Dominican Republic, El Salvador, Guatemala, Honduras, Nicaragua). CAFTA-DR also counts materials produced in
+Canada or Mexico, but only for a good of chapter 62 (Appendix 4.1-B, paragraph 1, which Chapter Rule 5 of chapter 62
+points to), and only from the dates its footnote 1 sets, which no stored record says have come: a good that meets its
+rule with such a material is left "met, if the condition holds". A material marked with any other country is refused
+(`check_parties`), with the Parties named.
 """
 import re
 from dataclasses import dataclass, field, replace
@@ -70,9 +76,43 @@ from . import korus_textiles, rule_amendments
 from .regional_value import qualify
 
 DE_MINIMIS = 10.0               # percent, Article 4.12.1 and 4.12.3
-PARTIES = {"CA": "Canada", "MX": "Mexico", "US": "the United States"}
+# The countries a material may be marked as originating in, by the code the page and the workbook use.
+COUNTRIES = {"CA": "Canada", "MX": "Mexico", "US": "the United States", "KR": "Korea", "CR": "Costa Rica",
+             "DO": "the Dominican Republic", "SV": "El Salvador", "GT": "Guatemala", "HN": "Honduras",
+             "NI": "Nicaragua"}
 PARTY_WORDS = {"ca": "CA", "canada": "CA", "mx": "MX", "mexico": "MX", "us": "US", "usa": "US",
-               "united states": "US"}
+               "united states": "US", "kr": "KR", "korea": "KR", "south korea": "KR", "republic of korea": "KR",
+               "cr": "CR", "costa rica": "CR", "do": "DO", "dominican republic": "DO", "sv": "SV",
+               "el salvador": "SV", "gt": "GT", "guatemala": "GT", "hn": "HN", "honduras": "HN", "ni": "NI",
+               "nicaragua": "NI"}
+
+
+@dataclass(frozen=True)
+class Cumulation:
+    """An article that counts a material originating in one of its countries as originating in the good's Party."""
+    agreement: str
+    article: str                # quoted on the row of each material it counts
+    passage: str                # the stored passage it is quoted from
+    parties: tuple              # country codes, as in COUNTRIES
+    paragraph: int = 1          # the paragraph quoted
+    chapters: tuple = ()        # the chapters of the good it reaches; () for every good
+
+    def names(self):
+        """'Korea and the United States'; 'the United States, Costa Rica, ... and Nicaragua'."""
+        names = [COUNTRIES[p] for p in self.parties]
+        return names[0] if len(names) == 1 else "%s and %s" % (", ".join(names[:-1]), names[-1])
+
+
+CUMULATION = {
+    "USMCA": Cumulation("USMCA", "Article 4.11.2", "Article 4.11", ("CA", "MX", "US"), 2),
+    "KORUS": Cumulation("KORUS", "Article 6.5.1", "Article 6.5", ("KR", "US")),
+    "CAFTA-DR": Cumulation("CAFTA-DR", "Article 4.5.1", "Article 4.5", ("US", "CR", "DO", "SV", "GT", "HN", "NI")),
+}
+# CAFTA-DR Appendix 4.1-B: materials produced in Canada or Mexico, for a good of chapter 62 only.
+APPENDIX_4_1_B = Cumulation("CAFTA-DR", "Appendix 4.1-B, paragraph 1", "Appendix 4.1-B", ("CA", "MX"), 1, ("62",))
+PARTIES = {p: COUNTRIES[p] for p in CUMULATION["USMCA"].parties}
+# "originating in China": a mark of any country, so that one that is not a Party can be refused by name.
+ORIGINATING_IN = re.compile(r"^originating in\s+(.+)$", re.IGNORECASE)
 TEXTILE_CHAPTERS = ("50", "63")
 TEXTILE_HEADINGS = ("9619",)    # sanitary towels, tampons, napkins and the like: Article 6.1.2 names it
 WEIGHT_DE_MINIMIS = 10.0        # percent of the weight of the good or component, Articles 6.1.2 and 6.1.3
@@ -132,7 +172,7 @@ class Material:
     code: str                   # digits, 6 to 10
     value: float
     name: str = ""
-    party: str = ""             # CA, MX or US: originating in that Party (Article 4.11); '' if not
+    party: str = ""             # the code of the Party it originates in (COUNTRIES), or the country as typed; '' if not
     weight: float = None        # kg, for de minimis by weight (textile goods); None when not given
     marked_elastomeric: bool = False
     short_supply: bool = False  # marked by the user as on KORUS Appendix 4-B-1 (korus_textiles.short_supply)
@@ -203,7 +243,7 @@ class Assessment:
     unlisted: float
     item: object = None         # tariff_book.PartyItem whose rule applies, when the good's US line is one of its
     items: list = field(default_factory=list)          # [PartyItem] of the good's subheading
-    accumulated: list = field(default_factory=list)    # [Material] counted as originating under Article 4.11
+    accumulated: list = field(default_factory=list)    # [Material] counted as originating by accumulation (CUMULATION)
     partial: bool = False       # the good's line is marked "ex." under its item, or holds goods that were never the
                                 # item's since a renumbering: only part of it is the item
     applying: list = field(default_factory=list)       # [PartyItem] whose rule applies (two where a merge joined them)
@@ -227,6 +267,10 @@ class Assessment:
     @property
     def textile(self):
         return is_textile(self.good, self.agreement)
+
+    def counted_by(self, material):
+        """The Cumulation that counted an accumulated material as originating."""
+        return cumulation_for(self.agreement, self.good, material.party)
 
     @property
     def textile_paragraph(self):
@@ -299,6 +343,59 @@ def read_code(text, what):
     return code
 
 
+def cumulation_for(agreement, good, party):
+    """The Cumulation that counts a material originating in `party` for a good of code `good` under the agreement, or
+    None when nothing does: the agreement's own Parties, and under CAFTA-DR Canada and Mexico for a good of chapter 62
+    (Appendix 4.1-B)."""
+    own = CUMULATION[agreement]
+    if party in own.parties:
+        return own
+    if agreement == "CAFTA-DR" and party in APPENDIX_4_1_B.parties and (good or "")[:2] in APPENDIX_4_1_B.chapters:
+        return APPENDIX_4_1_B
+    return None
+
+
+def check_parties(agreement, good, materials):
+    """Raise ShiftError, naming the material and the agreement's Parties, for the first material marked as originating
+    in a country no article of the agreement counts for this good."""
+    for number, m in enumerate(materials, 1):
+        if not m.party or cumulation_for(agreement, good, m.party) is not None:
+            continue
+        own = CUMULATION[agreement]
+        where = COUNTRIES.get(m.party, m.party)
+        words = ("%s is marked as originating in %s, which is not a Party to %s; the Parties are %s (%s). List it without "
+                 "the mark, as a non-originating material." % (m.label, where, agreement, own.names(),
+                                                                own.article))
+        if agreement == "CAFTA-DR" and m.party in APPENDIX_4_1_B.parties:
+            words += (" Appendix 4.1-B counts materials produced in Canada or Mexico only for a good of chapter 62%s."
+                      % (", and %s is of chapter %d" % (dotted(good), int(good[:2])) if good else
+                         "; give the good's code"))
+        raise ShiftError(words)
+
+
+def cumulation_quote(book, cumulation, articles=""):
+    """The words of the article that counts the material, quoted from the stored text: USMCA Article 4.11.2 from
+    `articles` (the stored Articles 4.11 and 4.12), the others from book.fta_texts; '' when not stored."""
+    if cumulation.agreement == "USMCA":
+        return usmca.article_paragraph(articles, "4.11", cumulation.paragraph) if articles else ""
+    text = re.sub(r"\s+", " ", (getattr(book, "fta_texts", {}) or {}).get((cumulation.agreement, cumulation.passage), ""))
+    found = re.search(r"\b%d\. (.*?)(?= \d \(a\)| \d\. |$)" % cumulation.paragraph, text)
+    return found.group(1).strip() if found else ""
+
+
+def appendix_4_1_b_dates(book, parties):
+    """{country name: the words of Appendix 4.1-B's footnote 1 that set when paragraph 1 enters into force for materials
+    produced there}, quoted from the stored passage, for the countries given (CA, MX)."""
+    text = re.sub(r"\s+", " ", (getattr(book, "fta_texts", {}) or {}).get(("CAFTA-DR", APPENDIX_4_1_B.passage), ""))
+    out = {}
+    for party in parties:
+        name = COUNTRIES[party]
+        found = re.search(r"This Rule shall enter into force for materials described in paragraph 1 produced in %s on "
+                          r"the date on which:" % name, text)
+        out[name] = found.group(0) if found else ""
+    return out
+
+
 def is_textile(good, agreement="USMCA"):
     """A textile or apparel good: chapters 50 to 63, and under USMCA heading 96.19 (Article 4.12.4)."""
     return TEXTILE_CHAPTERS[0] <= good[:2] <= TEXTILE_CHAPTERS[1] or good[:4] in TERMS[agreement].textile_headings
@@ -312,7 +409,8 @@ def textile_paragraph(good):
 
 def read_materials(text):
     """[Material] from lines "code, value", "code, value, name" or "code, value, name, party", where a last field
-    CA, MX or US (or Canada, Mexico, United States) marks a material originating in that Party. For a textile good,
+    naming a Party (CA, MX, US, KR, CR, DO, SV, GT, HN, NI or the country's name, see PARTY_WORDS), or "originating in"
+    and any country, marks a material originating there (check_parties refuses a country that is not a Party). For a textile good,
     a field "0.016 kg" (or "16 g") gives the material's weight, a field "elastomeric" marks it as elastomeric
     content and a field "short supply" marks it as a fiber, yarn or fabric the user says is on KORUS Appendix 4-B-1;
     a field "originating" marks a bought-in material the user says is originating (yarn_suppliers.apply); a field
@@ -349,6 +447,9 @@ def read_materials(text):
                                      "more than the material ($%s)." % (number, figure(supplier_vnm), figure(value)))
             elif last.lower() in PARTY_WORDS and not party:
                 party = PARTY_WORDS[last.lower()]
+            elif ORIGINATING_IN.match(last) and not party:
+                where = ORIGINATING_IN.match(last).group(1).strip()
+                party = PARTY_WORDS.get(where.lower(), where)
             elif last.lower() == "elastomeric":
                 elastomeric = True
             elif last.lower() == "short supply":
@@ -746,9 +847,11 @@ def no_items():
 def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weight=None, agreement="USMCA",
            assembled=False, ticked=False, entered=None):
     """Assessment of a good under the rule of its code of one agreement (USMCA, KORUS or CAFTA-DR; only USMCA has
-    Party-specific tariff items with national lines, renumbering and accumulation, below). materials: [Material], non-originating;
+    Party-specific tariff items with national lines and renumbering, below). materials: [Material], non-originating;
     unlisted: dollars of non-originating materials given no code; accumulated: [Material] the caller counted
-    as originating under Article 4.11 (left out of materials and of the costs' VNM already); weight: kg of the good, or
+    as originating by accumulation or cumulation (left out of materials and of the costs' VNM already; check_parties
+    has refused any of a country that is not a Party); a CAFTA-DR way met with one counted under Appendix 4.1-B is left
+    to the reader's check of its footnote 1; weight: kg of the good, or
     of the component that determines its classification, for de minimis by weight of a textile good (Article 6.1);
     ticked: the user confirms that the materials marked short supply match an entry of KORUS Appendix 4-B-1 by
     description and HS code; entered: the date of entry (None: today), for Annex 4-B's end (korus_textiles) and for
@@ -773,8 +876,10 @@ def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weig
         results = [RuleResult(rule, [assess_alternative(book, rule, a, good, materials, unlisted, costs, no_items(), None,
                                                         weight, agreement, assembled, by_material)
                                      for a in rule.alternatives], chosen.get(id(rule), [])) for rule in rules]
+        _appendix_4_1_b_caveat(book, results, [m for m in accumulated if cumulation_for(agreement, good, m.party)
+                                               is APPENDIX_4_1_B])
         return Assessment(good, results, [], materials, unlisted, weight=weight, agreement=agreement,
-                          assembled=assembled, short_supply=found)
+                          assembled=assembled, short_supply=found, accumulated=list(accumulated))
     item_rows = book.origin_item_rules(good)
     applying = [(rule, partial) for rule, applies, partial in item_rows if applies]
     item, partial, items = None, False, []
@@ -795,6 +900,25 @@ def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weig
                       accumulated=list(accumulated), partial=partial, applying=items, paths=book.renumbered_to(good),
                       displaced=book.origin_rules(good) if applying else [], named=named_items(rules, lines),
                       weight=weight, assembled=assembled, short_supply=found)
+
+
+def _appendix_4_1_b_caveat(book, results, counted):
+    """A way met with a material of Canada or Mexico counted under CAFTA-DR Appendix 4.1-B is met only if the Appendix
+    is in force for that country's materials (its footnote 1), which no stored record shows: the way becomes "met, if
+    the condition holds", the footnote quoted."""
+    if not counted:
+        return
+    dates = appendix_4_1_b_dates(book, sorted({m.party for m in counted}, key=APPENDIX_4_1_B.parties.index))
+    words = ("Counted under Appendix 4.1-B (Cumulation in Chapter 62): %s. That holds only from the date its footnote 1 "
+             "sets for materials of %s: %s The program holds no record that those dates have come, nor of the limits in "
+             "square meter equivalents of its paragraphs 2 and 3, so check both before claiming." % (
+                 "; ".join("%s, originating in %s" % (m.label, COUNTRIES[m.party]) for m in counted),
+                 " and ".join(dates), " ".join("“%s”" % w for w in dates.values() if w)))
+    for rule_result in results:
+        for r in rule_result.results:
+            if r.status in ("meets", "unchecked"):
+                r.caveats.append(words)
+                r.status = "unchecked"
 
 
 def figure(amount):

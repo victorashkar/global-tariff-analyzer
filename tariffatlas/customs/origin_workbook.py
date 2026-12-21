@@ -78,8 +78,16 @@ material line by line:
 then the shares added (DM_Way1_Share), the test (DM_Way1_Saves: the share no more than Weight_de_minimis_percent, no
 elastomeric weight that fails, every failing material weighed) and a check that it agrees with the way sheet's own
 weight test, under the article's words quoted from the stored text. There are no Items or Concordance sheets: neither agreement's national lines for
-its Party-specific tariff items are stored, so an item is matched on its subheading. Accumulation is USMCA's (Article
-4.11) and is 0 here. The Sources sheet quotes the rule, the de minimis article and the exclusions found from
+its Party-specific tariff items are stored, so an item is matched on its subheading. The Accumulation switch is live
+as under USMCA: column D of each material names the Party it originates in, typed from the list Cumulation_parties
+(column N: KR and US under KORUS Article 6.5.1; US, CR, DO, SV, GT, HN and NI under CAFTA-DR Article 4.5.1), which a
+list validation holds it to; under CAFTA-DR CA and MX follow as Appendix_4_1_B_countries, counted for a good of
+chapter 62 only (Appendix 4.1-B):
+    originating = IF(AND(Accumulation=1, party<>"", OR(COUNTIF(Cumulation_parties, party)>0,
+                                                       AND(LEFT(Good_code,2)="62",
+                                                           COUNTIF(Appendix_4_1_B_countries, party)>0))), 1, 0)
+and column M says which article counted it. The Sources sheet quotes the rule, the de minimis article, the
+accumulation article (and for chapter 62 Appendix 4.1-B with its footnote's dates) and the exclusions found from
 data/fta_origin/texts.jsonl.
 
 A KORUS or CAFTA-DR good whose bought-in yarns were traced to their supplier's fibers (customs/yarn_suppliers.py)
@@ -98,6 +106,7 @@ import re
 from openpyxl import Workbook
 from openpyxl.styles import Alignment
 from openpyxl.workbook.defined_name import DefinedName
+from openpyxl.worksheet.datavalidation import DataValidation
 
 from ..sources import usmca
 from . import automotive, korus_textiles, tariff_shift
@@ -697,6 +706,59 @@ DE_MINIMIS_NOTES = {
 }
 
 
+CUMULATION_COLUMN = 14             # column N of the Origin check: the codes of the Parties, a named range
+
+
+def _cumulation_parties(book, check, agreement):
+    """Write the agreement's Parties (their codes, column N) beside the Origin check's inputs as the named range
+    Cumulation_parties and, under CAFTA-DR, Canada and Mexico below them as Appendix_4_1_B_countries; returns the list
+    validation every material's column D is added to, so that only those codes (or blank) can be typed there."""
+    own = tariff_shift.CUMULATION[agreement]
+    column = "N"
+    check.column_dimensions[column].width = 12
+    check.column_dimensions["O"].width = 50
+    check.cell(3, CUMULATION_COLUMN, "Parties").font = BOLD
+    _text(check.cell(3, CUMULATION_COLUMN + 1), "the Party, and the article that counts a material originating "
+                                               "there").font = BOLD
+    rows = [(p, tariff_shift.COUNTRIES[p], own) for p in own.parties]
+    if agreement == "CAFTA-DR":
+        rows += [(p, tariff_shift.COUNTRIES[p], tariff_shift.APPENDIX_4_1_B) for p in tariff_shift.APPENDIX_4_1_B.parties]
+    for offset, (code, name, cumulation) in enumerate(rows):
+        _input(check.cell(4 + offset, CUMULATION_COLUMN), code)
+        _text(check.cell(4 + offset, CUMULATION_COLUMN + 1), "%s (%s%s)" % (
+            name, cumulation.article, ", a good of chapter 62 only" if cumulation.chapters else "")).font = PLAIN
+    last_own = 3 + len(own.parties)
+    book.defined_names["Cumulation_parties"] = DefinedName(
+        "Cumulation_parties", attr_text="'%s'!$N$4:$N$%d" % (check.title, last_own))
+    if agreement == "CAFTA-DR":
+        book.defined_names["Appendix_4_1_B_countries"] = DefinedName(
+            "Appendix_4_1_B_countries", attr_text="'%s'!$N$%d:$N$%d" % (check.title, last_own + 1, 3 + len(rows)))
+    rule = DataValidation(type="list", formula1="$N$4:$N$%d" % (3 + len(rows)), allow_blank=True,
+                          showErrorMessage=True, errorTitle="Not a Party",
+                          error="Type the code of a Party to %s from column N, or leave it blank." % agreement)
+    check.add_data_validation(rule)
+    return rule
+
+
+def _cumulation_test(agreement, r):
+    """The formula condition: accumulation is on and column D of row r names a Party that counts for this good."""
+    test = "COUNTIF(Cumulation_parties,D%d)>0" % r
+    if agreement == "CAFTA-DR":
+        test = 'OR(%s,AND(LEFT(Good_code,2)="62",COUNTIF(Appendix_4_1_B_countries,D%d)>0))' % (test, r)
+    return 'AND(Accumulation=1,D%d<>"",%s)' % (r, test)
+
+
+def _counted_by(agreement, r):
+    """The article that counts the material on row r, by formula: '' when accumulation is off or column D is blank."""
+    own = tariff_shift.CUMULATION[agreement].article
+    other = _quoted("not counted: not a Party for this good")
+    if agreement == "CAFTA-DR":
+        other = 'IF(AND(LEFT(Good_code,2)="62",COUNTIF(Appendix_4_1_B_countries,D{0})>0),{1},{2})'.format(
+            r, _quoted(tariff_shift.APPENDIX_4_1_B.article), other)
+    return '=IF(OR(Accumulation=0,D{0}=""),"",IF(COUNTIF(Cumulation_parties,D{0})>0,{1},{2}))'.format(
+        r, _quoted(own), other)
+
+
 def _fta_workbook(store, result):
     """The origin check of a KORUS or CAFTA-DR good (see the module docstring): the Origin check, a sheet per way and
     the Sources sheet."""
@@ -708,9 +770,11 @@ def _fta_workbook(store, result):
     bought = result.get("bought_in")
     # The bought-in materials counted as originating (yarn_suppliers) are rows too, so that the Suppliers sheet can
     # turn them back into non-originating materials by formula; the VOM typed on the page is entered without them.
-    materials = list(result["materials"]) + (list(bought.originating) if bought else [])
+    # The materials accumulated on the page are rows too, so that the Accumulation switch can count them or not.
+    accumulated = list(result.get("accumulated") or [])
+    materials = list(result["materials"]) + accumulated + (list(bought.originating) if bought else [])
     costs = result["costs"]
-    moved = bought.moved if bought else 0.0
+    moved = (bought.moved if bought else 0.0) + sum(m.value for m in accumulated)
     lines = tariff_shift.no_items()
     check.column_dimensions["A"].width = 44
     check.column_dimensions["B"].width = 18
@@ -732,13 +796,16 @@ def _fta_workbook(store, result):
         ("Excluded_costs", "Of which excluded from net cost", costs.excluded_costs, MONEY,
          "sales promotion, royalties, shipping and packing, non-allowable interest"),
         ("Originating_other", "Originating materials (VOM), US dollars", round(costs.originating - moved, 6), MONEY,
-         "for the build-up method" + ("; without the bought-in materials listed below" if moved else "")),
+         "for the build-up method" + ("; without the accumulated and bought-in materials listed below" if moved
+                                      else "")),
         ("Unlisted_non_originating", "Non-originating materials without a code", result["unlisted"], MONEY,
          "they cannot be shown to make a change, so they always fail the shift"),
         ("De_minimis_percent", "De minimis (%s)" % terms.article, tariff_shift.DE_MINIMIS / 100, PERCENT,
          "of the adjusted value"),
-        ("Accumulation", "Accumulation (USMCA only: 0)", 0, None,
-         "USMCA Article 4.11; under %s list only the non-originating materials" % agreement),
+        ("Accumulation", "Accumulation (1 or 0)", 1 if result.get("accumulate") else 0, None,
+         "1: a material whose column D names a Party counts as originating (%s %s%s)"
+         % (agreement, tariff_shift.CUMULATION[agreement].article,
+            "; Canada or Mexico for a good of chapter 62 only, Appendix 4.1-B" if agreement == "CAFTA-DR" else "")),
         (exceptions, "%s names goods of this code (1 or 0)" % terms.exceptions,
          1 if store.book.de_minimis_goods(shift.good, agreement) else 0, None,
          "filled in by the app; then de minimis cannot save materials without a code"),
@@ -772,10 +839,11 @@ def _fta_workbook(store, result):
         _text(check.cell(4 + offset, 7), note).font = PLAIN
         _name(book, name, check, cell.coordinate)
 
-    header = ("Material", "Code (digits)", "Value, US dollars", "Originates in (USMCA only)", "Counted as originating",
-              "Non-originating value", "Originating value", "%s excludes (1 or 0)" % terms.exceptions,
-              "%s's words" % terms.exceptions, "Weight, kg (textile goods)", "Elastomeric (1 or 0)",
-              "Marked short supply (1 or 0)")
+    parties = _cumulation_parties(book, check, agreement)
+    header = ("Material", "Code (digits)", "Value, US dollars", "Originates in (a Party's code, column N)",
+              "Counted as originating", "Non-originating value", "Originating value",
+              "%s excludes (1 or 0)" % terms.exceptions, "%s's words" % terms.exceptions, "Weight, kg (textile goods)",
+              "Elastomeric (1 or 0)", "Marked short supply (1 or 0)", "Counted by")
     short_supply = agreement == "KORUS" and shift.textile
     row = FIRST_MATERIAL_ROW - 1
     for col, text in enumerate(header, 1):
@@ -787,8 +855,9 @@ def _fta_workbook(store, result):
         _input(check.cell(r, 1), m.name or tariff_shift.dotted(m.code))
         _input(check.cell(r, 2), m.code)
         _input(check.cell(r, 3), m.value, MONEY)
-        _input(check.cell(r, 4), "")
-        counted = ['AND(Accumulation=1,D%d<>"")' % r]
+        _input(check.cell(r, 4), m.party)
+        parties.add("D%d" % r)
+        counted = [_cumulation_test(agreement, r)]
         if short_supply:            # also counted as originating when the Short supply sheet's row counts it
             counted.append("'%s'!I%d=1" % (SHORT_SUPPLY, SHORT_SUPPLY_FIRST_ROW + index))
         found = bought.of(m) if bought else None
@@ -798,6 +867,7 @@ def _fta_workbook(store, result):
         _formula(check.cell(r, 6), "=C%d*(1-E%d)" % (r, r), MONEY)
         _formula(check.cell(r, 7), "=C%d*E%d" % (r, r), MONEY)
         _input(check.cell(r, 12), 1 if m.short_supply else 0)
+        _formula(check.cell(r, 13), _counted_by(agreement, r))
         excluded = store.book.de_minimis_exceptions(m.code, shift.good, agreement)
         _input(check.cell(r, 8), 1 if excluded else 0)
         _text(check.cell(r, 9), " ".join("%s %s: %s" % (terms.exceptions, letter, quote) for letter, quote in excluded)
@@ -1415,6 +1485,19 @@ def _fta_sources_sheet(sheet, store, shift, materials, agreement, result=None):
     for m in materials:
         for letter, quote in store.book.de_minimis_exceptions(m.code, shift.good, agreement):
             rows.append(("%s %s, for %s" % (exceptions, letter, m.label), quote))
+    # The articles the Accumulation switch applies (column D of the Origin check names the Party).
+    cumulations = [tariff_shift.CUMULATION[agreement]] + (
+        [tariff_shift.APPENDIX_4_1_B] if agreement == "CAFTA-DR" and shift.good[:2] == "62" else [])
+    for cumulation in cumulations:
+        quote = tariff_shift.cumulation_quote(store.book, cumulation)
+        if quote:
+            rows.append(("%s (%s)" % (cumulation.article, "Cumulation in Chapter 62" if cumulation.chapters
+                                      else "Accumulation"), quote))
+        if cumulation.chapters:
+            for name, words in tariff_shift.appendix_4_1_b_dates(store.book, cumulation.parties).items():
+                if words:
+                    rows.append(("  footnote 1, %s" % name, words + " (the conditions that follow are in the "
+                                 "stored passage; the program holds no record that they are met)"))
     bought = (result or {}).get("bought_in")
     for f in (bought.found if bought else []):
         if f.rule is not None:
@@ -1426,7 +1509,8 @@ def _fta_sources_sheet(sheet, store, shift, materials, agreement, result=None):
                                                      citation.get("retrieved", ""))))
     for passage in (article, exceptions) + ((weight_passage,) if shift.textile else ()) + (
             ("Annex 4-A, Section XI", "Annex 4-B", "Appendix 4-B-1", "ITA, Korea Commercial Availability")
-            if korus_textile else ()) + (("Article 4.2.8",) if "article_4_2_8" in wanted else ()):
+            if korus_textile else ()) + (("Article 4.2.8",) if "article_4_2_8" in wanted else ()) + tuple(
+            c.passage for c in cumulations):
         record = texts.get((agreement, passage))
         if record:
             rows.append(("  %s from" % passage, record["url"]))

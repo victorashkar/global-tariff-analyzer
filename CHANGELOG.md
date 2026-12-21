@@ -6,6 +6,18 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ### Added
 
+- Accumulation and cumulation under KORUS and CAFTA-DR on the origin page: end a material's line with the Party it
+  originates in (Korea or the United States under KORUS; the United States, Costa Rica, the Dominican Republic, El
+  Salvador, Guatemala, Honduras or Nicaragua under CAFTA-DR) and tick the box, and it counts as originating, with
+  KORUS Article 6.5.1 or CAFTA-DR Article 4.5.1 quoted on its row. Under CAFTA-DR a Canadian or Mexican material
+  counts only in a good of chapter 62 (Appendix 4.1-B), and the result says the Appendix's footnote dates must be
+  checked; a material marked with any other country is refused with a message naming the Parties. The origin
+  workbook's Accumulation switch, fixed at 0 for both agreements until now, is live, with a Party column held to the
+  agreement's Parties by a list validation; the origin brief gets a slide of the materials counted by cumulation;
+  the SharePoint library gets a *Cumulation* column. New worked examples: cotton trousers sewn in Guatemala that fail
+  with their Honduran denim uncounted and meet with it counted, and a Korean cable whose build-down content goes from
+  40.00% to 65.00%. ([#206])
+
 - The origin page applies USMCA Article 4.11.3: a non-originating material bought from a supplier can end its line
   with the supplier's figures, such as `supplier Mexico 1500` (where the supplier made it, and what its own
   non-originating materials were worth). For a supplier in Canada, Mexico or the United States the work done there

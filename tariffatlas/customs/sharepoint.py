@@ -16,6 +16,8 @@ traced through its own rule, some were typed or all were typed, and 'Set goods' 
 was found, so a team can filter the sets whose origin rests on a typed origin. The 'Supplier costs used' column is Yes
 when the check took a supplier's own figures to count production in the region toward value content (USMCA Article
 4.11.3, customs/supplier_costs.py), so a team can filter the checks that rest on a supplier's statement; No otherwise.
+The 'Cumulation' column (a Note) lists each material the check counted as originating by accumulation or cumulation,
+with the Party and the article (USMCA Article 4.11.2, KORUS Article 6.5.1, CAFTA-DR Article 4.5.1 or Appendix 4.1-B).
 The review leaves origin files alone.
 
 Nothing here runs unless the four settings below are all set in the environment: the app signs in as an Entra ID
@@ -72,6 +74,7 @@ COLUMNS = (
     ("SetOrigin", "Set origin", "Choice"),
     ("SetGoods", "Set goods", "Note"),
     ("SupplierCosts", "Supplier costs used", "Choice"),
+    ("Cumulation", "Cumulation", "Note"),
 )
 TEXT_LIMIT = 255            # a SharePoint Text column holds at most 255 characters
 CHOICES = {"Document": tuple(DOCUMENTS.values()) + tuple(ORIGIN_DOCUMENTS.values()),
@@ -270,7 +273,16 @@ def origin_column_values(version, result, entry_date, document):
               "ChangedSinceKept": NOT_CHANGED, "ChangeNote": ""}
     values.update(set_columns(result.get("set")))
     values["SupplierCosts"] = supplier_costs_used(result)
+    values["Cumulation"] = cumulation_lines(result)
     return values
+
+
+def cumulation_lines(result):
+    """One line per material the check counted as originating by accumulation or cumulation: its label and value, the
+    Party it originates in and the article that counts it; '' when none was."""
+    return "\n".join("%s, $%.2f: originating in %s, %s %s" % (c["material"].label, c["material"].value, c["country"],
+                                                              result["code"], c["cumulation"].article)
+                     for c in result.get("cumulated") or ())
 
 
 def supplier_costs_used(result):

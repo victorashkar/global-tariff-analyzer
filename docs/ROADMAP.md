@@ -31,8 +31,9 @@ its tests and its part of HOW_IT_WORKS.md.
   (10-digit tariff items, "from: (a) ... or (b)"), the visible lining rules of chapters 61 and 62 and the Annex 4-A
   rules of 42.02, 70.19 and 94.04; the triacetate filament yarn rule change requested under KORUS Article 4.2.3
   (pending on ITA's page), once proclaimed; a bought-in fabric traced to its yarns (the supplier block takes yarns only), a fiber traced to
-  its own rule in turn, and supplier blocks for the goods of a set; the chapter and section notes of both annexes,
-  and accumulation and cumulation with the other Parties' materials.
+  its own rule in turn, and supplier blocks for the goods of a set; the chapter and section notes of both annexes;
+  and of cumulation, whether CAFTA-DR Appendix 4.1-B is in force for Mexican or Canadian materials (its footnote 1)
+  and the square meter limits of its paragraphs 2 and 3, which no stored record holds.
 
 ## 3. Models
 - More than one partner, and punishments harsher or milder than the optimal tariff (the yearly game now uses only the
@@ -55,6 +56,14 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+KORUS and CAFTA-DR accumulation and cumulation (20 December 2026): a material marked as originating in a Party
+counts as originating when the box is ticked (KORUS Article 6.5.1, CAFTA-DR Article 4.5.1, quoted from the stored
+text on its row), Canadian and Mexican materials count under CAFTA-DR only for a good of chapter 62 (Appendix 4.1-B,
+left to the reader's check of its footnote 1), and any other country is refused with a message. Cotton trousers of
+6203.42 sewn in Guatemala fail with their Honduran denim uncounted and meet with it counted; a Korean cable of 8544.42
+goes from 40.00% to 65.00% by build-down. The origin workbook's Accumulation switch is live with a Party column held
+to the Parties by list validation and reaches the page's result at 0 and 1; the brief has a slide of the materials
+counted by cumulation; SharePoint has a *Cumulation* column.
 USMCA Article 4.11.3 from the supplier's costs (20 December 2026): a non-originating material bought from a supplier
 can carry the supplier's figures on its line (`supplier Mexico 1500`), and when the supplier produced it in Canada,
 Mexico or the United States only the supplier's own non-originating materials stay in VNM. The page shows each such
