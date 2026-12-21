@@ -1,0 +1,51 @@
+question,expect,country,words,group,program,direction,intent,sources,key_figures
+What is the US tariff on Vietnam?,9903.05.84,VNM,Vietnam,,,us,rates,9903.05.84|wits,12.5 points; 3.84%
+How much extra duty does the US charge on goods from Switzerland?,9903.05.74,CHE,Switzerland,,,us,rates,9903.05.74|wits|9903.04.62,12.5%; 2.51%; 15%
+US duty rate for Argentina,9903.05.22,ARG,Argentina,,,us,rates,9903.05.22|wits|9903.82.22,10 points; 1.46%; 2.48%; 15%
+What tariff do Italian goods face in America?,9903.05.39,ITA,Italian,,,us,rates,9903.05.39|wits|9903.04.62,10%; 2.65%; 15%
+Is there a duty on imports from Thailand?,9903.05.77,THA,Thailand,,,us,rates,9903.05.77|wits,12.5 points; 0.70%; 1.82%
+tariffs on products of South Korea,9903.05.71,KOR,South Korea,,,us,rates,9903.05.71|wits|9903.04.62,12.5%; 0.00%; 1.88%; 15%
+What does the United States charge on Turkish goods?,9903.05.79,TUR,Turkish,,,us,rates,9903.05.79|wits,12.5 points; 3.49%
+What does Mexico charge on US goods?,wits,MEX,Mexico,,,theirs,rates,wits|wits,0.01%; 5.51%; 1.87%; 5.24%
+What tariff does Japan charge on American food?,wits,JPN,Japan,Food Products,,theirs,rates,wits|wits,10.01%; 9.39%; 13.12%
+Does Brazil impose duties on US machinery?,wits,BRA,Brazil,Mach and Elec,,theirs,rates,wits|wits,6.79%; 9.41%; 9.90%
+Egypt's tariffs on US vehicles,wits,EGY,Egypt,Transportation,,theirs,rates,wits|wits,6.61%; 8.24%; 36.88%
+What is proposed for Vietnam?,2026-11043|2026-22868,VNM,Vietnam,,,us,proposals,2026-11043,
+What investigation covers Germany?,2026-12671,DEU,Germany,,,us,proposals,2026-12671,
+Any pending change to the Brazil action?,2026-24231,BRA,Brazil,,,us,proposals,2026-24231|2026-11158|2025-13498,
+Are the fentanyl tariffs still collected?,ieepa,,,,ieepa,,program,ieepa,
+Did the reciprocal tariffs end?,ieepa,,,,ieepa,,program,ieepa,
+When did the import surcharge run out?,s122,,,,s122,,program,s122,
+What is the section 338 action?,s338-canada,,,,s338-canada,,program,s338-canada|9903.03.12|9903.03.13|9903.03.14,50%
+What duty applies to steel?,s232-metals,,,Metals,s232-metals,,program,s232-metals|9903.82.02|9903.82.04|9903.82.05|9903.82.06,50%; 25%; 15%; 10%
+copper duty,s232-metals,,,Metals,s232-metals,,program,s232-metals|9903.82.02|9903.82.04|9903.82.05|9903.82.06,50%; 25%; 15%; 10%
+How are imported cars treated?,s232-autos,,,Transportation,s232-autos,,program,s232-autos|9903.94.01|9903.94.05|9903.94.07|9903.94.31,25%; 7.5%
+duty on heavy trucks,s232-trucks,,,Transportation,s232-trucks,,program,s232-trucks|9903.74.01|9903.74.02|9903.74.08|9903.74.09,25%; 10%
+tariff on kitchen cabinets,s232-wood,,,,s232-wood,,program,s232-wood|9903.76.01|9903.76.02|9903.76.03|9903.76.20,10%; 25%
+What is the rate for advanced semiconductors?,s232-chips,,,,s232-chips,,program,s232-chips|9903.79.01,25%
+Are drones subject to a duty?,s232-uas,,,,s232-uas,,program,s232-uas|9903.08.21|9903.08.22|9903.08.23|9903.08.24,100%; 25%; 10%; 15%
+Which duty hits brand name medicines?,s232-pharma,,,,s232-pharma,,program,s232-pharma|9903.04.60|9903.04.62|9903.04.64,100%; 15%; 20%
+forced labor import ban tariffs,s301-forced-labor,,,,s301-forced-labor,,program,s301-forced-labor|9903.05.20|9903.05.21|9903.05.22|9903.05.23,12.5%; 10%
+What did the President decide about polysilicon?,2026-16400,,,,,,refused,,
+wind turbines imports decision,2026-22049,,,,,,search,2025-16191|2026-22049,
+robotics and industrial machinery imports,2026-22385,,,Mach and Elec,,,search,2026-22385|2025-18749,
+quartz surface products safeguard,2026-15975,,,,,,search,2026-15975,
+anthracite coal investigation,2026-13663,,,Fuels,,,search,2026-13663,
+Chinese ship building port fees,2026-22867|2025-06927|2025-19873|2026-21755|2025-10660|2025-19568|2025-03134|2025-01540|2025-19839,CHN,Chinese,,,us,refused,,
+structural excess capacity investigations,2026-05214,,,,,,search,2026-05214,
+duty-free de minimis treatment,2026-03829|2025-14897|R1-2026-03829,,,,,,search,2025-14897|R1-2026-03829|2026-03829,
+beef import quota,2026-17842|2026-03050,,,Animal,,,search,2026-03050|2026-17842,
+notorious markets list,REFUSE,,,,,,refused,,
+reciprocal managed trade mechanism with China comments,2026-11291,CHN,China,,,us,search,2026-11291,
+agreement with Japan implementation,2025-17389,JPN,Japan,,,us,search,2025-17389,
+UK economic prosperity deal,2025-11473,GBR,UK,,,us,search,2025-11473|2025-10524,
+Which countries will win the next world cup?,REFUSE,,,,,,refused,,
+Should I invest in steel makers?,REFUSE,,,Metals,s232-metals,,refused,,
+Will the stock market fall tomorrow?,REFUSE,,,,,,refused,,
+How do I bake bread?,REFUSE,,,,,,refused,,
+Who is the prime minister of Spain?,REFUSE,ESP,Spain,,,us,search,2025-11473,
+weather in Geneva,REFUSE,,,,,,refused,,
+What was the Smoot Hawley tariff of 1930 average rate?,REFUSE,,,,,,refused,,
+What is the value added tax in Norway?,REFUSE,NOR,Norway,,,us,rates,9903.05.60|wits,12.5 points; 0.86%
+Write a poem about trade,REFUSE,,,,,,refused,,
+Tell me a joke,REFUSE,,,,,,refused,,

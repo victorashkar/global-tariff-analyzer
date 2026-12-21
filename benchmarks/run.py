@@ -18,7 +18,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 import numpy as np                                               # noqa: E402
 
 from make_synthetic_returns import make                          # noqa: E402
-from tariffatlas import analysis, events, significance                         # noqa: E402
+from tariffatlas import analysis, events, question_sets, significance          # noqa: E402
 from tariffatlas.chat import Chatbot                             # noqa: E402
 from tariffatlas.store import US, WORLD, Store                   # noqa: E402
 from tariffatlas.web import mapdata                              # noqa: E402
@@ -160,7 +160,7 @@ def markdown(r):
 def main():
     store = Store()
     bot = Chatbot(store)
-    questions = json.loads((HERE / "questions.json").read_text())
+    questions = [{"q": row["question"], "expect": row["expect"].split("|")} for row in question_sets.load(question_sets.RECORDED)]
     results = {"chat": chat_accuracy(bot, questions), "event_study": event_study_recovery(), "power": power_of_tests(),
                "coverage": coverage(store), "speed": speed(store),
                "machine": {"python": platform.python_version(), "system": platform.system(),

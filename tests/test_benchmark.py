@@ -5,7 +5,10 @@ import pytest
 from benchmarks import run
 from tariffatlas.paths import ROOT
 
-QUESTIONS = json.loads((ROOT / "benchmarks" / "questions.json").read_text())
+from tariffatlas import question_sets
+
+QUESTIONS = [{"q": row["question"], "expect": row["expect"].split("|")}
+             for row in question_sets.load(question_sets.RECORDED)]
 
 
 def test_expected_sources_exist(store):
