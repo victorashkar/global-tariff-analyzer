@@ -61,3 +61,16 @@ def test_bars_are_proportional_and_labelled():
 
 def test_bars_of_zero_do_not_divide_by_zero():
     parse(charts.bars("t", [("None", 0.0)], str))
+
+
+def test_lines_leave_a_gap_for_a_missing_value_and_place_the_marker():
+    """x from 0 to 100 over pixels 56 to 696 and y from 0 to 1 over 254 to 34: (50, 0.5) is at (376, 144)."""
+    svg = charts.lines("t", [0, 50, 100], [("a", [0.2, 0.5, 0.4]), ("b", [None, 0.5, None])], "%",
+                       band=(50, 100, "shaded"), marker=(50, [0.5, None]))
+    assert svg.count("<polyline") == 2                       # "b" has one point only: a run of one, no zero
+    assert 'points="56.0,210.0 376.0,144.0 696.0,166.0"' in svg
+    assert 'style="transform: translate(376.0px, 0px)"' in svg
+    assert 'id="chart-marker-0"' in svg and 'translate(0px, 144.0px)' in svg
+    assert 'id="chart-marker-1"' in svg and 'visibility="hidden"' in svg
+    assert 'data-plot="56 696 34 254 0 100 0 1"' in svg and ">shaded</text>" in svg
+    assert charts.lines("t", [], []) == ""

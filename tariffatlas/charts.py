@@ -74,8 +74,8 @@ def _grid(x, low, high, top, bottom, unit):
     return out
 
 
-def legend(entries, y=14):
-    out, x = [], LABEL
+def legend(entries, y=14, x=LABEL):
+    out = []
     for color, label in entries:
         out.append('<rect x="%d" y="%d" width="11" height="11" rx="2" fill="%s"%s/>' % (x, y - 10, color, paint("f", color)))
         out.append(_text(x + 16, y, label, size=12))
@@ -148,3 +148,61 @@ def intervals(title, rows, unit=""):
                     % (escape(tip), x(a), x(b), y, y, BLUE, paint("s", BLUE), x(middle), y, BLUE, WHITE))
         body.append(_text(WIDTH - RIGHT + 8, y + 4, "%.2f" % (round(middle, 2) + 0.0), size=11, fill=MUTED))
     return _frame(title, bottom + 22, body)
+
+
+def lines(title, xs, series, x_unit="", y_range=(0.0, 1.0), band=None, marker=None):
+    """Lines over shared xs. series: [(name, [y or None])]; a None leaves a gap, never a zero. band: (from x, to x,
+    words) shaded behind the lines. marker: the x of a vertical line with a dot on each series, which a script can
+    move: the svg's data-plot gives the plot box and the ranges (left right top bottom x-low x-high y-low y-high)."""
+    if not xs or not series:
+        return ""
+    left, right, top, bottom, height = 56, WIDTH - 24, 34, 254, 284
+    x_low, x_high = xs[0], xs[-1]
+    y_low, y_high = y_range
+
+    def x(v):
+        return left + (v - x_low) / ((x_high - x_low) or 1) * (right - left)
+
+    def y(v):
+        return bottom - (v - y_low) / ((y_high - y_low) or 1) * (bottom - top)
+    colours, dashes = (BLUE, ORANGE), ("", ' stroke-dasharray="7 4"')
+    body = legend([(colours[i], name) for i, (name, _) in enumerate(series)], x=left)
+    if band:
+        body.append('<rect x="%.1f" y="%d" width="%.1f" height="%d" fill="%s"%s fill-opacity="0.5"/>'
+                    % (x(band[0]), top, x(band[1]) - x(band[0]), bottom - top, GRID, paint("f", GRID)))
+        body.append(_text((x(band[0]) + x(band[1])) / 2, top + 14, band[2], "middle", 11, MUTED))
+    for t in ticks(y_low, y_high):
+        body.append('<line x1="%d" x2="%d" y1="%.1f" y2="%.1f" stroke="%s"%s/>' % (left, right, y(t), y(t), GRID,
+                                                                                 paint("s", GRID)))
+        body.append(_text(left - 6, y(t) + 4, "%g" % t, "end", 11, MUTED))
+    for t in ticks(x_low, x_high):
+        body.append(_text(x(t), bottom + 16, "%g%s" % (t, x_unit), "middle", 11, MUTED))
+    body.append('<line x1="%d" x2="%d" y1="%d" y2="%d" stroke="%s"%s/>' % (left, right, bottom, bottom, MUTED,
+                                                                         paint("s", MUTED)))
+    for i, (name, values) in enumerate(series):
+        runs, run = [], []
+        for xv, yv in zip(xs, values):
+            if yv is None:
+                runs, run = runs + [run] if run else runs, []
+            else:
+                run.append("%.1f,%.1f" % (x(xv), y(yv)))
+        runs += [run] if run else []
+        for points in runs:
+            body.append('<polyline points="%s" fill="none" stroke="%s"%s stroke-width="2.5" stroke-linejoin="round"%s>'
+                        '<title>%s</title></polyline>' % (" ".join(points), colours[i], paint("s", colours[i]),
+                                                          dashes[i], escape(name)))
+    if marker is not None:
+        # The marker is drawn at x = 0 and its dots at y = 0, and moved into place by CSS transforms, so that a
+        # script moving them gets the stylesheet's transition (none under reduced motion).
+        body.append('<g id="chart-marker" class="marker" style="transform: translate(%.1fpx, 0px)"><line x1="0" x2="0" '
+                    'y1="%d" y2="%d" stroke="%s"%s stroke-width="1.5"/>' % (x(marker[0]), top, bottom, INK,
+                                                                          paint("s", INK)))
+        for i, value in enumerate(marker[1]):
+            body.append('<circle id="chart-marker-%d" cx="0" cy="0" r="5" fill="%s" stroke="%s" class="f-%s s-surface" '
+                        'stroke-width="2" style="transform: translate(0px, %.1fpx)"%s/>'
+                        % (i, colours[i], WHITE, TOKEN[colours[i]], y(value if value is not None else y_low),
+                           ' visibility="hidden"' if value is None else ""))
+        body.append("</g>")
+    svg = _frame(title, height, body)
+    return svg.replace('<svg class="chart"', '<svg class="chart" data-plot="%d %d %d %d %g %g %g %g"'
+                       % (left, right, top, bottom, x_low, x_high, y_low, y_high), 1)
