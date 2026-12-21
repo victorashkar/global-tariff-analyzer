@@ -218,7 +218,9 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   that maximises their difference, read from the measured pass-through, what happens when the partner answers, and
   how patient both must be for free trade to hold when they meet every year, under a punishment from 0% to 300% of
   the optimal tariff (a slider redraws both sides' patience and a line chart with its table), with the part of the
-  curve above the optimal tariff marked as not credible.
+  curve above the optimal tariff marked as not credible. A switch draws the same with straight-line demand and supply
+  instead of constant elasticities: the slider then ends at the prohibitive tariff, where trade stops, the chart marks
+  the optimal and prohibitive tariffs, and an Excel export works the table out with live formulas.
 - **Tariff structure:** spread, peaks, a restrictiveness index, escalation, and an effective-protection calculator.
 - **Ranking and two countries:** every country under its own duty or a shared one, and any two side by side.
 - **US stocks:** an event study of 12 or 49 US industry portfolios (the user picks) around 27 signed tariff
@@ -1534,7 +1536,8 @@ under Results.
 | `../infra/` | Terraform: the Snowflake database, schemas, warehouse, resource monitor, stage and roles, and the Databricks job (validated, never applied) |
 | `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, the SharePoint library of kept versions (`sharepoint.py`), regional value content, the USMCA tariff shift with de minimis, Party-specific items and accumulation, production in the region from a supplier's costs (`supplier_costs.py`, Article 4.11.3), its Excel workbook (`origin_workbook.py`), the automotive Appendix's four tests (`automotive.py`) and the origin brief (`origin_deck.py`), which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
-| `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff, the trade war, and the patience free trade needs under any punishment |
+| `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff, the trade war, and the patience free trade needs under any punishment, with constant elasticities or straight lines |
+| `terms_workbook.py` | the punishment table as an Excel workbook: live formulas over named inputs with straight lines, the page's values with constant elasticities |
 | `structure.py`, `ranking.py` | what an average hides; all countries under one question |
 | `recorded.py` | recorded US imports by partner: change and share between two years |
 | `model_check.py` | the every-origin model against recorded imports: rank correlation and direction |
@@ -1570,6 +1573,10 @@ The origin workbook of the electric fork-lift truck in [docs/HOW_IT_WORKS.md](do
 8427.10.40, Party-specific item 8427.10.aa) reaches the page's verdict by its formulas: does not meet, at 56.00% by
 transaction value and 48.24% by net cost, and meets with its Accumulation switch at 1 (66.00% and 60.00%)
 (`tests/test_origin_workbook.py`, through the same evaluator).
+The punishment workbook of the optimal-tariff page with straight lines (every elasticity 1, a punishment of 200% of
+the optimal tariff) gives d = 0.375 by its formulas, as the page and the hand calculation do, and each of the 211 rows
+of the default sides' table matches the page to 4 decimals (`tests/test_terms_workbook.py`, through the same
+evaluator).
 The boiler part of 8402.90 with a shell machined by a Mexican supplier (Article 4.11.3, in
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)) scores 65.00% by transaction value and 56.25% by net cost (VNM 3,500,
 was 6,500 at 35.00% and 18.75%) on the page, by the workbook's formulas and on the brief's slide, and the same shell
@@ -1955,7 +1962,9 @@ renders in both themes, that at 390 pixels wide the shipment table scrolls insid
 transition to 0s. `browser_tests/test_punishment.py` moves the punishment slider of the optimal-tariff page with
 the arrow, Home and End keys and checks that both sides' patience, the credibility sentence, the chart's marker and
 the table's current row follow it, that the line takes the chart token in both themes, and that without JavaScript
-the form still shows the chosen punishment. The test container
+the form still shows the chosen punishment; it also switches to straight lines and back in the light and the dark
+theme, moves the slider to the hand-worked 200% (d = 0.375) and to its end at the prohibitive tariff, checks that
+the switch fades (and does not under reduced motion), and redraws the section without JavaScript. The test container
 is only on the compose network `tests`, which is internal: it reaches the app as `http://atlas:5000` and nothing
 else, and one test checks that it cannot open a connection to the internet. (Not `http://app:5000`: Chromium sends
 any host named `app` to HTTPS, since `.app` is a top-level domain on the HSTS preload list.) CI builds both images
@@ -2092,10 +2101,11 @@ images in `docs/screenshots`, each in the light and the dark theme (pass `--chro
   weights are taken as given.
 - The optimal-tariff page is a one-product textbook model with constant elasticities, one partner and partial
   equilibrium. The partner answers with its own optimal tariff, or in the punishment section with any share of it up
-  to 300%; in the yearly game the threat of a punishment for ever is assumed, the cheater keeps its optimal tariff
-  while punished, and only punishments up to the optimal tariff are treated as credible. With constant elasticities
-  trade never stops, so there is no prohibitive tariff and a punishment is capped at 1000%; the straight-line version
-  in `terms_of_trade.py` (with a prohibitive duty) is used by the tests worked on paper, not by the page. Other
+  to 300% (or, with straight lines, up to the prohibitive tariff); in the yearly game the threat of a punishment for
+  ever is assumed, the cheater keeps its optimal tariff while punished, and only punishments up to the optimal tariff
+  are treated as credible. With constant elasticities trade never stops, so there is no prohibitive tariff and a
+  punishment is capped at 1000%. Straight lines need a supply elasticity of at least 1 on both sides (or sellers would
+  be paid below zero before trade stops); the punishment section says so and draws nothing when one is lower. Other
   partners and exchange rates are left out.
 - Signing dates, and for five actions the date of an announcement a stored document gives, are used as event dates.
   Leaks and announcements that no stored document dates are caught only if they fall in the 10 trading days before
