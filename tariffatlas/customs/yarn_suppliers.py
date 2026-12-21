@@ -85,6 +85,7 @@ class Supplier:
     weight: float = None        # kg of the yarn, for de minimis by weight
     fibers: tuple = ()
     line: int = 0
+    typed: object = None        # a yarn of a bought-in fabric: True or False as typed, None when not
 
     @property
     def label(self):
@@ -136,41 +137,101 @@ def _weight(fields):
     return None
 
 
-def read_suppliers(text):
-    """[Supplier] from lines "code, where spun, name (optional), weight (optional)", each followed by its fibers on
-    lines "- code, where formed, name (optional), weight (optional)". SupplierError names the first bad line."""
+def _origin_and_weight(fields):
+    """(typed origin or None, weight in kg or None) taken off the end of a line's fields, in either order."""
+    from .korus_textiles import ORIGINS
+    from .tariff_shift import WEIGHT
+    typed, weight = None, None
+    while fields:
+        last = fields[-1].lower()
+        measured = WEIGHT.match(fields[-1])
+        if last in ORIGINS and typed is None:
+            typed = ORIGINS[last]
+        elif measured and weight is None:
+            weight = float(measured.group(1)) / (1000 if measured.group(2).lower() == "g" else 1)
+        else:
+            break
+        fields.pop()
+    return typed, weight
+
+
+EXAMPLES = {0: "5205.12.10, Korea, cotton yarn, 0.19 kg.", 1: "- 5201.00.18, United States, raw cotton, 0.19 kg.",
+            2: "-- 5201.00.18, United States, raw cotton, 0.25 kg."}
+FABRIC_EXAMPLES = {0: "5208.21.40, Korea, woven cotton fabric, 0.25 kg.",
+                   1: "- 5205.26.00, Korea, combed cotton yarn, 0.25 kg (and originating or non-originating last, or "
+                      "its fibers under it on lines starting with --)."}
+
+
+def read_suppliers(text, numbers=None, where="Supplier line"):
+    """[Supplier or fabric_suppliers.Fabric] from supplier blocks. A block of a bought-in yarn is a line "code, where
+    spun, name (optional), weight (optional)" followed by its fibers on lines "- code, where formed, name (optional),
+    weight (optional)". A block of a bought-in fabric (fabric_suppliers) is a line "code, where woven or knit, name
+    (optional), weight (optional)" followed by its yarns on lines starting with "-", each ending with originating or
+    non-originating (typed) or followed by its fibers on lines starting with "--" (traced). numbers: the line number of
+    each line of the text in the text the user typed (the goods of a set), and `where` how its lines are named there;
+    SupplierError names the first bad line."""
+    from .fabric_suppliers import Fabric
     from .korus_textiles import stage
     from .tariff_shift import ShiftError, dotted, read_code
     out = []
-    for number, line in enumerate((text or "").splitlines(), 1):
+    for index, line in enumerate((text or "").splitlines()):
+        number = numbers[index] if numbers else index + 1
         if not line.strip():
             continue
-        fiber = line.strip().startswith("-")
-        parts = [p.strip() for p in (line.strip()[1:] if fiber else line).split(",")]
+        body = line.strip()
+        depth = len(body) - len(body.lstrip("-"))
+        parts = [p.strip() for p in body[depth:].split(",")]
+        head = out[-1] if out else None
+        fabric = isinstance(head, Fabric)
+        if depth > 2:
+            raise SupplierError("%s %d: start a fiber of a fabric's yarn with --, a yarn of a fabric (or a fiber of a "
+                                "yarn) with -." % (where, number))
         if len(parts) < 2 or not parts[1]:
-            raise SupplierError("Supplier line %d: write the code and the country, such as %s" % (
-                number, "- 5201.00.18, United States, raw cotton, 0.19 kg." if fiber else
-                "5205.12.10, Korea, cotton yarn, 0.19 kg."))
+            raise SupplierError("%s %d: write the code and the country, such as %s" % (
+                where, number, (FABRIC_EXAMPLES if fabric and depth < 2 else EXAMPLES)[depth]))
         try:
-            code = read_code(parts[0], "the code of supplier line %d" % number)
+            code = read_code(parts[0], "the code of %s %d" % (where.lower(), number))
         except ShiftError as exc:
             raise SupplierError(str(exc))
         if re.fullmatch(r"[\d.\s$]+", parts[1]):
-            raise SupplierError("Supplier line %d: the second field is the country %s, not a number (got %r)." % (
-                number, "where the fiber was formed" if fiber else "where the yarn was spun", parts[1]))
+            raise SupplierError("%s %d: the second field is the country %s, not a number (got %r)." % (
+                where, number, "where the fiber was formed" if depth == 2 or (depth == 1 and not fabric) else
+                "where the yarn was spun" if depth == 1 or stage(code) == "yarn" else "where the fabric was woven or knit",
+                parts[1]))
         fields = parts[2:]
+        if depth == 1 and fabric:       # a yarn of the fabric above it
+            typed, weight = _origin_and_weight(fields)
+            if stage(code) != "yarn":
+                raise SupplierError("%s %d: %s is %s, not a yarn; the lines under a fabric are its yarns." % (
+                    where, number, dotted(code), "a " + stage(code) if stage(code) else "not a textile stage"))
+            yarn = Supplier(code, country(parts[1]), ", ".join(fields), weight, (), number, typed)
+            head.yarns += (yarn,)
+            continue
         weight = _weight(fields)
         name = ", ".join(fields)
-        if fiber:
-            if not out:
-                raise SupplierError("Supplier line %d: a fiber (a line starting with -) must follow the yarn it is of."
-                                    % number)
-            out[-1].fibers += (Fiber(code, country(parts[1]), name, weight, number),)
+        if depth == 2:                  # a fiber of the last yarn of the fabric above it
+            if not fabric or not head.yarns:
+                raise SupplierError("%s %d: a fiber of a fabric's yarn (a line starting with --) must follow that "
+                                    "yarn, under its fabric." % (where, number))
+            yarn = head.yarns[-1]
+            yarn.fibers += (Fiber(code, country(parts[1]), name, weight, number),)
+            continue
+        if depth == 1:                  # a fiber of the yarn above it
+            if head is None:
+                raise SupplierError("%s %d: a fiber (a line starting with -) must follow the yarn it is of."
+                                    % (where, number))
+            head.fibers += (Fiber(code, country(parts[1]), name, weight, number),)
+            continue
+        if stage(code) == "fabric":
+            out.append(Fabric(code, country(parts[1]), name, weight, (), number))
             continue
         if stage(code) != "yarn":
-            raise SupplierError("Supplier line %d: %s is %s, not a yarn; the supplier block is for yarns (headings "
-                                "50.04-50.06, 51.06-51.10, 52.04-52.07, 53.06-53.08, 54.01-54.06, 55.08-55.11)." % (
-                                    number, dotted(code), "a " + stage(code) if stage(code) else "not a textile stage"))
+            raise SupplierError("%s %d: %s is %s, not a yarn or a fabric; a supplier block is for yarns (headings "
+                                "50.04-50.06, 51.06-51.10, 52.04-52.07, 53.06-53.08, 54.01-54.06, 55.08-55.11) and "
+                                "fabrics (50.07, 51.11-51.13, 52.08-52.12, 53.09-53.11, 54.07-54.08, 55.12-55.16, "
+                                "58.01-58.02, 60.01-60.06)." % (
+                                    where, number, dotted(code), "a " + stage(code) if stage(code) else
+                                    "not a textile stage"))
         out.append(Supplier(code, country(parts[1]), name, weight, (), number))
     return out
 
@@ -247,12 +308,13 @@ def _ticked_words(found):
 
 @dataclass
 class BoughtIn:
-    """The good's materials after its bought-in yarns were traced."""
+    """The good's materials after its bought-in yarns and fabrics were traced."""
     tested: list                    # [Material] the good's rule tests: the non-originating ones
     originating: list               # [Material] counted as originating (by their supplier, or as marked)
-    found: list                     # [YarnTrace], one per material with a supplier or a mark, in the materials' order
-    unmatched: list                 # [Supplier] no material of the good matches
+    found: list                     # [YarnTrace], one per yarn material with a supplier or a mark, in the materials' order
+    unmatched: list                 # [Supplier or Fabric] no material of the good matches
     agreement: str = ""
+    fabrics: list = field(default_factory=list)     # [fabric_suppliers.FabricTrace], one per fabric with a supplier
 
     @property
     def moved(self):
@@ -269,14 +331,24 @@ class BoughtIn:
     def of(self, material):
         return next((f for f in self.found if f.material is material), None)
 
+    def fabric_of(self, material):
+        return next((f for f in self.fabrics if f.material is material), None)
+
 
 def apply(book, materials, suppliers, agreement):
-    """BoughtIn of the good's materials (see the module docstring). Suppliers are traced under KORUS and CAFTA-DR only
-    (PARTIES); book None (no store) leaves every material as marked."""
-    tested, originating, found = [], [], []
+    """BoughtIn of the good's materials (see the module docstring). A material whose code is a bought-in fabric's
+    (fabric_suppliers) is traced through the fabric's rule from its yarns. Suppliers are traced under KORUS and CAFTA-DR
+    only (PARTIES); book None (no store) leaves every material as marked."""
+    from .fabric_suppliers import Fabric, trace as trace_fabric
+    tested, originating, found, fabrics = [], [], [], []
     tracing = book is not None and agreement in PARTIES
     for m in materials:
         supplier = next((s for s in suppliers if s.matches(m.code)), None) if tracing else None
+        if isinstance(supplier, Fabric):
+            f = trace_fabric(book, supplier, agreement, m.value, m, m.ticked_originating)
+            fabrics.append(f)
+            (originating if f.originating else tested).append(m)
+            continue
         if supplier is not None:
             f = trace(book, supplier, agreement, m.value, m, m.ticked_originating)
         elif m.ticked_originating:
@@ -288,34 +360,63 @@ def apply(book, materials, suppliers, agreement):
         found.append(f)
         (originating if f.originating else tested).append(m)
     unmatched = [s for s in suppliers if not any(s.matches(m.code) for m in materials)] if tracing else list(suppliers)
-    return BoughtIn(tested, originating, found, unmatched, agreement)
+    return BoughtIn(tested, originating, found, unmatched, agreement, fabrics)
 
 
-# -- The yarn rules used, for the dbt seed yarn_supplier_traces --------------------------------------------------------
+# -- The yarn and fabric rules used, for the dbt seed yarn_supplier_traces ---------------------------------------------
 
-SEED_FIELDS = ["trace_case", "agreement", "yarn_code", "spun_in", "fibers_outside", "rule", "rule_first", "rule_last",
-               "way", "rule_text", "way_text", "forward", "found_by", "originating"]
+SEED_FIELDS = ["trace_case", "agreement", "stage", "code", "of_fabric", "made_in", "materials_outside", "rule",
+               "rule_first", "rule_last", "way", "rule_text", "way_text", "forward", "found_by", "originating"]
+
+
+def _seed_row(name, agreement, stage, f, made_in, outside, numbers, of_fabric=""):
+    rule = f.rule
+    return {"trace_case": name, "agreement": agreement, "stage": stage, "code": f.supplier.code,
+            "of_fabric": of_fabric, "made_in": made_in, "materials_outside": outside,
+            "rule": numbers[(agreement, rule.first, rule.last, rule.text)], "rule_first": rule.first,
+            "rule_last": rule.last, "way": f.way.alternative.position, "rule_text": rule.text,
+            "way_text": f.way.alternative.text, "forward": f.way.forward, "found_by": f.basis,
+            "originating": int(f.originating)}
+
+
+def _yarn_rows(name, agreement, found, numbers, of_fabric=""):
+    return [_seed_row(name, agreement, "yarn", f, f.supplier.spun_in,
+                      " ".join("%s:%s" % (x.code, x.formed_in) for x in f.outside), numbers, of_fabric)
+            for f in found if f.trace is not None and f.rule is not None]
+
+
+def bought_rows(name, agreement, bought, numbers):
+    """The seed rows of one good's BoughtIn: each yarn traced through its rule, each fabric traced through its rule
+    followed by the yarns of it traced through theirs."""
+    out = _yarn_rows(name, agreement, bought.found, numbers)
+    for f in bought.fabrics:
+        if f.trace is not None and f.rule is not None:
+            out.append(_seed_row(name, agreement, "fabric", f, f.supplier.made_in,
+                                 " ".join("%s:%s" % (y.supplier.code, y.supplier.spun_in) for y in f.outside),
+                                 numbers))
+        out += _yarn_rows(name, agreement, f.yarns, numbers, f.supplier.code)
+    return out
 
 
 def seed_rows(book, cases, stored):
-    """Rows of the dbt seed yarn_supplier_traces: one per yarn the worked cases trace through a rule. cases: [(name,
-    the origin page's arguments)]; stored: the rows of the seed fta_origin_rules, to number each rule as stored (the
-    SQLite store keeps no rule number). A yarn spun outside the Parties uses no rule and has no row."""
+    """Rows of the dbt seed yarn_supplier_traces: one per yarn or fabric the worked cases trace through a rule, the
+    bought-in materials of the good and those of each good of a set. cases: [(name, the origin page's arguments)];
+    stored: the rows of the seed fta_origin_rules, to number each rule as stored (the SQLite store keeps no rule
+    number). A yarn or fabric made outside the Parties, or a yarn of a fabric typed with its origin, uses no rule and
+    has no row."""
+    from .korus_textiles import assess_set, read_set
     from .tariff_shift import read_materials
     numbers = {(r["agreement"], r["first"], r["last"], r["rule_text"]): r["rule"] for r in stored}
     out = []
     for name, args in cases:
         agreement = args["agreement"]
         materials = read_materials(args.get("materials", ""))
-        for f in apply(book, materials, read_suppliers(args.get("suppliers", "")), agreement).found:
-            if f.trace is None or f.rule is None:
-                continue
-            rule = f.rule
-            out.append({"trace_case": name, "agreement": agreement, "yarn_code": f.supplier.code,
-                        "spun_in": f.supplier.spun_in,
-                        "fibers_outside": " ".join("%s:%s" % (x.code, x.formed_in) for x in f.outside),
-                        "rule": numbers[(agreement, rule.first, rule.last, rule.text)], "rule_first": rule.first,
-                        "rule_last": rule.last, "way": f.way.alternative.position, "rule_text": rule.text,
-                        "way_text": f.way.alternative.text, "forward": f.way.forward, "found_by": f.basis,
-                        "originating": int(f.originating)})
+        if materials:
+            bought = apply(book, materials, read_suppliers(args.get("suppliers", "")), agreement)
+            out += bought_rows(name, agreement, bought, numbers)
+        if (args.get("set_goods") or "").strip():
+            for good in assess_set(book, read_set(args["set_goods"]), None, agreement,
+                                   args.get("assembled") == "1").goods:
+                if good.bought is not None:
+                    out += bought_rows(name, agreement, good.bought, numbers)
     return out
