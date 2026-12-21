@@ -315,6 +315,7 @@ take theirs from the same tokens, so a figure reads the same way on both backgro
 | Code lists of 31 product-list headings (US notes 16, 20, 31, 33, 37 to 40 and 43 to chapter 99, 11,366 codes), each note's narrowing sentence, the headings its goods are not subject to, and for five of them the condition a user must state | USITC chapter 99 PDF | `data/hts/lists.csv`, `list_codes.csv` |
 | Stacking rules a proclamation sets beyond the schedule's text, each with its quoted Federal Register sentence (8 pairs, one of them a cap applied before an addition) | Federal Register documents stored in `data/federal_register/documents.jsonl` | `warehouse/seeds/stacking_rules.csv` |
 | The bound duty of every tariff line of twelve WTO Schedules (the EU's, Japan's, China's, India's, Canada's, Mexico's, Korea's, Brazil's, Switzerland's, Australia's, Viet Nam's and Taiwan's; 101,312 lines), the 38 places they bind, US exports of 2025 by 6-digit code to the eleven places not already stored, and the Schedules that did not come in at the last refresh, with the reason (none) | WTO Consolidated Tariff Schedules (public pages of ttd.wto.org; no account) and UN Comtrade | `data/wto/bound_lines.csv`, `bound_places.csv`, `us_exports_bound_hs6.csv`, `bound_gaps.csv` |
+| Equivalents in percent of Switzerland's bound duties per 100 kg: the net weight of US exports to Switzerland by code in 2025 with Comtrade's flag for an estimated weight, and francs per dollar (2025 average) | UN Comtrade (public preview, the same answers as the dollars) and the IMF's Exchange Rates dataset (public SDMX API, no key) | `data/wto/us_exports_bound_weights.csv`, `bound_exchange_rates.csv`, `bound_unit_aves.csv` |
 | The HS edition each of the twelve Schedules is printed in, quoted from its CTS page | WTO Consolidated Tariff Schedules | `data/wto/bound_editions.csv` |
 | The WCO's correlation tables (Table II) from HS2002 to HS2007, 2007 to 2012, 2012 to 2017 and 2017 to 2022, page by page as text, and the 6-digit codes of each edition from HS2002 to HS2022 | World Customs Organization (wcoomd.org) and UN Comtrade's code lists | `data/hs/wco_table_ii.jsonl`, `hs6_codes.csv` |
 | One row per pair of old and new 6-digit codes of those tables (3,244 rows), with its relation (1:1, 1:n, n:1, n:n), the codes as printed and the page | read from the stored tables by `tariffatlas/sources/hs_correlation.py` | `warehouse/seeds/hs_correlations.csv` |
@@ -815,6 +816,33 @@ the Spark job too); the SQLite walk agrees with the Spark job within 0.01 on all
 dbt mart on all 646. No Snowflake object was added: the files load into the same RAW tables as before, so
 `infra/snowflake.tf` is unchanged (still never applied).
 
+**Switzerland's duties per 100 kg as percentages.** Switzerland binds 6,889 lines as "N.NN Fr./100 kg brut", francs
+per 100 kg of gross weight, which cannot be averaged with percentages. `tariffatlas/bound_unit_aves.py` turns each into
+an ad valorem equivalent by the WTO's draft guidelines TN/MA/20 (16 January 2007, paragraph 6): the francs over the
+dollars per 100 kg of US exports to Switzerland under the code (Comtrade's 2025 value over its net weight, read from
+the same answers as the dollars) times the IMF's 2025 average of 0.8313558 francs per dollar. Where Comtrade estimated
+the weight, has none, or the code is under $7,500 (paragraph 12), the unit value is the 4-digit heading's over its
+codes with a reported weight (paragraph 13(b)), else the code's own estimated one; those lines are counted apart
+(`ave_fallback_share`). Of the 3,302 lines under a code the US sold Switzerland, 637 rest on their own reported
+weight, 642 on the heading's, 1,768 on an estimated weight and 255 have no weight and no equivalent. Over all
+products 31.01% of US goods to Switzerland now have one (3.84% reported, 27.17% on a fallback), and the bound rate
+with them, 0.22% trade-weighted, is 0.36 points under WITS's MFN rate on US goods (0.58%): no room over all, which the
+map's note says with the share converted. By group there is room: Fuels 15.61 points, Food Products 3.85,
+Transportation 1.05, Vegetable 0.27, Stone and Glass 0.10. The limits, stated on the country page and in
+`docs/HOW_IT_WORKS.md`: gross weight against Comtrade's net (AVE too low), FOB values against the guidelines' CIF (too
+high), US prices only, guidelines written for non-agricultural goods, and a heading's unit value that can be far from
+a line's (Fuels rests on 2710.19 at 15.74% on its heading; on its own estimated weight it would be 5.38%).
+`tests/test_bound_unit_aves.py` works three lines by hand (alcohol of 2207.1000 at 68.69%, make-up of 3304.9900 at
+1.72%, petroleum oils of 2710.1995 at 15.74%), parses a stored IMF answer, and holds the plain Python, the PySpark job
+and the dbt model to one another on every line. The Spark job `tariffatlas/spark/bound_unit_aves.py` is the eleventh
+task of the Databricks bundle and of the Terraform job (written and planned, never deployed); its file loads into the
+Snowflake table `RAW.BOUND_UNIT_AVES_SPARK`, which `infra/snowflake.tf` creates with its file format and grants
+(written and planned with mocked providers, never applied; the load is compiled, never run against Snowflake); the
+dbt model `int_bound_unit_aves` is held to the Spark file within a cent by one dbt test and every converted line to its
+stored CTS row by another; in `refresh_trade` the task `bound_unit_aves` runs after `bound_merge`. The Tableau fact
+`bound_groups` and the Power BI table `bound_rates_by_group` carry the share converted and the room with equivalents
+(neither file opened in Tableau or Power BI).
+
 **One Airflow task per Schedule.** Reading the twelve Schedules is about 6,170 calls to ttd.wto.org. In
 `refresh_trade` each Schedule is one instance of the mapped task `bound_schedule` (Airflow's `expand()` over
 `bound_refresh.SCHEDULES`, labelled by the member's name in the CTS address), in a one-slot pool `cts` that the
@@ -1031,7 +1059,7 @@ The setup is two images. The app image runs `python -m tariffatlas` as a user th
 not root, with the pinned `requirements.txt` and a read-only copy of `data/`. The Airflow image adds
 `airflow/requirements.txt`, `warehouse/requirements.txt`, `spark/requirements.txt` and a Java 17 runtime, and runs
 `airflow standalone` with `airflow/dags` mounted, so after the fetch tasks, `merge`, `manifest` and `history`, the
-DAG's `shares` task runs the ten Spark jobs (covered shares, freight by code, ordinary rates, unit values by code and by subheading, list sets, covered shares by 10-digit line, the EU's listed CN lines, bound rates by group, USMCA claims by 10-digit line) and `report` checks the
+DAG's `shares` task runs the eleven Spark jobs (covered shares, freight by code, ordinary rates, unit values by code and by subheading, list sets, covered shares by 10-digit line, the EU's listed CN lines, bound rates by group, USMCA claims by 10-digit line, equivalents of Switzerland's duties per 100 kg) and `report` checks the
 totals. `data/` is mounted from the
 repository, so the results land where git sees them. Every Comtrade answer goes to a named volume
 (`comtrade-cache`); a container that stops mid-run loses nothing it got, and the next run asks only for the
@@ -1195,7 +1223,7 @@ local mode inside Python (no cluster, no account) and needs Java 17 or 21:
 
 ```
 .venv/bin/pip install -r spark/requirements.txt
-JAVA_HOME=/path/to/jdk-17 .venv/bin/python -m tariffatlas.spark                       # the ten jobs in order
+JAVA_HOME=/path/to/jdk-17 .venv/bin/python -m tariffatlas.spark                       # the eleven jobs in order
 JAVA_HOME=/path/to/jdk-17 .venv/bin/python -m tariffatlas.spark.unit_values --base data  # one job, on any folder like data/
 ```
 
@@ -1294,9 +1322,9 @@ Brazil, China, Canada), read 34 real Census
 lines, and work barrels, liters to barrels, dozen pairs, items to gross, a rate of two amounts, the scenario
 tolerance and the density, strength and content reasons on a small schedule ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), section 17).
 
-**The ten jobs as a Databricks job (`databricks.yml`, `resources/trade_by_code_job.yml`).** Each job takes
+**The eleven jobs as a Databricks job (`databricks.yml`, `resources/trade_by_code_job.yml`).** Each job takes
 `--base`, a folder laid out like `data/`, so the same code reads and writes the same CSVs on another file system.
-The Databricks asset bundle defines one job of ten tasks (covered_shares, freight_by_code, which also reads
+The Databricks asset bundle defines one job of eleven tasks (covered_shares, freight_by_code, which also reads
 `census/charges_hts10.csv` and `comtrade/totals.csv` under the base path, ordinary_rates, unit_values,
 unit_values_hts8, which also reads `census/imports_hts10_units.csv` under the base path, list_sets, which waits
 only for covered_shares and reads `list_sets/` under the base path, and covered_shares_hts10, which also waits only
@@ -1306,7 +1334,9 @@ for covered_shares, reads `census/usmca_monthly_hts10/` under the base path and 
 no task and reads `wto/bound_lines.csv`, `wto/bound_places.csv`, `wto/bound_editions.csv`, the US exports of `wto/`,
 and `hs/hs6_codes.csv` under the base path, with the seed `warehouse/seeds/hs_correlations.csv` of the bundle's files,
 and usmca_claims_hts10, which waits for no task, reads `census/usmca_monthly_hts10_all/` under the base path and writes
-`census/usmca_claims_hts10_all.csv`) on one job cluster (Databricks Runtime 17.3, Spark 4), each task a file of `spark/jobs/` that takes the cluster's
+`census/usmca_claims_hts10_all.csv`, and bound_unit_aves, which waits for no task, reads the bound lines,
+`wto/us_exports_bound_weights.csv` and `wto/bound_exchange_rates.csv` under the base path and writes
+`wto/bound_unit_aves.csv`) on one job cluster (Databricks Runtime 17.3, Spark 4), each task a file of `spark/jobs/` that takes the cluster's
 Spark session and passes `--base` pointing at a Unity Catalog volume (`/Volumes/main/tariffatlas/data` by default).
 The app has no Databricks code path; locally the jobs still run in Spark's local mode. What was run here: tests
 parse the bundle and check the tasks, their order and that each entry point exists and calls its job, and run
@@ -1367,7 +1397,7 @@ time. `infra/` is Terraform with two providers at exact versions (`Snowflake-Lab
 | Role `LOADER` | usage on the warehouse, database and `RAW`, create table in `RAW`, read and write on the stage, insert and select on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_MONTHLY_HTS10_ALL`, `RAW.CENSUS_HTS10` and `RAW.CENSUS_CHARGES`, insert, select and truncate on `RAW.COMTRADE_TOTALS`, `RAW.CENSUS_QUOTA_MONTHLY`, `RAW.CENSUS_QUOTA_YEAR`, `RAW.COVERED_SHARE_CODES`, `RAW.USMCA_CLAIMS_HTS10_SPARK`, `RAW.WTO_NOTICE_LINES`, `RAW.EUROSTAT_CN8`, `RAW.CENSUS_EXPORTS_SB8` and `RAW.CENSUS_EXPORTS_HS6` (the only truncates granted), and their file formats | `load_stored_files`, `load_census_months`, `load_census_months_hts10`, `load_census_months_hts10_all`, `load_census_hts10`, `load_census_charges`, `load_census_quota_monthly`, `load_census_quota_year`, `load_covered_share_codes`, `load_usmca_claims_hts10_spark`, `load_comtrade_totals`, `load_wto_notice_lines`, `load_eurostat_cn8`, `load_census_exports` |
 | Role `TRANSFORMER` | the same usage, select on the tables of `RAW` (and by name on `RAW.CENSUS_MONTHLY`, `RAW.CENSUS_MONTHLY_HTS10`, `RAW.CENSUS_MONTHLY_HTS10_ALL`, `RAW.CENSUS_HTS10`, `RAW.CENSUS_CHARGES`, `RAW.CENSUS_QUOTA_MONTHLY`, `RAW.CENSUS_QUOTA_YEAR`, `RAW.COVERED_SHARE_CODES`, `RAW.USMCA_CLAIMS_HTS10_SPARK`, `RAW.WTO_NOTICE_LINES`, `RAW.EUROSTAT_CN8`, `RAW.CENSUS_EXPORTS_SB8`, `RAW.CENSUS_EXPORTS_HS6` and `RAW.COMTRADE_TOTALS`, so the grants do not depend on the order objects are created in), read on the stage, create table and view in `STAGING` and `MARTS` | dbt (the profile's default role); the incremental model needs nothing more, since it merges into its own table in `MARTS` |
 | Role `READER` | usage on the warehouse, database and `MARTS`, select on its tables and views (now and future) | Tableau and Power BI |
-| Databricks job | `tariffatlas trade by code`: the bundle's ten tasks on one job cluster of `databricks_num_workers` workers (1) of `databricks_node_type_id` (`m5d.large`), Runtime 17.3, checked out from this repository | the same job as `databricks.yml`, for a team that keeps jobs in Terraform; use one or the other |
+| Databricks job | `tariffatlas trade by code`: the bundle's eleven tasks on one job cluster of `databricks_num_workers` workers (1) of `databricks_node_type_id` (`m5d.large`), Runtime 17.3, checked out from this repository | the same job as `databricks.yml`, for a team that keeps jobs in Terraform; use one or the other |
 
 No credential is in the configuration: each provider reads its own environment variables (`SNOWFLAKE_*` with
 `SNOWFLAKE_ROLE=ACCOUNTADMIN`, since only that role may create a resource monitor; `DATABRICKS_HOST` and
@@ -1532,7 +1562,7 @@ under Results.
 | `analysis.py` | a country's scenario and the US industries it touches |
 | `spark/covered_shares.py`, `spark/covered_shares_hts10.py`, `spark/freight_by_code.py`, `spark/ordinary_rates.py`, `spark/unit_values.py`, `spark/unit_values_hts8.py`, `spark/list_sets.py`, `spark/eu_listed_lines.py`, `spark/bound_rates.py`, `spark/usmca_claims_hts10.py` | the PySpark jobs that write each partner's covered share (Canada's and Mexico's by 10-digit line in the 13 claim chapters), each code's own FOB / CIF from Census's import charges, the simple and trade-weighted ordinary rate of its own goods by product group, and the ad valorem equivalents of its rates per unit from each 6-digit code's and each 8-digit subheading's unit value, and the exclusive parts of every set of lists by bitmask, and the EU's notified CN lines in each member's imports from the US by code and group, and the bound rates of every line by place and group, simple and trade-weighted, after walking each Schedule's codes to HS2022, and Canada's and Mexico's USMCA claims by month and 10-digit line in every chapter; each takes `--base` |
 | `unit_rates.py` | the parts of a rate per unit (amount per kg, item, dozen or liter and a percentage) and which Comtrade unit may measure each |
-| `../databricks.yml`, `../resources/`, `../spark/jobs/` | the Databricks asset bundle: the ten jobs as one job of ten tasks on a job cluster (never deployed) |
+| `../databricks.yml`, `../resources/`, `../spark/jobs/` | the Databricks asset bundle: the eleven jobs as one job of eleven tasks on a job cluster (never deployed) |
 | `../infra/` | Terraform: the Snowflake database, schemas, warehouse, resource monitor, stage and roles, and the Databricks job (validated, never applied) |
 | `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, the SharePoint library of kept versions (`sharepoint.py`), regional value content, the USMCA tariff shift with de minimis, Party-specific items and accumulation, production in the region from a supplier's costs (`supplier_costs.py`, Article 4.11.3), its Excel workbook (`origin_workbook.py`), the automotive Appendix's four tests (`automotive.py`) and the origin brief (`origin_deck.py`), which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
