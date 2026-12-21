@@ -148,7 +148,32 @@ national gain 0.0341 and W is 0.0341 - 0.0621 = -0.0280 per dollar of imports, s
 = 0.549: free trade holds for anyone who discounts the future at less than 1 / 0.549 - 1 = 82% a year. With the
 project's assumptions it cannot be held: the US threat of 2% costs the partner less than its own 32% tariff gains
 it, so the war is no punishment. This is the reasoning behind trade agreements that allow retaliation (Bagwell and
-Staiger); the page assumes the threat is believed and the punishment is the optimal tariff, not something harsher.
+Staiger).
+
+**The trigger strategy, and a harsher or milder threat.** The rule each country follows is a *trigger strategy*: "I
+keep free trade for as long as you do; the first time you set a tariff, I set mine, and keep it for ever." The tariff
+I answer with is the punishment. It need not be my optimal tariff: real retaliation, such as the 2018 to 2019 rounds,
+came in round rates on lists of goods. Call F what my punishment costs your exporters each year. If you cheat you gain
+T once (your optimal tariff on my goods) and T - F every year after (you keep your tariff, and I keep mine), so you
+keep free trade when d is at least T / F. A harsher punishment makes F larger and the patience needed smaller; with
+no punishment F is 0 and nothing holds free trade.
+
+By hand, with straight-line demand and supply (both slopes giving elasticity 1 at the starting point, $1 of trade each
+way): a duty t lowers the sellers' price by t / 2 and raises the buyers' by t / 2, and trade stops at t = 200%. The
+best duty for the importer is 2/3 (67%): it gains T = 1/6, and the exporter loses 5/18. So free trade needs d of at
+least (1/6) / (5/18) = 0.6. Punish with twice that duty, 4/3, and the exporter loses 4/9, so d needs to be only
+(1/6) / (4/9) = 0.375. At 200%, where trade stops, the exporter loses all of 1/2, and d = 1/3; a harsher punishment
+than that changes nothing, because there is no trade left to hurt.
+
+But would I carry out a punishment harsher than my optimal tariff? Every point above it costs me too: at 4/3 my own
+gain from the duty is 0 instead of 1/6, and at 200% it is -1/2. So, once you have cheated, punishing that hard is not
+my best answer, and a threat I would not carry out is not believable (game theorists say it is not *subgame perfect*).
+At my optimal tariff the threat is believable, because it is what I would do anyway; below it, I would gladly go at
+least that far. The page draws the patience both countries need against the size of the punishment, from 0% to 300%
+of each one's optimal tariff, with the part above 100% shaded as not credible. Its curves use constant elasticities,
+where trade never quite stops, so it has no prohibitive tariff and caps a punishment at 1000%. It stays a model of
+one partner and one product in partial equilibrium; with more partners each country's best tariff would depend on the
+others', which needs a general-equilibrium model.
 
 ## 7. What an average hides
 
