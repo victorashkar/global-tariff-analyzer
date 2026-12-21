@@ -6,6 +6,17 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ### Added
 
+- USMCA Article 4.11.3 now reaches the tariff shift, not only the value content. Under a material whose line ends with
+  its supplier's figure (`supplier Mexico 3000`), lines starting with `-` can list the supplier's own non-originating
+  materials with their codes; when the supplier made the material in Canada, Mexico or the United States, those
+  materials, not the material as a whole, are tested for the good's change of classification and de minimis. The
+  origin page shows the materials tested before and after and each way's result both ways, quoting the article on
+  the row it changes; the origin workbook gets a *Supplier inputs* sheet whose rows feed the way sheets by formula,
+  so typing another country for the supplier flips the verdict; the origin brief gets a slide of the materials tested
+  before and after; and the SharePoint library a *Tariff shift from supplier inputs* column. A boiler part whose
+  Mexican shell fails the change of heading as a whole ($4,500) meets it through the supplier's Chinese plate, with
+  only $600 of fittings left to de minimis; the same shell from China changes nothing.
+
 - The punishment slider of the optimal-tariff page can use straight-line demand and supply instead of constant
   elasticities (a switch, or `shape=lines` in the address without JavaScript). The slider then ends at the
   prohibitive tariff, where trade stops; the chart, redrawn with a short fade (none under reduced motion), marks the

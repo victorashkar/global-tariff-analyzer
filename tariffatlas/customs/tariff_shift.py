@@ -37,6 +37,12 @@ only (Chapter Rule 2, 3 and 1). Each failing material's weight is shown as its o
 shares are added. Neither agreement has
 Party-specific tariff items with stored national lines: an item a rule names is matched on its whole subheading.
 
+Production in the region on a bought material (USMCA Article 4.11.3, through_suppliers). A material bought from a
+supplier who produced it in Canada, Mexico or the United States, whose supplier's block lists the supplier's own
+non-originating materials with their codes, is replaced by those materials in the test: they, not the material as a
+whole, take the change of classification and de minimis, and their lines say so. A supplier elsewhere, or a block
+with the supplier's figure only, leaves the material tested whole.
+
 The good originates when any alternative is met. An alternative whose words the reader could not turn
 into data, or that carries a condition no code can settle (weights, processes, "of a kind for use in a
 motor vehicle"), is quoted and left to the reader.

@@ -22,8 +22,8 @@ its tests and its part of HOW_IT_WORKS.md.
   scopes of orders whose notices predate the Federal Register's online text.
 - Drawback conditions the stored text does not hold: the annexes (13)(a) of 2026-06960 points to (page images), and polysilicon's paragraph (8) of 2026-16400, whose headings are not in
   the stored schedule yet.
-- USMCA rules of origin, what is left: the 178 ways to qualify kept as text, whether a supplier's own non-originating
-  materials make the good's change of classification (Article 4.11.3 is applied to value content only), the chapter notes of chapters 61 to 63 (sewing
+- USMCA rules of origin, what is left: the 178 ways to qualify kept as text, a supplier's own materials traced back
+  to their own suppliers in turn (they are taken as non-originating), the chapter notes of chapters 61 to 63 (sewing
   thread, pocket bags, fabrics that must be formed in the region), Canada's and Mexico's lines for the three items
   Section C leaves out (only the US text prints lines for them), and of the automotive Appendix the change of heading
   of its Article 2, the parts of Tables B to G, heavy trucks and the averaging periods.
@@ -71,6 +71,15 @@ VNM by formulas over a supplier column per material; the brief has a slide of VN
 *Supplier costs used* column marks the checks that rest on a supplier's figures. A boiler part of 8402.90 with a
 shell machined in Mexico goes from 35.00% and 18.75% to 65.00% and 56.25% and meets its rule, on the page, in the
 workbook's formulas and on the slide; the same shell from China changes nothing.
+USMCA Article 4.11.3 applied to the change of classification (21 December 2026): under a material bought from a
+supplier, lines starting with `-` list the supplier's own non-originating materials with their codes, and for a
+supplier in Canada, Mexico or the United States they, not the material as a whole, take the good's tariff shift and
+de minimis (`tariff_shift.through_suppliers`). The page shows the materials tested before and after and quotes the
+article on the row it changes; the origin workbook's *Supplier inputs* sheet feeds the way sheets by formula, so
+typing another country for the supplier flips the verdict; the brief has a slide of the materials tested before and
+after; SharePoint has a *Tariff shift from supplier inputs* column. A boiler part of 8402.90 whose Mexican shell fails
+the change of heading whole meets it through the supplier's Chinese plate (only $600 of fittings left, within de
+minimis), at 50.00% and 37.50% value content that could not save it; the same shell from China changes nothing.
 Bound rates by line of Switzerland, Australia, Viet Nam and Taiwan, one paced Airflow task per Schedule (20 December
 2026): `bound_refresh.SCHEDULES` holds twelve Schedules (101,312 lines, 38 places), each with the HS edition its CTS
 page names (Switzerland HS2007, Australia HS2012, Viet Nam and Taiwan HS2017), and US exports of 2025 by code to the
