@@ -7,8 +7,10 @@ appraises duty on (`fobvalue`): US imports of bottled water (220110) from Fiji i
 `primaryValue` and `cifvalue` and 242,854 in `fobvalue`. `partner_totals` keeps both for each partner's total.
 Only the totals are kept: all customs procedures (C00), all modes of transport (0), no second
 partner (0). With each code's value the answer gives its net weight in kilograms (`netWgt`, which Comtrade
-sometimes estimates) and a quantity (`qty`) in the unit its `qtyUnitCode` names (QUANTITY_UNITS); both are kept,
-because a rate per kilogram or per item needs them to become a percentage (tariffatlas/spark/unit_values.py).
+sometimes estimates, saying so in `isNetWgtEstimated`) and a quantity (`qty`) in the unit its `qtyUnitCode` names
+(QUANTITY_UNITS); both are kept, with the flag, because a rate per kilogram or per item needs them to become a
+percentage (tariffatlas/spark/unit_values.py, and for bound rates per 100 kg tariffatlas/bound_unit_aves.py, which
+keeps the lines whose weight is estimated apart).
 """
 import hashlib
 import json
@@ -80,8 +82,9 @@ def _amount(value):
 
 
 def records(text):
-    """[{hs6, value_usd, net_wgt_kg, qty, qty_unit_code}] of one answer, totals only; FetchError when the API
-    refused. A missing weight or quantity is None; qty_unit_code is -1 when Comtrade has no unit for the code."""
+    """[{hs6, value_usd, net_wgt_kg, net_wgt_estimated, qty, qty_unit_code}] of one answer, totals only; FetchError
+    when the API refused. A missing weight or quantity is None; net_wgt_estimated is True where Comtrade marks the
+    weight as its own estimate (isNetWgtEstimated); qty_unit_code is -1 when Comtrade has no unit for the code."""
     answer = json.loads(text)
     if "data" not in answer:
         raise http.FetchError("Comtrade answered without data: %s" % (answer.get("message") or answer))
@@ -91,7 +94,8 @@ def records(text):
                 and row.get("partner2Code") in (0, None) and len(str(row["cmdCode"])) == 6):
             unit = row.get("qtyUnitCode")
             out.append({"hs6": str(row["cmdCode"]), "value_usd": float(row["primaryValue"]),
-                        "net_wgt_kg": _amount(row.get("netWgt")), "qty": _amount(row.get("qty")),
+                        "net_wgt_kg": _amount(row.get("netWgt")),
+                        "net_wgt_estimated": bool(row.get("isNetWgtEstimated")), "qty": _amount(row.get("qty")),
                         "qty_unit_code": -1 if unit is None else int(unit)})
     return out
 
