@@ -181,6 +181,9 @@ class Material:
     supplier: str = ""          # where the supplier produced it: CA, MX, US, or another country as typed
     supplier_vnm: float = None  # dollars of non-originating materials the supplier used in it (USMCA Article 4.11.3,
                                 # customs/supplier_costs.py); None when not given
+    inputs: tuple = ()          # (Material,) those non-originating materials with their codes, when the supplier's
+                                # block lists them on lines "- 7208.51, 2400, steel plate" under the material's line
+    bought: str = ""            # on one of those inputs: the label of the material its supplier used it in
 
     @property
     def elastomeric(self):
@@ -255,6 +258,8 @@ class Assessment:
     agreement: str = "USMCA"
     assembled: bool = False     # the user states the good was cut (or knit to shape) and sewn in the Parties
     short_supply: list = field(default_factory=list)   # [korus_textiles.ShortSupply] of the materials marked so
+    swapped: list = field(default_factory=list)        # [Material] bought from a supplier in a Party whose own
+                                                       # non-originating materials were tested in its place (4.11.3)
 
     @property
     def terms(self):
@@ -416,10 +421,16 @@ def read_materials(text):
     a field "originating" marks a bought-in material the user says is originating (yarn_suppliers.apply); a field
     "supplier Mexico 1500" gives the country where its supplier produced it and the dollars of non-originating
     materials the supplier used (USMCA Article 4.11.3, supplier_costs.py); those fields may come in any order after
-    the name. ShiftError names the first bad line."""
+    the name. Under a line with a supplier field, lines starting "-" list the supplier's own non-originating
+    materials, "code, value, name (optional)" and a weight for a textile good (the supplier's block): they must add
+    up to the supplier's figure, and through_suppliers tests them in place of the material. ShiftError names the
+    first bad line."""
     out = []
     for number, line in enumerate((text or "").splitlines(), 1):
         if not line.strip():
+            continue
+        if line.strip().startswith("-"):
+            out.append(_supplier_input(out, number, line.strip()[1:].strip()))
             continue
         parts = [p.strip() for p in line.split(",", 2)]
         if len(parts) < 2:
@@ -463,7 +474,35 @@ def read_materials(text):
             fields.pop()
         out.append(Material(code, value, ", ".join(fields), party, weight, elastomeric, short, ticked, supplier,
                             supplier_vnm))
+    for m, number in zip(out, _numbers(text)):
+        if m.inputs and abs(sum(i.value for i in m.inputs) - m.supplier_vnm) > 0.005:
+            raise ShiftError("Material line %d: the supplier's materials listed under it add up to $%s, not the "
+                             "$%s of non-originating materials its supplier field gives." % (
+                                 number, figure(sum(i.value for i in m.inputs)), figure(m.supplier_vnm)))
     return out
+
+
+def _numbers(text):
+    """The line number of each material line (not the "-" lines of a supplier's block) of the materials text."""
+    return [n for n, line in enumerate((text or "").splitlines(), 1) if line.strip() and not line.strip().startswith("-")]
+
+
+def _supplier_input(out, number, line):
+    """Add one of the supplier's own non-originating materials, given on a "-" line, to the material above it, and
+    return that material with it."""
+    if not out or out[-1].supplier_vnm is None:
+        raise ShiftError("Material line %d: a line starting with - lists a supplier's own non-originating material, so "
+                         "it must follow a material whose line ends with a supplier field, such as "
+                         "supplier Mexico 3000." % number)
+    try:
+        found, = read_materials(line)
+    except ShiftError as exc:
+        raise ShiftError(re.sub(r"([Mm]aterial line) 1\b", r"\g<1> %d" % number, str(exc)))
+    if found.party or found.ticked_originating or found.supplier or found.short_supply:
+        raise ShiftError("Material line %d: a supplier's material listed under a material is one of its "
+                         "non-originating materials: give its code, value, name and weight only." % number)
+    material = out.pop()
+    return replace(material, inputs=material.inputs + (replace(found, bought=material.label),))
 
 
 def _item_note(code, low, item_lines):
@@ -555,7 +594,8 @@ def assess_alternative(book, rule, alternative, good, materials, unlisted, costs
     for c in checks:
         verb = ("needs no change" if alternative.shift is None and c.passes else "makes the change" if c.passes
                 else "undecided" if c.passes is None else "does not make the change")
-        lines.append("%s, $%s: %s; %s." % (c.material.label, figure(c.material.value), verb, c.reason))
+        lines.append("%s, $%s: %s; %s.%s" % (c.material.label, figure(c.material.value), verb, c.reason,
+                                             supplier_words(c.material)))
         found = short_supply.get(id(c.material))
         if found is not None and not found.counts and c.passes is False:
             lines.append(korus_textiles.refused_words(found))
@@ -844,8 +884,35 @@ def no_items():
     return lines
 
 
+def through_suppliers(agreement, materials):
+    """(the materials the good's rule tests, [Material] replaced) under USMCA Article 4.11.3: a material bought from a
+    supplier who produced it in Canada, Mexico or the United States, with the supplier's own non-originating materials
+    listed under it, is replaced by those materials, so they, not the material as a whole, take the change of
+    classification and de minimis. Production in the region "may contribute toward the originating status of a good,
+    regardless of whether that production was sufficient to confer originating status to the material itself". A
+    supplier anywhere else, a material whose supplier lists nothing, and any other agreement change nothing."""
+    if agreement != "USMCA":
+        return list(materials), []
+    tested, swapped = [], []
+    for m in materials:
+        if m.inputs and m.supplier in PARTIES:
+            tested.extend(m.inputs)
+            swapped.append(m)
+        else:
+            tested.append(m)
+    return tested, swapped
+
+
+def supplier_words(material):
+    """' Article 4.11.3: ...' on the line of a supplier's own material tested in place of the material bought; ''."""
+    if not material.bought:
+        return ""
+    return (" It is one of the non-originating materials the supplier used in %s, tested in its place (Article "
+            "4.11.3)." % material.bought)
+
+
 def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weight=None, agreement="USMCA",
-           assembled=False, ticked=False, entered=None):
+           assembled=False, ticked=False, entered=None, suppliers=True):
     """Assessment of a good under the rule of its code of one agreement (USMCA, KORUS or CAFTA-DR; only USMCA has
     Party-specific tariff items with national lines and renumbering, below). materials: [Material], non-originating;
     unlisted: dollars of non-originating materials given no code; accumulated: [Material] the caller counted
@@ -855,7 +922,9 @@ def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weig
     of the component that determines its classification, for de minimis by weight of a textile good (Article 6.1);
     ticked: the user confirms that the materials marked short supply match an entry of KORUS Appendix 4-B-1 by
     description and HS code; entered: the date of entry (None: today), for Annex 4-B's end (korus_textiles) and for
-    the KORUS and CAFTA-DR rules an amendment changed from a date (rule_amendments.in_force).
+    the KORUS and CAFTA-DR rules an amendment changed from a date (rule_amendments.in_force); suppliers: under USMCA,
+    test a material bought from a supplier in the region through its supplier's own materials where they are listed
+    (through_suppliers, Article 4.11.3); False tests every material whole, as before the article.
 
     When Section C lists the good's US line under a Party-specific tariff item that has a rule, that rule is
     applied instead of the subheading's (Annex 4-B, Section A(c)). So it is when the line Section C lists was
@@ -865,6 +934,7 @@ def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weig
     today (8473.40.41), both items' rules are applied, each with its own item, and the verdict can depend on which
     goods of the line it is."""
     good = read_code(good_text, "the good's code")
+    materials, swapped = through_suppliers(agreement, materials) if suppliers else (list(materials), [])
     found = [korus_textiles.short_supply(book, good, m, ticked, entered, agreement)
              for m in materials if m.short_supply]
     by_material = {id(f.material): f for f in found}
@@ -899,7 +969,7 @@ def assess(book, good_text, materials, costs, unlisted=0.0, accumulated=(), weig
     return Assessment(good, results, quoted, materials, unlisted, item=item, items=book.origin_items(code=good),
                       accumulated=list(accumulated), partial=partial, applying=items, paths=book.renumbered_to(good),
                       displaced=book.origin_rules(good) if applying else [], named=named_items(rules, lines),
-                      weight=weight, assembled=assembled, short_supply=found)
+                      weight=weight, assembled=assembled, short_supply=found, swapped=swapped)
 
 
 def _appendix_4_1_b_caveat(book, results, counted):
