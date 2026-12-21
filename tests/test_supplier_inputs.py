@@ -26,10 +26,11 @@ from urllib.parse import urlencode
 
 import pytest
 from openpyxl import load_workbook
+from pptx import Presentation
 
 from formula_evaluator import Evaluator
 
-from tariffatlas.customs import origin_workbook, tariff_shift
+from tariffatlas.customs import origin_deck, origin_workbook, tariff_shift
 from tariffatlas.paths import DATA
 from tariffatlas.sources import usmca
 from tariffatlas.web import origin_pages
@@ -177,3 +178,34 @@ def test_no_supplier_inputs_sheet_when_no_supplier_lists_its_materials(store):
     _, book = workbook(store, origin_pages.SUPPLIER_EXAMPLE)
     assert "Supplier inputs" not in book.sheetnames
     assert book["Origin check"]["Q17"].value is None
+
+
+def deck_slides(store, example):
+    result = origin_pages.assess(example, store)
+    return [s for s in Presentation(io.BytesIO(origin_deck.origin_deck(store, result))).slides
+            if s.shapes.title is not None]
+
+
+def test_the_brief_has_a_slide_of_the_materials_tested_before_and_after(store):
+    slide, = [s for s in deck_slides(store, SUPPLIER_INPUTS_EXAMPLE)
+              if s.shapes.title.text_frame.text.startswith("Article 4.11.3 and the tariff shift")]
+    assert slide.shapes.title.text_frame.text == ("Article 4.11.3 and the tariff shift: the good meets its rule, does "
+                                                  "not meet taken whole")
+    table, = [s.table for s in slide.shapes if s.has_table]
+    assert [[c.text for c in row.cells] for row in table.rows] == [
+        ["Material bought", "Supplier produced it in", "Tested before", "Tested after"],
+        ["machined boiler shell (8402.90)", "Mexico", "machined boiler shell (8402.90), 4,500",
+         "steel plate from China (7208.51), 2,400; boiler fittings from China (8402.90), 600"]]
+    texts = [s.text_frame.text for s in slide.shapes if s.has_text_frame and s != slide.shapes.title]
+    assert texts[-1].splitlines() == [
+        "Way 1 of 8402.90: not met taken whole, met through the suppliers' materials",
+        "Way 2 of 8402.90: not met taken whole, not met through the suppliers' materials"]
+    notes = slide.notes_slide.notes_text_frame.text
+    assert "Article 4.11.3: “%s”" % ARTICLE in notes
+    assert "the materials that do not make the change are worth $600, 6.00% of the transaction value $10,000" in notes
+
+
+def test_no_such_slide_for_the_shell_from_china(store):
+    titles = [s.shapes.title.text_frame.text for s in deck_slides(store, SUPPLIER_INPUTS_OUTSIDE_EXAMPLE)]
+    assert "Production in the region, Article 4.11.3: VNM 6,500 to 6,500" in titles
+    assert not any(t.startswith("Article 4.11.3 and the tariff shift") for t in titles)
