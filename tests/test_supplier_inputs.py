@@ -20,12 +20,16 @@ net cost.
 So the good meets its rule only through its supplier's materials. From a supplier in China nothing changes: the shell
 is tested whole, VNM = 6,500 (35.00% and 18.75%), and both ways fail.
 """
+import io
 import re
 from urllib.parse import urlencode
 
 import pytest
+from openpyxl import load_workbook
 
-from tariffatlas.customs import tariff_shift
+from formula_evaluator import Evaluator
+
+from tariffatlas.customs import origin_workbook, tariff_shift
 from tariffatlas.paths import DATA
 from tariffatlas.sources import usmca
 from tariffatlas.web import origin_pages
@@ -124,3 +128,52 @@ def test_the_page_shows_the_materials_tested_before_and_after_and_quotes_the_art
     html, text = page_text(browser, SUPPLIER_INPUTS_OUTSIDE_EXAMPLE)
     assert 'class="supplier-inputs"' not in html
     assert "The good does not meet the product-specific rule of 8402.90" in text
+
+
+def workbook(store, example):
+    result = origin_pages.assess(example, store)
+    return result, load_workbook(io.BytesIO(origin_workbook.origin_workbook(store, result)))
+
+
+def test_the_workbook_tests_the_suppliers_materials_by_formula_and_flips_with_the_suppliers_country(store):
+    _, book = workbook(store, SUPPLIER_INPUTS_EXAMPLE)
+    assert book.sheetnames[:4] == ["Origin check", "Supplier inputs", "Way 1", "Way 2"]
+    inputs = book["Supplier inputs"]
+    assert [[inputs.cell(r, c).value for c in (2, 4, 5, 6, 10)] for r in (5, 6)] == [
+        [17, "steel plate from China", "720851", 2400, "='Origin check'!Q17"],
+        [17, "boiler fittings from China", "840290", 600, "='Origin check'!Q17"]]
+    check = book["Origin check"]
+    assert check["A17"].value == "machined boiler shell" and check["Q17"].value == "=IF(AND(E17=0,N17=1),1,0)"
+    calc = Evaluator(book)
+    assert calc.name("Non_originating_total") == 5000
+    assert calc.name("RVC_transaction_value") == pytest.approx(0.5)
+    assert calc.name("RVC_net_cost") == pytest.approx(0.375)
+    # Way 1: the shell's row is out (P = 0), the plate passes, the fittings fail at $600, within the $1,000.
+    assert (calc.name("Way1_Failing_value"), calc.name("Way1_De_minimis_saves"), calc.name("Way1_Met")) == (600, 1, 1)
+    assert calc.name("Way2_Met") == 0 and calc.name("Verdict") == "meets"
+    way = book["Way 1"]
+    shell = next(r for r in range(1, 40) if way["B%d" % r].value == "='Origin check'!B17")
+    assert way["P%d" % shell].value == "=1-'Origin check'!Q17"
+    assert way["I%d" % shell].value == "=IF(OR(H{0}=1,P{0}=0),0,C{0})".format(shell)
+    # A reviewer who types China for the supplier sends the shift back to the shell as a whole: the good fails.
+    sheet, _ = calc.names["Good_code"]
+    calc.set(sheet, "L17", "CN")
+    assert (calc.name("Way1_Failing_value"), calc.name("Way1_Met"), calc.name("Non_originating_total")) == (4500, 0, 6500)
+    assert calc.name("Verdict") == "does not meet"
+
+
+def test_the_workbook_of_the_shell_from_china_fails_and_meets_when_switched_to_mexico(store):
+    _, book = workbook(store, SUPPLIER_INPUTS_OUTSIDE_EXAMPLE)
+    calc = Evaluator(book)
+    assert (calc.name("Way1_Failing_value"), calc.name("Non_originating_total")) == (4500, 6500)
+    assert calc.name("Verdict") == "does not meet"
+    sheet, _ = calc.names["Good_code"]
+    calc.set(sheet, "L17", "MX")
+    assert (calc.name("Way1_Failing_value"), calc.name("Non_originating_total")) == (600, 5000)
+    assert calc.name("Verdict") == "meets"
+
+
+def test_no_supplier_inputs_sheet_when_no_supplier_lists_its_materials(store):
+    _, book = workbook(store, origin_pages.SUPPLIER_EXAMPLE)
+    assert "Supplier inputs" not in book.sheetnames
+    assert book["Origin check"]["Q17"].value is None

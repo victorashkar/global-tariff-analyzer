@@ -13,6 +13,9 @@ blue type):
                         in region  = IF(OR(supplier="CA", supplier="MX", supplier="US"), 1, 0)
                         moved      = IF(AND(originating=0, in region=1, ISNUMBER(supplier's VNM)),
                                         MAX(value - supplier's VNM, 0), 0)
+                    When the supplier's own non-originating materials are listed, column Q says whether the
+                    shift is tested through them instead of the material as a whole (Article 4.11.3):
+                        through inputs = IF(AND(originating=0, in region=1), 1, 0)
                     VNM = the materials not counted as originating, plus any value given no code, less
                     the production moved (Supplier_production_moved);
                     RVC by transaction value (TV - VNM) / TV and by net cost (NC - VNM) / NC, with
@@ -37,6 +40,11 @@ blue type):
                     the weights, the component's weight and the two percentages are named inputs; the rule's regional value content
                     thresholds where the way asks for them (not needed when VNM is within the limit,
                     Article 4.12.3), and whether the way is met.
+    Supplier inputs those listed materials, one row each under the material bought, with their codes and
+                    values (inputs) and "tested" = the Origin check's column Q. On the way sheets they follow
+                    the materials bought, and a column P keeps each row out of the failing value and weights
+                    when it is not tested: the material bought while Q is 1, its supplier's materials while Q
+                    is 0. Typing another country for the supplier flips the verdict.
     Items           the US lines Section C of Annex 4-B gives each Party-specific item the check uses, and
                     the lines of today those no longer in the schedule were renumbered to, each item a
                     named range.
@@ -115,6 +123,7 @@ from .workbook import BOLD, INPUT_LEGEND, MONEY, PERCENT, PLAIN, TITLE, _input, 
 KG = "0.000##"
 
 CHECK = "Origin check"
+SUPPLIER_INPUTS = "Supplier inputs"
 ITEMS = "Items"
 CONCORDANCE = "Concordance"
 SOURCES = "Sources"
@@ -295,12 +304,14 @@ def origin_workbook(store, result):
               "Counted as originating", "Non-originating value", "Originating value", "Annex 4-A excludes (1 or 0)",
               "Annex 4-A's words", "Weight, kg (textile goods)", "Elastomeric (1 or 0)",
               "Supplier produced it in (CA, MX, US or another country)", "Supplier's non-originating materials, US dollars",
-              "Supplier in the region (1 or 0)", "Moved out of VNM (Article 4.11.3)", "Non-originating value after 4.11.3")
+              "Supplier in the region (1 or 0)", "Moved out of VNM (Article 4.11.3)", "Non-originating value after 4.11.3",
+              "Shift tested through the supplier's materials (Article 4.11.3, 1 or 0)")
     row = FIRST_MATERIAL_ROW - 1
     for col, text in enumerate(header, 1):
         check.cell(row, col, text).font = BOLD
-    for col in "LMNOP":
+    for col in "LMNOPQ":
         check.column_dimensions[col].width = 20
+    with_inputs = [m for m in materials if m.inputs]
     first = FIRST_MATERIAL_ROW
     for index, m in enumerate(materials):
         r = first + index
@@ -323,6 +334,10 @@ def origin_workbook(store, result):
         _formula(check.cell(r, 14), '=IF(OR(L{0}="CA",L{0}="MX",L{0}="US"),1,0)'.format(r))
         _formula(check.cell(r, 15), "=IF(AND(E{0}=0,N{0}=1,ISNUMBER(M{0})),MAX(C{0}-M{0},0),0)".format(r), MONEY)
         _formula(check.cell(r, 16), "=F%d-O%d" % (r, r), MONEY)
+        # Article 4.11.3 for the shift: a material whose supplier's own materials are listed on the Supplier inputs
+        # sheet is tested through them while its supplier is in the region and it is not counted as originating.
+        if with_inputs:
+            _formula(check.cell(r, 17), "=IF(AND(E{0}=0,N{0}=1),1,0)".format(r) if m.inputs else 0)
     last = first + max(len(materials), 1) - 1
     row = last + 2
     totals = [
@@ -334,7 +349,8 @@ def origin_workbook(store, result):
          "a material's value less its supplier's non-originating materials, for a supplier in CA, MX or US"),
         ("Non_originating_total", "Non-originating materials (VNM)",
          "=Non_originating_before_4_11_3-Supplier_production_moved", MONEY,
-         "materials counted as originating are left out; the shift test still takes each material at its full value"),
+         "materials counted as originating are left out; the shift test takes each material at its full value, or "
+         "through its supplier's materials where column Q is 1"),
         ("Originating_total", "Originating materials (VOM)", "=Originating_other+SUM(G%d:G%d)" % (first, last), MONEY, ""),
         ("Net_cost", "Net cost (NC)", "=IF(Total_cost>0,Total_cost-Excluded_costs,0)", MONEY, "total cost less excluded costs"),
         ("De_minimis_limit", "De minimis limit, US dollars", "=De_minimis_percent*MAX(Transaction_value,Total_cost)", MONEY,
@@ -379,6 +395,9 @@ def origin_workbook(store, result):
     _name(book, "Way_sheets_fit", check, match.coordinate)
     row += 1
 
+    supplier_rows = _supplier_inputs_sheet(book.create_sheet(SUPPLIER_INPUTS), store, shift, materials, first) \
+        if with_inputs else None
+
     # One sheet per way, then the verdict of each rule on the first sheet.
     row += 1
     check.cell(row, 1, "Ways to qualify (any one is enough)").font = BOLD
@@ -391,7 +410,8 @@ def origin_workbook(store, result):
             title = ("Rule %d way %d" % (rule_number, way)) if several else "Way %d" % way
             prefix = title.replace(" ", "")
             sheet = book.create_sheet(title)
-            met = _way_sheet(book, sheet, prefix, rule_result.rule, r, materials, first, shift, item_names, lines)
+            met = _way_sheet(book, sheet, prefix, rule_result.rule, r, materials, first, shift, item_names, lines,
+                             supplier_rows=supplier_rows)
             met_names.append(met)
             if r.status == "unread":
                 unread.append(way)
@@ -423,9 +443,56 @@ def origin_workbook(store, result):
         _text(sources.cell(row, 2), "data/usmca/appendix_automotive.txt (Articles 1, 3, 6 and 7 and Tables A.1 and A.2 "
                                     "of the Appendix to Annex 4-B), from %s; the thresholds are the dbt seed "
                                     "warehouse/seeds/automotive_thresholds.csv" % usmca.PDF_URL).font = PLAIN
-    order = {CHECK: 0, AUTOMOTIVE: 0.5, ITEMS: 2, CONCORDANCE: 3, SOURCES: 4}
+    order = {CHECK: 0, AUTOMOTIVE: 0.5, SUPPLIER_INPUTS: 0.7, ITEMS: 2, CONCORDANCE: 3, SOURCES: 4}
     book._sheets.sort(key=lambda ws: order.get(ws.title, 1))
     return _save(book)
+
+
+def _supplier_inputs_sheet(sheet, store, shift, materials, first):
+    """USMCA Article 4.11.3 for the change of classification: one row per non-originating material a supplier used in a
+    material bought, under that material's row of the Origin check. Column J is 1 while the Origin check tests the
+    material bought through these rows (its column Q: the supplier in Canada, Mexico or the United States, the
+    material not counted as originating), so typing another country for the supplier there sends the way sheets back
+    to the material as a whole. Returns [(Material, row)] for the way sheets."""
+    sheet["A1"] = "Supplier inputs: the suppliers' own non-originating materials (USMCA Article 4.11.3)"
+    sheet["A1"].font = TITLE
+    _text(sheet["A2"], "For a material bought from a supplier who produced it in Canada, Mexico or the United States, "
+                       "these materials, not the material as a whole, take the change of classification and de "
+                       "minimis on the way sheets. The figures are the supplier's, as typed on the page; keep the "
+                       "supplier's statement of them with the claim.").font = PLAIN
+    header = ("Material bought", "Origin check row", "Supplier produced it in", "Supplier's material", "Code (digits)",
+              "Value, US dollars", "Annex 4-A excludes (1 or 0)", "Weight, kg (textile goods)", "Elastomeric (1 or 0)",
+              "Tested in place of the material bought (1 or 0)", "Value tested, US dollars")
+    for col, text in enumerate(header, 1):
+        sheet.cell(4, col, text).font = BOLD
+    for col, width in zip("ABCDEFGHIJK", (34, 10, 14, 34, 14, 14, 12, 12, 12, 18, 16)):
+        sheet.column_dimensions[col].width = width
+    out, row = [], 5
+    for index, m in enumerate(materials):
+        source = first + index
+        start = row
+        for i in m.inputs:
+            _formula(sheet.cell(row, 1), "='%s'!A%d" % (CHECK, source))
+            sheet.cell(row, 2, source).font = PLAIN
+            _formula(sheet.cell(row, 3), "='%s'!L%d" % (CHECK, source))
+            _input(sheet.cell(row, 4), i.name or tariff_shift.dotted(i.code))
+            _input(sheet.cell(row, 5), i.code)
+            _input(sheet.cell(row, 6), i.value, MONEY)
+            excluded = store.book.de_minimis_exceptions(i.code, shift.good)
+            _input(sheet.cell(row, 7), 1 if excluded else 0)
+            _input(sheet.cell(row, 8), i.weight, KG)
+            _input(sheet.cell(row, 9), 1 if i.elastomeric else 0)
+            _formula(sheet.cell(row, 10), "='%s'!Q%d" % (CHECK, source))
+            _formula(sheet.cell(row, 11), "=F{0}*J{0}".format(row), MONEY)
+            out.append((i, row))
+            row += 1
+        if m.inputs:
+            sheet.cell(row, 4, "Together").font = BOLD
+            _formula(sheet.cell(row, 6), "=SUM(F%d:F%d)" % (start, row - 1), MONEY)
+            sheet.cell(row, 7, "the supplier's figure on the Origin check:").font = PLAIN
+            _formula(sheet.cell(row, 10), "='%s'!M%d" % (CHECK, source), MONEY)
+            row += 2
+    return out
 
 
 def _rule_words(shift):
@@ -525,9 +592,11 @@ def _items_sheet(book, sheet, store, wanted):
 
 
 def _way_sheet(book, sheet, prefix, rule, result, materials, first, shift, item_names, lines, agreement="USMCA",
-               layout=None):
+               layout=None, supplier_rows=None):
     """Write one way's tests; returns the defined name of the cell that says whether it is met (1 or 0). layout, a
-    dict, gets the row of the first material ('top'), for the De minimis sheet."""
+    dict, gets the row of the first material ('top'), for the De minimis sheet. supplier_rows: [(Material, row)] of the
+    suppliers' own materials on the Supplier inputs sheet (USMCA Article 4.11.3), tested below the materials bought,
+    each row then tested only where column P says so."""
     terms = tariff_shift.TERMS[agreement]
     alternative = result.alternative
     good_item = shift.item
@@ -574,7 +643,7 @@ def _way_sheet(book, sheet, prefix, rule, result, materials, first, shift, item_
     header = ("Material", "Code", "Non-originating value", "Counted as originating", "Excepted by the rule",
               "Allowed by the rule", "Changes classification", "Passes", "Value that fails", "%s excludes" % terms.exceptions,
               "Fails and excluded", "The app's reading", "Weight that fails, kg", "Elastomeric weight that fails, kg",
-              "Fails without a weight")
+              "Fails without a weight") + (("Tested here (Article 4.11.3, 1 or 0)",) if supplier_rows else ())
     row += 1
     for col, text in enumerate(header, 1):
         sheet.cell(row, col, text).font = BOLD
@@ -582,13 +651,27 @@ def _way_sheet(book, sheet, prefix, rule, result, materials, first, shift, item_
     if layout is not None:
         layout["top"] = top
     checks = {id(c.material): c for c in result.checks}
+    # Where each row's figures come from: the Origin check's row of a material bought, or, for a supplier's own
+    # material (Article 4.11.3), its row on the Supplier inputs sheet; "tested" is 1 where the row takes the shift.
+    sources = []
     for index, m in enumerate(materials):
-        r, source = top + index, first + index
+        source = first + index
+        sources.append((m, {"name": "'%s'!A%d" % (CHECK, source), "code": "'%s'!B%d" % (CHECK, source),
+                            "value": "'%s'!F%d" % (CHECK, source), "originating": "='%s'!E%d" % (CHECK, source),
+                            "excluded": "'%s'!H%d" % (CHECK, source), "weight": "'%s'!J%d" % (CHECK, source),
+                            "elastic": "'%s'!K%d" % (CHECK, source), "tested": "=1-'%s'!Q%d" % (CHECK, source)}))
+    for m, at in supplier_rows or ():
+        sources.append((m, {"name": "'%s'!D%d" % (SUPPLIER_INPUTS, at), "code": "'%s'!E%d" % (SUPPLIER_INPUTS, at),
+                            "value": "'%s'!F%d" % (SUPPLIER_INPUTS, at), "originating": 0,
+                            "excluded": "'%s'!G%d" % (SUPPLIER_INPUTS, at), "weight": "'%s'!H%d" % (SUPPLIER_INPUTS, at),
+                            "elastic": "'%s'!I%d" % (SUPPLIER_INPUTS, at), "tested": "='%s'!J%d" % (SUPPLIER_INPUTS, at)}))
+    for index, (m, ref) in enumerate(sources):
+        r = top + index
         code = "B%d" % r
-        _formula(sheet.cell(r, 1), "='%s'!A%d" % (CHECK, source))
-        _formula(sheet.cell(r, 2), "='%s'!B%d" % (CHECK, source))
-        _formula(sheet.cell(r, 3), "='%s'!F%d" % (CHECK, source), MONEY)
-        _formula(sheet.cell(r, 4), "='%s'!E%d" % (CHECK, source))
+        _formula(sheet.cell(r, 1), "=" + ref["name"])
+        _formula(sheet.cell(r, 2), "=" + ref["code"])
+        _formula(sheet.cell(r, 3), "=" + ref["value"], MONEY)
+        _formula(sheet.cell(r, 4), ref["originating"])
         described = _described_test(alternative, code, "A%d" % r)
         excepted = _either([_range_test(code, lo, hi, item_names) for lo, hi in alternative.except_from])
         if described:               # the described good is allowed though its code is excepted ("any other good")
@@ -599,17 +682,28 @@ def _way_sheet(book, sheet, prefix, rule, result, materials, first, shift, item_
                                                    + described + _within_test(alternative, rule, code)))
         _formula(sheet.cell(r, 7), "=" + _shift_test(alternative, rule, code, good_item, item_names))
         _formula(sheet.cell(r, 8), "=IF(D%d=1,1,IF(E%d=1,0,IF(F%d=1,1,G%d)))" % (r, r, r, r))
-        _formula(sheet.cell(r, 9), "=IF(H%d=1,0,C%d)" % (r, r), MONEY)
-        _formula(sheet.cell(r, 10), "='%s'!H%d" % (CHECK, source))
-        _formula(sheet.cell(r, 11), "=IF(AND(H%d=0,J%d=1),1,0)" % (r, r))
+        _formula(sheet.cell(r, 10), "=" + ref["excluded"])
         reading = checks.get(id(m))
         if reading is None and alternative.parsed:
             reading = tariff_shift.check_material(alternative, rule, shift.good, m, lines, good_item)
-        _text(sheet.cell(r, 12), reading.reason if reading else "").font = PLAIN
-        weight = "'%s'!J%d" % (CHECK, source)
+        _text(sheet.cell(r, 12), (reading.reason + tariff_shift.supplier_words(m)) if reading else "").font = PLAIN
+        weight, elastic = ref["weight"], ref["elastic"]
+        if supplier_rows:
+            # A row not tested here (a material bought whose supplier's materials are tested in its place, or one of
+            # those materials while its supplier is outside the region) neither fails nor is weighed.
+            _formula(sheet.cell(r, 16), ref["tested"])
+            _formula(sheet.cell(r, 9), "=IF(OR(H{0}=1,P{0}=0),0,C{0})".format(r), MONEY)
+            _formula(sheet.cell(r, 11), "=IF(AND(H{0}=0,J{0}=1,P{0}=1),1,0)".format(r))
+            _formula(sheet.cell(r, 13), "=IF(OR(H{0}=1,P{0}=0),0,{1})".format(r, weight), KG)
+            _formula(sheet.cell(r, 14), "=IF(AND(H{0}=0,P{0}=1,{1}=1),{2},0)".format(r, elastic, weight), KG)
+            _formula(sheet.cell(r, 15), "=IF(AND(H{0}=0,P{0}=1,NOT(ISNUMBER({1}))),1,0)".format(r, weight))
+            continue
+        _formula(sheet.cell(r, 9), "=IF(H%d=1,0,C%d)" % (r, r), MONEY)
+        _formula(sheet.cell(r, 11), "=IF(AND(H%d=0,J%d=1),1,0)" % (r, r))
         _formula(sheet.cell(r, 13), "=IF(H%d=1,0,%s)" % (r, weight), KG)
-        _formula(sheet.cell(r, 14), "=IF(AND(H%d=0,'%s'!K%d=1),%s,0)" % (r, CHECK, source, weight), KG)
+        _formula(sheet.cell(r, 14), "=IF(AND(H%d=0,%s=1),%s,0)" % (r, elastic, weight), KG)
         _formula(sheet.cell(r, 15), "=IF(AND(H%d=0,NOT(ISNUMBER(%s))),1,0)" % (r, weight))
+    materials = [m for m, _ in sources]
     bottom = top + max(len(materials), 1) - 1
     row = bottom + 2
     failing = named("Failing value", row, "=SUM(I%d:I%d)+Unlisted_non_originating" % (top, bottom), MONEY,
