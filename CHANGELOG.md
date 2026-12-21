@@ -15,7 +15,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   so typing another country for the supplier flips the verdict; the origin brief gets a slide of the materials tested
   before and after; and the SharePoint library a *Tariff shift from supplier inputs* column. A boiler part whose
   Mexican shell fails the change of heading as a whole ($4,500) meets it through the supplier's Chinese plate, with
-  only $600 of fittings left to de minimis; the same shell from China changes nothing.
+  only $600 of fittings left to de minimis; the same shell from China changes nothing. ([#216])
 
 - The punishment slider of the optimal-tariff page can use straight-line demand and supply instead of constant
   elasticities (a switch, or `shape=lines` in the address without JavaScript). The slider then ends at the
