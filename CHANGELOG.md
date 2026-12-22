@@ -14,7 +14,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   when one has no figure. The columns stack on a phone. A question naming three or more countries is refused with a
   request to ask about two. The first 50 test questions are frozen with their score (37 of 39 answered from an
   expected source) and scored again on every benchmark run; the current set adds 12 two- and three-country
-  questions.
+  questions. ([#219])
 
 - Switzerland's bound duties set per 100 kg now have ad valorem equivalents, so its room under the bindings can be
   averaged: the francs per 100 kg over the dollars per 100 kg of US exports to Switzerland under the code, at the
