@@ -3,7 +3,7 @@
 Every function takes the store and what the question named, and returns lines of the form
 {"text", "citation", "stage", "document"}. Which of them a question gets is decided in chat.py.
 """
-from . import corpus
+from . import comparison, corpus
 from .store import US, WORLD
 
 DRAWBACK_LAW = {"source": "19 U.S.C. 1313 (drawback)", "url": "https://www.law.cornell.edu/uscode/text/19/1313",
@@ -68,8 +68,21 @@ def drawback_line(store, program):
 
 def us_rates(store, iso, group):
     """US duty on one country's goods: country-wide chapter 99 headings, the WITS average, other listed headings."""
-    lines = []
     wide = store.country_wide(iso)
+    lines = country_wide_lines(store, iso, wide)
+    lines.append(wits_line(store, US, iso, group))
+    others = [h for h in store.headings_for(iso) if h not in wide and h["program"]["status"] == "in force"]
+    if others:
+        first = others[0]
+        lines.append(line("%d more live headings name %s for listed products, for example %s (%s: %s)."
+                          % (len(others), store.name(iso), first["htsno"], first["program"]["name"], first["general"]),
+                          store.heading_citation(first), "in force", first["htsno"]))
+    return lines
+
+
+def country_wide_lines(store, iso, wide):
+    """A line per live country-wide chapter 99 heading naming the country, or one line saying there is none."""
+    lines = []
     for h in wide:
         rule = ("%g points on top of the ordinary rate" % h["points"] if h["kind"] == "additive"
                 else "%g%% in total, absorbing the ordinary rate" % h["points"])
@@ -82,13 +95,6 @@ def us_rates(store, iso, group):
                     "retrieved": store.manifest["hts"]["retrieved"]}
         lines.append(line("No live country-wide chapter 99 heading in the stored schedule names %s. "
                           "Product-list duties can still apply." % store.name(iso), schedule, "in force", "hts"))
-    lines.append(wits_line(store, US, iso, group))
-    others = [h for h in store.headings_for(iso) if h not in wide and h["program"]["status"] == "in force"]
-    if others:
-        first = others[0]
-        lines.append(line("%d more live headings name %s for listed products, for example %s (%s: %s)."
-                          % (len(others), store.name(iso), first["htsno"], first["program"]["name"], first["general"]),
-                          store.heading_citation(first), "in force", first["htsno"]))
     return lines
 
 
@@ -128,3 +134,53 @@ def proposals(store, pattern):
                                         " Comments close %s." % closes if closes else ""),
                           fedreg_citation(store, document), PROPOSED_STAGE, document["document_number"]))
     return lines[:MOST_PROPOSALS]
+
+
+# -- two countries: one column each, from the figures of the Two countries page (comparison.py) ------------------
+def compared_rate(store, reporter, partner, group):
+    """One rate of the Two countries page as an answer line, with its WITS table and year, or the reason it is
+    missing. Returns (line, the rate) so that the two columns can be set against each other."""
+    found = comparison.rate(store, reporter, partner, group)
+    who = ("Ordinary US rate on goods of %s" % store.name(partner) if reporter == US else
+           "%s tariff on goods from %s" % (store.name(reporter), store.name(partner)))
+    if found["value"] is None:
+        reason = found["why"] or "no average is published for %s" % found["group"]
+        wits = {"source": "World Bank WITS", "url": "https://wits.worldbank.org",
+                "period": "", "retrieved": store.manifest["wits"]["retrieved"]}
+        return line("%s, %s: no figure. %s." % (who, found["group"], reason[:1].upper() + reason[1:]),
+                    wits, "gap", "wits"), found
+    tail = (" Chapter 99 duties are extra." if reporter == US else
+            " Duties announced after %d, including retaliation, are not in it." % found["period"])
+    return line("%s, %s, %d: %.2f%% (%s).%s" % (who, found["group"], found["period"], found["value"],
+                                                comparison.MEASURES[found["measure"]], tail),
+                store.citation(found["table"]), "statistics", "wits"), found
+
+
+def compared_column(store, iso, group, theirs, program=None):
+    """(lines, the rate compared) of one country: its tariff on US goods and on the world when `theirs`,
+    else the US duty on its goods: country-wide headings, the ordinary rate and the named action's headings."""
+    if theirs:
+        first, found = compared_rate(store, iso, US, group)
+        return [first, compared_rate(store, iso, WORLD, group)[0]], found
+    ordinary, found = compared_rate(store, US, iso, group)
+    lines = country_wide_lines(store, iso, store.country_wide(iso)) + [ordinary]
+    return lines + (program_lines(store, program, iso) if program else []), found
+
+
+def comparison_summary(store, codes, found, theirs):
+    """One sentence setting the two compared rates side by side; it repeats figures of the cited lines below it."""
+    names = [store.name(code) for code in codes]
+    what = ("tariff on US goods" if theirs else "ordinary US rate") + ", " + found[0]["group"]
+    if any(f["value"] is None for f in found):
+        have = [n for n, f in zip(names, found) if f["value"] is not None]
+        return "%s: %s. The two cannot be set against each other." % (
+            what[:1].upper() + what[1:], "only %s has a figure" % have[0] if have else "neither has a figure")
+    (a, b), (va, vb) = names, [round(f["value"], 2) for f in found]
+    figures = "%s %.2f%% (%d), %s %.2f%% (%d)" % (a, va, found[0]["period"], b, vb, found[1]["period"])
+    if va == vb:
+        verdict = "the same"
+    else:
+        verdict = "%s's is %.2f points higher" % ((a, va - vb) if va > vb else (b, vb - va))
+    extra = ("" if theirs else " The chapter 99 duties listed under each country come on top of these rates, or "
+                               "replace them where a heading sets a total.")
+    return "%s: %s; %s.%s" % (what[:1].upper() + what[1:], figures, verdict, extra)
