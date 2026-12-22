@@ -13,7 +13,7 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
   lines, the map's note gives the share of US goods converted (31.01%) and why there is no room over all (bound 0.22%
   against an applied 0.58%), and the Tableau fact and Power BI table carry the share and the room by group (Fuels
   15.61 points). Built as a PySpark job, a Databricks task and its Terraform twin, a Snowflake RAW table, a dbt model
-  held to the job within a cent and an Airflow task after `bound_merge`.
+  held to the job within a cent and an Airflow task after `bound_merge`. ([#218])
 
 - The punishment slider of the optimal-tariff page can use straight-line demand and supply instead of constant
   elasticities (a switch, or `shape=lines` in the address without JavaScript). The slider then ends at the
