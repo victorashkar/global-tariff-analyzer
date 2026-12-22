@@ -64,3 +64,15 @@ def test_the_comparison_of_tests_repeats_and_supports_what_the_docs_say():
         assert max(power[spread + "_false_alarms"].values()) < 0.07
     assert power["normal_found"]["t"] >= power["normal_found"]["rank"] > power["normal_found"]["sign"]
     assert power["heavy_found"]["rank"] > power["heavy_found"]["t"]
+
+
+def test_the_frozen_question_set_scores_as_recorded(store):
+    """The first question set keeps its questions and its score: a change to the question box may add questions
+    to benchmarks/questions.json, but must not move a figure of the frozen set without anyone seeing it."""
+    from tariffatlas.chat import Chatbot
+    frozen = json.loads(run.FROZEN.read_text())
+    assert len(frozen["questions"]) == frozen["recorded"]["questions"] == 50
+    assert all(item in QUESTIONS for item in frozen["questions"])        # the new set starts from the old one
+    result = run.frozen_score(Chatbot(store))
+    assert result["now"] == result["recorded"]
+    assert (result["recorded"]["answered_from_expected_source"], result["recorded"]["answerable"]) == (37, 39)

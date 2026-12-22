@@ -24,6 +24,11 @@ from tariffatlas.store import US, WORLD, Store                   # noqa: E402
 from tariffatlas.web import mapdata                              # noqa: E402
 
 HERE = Path(__file__).resolve().parent
+# The first question set, frozen on 21 December 2026 with its score: its questions are never edited.
+FROZEN = HERE / "frozen" / "questions_2026-12-21.json"
+# The figures of chat_accuracy that do not depend on the computer or on how many passages are stored.
+SCORED = ("questions", "answerable", "answered_from_expected_source", "expected_source_first", "refused_wrongly",
+          "unanswerable", "refused_rightly", "lines_without_citation", "misses")
 
 
 def timed(function):
@@ -60,6 +65,14 @@ def chat_accuracy(bot, questions):
             "unanswerable": len(should_refuse), "refused_rightly": refused, "lines_without_citation": uncited,
             "median_ms": statistics.median(times), "p95_ms": sorted(times)[int(len(times) * 0.95) - 1],
             "passages": len(bot.items), "misses": misses}
+
+
+def frozen_score(bot):
+    """The frozen set scored by today's code, beside the score recorded when it was frozen."""
+    frozen = json.loads(FROZEN.read_text())
+    score = chat_accuracy(bot, frozen["questions"])
+    return {"frozen_on": frozen["frozen_on"], "recorded": frozen["recorded"],
+            "now": {name: score[name] for name in SCORED}}
 
 
 def event_study_recovery(trials=200, effect=-1.0):
