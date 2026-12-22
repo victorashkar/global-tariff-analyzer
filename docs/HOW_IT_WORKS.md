@@ -2515,7 +2515,8 @@ imports, rivals' lost sales, lost exports) and makes no claim about share prices
 There is no language model. Steps:
 
 1. Refuse investment questions.
-2. Find a country, a product group, a direction (their duty on us, or ours on them) and words like "proposed".
+2. Find one or two countries, a product group, a direction (their duty on us, or ours on them) and words like
+   "proposed". Three or more countries are refused.
 3. If those are found, look the figure up and print it with its source.
    A question about drawback on an action's duties gets that action's drawback rule, quoted from its document.
 4. Otherwise search the stored passages with BM25. Rare words count more, repeats count less each time, and long
@@ -2527,6 +2528,45 @@ It quotes sentences. It can miss a question whose words differ from the document
 In the code, step 2 is `question.py`, step 3 builds its lines in `answers.py`, and `chat.py` tries the lookups in a
 fixed order (drawback, proposals, rates, a named tariff action) before falling back to the search. A question with
 "proposed" in it never gets a rate answer: if no proposal names the country, the search looks only at proposals.
+
+### Two countries in one question
+
+A buyer choosing between two suppliers asks "Is China's duty on machinery higher than Vietnam's?" or "Compare
+Mexico and Canada on steel". Until December 2026 the box read only the first country and silently answered for it.
+
+**Reading.** `question.py` now lists every country the question names, in order, each once. A country is found by
+its stored name, the schedule's other names ("Türkiye", "South Korea") or the adjective ("Chinese", "Swiss"), so
+"Japan vs Japanese cars" is one country, Japan, and gets the ordinary one-country answer. The United States is never
+one of them: it is the other side of every rate. Three or more countries are refused politely ("ask about two of
+them at a time") rather than answered for the first two.
+
+**Answering.** Two countries get two columns, built from the same functions as the Two countries page
+(`comparison.py`): for each country its live country-wide chapter 99 headings and the ordinary US rate on its goods
+for the product group named (the applied trade-weighted average, or the simple one where WITS has no weighted
+figure), plus the headings of a tariff action the question names (steel: section 232). If the question is about
+their duty on US goods ("What do Mexico and Canada charge on US steel?"), each column has the country's rate on US
+goods and on the world instead. Every line keeps its citation and its year. Above the columns one sentence sets the
+two rates side by side, for example:
+
+| Question | First | Second | Sentence |
+|---|---|---|---|
+| Is China's duty on machinery higher than Vietnam's? | China, Mach and Elec 1.05% | Vietnam 0.45% | China's is 0.60 points higher |
+| What do Mexico and Canada charge on US steel? | Mexico, Metals 0.00% | Canada 0.73% | Canada's is 0.73 points higher |
+
+The sentence compares only the ordinary rates, because a chapter 99 heading can add to the ordinary rate (China's
+9903.05.31: 12.5 points on top) or replace it (Japan's 9903.05.49: 12.5% in total), and exemption lists decide
+which goods it reaches. Those headings are listed under each country instead of being added up. If one of the two
+has no figure (Taiwan has no WITS tariff averages), the sentence says so and does not compare. On the Ask page the
+two columns sit side by side and stack one above the other on a phone.
+
+**Keeping the record fair.** The 50 test questions of the box and their score were frozen in
+`benchmarks/frozen/questions_2026-12-21.json` before this change: 37 of 39 answerable questions answered from an
+expected source, 36 of 39 with it as the first line, 9 of 11 off-topic questions refused. `benchmarks/run.py` scores
+that set again on every run, and a test fails if any of those figures or its four misses moves. (On 10 December the
+first-line figure was 35; it rose to 36 as more documents were stored, before this change.) New questions, ten
+about two countries and two naming three, go into `benchmarks/questions.json`, which starts with the same 50. If the
+box ever answers the old misses, the frozen set shows it as a change to the old score, not as a quietly rewritten
+test.
 
 ### Annexes: the part of a proclamation after the signature
 

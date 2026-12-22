@@ -6,6 +6,16 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ### Added
 
+- The Ask page answers a question about two countries ("Is China's duty on machinery higher than Vietnam's?",
+  "Compare Mexico and Canada on steel") in two columns, one per country, with the same figures as the Two countries
+  page: country-wide chapter 99 headings and the ordinary US rate for the product group named, or each country's
+  rate on US goods when the question asks that, every line with its source and year. A sentence above the columns
+  sets the two rates against each other (China 1.05%, Vietnam 0.45%: China's is 0.60 points higher) and says so
+  when one has no figure. The columns stack on a phone. A question naming three or more countries is refused with a
+  request to ask about two. The first 50 test questions are frozen with their score (37 of 39 answered from an
+  expected source) and scored again on every benchmark run; the current set adds 12 two- and three-country
+  questions.
+
 - Switzerland's bound duties set per 100 kg now have ad valorem equivalents, so its room under the bindings can be
   averaged: the francs per 100 kg over the dollars per 100 kg of US exports to Switzerland under the code, at the
   IMF's 2025 rate, by the WTO's draft guidelines TN/MA/20, with the heading's unit value where Comtrade estimated the

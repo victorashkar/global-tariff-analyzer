@@ -235,6 +235,9 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
   only 56 trading days of returns follow the last real window), with the share of placebo averages beyond each real
   one on each side.
 - **Ask:** a question box that answers only from the stored sources and cites each line. It uses lookups and BM25 search.
+  A question may name two countries ("Is China's duty on machinery higher than Vietnam's?"); the answer then sets
+  both side by side in two columns, from the figures of the Two countries page, and stacks them on a phone. Three or
+  more countries are refused.
   There is no language model. An optional one is planned, would be off by default, and is not built.
 - **News:** live headlines from the Federal Register, USTR and WTO, with separate live, cached, stale and error states.
 - **US imports:** what the US recorded importing from each partner in two years from 2022 to 2025 (IMF), with the
@@ -1580,7 +1583,8 @@ under Results.
 | `placebo.py` | the same study on random days outside every event window, any such day, days matched to the decile of the market move, and per industry days matched to the decile of its own volatility over the 60 days ending 11 before the window (numpy, checked against `sql/pre_event_volatility.sql` in SQLite to 1e-9), and for the pre-event window the real windows moved together by one random offset, back and on as two designs (shared days of every offset counted by numpy and `sql/shared_event_days.sql`, moved days on a real window or past the data's end by numpy and `sql/moved_window_days.sql`): percentiles, empirical p-values and the share of placebo averages beyond the real one |
 | `significance.py`, `market_tests.py` | p-values, rank tests, corrections; the stored study put through them, corrected over all averages of the set of industries chosen |
 | `market_refresh.py` | the steps of the markets refresh for the 12 and the 49 industries (fetch, events, one placebo design, the check of shared days that writes the placebo files), run by `scripts/refresh.py` and `airflow/dags/refresh_markets.py` |
-| `retrieval.py`, `question.py`, `answers.py`, `chat.py` | BM25 search; reading a question; the cited answer lines; the question box, which picks the first rule that answers |
+| `retrieval.py`, `question.py`, `answers.py`, `chat.py` | BM25 search; reading a question (one or two countries); the cited answer lines; the question box, which picks the first rule that answers |
+| `comparison.py` | the figures of two countries side by side, shared by the Two countries page and the question box |
 | `news.py` | live feeds and their states |
 | `web/` | one blueprint per subject, map (vendored D3) with the trade-flow lines of `web/flowdata.py`, exports |
 
@@ -1622,15 +1626,16 @@ content; bought with 65% originating steel, or at 38% labor value content, it fa
 fails (45% asked). The page, the Automotive sheet of its workbook (through the formula evaluator) and the table of its
 PowerPoint brief give the same figures and results (`tests/test_automotive_appendix.py`).
 
-Command: `.venv/bin/python benchmarks/run.py` (run on 2026-12-09, Python 3.9.6, Darwin arm64). Times depend on the computer.
+Command: `.venv/bin/python benchmarks/run.py` (run on 2026-12-21, Python 3.9.6, Darwin arm64). Times depend on the computer.
 
 | Measure | Result |
 |---|---|
-| Chatbot: answerable questions answered from an expected source | 37 of 39 |
-| Chatbot: expected source is the first line | 35 of 39 |
-| Chatbot: questions outside the sources that were refused | 9 of 11 |
+| Chatbot: answerable questions answered from an expected source | 47 of 49 |
+| Chatbot: expected source is the first line | 46 of 49 |
+| Chatbot: questions outside the sources that were refused | 11 of 13 |
 | Chatbot: answer lines without a citation | 0 |
-| Chatbot: time per question, median / 95th percentile | 0.3 ms / 1.2 ms |
+| Chatbot, the 50 questions frozen on 2026-12-21: answered from an expected source / first line / refused | 37 of 39 / 36 of 39 / 9 of 11 |
+| Chatbot: time per question, median / 95th percentile | 0.4 ms / 1.5 ms |
 | Event study on synthetic data: mean estimate of a planted -1.0 | -0.968 |
 | Event study on synthetic data: planted effect found | 95.0% of 200 trials |
 | Event study on synthetic data: false alarms (5% expected) | 6.5% |
@@ -1638,10 +1643,10 @@ Command: `.venv/bin/python benchmarks/run.py` (run on 2026-12-09, Python 3.9.6, 
 | ... false alarms (5% expected at most) | 3.9% / 3.3% / 2.6% |
 | Synthetic events, heavy spread, t / rank / sign test: effect of 0.8 found | 35.1% / 42.0% / 40.7% |
 | ... false alarms, heavy spread | 3.9% / 4.9% / 4.3% |
-| Scenario with both sides and 4,000 draws each | 2.9 ms |
-| Map measure for all countries | 2.4 ms |
-| Load all stored data | 1569 ms |
-| Build the search index (3504 passages) | 199 ms |
+| Scenario with both sides and 4,000 draws each | 3.7 ms |
+| Map measure for all countries | 2.2 ms |
+| Load all stored data | 6859 ms |
+| Build the search index (4486 passages) | 328 ms |
 | Countries and territories with rates charged on all partners | 186 of 235 |
 | ... with rates charged on US goods | 185 of 234 |
 | ... with ordinary US rates on them | 217 of 234 |
@@ -1649,10 +1654,14 @@ Command: `.venv/bin/python benchmarks/run.py` (run on 2026-12-09, Python 3.9.6, 
 | Missing figures without a stated reason | 0 |
 | HTS chapter 99 headings whose rate text was not read | 65 of 637 |
 
-The program was not changed after the first run on these questions. It is still a small set by one person, and some topics
-(IEEPA, steel, medicines, drones, coal, the section 122 surcharge) had been tried while the chatbot was being built. The four misses are listed in `benchmarks/results.json`. Two
-are wrong refusals ("polysilicon", "ship building port fees"), and two are off-topic questions that were answered anyway
-(one about Norway's value added tax, one about Spain's prime minister).
+The first 50 questions were frozen with their score in `benchmarks/frozen/questions_2026-12-21.json` before the box
+learned to read two countries, and the frozen row above is that set scored again by today's code; a test fails if it
+moves. The current set, `benchmarks/questions.json`, is those 50 plus 12 written for that change: 10 naming two
+countries (all answered from an expected source, first line included) and 2 naming three (both refused). It is still
+a small set by one person, and some topics (IEEPA, steel, medicines, drones, coal, the section 122 surcharge) had been
+tried while the chatbot was being built. The four misses, all among the first 50, are listed in
+`benchmarks/results.json`. Two are wrong refusals ("polysilicon", "ship building port fees"), and two are off-topic
+questions that were answered anyway (one about Norway's value added tax, one about Spain's prime minister).
 
 ### Findings on the real data
 
@@ -2214,7 +2223,9 @@ images in `docs/screenshots`, each in the light and the dark theme (pass `--chro
   windows back as one block keeps the bunching, and luck then passes 5% more often (80.2% of runs, not 64.4%).
 - **A small search engine can be honest.** BM25 over 3,504 stored passages with a citation on every line answered 37
   of 39 questions from an expected source. Of the four misses, two are wrong refusals ("polysilicon",
-  "ship building port fees") and two are off-topic questions answered because they share words with a source. I kept the question set fixed after the first run, so the record stays fair.
+  "ship building port fees") and two are off-topic questions answered because they share words with a source. I kept the question set fixed after the first run, so the record stays fair. When the box learned to read two countries, I
+  froze those 50 questions with their score in a dated file first and put the new questions in a new set, so the
+  old figures can still be compared with later ones.
 - **An exception can be a list or a condition, and only the list can be read.** Reading notes 50 and 52 cut
   Canada's central lost sales from $64.27 billion to $26.37 billion, but its largest exception (goods entered under
   USMCA) names no code, so the range is still $8.84 to $43.04 billion. Keeping the two kinds apart in one SQL column
@@ -2267,7 +2278,7 @@ Most useful first; the full list is in [docs/ROADMAP.md](docs/ROADMAP.md).
 4. Teach the rate parser the 65 headings it reads as `unread`.
 5. Flag the coverage report on a like-for-like basis (Comtrade's codes at FOB against the IMF's customs value),
    since freight decides most of today's flags.
-6. Write a new question set for the question box before fixing any of its recorded misses.
+6. Fix the question box's four recorded misses, now that the first question set is frozen with its score.
 
 ## Licences
 

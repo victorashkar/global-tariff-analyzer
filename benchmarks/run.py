@@ -140,6 +140,7 @@ def speed(store):
 
 def markdown(r):
     c, e, d, s, p = r["chat"], r["event_study"], r["coverage"], r["speed"], r["power"]
+    f = r["chat_frozen"]
 
     def three(name):
         return " / ".join("%.1f%%" % (100 * p[name][test]) for test in ("t", "rank", "sign"))
@@ -148,6 +149,10 @@ def markdown(r):
         ("Chatbot: expected source is the first line", "%d of %d" % (c["expected_source_first"], c["answerable"])),
         ("Chatbot: questions outside the sources that were refused", "%d of %d" % (c["refused_rightly"], c["unanswerable"])),
         ("Chatbot: answer lines without a citation", "%d" % c["lines_without_citation"]),
+        ("Chatbot, the %d questions frozen on %s: answered from an expected source / first line / refused"
+         % (f["now"]["questions"], f["frozen_on"]), "%d of %d / %d of %d / %d of %d" % (
+             f["now"]["answered_from_expected_source"], f["now"]["answerable"], f["now"]["expected_source_first"],
+             f["now"]["answerable"], f["now"]["refused_rightly"], f["now"]["unanswerable"])),
         ("Chatbot: time per question, median / 95th percentile", "%.1f ms / %.1f ms" % (c["median_ms"], c["p95_ms"])),
         ("Event study on synthetic data: mean estimate of a planted %.1f" % e["planted_effect"], "%.3f" % e["mean_estimate"]),
         ("Event study on synthetic data: planted effect found", "%.1f%% of %d trials" % (100 * e["detected_share"], e["trials"])),
@@ -174,7 +179,7 @@ def main():
     store = Store()
     bot = Chatbot(store)
     questions = json.loads((HERE / "questions.json").read_text())
-    results = {"chat": chat_accuracy(bot, questions), "event_study": event_study_recovery(), "power": power_of_tests(),
+    results = {"chat": chat_accuracy(bot, questions), "chat_frozen": frozen_score(bot), "event_study": event_study_recovery(), "power": power_of_tests(),
                "coverage": coverage(store), "speed": speed(store),
                "machine": {"python": platform.python_version(), "system": platform.system(),
                            "processor": platform.machine(), "date": datetime.date.today().isoformat()}}
