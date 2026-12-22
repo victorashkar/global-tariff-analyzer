@@ -1,4 +1,5 @@
-"""Reading a question for the chatbot: which country, product group, tariff action and direction it asks about.
+"""Reading a question for the chatbot: which countries (one or two), product group, tariff action and direction it
+asks about.
 
 Nothing here looks up an answer. Each function takes the question text and returns what it names, or None.
 """
@@ -28,6 +29,8 @@ ADVICE = re.compile(r"\b(should i (buy|sell|invest|short)|which stocks?|stock pi
 PROPOSED = re.compile(r"\b(propos\w*|pending|planned|upcoming|under (review|investigation)|investigat\w*|"
                       r"might|could (be|change))\b", re.I)
 DRAWBACK = re.compile(r"\b(drawbacks?|refund\w*)\b", re.I)
+COMPARE = re.compile(r"\b(compar\w*|versus|vs\.?|than|higher|lower|more|less|cheaper|dearer|between|"
+                     r"differen\w*|side by side)\b", re.I)
 RATE_QUESTION = re.compile(r"\b(tariffs?|dut(y|ies)|rates?|charges?|levy|levies|imposes?|mfn|tax(es|ed)?)\b", re.I)
 # Words that point at one reviewed tariff action. Checked in this order.
 PROGRAM_WORDS = (
@@ -66,6 +69,16 @@ class CountryNames:
         """(ISO code, the words used) of the first country named, or (None, None)."""
         match = self.pattern.search(question)
         return (self.names[match.group(1).lower()], match.group(1)) if match else (None, None)
+
+    def find_all(self, question):
+        """[(ISO code, the words first used)] of every different country named, in the order named.
+
+        A country named twice ("China ... Chinese") counts once, with the words it was first named by.
+        """
+        found = {}
+        for match in self.pattern.finditer(question):
+            found.setdefault(self.names[match.group(1).lower()], match.group(1))
+        return list(found.items())
 
     def pattern_for(self, iso, name):
         """A pattern matching any name of one country, including the words the question used."""
