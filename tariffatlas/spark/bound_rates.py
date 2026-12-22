@@ -92,8 +92,9 @@ def chains(correlations, codes):
 
 def trade_lines(lines, places, exports, editions=None, chained=None):
     """A DataFrame of what each place buys from the US by HS2022 code put on the bound lines it falls under, as
-    the dbt model int_bound_trade_lines: place, hs6, matched ('direct', 'correlation' or 'none'), sources, kind,
-    bound_rate, bound_low, differ, value_usd, line_usd. Without `editions` and `chained` nothing is correlated."""
+    the dbt model int_bound_trade_lines: place, hs6, matched ('direct', 'correlation' or 'none'), sources, line (none
+    for a merged code or an unmatched one), kind, bound_rate, bound_low, differ, value_usd, line_usd. Without
+    `editions` and `chained` nothing is correlated."""
     from pyspark.sql import functions as F
     placed = (lines.dropDuplicates(["schedule", "line"]).join(F.broadcast(places), "schedule")
               .select("place", "schedule", "line", "hs6", "kind", "bound_rate"))
@@ -104,7 +105,7 @@ def trade_lines(lines, places, exports, editions=None, chained=None):
               .withColumn("is_printed", F.coalesce("is_printed", F.lit(False))))
     direct = (bought.where("is_printed").join(printed, ["place", "hs6"]).join(placed.drop("schedule"),
                                                                               ["place", "hs6"])
-              .select("place", "hs6", F.lit("direct").alias("matched"), F.lit(1).alias("sources"), "kind",
+              .select("place", "hs6", F.lit("direct").alias("matched"), F.lit(1).alias("sources"), "line", "kind",
                       "bound_rate", F.col("bound_rate").alias("bound_low"), F.lit(0).alias("differ"), "value_usd",
                       (F.col("value_usd") / F.col("lines")).alias("line_usd")))
     out = direct
@@ -119,9 +120,10 @@ def trade_lines(lines, places, exports, editions=None, chained=None):
                    .join(old, ["place", "old_hs6"]))
         counts = sources.groupBy("place", "hs6").agg(F.count("old_hs6").alias("sources"))
         sourced = sources.join(counts, ["place", "hs6"])
-        old_lines = placed.select("place", F.col("hs6").alias("old_hs6"), "kind", "bound_rate")
+        old_lines = placed.select("place", F.col("hs6").alias("old_hs6"), "line", "kind", "bound_rate")
         single = (sourced.where(F.col("sources") == 1).join(old_lines, ["place", "old_hs6"])
-                  .select("place", "hs6", F.lit("correlation").alias("matched"), "sources", "kind", "bound_rate",
+                  .select("place", "hs6", F.lit("correlation").alias("matched"), "sources", "line", "kind",
+                          "bound_rate",
                           F.col("bound_rate").alias("bound_low"), F.lit(0).alias("differ"), "value_usd",
                           (F.col("value_usd") / F.col("lines")).alias("line_usd")))
         per_unit = F.max((F.col("kind") != "ad valorem").cast("int"))
@@ -131,6 +133,7 @@ def trade_lines(lines, places, exports, editions=None, chained=None):
                        F.max((F.col("kind") == "non ad valorem").cast("int")).alias("any_per_unit"),
                        per_unit.alias("not_rated"), F.max("bound_rate").alias("high"), F.min("bound_rate").alias("low"))
                   .select("place", "hs6", F.lit("correlation").alias("matched"), "sources",
+                          F.lit(None).cast("string").alias("line"),
                           F.when(F.col("any_unbound") == 1, "unbound")
                           .when(F.col("any_per_unit") == 1, "non ad valorem").otherwise("ad valorem").alias("kind"),
                           F.when(F.col("not_rated") == 0, F.col("high")).alias("bound_rate"),
@@ -140,7 +143,7 @@ def trade_lines(lines, places, exports, editions=None, chained=None):
         out = out.unionByName(single).unionByName(merged)
         unprinted = unprinted.join(counts.select("place", "hs6"), ["place", "hs6"], "left_anti")
     none = unprinted.select("place", "hs6", F.lit("none").alias("matched"), F.lit(0).alias("sources"),
-                           F.lit(None).cast("string").alias("kind"), F.lit(None).cast("double").alias("bound_rate"),
+                           F.lit(None).cast("string").alias("line"), F.lit(None).cast("string").alias("kind"), F.lit(None).cast("double").alias("bound_rate"),
                            F.lit(None).cast("double").alias("bound_low"), F.lit(0).alias("differ"), "value_usd",
                            F.col("value_usd").alias("line_usd"))
     return out.unionByName(none)

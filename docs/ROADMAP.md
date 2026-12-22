@@ -8,8 +8,9 @@ its tests and its part of HOW_IT_WORKS.md.
   images, then matched to the US notes the lists now come from).
 - Bound rates by line for the Schedules not read yet (the other WTO members on the map; the UK once its Schedule has
   rows in the CTS): one line each in `tariffatlas/bound_refresh.SCHEDULES`, read as one more mapped Airflow task.
-  Lines bound per unit (most of Switzerland's) need ad valorem equivalents before they can be averaged, and Taiwan
-  needs an applied rate from outside WITS before it can have an overhang.
+  Taiwan needs an applied rate from outside WITS before it can have an overhang. Switzerland's equivalents per 100 kg
+  would be closer with Swiss import unit values on a gross-weight, CIF basis (Swiss customs statistics) in place of US
+  export prices, and its duties per piece, litre and unit of application are still not converted.
 - Partner measures against the US, what is left: the measures as enacted, not only as notified: the EU's
   implementing regulations and the UK's, India's and Japan's own lists once they publish them, with the date each
   applies from.
@@ -55,6 +56,14 @@ its tests and its part of HOW_IT_WORKS.md.
 - Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
 
 ## Done
+Ad valorem equivalents of Switzerland's bound duties per 100 kg (21 December 2026): the 6,889 lines bound in "Fr./100
+kg brut" are turned into percentages by the WTO's draft guidelines TN/MA/20: francs over the dollars per 100 kg of US
+exports to Switzerland (Comtrade's value over net weight) at the IMF's 2025 rate, the heading's unit value where
+Comtrade estimated the weight or has none, counted apart. A PySpark job (the eleventh Databricks task, with its
+Terraform twin), a Snowflake RAW table with grants (planned, never applied), the dbt model `int_bound_unit_aves` held
+to the job within a cent and to the stored CTS rows, and the Airflow task `bound_unit_aves` after `bound_merge`. 31.01%
+of US goods to Switzerland get an equivalent; the bound rate with them is 0.36 points under the applied one, so the
+map gives the reason with the share converted, and the country page the groups with room (Fuels 15.61 points).
 KORUS and CAFTA-DR accumulation and cumulation (20 December 2026): a material marked as originating in a Party
 counts as originating when the box is ticked (KORUS Article 6.5.1, CAFTA-DR Article 4.5.1, quoted from the stored
 text on its row), Canadian and Mexican materials count under CAFTA-DR only for a good of chapter 62 (Appendix 4.1-B,

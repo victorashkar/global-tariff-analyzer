@@ -17,3 +17,13 @@
         else 'fully bound'
     end
 {%- endmacro %}
+
+
+{#- The duty of a line bound per 100 kg, as a number in the Schedule's currency, or null for any other duty. Only
+    Switzerland's Schedule is converted so far, printed "8.00 Fr./100 kg brut" (francs per 100 kg gross);
+    tariffatlas/bound_unit_aves.UNIT_SCHEDULES holds the same pattern for the Python and the PySpark job. -#}
+{% macro bound_duty_per_100kg(schedule, bound_text) -%}
+    case when {{ schedule }} = 'CHE'
+          and {{ regex_group(bound_text, '^([0-9]+([.][0-9]+)?) Fr[.]/100 kg brut$', 1) }} <> ''
+         then cast({{ regex_group(bound_text, '^([0-9]+([.][0-9]+)?) Fr[.]/100 kg brut$', 1) }} as double) end
+{%- endmacro %}

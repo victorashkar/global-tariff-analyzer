@@ -111,3 +111,49 @@ def code_text(text, code):
                      if child.get("{http://www.w3.org/XML/1998/namespace}lang") in (None, "en")}
             return parts.get("Name", ""), parts.get("Description", "")
     raise ValueError("the codelist has no code %s" % code)
+
+
+# -- Exchange rates ------------------------------------------------------------------------------------------------
+#
+# A bound duty per unit is printed in the member's own currency (Switzerland's in francs per 100 kg gross), and US
+# export values are in dollars, so turning it into a percentage needs the year's rate. The WTO's guidelines for
+# converting non ad valorem duties (TN/MA/20, 16 January 2007, paragraph 19) take "the annual average market exchange
+# rate published in the International Financial Statistics (IFS) by the International Monetary Fund (IMF)". The IMF's
+# Exchange Rates dataset (IMF.STA:ER, which feeds the IFS: its series carry IFS_FLAG="true") gives it as the indicator
+# XDC_USD (national currency per US dollar) with the transformation PA_RT (period average): for Switzerland in 2025,
+# 0.8313558333333335 francs per dollar.
+EXCHANGE_DATASET_URL = "https://data.imf.org/en/datasets/IMF.STA:ER"
+EXCHANGE_API = "https://api.imf.org/external/sdmx/2.1/data/IMF.STA,ER/"
+EXCHANGE_INDICATOR = "XDC_USD"
+EXCHANGE_AVERAGE = "PA_RT"
+
+
+def exchange_rate_url(countries, first_year):
+    """Yearly period-average rates (national currency per US dollar) of the countries (ISO codes), from first_year."""
+    return "%s%s.%s.%s.A?startPeriod=%d" % (EXCHANGE_API, "+".join(countries), EXCHANGE_INDICATOR, EXCHANGE_AVERAGE,
+                                           first_year)
+
+
+def exchange_rates(text):
+    """{(country, year): national currency per US dollar, period average} of one ER answer. ValueError when it holds
+    another indicator or transformation, or no rate at all, so an error page is never stored as data."""
+    root = ElementTree.fromstring(text.encode("utf-8") if isinstance(text, str) else text)
+    out = {}
+    for series in root.iter():
+        if _local(series.tag) != "Series":
+            continue
+        if (series.get("INDICATOR"), series.get("TYPE_OF_TRANSFORMATION")) != (EXCHANGE_INDICATOR, EXCHANGE_AVERAGE):
+            raise ValueError("unexpected IMF exchange rate series %s %s" % (series.get("INDICATOR"),
+                                                                           series.get("TYPE_OF_TRANSFORMATION")))
+        if series.get("FREQUENCY") != "A":
+            raise ValueError("unexpected IMF exchange rate frequency %r" % series.get("FREQUENCY"))
+        for obs in series:
+            if _local(obs.tag) == "Obs" and obs.get("OBS_VALUE") not in (None, "", "NaN"):
+                out[(series.get("COUNTRY"), int(obs.get("TIME_PERIOD")))] = float(obs.get("OBS_VALUE"))
+    if not out:
+        raise ValueError("the IMF answer holds no %s %s rate" % (EXCHANGE_INDICATOR, EXCHANGE_AVERAGE))
+    return out
+
+
+def fetch_exchange_rates(countries, first_year, **kwargs):
+    return exchange_rates(http.get_text(exchange_rate_url(countries, first_year), **kwargs))

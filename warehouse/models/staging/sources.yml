@@ -339,6 +339,34 @@ sources:
         meta:
           external_location: >-
             read_csv('{{ var('data_dir') }}/wto/us_exports_bound_hs6.csv', header = true, all_varchar = true)
+      - name: us_exports_bound_weights
+        description: >
+          data/wto/us_exports_bound_weights.csv, US exports (FOB, UN Comtrade, flow X) by 6-digit HS code to the places
+          whose Schedule has lines bound per 100 kg (Switzerland), with the net weight in kg Comtrade gives and
+          whether Comtrade estimated it (isNetWgtEstimated): the unit values of int_bound_unit_aves
+          (scripts/refresh.py bound_unit_aves, tariffatlas/bound_unit_aves.py).
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/wto/us_exports_bound_weights.csv', header = true, all_varchar = true)
+      - name: bound_exchange_rates
+        description: >
+          data/wto/bound_exchange_rates.csv, the national currency per US dollar of each such place in the export
+          year, the IMF's annual period average (Exchange Rates, IMF.STA:ER, XDC_USD, PA_RT), as the WTO's guidelines
+          TN/MA/20 (paragraph 19) ask for converting a duty per unit.
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/wto/bound_exchange_rates.csv', header = true, all_varchar = true)
+      - name: bound_unit_aves_spark
+        description: >
+          data/wto/bound_unit_aves.csv, written by the PySpark job bound_unit_aves
+          (tariffatlas/spark/bound_unit_aves.py): every line bound per 100 kg that US exports fall on, with the unit
+          value, its basis and the ad valorem equivalent. The test int_bound_unit_aves_match_the_spark_job holds
+          int_bound_unit_aves to it within a cent. On Snowflake the file lands in the table raw.bound_unit_aves_spark
+          that infra/snowflake.tf creates, emptied and copied in again by load_bound_unit_aves_spark
+          (macros/snowflake_stage.sql).
+        meta:
+          external_location: >-
+            read_csv('{{ var('data_dir') }}/wto/bound_unit_aves.csv', header = true, all_varchar = true)
       - name: bound_groups
         description: >
           data/wto/bound_groups.csv, what the PySpark job tariffatlas/spark/bound_rates.py writes: per place and WITS

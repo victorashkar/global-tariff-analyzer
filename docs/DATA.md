@@ -54,6 +54,8 @@ stored copies are committed, so the tests and the app run offline.
 | US Census Bureau, U.S. Exports of Domestic and Foreign Merchandise (EXDB), December 2025 file (free, no key): US exports in 2025 to each of the 27 EU members, domestic and foreign, by 10-digit Schedule B number, year to date, summed to 8-digit lines and 6-digit codes, with Schedule B's descriptions from its CONCORD.TXT; and the CN lines' labels from Eurostat's codelist CXT_NC | https://www.census.gov/trade/downloads/2025/Merch/ex_m/EXDB2512.ZIP (layout: https://www.census.gov/foreign-trade/reference/products/layouts/exdb.html); https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/dataflow/ESTAT/DS-045409/latest?references=descendants&detail=referencepartial | US government work; Eurostat copyright notice: reuse authorised, source acknowledged | 2026-12-17 | 60,974 lines, 50,346 codes, 557 seed rows | `data/census/exports_sb8.csv`, `data/census/exports_hs6.csv`, `warehouse/seeds/schedule_b_cn_lines.csv` |
 | WTO Tariff & Trade Data, Consolidated Tariff Schedules (CTS): the final bound duty of every tariff line of Part I, Section I-A (agricultural products) and Section II (other products), of twelve Schedules: the EU's (EUN, which binds its 27 members), Japan's, China's, India's, Canada's, Mexico's, Korea's, Brazil's, Switzerland's (CHE), Australia's (AUS), Viet Nam's (VNM) and that of the Separate Customs Territory of Taiwan, Penghu, Kinmen and Matsu (TWN; `chinese-taipei` in the CTS's addresses), read from the public pages, 25 lines a page (see "Bound rates by tariff line" below) | https://ttd.wto.org/en/data/cts/{member}/{part} | WTO data, public; cite the WTO | 2026-12-16 (the first eight), 2026-12-19 (the four added in issue 197); merged 2026-12-20 | 101,312 lines (88,688 ad valorem, 9,743 per unit or compound, 2,881 unbound); 38 places | `data/wto/bound_lines.csv`, `data/wto/bound_places.csv` |
 | UN Comtrade, public preview API (no key): US exports in 2025 by 6-digit HS code to the eleven places with a Schedule read and no row in `us_exports_hs6.csv` (Japan, China, India, Canada, Mexico, Korea, Brazil, Switzerland, Australia, Viet Nam, and Taiwan as Comtrade's partner 490, "Other Asia, nes"), FOB | https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=842&period=2025&flowCode=X | UN Comtrade terms of use; cite UN Comtrade | 2026-12-16 (the first seven), 2026-12-19 (the four added) | 41,069 | `data/wto/us_exports_bound_hs6.csv` |
+| UN Comtrade, public preview API (no key): the net weight of the same US exports to Switzerland in 2025 by 6-digit code, with Comtrade's flag `isNetWgtEstimated` (read from the same cached answers as the dollars) | https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=842&period=2025&partnerCode=757&flowCode=X | UN Comtrade terms of use; cite UN Comtrade | 2026-12-21 | 2,577 codes (1,568 with an estimated weight, 332 with none) | `data/wto/us_exports_bound_weights.csv` |
+| IMF, Exchange Rates (IMF.STA:ER), public SDMX 2.1 API (no key): Swiss francs per US dollar, annual period average (indicator `XDC_USD`, transformation `PA_RT`) | https://api.imf.org/external/sdmx/2.1/data/IMF.STA,ER/ | IMF data, public; cite the IMF | 2026-12-21 | 1 (2025: 0.8313558333) | `data/wto/bound_exchange_rates.csv` |
 | World Customs Organization, Correlation Tables, Table II (HS2002 to HS2007 rev. 4 with its corrigendum, HS2007 to HS2012 rev. 3, HS2012 to HS2017 rev. 1, HS2017 to HS2022), page by page as text; and the 6-digit codes of each edition, from UN Comtrade's classification references H2 to H6 (see "HS editions and the correlation tables" below) | https://www.wcoomd.org/-/media/wco/public/global/pdf/topics/nomenclature/instruments-and-tools/hs-nomenclature-2022/table-ii_en.pdf (and the three older tables); https://comtradeapi.un.org/files/v1/app/reference/H6.json (and H2 to H5) | WCO correlation tables, quoted with the source; UN Comtrade terms of use | 2026-12-17 | 100 pages; 26,485 codes (HS2002 5,225, HS2007 5,053, HS2012 5,206, HS2017 5,388, HS2022 5,613); 3,244 pairs in the seed | `data/hs/wco_table_ii.jsonl`, `data/hs/hs6_codes.csv`, `warehouse/seeds/hs_correlations.csv` |
 | WTO Consolidated Tariff Schedules: the HS edition each of the twelve Schedules is printed in, quoted from its page ("Harmonized System version HS 2007") | https://ttd.wto.org/en/data/cts/{member}/{part} | WTO data, public; cite the WTO | 2026-12-20 | 12 | `data/wto/bound_editions.csv` |
 | FDA prior notice deadlines by mode of arrival (21 CFR 1.279(a), typed in by hand; no fee) | https://www.ecfr.gov/current/title-21/section-1.279 | US government work | 2026-12-09 | 4 deadlines | `tariffatlas/customs/fees.py` |
@@ -800,6 +802,32 @@ answer "No results found" (19 December 2026), and the country page and the map s
   of the `bound_lines`, `us_exports`, `wits` and `hs_correlation` retrieval dates), with the three shares
   `direct_share`, `correlated_share` and `unmatched_share`. The rows dated before the correlation have it filled as
   all direct.
+
+### Equivalents of the duties per 100 kg (Switzerland)
+
+`python scripts/refresh.py bound_unit_aves` (and the Airflow task `bound_unit_aves`, after `bound_merge`) turns
+Switzerland's bound duties of the form "N.NN Fr./100 kg brut" into ad valorem equivalents by the method of the WTO's
+draft guidelines TN/MA/20 (16 January 2007; paragraphs 6, 12, 13(b), 18 and 19). Nothing is downloaded that the
+dollars did not already ask for: the weights come from the same Comtrade answers in `.cache/comtrade`, and the rate is
+one IMF call. The duties per piece, per litre and per unit of application are not converted.
+
+- `data/wto/us_exports_bound_weights.csv`: `partner`, `year`, `hs6`, `value_usd`, `net_wgt_kg` (blank when Comtrade
+  has none) and `net_wgt_estimated` (Comtrade's own flag).
+- `data/wto/bound_exchange_rates.csv`: `place`, `currency`, `year`, `national_per_usd` (CHE, CHF, 2025,
+  0.8313558333333335).
+- `data/wto/bound_unit_aves.csv`, written by the PySpark job `bound_unit_aves`: one row per Swiss line bound per
+  100 kg under a code the US exported in 2025 (3,302 rows; 247 reached through the HS correlation), with the duty, the
+  rate, the dollars and kilos used, the `basis` of the unit value (`reported` 637, `heading` 642, `estimated` 1,768,
+  blank with the `reason` "no weight" 255), the unit value per 100 kg and the `ave` in percent. The dbt model
+  `int_bound_unit_aves` computes the same rows, and the mart `bound_rates_by_group` adds `ave_usd`,
+  `ave_reported_usd`, `ave_heading_usd`, `ave_estimated_usd`, `ave_share`, `ave_fallback_share`,
+  `bound_weighted_ave`, `bound_weighted_ave_reported`, `gap_weighted_ave` and `overhang_weighted_ave` (blank for the
+  other places and for the rows dated before 21 December 2026).
+
+Limits: the duty is on the gross weight, Comtrade's on the net (AVE too low for packed goods); the values are FOB,
+not the CIF of paragraph 18 (AVE too high); they are US export prices only; the guidelines are written for
+non-agricultural goods and are used here for the agricultural lines too (2207.1000 among them); a code's dollars are
+split evenly over its lines, in and out of a tariff quota alike.
 
 ### HS editions and the correlation tables
 

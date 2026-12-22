@@ -658,6 +658,13 @@
           <map key='[correlated_usd]' value='[bound_groups].[correlated_usd]' />
           <map key='[unmatched_usd]' value='[bound_groups].[unmatched_usd]' />
           <map key='[merged_usd]' value='[bound_groups].[merged_usd]' />
+          <map key='[ave_usd]' value='[bound_groups].[ave_usd]' />
+          <map key='[ave_fallback_usd]' value='[bound_groups].[ave_fallback_usd]' />
+          <map key='[bound_ave_rated_usd]' value='[bound_groups].[bound_ave_rated_usd]' />
+          <map key='[bound_ave_weight_usd]' value='[bound_groups].[bound_ave_weight_usd]' />
+          <map key='[unconverted_usd]' value='[bound_groups].[unconverted_usd]' />
+          <map key='[mfn_ave_rated_kusd]' value='[bound_groups].[mfn_ave_rated_kusd]' />
+          <map key='[mfn_ave_weight_kusd]' value='[bound_groups].[mfn_ave_weight_kusd]' />
           <map key='[country_name]' value='[countries].[country_name]' />
           <map key='[group_kind]' value='[product_groups].[group_kind]' />
         </cols>
@@ -686,6 +693,13 @@
       <column caption='Through the HS correlation (USD)' datatype='real' name='[correlated_usd]' role='measure' type='quantitative' />
       <column caption='Still unmatched (USD)' datatype='real' name='[unmatched_usd]' role='measure' type='quantitative' />
       <column caption='Merged codes whose bounds differ (USD)' datatype='real' name='[merged_usd]' role='measure' type='quantitative' />
+      <column caption='On lines per 100 kg with an equivalent (USD)' datatype='real' name='[ave_usd]' role='measure' type='quantitative' />
+      <column caption='Of which on a heading&apos;s or an estimated weight (USD)' datatype='real' name='[ave_fallback_usd]' role='measure' type='quantitative' />
+      <column caption='Bound rate or equivalent x dollars (USD)' datatype='real' name='[bound_ave_rated_usd]' role='measure' type='quantitative' />
+      <column caption='On lines bound at a rate or with an equivalent (USD)' datatype='real' name='[bound_ave_weight_usd]' role='measure' type='quantitative' />
+      <column caption='On lines per unit without an equivalent (USD)' datatype='real' name='[unconverted_usd]' role='measure' type='quantitative' />
+      <column caption='MFN rate on US goods x imports, rows with equivalents (thousand USD)' datatype='real' name='[mfn_ave_rated_kusd]' role='measure' type='quantitative' />
+      <column caption='Imports from the US the MFN rate rests on, rows with equivalents (thousand USD)' datatype='real' name='[mfn_ave_weight_kusd]' role='measure' type='quantitative' />
       <column caption='Country' datatype='string' name='[country_name]' role='dimension' type='nominal' />
       <column caption='Kind of group' datatype='string' name='[group_kind]' role='dimension' type='nominal' />
       <column caption='Matched directly (% of US goods)' datatype='real' name='[Calculation_direct_share]' role='measure' type='quantitative'>
@@ -702,6 +716,18 @@
       </column>
       <column caption='Overhang, trade-weighted (points)' datatype='real' name='[Calculation_overhang_weighted]' role='measure' type='quantitative'>
         <calculation class='tableau' formula='IF SUM([bound_rated_usd]) / SUM([weighted_usd]) &gt;= SUM([mfn_rated_kusd]) / SUM([mfn_weight_kusd]) AND SUM([non_ad_valorem_usd]) &lt;= 0.1 * SUM([matched_usd]) THEN SUM([bound_rated_usd]) / SUM([weighted_usd]) - SUM([mfn_rated_kusd]) / SUM([mfn_weight_kusd]) END' />
+      </column>
+      <column caption='US goods with an equivalent of their duty per 100 kg (%)' datatype='real' name='[Calculation_ave_share]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='100 * SUM([ave_usd]) / SUM([exports_usd])' />
+      </column>
+      <column caption='Of which on a heading&apos;s or an estimated weight (% of US goods)' datatype='real' name='[Calculation_ave_fallback_share]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='100 * SUM([ave_fallback_usd]) / SUM([exports_usd])' />
+      </column>
+      <column caption='Bound with equivalents, trade-weighted (%)' datatype='real' name='[Calculation_bound_weighted_ave]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([bound_ave_rated_usd]) / SUM([bound_ave_weight_usd])' />
+      </column>
+      <column caption='Overhang with equivalents, trade-weighted (points)' datatype='real' name='[Calculation_overhang_weighted_ave]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='IF SUM([bound_ave_rated_usd]) / SUM([bound_ave_weight_usd]) &gt;= SUM([mfn_ave_rated_kusd]) / SUM([mfn_ave_weight_kusd]) AND SUM([unconverted_usd]) &lt;= 0.1 * SUM([matched_usd]) THEN SUM([bound_ave_rated_usd]) / SUM([bound_ave_weight_usd]) - SUM([mfn_ave_rated_kusd]) / SUM([mfn_ave_weight_kusd]) END' />
       </column>
     </datasource>
   </datasources>

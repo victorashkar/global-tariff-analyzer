@@ -953,7 +953,8 @@ class BoundRules:
     def __init__(self, rows):
         self.rows = [dict(r, as_of=day(r["as_of"]), **{f: number(r[f]) for f in (
             "bound_simple", "bound_weighted", "weighted_usd", "matched_usd", "non_ad_valorem_usd", "mfn_weighted_us",
-            "us_imports_kusd", "overhang_weighted", "exports_usd", "direct_usd", "correlated_usd", "unmatched_usd")},
+            "us_imports_kusd", "overhang_weighted", "exports_usd", "direct_usd", "correlated_usd", "unmatched_usd",
+            "ave_usd", "ave_heading_usd", "ave_estimated_usd", "bound_weighted_ave", "overhang_weighted_ave")},
             ad_valorem_lines=int(r["ad_valorem_lines"]),
             unbound_lines=int(r["unbound_lines"])) for r in rows]
 
@@ -1011,6 +1012,44 @@ class BoundRules:
     def unmatched(self, view):
         return self.share(view, "unmatched_usd")
 
+    def ave_share(self, view):
+        """'US goods with an equivalent per 100 kg (%)': 100 x SUMX of ave_usd over SUMX of exports_usd."""
+        rows = self.kept(view)
+        exports = sum(r["exports_usd"] for r in rows)
+        return 100 * sum(r["ave_usd"] or 0.0 for r in rows) / exports if exports else None
+
+    def ave_fallback_share(self, view):
+        """'US goods with an equivalent on a fallback weight (%)': the heading's and the estimated dollars."""
+        rows = self.kept(view)
+        exports = sum(r["exports_usd"] for r in rows)
+        fallback = sum((r["ave_heading_usd"] or 0.0) + (r["ave_estimated_usd"] or 0.0) for r in rows)
+        return 100 * fallback / exports if exports else None
+
+    def bound_weighted_ave(self, view):
+        """'Bound with equivalents, trade-weighted (%)': each row's rate with equivalents (its bound rate where it has
+        none) times weighted_usd + ave_usd, over those dollars."""
+        rows = self.kept(view)
+        dollars = sum((r["weighted_usd"] or 0.0) + (r["ave_usd"] or 0.0) for r in rows)
+        rated = sum((r["bound_weighted"] or 0.0) * r["weighted_usd"] if r["bound_weighted_ave"] is None
+                    else r["bound_weighted_ave"] * (r["weighted_usd"] + r["ave_usd"]) for r in rows)
+        return rated / dollars if dollars else None
+
+    def overhang_weighted_ave(self, view):
+        """'Overhang with equivalents, trade-weighted (points)': the difference from the MFN rate on US goods over the
+        rows with either bound rate, where not negative and at most 1 matched dollar in 10 is per unit unconverted."""
+        rows = self.kept(view)
+        bound = self.bound_weighted_ave(view)
+        priced = [r for r in rows if (r["bound_weighted"] is not None or r["bound_weighted_ave"] is not None)
+                  and r["mfn_weighted_us"] is not None]
+        imports = sum(r["us_imports_kusd"] or 0.0 for r in priced)
+        applied = sum(r["mfn_weighted_us"] * (r["us_imports_kusd"] or 0.0) for r in priced) / imports \
+            if imports else None
+        unconverted = sum(r["non_ad_valorem_usd"] - (r["ave_usd"] or 0.0) for r in rows)
+        matched = sum(r["matched_usd"] for r in rows)
+        if bound is None or applied is None or bound < applied or unconverted > 0.1 * matched:
+            return None
+        return bound - applied
+
     def unbound(self, view):
         """'Unbound lines'."""
         rows = self.kept(view)
@@ -1054,6 +1093,10 @@ MEASURES = {
     "US goods matched directly (%)": BoundRules.direct,
     "US goods matched through the HS correlation (%)": BoundRules.correlated,
     "US goods still unmatched (%)": BoundRules.unmatched,
+    "US goods with an equivalent per 100 kg (%)": BoundRules.ave_share,
+    "US goods with an equivalent on a fallback weight (%)": BoundRules.ave_fallback_share,
+    "Bound with equivalents, trade-weighted (%)": BoundRules.bound_weighted_ave,
+    "Overhang with equivalents, trade-weighted (points)": BoundRules.overhang_weighted_ave,
 }
 
 
@@ -2076,6 +2119,38 @@ def test_the_bound_measures_give_the_marts_figures_for_every_place_and_group(bou
         assert (app["overhang_weighted"] is None) == (row["overhang_weighted"] is None)
         if app["overhang_weighted"] is not None:
             assert app["overhang_weighted"] == pytest.approx(bound_rules.overhang_weighted([row]), abs=0.01)
+
+
+def test_the_measures_with_equivalents_give_the_marts_figures_and_switzerlands_by_hand(model, bound_rules):
+    """The four measures of the duties per 100 kg, one place and one group in view, are the mart's columns on every
+    row of the newest date; a place with no equivalent (Australia) gets its plain trade-weighted bound rate back and a
+    zero share. Switzerland, all products: the measures give 31.01% of its US goods with an equivalent, 27.17% on a
+    fallback weight, a bound rate of 0.22% with them against WITS's 0.58% on US goods, so no room; Food Products have
+    3.85 points of room with them, where without them the group had no trade-weighted overhang at all."""
+    measures = model.tables["bound_rates_by_group"].measures
+    assert "100 * SUMX ( Rows, bound_rates_by_group[ave_usd] )" in \
+        measures["US goods with an equivalent per 100 kg (%)"]["expression"]
+    assert "Unconverted <= 0.1 * Matched" in measures["Overhang with equivalents, trade-weighted (points)"]["expression"]
+    newest = [r for r in bound_rules.rows if r["as_of"] == bound_rules.date()]
+    for row in newest:
+        view = [row]
+        assert bound_rules.ave_share(view) == pytest.approx(100 * (row["ave_usd"] or 0) / row["exports_usd"]
+                                                            if row["exports_usd"] else None, abs=1e-6)
+        if row["bound_weighted_ave"] is not None:
+            assert bound_rules.bound_weighted_ave(view) == pytest.approx(row["bound_weighted_ave"], abs=1e-6)
+        got, want = bound_rules.overhang_weighted_ave(view), row["overhang_weighted_ave"]
+        if row["bound_weighted_ave"] is not None:
+            assert (got is None and want is None) or got == pytest.approx(want, abs=1e-6), (row["place"], row)
+    australia = [r for r in newest if r["place"] == "AUS" and r["product_group"] == "All Products"]
+    assert bound_rules.ave_share(australia) == 0.0
+    assert bound_rules.bound_weighted_ave(australia) == pytest.approx(bound_rules.bound_weighted(australia))
+    swiss = {r["product_group"]: [r] for r in newest if r["place"] == "CHE"}
+    whole = swiss["All Products"]
+    assert round(bound_rules.ave_share(whole), 2) == 31.01 and round(bound_rules.ave_fallback_share(whole), 2) == 27.17
+    assert round(bound_rules.bound_weighted_ave(whole), 2) == 0.22 and whole[0]["mfn_weighted_us"] == 0.58
+    assert bound_rules.overhang_weighted_ave(whole) is None
+    assert round(bound_rules.overhang_weighted_ave(swiss["Food Products"]), 2) == 3.85
+    assert swiss["Food Products"][0]["overhang_weighted"] is None
 
 
 def test_the_eu_with_all_groups_in_view_weighs_its_27_members_dollars(bound_rules):

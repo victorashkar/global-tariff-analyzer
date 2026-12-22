@@ -13,7 +13,8 @@
     wto_notifications -----------------------------------------------------------------> history
     eurostat_cn8 ----------------------------------------------------------------------> history
     wto_notifications, eurostat_cn8 --> census_exports_sb8 ---------------------------------> history
-    bound_schedule[<member>] (one mapped task per WTO Schedule) --> bound_merge --> bound_lines ----> history
+    bound_schedule[<member>] (one mapped task per WTO Schedule) --> bound_merge --> bound_unit_aves --> bound_lines
+                                                                                                    --> history
 
 Why one task per partner: the Comtrade preview has no key and throttles hard (HTTP 429, then 403 for some
 minutes). As one loop, the first long refusal would stop every partner after it. As separate tasks, a refused
@@ -136,6 +137,13 @@ once, without retries. A Schedule staged already costs no call, so a rerun asks 
 data/wto/bound_lines.csv, bound_editions.csv and bound_places.csv only when every Schedule asked for came in;
 otherwise it lists each missing one with its reason in data/wto/bound_gaps.csv (as data/comtrade/gaps.csv does for
 Comtrade), keeps the stored files as they were and fails, so `bound_lines` and `history` do not run on them.
+`bound_unit_aves` comes next: it asks Comtrade for US exports by code to the places whose Schedule binds duties per
+100 kg (Switzerland) with their net weights and Comtrade's flag for an estimated weight (the same calls `bound_lines`
+makes, so they come from the answer cache once one of the two has run; in the comtrade pool, with the fetch tasks'
+retries) and the IMF for the year's exchange rate, runs the PySpark job bound_unit_aves (each line's ad valorem
+equivalent, tariffatlas/bound_unit_aves.py) and builds the model int_bound_unit_aves with everything upstream and its
+tests (+int_bound_unit_aves stg_bound_unit_aves_spark), so a model that disagrees with the Spark file by more than a
+cent, or a converted line that is not its stored CTS row, fails here. It steps aside for a TRADE_DATA_DIR copy.
 `bound_lines` then asks Comtrade for US exports by code to the places the Schedules bind (so it is in the comtrade
 pool, with the fetch tasks' retries), runs the PySpark job bound_rates on them, and builds the mart
 bound_rates_by_group with everything upstream and its tests in a scratch database (+bound_rates_by_group), so a mart
@@ -396,6 +404,18 @@ def bound_merge():
     return {"lines": len(rows), "editions": {r["schedule"]: r["hs_edition"] for r in editions}}
 
 
+def bound_unit_aves():
+    """US exports by code with their net weights to the places whose Schedule binds duties per 100 kg, the IMF's
+    exchange rate and the PySpark job bound_unit_aves, then a dbt build of int_bound_unit_aves with everything
+    upstream, the Spark file's staging model and the tests that hold them together."""
+    if DATA.resolve() != (ROOT / "data").resolve():
+        raise AirflowSkipException("the unit values are written to %s, not TRADE_DATA_DIR" % (ROOT / "data"))
+    import refresh
+    import warehouse
+    refresh.refresh_bound_unit_aves()
+    return {"built": warehouse.build_models("+int_bound_unit_aves stg_bound_unit_aves_spark")}
+
+
 def bound_lines():
     """US exports by code to the places the merged Schedules bind, and the PySpark job bound_rates, then a dbt build
     of the mart bound_rates_by_group and every model and test upstream of it."""
@@ -538,6 +558,18 @@ with DAG(
     ).expand(op_kwargs=[{"member": member, "pause": CTS_PAUSE} for member in bound_refresh.SCHEDULES])
     # Whatever became of each Schedule: bound_lines.csv is written only when all came in, the gaps listed otherwise.
     bound_merged = PythonOperator(task_id="bound_merge", python_callable=bound_merge, trigger_rule="all_done")
+    # The weights come from the Comtrade preview too (the answers bound_lines also reads): the same pool and retries.
+    unit_aves = PythonOperator(
+        task_id="bound_unit_aves",
+        python_callable=bound_unit_aves,
+        retries=SETTINGS["retries"],
+        retry_delay=datetime.timedelta(seconds=SETTINGS["retry_delay"]),
+        retry_exponential_backoff=True,
+        max_retry_delay=datetime.timedelta(seconds=SETTINGS["max_retry_delay"]),
+        pool=POOL,
+        priority_weight=0,
+        weight_rule="absolute",
+    )
     # The exports come from the Comtrade preview: in the comtrade pool, with the same retries.
     bound = PythonOperator(
         task_id="bound_lines",
@@ -592,4 +624,4 @@ with DAG(
     notified >> dated
     cn_lines >> dated
     [notified, cn_lines] >> sb_lines >> dated
-    schedules >> bound_merged >> bound >> dated
+    schedules >> bound_merged >> unit_aves >> bound >> dated

@@ -91,6 +91,7 @@ def country_pages(store):
                  if h["program"]["status"] in ("ended", "lapsed", "suspended", "not started")]
         unreviewed = [h for h in store.headings_for(iso3) if h["program"]["status"] == "not reviewed"]
         own = store.ordinary_rates(iso3)
+        unit_rate, unit_lines = store.line_bindings.unit_aves(iso3)
         return render_template("country.html", place=place, views=tables_for(iso3), result=result, error=error,
                                bands=bands, live=live, ended=ended, unreviewed=unreviewed,
                                notes=store.notes(iso3), all_origin=store.all_origin_headings(),
@@ -102,6 +103,7 @@ def country_pages(store):
                                line_schedule=store.line_bindings.schedule_name(iso3),
                                line_edition=store.line_bindings.edition(iso3),
                                converted=store.line_bindings.converted(iso3),
+                               unit_rate=unit_rate, unit_lines=unit_lines,
                                line_missing=store.line_bindings.missing(iso3, place["name"]),
                                own_rates=own, partner_fob=store.partner_fob.get(iso3), tolerance=unit_rates.SCENARIO_TOLERANCE, other_lines=store.non_ad_valorem_lines(iso3),
                                world_table=store.table(US, WORLD), list_citation=store.list_citation(),

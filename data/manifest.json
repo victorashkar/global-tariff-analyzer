@@ -67,6 +67,29 @@
   "url": "https://ttd.wto.org/en/data/cts/{member}/{part}",
   "year": 2025
  },
+ "bound_unit_aves": {
+  "files": [
+   "data/wto/us_exports_bound_weights.csv",
+   "data/wto/bound_exchange_rates.csv",
+   "data/wto/bound_unit_aves.csv"
+  ],
+  "guidelines": "WTO, TN/MA/20 (16 January 2007), Draft guidelines for the conversion of non-ad valorem duties of non-agricultural products into ad valorem equivalents: paragraphs 6, 12, 13(b), 18 and 19",
+  "licence": "UN Comtrade terms of use; IMF data, public; cite UN Comtrade and the IMF",
+  "places": [
+   "CHE"
+  ],
+  "rates": {
+   "CHE": {
+    "currency": "CHF",
+    "national_per_usd": 0.8313558333333335
+   }
+  },
+  "retrieved": "2026-12-21",
+  "source": "US exports by 6-digit HS code with their net weight and Comtrade's flag for an estimated weight (UN Comtrade, public preview API, flow X, FOB); national currency per US dollar, annual period average (IMF, Exchange Rates, IMF.STA:ER, XDC_USD, PA_RT); the method of the WTO's draft guidelines TN/MA/20 (16 January 2007)",
+  "url": "https://data.imf.org/en/datasets/IMF.STA:ER",
+  "weight_rows": 2577,
+  "year": 2025
+ },
  "census": {
   "files": [
    "data/census/usmca_monthly/2025-04.csv",

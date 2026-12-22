@@ -112,6 +112,7 @@ def write_refresh(folder, months=MONTHS):
     manifest["census_exports_sb8"] = {"files": [], "retrieved": DAY}
     manifest["bound_lines"] = {"files": [], "retrieved": DAY}
     manifest["hs_correlation"] = {"files": [], "retrieved": DAY}
+    manifest["bound_unit_aves"] = {"files": [], "retrieved": DAY}
     (folder / "census").mkdir(parents=True, exist_ok=True)
     (folder / "census" / "imports_hts10_ch44_87_94.csv").write_text("partner,year,hts10,value_usd\n")
     (folder / "census" / "imports_hs6_ch44_87_94.csv").write_text("partner,year,hs6,value_usd\n")

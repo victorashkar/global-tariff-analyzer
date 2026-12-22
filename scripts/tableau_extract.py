@@ -42,7 +42,8 @@ reading of the CSV files:
     bound_groups     the ninth fact: per place whose WTO Schedule was read line by line and product group, the
                      lines by how they are bound, the simple and trade-weighted bound averages, WITS's MFN averages
                      and both overhangs (the mart bound_rates_by_group of this build), with the products that make the
-                     trade-weighted figures add over any set of rows
+                     trade-weighted figures add over any set of rows, and with the ad valorem equivalents of the
+                     duties per 100 kg (Switzerland's) counted: the share of US goods with one and the overhang
     wto_notices      one row per such notice, keyed on its symbol: the member, the date, the status with the
                      notice's sentence that states it, the rate and the form sentence (the measure as a dimension)
 

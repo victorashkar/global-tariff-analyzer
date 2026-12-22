@@ -6,6 +6,15 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ### Added
 
+- Switzerland's bound duties set per 100 kg now have ad valorem equivalents, so its room under the bindings can be
+  averaged: the francs per 100 kg over the dollars per 100 kg of US exports to Switzerland under the code, at the
+  IMF's 2025 rate, by the WTO's draft guidelines TN/MA/20, with the heading's unit value where Comtrade estimated the
+  weight or has none (counted apart, never folded in). The country page has a section with the groups and the largest
+  lines, the map's note gives the share of US goods converted (31.01%) and why there is no room over all (bound 0.22%
+  against an applied 0.58%), and the Tableau fact and Power BI table carry the share and the room by group (Fuels
+  15.61 points). Built as a PySpark job, a Databricks task and its Terraform twin, a Snowflake RAW table, a dbt model
+  held to the job within a cent and an Airflow task after `bound_merge`. ([#218])
+
 - The punishment slider of the optimal-tariff page can use straight-line demand and supply instead of constant
   elasticities (a switch, or `shape=lines` in the address without JavaScript). The slider then ends at the
   prohibitive tariff, where trade stops; the chart, redrawn with a short fade (none under reduced motion), marks the

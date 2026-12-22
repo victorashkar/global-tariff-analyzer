@@ -133,6 +133,7 @@ def test_the_schemas_are_the_dbt_layers():
                                                                   "TARIFF_CENSUS_QUOTA_YEAR_CSV",
                                                                   "TARIFF_COVERED_SHARE_CODES_CSV",
                                                                   "TARIFF_USMCA_CLAIMS_HTS10_SPARK_CSV",
+                                                                  "TARIFF_BOUND_UNIT_AVES_SPARK_CSV",
                                                                   "TARIFF_EUROSTAT_CN8_CSV",
                                                                   "TARIFF_CENSUS_EXPORTS_CSV",
                                                                   "TARIFF_COMTRADE_TOTALS_CSV",
@@ -252,7 +253,7 @@ def test_the_job_has_the_bundles_tasks_in_its_order():
     job = resources("databricks_job")["trade_by_code"]
     assert [t["task_key"] for t in job["task"]] == [t["task_key"] for t in bundled["tasks"]] == [
         "covered_shares", "freight_by_code", "ordinary_rates", "unit_values", "unit_values_hts8", "list_sets",
-        "covered_shares_hts10", "eu_listed_lines", "bound_rates", "usmca_claims_hts10"]
+        "covered_shares_hts10", "eu_listed_lines", "bound_rates", "usmca_claims_hts10", "bound_unit_aves"]
     for ours, theirs in zip(job["task"], bundled["tasks"]):
         key = ours["task_key"]
         assert [d["task_key"] for d in ours.get("depends_on", [])] == [
@@ -430,7 +431,8 @@ def test_transformer_gets_only_select_on_the_census_table_and_loader_only_adds_t
     for name, body in granted.items():
         replaced = {"loader_comtrade_totals", "loader_wto_notice_lines", "loader_census_quota_monthly",
                     "loader_census_quota_year",
-                    "loader_covered_share_codes", "loader_usmca_claims_hts10_spark", "loader_eurostat_cn8",
+                    "loader_covered_share_codes", "loader_usmca_claims_hts10_spark", "loader_bound_unit_aves_spark",
+                    "loader_eurostat_cn8",
                     "loader_census_exports"}
         refused = {"DELETE", "UPDATE", "OWNERSHIP"} | ({"TRUNCATE"} if name not in replaced else set())
         assert not set(body.get("privileges", [])) & refused, name
@@ -630,7 +632,8 @@ def test_loader_only_replaces_the_comtrade_totals_and_transformer_only_reads_the
         assert resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."COMTRADE_TOTALS"'
     assert [name for name, body in granted.items() if "TRUNCATE" in body.get("privileges", [])] == [
         "loader_comtrade_totals", "loader_census_quota_monthly", "loader_census_quota_year", "loader_covered_share_codes",
-        "loader_usmca_claims_hts10_spark", "loader_wto_notice_lines", "loader_eurostat_cn8", "loader_census_exports"]
+        "loader_usmca_claims_hts10_spark", "loader_bound_unit_aves_spark", "loader_wto_notice_lines",
+        "loader_eurostat_cn8", "loader_census_exports"]
     usage = granted["file_format_usage"]["for_each"]
     assert usage["loader_totals"] == ["${snowflake_account_role.loader.name}", "${local.comtrade_totals_format}"]
     assert not any("totals" in key for key in usage if key.startswith("transformer"))
@@ -745,6 +748,47 @@ def test_loader_only_replaces_the_spark_claims_and_transformer_only_reads_them()
     usage = granted["file_format_usage"]["for_each"]
     assert usage["loader_claims"] == ["${snowflake_account_role.loader.name}", "${local.usmca_claims_spark_format}"]
     assert not any("claims" in key for key in usage if key.startswith("transformer"))
+
+
+def test_the_spark_aves_table_has_the_columns_of_the_file_in_their_order():
+    """RAW.BOUND_UNIT_AVES_SPARK takes data/wto/bound_unit_aves.csv (the Spark job bound_unit_aves) by position, as the
+    macro names its columns and as the job writes them; only what a line with no weight or no rate lacks may be null,
+    and the file has blanks only there."""
+    import csv
+    from tariffatlas import bound_unit_aves
+    table = resources("snowflake_table")["bound_unit_aves_spark"]
+    assert resolve(table["name"]) == "BOUND_UNIT_AVES_SPARK"
+    assert table["schema"] == '${snowflake_schema.layer["RAW"].name}'
+    columns = [c["name"].lower() for c in table["column"]]
+    with (ROOT / "data" / "wto" / bound_unit_aves.OUTPUT).open() as handle:
+        rows = list(csv.reader(handle))
+    assert rows[0] == columns == list(bound_unit_aves.FIELDS)
+    macro = (WAREHOUSE / "macros" / "snowflake_stage.sql").read_text()
+    listed = re.search(r"macro snowflake_bound_unit_aves_spark_columns\(\) %}\s*{{ return\(\[(.*?)\]\) }}", macro,
+                       re.S).group(1)
+    assert re.findall(r"'(\w+)'", listed) == columns
+    nullable = {c["name"].lower() for c in table["column"] if c["nullable"]}
+    assert nullable == {"national_per_usd", "net_wgt_kg", "basis", "unit_value_per_100kg", "ave", "reason"}
+    blank = {columns[i] for row in rows[1:] for i, value in enumerate(row) if value == ""}
+    assert blank <= nullable and {"basis", "ave", "reason"} <= blank
+    fmt = resources("snowflake_file_format")["bound_unit_aves_spark_csv"]
+    assert fmt["error_on_column_count_mismatch"] is True and fmt["skip_header"] == 1
+    assert fmt["empty_field_as_null"] is True
+
+
+def test_loader_only_replaces_the_spark_aves_and_transformer_only_reads_them():
+    granted = resources("snowflake_grant_privileges_to_account_role")
+    transformer, loader = granted["transformer_bound_unit_aves_spark"], granted["loader_bound_unit_aves_spark"]
+    assert role_of(transformer["account_role_name"]) == "TRANSFORMER" and transformer["privileges"] == ["SELECT"]
+    assert role_of(loader["account_role_name"]) == "LOADER"
+    assert set(loader["privileges"]) == {"INSERT", "SELECT", "TRUNCATE"}
+    for grant in (transformer, loader):
+        target = grant["on_schema_object"][0]
+        assert target["object_type"] == "TABLE"
+        assert resolve(target["object_name"]) == '"TARIFF_HISTORY"."RAW"."BOUND_UNIT_AVES_SPARK"'
+    usage = granted["file_format_usage"]["for_each"]
+    assert usage["loader_aves"] == ["${snowflake_account_role.loader.name}", "${local.bound_unit_aves_format}"]
+    assert not any("aves" in key for key in usage if key.startswith("transformer"))
 
 
 def test_the_eurostat_cn8_table_has_the_columns_of_the_file_in_their_order():

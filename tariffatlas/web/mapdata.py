@@ -44,6 +44,8 @@ def _overhang_us(store, iso3):
     row = store.line_bindings.total(iso3)
     if row is None:
         return {"value": None, "why": store.line_bindings.missing(iso3, store.name(iso3))}
+    if row.get("bound_weighted_ave") is not None:
+        return _overhang_us_ave(store, row)
     if row["overhang_weighted"] is None:
         return {"value": None, "why": row["why_weighted"]}
     return {"value": round(row["overhang_weighted"], 2), "period": "WTO Schedule of %s, US exports %s" % (
@@ -53,6 +55,22 @@ def _overhang_us(store, iso3):
                 row["bound_weighted"], row["mfn_weighted_us"], row["mfn_year"], row["bound_simple"],
                 row["mfn_simple"], row["direct_share"] or 0.0, row["correlated_share"] or 0.0,
                 row["unmatched_share"] or 0.0)}
+
+
+def _overhang_us_ave(store, row):
+    """The same with the ad valorem equivalents of the duties per 100 kg counted (Switzerland's), saying what share of
+    US goods has one and how much of it rests on a heading's or an estimated weight rather than the code's own."""
+    converted = ("equivalents of the duties per 100 kg on %.2f%% of US goods (%.2f%% on their own reported weight, "
+                 "%.2f%% on a heading's or an estimated one)" % (
+                     row["ave_share"], row["ave_share"] - row["ave_fallback_share"], row["ave_fallback_share"]))
+    if row["overhang_weighted_ave"] is None:
+        return {"value": None, "why": "with %s, bound %.2f%% trade-weighted against an MFN rate on US goods of %.2f%%: "
+                                      "%s" % (converted, row["bound_weighted_ave"], row["mfn_weighted_us"],
+                                              row["why_ave"])}
+    return {"value": round(row["overhang_weighted_ave"], 2), "period": "WTO Schedule of %s, US exports %s" % (
+                store.line_bindings.schedule_name(row["place"]), row["year"]),
+            "note": "bound %.2f%% trade-weighted with %s, MFN %.2f%% on US goods (WITS %s)" % (
+                row["bound_weighted_ave"], converted, row["mfn_weighted_us"], row["mfn_year"])}
 
 
 def _notified(store, iso3):

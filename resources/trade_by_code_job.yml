@@ -1,4 +1,4 @@
-# One job, ten tasks on one job cluster. Five in order: covered shares, then each partner's and 6-digit code's own
+# One job, eleven tasks on one job cluster. Five in order: covered shares, then each partner's and 6-digit code's own
 # FOB / CIF (freight_by_code: Census's import charges by 10-digit line from <base_path>/census/charges_hts10.csv, the
 # partner's ratio from comtrade/totals.csv where Census has no line), then the ordinary rates (which list the
 # subheadings at rates per unit), then their ad valorem equivalents from Comtrade's 6-digit unit values (which
@@ -39,6 +39,14 @@
 # <base_path>/census/usmca_claims_hts10_all.csv, which the dbt test usmca_claims_hts10_all_match_the_spark_job holds to
 # the incremental model usmca_claims_monthly_hts10_all within a cent (tariffatlas/spark/usmca_claims_hts10.py). It
 # reads no file another task writes and no task reads what it writes, so it waits for none.
+#
+# The eleventh, bound_unit_aves, gives each line of a Schedule bound per 100 kg (Switzerland's) an ad valorem
+# equivalent from the unit value of US exports under its code (<base_path>/wto/bound_lines.csv, bound_places.csv,
+# bound_editions.csv, wto/us_exports_bound_weights.csv with Comtrade's net weights, wto/bound_exchange_rates.csv with
+# the IMF's rate, hs/hs6_codes.csv and the seed warehouse/seeds/hs_correlations.csv) and writes
+# <base_path>/wto/bound_unit_aves.csv, which the dbt test int_bound_unit_aves_match_the_spark_job holds to the model
+# int_bound_unit_aves within a cent (tariffatlas/spark/bound_unit_aves.py). No task writes what it reads and none reads
+# what it writes, so it waits for none.
 resources:
   jobs:
     trade_by_code:
@@ -120,4 +128,9 @@ resources:
           job_cluster_key: spark
           spark_python_task:
             python_file: ../spark/jobs/usmca_claims_hts10.py
+            parameters: ["--base", "${var.base_path}", "--partners", "{{job.parameters.partners}}"]
+        - task_key: bound_unit_aves
+          job_cluster_key: spark
+          spark_python_task:
+            python_file: ../spark/jobs/bound_unit_aves.py
             parameters: ["--base", "${var.base_path}", "--partners", "{{job.parameters.partners}}"]

@@ -3497,7 +3497,8 @@ the US sold Viet Nam under each in 2025:
 - **Switzerland**: no figure, and the page says why. Its Schedule binds 6,963 of 8,476 lines in francs per 100 kg
   (semi-manufactured gold at "320.00 Fr./100 kg brut", $6.35 billion of US goods); its 1,432 lines with a rate are
   all 0%, unwrought gold among them ($38.93 billion). 36% of the dollars are on lines with no rate to average, more
-  than the 1 in 10 the rule allows, so a bound average of 0% says nothing about the room on them.
+  than the 1 in 10 the rule allows, so a bound average of 0% says nothing about the room on them. The next section
+turns those duties into percentages.
 - **Taiwan** (the WTO's "Separate Customs Territory of Taiwan, Penghu, Kinmen and Matsu"): bound 6.67% simple and
   1.95% trade-weighted, but no overhang, because WITS, where the applied rates come from, has none for Taiwan.
 
@@ -3517,6 +3518,82 @@ overhangs, and a dbt test holds it to the Spark file within 0.01 on all 646 rows
 product group, from the bound rate of every tariff line" and, below it, the codes matched through the correlation; the map's last measure is the trade-weighted overhang over
 all products; the Tableau workbook and the Power BI model divide summed rate x dollars by summed dollars, so the EU's
 27 members together are weighted by their dollars, never averaged.
+
+### Switzerland's duties per 100 kg turned into percentages
+
+**In plain words.** Most of Switzerland's bindings are not a percentage but a sum of money per weight: "35.00
+Fr./100 kg brut" means at most 35 Swiss francs on every 100 kg of gross weight. Such a duty cannot be averaged with
+percentages until it is turned into one: how many percent of the goods' price do 35 francs make? That percentage is
+the **ad valorem equivalent** (AVE). The WTO's own guide for it, the draft guidelines in document TN/MA/20 (16 January
+2007), divides the duty by the price of the same 100 kg, both in one currency (paragraph 6):
+
+AVE = francs per 100 kg / (dollars per 100 kg x francs per dollar) x 100
+
+The price per 100 kg is the **unit value**: what the US sold Switzerland under the code in 2025 (UN Comtrade's
+dollars) divided by the weight Comtrade records for it, times 100. The francs per dollar are the IMF's average for
+2025, 0.8313558 (its Exchange Rates dataset, the market rate averaged over the year, as paragraph 19 asks).
+
+**Three lines worked on paper** (`tests/test_bound_unit_aves.py`):
+
+| Line | Goods | Bound | US goods to Switzerland, 2025 | Dollars per 100 kg | Francs per 100 kg | AVE |
+|---|---|---|---|---|---|---|
+| 2207.1000 | Undenatured ethyl alcohol | 35.00 Fr. | $13,654,068 for 22,277,386 kg | $61.2912 | 50.95 | 35 / 50.95 = **68.69%** |
+| 3304.9900 | Beauty or make-up preparations | 88.00 Fr. | $72,639,991 for 1,179,068 kg | $6,160.7974 | 5,121.81 | 88 / 5,121.81 = **1.72%** |
+| 2710.1995 | Other petroleum oils | 8.00 Fr. | $59,216,298, weight estimated by Comtrade | $61.1221 (heading) | 50.81 | 8 / 50.81 = **15.74%** |
+
+The same duty weighs very differently: a fixed sum per kilo is heavy on cheap, heavy goods (alcohol at 61 cents a
+kilo) and light on dear ones (make-up at $61.61 a kilo).
+
+**When the weight is missing or doubtful.** Comtrade flags a weight it estimated itself, and some codes have none.
+The guidelines say not to trust thin or missing data (paragraph 12: no data, under US$7,500, unreliable) and to take
+the unit value of a related line one level up instead (paragraph 13(b)). Each line therefore gets one of four bases,
+and the file and every page say which:
+
+1. **reported**: the code's own weight, reported (not estimated) and on at least $7,500 of goods (637 lines);
+2. **heading**: the unit value of its 4-digit heading over the codes of that heading with a reported weight (642
+   lines). 2710.19's own weight is Comtrade's estimate, so it takes 2710.12's $23,352,878 for 38,206,905 kg;
+3. **estimated**: the code's own estimated (or small) weight when its heading has no reported one, a last step of
+   this project, not of the guidelines (1,768 lines);
+4. **none**: no weight at all, so no AVE, and the line keeps the reason "no weight" (255 lines).
+
+Of the 6,889 Swiss lines bound in francs per 100 kg, 3,302 are under a code the US sold Switzerland in 2025 (247 of
+them reached through the HS correlation); a code merged from several printed codes gets none, as before.
+
+**What it changes.** Over all products, 31.01% of US goods to Switzerland now have an equivalent (3.84% on their
+own reported weight, 27.17% on a heading's or an estimated one), of the 35.85% on lines bound per unit. With them the
+trade-weighted bound rate is 0.22%, against WITS's MFN rate on US goods of 0.58%: the bound average sits 0.36 points
+**below** the applied one, so Switzerland has no room over all, and the map says so in its note with the share
+converted instead of a figure. A bound average below the applied one is not a ceiling under the duty charged: it
+says these equivalents, on US export prices and net weights, come out low (see the limits below), and the most
+valuable US goods to Switzerland, unwrought gold, are bound at 0% in any case. By group there is room: Fuels 15.61 points
+(resting on 2710.19 at the heading's unit value; at its own estimated weight the line would be 5.38%), Food Products
+3.85, Transportation 1.05, Vegetable 0.27 and Stone and Glass 0.10. The rule of the other Schedules still holds: a
+group gets an overhang only when the dollars left without a percentage are at most 1 in 10.
+
+**The limits, stated where the figures are shown.**
+- Switzerland's duty is on the *gross* weight (with packing); Comtrade records the *net* weight, so the dollars per
+  100 kg are too high for the duty's kilos and the AVE comes out **too low** for packed goods.
+- Comtrade's US export values are FOB (at the US border); the guidelines ask for CIF prices (paragraph 18), which
+  include freight and insurance, so on that count the AVE comes out **too high**.
+- The unit value is that of US goods only, not of all Swiss imports; dear US varieties give a low AVE.
+- TN/MA/20 is written for non-agricultural goods; it is used here for the agricultural lines too (the alcohol of
+  2207.1000 among them).
+- A code's dollars are split evenly over its lines, including a line in and out of a tariff quota.
+- A heading mixes goods (light oils and lubricants under 2710), so a heading's unit value can be far from the line's.
+- The equivalents on a heading's or an estimated weight are counted apart (`ave_fallback_share`) and shown beside the
+  ones on a reported weight, never folded in silently.
+
+**How it is built.** `tariffatlas/bound_unit_aves.py` holds the rules and the plain-Python walk; `scripts/refresh.py
+bound_unit_aves` stores the weights (`data/wto/us_exports_bound_weights.csv`, from the same Comtrade answers as the
+dollars) and the IMF rate (`data/wto/bound_exchange_rates.csv`) and runs the PySpark job
+`tariffatlas/spark/bound_unit_aves.py`, which writes `data/wto/bound_unit_aves.csv` (the eleventh task of the
+Databricks bundle and of its Terraform twin, never deployed). The dbt model `int_bound_unit_aves` computes the same
+in SQL; one dbt test holds the Spark file to it within a cent (and 0.01 point), another holds every converted line to
+its row of the stored Schedule, and the mart `bound_rates_by_group` adds the AVE columns. On Snowflake the Spark file
+loads into `RAW.BOUND_UNIT_AVES_SPARK`, a table Terraform creates with its grants (written and planned, never
+applied). In Airflow `bound_unit_aves` runs after `bound_merge`. The country page has a section "Duties per 100 kg
+turned into percentages" with the group table and the largest lines; the Tableau extract and the Power BI model carry
+the share converted and the room with equivalents.
 
 ### Old code books: matching a Schedule printed in an older HS edition
 

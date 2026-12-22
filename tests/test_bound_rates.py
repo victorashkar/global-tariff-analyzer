@@ -316,6 +316,7 @@ def hand_data(folder):
     shutil.copy(DATA / "manifest.json", folder / "manifest.json")
     manifest = json.loads((folder / "manifest.json").read_text())
     manifest.setdefault("bound_lines", {"retrieved": manifest["us_exports"]["retrieved"]})
+    manifest.setdefault("bound_unit_aves", {"retrieved": manifest["us_exports"]["retrieved"]})
     (folder / "manifest.json").write_text(json.dumps(manifest))
     with (folder / "wto" / "bound_lines.csv").open("w", newline="") as handle:
         out = csv.writer(handle)
@@ -330,6 +331,10 @@ def hand_data(folder):
     (folder / "wto" / "us_exports_bound_hs6.csv").write_text(
         "partner,year,hs6,value_usd\n" + "".join("%s,%d,%s,%d\n" % (p, y, c, v)
                                                  for p, y, c, v in HAND_EXPORTS + CONVERTED_EXPORTS))
+    # No Schedule here binds a duty per 100 kg: the weights and exchange rates are empty, and so is int_bound_unit_aves.
+    (folder / "wto" / "us_exports_bound_weights.csv").write_text(
+        "partner,year,hs6,value_usd,net_wgt_kg,net_wgt_estimated\n")
+    (folder / "wto" / "bound_exchange_rates.csv").write_text("place,currency,year,national_per_usd,source\n")
     (folder / "hs").mkdir()
     for name in ("hs6_codes.csv", "wco_table_ii.jsonl"):
         shutil.copy(DATA / "hs" / name, folder / "hs" / name)
@@ -531,12 +536,16 @@ def test_the_four_new_places_have_their_table_instead_of_not_read(browser, store
 
 def test_the_map_gives_the_four_new_places_a_figure_or_the_reason_for_none(client):
     """Australia and Viet Nam get the trade-weighted overhang. Switzerland binds most of what it buys from the US per
-    unit (36% of the dollars, semi-manufactured gold at 320 francs per 100 kg among them), so it gets the reason
-    instead; Taiwan has no MFN average in WITS, so there is nothing to take the bound from."""
+    unit (36% of the dollars, semi-manufactured gold at 320 francs per 100 kg among them); with the equivalents of its
+    duties per 100 kg (issue 212) 31.01% of the dollars are converted and its bound average falls below the applied
+    one, so it gets that reason with the share converted; Taiwan has no MFN average in WITS, so there is nothing to
+    take the bound from."""
     data = {c["iso3"]: c for c in client.get("/api/map?metric=overhang_us").get_json()["countries"].values()}
     assert data["AUS"]["value"] == 3.78 and data["AUS"]["period"] == "WTO Schedule of Australia, US exports 2025"
     assert data["VNM"]["value"] == 2.48 and "bound 5.53% trade-weighted, MFN 3.05% on US goods" in data["VNM"]["note"]
-    assert data["CHE"]["value"] is None and data["CHE"]["why"].startswith("36% of the dollars are on lines bound per unit")
+    assert data["CHE"]["value"] is None
+    assert data["CHE"]["why"].startswith("with equivalents of the duties per 100 kg on 31.01% of US goods")
+    assert "the bound average is 0.36 points below the applied one" in data["CHE"]["why"]
     assert data["TWN"]["value"] is None and data["TWN"]["why"] == "WITS has no MFN average of the group"
     assert "not been read" not in " ".join(data[p].get("why") or "" for p in ("CHE", "AUS", "VNM", "TWN"))
     assert "No results found" in data["GBR"]["why"]
