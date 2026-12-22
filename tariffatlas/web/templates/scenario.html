@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "macros.html" import cite %}
+{% block title %}Scenario: duties by country and product group{% endblock %}
+{% macro row_fields(n, row, remove) %}
+<fieldset class="scenario-row" data-row>
+<legend>Row <span data-number>{{ n }}</span></legend>
+<label>Country <select name="country" data-field="country"><option value="">choose a country</option>{% for iso3, c in countries.items() %}<option value="{{ iso3 }}" data-live="{{ '%g'|format(c.points) }}" data-kind="{{ c.kind }}"{{ ' selected' if row and row.country == iso3 }}>{{ c.name }}</option>{% endfor %}</select></label>
+<label>Product group <select name="group" data-field="group"><option value="{{ all_groups }}">{{ all_groups }}</option>{% for g in groups %}<option{{ ' selected' if row and row.group == g }}>{{ g }}</option>{% endfor %}</select></label>
+<label>Duty is <select name="mode" data-field="mode">{% for key, label in modes.items() %}<option value="{{ key }}"{{ ' selected' if row and row.mode == key }}>{{ label }}</option>{% endfor %}</select></label>
+{% set live = countries.get(row.country) if row else none %}
+<label>Duty, points or % <input name="duty" data-field="duty" inputmode="decimal" autocomplete="off" value="{{ row.duty if row else '' }}" placeholder="{% if live %}live: {{ '%g'|format(live.points) }}{{ '% in all' if live.kind == 'total' else ' points' }}{% else %}blank: the live duty{% endif %}"></label>
+{% if remove is not none %}<a class="remove-row" href="/scenario?{{ remove }}" data-remove>Remove row {{ n }}</a>{% else %}<button type="button" class="remove-row" data-remove hidden>Remove this row</button>{% endif %}
+</fieldset>
+{% endmacro %}
+{% block main %}
+<h1>Scenario: duties by country and product group</h1>
+<p class="lead">Set a duty on one or more origins, each on all its goods or on one product group, and see where US imports go. Two-level CES, as on the <a href="/diversion/every-origin">every-origin page</a>, moves buyers among the origins you charge and all the others.</p>
+<p class="warn">{{ disclaimer }}</p>
+
+<section id="guide" class="guide" aria-labelledby="guide-title" data-step="1">
+<h2 id="guide-title">How to use this page, in three steps</h2>
+<ol>
+<li data-guide-step="1"><strong>Pick a country and a product group.</strong> Each row of the panel charges one origin, on all its goods or on one WITS product group. A row for one group wins over the same country's "All groups" row.</li>
+<li data-guide-step="2"><strong>Set a duty.</strong> Extra points add to the group's ordinary rate; a total rate is the duty in all, the ordinary rate included. Leave it blank to start from the country's live US duty.</li>
+<li data-guide-step="3"><strong>Read the impact.</strong> The tiles give the duty collected, the US imports lost and the trade that moves to other origins; the chart and the table show who loses and who gains, with sources and dates below. The address keeps the scenario, so a link shares it.</li>
+</ol>
+<div class="guide-actions"><button type="button" data-guide="back" hidden>Back</button> <button type="button" data-guide="next" hidden>Next step</button> <button type="button" data-guide="close" hidden>Close the guide</button></div>
+</section>
+<p class="guide-reopen"><button type="button" id="guide-open" hidden>Show the guide</button> <a href="/scenario?{{ example }}">Try an example: a 25-point duty on metals from Canada, Mexico and Brazil</a></p>
+
+<div class="scenario-layout">
+<form id="scenario-form" class="scenario-panel" method="get" action="/scenario" aria-labelledby="panel-title">
+<h2 id="panel-title">Scenario rows</h2>
+<p class="small">Up to {{ max_rows }} rows. A blank duty takes the country's live country-wide US heading.</p>
+<div id="scenario-rows">
+{% for row in raw %}{{ row_fields(loop.index, row, removes[loop.index0]) }}{% endfor %}
+{% for _ in range(blanks) %}{{ row_fields(raw|length + loop.index, none, none) }}{% endfor %}
+</div>
+<template id="row-template">{{ row_fields(0, none, none) }}</template>
+<div class="panel-actions"><button type="submit" name="add" value="1" id="add-row">Add a row</button> <button type="submit" id="update">Update the impact</button></div>
+</form>
+
+<section id="dashboard" class="dashboard" aria-labelledby="dashboard-title" aria-live="polite" aria-busy="false">
+<h2 id="dashboard-title">Impact on US imports</h2>
+<div id="scenario-errors">{% if errors %}<div class="error" role="alert"><p>The scenario was not run:</p><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}</div>
+<p id="scenario-empty" class="note"{{ ' hidden' if view or errors }}>Add a row with a country to see the impact.</p>
+<div id="scenario-result"{{ ' hidden' if not view }}>
+<div class="tiles">
+<div class="tile"><span class="tile-label">Extra duty collected</span><strong class="tile-value" id="tile-duty">{{ view.tiles.duty.text if view }}</strong><span class="tile-note">on the goods still bought</span></div>
+<div class="tile"><span class="tile-label">US imports lost</span><strong class="tile-value" id="tile-lost">{{ view.tiles.lost.text if view }}</strong><span class="tile-note">all origins, before duty</span></div>
+<div class="tile"><span class="tile-label">Trade diverted to other origins</span><strong class="tile-value" id="tile-diverted">{{ view.tiles.diverted.text if view }}</strong><span class="tile-note">sales gained by origins that gain</span></div>
+</div>
+<p class="small">Of <span id="tile-before">{{ view.tiles.before.text if view }}</span> of US imports in the product groups the rows reach. Values before duty; elasticities {{ view.settings.sigma if view else '' }} between origins and {{ view.settings.eta if view else '' }} for the group.</p>
+
+<figure class="diverge" aria-labelledby="chart-title">
+<figcaption id="chart-title">Change in US imports by origin</figcaption>
+<p class="diverge-legend small"><span class="key loss"></span> loses sales <span class="key gain"></span> gains sales</p>
+<ul id="origin-bars">{% if view %}{% for o in view.origins %}<li class="bar-row" title="{{ o.name }}: {{ o.text }}"><span class="bar-label">{{ o.name }}</span><span class="bar-track"><span class="bar {{ 'loss' if o.change < 0 else 'gain' }}" style="width: {{ o.size }}%"></span></span><span class="bar-value">{{ o.text }}</span></li>{% endfor %}{% endif %}</ul>
+</figure>
+
+<div class="table-scroll" tabindex="0"><table id="impact-table" class="wide-table"><caption>Change by country and product group</caption>
+<thead><tr>{% for key, label, numeric in columns %}<th scope="col"{{ ' class="num"'|safe if numeric }} data-sort="{{ key }}"{% if view and view.sort == key %} aria-sort="{{ 'ascending' if view.direction == 'asc' else 'descending' }}"{% endif %}><a href="/scenario?{{ sort_link(key) }}">{{ label }}</a></th>{% endfor %}</tr></thead>
+<tbody>{% if view %}{% for c in view.cells %}<tr data-group="{{ c.group }}" data-origin="{{ c.origin }}" data-imports="{{ c.imports }}" data-rate="{{ c.old_rate }}" data-extra="{{ c.extra }}" data-change="{{ c.change }}" data-percent="{{ c.percent }}" data-duty="{{ c.duty }}"><td>{{ c.group }}</td><td>{{ c.origin }}</td><td class="num">{{ c.text.imports }}</td><td class="num">{{ c.text.rate }}</td><td class="num">{{ c.text.extra }}</td><td class="num">{{ c.text.change }}</td><td class="num">{{ c.text.percent }}</td><td class="num">{{ c.text.duty }}</td></tr>{% endfor %}{% endif %}</tbody></table></div>
+<p class="small">The extra duty charged is the row's points (or a total rate less the ordinary rate) times the share of the group the duty reaches: from US imports by HS code matched to the lists of US notes 50 and 52 where they are stored, else 75% of the goods, an assumption. "Every other origin" pools the rest of US imports in each group at the rate that keeps the world's average, with no extra duty. Product-list duties (section 232 steel, aluminum and cars; section 301) are not in the baseline.</p>
+<ul id="scenario-skipped" class="small">{% if view %}{% for s in view.skipped %}<li>Row {{ s.row }}, {{ s.name }}, {{ s.group }}: not modelled ({{ s.reason }}).</li>{% endfor %}{% endif %}</ul>
+<h3>Sources</h3>
+<ul id="scenario-sources" class="small">{% if view %}{% for c in view.sources %}<li>{{ c.what }}: {{ cite(c) }}</li>{% endfor %}{% endif %}</ul>
+<p><a id="scenario-export" href="/export/scenario.xlsx?{{ query }}">Export the scenario as an Excel workbook</a> (the impact rows are formulas over the scenario's inputs) · <a id="scenario-json" href="/api/scenario?{{ query }}">the same figures as JSON</a></p>
+</div>
+</section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='scenario.js') }}"></script>{% endblock %}

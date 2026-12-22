@@ -12,7 +12,7 @@
 <header><a class="brand" href="/">Global Tariff Analyzer</a>
 <div class="header-tools"><button id="menu-button" class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><button id="theme-toggle" class="theme-toggle" type="button" hidden>Theme</button></div>
 <nav id="site-nav" aria-label="Pages">
-{% for href, label in [('/', 'Map'), ('/shipment', 'One shipment'), ('/shipments', 'Many shipments'), ('/origin', 'Origin content'), ('/ranking', 'Ranking'), ('/compare', 'Two countries'), ('/terms-of-trade', 'Optimal tariff'), ('/markets', 'US stocks'), ('/us-imports', 'US imports'), ('/changes', 'What changed'), ('/ask', 'Ask'), ('/news', 'News'), ('/sources', 'Sources and gaps'), ('/method', 'Method')] %}
+{% for href, label in [('/', 'Map'), ('/shipment', 'One shipment'), ('/shipments', 'Many shipments'), ('/origin', 'Origin content'), ('/ranking', 'Ranking'), ('/compare', 'Two countries'), ('/scenario', 'Scenario'), ('/terms-of-trade', 'Optimal tariff'), ('/markets', 'US stocks'), ('/us-imports', 'US imports'), ('/changes', 'What changed'), ('/ask', 'Ask'), ('/news', 'News'), ('/sources', 'Sources and gaps'), ('/method', 'Method')] %}
 <a href="{{ href }}"{% if request.path == href %} aria-current="page"{% endif %}>{{ label }}</a>
 {% endfor %}
 </nav></header>
