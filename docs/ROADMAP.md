@@ -57,6 +57,12 @@ its tests and its part of HOW_IT_WORKS.md.
   the change against its record of 21 December 2026.
 
 ## Done
+A scenario of several duties at once (21 December 2026): `/scenario` takes up to 30 rows of country, product group
+and duty (extra points, a total rate, or blank for the live duty) and runs them by the every-origin page's two-level
+CES, with tiles, a bar chart by origin, a sortable table, sources, an Excel workbook of formulas and a three-step
+guide. Worked by hand for 20 points on China's and 10 on Vietnam's clothing ($7.58 billion of US imports lost, $3.65
+billion diverted, $5.28 billion of extra duty); one row equals the country's diversion page.
+
 Two countries in one question (21 December 2026): the question box reads every country a question names (stored
 names, the schedule's aliases, adjectives, each once), answers two in side-by-side columns from the Two countries
 page's functions (`comparison.py`) with a sentence setting the two rates against each other (China's ordinary US rate
