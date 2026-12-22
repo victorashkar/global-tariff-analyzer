@@ -6,6 +6,17 @@ All changes a user would notice. Versions follow [semantic versioning](https://s
 
 ### Added
 
+- A Scenario page sets duties on several origins at once: rows of country, product group (or all groups) and duty,
+  in extra points or as a total rate, starting from each country's live US duty when the duty is left blank. A
+  dashboard beside the rows shows the extra duty collected, the US imports lost and the trade diverted to other
+  origins, a bar chart of the change by origin and a table by country and group that sorts by any column, with
+  sources and dates, from the every-origin page's two-level CES (20 points on China's and 10 on Vietnam's clothing:
+  $7.6 billion of imports lost, $3.6 billion diverted, $5.3 billion of extra duty). The rows stay in the address and
+  the page works without JavaScript; with it the dashboard redraws as rows change, in both themes and without motion
+  under reduced motion. A three-step guide opens on the first visit and can be closed and reopened. The scenario
+  exports as an Excel workbook whose impact rows are formulas over the rows. Wrong input (an unknown country, a
+  negative or non-numeric duty, more than 30 rows) gets a message naming the row. ([#220])
+
 - The Ask page answers a question about two countries ("Is China's duty on machinery higher than Vietnam's?",
   "Compare Mexico and Canada on steel") in two columns, one per country, with the same figures as the Two countries
   page: country-wide chapter 99 headings and the ordinary US rate for the product group named, or each country's

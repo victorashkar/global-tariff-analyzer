@@ -248,9 +248,60 @@ a, button, select, input, textarea, summary, nav a {
   transition: color var(--duration-fast) var(--ease), background-color var(--duration-fast) var(--ease),
     border-color var(--duration-fast) var(--ease), text-decoration-thickness var(--duration-fast) var(--ease); }
 
+/* The scenario page: a panel of rows beside the impact dashboard, one above the other on a narrow screen */
+.scenario-layout { display: grid; grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.scenario-panel { border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface);
+  padding: var(--space-1) var(--space-4) var(--space-4); box-shadow: var(--shadow-1); position: sticky; top: var(--space-2);
+  max-height: calc(100vh - var(--space-4)); overflow-y: auto; }
+.scenario-panel h2 { margin-top: var(--space-2); }
+.scenario-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); padding: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-2); background: var(--bg); }
+.scenario-row label { font-size: var(--text-s); color: var(--muted); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.scenario-row label:first-of-type { grid-column: 1 / -1; }
+.scenario-row .remove-row { grid-column: 1 / -1; justify-self: start; font-size: var(--text-s); }
+.scenario-row.is-new { animation: reveal var(--duration) var(--ease); }
+.panel-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.dashboard { min-width: 0; overflow: visible; border-radius: var(--radius-m); transition: box-shadow var(--duration) var(--ease); }
+.dashboard[aria-busy="true"] #scenario-result { opacity: .6; }
+#scenario-result { transition: opacity var(--duration) var(--ease); }
+.dashboard h2 { margin-top: var(--space-2); }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: var(--space-3) 0; }
+.tile { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4); background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius-m); box-shadow: var(--shadow-1); min-width: 0; }
+.tile-label, .tile-note { font-size: var(--text-s); color: var(--muted); }
+.tile-value { font-size: var(--text-xl); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.diverge { margin: var(--space-4) 0; }
+.diverge figcaption { font-weight: 600; }
+.diverge ul { list-style: none; margin: var(--space-2) 0; padding: 0; }
+.bar-row { display: grid; grid-template-columns: minmax(6rem, 12rem) minmax(0, 1fr) 7.5rem; gap: var(--space-2); align-items: center;
+  padding: 2px 0; font-size: var(--text-s); }
+.bar-label { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-value { color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar-track { position: relative; height: 16px; border-left: 0; background: linear-gradient(var(--line-strong), var(--line-strong)) 50% 0 / 1px 100% no-repeat; }
+.bar { position: absolute; top: 1px; bottom: 1px; width: 0; transition: width var(--duration) var(--ease); }
+.bar.loss { right: 50%; background: var(--chart-2); border-radius: var(--radius-s) 0 0 var(--radius-s); }
+.bar.gain { left: 50%; background: var(--chart-1); border-radius: 0 var(--radius-s) var(--radius-s) 0; }
+.diverge-legend .key { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin-left: var(--space-2); }
+.key.loss { background: var(--chart-2); }
+.key.gain { background: var(--chart-1); }
+th[aria-sort] a::after { content: " \2191"; }
+th[aria-sort="descending"] a::after { content: " \2193"; }
+th[data-sort] a { color: inherit; text-decoration: none; }
+th[data-sort] a:hover { text-decoration: underline; }
+.guide { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 0 var(--radius-m) var(--radius-m) 0;
+  background: var(--surface); padding: var(--space-1) var(--space-4) var(--space-3); margin: var(--space-3) 0; }
+.guide.is-open { animation: reveal var(--duration) var(--ease); }
+.guide h2 { margin-top: var(--space-2); }
+.guide li { padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); }
+.guide li.is-current { background: var(--surface-sunken); }
+.guide-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.guide-reopen { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: center; }
+.is-guided { outline: 3px solid var(--focus); outline-offset: 2px; transition: outline-color var(--duration) var(--ease); }
+
 /* Narrow screens */
 @media (max-width: 860px) {
-  .map-layout, .chart-with-table { grid-template-columns: 1fr; }
+  .map-layout, .chart-with-table, .scenario-layout { grid-template-columns: 1fr; }
+  .scenario-panel { position: static; max-height: none; }
   canvas { height: 360px; }
   main { padding: var(--space-3) var(--space-4) var(--space-6); }
   header { padding: var(--space-2) var(--space-4); }
@@ -264,7 +315,8 @@ a, button, select, input, textarea, summary, nav a {
 @media (max-width: 640px) {
   .controls { flex-direction: column; align-items: stretch; }
   .controls > * { width: 100%; }
-  fieldset, .answer-pair { grid-template-columns: 1fr; }
+  fieldset, .answer-pair, .tiles, .scenario-row { grid-template-columns: 1fr; }
+  .bar-row { grid-template-columns: minmax(0, 7rem) minmax(0, 1fr) 6rem; }
   select, input:not([type="checkbox"]):not([type="radio"]) { width: 100%; }
   /* the sticky first column keeps to about a third of a phone's width, so the columns it covers stay readable */
   .table-scroll tr > :first-child { width: 8.5rem; min-width: 8.5rem; max-width: 8.5rem; }

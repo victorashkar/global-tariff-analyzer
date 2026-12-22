@@ -117,6 +117,62 @@ change it). China, Japan and Mexico lose the most dollars; countries without a c
 because their goods become cheaper than their rivals'. Taiwan, which has no WITS table, takes part through its
 imports by code (section 15), at the ordinary rate of its own goods (section 17). Splitting a seller in two with the same duty changes nothing, and a test checks that. [Worked by hand](WORKED_EXAMPLE_DIVERSION.md).
 
+### Several duties at once: the scenario page
+
+The every-origin page charges each country its live duty; a country's page charges one rate on one country. A buyer
+weighing several duties at once (steel from three origins, say) needs something in between. The scenario page has a
+panel of rows. Each row names a country, a product group (or "All groups") and a duty, either as **extra points** on
+top of the group's ordinary rate or as a **total rate** that includes the ordinary rate (20% in all on a group at
+10.56% adds 9.44 points). A blank duty means the country's live US duty. A row for one group wins over the same
+country's "All groups" row. Everything else is the same CES model as above: the countries named are sellers of their
+own, and the rest of the world's sales in the group are pooled as one more seller with no extra duty, at the rate that
+keeps the world's average.
+
+The dashboard shows three numbers. **Duty collected** is the extra duty times the goods still bought after buyers move.
+**US imports lost** is the net fall over all sellers. **Trade diverted** is what the sellers who gain pick up. The
+gap between the second and third is trade that leaves the product altogether. A bar chart gives the change for each
+seller and a table gives it for each seller and group, sortable by any column, with the sources and their dates
+below.
+
+**Worked by hand: 20 points on China's clothing and 10 on Vietnam's** (Textiles and Clothing, the committed data):
+
+| | Imports before | Ordinary rate | Duty reaches | Extra rate d | Share of spending | Cost factor k |
+|---|---|---|---|---|---|---|
+| China | $28,744,402,860 | 10.56% | 99.9970514% | 0.1999941 | 0.255234 | 1.180892 |
+| Vietnam | $15,456,529,410 | 13.01% | 99.9997627% | 0.0999998 | 0.140287 | 1.088488 |
+| Everyone else | $70,366,986,610 | 6.96% | none | 0 | 0.604479 | 1 |
+
+US imports of the group are $114,567,918,880 at 8.68% (WITS), so the others' rate is the one that keeps that average:
+(0.0868 x 114.57 bn - 0.1056 x 28.74 bn - 0.1301 x 15.46 bn) / 70.37 bn = 6.96%. Each share of spending is a seller's
+imports with duty, M x (1 + t), over the total; the cost factor is k = (1 + t + d) / (1 + t). The price of the whole
+group rises by P = (0.255234 x 1.180892^-1.53 + 0.140287 x 1.088488^-1.53 + 0.604479)^(-1 / 1.53) = 1.051828, 5.2%.
+Each seller's sales change by M x (k^-2.53 x P^(2.53 - 1.53) - 1):
+
+- China: 28.74 bn x (0.656611 x 1.051828 - 1) = **-$8,892,314,982**
+- Vietnam: 15.46 bn x (0.806931 x 1.051828 - 1) = **-$2,337,756,688**
+- everyone else: 70.37 bn x (1.051828 - 1) = **+$3,646,954,472**
+
+So US imports fall by $7,583,117,198, $3,646,954,472 of China's and Vietnam's loss moves to other sellers, and the
+duty collected is 0.1999941 x (28.74 bn - 8.89 bn) + 0.0999998 x (15.46 bn - 2.34 bn) = **$5,282,174,663**.
+`tests/test_scenario.py` works this out by hand and checks that the page, the JSON the page's script reads and the
+Excel workbook's formulas give the same figures. One row on its own gives exactly the country's diversion page at the
+same rate, because splitting the other sellers into one pool or many changes nothing; a test checks that for China,
+Canada, Taiwan and Vietnam.
+
+**What the page leaves out.** Every seller starts at its ordinary rate, as on the diversion pages: the duties on
+product lists (section 232 steel, aluminum and cars, section 301) are not in the starting point. A total rate below
+the ordinary rate adds nothing; it does not lower the duty.
+
+**Using it.** The scenario is kept in the address, so a link shares it, and the page works without JavaScript: the
+form has a blank row and an "Add a row" button, each row a "Remove" link, and each table heading a sort link. With
+JavaScript the dashboard is redrawn as the rows change, from `/api/scenario` (the same figures as JSON), with bars
+that grow over 200 ms (none under reduced motion). A first visit shows a three-step guide (pick a country and group,
+set a duty, read the impact) that outlines each part of the page in turn; closing it is remembered in the browser
+(`localStorage`), and a button brings it back. A scenario takes at most 30 rows; an unknown country, a duty below 0,
+above 300 or not a number, or a row repeated gets a message saying which row, not an error page. The Excel export
+has the rows as inputs (yellow cells) and one formula row per seller and group on its Impact sheet, so changing a duty
+in Excel works the impact out again.
+
 ## 6. Can a tariff pay for itself? The optimal tariff
 
 The model of part 4 takes the share of the duty that reaches buyers (pass-through) as given. If foreign sellers cut their

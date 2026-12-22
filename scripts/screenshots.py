@@ -24,6 +24,9 @@ from smoke_test import SHIPMENT, free_port, wait_until_up  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "screenshots"
+# The two-row scenario worked by hand in docs/HOW_IT_WORKS.md.
+SCENARIO = ("country=CHN&group=Textiles+and+Clothing&mode=points&duty=20"
+            "&country=VNM&group=Textiles+and+Clothing&mode=points&duty=10")
 
 THEMES = ("light", "dark")
 # name, path, element the shot starts at (None: top of the page), width, height
@@ -31,6 +34,7 @@ PAGES = [
     ("map", "/", None, 1400, 1000),
     ("shipment", "/shipment?" + SHIPMENT, "#worksheet", 1400, 760),
     ("us_imports", "/us-imports?base=2024&latest=2025", None, 1400, 900),
+    ("scenario", "/scenario?" + SCENARIO, None, 1400, 1100),
 ]
 # every page once per theme: (file name, path, element, width, height, theme)
 SHOTS = [(name + ("" if theme == "light" else "_" + theme), path, selector, width, height, theme)

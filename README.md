@@ -214,6 +214,13 @@ lines are live formulas and a PowerPoint brief for the importer. The pages:
 - **Diversion:** where US buyers might go instead, by three methods, with when each is right, and every origin under
   its own US duty at once (Taiwan included, from its imports by code), each reaching the covered share of its goods
   where its trade by code is stored. Taiwan starts from the ordinary rate of its own goods (below).
+- **Scenario:** a panel of rows, each a country, a product group (or all) and a duty in extra points or as a total
+  rate (blank: the live duty), up to 30, beside a dashboard: the extra duty collected, the US imports lost and the
+  trade diverted to other origins, a bar chart of the change by origin and a sortable table by country and group,
+  with sources and dates. The same two-level CES as the every-origin page; one row gives the country's diversion
+  page at that rate. The rows live in the address and the page works without JavaScript; with it the dashboard
+  redraws as rows change. A three-step guide opens on a first visit and can be closed and reopened. Exports an Excel
+  workbook whose impact rows are formulas over the rows. [Worked by hand](docs/HOW_IT_WORKS.md#several-duties-at-once-the-scenario-page).
 - **Optimal tariff:** the terms-of-trade gain and the deadweight loss of a tariff for a large importer, the tariff
   that maximises their difference, read from the measured pass-through, what happens when the partner answers, and
   how patient both must be for free trade to hold when they meet every year, under a punishment from 0% to 300% of
@@ -253,6 +260,8 @@ Stubs, named as such in the app: newswires, company statements on tariffs, and t
 
 ![A shipment's duty worksheet: value, each duty with its rule, fees and landed cost](docs/screenshots/shipment.png)
 ![The same worksheet in the dark theme](docs/screenshots/shipment_dark.png)
+![The scenario page: two rows in the panel, the impact tiles, the change by origin and the first-visit guide](docs/screenshots/scenario.png)
+![The scenario page in the dark theme](docs/screenshots/scenario_dark.png)
 
 ### The pages on any screen, light or dark
 
@@ -1570,6 +1579,7 @@ under Results.
 | `customs/` | one module each for rates, valuation, fees, stacking, the entry worksheet, reading, batches, origins, drawback, versions, the SharePoint library of kept versions (`sharepoint.py`), regional value content, the USMCA tariff shift with de minimis, Party-specific items and accumulation, production in the region from a supplier's costs (`supplier_costs.py`, Article 4.11.3), its Excel workbook (`origin_workbook.py`), the automotive Appendix's four tests (`automotive.py`) and the origin brief (`origin_deck.py`), which deposit rate a producer and exporter pay, the Excel workbook (`workbook.py`) and the PowerPoint brief (`deck.py`) |
 | `diversion.py`, `trade_shift.py` | single elasticity, two-level CES and SMART; the markets they run on |
 | `terms_of_trade.py` | a large importer's gain from a tariff and the optimal tariff, the trade war, and the patience free trade needs under any punishment, with constant elasticities or straight lines |
+| `scenario.py`, `scenario_workbook.py` | the scenario page's rows (country, product group, duty) read and checked, run by many-origin CES, and its Excel workbook of formulas over the rows |
 | `terms_workbook.py` | the punishment table as an Excel workbook: live formulas over named inputs with straight lines, the page's values with constant elasticities |
 | `structure.py`, `ranking.py` | what an average hides; all countries under one question |
 | `recorded.py` | recorded US imports by partner: change and share between two years |

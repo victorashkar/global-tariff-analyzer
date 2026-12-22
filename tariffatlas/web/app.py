@@ -19,6 +19,7 @@ from .market_pages import market_pages
 from .origin_pages import origin_pages
 from .recorded_pages import recorded_pages
 from .reference_pages import reference_pages
+from .scenario_pages import scenario_pages
 from .structure_pages import structure_pages
 from .terms_pages import terms_pages
 
@@ -35,7 +36,7 @@ def create_app(store=None, news=None, environ=None):
     app.jinja_env.globals.update(industry_names=NAMES, disclaimer=analysis.DISCLAIMER)
     store = store or default_store()
     for build in (map_pages, country_pages, comparison_pages, diversion_pages, structure_pages,
-                  market_pages, recorded_pages, history_pages):
+                  market_pages, recorded_pages, history_pages, scenario_pages):
         app.register_blueprint(build(store))
     app.register_blueprint(customs_pages(store, library_link(os.environ if environ is None else environ)))
     app.register_blueprint(origin_pages(store))

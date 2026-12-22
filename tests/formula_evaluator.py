@@ -3,7 +3,8 @@ without Excel or LibreOffice.
 
 It reads cells, ranges (A1:B9, whole columns A:A, on another sheet as 'Chapter 99'!A:A), defined names (of a cell
 or of a range),
-numbers, text, the operators + - * / & = <> < > <= >= and unary minus, and the functions SUM, SUMIF, COUNTIF
+numbers, text, the operators + - * / ^ & = <> < > <= >= and unary minus (which, as in Excel, binds before ^, so
+-2^2 is 4), and the functions SUM, SUMIF, COUNTIF
 (an exact criterion), MIN, MAX, ROUND, INT, IF, AND, OR, NOT, ISNUMBER, LEFT, LEN, SEARCH, and INDEX with an exact MATCH. ROUND rounds halves away from zero,
 as Excel does. SEARCH finds text without regard to case, as Excel's does, and gives Excel's #VALUE! when it finds
 none, which only ISNUMBER may take (it is FALSE); any other use of it raises. Anything else raises, so a formula the evaluator does not know cannot pass by accident.
@@ -20,7 +21,7 @@ TOKEN = re.compile(r"""\s*(?:
   | (?P<number>\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)
   | (?P<function>[A-Z]+)\(
   | (?P<name>[A-Za-z_][\w.]*)
-  | (?P<op><>|<=|>=|[-+*/&=<>(),:])
+  | (?P<op><>|<=|>=|[-+*/^&=<>(),:])
 )""", re.X)
 
 
@@ -147,11 +148,19 @@ class Evaluator:
         return left
 
     def term(self):
-        left = self.unary()
+        left = self.power()
         while self.peek()[1] in ("*", "/"):
             op = self.take()[1]
-            right = number(scalar(self.unary()))
+            right = number(scalar(self.power()))
             left = number(scalar(left)) * right if op == "*" else number(scalar(left)) / right
+        return left
+
+    def power(self):
+        """Excel's ^, read left to right (2^3^2 is 64), after unary minus."""
+        left = self.unary()
+        while self.peek()[1] == "^":
+            self.take()
+            left = number(scalar(left)) ** number(scalar(self.unary()))
         return left
 
     def unary(self):
