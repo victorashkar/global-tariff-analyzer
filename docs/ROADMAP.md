@@ -53,9 +53,18 @@ its tests and its part of HOW_IT_WORKS.md.
   its p-values beside the backward side.
 
 ## 5. Question box and map
-- Two countries in one question. A new question set before any recorded miss is fixed, so that the old one stays a fair record.
+- Fix the question box's four recorded misses (two wrong refusals, two off-topic answers); the frozen set will show
+  the change against its record of 21 December 2026.
 
 ## Done
+Two countries in one question (21 December 2026): the question box reads every country a question names (stored
+names, the schedule's aliases, adjectives, each once), answers two in side-by-side columns from the Two countries
+page's functions (`comparison.py`) with a sentence setting the two rates against each other (China's ordinary US rate
+on machinery 1.05% against Vietnam's 0.45%), and refuses three or more. Before the change the 50 questions and their
+score were frozen in `benchmarks/frozen/questions_2026-12-21.json` (37 of 39 answered from an expected source, 36
+first, 9 of 11 refused); `benchmarks/run.py` scores them on every run and a test holds the figures. The new set adds
+12 questions (10 naming two countries, 2 naming three): 47 of 49 answered, 11 of 13 refused.
+
 Ad valorem equivalents of Switzerland's bound duties per 100 kg (21 December 2026): the 6,889 lines bound in "Fr./100
 kg brut" are turned into percentages by the WTO's draft guidelines TN/MA/20: francs over the dollars per 100 kg of US
 exports to Switzerland (Comtrade's value over net weight) at the IMF's 2025 rate, the heading's unit value where

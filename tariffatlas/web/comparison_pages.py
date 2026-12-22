@@ -1,8 +1,8 @@
 """Pages that set countries next to each other."""
 from flask import Blueprint, Response, render_template, request
 
-from .. import analysis, charts, ranking, structure
-from ..store import US, WORLD
+from .. import charts, comparison, ranking
+from ..store import US
 from .csvfile import csv_response
 from .formatting import money, pct
 from .inputs import read_points
@@ -50,20 +50,6 @@ def comparison_pages(store):
         return csv_response("ranking.csv", header + ["own_exceptions"], [
             [r[name] for name in header] + [" ".join(r["exceptions"])] for r in have + lack])
 
-    def profile(iso3):
-        """The figures of one country that the side-by-side page shows, each with its reason when missing."""
-        charged, on_us, ordinary = store.table(iso3, WORLD), store.table(iso3, US), store.table(US, iso3)
-
-        def total(table, reporter, partner):
-            gap = store.gap(reporter, partner)
-            return {"value": None if gap else table.total["ahs_weighted"], "why": gap,
-                    "period": None if gap else table.year}
-        index = structure.summary(structure.weighted_rates(charged)) if charged else None
-        return {"iso3": iso3, "name": store.name(iso3), "line": ranking.row_for(store, iso3),
-                "headings": store.country_wide(iso3), "gdp": store.economy_figure(iso3, "gdp_usd"),
-                "index": index, "charged": total(charged, iso3, WORLD), "on_us": total(on_us, iso3, US),
-                "ordinary": total(ordinary, US, iso3)}
-
     @pages.get("/compare")
     def compare():
         places = sorted((c for c in store.countries.values() if c["iso3"] != US), key=lambda c: c["name"])
@@ -74,14 +60,8 @@ def comparison_pages(store):
                                    "countries from the lists. The United States is the other side of both."), 400
         codes = [place["iso3"] for place in found]
         tables = [store.table(US, code) for code in codes]
-        rows = []
-        if all(tables):
-            for group in tables[0].rows:
-                both = [t.rows.get(group) for t in tables]
-                if group in analysis.PRODUCERS and all(both):
-                    rows.append((group, *[analysis.usable_rate(r)[0] for r in both],
-                                 *[(r["import_kusd"] or 0) * 1000 for r in both]))
-        pair = [profile(code) for code in codes]
+        rows = comparison.group_rows(store, codes)
+        pair = [comparison.profile(store, code) for code in codes]
         chart = charts.paired_bars("Ordinary US rate by product group", [r[:3] for r in rows],
                                    [p["name"] for p in pair])
         return render_template("compare.html", places=places, wanted=codes, pair=pair, rows=rows, chart=chart,

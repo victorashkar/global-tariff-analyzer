@@ -1,5 +1,6 @@
 import json
 import re
+from urllib.parse import quote
 
 import pytest
 
@@ -339,3 +340,14 @@ def test_markets_page_and_both_csvs_show_the_groups_moved_on_apart(browser):
         assert all(r["grouped_forward"] == "" for r in tests)
         spread = browser.rows("/export/event-placebo.csv" + query)
         assert not [r for r in spread if "its own offset" in r["design"]]
+
+
+def test_ask_page_sets_two_countries_in_two_columns(browser):
+    html = browser.text("/ask?q=" + quote("Is China's duty on machinery higher than Vietnam's?"))
+    pair = html.split('<div class="answer-pair">')[1].split("</div>")[0]
+    china, vietnam = pair.split("<section")[1:]
+    assert 'href="/country/CHN"' in china and "9903.05.31" in china and "1.05%" in china
+    assert 'href="/country/VNM"' in vietnam and "9903.05.84" in vietnam and "0.45%" in vietnam
+    assert "China&#39;s is 0.60 points higher" in html and 'href="/compare?a=CHN&amp;b=VNM"' in html
+    assert "at most two countries" in browser.text("/ask?q=" + quote("China, Vietnam and Mexico on toys"))
+    assert "answer-pair" not in browser.text("/ask?q=What+is+the+US+tariff+on+China")

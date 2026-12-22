@@ -63,3 +63,31 @@ def test_intent_patterns():
 def test_direction_needs_the_other_country_doing_the_charging():
     assert question.partner_charges_us("Tariffs on US exports by Japan", "Japan")
     assert not question.partner_charges_us("What duty applies to goods from Vietnam?", "Vietnam")
+
+
+@pytest.mark.parametrize("text,found", [
+    # names as stored, as the schedule's aliases and as demonyms
+    ("Is China's duty on machinery higher than Vietnam's?", [("CHN", "China"), ("VNM", "Vietnam")]),
+    ("Compare Mexico and Canada on steel", [("MEX", "Mexico"), ("CAN", "Canada")]),
+    ("South Korea or Türkiye for tires?", [("KOR", "South Korea"), ("TUR", "Türkiye")]),
+    ("Chinese versus Vietnamese furniture", [("CHN", "Chinese"), ("VNM", "Vietnamese")]),
+    ("Swiss watches or Japanese ones, what does the US charge?", [("CHE", "Swiss"), ("JPN", "Japanese")]),
+    ("Hong Kong, China against Taiwan", [("HKG", "Hong Kong, China"), ("TWN", "Taiwan")]),
+    # the same country twice, by two names, is one country
+    ("Japan vs Japanese cars", [("JPN", "Japan")]),
+    ("Is China's rate higher than Chinese rates last year?", [("CHN", "China")]),
+    ("UK or Britain or the United Kingdom?", [("GBR", "UK")]),
+    # three countries, in the order named
+    ("China, Vietnam and Mexico on toys", [("CHN", "China"), ("VNM", "Vietnam"), ("MEX", "Mexico")]),
+    # the United States is the other side, never one of the countries
+    ("Does the US charge more on India than on America?", [("IND", "India")]),
+    ("What does the United States charge?", [])])
+def test_every_country_named_once_in_order(names, text, found):
+    assert names.find_all(text) == found
+
+
+def test_comparison_words():
+    for text in ("Compare Mexico and Canada", "Is China higher than Vietnam?", "Japan vs Korea", "Chile versus Peru",
+                 "difference between Brazil and Argentina"):
+        assert question.COMPARE.search(text), text
+    assert not question.COMPARE.search("Mexico and Canada")

@@ -1,13 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Ask about tariffs{% endblock %}
+{% macro answer_lines(lines) %}<ol>{% for l in lines %}<li><p>{{ l.text }} <span class="tag">{{ l.stage }}</span></p><p class="cite">Source: <a href="{{ l.citation.url }}" rel="noopener">{{ l.citation.source }}</a>{% if l.citation.period %}, {{ l.citation.period }}{% endif %}; retrieved {{ l.citation.retrieved }}.</p></li>{% endfor %}</ol>{% endmacro %}
 {% block main %}
 <h1>Ask about current and proposed tariffs</h1>
-<p>Answers come only from the sources stored in this project, with a citation for each statement. There is no language model: the program looks up figures and quotes passages. If the sources do not cover a question, it says so.</p>
+<p>Answers come only from the sources stored in this project, with a citation for each statement. A question may name one country, or two to set them side by side. There is no language model: the program looks up figures and quotes passages. If the sources do not cover a question, it says so.</p>
 <form class="controls" method="get"><label>Question <input name="q" size="60" maxlength="500" value="{{ question }}" required></label><button>Ask</button></form>
-<p class="small">Try: {% for q in ['What is the US tariff on China?', 'What tariff does India charge on US vehicles?', 'What is proposed for Brazil?', 'Are the IEEPA tariffs still in effect?', 'What duty applies to patented pharmaceuticals?'] %}<a href="/ask?q={{ q|urlencode }}">{{ q }}</a>{{ ' | ' if not loop.last }}{% endfor %}</p>
+<p class="small">Try: {% for q in ['What is the US tariff on China?', 'What tariff does India charge on US vehicles?', 'What is proposed for Brazil?', "Is China's duty on machinery higher than Vietnam's?", 'Are the IEEPA tariffs still in effect?', 'What duty applies to patented pharmaceuticals?'] %}<a href="/ask?q={{ q|urlencode }}">{{ q }}</a>{{ ' | ' if not loop.last }}{% endfor %}</p>
 {% if answer %}<section aria-live="polite"><h2>Answer</h2>
 {% if answer.refused %}<p class="missing">{{ answer.message }}</p>{% else %}
-<ol>{% for l in answer.lines %}<li><p>{{ l.text }} <span class="tag">{{ l.stage }}</span></p><p class="cite">Source: <a href="{{ l.citation.url }}" rel="noopener">{{ l.citation.source }}</a>{% if l.citation.period %}, {{ l.citation.period }}{% endif %}; retrieved {{ l.citation.retrieved }}.</p></li>{% endfor %}</ol>
+{% if answer.columns %}{% if answer.summary %}<p class="pair-summary">{{ answer.summary }}</p>{% endif %}
+<div class="answer-pair">{% for c in answer.columns %}<section aria-labelledby="pair-{{ c.iso3 }}"><h3 id="pair-{{ c.iso3 }}"><a href="/country/{{ c.iso3 }}">{{ c.name }}</a></h3>
+{% if c.note %}<p class="missing">{{ c.note }}</p>{% endif %}{{ answer_lines(c.lines) }}</section>{% endfor %}</div>
+<p class="explain">Both columns use the figures of the <a href="/compare?a={{ answer.columns[0].iso3 }}&amp;b={{ answer.columns[1].iso3 }}">Two countries page</a>. A question can name at most two countries.</p>
+{% else %}{{ answer_lines(answer.lines) }}{% endif %}
 {% if answer.intent == 'search' %}<p class="explain">These are the closest passages by word overlap. A quoted sentence may have been changed by a later document; open the source before relying on it.</p>{% endif %}
 {% endif %}</section>{% endif %}
 {% endblock %}

@@ -124,6 +124,14 @@ nav a[aria-current] { color: var(--ink); border-bottom-color: var(--accent); }
 .amendment li + li { margin-top: var(--space-1); }
 .tag { font-size: var(--text-xs); border: 1px solid var(--line); border-radius: var(--radius-s); padding: 0 var(--space-1); color: var(--muted); white-space: nowrap; }
 
+/* A two-country answer of the question box: a column per country, one above the other on a narrow screen */
+.answer-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+.answer-pair > section { border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface);
+  padding: var(--space-2) var(--space-3); min-width: 0; animation: reveal var(--duration) var(--ease); }
+.answer-pair h3 { margin: var(--space-1) 0 var(--space-2); }
+.answer-pair ol { padding-left: var(--space-4); margin: 0; }
+.pair-summary { font-weight: 600; }
+
 /* Forms */
 .controls { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: end; margin: var(--space-3) 0; }
 .controls label, .fields label { font-size: var(--text-s); color: var(--muted); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -256,7 +264,7 @@ a, button, select, input, textarea, summary, nav a {
 @media (max-width: 640px) {
   .controls { flex-direction: column; align-items: stretch; }
   .controls > * { width: 100%; }
-  fieldset { grid-template-columns: 1fr; }
+  fieldset, .answer-pair { grid-template-columns: 1fr; }
   select, input:not([type="checkbox"]):not([type="radio"]) { width: 100%; }
   /* the sticky first column keeps to about a third of a phone's width, so the columns it covers stay readable */
   .table-scroll tr > :first-child { width: 8.5rem; min-width: 8.5rem; max-width: 8.5rem; }

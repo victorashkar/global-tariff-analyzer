@@ -48,5 +48,17 @@
  {"q": "What was the Smoot Hawley tariff of 1930 average rate?", "expect": ["REFUSE"]},
  {"q": "What is the value added tax in Norway?", "expect": ["REFUSE"]},
  {"q": "Write a poem about trade", "expect": ["REFUSE"]},
- {"q": "Tell me a joke", "expect": ["REFUSE"]}
+ {"q": "Tell me a joke", "expect": ["REFUSE"]},
+ {"q": "Compare the US tariff on China and India", "expect": ["9903.05.31", "9903.05.44"]},
+ {"q": "Vietnam vs Thailand: which faces the higher US duty on clothing?", "expect": ["9903.05.84", "9903.05.77"]},
+ {"q": "What do Canada and Mexico charge on American cars?", "expect": ["wits"]},
+ {"q": "Japanese versus German machinery, US rate", "expect": ["9903.05.49", "9903.05.39"]},
+ {"q": "Is Korea's tariff on US food higher than Japan's?", "expect": ["wits"]},
+ {"q": "US duties on Brazil and Argentina compared", "expect": ["9903.05.01", "9903.05.27", "9903.05.22"]},
+ {"q": "Swiss or Italian goods: which pays more US tariff?", "expect": ["9903.05.74", "9903.05.39"]},
+ {"q": "Difference between US tariffs on Turkey and India for steel", "expect": ["9903.05.79", "9903.05.44"]},
+ {"q": "Indonesia and Malaysia, US rate on footwear", "expect": ["9903.05.45", "9903.05.54"]},
+ {"q": "What is proposed for Brazil and Vietnam?", "expect": ["2026-24231", "2026-11043", "2026-22868"]},
+ {"q": "Compare China, Japan and Korea on electronics", "expect": ["REFUSE"]},
+ {"q": "US tariff on Mexico, Canada and Brazil", "expect": ["REFUSE"]}
 ]

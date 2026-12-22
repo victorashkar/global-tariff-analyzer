@@ -24,6 +24,11 @@ from tariffatlas.store import US, WORLD, Store                   # noqa: E402
 from tariffatlas.web import mapdata                              # noqa: E402
 
 HERE = Path(__file__).resolve().parent
+# The first question set, frozen on 21 December 2026 with its score: its questions are never edited.
+FROZEN = HERE / "frozen" / "questions_2026-12-21.json"
+# The figures of chat_accuracy that do not depend on the computer or on how many passages are stored.
+SCORED = ("questions", "answerable", "answered_from_expected_source", "expected_source_first", "refused_wrongly",
+          "unanswerable", "refused_rightly", "lines_without_citation", "misses")
 
 
 def timed(function):
@@ -60,6 +65,14 @@ def chat_accuracy(bot, questions):
             "unanswerable": len(should_refuse), "refused_rightly": refused, "lines_without_citation": uncited,
             "median_ms": statistics.median(times), "p95_ms": sorted(times)[int(len(times) * 0.95) - 1],
             "passages": len(bot.items), "misses": misses}
+
+
+def frozen_score(bot):
+    """The frozen set scored by today's code, beside the score recorded when it was frozen."""
+    frozen = json.loads(FROZEN.read_text())
+    score = chat_accuracy(bot, frozen["questions"])
+    return {"frozen_on": frozen["frozen_on"], "recorded": frozen["recorded"],
+            "now": {name: score[name] for name in SCORED}}
 
 
 def event_study_recovery(trials=200, effect=-1.0):
@@ -127,6 +140,7 @@ def speed(store):
 
 def markdown(r):
     c, e, d, s, p = r["chat"], r["event_study"], r["coverage"], r["speed"], r["power"]
+    f = r["chat_frozen"]
 
     def three(name):
         return " / ".join("%.1f%%" % (100 * p[name][test]) for test in ("t", "rank", "sign"))
@@ -135,6 +149,10 @@ def markdown(r):
         ("Chatbot: expected source is the first line", "%d of %d" % (c["expected_source_first"], c["answerable"])),
         ("Chatbot: questions outside the sources that were refused", "%d of %d" % (c["refused_rightly"], c["unanswerable"])),
         ("Chatbot: answer lines without a citation", "%d" % c["lines_without_citation"]),
+        ("Chatbot, the %d questions frozen on %s: answered from an expected source / first line / refused"
+         % (f["now"]["questions"], f["frozen_on"]), "%d of %d / %d of %d / %d of %d" % (
+             f["now"]["answered_from_expected_source"], f["now"]["answerable"], f["now"]["expected_source_first"],
+             f["now"]["answerable"], f["now"]["refused_rightly"], f["now"]["unanswerable"])),
         ("Chatbot: time per question, median / 95th percentile", "%.1f ms / %.1f ms" % (c["median_ms"], c["p95_ms"])),
         ("Event study on synthetic data: mean estimate of a planted %.1f" % e["planted_effect"], "%.3f" % e["mean_estimate"]),
         ("Event study on synthetic data: planted effect found", "%.1f%% of %d trials" % (100 * e["detected_share"], e["trials"])),
@@ -161,7 +179,7 @@ def main():
     store = Store()
     bot = Chatbot(store)
     questions = json.loads((HERE / "questions.json").read_text())
-    results = {"chat": chat_accuracy(bot, questions), "event_study": event_study_recovery(), "power": power_of_tests(),
+    results = {"chat": chat_accuracy(bot, questions), "chat_frozen": frozen_score(bot), "event_study": event_study_recovery(), "power": power_of_tests(),
                "coverage": coverage(store), "speed": speed(store),
                "machine": {"python": platform.python_version(), "system": platform.system(),
                            "processor": platform.machine(), "date": datetime.date.today().isoformat()}}

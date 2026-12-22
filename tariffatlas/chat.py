@@ -1,23 +1,30 @@
 """Answers questions about tariffs from the stored sources only, with a citation per statement.
 
-There is no language model here. A question is either a lookup (a country, perhaps a
+There is no language model here. A question is either a lookup (one or two countries, perhaps a
 product group and a direction), answered from the tables, or a search over the stored
 texts, answered with quoted sentences. If the sources do not cover enough of the
 question, the answer is that they do not.
 """
 from . import answers, corpus, retrieval
-from .question import (ADVICE, DRAWBACK, PROPOSED, RATE_QUESTION, CountryNames, partner_charges_us, product_group,
-                       program_id)
+from .question import (ADVICE, COMPARE, DRAWBACK, PROPOSED, RATE_QUESTION, CountryNames, partner_charges_us,
+                       product_group, program_id)
 
 MIN_COVERAGE = 0.55         # share of the question's weighted words a passage must contain
+MOST_COUNTRIES = 2          # countries one answer sets side by side
 
 
 class Asked:
-    """What a question names: its text, a tariff action, a country and the words used for it."""
+    """What a question names: its text, a tariff action, its countries (ISO code, the words used) in order, and the
+    first of them as iso and name."""
 
-    def __init__(self, text, program, iso, name):
-        self.text, self.program, self.iso, self.name = text, program, iso, name
+    def __init__(self, text, program, countries):
+        self.text, self.program, self.countries = text, program, countries
+        self.iso, self.name = countries[0] if countries else (None, None)
         self.proposed = bool(PROPOSED.search(text))
+
+    @property
+    def pair(self):
+        return len(self.countries) == 2
 
 
 class Chatbot:
@@ -47,8 +54,12 @@ class Chatbot:
         if ADVICE.search(question):
             return self._refuse("This tool does not give investment advice or predict prices. Ask about "
                                 "tariff rates, tariff actions or proposals.")
-        asked = Asked(question, self.program(question), *self.country(question))
-        for rule in (self._drawback, self._proposals, self._rates, self._program):
+        countries = self.countries.find_all(question)
+        if len(countries) > MOST_COUNTRIES:
+            return self._refuse("This box sets at most two countries side by side, and the question names %d: %s. "
+                                "Ask about two of them at a time." % (len(countries), self._listed(countries)))
+        asked = Asked(question, self.program(question), countries)
+        for rule in (self._drawback, self._proposals, self._pair, self._rates, self._program):
             answer = rule(asked)
             if answer:
                 return answer
@@ -60,14 +71,38 @@ class Chatbot:
         if not (DRAWBACK.search(asked.text) and (asked.program or asked.iso)):
             return None
         programs = [asked.program] if asked.program else list(
-            {h["program"]["id"]: h["program"] for h in self.store.country_wide(asked.iso)}.values())
+            {h["program"]["id"]: h["program"] for iso, _ in asked.countries for h in self.store.country_wide(iso)
+             }.values())
         return programs and self._answer("drawback", [answers.drawback_line(self.store, p) for p in programs])
 
     def _proposals(self, asked):
         if not (asked.iso and asked.proposed):
             return None
+        if asked.pair:
+            columns = [self._column(iso, answers.proposals(self.store, self.countries.pattern_for(iso, name)))
+                       for iso, name in asked.countries]
+            for column in columns:
+                if not column["lines"]:
+                    column["note"] = "No proposed or under-review document in the stored sources names %s in its " \
+                                     "title." % column["name"]
+            return any(c["lines"] for c in columns) and self._side_by_side("proposals", columns, None)
         lines = answers.proposals(self.store, self.countries.pattern_for(asked.iso, asked.name))
         return lines and self._answer("proposals", lines)
+
+    def _pair(self, asked):
+        """Two countries' rates side by side, from the figures of the Two countries page."""
+        if not (asked.pair and not asked.proposed and (RATE_QUESTION.search(asked.text) or COMPARE.search(asked.text)
+                                                        or product_group(asked.text) or asked.program)):
+            return None
+        group = product_group(asked.text)
+        theirs = any(partner_charges_us(asked.text, name) for _, name in asked.countries)
+        columns, found = [], []
+        for iso, _ in asked.countries:
+            lines, rate = answers.compared_column(self.store, iso, group, theirs, None if theirs else asked.program)
+            columns.append(self._column(iso, lines))
+            found.append(rate)
+        codes = [iso for iso, _ in asked.countries]
+        return self._side_by_side("compare", columns, answers.comparison_summary(self.store, codes, found, theirs))
 
     def _rates(self, asked):
         """Their duty on US goods, or the US duty on theirs plus the lines of any action named."""
@@ -103,6 +138,19 @@ class Chatbot:
             return self._refuse("The stored sources do not answer that. They cover US tariff documents since "
                                 "January 2025, HTS chapter 99 and WITS tariff averages.")
         return self._answer("search", lines)
+
+    def _column(self, iso, lines):
+        return {"iso3": iso, "name": self.store.name(iso), "lines": lines, "note": None}
+
+    def _listed(self, countries):
+        names = [self.store.name(iso) for iso, _ in countries]
+        return ", ".join(names[:-1]) + " and " + names[-1]
+
+    @staticmethod
+    def _side_by_side(intent, columns, summary):
+        """An answer in one column per country; "lines" holds every line too, the first country's first."""
+        return {"refused": False, "intent": intent, "summary": summary, "columns": columns,
+                "lines": [line for column in columns for line in column["lines"]]}
 
     @staticmethod
     def _answer(intent, lines):

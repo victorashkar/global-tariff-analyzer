@@ -189,3 +189,18 @@ def test_focus_rings_are_visible_in_both_themes(open_page, app_url):
         style = page.evaluate("(() => { const s = getComputedStyle(document.activeElement); "
                               "return [s.outlineStyle, s.outlineWidth, s.outlineColor]; })()")
         assert style == ["solid", "3px", ring]
+
+
+@pytest.mark.parametrize("width,side_by_side", [(1280, True), (390, False)])
+def test_a_two_country_answer_is_two_columns_that_stack_on_a_phone(open_page, app_url, width, side_by_side):
+    page = open_page(viewport={"width": width, "height": 900})
+    page.goto(app_url + "/ask?q=Is+China%27s+duty+on+machinery+higher+than+Vietnam%27s%3F")
+    boxes = page.locator(".answer-pair > section")
+    expect(boxes).to_have_count(2)
+    first, second = (boxes.nth(i).bounding_box() for i in (0, 1))
+    if side_by_side:
+        assert abs(first["y"] - second["y"]) < 1 and second["x"] >= first["x"] + first["width"]
+    else:
+        assert abs(first["x"] - second["x"]) < 1 and second["y"] >= first["y"] + first["height"]
+    page_width = page.evaluate("[document.documentElement.scrollWidth, window.innerWidth]")
+    assert page_width[0] <= page_width[1]                              # no column runs off the screen
